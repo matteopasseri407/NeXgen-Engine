@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-11-28
+
 ### Added
 
 - Supervision: `--mcp` now works on every harness (claude, codex, agy and dsh beside opencode). A worker receives only the servers assigned to it, and none without an assignment; a harness that cannot isolate them (OpenClaw through the Gateway) stops the unit instead of starting with the global catalog
