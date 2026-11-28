@@ -51,7 +51,7 @@ class Opener:
     def __init__(self):
         self.calls: list[dict] = []
 
-    def __call__(self, title, argv, *, cwd, marker=""):
+    def __call__(self, title, argv, *, cwd, marker="", env=None):
         self.calls.append({"title": title, "argv": list(argv), "cwd": cwd, "marker": marker})
         return {"title": title, "launcher": "finto", "pid": 4242}
 
@@ -125,12 +125,13 @@ def test_a_role_naming_an_unknown_harness_is_refused_before_a_tab_opens(lane):
         policy.roles()
 
 
-def test_a_rework_round_carries_the_model_into_the_new_tab(task, lane, monkeypatch):
+def test_a_rework_round_carries_the_model_into_the_new_tab(task, lane, monkeypatch, tmp_path):
     """A tab reopened for a correction is refused without a model: the journal's one is used.
 
     The unit's session was born in another copy, which is the documented case that gets one
     new tab, and neither `review.rework` nor `send_corrections` names a model there.
     """
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     _unit(lane, task, "prima")
     other = lane / "altra-copia"
     other.mkdir()
@@ -266,6 +267,7 @@ def test_headless_starts_agy_as_a_print_turn_and_opens_no_tab(task, lane, monkey
     """agy sa aprire la sua prima conversazione senza finestra: `--print`, non una scheda."""
     folder = _unit(lane, task, "prova")
     monkeypatch.setattr(harness, "_executable_for", lambda adapter: "agy-finto")
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     monkeypatch.setenv("ANTIGRAVITY_HOME", str(tmp_path / "nessuna-conversazione"))
     monkeypatch.setattr(harness, "_hold_turn", lambda *a: None)
     seen: dict = {}
@@ -347,6 +349,7 @@ def test_agy_as_executor_opens_a_tab_and_says_the_session_stays_manual(task, lan
     _unit(lane, task, "prova")
     opener = Opener()
     monkeypatch.setattr(shutil, "which", lambda name: f"{name}-finto")
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     monkeypatch.setenv("ANTIGRAVITY_HOME", str(tmp_path / "antigravity"))
 
     result = harness.run_unit(task, "prova", harness="agy", opener=opener, wait_s=0)
@@ -370,8 +373,11 @@ def test_claude_opens_a_tab_with_the_id_the_engine_itself_chose(task, lane, monk
 
     argv = opener.calls[0]["argv"]
     assert argv[0] == "claude-finto"
-    assert argv[1] == "--session-id"
-    assert argv[3:5] == ["--permission-mode", "acceptEdits"]
+    assert argv[1] == "--mcp-config", "prima dei flag della sessione: `--strict-mcp-config` chiude questa lista"
+    assert argv[2].endswith(".json"), "il piano dei soli server assegnati, scritto accanto alla copia"
+    assert argv[3] == "--strict-mcp-config", "senza questo flag Claude Code somma i server del proprietario"
+    assert argv[4] == "--session-id"
+    assert argv[6:8] == ["--permission-mode", "acceptEdits"]
     assert "--bypassPermissions" not in argv
     assert result["harness"] == "claude"
     assert result["session"] is None, "nessun transcript in questa macchina finta"

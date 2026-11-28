@@ -667,8 +667,11 @@ def test_a_local_unit_without_a_model_in_the_lane_is_refused(lane, tmp_path):
 
 
 def test_mcp_capability_declared_only_for_supported_adapters():
+    """Ogni harness che sa davvero limitare i server di un worker lo dichiara, e nessun altro."""
     assert registry.get("opencode").capabilities.has("mcp") is True
     assert registry.get("local").capabilities.has("mcp") is True
-    assert registry.get("claude").capabilities.has("mcp") is False
-    assert registry.get("codex").capabilities.has("mcp") is False
-    assert registry.get("agy").capabilities.has("mcp") is False
+    assert registry.get("claude").capabilities.has("mcp") is True
+    assert registry.get("codex").capabilities.has("mcp") is True
+    assert registry.get("openclaw").capabilities.has("mcp") is True
+    assert registry.get("agy").capabilities.has("mcp") is True
+    assert registry.get("dsh").capabilities.has("mcp") is True

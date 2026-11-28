@@ -57,7 +57,7 @@ class Opener:
     def __init__(self) -> None:
         self.calls: list[dict] = []
 
-    def __call__(self, title: str, argv, *, cwd, marker="") -> dict:
+    def __call__(self, title: str, argv, *, cwd, marker="", env=None) -> dict:
         self.calls.append({"title": title, "argv": list(argv), "cwd": Path(cwd), "marker": marker})
         return {"title": title, "launcher": "finto", "pid": 0, "cwd": str(cwd)}
 

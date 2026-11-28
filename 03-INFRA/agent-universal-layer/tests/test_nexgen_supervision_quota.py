@@ -282,12 +282,13 @@ def test_run_unit_starts_the_unit_on_the_other_plan_when_this_one_is_spent(tiers
     )
     monkeypatch.setattr(gate.quota, "percentage_rows", lambda **_kw: ([reading(97.0)], []))
     monkeypatch.setattr(shutil, "which", lambda name: f"{name}-finto")
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     monkeypatch.setenv("ANTIGRAVITY_HOME", str(tmp_path / "antigravity"))
     opened: list = []
 
     result = harness.run_unit(
         task, "prova", wait_s=0,
-        opener=lambda title, argv, *, cwd, marker="": opened.append(list(argv)) or {"title": title, "pid": 9},
+        opener=lambda title, argv, *, cwd, marker="", env=None: opened.append(list(argv)) or {"title": title, "pid": 9},
         lister=lambda: [],
     )
 

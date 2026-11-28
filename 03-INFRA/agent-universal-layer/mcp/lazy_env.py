@@ -35,6 +35,8 @@ INHERITED_PREFIXES = (
     "LC_", "XDG_", "NEXGEN_", "AGENT_", "KNOWLEDGE_VAULT_", "NPM_CONFIG_", "NODE_", "NVM_", "VOLTA_", "UV_",
     "PIPX_", "PYTHON", "LAZY_MCP_",
 )
+#: Gateway-control variables under LAZY_MCP_ that must not leak into spawned child servers.
+GATEWAY_ONLY_VARS = frozenset({"LAZY_MCP_ONLY"})
 
 
 def machine_environment(config_home: str, cache: tuple[tuple, dict[str, str]]) -> tuple[tuple, dict[str, str]]:
@@ -155,6 +157,7 @@ def child_environment(declared: dict[str, str] | None = None) -> dict[str, str]:
     inherited = {
         name: value for name, value in os.environ.items()
         if (name.upper() in INHERITED_EXACT or name.upper().startswith(INHERITED_PREFIXES))
+        and name.upper() not in GATEWAY_ONLY_VARS
         and not is_secret_name(name)
     }
     inherited.update(declared or {})

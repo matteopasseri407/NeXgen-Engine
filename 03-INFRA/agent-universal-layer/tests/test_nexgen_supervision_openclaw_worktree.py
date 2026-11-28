@@ -114,6 +114,10 @@ class Recorder:
         """Una chiave come la stampa `openclaw config get <chiave> --json`, o il suo rifiuto."""
         if self.unreadable:
             return _fail(argv, "config non leggibile")
+        if key == "mcp.servers":
+            # La forma documentata di una chiave che nessuno ha impostato: uscita 1 e
+            # nessun output. `sup` la legge come «il Gateway non monta server MCP».
+            return subprocess.CompletedProcess(list(argv), 1, "", "")
         if key.startswith("agents.entries."):
             return _ok(argv, self.entry) if self.entry else _fail(argv, f"Config path is valid but unset: {key}")
         if key == DEFAULTS_CWD:

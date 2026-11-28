@@ -116,7 +116,7 @@ def test_a_second_run_closes_the_tab_the_unit_already_had(task, copy, monkeypatc
     sessions = [{"id": "ses_nuova", "directory": str(copy), "created": 10**13}]
 
     result = harness.run_unit(
-        task, UNIT, opener=lambda title, argv, *, cwd, marker="": {"title": title, "pid": 4242},
+        task, UNIT, opener=lambda title, argv, *, cwd, marker="", env=None: {"title": title, "pid": 4242},
         lister=lambda: sessions, wait_s=0,
     )
 
@@ -133,7 +133,7 @@ def test_a_unit_with_no_tab_in_the_journal_costs_no_process_table_read(task, cop
     sessions = [{"id": "ses_nuova", "directory": str(copy), "created": 10**13}]
 
     result = harness.run_unit(
-        task, UNIT, opener=lambda title, argv, *, cwd, marker="": {"title": title, "pid": 4242},
+        task, UNIT, opener=lambda title, argv, *, cwd, marker="", env=None: {"title": title, "pid": 4242},
         lister=lambda: sessions, wait_s=0,
     )
 

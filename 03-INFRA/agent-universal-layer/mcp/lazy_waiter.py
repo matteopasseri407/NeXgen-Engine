@@ -30,6 +30,20 @@ HINT_KEYS = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint
 AUDIT_LOCK = threading.Lock()
 
 
+def append_audit(path: str, server: str, tool: str, action: str, confirmed: bool = False) -> None:
+    """Append one JSONL audit event, ignoring unwritable log paths."""
+    try:
+        with AUDIT_LOCK:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({
+                    "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                    "server": server, "tool": tool, "action": action,
+                    "confirmed": confirmed,
+                }) + "\n")
+    except OSError:  # nexgen: allow reason="an unwritable audit log must never fail the tool call it records"
+        pass
+
+
 
 def _unknown_server(server: str, servers: dict[str, Any]) -> dict[str, Any]:
     """The error for a server name that is not in the index, saying what arrived and what exists.
@@ -92,16 +106,7 @@ class Waiter:
             worker.join(timeout=max(0.0, deadline - time.monotonic()))
 
     def _audit(self, server: str, tool: str, action: str, confirmed: bool = False) -> None:
-        try:
-            with AUDIT_LOCK:
-                with open(self._audit_path(), "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps({
-                        "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                        "server": server, "tool": tool, "action": action,
-                        "confirmed": confirmed,
-                    }) + "\n")
-        except OSError:  # nexgen: allow reason="an unwritable audit log must never fail the tool call it records"
-            pass
+        append_audit(self._audit_path(), server, tool, action, confirmed=confirmed)
 
     def _handle(self, name: str, spec: dict[str, Any]) -> lazy_server_handle.ServerHandle:
         with self._lock:

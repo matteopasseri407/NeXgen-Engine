@@ -96,15 +96,15 @@ Those two values are the defaults when the key is absent.
 A name nobody registered is refused before a turn starts, naming the typo and the names that exist.
 `sup run --harness <name>` and `sup scout --harness <name>` use that harness for that run only, and the journal records which one actually ran the unit, so the review delivery goes back to the same session.
 
-| harness | opens a tab | headless | finds the session | sends a turn | state | cost | tokens | writes permissions | resume | scout | frees a folder | stops a push | mcp |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `opencode` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | project profile + blocked pushurl | yes |
-| `local` (OpenCode + local provider) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | project profile + blocked pushurl | yes |
-| `claude` | yes | yes | yes | yes | yes | yes | yes | yes (`.claude/settings.json`) | yes | yes | no | project profile + blocked pushurl | no |
-| `codex` | yes | yes | yes | yes | yes | no (said unreadable) | yes | no (launch sandbox) | yes | yes | no | `workspace-write` without network + blocked pushurl | no |
-| `openclaw` | yes (a session, not a window) | yes | yes | yes | yes (the turn's own envelope) | yes | yes | no | yes | no | no | blocked pushurl only | no |
-| `agy` | yes | yes | yes | yes | yes (process table) | no | no | no | yes | yes | no | blocked pushurl only | no |
-| `dsh` | no (always headless) | yes | yes (from the turn's own NDJSON) | yes (`--session-id`) | yes (process table and `final` event) | no | yes | no | yes (the next turn) | no | no | blocked pushurl only (workspace-write preset, approvals denied) | no |
+| harness | opens a tab | headless | finds the session | sends a turn | state | cost | tokens | writes permissions | resume | scout | frees a folder | stops a push |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `opencode` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | project profile + blocked pushurl |
+| `local` (OpenCode + local provider) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | project profile + blocked pushurl |
+| `claude` | yes | yes | yes | yes | yes | yes | yes | yes (`.claude/settings.json`) | yes | yes | no | project profile + blocked pushurl |
+| `codex` | yes | yes | yes | yes | yes | no (said unreadable) | yes | no (launch sandbox) | yes | yes | no | `workspace-write` without network + blocked pushurl |
+| `openclaw` | yes (a session, not a window) | yes | yes | yes | yes (the turn's own envelope) | yes | yes | no | yes | no | no | blocked pushurl only |
+| `agy` | yes | yes | yes | yes | yes (process table) | no | no | no | yes | yes | no | blocked pushurl only |
+| `dsh` | no (always headless) | yes | yes (from the turn's own NDJSON) | yes (`--session-id`) | yes (process table and `final` event) | no | yes | no | yes (the next turn) | no | no | blocked pushurl only (workspace-write preset, approvals denied) |
 
 The table answers "can this harness do it", and does not promise that every operation is useful.
 `agy` opens a tab and writes its report, and finds its session by looking up the copy folder or brief in agy's local SQLite database (`~/.gemini/antigravity-cli/conversations/<uuid>.db`) in read-only mode, refusing when ambiguous.
@@ -114,13 +114,24 @@ Codex can execute and resume, but its cost is not exposed in a form the engine r
 `openclaw` opens no window of its own: its session is the work surface, and the section below says how it is driven.
 The "stops a push" column is the real stop behind the others: a harness with no project profile is still running in a copy whose `pushurl` points at a blocked URL.
 
-The `mcp` column says whether the profile in the copy can choose the MCP servers.
-A unit starts with none: the supervisor names the ones it needs with `sup unit ... --mcp <name>`, repeatable, and the journal keeps the list, which `sup status` shows.
-For an OpenCode worker the profile is the copy's `opencode.json`, and it switches off every server the owner's global configuration declares and the unit did not get.
-The entry uses the native OpenCode 2 shape (`mcp.servers.<name>` with `disabled`, `type` plus `command` or `url`: the fields `opencode.ai/config.json` requires of `Mcp.LocalConfigEncoded` and `Mcp.RemoteConfigEncoded`), and it repeats the transport of the global definition so it stays valid whether OpenCode merges the two configurations or lets the project entry replace the global one.
-Environment variables, headers and OAuth credentials are not copied: they stay in the global file, which is only read and never written.
-A server the unit asked for and the global file disables is switched back on in the same place, and a name no configuration declares stops the run with a message listing the servers that exist, instead of leaving the unit without the server it asked for.
-Claude Code is `no` because its only switch, `--strict-mcp-config`, is a launch flag and not a project file; Codex and Antigravity write no project profile at all.
+A unit starts with no MCP server at all: the supervisor names the ones it needs with `sup unit ... --mcp <name>`, repeatable, and the journal keeps the list, which `sup status` shows.
+The name is written in the spelling of one harness and compared folding case and the `-`/`_` difference, so `vault-library` in Claude Code and `vault_library` in Codex are the same server.
+A name no global configuration declares stops the unit with a message listing the servers that exist, and a credential written out in a definition stops it too: the value belongs in an environment variable, reached as `${NAME}`, or as `${credential:NAME}` in dsh.
+
+Servers behind the lazy gateway arrive as one stdio entry named `lazy-mcp`, carrying the variable `LAZY_MCP_ONLY=<assigned names>`.
+The gateway lists and starts only those servers, on request; a server outside the list is invisible and cannot be started, and the children do not inherit the variable.
+So a lazy server is assigned by its own name, never by asking for the gateway.
+
+How far each harness goes is its own answer:
+
+| harness | isolates? | how |
+|---|---|---|
+| `opencode`, `local` | yes | the project profile in the copy: every global server the unit was not given is switched off by name, and `lazy-mcp` carries `LAZY_MCP_ONLY` |
+| `claude` | yes | `--mcp-config <plan> --strict-mcp-config` on every command. The plan sits in the task folder, beside the copy, and credentials stay `${VAR}`. Verified live on 2.1.330: without the flags a worker saw 7 servers, the claude.ai connectors among them; with the plan, only the assigned ones |
+| `codex` | yes | `-c features.apps=false -c features.plugins=false -c features.remote_plugin=false` plus `-c mcp_servers.<name>.enabled=…` for every server of the configuration. Without apps and plugins off, Codex also starts the ChatGPT account's connectors and the plugins' own servers (Canva, Notion, computer use). The command carries names, never a definition or a credential. Verified with `codex mcp list` on 0.155.1; the live turn is not verified, because the account in use has no access to a Codex model |
+| `agy` | yes | a user profile per unit (`USERPROFILE`) beside the copy, with a manifest of the assigned servers only. The unit's conversations live there, not in the owner's agy. The login works (verified on 1.5.19) |
+| `dsh` | yes, with one limit | the `headless` profile has no `mcp-manager`: a unit mounts one `@deepseek-ai/dsh-mcp-client` plugin per server, through a patch written for the turn. The headless profile has no credentials service either, so a server that authenticates with `${credential:…}` (for example `vault-library`) stops the unit. For `lazy-mcp` the children's credentials are removed, and the plan says so |
+| `openclaw` | no, it stops | a gateway turn sees every server the Gateway mounts and has no flag to limit them; `agent exec` would isolate, but it is a single turn with no session, no corrections and no cost. If the Gateway mounts at least one server, the unit does not start, and the message says to use another harness |
 
 ## OpenClaw as a harness, and the Workboard
 
@@ -191,7 +202,9 @@ A push from the copy fails with `remote helper 'nexgen-sup-disabled' aborted ses
 Shared git hooks are never touched: they live in the common directory and stay exactly as the owner installed them.
 
 `--mcp <name>` is how the supervisor gives the unit a connector it actually needs.
-Without it the copy's profile has no MCP server at all, and every global one is switched off in the copy by name, as the `mcp` column above says: the connectors the owner uses in their own sessions are not the executor's budget.
+Without it the unit has no MCP server at all, and every global one is switched off in the copy by name, as the table above says: the connectors the owner uses in their own sessions are not the executor's budget.
+For an OpenCode worker the profile is the copy's `opencode.json`, and the entry keeps the native OpenCode 2 shape (`mcp.servers.<name>` with `disabled`, `type` plus `command` or `url`), repeating the transport of the global definition; environment variables, headers and OAuth credentials are not copied, and a server the unit asked for and the global file disables is switched back on in the same place.
+`--mcp lazy-mcp` with no server name is refused, because it would open the whole catalog (about 18 servers): the lazy servers are assigned by name, one at a time.
 
 A `.worktreeinclude` at the repository root is read, with the gitignore syntax and the two rules the same file carries in Claude Code, Conductor, Codex and `ccmanager`: a path is carried into the new copy only when a pattern of that file matches it **and** git really ignores it.
 So a `.env` or a local config the work cannot run without is there, a tracked file is never copied over the copy, and the unit's `22-ambiente-<unità>.md` names what was carried.

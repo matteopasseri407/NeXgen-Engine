@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- Supervision: `--mcp` now works on every harness (claude, codex, agy and dsh beside opencode). A worker receives only the servers assigned to it, and none without an assignment; a harness that cannot isolate them (OpenClaw through the Gateway) stops the unit instead of starting with the global catalog
+- lazy-mcp: `LAZY_MCP_ONLY=<names>` limits the gateway to the listed servers, for the listing and for the start alike; the children do not inherit the variable; an unknown name is ignored and flagged in the audit log
+- Supervision: `--mcp lazy-mcp` with no server name is refused, because it would open the whole catalog; the lazy servers are assigned by name
+
 ### Fixed
 
 - `nexgen release ship` no longer merges on a pull request whose required checks have not all reported yet: `gh pr checks --required --watch` judged only the checks it could see, and a second after a push that was this machine's smoke alone, so the merge hit the branch protection. Every required check must answer on the head being released

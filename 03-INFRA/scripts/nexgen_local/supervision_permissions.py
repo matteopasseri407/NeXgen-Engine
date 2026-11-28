@@ -23,6 +23,7 @@ from nexgen_core.jsonc import parse_jsonc
 from nexgen_core.paths import opencode_config_path
 from nexgen_core.processes import windows_command_argv
 
+from . import supervision_mcp as mcp_plan
 from . import supervision_state as state
 from .supervision_state import SupervisionError
 
@@ -40,6 +41,10 @@ API_TIMEOUT_S = 120.0
 
 class PermissionProfileError(SupervisionError):
     """The profile cannot be written, or the harness refused the question about a request."""
+
+
+class _McpProfileError(mcp_plan.McpAssignmentError, PermissionProfileError):
+    """An MCP assignment problem raised while writing the OpenCode project profile."""
 
 
 def profile_rules(copy: str | Path, task: str | Path) -> list[dict]:
@@ -164,36 +169,36 @@ def _apply_mcp_isolation(
     mcp: list[str] | tuple[str, ...] | None = None,
     global_servers: dict[str, dict] | None = None,
 ) -> None:
-    """Switch off, in the project's config, every global MCP server the unit did not get.
-
-    A unit has no MCP server unless the supervisor named one. The project entry is
-    the native OpenCode 2 shape (`mcp.servers.<name>` with `disabled`, see
-    `opencode.ai/config.json`: `Mcp.LocalConfigEncoded` and `Mcp.RemoteConfigEncoded`),
-    and it repeats the `type` and the `command`/`url` of the global definition, so
-    the entry validates whether OpenCode merges it onto the global one or replaces
-    it. A server the unit asked for and the global file disables is switched back
-    on here, for the same reason. A name nothing declares is refused instead of
-    silently leaving the unit without the server it needs.
-    """
+    """Switch off unassigned global MCP servers and scope `lazy-mcp` when lazy servers are assigned."""
     servers = global_mcp_servers() if global_servers is None else dict(global_servers)
-    assigned = {str(name).strip() for name in (mcp or []) if str(name).strip()}
     existing = _project_mcp_servers(current) or {}
-    declared = set(servers) | _declared_mcp_names(current)
-    unknown = sorted(assigned - declared)
-    if unknown:
-        available = ", ".join(sorted(servers)) or "nessuno"
-        raise PermissionProfileError(
-            "server MCP assegnato ma non dichiarato nella configurazione globale di OpenCode "
-            f"né in quella del progetto: {', '.join(unknown)} (globali disponibili: {available})"
+    try:
+        assignment = mcp_plan.resolve_assignment(
+            mcp, servers, "opencode", "OpenCode", extra_names=_declared_mcp_names(current),
         )
+    except mcp_plan.McpAssignmentError as exc:
+        raise _McpProfileError(str(exc)) from exc
+    gw_fold = mcp_plan.fold(mcp_plan.GATEWAY_NAME)
+    always = {k: v for k, v in servers.items() if mcp_plan.fold(k) != gw_fold}
+    gateway_key = next((k for k in servers if mcp_plan.fold(k) == gw_fold), "")
     overrides = {
-        name: _mcp_switch(name, entry, enabled=name in assigned)
-        for name, entry in servers.items()
-        if (name in assigned and _mcp_disabled(entry)) or name not in assigned
+        name: _mcp_switch(name, entry, enabled=name in assignment.direct)
+        for name, entry in always.items()
+        if (name in assignment.direct and _mcp_disabled(entry)) or name not in assignment.direct
     }
+    if gateway_key:
+        if assignment.lazy and assignment.gateway_entry is not None:
+            body = _mcp_switch(gateway_key, assignment.gateway_entry, enabled=True)
+            body["environment"] = mcp_plan.with_lazy_only(
+                assignment.gateway_entry, assignment.lazy,
+                env_key="environment", strip_secret_keys=True,
+            )["environment"]
+            overrides[gateway_key] = body
+        else:
+            overrides[gateway_key] = _mcp_switch(gateway_key, servers[gateway_key], enabled=False)
     stale = [
-        name for name in assigned
-        if name in servers and isinstance(existing.get(name), dict)
+        name for name in assignment.direct
+        if name in always and isinstance(existing.get(name), dict)
         and existing[name].get("disabled") is True and name not in overrides
     ]
     if not overrides and not stale:

@@ -64,12 +64,16 @@ def test_the_first_turn_uses_the_headless_form_not_a_resume(tmp_path, monkeypatc
             seen["argv"] = argv
             self.pid = 4321
 
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude-config"))
     monkeypatch.setattr(launch.subprocess, "Popen", FakePopen)
-    monkeypatch.setattr(registry.get("claude"), "locate", lambda: "claude")
+    claude_adapter = registry.get("claude")
+    monkeypatch.setattr(claude_adapter, "locate", lambda: "claude")
     copy = tmp_path / "23-unita-prova"
     copy.mkdir()
+    claude_adapter.prepare_mcp("", copy, [])
 
-    runner = harness._runner_for(registry.get("claude"), first=True)
+    runner = harness._runner_for(claude_adapter, first=True)
     runner("id-nuovo", "punta al brief", copy, "")
 
     assert "--session-id" in seen["argv"] and "--resume" not in seen["argv"]

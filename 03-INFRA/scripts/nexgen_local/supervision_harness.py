@@ -114,6 +114,7 @@ def _dispatch_unit_attempt(
     adapter = _adapter(chosen)
     if adapter.capabilities.has("write_permissions"):
         adapter.write_profile(task_id, folder, model=model, mcp=record.get("mcp"))
+    adapter.prepare_mcp(task_id, folder, record.get("mcp"))
     prompt = prompt_text(task_id, name, brief, harness=chosen)
     previous = None if force_new else state.harness_session_record(task_id, chosen)
     foreign = bool(previous and _foreign_copy(previous.get("folder") or "", folder))
@@ -229,6 +230,7 @@ def send_corrections(
         raise HarnessError(f"file di revisione sparito: {path}")
     if adapter.capabilities.has("write_permissions"):
         adapter.write_profile(task_id, folder, mcp=record.get("mcp"))
+    adapter.prepare_mcp(task_id, folder, record.get("mcp"))
     prompt = corrections_text(task_id, name, path, round_no)
     allowed = policy.allowed_models()
     previous = _resolve_unit_session(task_id, name, chosen, record, folder)
@@ -414,15 +416,21 @@ def _opening(adapter, task_id: str, unit: str) -> tuple:
     return chosen, executable, identifier
 
 
+def _tab_env(adapter, folder: Path) -> dict:
+    """`env=…` for the window, only when the adapter's MCP isolation lives in the environment."""
+    env = adapter.mcp_env(folder)
+    return {"env": env} if env else {}
+
+
 def _open_tab(
     task_id: str, unit: str, folder: Path, prompt: str, opener, adapter, executable: str,
     chosen: str, *, model: str, event: str, extra: dict,
 ) -> tuple[dict, dict]:
     """The visible tab itself, its event in the journal, and whether the model reached it."""
-    argv = adapter.tab_argv(executable, folder, prompt, session=chosen, model=model)
+    argv = adapter.mcp_argv(adapter.tab_argv(executable, folder, prompt, session=chosen, model=model), folder)
     handle = opener(
         f"esecutore · {unit}", argv, cwd=folder,
-        marker=windows.tab_marker(task_id, "esecutore"),
+        marker=windows.tab_marker(task_id, "esecutore"), **_tab_env(adapter, folder),
     )
     state.append_event(
         task_id, event, unit=unit, harness=adapter.name, window=str(handle.get("title", "")),
@@ -656,8 +664,8 @@ def _reopen_tab(
     adapter.require("resume", "una scheda chiusa non può essere riaperta")
     handle = (opener or windows.open_window)(
         f"esecutore · {unit}",
-        adapter.resume_argv(_executable_for(adapter), session, folder, prompt),
-        cwd=folder, marker=windows.tab_marker(task_id, "esecutore"),
+        adapter.mcp_argv(adapter.resume_argv(_executable_for(adapter), session, folder, prompt), folder),
+        cwd=folder, marker=windows.tab_marker(task_id, "esecutore"), **_tab_env(adapter, folder),
     )
     state.append_event(
         task_id, event, unit=unit, harness=adapter.name, window=str(handle.get("title", "")),
