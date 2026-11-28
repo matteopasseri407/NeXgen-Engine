@@ -16,6 +16,12 @@ of any engine release.
 - lazy-mcp: `LAZY_MCP_ONLY=<names>` limits the gateway to the listed servers, for the listing and for the start alike; the children do not inherit the variable; an unknown name is ignored and flagged in the audit log
 - Supervision: `--mcp lazy-mcp` with no server name is refused, because it would open the whole catalog; the lazy servers are assigned by name
 
+### Security
+
+- Breaking: the OCR API now refuses every request when `VAULT_OCR_TOKEN` is not set: set the token, or opt back in with `VAULT_OCR_ALLOW_NO_TOKEN=1`. `bootstrap-vps.sh` generates the token like every other secret, and an existing `.env` keeps the value it already has; a stack with no token at all answers `503 VAULT_OCR_TOKEN not configured` instead of running unauthenticated, and `GET /health` stays open so the container healthcheck keeps working
+- The OCR API bounds concurrency and request time instead of letting parallel calls pile up on the threadpool. uvicorn refuses past `--limit-concurrency 4` connections, `VAULT_OCR_MAX_CONCURRENT` (default 2) answers `429` with a `Retry-After` header when it is full, and `VAULT_OCR_REQUEST_TIMEOUT_S` (default 120) answers `504`
+- vault-mcp: `EXCLUDE_PATH_PREFIXES` and `WRITE_EXCLUDE_PATH_PREFIXES` now add to a fixed floor (`99-SECRETS`, and `.git` for writes) instead of replacing it: a custom list no longer reopens the secrets folder
+
 ### Fixed
 
 - `nexgen release ship` no longer merges on a pull request whose required checks have not all reported yet: `gh pr checks --required --watch` judged only the checks it could see, and a second after a push that was this machine's smoke alone, so the merge hit the branch protection. Every required check must answer on the head being released

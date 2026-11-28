@@ -15,20 +15,20 @@ from PIL import Image
 from rapidocr import RapidOCR
 
 MAX_BYTES = int(os.getenv("VAULT_OCR_MAX_BYTES", "15728640"))
+MAX_CONCURRENT = max(1, int(os.getenv("VAULT_OCR_MAX_CONCURRENT", "2")))
+REQUEST_TIMEOUT_S = float(os.getenv("VAULT_OCR_REQUEST_TIMEOUT_S", "120"))
+RETRY_AFTER_SECONDS = "5"
 READ_CHUNK_BYTES = 65536
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 ENGINE: RapidOCR | None = None
 
 # Bearer-token gate, extending the pattern already used by n8n-mcp/
-# vault-library to this service. Optional by design: this API has
-# historically had no auth at all and is normally reached only via an SSH
-# tunnel bound to 127.0.0.1 (see ../../README.md), so requiring a token
-# unconditionally would break every existing local/tunnel-only deploy the
-# moment this ships. If VAULT_OCR_TOKEN is unset or empty, requests are
-# still accepted but a warning is logged once (not once per request) so an
-# operator notices the gap. Set VAULT_OCR_TOKEN (see .env.example) to
-# actually require the header.
+# vault-library to this service. Fail-closed by default: if VAULT_OCR_TOKEN
+# is unset or empty, POST /ocr returns HTTP 503 unless
+# VAULT_OCR_ALLOW_NO_TOKEN=1 is set explicitly for backward-compatible
+# local/tunnel-only deploys (in which case a warning is logged once).
 VAULT_OCR_TOKEN = os.getenv("VAULT_OCR_TOKEN", "").strip()
+ALLOW_NO_TOKEN = os.getenv("VAULT_OCR_ALLOW_NO_TOKEN", "").strip() == "1"
 _logger = logging.getLogger("vault_ocr_api")
 _warned_no_token = False
 
@@ -36,14 +36,16 @@ _warned_no_token = False
 async def require_ocr_token(authorization: str | None = Header(default=None)) -> None:
     global _warned_no_token
     if not VAULT_OCR_TOKEN:
-        if not _warned_no_token:
-            _logger.warning(
-                "VAULT_OCR_TOKEN is not set: the OCR API is accepting requests "
-                "without authentication. Set VAULT_OCR_TOKEN in .env to require "
-                "a bearer token (see .env.example)."
-            )
-            _warned_no_token = True
-        return
+        if ALLOW_NO_TOKEN:
+            if not _warned_no_token:
+                _logger.warning(
+                    "VAULT_OCR_TOKEN is not set (VAULT_OCR_ALLOW_NO_TOKEN=1): the OCR API "
+                    "is accepting requests without authentication. Set VAULT_OCR_TOKEN in "
+                    ".env to require a bearer token (see .env.example)."
+                )
+                _warned_no_token = True
+            return
+        raise HTTPException(status_code=503, detail="VAULT_OCR_TOKEN not configured")
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="missing bearer token")
     presented = authorization.removeprefix("Bearer ").strip()
@@ -62,6 +64,9 @@ app = FastAPI(
 #: One recognition at a time: the engine is CPU-bound and sized for a small VPS, and two at once
 #: only make both slower and risk the memory limit.
 _ENGINE_LOCK = threading.Lock()
+#: Bounds queued/active OCR requests so excess traffic fails fast with 429 instead of
+#: piling up unbounded tasks on the threadpool executor.
+_OCR_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT)
 
 
 def get_engine() -> RapidOCR:
@@ -135,12 +140,7 @@ def health() -> dict[str, Any]:
     }
 
 
-@app.post("/ocr")
-async def ocr(
-    file: UploadFile = File(...),
-    min_confidence: float = Form(0.0),
-    _auth: None = Depends(require_ocr_token),
-) -> dict[str, Any]:
+async def _process_ocr_request(file: UploadFile, min_confidence: float) -> dict[str, Any]:
     data = await read_upload_within_limit(file, MAX_BYTES)
     if not data:
         raise HTTPException(status_code=400, detail="empty upload")
@@ -192,3 +192,30 @@ async def ocr(
         "markdown": markdown_from_lines(lines),
         "lines": lines,
     }
+
+
+@app.post("/ocr")
+async def ocr(
+    file: UploadFile = File(...),
+    min_confidence: float = Form(0.0),
+    _auth: None = Depends(require_ocr_token),
+) -> dict[str, Any]:
+    if _OCR_SEMAPHORE.locked():
+        raise HTTPException(
+            status_code=429,
+            detail="too many concurrent OCR requests",
+            headers={"Retry-After": RETRY_AFTER_SECONDS},
+        )
+    await _OCR_SEMAPHORE.acquire()
+    try:
+        return await asyncio.wait_for(
+            _process_ocr_request(file, min_confidence),
+            timeout=REQUEST_TIMEOUT_S,
+        )
+    except TimeoutError as exc:
+        raise HTTPException(
+            status_code=504,
+            detail=f"OCR request timed out after {REQUEST_TIMEOUT_S}s",
+        ) from exc
+    finally:
+        _OCR_SEMAPHORE.release()

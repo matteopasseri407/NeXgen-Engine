@@ -9,9 +9,10 @@ Covers the NX-02 audit fix (2026-07-10):
     of buffering the whole body first (await file.read()) and checking
     the size afterwards.
 
-Covers the auth hardening pass (2026-07-12, finding B): POST /ocr gates on
-an optional VAULT_OCR_TOKEN bearer token, defaulting to WARN-and-allow when
-unset for backward compatibility with existing local/tunnel-only deploys.
+Covers the auth hardening pass: POST /ocr fails closed (HTTP 503) when
+VAULT_OCR_TOKEN is unset or empty unless VAULT_OCR_ALLOW_NO_TOKEN=1 is set
+explicitly, and enforces bounded concurrency (429 + Retry-After) and per-
+request timeout (504).
 
 rapidocr/onnxruntime are intentionally NOT installed for these tests (too
 heavy for a unit-test run): a stub module satisfies app.py's top-level
@@ -30,7 +31,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PIL import Image
+
+# The API's own dependencies live in its image, not in the engine's test environment:
+# where they are missing (the discipline proof, the engine suite) this file is skipped,
+# and the OCR job that installs requirements.txt runs it.
+pytest.importorskip("PIL")
+pytest.importorskip("fastapi")
+from PIL import Image  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parents[1]
 APP_PATH = API_DIR / "app.py"
@@ -90,7 +97,14 @@ def load_app_module():
 
 
 @pytest.fixture
-def app_module():
+def app_module(monkeypatch):
+    for var in (
+        "VAULT_OCR_TOKEN",
+        "VAULT_OCR_ALLOW_NO_TOKEN",
+        "VAULT_OCR_MAX_CONCURRENT",
+        "VAULT_OCR_REQUEST_TIMEOUT_S",
+    ):
+        monkeypatch.delenv(var, raising=False)
     return load_app_module()
 
 
@@ -108,11 +122,12 @@ class FakeEngine:
 
 
 @pytest.fixture
-def client(app_module, monkeypatch):
+def client(monkeypatch):
     from fastapi.testclient import TestClient
 
-    monkeypatch.setattr(app_module, "get_engine", lambda: FakeEngine())
-    return TestClient(app_module.app)
+    mod = load_app_module_with_token(monkeypatch, None, allow_no_token="1")
+    monkeypatch.setattr(mod, "get_engine", lambda: FakeEngine())
+    return TestClient(mod.app)
 
 
 def _image_bytes(fmt: str, size=(10, 10), color=(200, 50, 50)) -> bytes:
@@ -141,12 +156,13 @@ def test_format_outside_allowlist_is_rejected(client):
     assert "GIF" in response.json()["detail"]
 
 
-def test_oversized_upload_is_rejected_end_to_end(app_module, monkeypatch):
+def test_oversized_upload_is_rejected_end_to_end(monkeypatch):
     from fastapi.testclient import TestClient
 
-    monkeypatch.setattr(app_module, "get_engine", lambda: FakeEngine())
-    monkeypatch.setattr(app_module, "MAX_BYTES", 100)
-    client = TestClient(app_module.app)
+    mod = load_app_module_with_token(monkeypatch, None, allow_no_token="1")
+    monkeypatch.setattr(mod, "get_engine", lambda: FakeEngine())
+    monkeypatch.setattr(mod, "MAX_BYTES", 100)
+    client = TestClient(mod.app)
 
     payload = _image_bytes("PNG", size=(200, 200))  # comfortably over 100 bytes once encoded
     assert len(payload) > 100
@@ -211,24 +227,36 @@ def test_read_upload_within_limit_returns_full_body_when_within_limit(app_module
     assert fake.bytes_served == 500
 
 
-# --- Auth (finding B): POST /ocr gates on an optional VAULT_OCR_TOKEN. ------
+# --- Auth: POST /ocr fails closed unless VAULT_OCR_TOKEN or explicit opt-out is set. ---
 
 
-def load_app_module_with_token(monkeypatch, token: str | None) -> Any:
-    """Loads a fresh app.py with VAULT_OCR_TOKEN set (or explicitly unset)
-    BEFORE import, since app.py reads it into a module-level constant at
-    import time -- setting it after the fact on the loaded module would not
-    exercise the same code path a real process start does."""
-    if token is None:
-        monkeypatch.delenv("VAULT_OCR_TOKEN", raising=False)
-    else:
-        monkeypatch.setenv("VAULT_OCR_TOKEN", token)
+def load_app_module_with_token(
+    monkeypatch,
+    token: str | None,
+    *,
+    allow_no_token: str | None = None,
+    max_concurrent: str | None = None,
+    request_timeout_s: str | None = None,
+) -> Any:
+    """Loads a fresh app.py with env vars set (or explicitly unset) BEFORE
+    import, since app.py reads them into module-level constants at import time."""
+    env_map = {
+        "VAULT_OCR_TOKEN": token,
+        "VAULT_OCR_ALLOW_NO_TOKEN": allow_no_token,
+        "VAULT_OCR_MAX_CONCURRENT": max_concurrent,
+        "VAULT_OCR_REQUEST_TIMEOUT_S": request_timeout_s,
+    }
+    for name, value in env_map.items():
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
     return load_app_module()
 
 
 @pytest.fixture
 def client_no_token(monkeypatch):
-    """Default/backward-compatible posture: VAULT_OCR_TOKEN unset."""
+    """Default fail-closed posture: VAULT_OCR_TOKEN unset and no opt-out."""
     from fastapi.testclient import TestClient
 
     mod = load_app_module_with_token(monkeypatch, None)
@@ -237,8 +265,18 @@ def client_no_token(monkeypatch):
 
 
 @pytest.fixture
+def client_allow_no_token(monkeypatch):
+    """Explicit opt-out: VAULT_OCR_TOKEN unset with VAULT_OCR_ALLOW_NO_TOKEN=1."""
+    from fastapi.testclient import TestClient
+
+    mod = load_app_module_with_token(monkeypatch, None, allow_no_token="1")
+    monkeypatch.setattr(mod, "get_engine", lambda: FakeEngine())
+    return TestClient(mod.app)
+
+
+@pytest.fixture
 def client_with_token(monkeypatch):
-    """VAULT_OCR_TOKEN set: the API now requires a matching bearer token."""
+    """VAULT_OCR_TOKEN set: the API requires a matching bearer token."""
     from fastapi.testclient import TestClient
 
     mod = load_app_module_with_token(monkeypatch, "s3cr3t-test-token")
@@ -246,23 +284,49 @@ def client_with_token(monkeypatch):
     return TestClient(mod.app)
 
 
-def test_ocr_without_token_configured_accepts_unauthenticated_requests(client_no_token):
-    """Backward compatibility: an operator who never set VAULT_OCR_TOKEN
-    (every deploy before this hardening pass, and any local/tunnel-only
-    deploy today) must keep working exactly as before."""
+def test_ocr_without_token_configured_fails_closed_with_503(client_no_token):
     response = client_no_token.post(
+        "/ocr",
+        files={"file": ("page.png", _image_bytes("PNG"), "image/png")},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "VAULT_OCR_TOKEN not configured"
+
+
+def test_ocr_with_empty_token_and_non_one_opt_out_fails_closed_with_503(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    mod = load_app_module_with_token(monkeypatch, "   ", allow_no_token="0")
+    monkeypatch.setattr(mod, "get_engine", lambda: FakeEngine())
+    client = TestClient(mod.app)
+
+    response = client.post(
+        "/ocr",
+        files={"file": ("page.png", _image_bytes("PNG"), "image/png")},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "VAULT_OCR_TOKEN not configured"
+
+
+def test_health_endpoint_stays_open_when_token_is_not_configured(client_no_token):
+    response = client_no_token.get("/health")
+    assert response.status_code == 200
+
+
+def test_ocr_with_allow_no_token_accepts_unauthenticated_requests(client_allow_no_token):
+    response = client_allow_no_token.post(
         "/ocr",
         files={"file": ("page.png", _image_bytes("PNG"), "image/png")},
     )
     assert response.status_code == 200
 
 
-def test_ocr_without_token_configured_logs_warning_once(client_no_token, caplog):
+def test_ocr_with_allow_no_token_logs_warning_once(client_allow_no_token, caplog):
     import logging
 
     with caplog.at_level(logging.WARNING, logger="vault_ocr_api"):
         for _ in range(3):
-            client_no_token.post(
+            client_allow_no_token.post(
                 "/ocr",
                 files={"file": ("page.png", _image_bytes("PNG"), "image/png")},
             )
@@ -351,3 +415,171 @@ def test_recognition_does_not_freeze_the_event_loop(app_module, monkeypatch):
     body, ticks = asyncio.run(scenario())
     assert body["status"] == "ok"
     assert ticks >= 10, f"the loop only ran {ticks} times while the engine worked"
+
+
+def test_dockerfile_sets_uvicorn_limit_concurrency():
+    dockerfile = (API_DIR / "Dockerfile").read_text(encoding="utf-8")
+    assert '"--limit-concurrency", "4"' in dockerfile
+
+
+def test_concurrency_limit_defaults_to_two_and_returns_429_when_busy(monkeypatch):
+    import threading
+
+    import httpx
+
+    mod = load_app_module_with_token(monkeypatch, None, allow_no_token="1")
+    assert mod.MAX_CONCURRENT == 2
+    assert mod.REQUEST_TIMEOUT_S == 120.0
+
+    release = threading.Event()
+    entered = threading.Event()
+
+    class BlockingEngine:
+        def __call__(self, data, text_score=None):
+            entered.set()
+            release.wait(timeout=2.0)
+            return FakeOCRResult()
+
+    monkeypatch.setattr(mod, "get_engine", lambda: BlockingEngine())
+    payload = _image_bytes("PNG")
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=mod.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as async_client:
+            req1 = asyncio.create_task(
+                async_client.post("/ocr", files={"file": ("1.png", payload, "image/png")})
+            )
+            req2 = asyncio.create_task(
+                async_client.post("/ocr", files={"file": ("2.png", payload, "image/png")})
+            )
+            for _ in range(200):
+                if entered.is_set() and mod._OCR_SEMAPHORE.locked():
+                    break
+                await asyncio.sleep(0.01)
+            assert mod._OCR_SEMAPHORE.locked()
+
+            req3 = await async_client.post("/ocr", files={"file": ("3.png", payload, "image/png")})
+            release.set()
+            res1, res2 = await asyncio.gather(req1, req2)
+            return res1, res2, req3
+
+    res1, res2, res3 = asyncio.run(scenario())
+    assert res1.status_code == 200
+    assert res2.status_code == 200
+    assert res3.status_code == 429
+    assert int(res3.headers["Retry-After"]) >= 1
+    assert not mod._OCR_SEMAPHORE.locked()
+
+
+def test_max_concurrent_is_configurable_via_env(monkeypatch):
+    import threading
+
+    import httpx
+
+    mod = load_app_module_with_token(monkeypatch, None, allow_no_token="1", max_concurrent="1")
+    assert mod.MAX_CONCURRENT == 1
+
+    release = threading.Event()
+    entered = threading.Event()
+
+    class BlockingEngine:
+        def __call__(self, data, text_score=None):
+            entered.set()
+            release.wait(timeout=2.0)
+            return FakeOCRResult()
+
+    monkeypatch.setattr(mod, "get_engine", lambda: BlockingEngine())
+    payload = _image_bytes("PNG")
+
+    async def scenario():
+        transport = httpx.ASGITransport(app=mod.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as async_client:
+            req1 = asyncio.create_task(
+                async_client.post("/ocr", files={"file": ("1.png", payload, "image/png")})
+            )
+            for _ in range(200):
+                if entered.is_set() and mod._OCR_SEMAPHORE.locked():
+                    break
+                await asyncio.sleep(0.01)
+            assert mod._OCR_SEMAPHORE.locked()
+
+            req2 = await async_client.post("/ocr", files={"file": ("2.png", payload, "image/png")})
+            release.set()
+            res1 = await req1
+            return res1, req2
+
+    res1, res2 = asyncio.run(scenario())
+    assert res1.status_code == 200
+    assert res2.status_code == 429
+    assert "Retry-After" in res2.headers
+
+
+def test_request_timeout_returns_504_and_releases_semaphore(monkeypatch):
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    mod = load_app_module_with_token(
+        monkeypatch,
+        None,
+        allow_no_token="1",
+        max_concurrent="1",
+        request_timeout_s="0.05",
+    )
+    release = threading.Event()
+    finished = threading.Event()
+
+    class SlowEngine:
+        def __call__(self, data, text_score=None):
+            try:
+                release.wait(timeout=2.0)
+                return FakeOCRResult()
+            finally:
+                finished.set()
+
+    monkeypatch.setattr(mod, "get_engine", lambda: SlowEngine())
+    client = TestClient(mod.app)
+
+    response = client.post(
+        "/ocr",
+        files={"file": ("slow.png", _image_bytes("PNG"), "image/png")},
+    )
+    assert response.status_code == 504
+    assert not mod._OCR_SEMAPHORE.locked()
+
+    release.set()
+    assert finished.wait(timeout=2.0)
+    monkeypatch.setattr(mod, "get_engine", lambda: FakeEngine())
+    monkeypatch.setattr(mod, "REQUEST_TIMEOUT_S", 5.0)
+    followup = client.post(
+        "/ocr",
+        files={"file": ("ok.png", _image_bytes("PNG"), "image/png")},
+    )
+    assert followup.status_code == 200
+
+
+def test_semaphore_is_released_after_error(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    mod = load_app_module_with_token(monkeypatch, None, allow_no_token="1", max_concurrent="1")
+
+    class FailingEngine:
+        def __call__(self, data, text_score=None):
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(mod, "get_engine", lambda: FailingEngine())
+    client = TestClient(mod.app, raise_server_exceptions=False)
+
+    first = client.post(
+        "/ocr",
+        files={"file": ("err.png", _image_bytes("PNG"), "image/png")},
+    )
+    assert first.status_code == 500
+    assert not mod._OCR_SEMAPHORE.locked()
+
+    monkeypatch.setattr(mod, "get_engine", lambda: FakeEngine())
+    second = client.post(
+        "/ocr",
+        files={"file": ("ok.png", _image_bytes("PNG"), "image/png")},
+    )
+    assert second.status_code == 200

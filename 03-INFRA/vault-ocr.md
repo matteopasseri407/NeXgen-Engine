@@ -75,6 +75,31 @@ rsync -az --delete 03-INFRA/agent-universal-layer/ocr/api/ <remote-alias>:<remot
 ssh <remote-alias> "cd <remote-home>/vault-ocr-api && docker compose -f docker-compose.remote.yml up -d --build"
 ```
 
+## Authentication and Limits
+
+`POST /ocr` needs a bearer token. The server holds it as `VAULT_OCR_TOKEN` in
+the deploy `.env` (`bootstrap-vps.sh` generates it), and the `vault-ocr` MCP
+server reads the same variable name from the workstation environment and sends
+it on every call. Export the generated value locally too, or every call
+answers `401`:
+
+```bash
+curl -fsS -X POST http://127.0.0.1:<ocr-tunnel-port>/ocr \
+  -H "Authorization: Bearer $VAULT_OCR_TOKEN" \
+  -F "file=@/path/to/image.png"
+```
+
+Without a token on the server the API fails closed and `POST /ocr` answers
+`503 VAULT_OCR_TOKEN not configured`. `VAULT_OCR_ALLOW_NO_TOKEN=1` re-opens the
+service with a logged warning and is not recommended. `GET /health` never needs
+the token, which is why `vault-ocr-local status` keeps working either way.
+
+Two limits shape a batch: at most `VAULT_OCR_MAX_CONCURRENT` requests at once
+(default 2; the excess gets `429` with `Retry-After`) and
+`VAULT_OCR_REQUEST_TIMEOUT_S` per request (default 120; over it the answer is
+`504`). Run images one at a time. A parallel batch mostly earns `429`s and
+wasted retries.
+
 ## Resource Guardrails
 
 The container is limited to `1.50` CPU and `2g` memory. Keep one worker. Do not parallelize batch OCR unless there is a measured reason.

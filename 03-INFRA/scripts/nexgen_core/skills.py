@@ -44,6 +44,7 @@ from nexgen_core.skill_sources import (  # noqa: E402
     is_safe_skill_name,
     make_link_or_copy,
     same_tree_content,
+    unsafe_skill_notes,
 )
 
 IS_WINDOWS = platform.system() == "Windows"
@@ -355,8 +356,13 @@ class SkillMaterializer:
         return self._collect_desired(self.load_manifest())
 
     def _collect_desired(self, skills: dict[str, SkillEntry]) -> dict[str, SkillEntry]:
-        """Which manifest entries concern whoever is using this machine."""
-        return {name: entry for name, entry in skills.items() if self._belongs_here(entry)}
+        """Which manifest entries concern whoever is using this machine, and can be written.
+
+        The name check lives here, and only here, because this dict is the one
+        list every writer reads (`_write_views`, the Claude plugin's `desired()`).
+        """
+        return {name: entry for name, entry in skills.items()
+                if is_safe_skill_name(name) and self._belongs_here(entry)}
 
     def _write_views(
         self, desired: dict[str, SkillEntry], apply: bool, allow_installer_exec: bool
@@ -492,6 +498,7 @@ class SkillMaterializer:
         self.library_dir.mkdir(parents=True, exist_ok=True)
         self.active_dir.mkdir(parents=True, exist_ok=True)
 
+        actions.extend(unsafe_skill_notes(skills))
         desired = self._collect_desired(skills)
         written, write_actions = self._write_views(desired, apply, allow_installer_exec)
         changes += written
