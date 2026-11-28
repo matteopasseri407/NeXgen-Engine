@@ -21,6 +21,7 @@ of any engine release.
 - Breaking: the OCR API now refuses every request when `VAULT_OCR_TOKEN` is not set: set the token, or opt back in with `VAULT_OCR_ALLOW_NO_TOKEN=1`. `bootstrap-vps.sh` generates the token like every other secret, and an existing `.env` keeps the value it already has; a stack with no token at all answers `503 VAULT_OCR_TOKEN not configured` instead of running unauthenticated, and `GET /health` stays open so the container healthcheck keeps working
 - The OCR API bounds concurrency and request time instead of letting parallel calls pile up on the threadpool. uvicorn refuses past `--limit-concurrency 4` connections, `VAULT_OCR_MAX_CONCURRENT` (default 2) answers `429` with a `Retry-After` header when it is full, and `VAULT_OCR_REQUEST_TIMEOUT_S` (default 120) answers `504`
 - vault-mcp: `EXCLUDE_PATH_PREFIXES` and `WRITE_EXCLUDE_PATH_PREFIXES` now add to a fixed floor (`99-SECRETS`, and `.git` for writes) instead of replacing it: a custom list no longer reopens the secrets folder
+- Skill names are validated before anything is written: a manifest entry such as `../x`, `a/b`, `a\b`, an absolute path or an empty name is refused when the manifest is loaded and skipped by `materialize`, so the guardian's every-cycle apply can no longer write outside the skill library or a harness's skill folder
 
 ### Fixed
 
