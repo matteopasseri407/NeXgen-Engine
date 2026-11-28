@@ -13,6 +13,10 @@ DEFAULT_IGNORED_DIRS = (
     "venv",
 )
 
+# Non-removable floor prefixes so operators cannot expose secrets or git metadata by overriding env vars.
+READ_EXCLUDE_PATH_FLOOR = ("99-SECRETS",)
+WRITE_EXCLUDE_PATH_FLOOR = ("99-SECRETS", ".git")
+
 
 def _get_bool(name: str, default: bool) -> bool:
     raw_value = os.getenv(name)
@@ -31,12 +35,30 @@ def _get_int(name: str, default: int, *, minimum: int = 1) -> int:
     return parsed
 
 
-def _get_csv(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...]:
+def _get_csv(
+    name: str,
+    default: tuple[str, ...] = (),
+    *,
+    floor: tuple[str, ...] = (),
+) -> tuple[str, ...]:
     raw_value = os.getenv(name)
     if raw_value is None:
-        return default
-    values = tuple(part.strip() for part in raw_value.split(",") if part.strip())
-    return values or default
+        base = default
+    else:
+        values = tuple(part.strip() for part in raw_value.split(",") if part.strip())
+        base = values or default
+    if not floor:
+        return base
+    merged: list[str] = []
+    seen: set[str] = set()
+    for item in (*floor, *base):
+        cleaned = item.strip()
+        key = cleaned.rstrip("/\\")
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(cleaned)
+    return tuple(merged)
 
 
 def _normalize_route(value: str) -> str:
@@ -119,7 +141,11 @@ class Settings:
         # EXCLUDE_PATH_PREFIXES (the first deployment did not) got a
         # secrets-searchable server while believing the exclusion applied.
         include_path_prefixes = _get_csv("INCLUDE_PATH_PREFIXES")
-        exclude_path_prefixes = _get_csv("EXCLUDE_PATH_PREFIXES", ("99-SECRETS",))
+        exclude_path_prefixes = _get_csv(
+            "EXCLUDE_PATH_PREFIXES",
+            READ_EXCLUDE_PATH_FLOOR,
+            floor=READ_EXCLUDE_PATH_FLOOR,
+        )
 
         return cls(
             vault_root=vault_root,
@@ -145,7 +171,11 @@ class Settings:
             or "00-START-HERE.md",
             include_path_prefixes=include_path_prefixes,
             exclude_path_prefixes=exclude_path_prefixes,
-            write_exclude_path_prefixes=_get_csv("WRITE_EXCLUDE_PATH_PREFIXES", ("99-SECRETS", ".git")),
+            write_exclude_path_prefixes=_get_csv(
+                "WRITE_EXCLUDE_PATH_PREFIXES",
+                WRITE_EXCLUDE_PATH_FLOOR,
+                floor=WRITE_EXCLUDE_PATH_FLOOR,
+            ),
             max_write_bytes=_get_int("MAX_WRITE_BYTES", 262_144),
             semantic_url=os.getenv("SEMANTIC_URL", "").strip() or None,
             semantic_enabled=_get_bool("SEMANTIC_ENABLED", False),

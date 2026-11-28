@@ -285,7 +285,7 @@ def test_resend_opens_the_first_tab_when_the_task_has_no_session(task, repo, tmp
     monkeypatch.setattr(harness, "_opencode_executable", lambda: "opencode-finto")
     monkeypatch.setattr(
         harness.windows, "open_window",
-        lambda title, argv, *, cwd, marker="": opened.append(argv) or {"title": title, "launcher": "finto", "pid": 5},
+        lambda title, argv, *, cwd, marker="", env=None: opened.append(argv) or {"title": title, "launcher": "finto", "pid": 5},
     )
     monkeypatch.setattr(harness, "find_session", lambda *a, **k: None)
 
@@ -360,6 +360,7 @@ def test_resend_delivers_to_agy_as_a_print_turn(task, repo, tmp_path, monkeypatc
         lambda task_id, unit, role, session_id, **kwargs: {"session": session_id, "unit": unit},
     )
     monkeypatch.setenv("ANTIGRAVITY_HOME", str(tmp_path / "nessuna-conversazione"))
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     seen: dict = {}
 
     class FakePopen:
@@ -400,9 +401,10 @@ def test_resend_delivers_to_agy_by_reopening_the_tab_the_engine_closed(task, rep
 
     opened: list = []
     monkeypatch.setattr(harness, "_executable_for", lambda adapter: "agy-finto")
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     monkeypatch.setattr(
         harness.windows, "open_window",
-        lambda title, argv, *, cwd, marker="": opened.append((title, argv, cwd)) or {"title": title, "launcher": "finto", "pid": 12},
+        lambda title, argv, *, cwd, marker="", env=None: opened.append((title, argv, cwd)) or {"title": title, "launcher": "finto", "pid": 12},
     )
 
     result = review.resend(task, "prova")

@@ -55,6 +55,7 @@ from __future__ import annotations
 import os
 import subprocess  # noqa: F401 - the suite patches `lazy_mcp.subprocess.Popen`; the spawns in the handle share it
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -224,15 +225,41 @@ def _credentials() -> lazy_env.Credentials:
     return lazy_env.Credentials(_machine_environment)
 
 
+#: Undeclared names from LAZY_MCP_ONLY already flagged in the audit log for this load,
+#: so repeated lazy_list/lazy_load/lazy_call checks emit one audit line per unknown name.
+_UNKNOWN_ONLY_AUDITED: set[tuple[str, str, str]] = set()
+_UNKNOWN_ONLY_LOCK = threading.Lock()
+
+
+def _audit_unknown_only(names: list[str]) -> None:
+    """Record undeclared LAZY_MCP_ONLY names once per audit path and env value."""
+    log_file = _log_path()
+    raw_only = os.environ.get("LAZY_MCP_ONLY", "")
+    to_log: list[str] = []
+    with _UNKNOWN_ONLY_LOCK:
+        for name in names:
+            key = (log_file, raw_only, name)
+            if key not in _UNKNOWN_ONLY_AUDITED:
+                _UNKNOWN_ONLY_AUDITED.add(key)
+                to_log.append(name)
+    for name in to_log:
+        lazy_waiter.append_audit(log_file, name, "", "only_unknown", confirmed=False)
+
+
 def _lazy_servers() -> dict[str, dict[str, Any]]:
     """The servers behind this gateway for the CLI it serves (placeholders expanded; `_unavailable` says why one cannot work)."""
-    return lazy_manifest.lazy_servers(_resolve_manifest(), _server_context(), _credentials(), _expand_templates)
+    return lazy_manifest.lazy_servers(
+        _resolve_manifest(), _server_context(), _credentials(), _expand_templates,
+        on_unknown_only=_audit_unknown_only,
+    )
 
 
 def served_entry(name: str) -> dict[str, Any] | None:
     """One server's entry regardless of where the plan places it (the trimming shim serves a server mounted directly)."""
     return lazy_manifest.served_entry(
-        name, _resolve_manifest(), _server_context(), _credentials(), _expand_templates)
+        name, _resolve_manifest(), _server_context(), _credentials(), _expand_templates,
+        on_unknown_only=_audit_unknown_only,
+    )
 
 
 def _redact(text: str, env: dict[str, str]) -> str:

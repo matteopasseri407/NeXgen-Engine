@@ -24,7 +24,9 @@ import uuid
 from pathlib import Path
 
 from nexgen_core import dsh_cli
+from nexgen_core.paths import dsh_profile_patch
 
+from .. import supervision_mcp as mcp_plan
 from .. import supervision_processes as processes
 from .. import supervision_state as state
 from ..supervision_costs import SessionFacts, SessionMissing
@@ -44,6 +46,76 @@ SESSION_WAIT_S = 60.0
 POLL_S = 1.0
 
 
+#: The plugin that holds the desktop app's MCP fleet, where the owner's servers are declared.
+MCP_PLUGIN_ID = "mcp-manager"
+#: The per-server client a unit's turn mounts instead (one row per server).
+MCP_CLIENT_NAME = "@deepseek-ai/dsh-mcp-client"
+#: The keys of a manager definition the client takes as they are, by transport.
+_CLIENT_KEYS = {"stdio": ("command", "args", "env", "cwd"), "http": ("url", "headers")}
+
+
+def _template(value) -> bool:
+    """Whether a value is a `${credential:NAME}` template the headless profile cannot resolve."""
+    return "${" in str(value)
+
+
+def _build_client_config(
+    name: str, entry: dict, harness: str, *, drop_env_credentials: bool = False,
+) -> tuple[dict, list[str]]:
+    """Build one `dsh-mcp-client` row's config and report any dropped env credentials."""
+    transport = str(entry.get("transport") or ("stdio" if entry.get("command") else "http"))
+    kind = "stdio" if transport == "stdio" else "http"
+    config: dict = {"serverName": name, "transport": transport}
+    dropped: list[str] = []
+    for key in _CLIENT_KEYS[kind]:
+        if key not in entry:
+            continue
+        value = entry[key]
+        if key == "env" and isinstance(value, dict):
+            kept: dict = {}
+            for env_key, env_val in value.items():
+                if _template(env_val):
+                    if not drop_env_credentials:
+                        raise mcp_plan.McpAssignmentError(
+                            f"{harness}: il server MCP {name!r} usa una credenziale "
+                            f"(${{credential:…}}) in env.{env_key} e il profilo headless di dsh "
+                            "non ha il servizio che la risolve; togli il server dall'assegnazione "
+                            "o affida l'unità a un altro harness"
+                        )
+                    dropped.append(str(env_key))
+                else:
+                    kept[env_key] = env_val
+            value = kept
+        if key == "headers" and isinstance(value, dict) and any(_template(v) for v in value.values()):
+            raise mcp_plan.McpAssignmentError(
+                f"{harness}: il server MCP {name!r} si autentica con una credenziale "
+                "(${credential:…}) e il profilo headless di dsh non ha il servizio che la risolve; "
+                "togli il server dall'assegnazione o affida l'unità a un altro harness"
+            )
+        config[key] = value
+    return config, sorted(set(dropped))
+
+
+def client_config(name: str, entry: dict, harness: str = "DeepSeek Harness") -> dict:
+    """One directly mounted server as a `dsh-mcp-client` row's config, refusing `${credential:…}`."""
+    config, _ = _build_client_config(name, entry, harness, drop_env_credentials=False)
+    return config
+
+
+def _mcp_rows(folder: Path) -> list[dict]:
+    """The `insert` that mounts the unit's servers, one client each, or nothing when it has none."""
+    target = mcp_plan.plan_path(folder, "dsh")
+    try:
+        servers = json.loads(target.read_text(encoding="utf-8")).get("servers") or {}
+    except (OSError, ValueError):  # nexgen: allow reason="un'unità senza piano non ha server: nessuna riga"
+        servers = {}
+    rows = [
+        {"id": f"mcp-client-{mcp_plan.fold(name)}", "name": MCP_CLIENT_NAME, "config": config}
+        for name, config in servers.items()
+    ]
+    return [{"insert": rows}] if rows else []
+
+
 class DshAdapter(base.Adapter):
     """DeepSeek Harness, always headless: the app shows the session, the engine opens no window."""
 
@@ -54,7 +126,7 @@ class DshAdapter(base.Adapter):
     session_id_description = "`session-` seguito da un UUID"
     capabilities = base.Capabilities(
         open_tab=False, window=False, headless=True, find_session=True, send_turn=True,
-        live_state=True, tokens=True, resume=True, session_model=True, last_turn=True,
+        live_state=True, tokens=True, resume=True, session_model=True, last_turn=True, mcp=True,
         deny_push="solo pushurl bloccata della copia (preset workspace-write, approvazioni negate)",
         limits=(
             "developer preview: ogni RC può cambiare flag e formato; riporta i token, non il costo; "
@@ -94,6 +166,65 @@ class DshAdapter(base.Adapter):
     def resume_argv(self, executable: str, session: str, folder: Path, prompt: str = "") -> list[str]:
         """There is no tab to resume in: the next turn is the resume."""
         return self.send_argv(executable, session, prompt)
+
+    def global_mcp_servers(self) -> dict[str, dict]:
+        """The servers the engine mounted for the desktop app (`mcp-manager` in its patch).
+
+        That table is the owner's dsh MCP fleet, already in the harness's own shape
+        with every credential as `${credential:NAME}`. The `headless` profile a unit
+        runs on has no `mcp-manager` at all (`--dump-config` on 0.2.2-rc.5 lists
+        `mcp-resources` and no manager), so a unit sees no server unless one is
+        inserted for it.
+        """
+        import yaml
+
+        try:
+            document = yaml.safe_load(dsh_profile_patch().read_text(encoding="utf-8")) or []
+        except (OSError, ValueError, yaml.YAMLError):  # nexgen: allow reason="una patch assente o illeggibile non dichiara server"
+            return {}
+        for entry in document if isinstance(document, list) else []:
+            if isinstance(entry, dict) and entry.get("id") == MCP_PLUGIN_ID:
+                servers = (entry.get("config") or {}).get("servers")
+                return {str(k): v for k, v in (servers or {}).items() if isinstance(v, dict)}
+        return {}
+
+    def prepare_mcp(self, task_id: str, folder: Path,
+                    mcp: list[str] | tuple[str, ...] | None = None) -> None:
+        """Keep beside the copy the client configs this unit's turns insert, and only those.
+
+        Direct servers with `${credential:…}` in env or headers are refused before
+        any turn. For `lazy-mcp`, `${credential:…}` env entries are stripped, their
+        names saved under `dropped_credentials`, and a `note` explains why.
+        """
+        assignment = mcp_plan.resolve_assignment(
+            mcp, self.global_mcp_servers(), self.name, self.label,
+        )
+        to_check = dict(assignment.direct)
+        if assignment.lazy and assignment.gateway_entry is not None:
+            to_check[assignment.gateway_name] = assignment.gateway_entry
+        mcp_plan.refuse_literal_secrets(to_check, self.label)
+        configs = {
+            name: client_config(name, entry, self.label)
+            for name, entry in assignment.direct.items()
+        }
+        dropped: list[str] = []
+        if assignment.lazy and assignment.gateway_entry is not None:
+            gw_entry = mcp_plan.with_lazy_only(assignment.gateway_entry, assignment.lazy)
+            gw_config, dropped = _build_client_config(
+                assignment.gateway_name, gw_entry, self.label, drop_env_credentials=True,
+            )
+            configs[assignment.gateway_name] = gw_config
+        plan: dict = {"servers": configs}
+        if dropped:
+            plan["dropped_credentials"] = dropped
+            plan["note"] = (
+                f"credenziali tolte da {assignment.gateway_name} perché il profilo headless di dsh "
+                f"non risolve ${{credential:…}}: {', '.join(dropped)}"
+            )
+        target = mcp_plan.plan_path(folder, self.name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        mcp_plan.secure(target)
 
     def turn_log(self, session: str) -> Path:
         """One NDJSON file per turn, named after the key or the session it went into."""
@@ -160,7 +291,8 @@ class DshAdapter(base.Adapter):
         log = self._log(key if not resume else f"{resume}-{uuid.uuid4().hex[:8]}")
         patch = log.with_suffix(".patch.yml")
         log.parent.mkdir(parents=True, exist_ok=True)
-        patch.write_text(dsh_cli.patch_text(dsh_cli.patch_document(provider, model_id)), encoding="utf-8")
+        document = dsh_cli.patch_document(provider, model_id) + _mcp_rows(folder)
+        patch.write_text(dsh_cli.patch_text(document), encoding="utf-8")
         request = {"type": REQUEST_TYPE, "model": f"{provider}/{model_id}", "session": resume, "key": key}
         log.write_text(json.dumps(request) + "\n", encoding="utf-8")
         self._next_log = log

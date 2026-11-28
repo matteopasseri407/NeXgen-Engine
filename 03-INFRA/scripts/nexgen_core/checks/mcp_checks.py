@@ -660,17 +660,52 @@ def check_mcp_orphans(vault_data: Path, home: Path) -> CheckOutcome:
 def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
     """Manifest-known servers live in the Desktop app without being allowed.
 
-    The Desktop renderer is default-deny (`desktop_allow: true` opts in)
-    because the app has no guardrail hooks. A manifest-known server found
-    live without the flag is either a hand-added entry or a leftover from
-    before the flag existed: either way it runs without the protections
-    the same server has on the CLIs. WARN-only by design, and never
-    removed: like orphans, someone put it there, and the check's only job
+    The Desktop renderer is default-deny (`desktop_allow: true` opts in) and
+    opens only for an entry that also declares `readonly: true`, because the
+    app has no guardrail hooks. Two findings, in order of what they cost:
+    an entry flagged for Desktop without `readonly` is BROKEN even before the
+    app ever launches here, since the next render would be the one to mount a
+    writer; a manifest-known server found live without the flag is WARN-only
+    and never removed, because someone put it there and the check's only job
     is to make that visible instead of letting it drift silently.
     """
-    from nexgen_core.mcp_render.claude_desktop import DESKTOP_ALLOW_KEY
+    from nexgen_core.mcp_render.claude_desktop import DESKTOP_ALLOW_KEY, DESKTOP_READONLY_KEY
 
     path = claude_desktop_config(home)
+    try:
+        manifest_path = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+        raw = load_mcp_manifest(manifest_path).get("servers", {}) or {}
+    except Exception:  # noqa: BLE001 - the manifest check already reports an unreadable manifest
+        if not path.is_file():
+            return CheckOutcome(
+                id="mcp.desktop_allowlist",
+                severity=Severity.OK,
+                message=t("Claude Desktop never launched here: no allowlist to check"),
+            )
+        return CheckOutcome(
+            id="mcp.desktop_allowlist",
+            severity=Severity.UNDETERMINED,
+            message=t("The MCP manifest could not be read, so the Desktop allowlist was not checked."),
+        )
+
+    def _flagged_without_readonly(name: str) -> bool:
+        entry = raw.get(name)
+        if not isinstance(entry, dict) or entry.get("enabled") is False:
+            return False
+        return entry.get(DESKTOP_ALLOW_KEY) is True and entry.get(DESKTOP_READONLY_KEY) is not True
+
+    misflagged = sorted(name for name in raw if _flagged_without_readonly(name))
+    if misflagged:
+        return CheckOutcome(
+            id="mcp.desktop_allowlist",
+            severity=Severity.BROKEN,
+            message=t(
+                "Claude Desktop is allowed a server that is not declared read-only (the app has no guardrail hooks): {names}",
+                names=", ".join(misflagged),
+            ),
+            action=t("Add 'readonly: true' to those entries only if they really cannot write, otherwise drop 'desktop_allow'."),
+        )
+
     if not path.is_file():
         return CheckOutcome(
             id="mcp.desktop_allowlist",
@@ -684,15 +719,6 @@ def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
             id="mcp.desktop_allowlist",
             severity=Severity.UNDETERMINED,
             message=t("Could not read the Claude Desktop config: {error}", error=exc),
-        )
-    try:
-        manifest_path = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
-        raw = load_mcp_manifest(manifest_path).get("servers", {}) or {}
-    except Exception:  # noqa: BLE001 - the manifest check already reports an unreadable manifest
-        return CheckOutcome(
-            id="mcp.desktop_allowlist",
-            severity=Severity.UNDETERMINED,
-            message=t("The MCP manifest could not be read, so the Desktop allowlist was not checked."),
         )
 
     def _unflagged(name: str) -> bool:

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from nexgen_core.paths import resolve_home
 
+from .. import supervision_mcp as mcp_plan
 from .. import supervision_permissions as permissions
 from .. import supervision_processes as processes
 from ..supervision_costs import SessionFacts, SessionMissing
@@ -47,7 +48,7 @@ class ClaudeAdapter(base.Adapter):
     capabilities = base.Capabilities(
         open_tab=True, headless=True, find_session=True, send_turn=True, live_state=True, cost=True,
         tokens=True, write_permissions=True, resume=True, scout=True,
-        session_model=True, last_turn=True,
+        session_model=True, last_turn=True, mcp=True,
         deny_push="profilo di progetto .claude/settings.json e pushurl bloccata della copia",
     )
 
@@ -185,9 +186,9 @@ class ClaudeAdapter(base.Adapter):
                       mcp: list[str] | tuple[str, ...] | None = None) -> None:
         """The project settings: edits accepted inside the copy and the task folder, push denied.
 
-        `mcp` is accepted and ignored: Claude Code limits MCP servers with
-        `--strict-mcp-config`, a launch flag, not a project file, so this adapter
-        declares the operation absent instead of pretending it turned them off.
+        `mcp` is accepted and ignored here: Claude Code limits MCP servers with
+        `--strict-mcp-config`, a launch flag, not a project file, so the servers
+        are fixed by `prepare_mcp` and put on every command by `mcp_argv`.
         """
         target = Path(folder) / SETTINGS_FILE
         if permissions.tracked(folder, SETTINGS_FILE):
@@ -200,6 +201,57 @@ class ClaudeAdapter(base.Adapter):
         current["permissions"] = _permissions(folder, open_task(task_id))
         permissions.atomic_json(target, current)
         permissions.ignore(folder, SETTINGS_FILE)
+
+    def global_mcp_servers(self) -> dict[str, dict]:
+        """The user-scope servers of `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`).
+
+        A file that is missing or unreadable declares no server: the unit then
+        either asked for nothing, or is refused for naming a server nobody declares.
+        """
+        root = os.environ.get("CLAUDE_CONFIG_DIR")
+        path = Path(root) / ".claude.json" if root else resolve_home() / ".claude.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # nexgen: allow reason="un file assente o illeggibile non dichiara server"
+            return {}
+        servers = data.get("mcpServers") if isinstance(data, dict) else None
+        return {str(k): v for k, v in (servers or {}).items() if isinstance(v, dict)}
+
+    def prepare_mcp(self, task_id: str, folder: Path,
+                    mcp: list[str] | tuple[str, ...] | None = None) -> None:
+        """Write the unit's servers, and only those, to the file `--mcp-config` reads.
+
+        Always-loaded servers are copied from `~/.claude.json`; assigned lazy
+        servers mount the global `lazy-mcp` stdio entry with `LAZY_MCP_ONLY`
+        listing those lazy names. No assignment writes an empty list, which
+        under `--strict-mcp-config` means no server.
+        """
+        assignment = mcp_plan.resolve_assignment(
+            mcp, self.global_mcp_servers(), self.name, self.label,
+        )
+        chosen = dict(assignment.direct)
+        if assignment.lazy and assignment.gateway_entry is not None:
+            chosen[assignment.gateway_name] = mcp_plan.with_lazy_only(
+                assignment.gateway_entry, assignment.lazy,
+            )
+        mcp_plan.refuse_literal_secrets(chosen, self.label)
+        target = mcp_plan.plan_path(folder, self.name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        permissions.atomic_json(target, {"mcpServers": chosen})
+        mcp_plan.secure(target)
+
+    def mcp_argv(self, argv: list[str], folder: Path) -> list[str]:
+        """`claude --mcp-config <plan> --strict-mcp-config …`: the unit's servers, no other.
+
+        `--mcp-config` takes a list, so `--strict-mcp-config` follows the file and
+        closes it before anything else; both go right after the executable, where
+        no positional prompt can be swallowed. A unit without a prepared plan
+        is refused instead of silently getting an empty one.
+        """
+        target = mcp_plan.plan_path(folder, self.name)
+        if not target.is_file():
+            raise mcp_plan.McpAssignmentError(mcp_plan.MISSING_PLAN_MESSAGE)
+        return [argv[0], "--mcp-config", str(target), "--strict-mcp-config", *argv[1:]]
 
     def scout_argv(self, executable: str, prompt: str) -> list[str]:
         """A read-only reconnaissance round: `--permission-mode plan` and no tab."""

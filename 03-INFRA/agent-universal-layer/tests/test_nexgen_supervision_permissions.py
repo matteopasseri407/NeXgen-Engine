@@ -562,6 +562,7 @@ def test_an_answer_the_harness_refuses_writes_no_journal_row(task, monkeypatch, 
 @pytest.fixture(autouse=True)
 def no_owner_global_mcp(monkeypatch, tmp_path):
     """Il profilo legge il file globale dell'OpenCode del proprietario: nei test non esiste."""
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "home"))
     absent = tmp_path / "nessuna-configurazione-globale.json"
     monkeypatch.setattr(permissions, "opencode_config_path", lambda home=None: absent)
     return absent

@@ -93,6 +93,7 @@ def test_the_quota_preflight_accepts_only_what_the_adapter_can_resolve():
 
 def test_open_first_tab_refuses_unreadable_model_without_opening_tab(monkeypatch, tmp_path):
     monkeypatch.setattr(state, "_root", lambda: tmp_path)
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     state.start("obiettivo test")
     task_id = "test-task"
     task_dir = tmp_path / task_id
@@ -104,7 +105,7 @@ def test_open_first_tab_refuses_unreadable_model_without_opening_tab(monkeypatch
 
     opener_called = False
 
-    def fake_opener(title, argv, cwd=None, marker=None):
+    def fake_opener(title, argv, cwd=None, marker=None, env=None):
         nonlocal opener_called
         opener_called = True
         return {"pid": 1234, "title": title}
@@ -124,6 +125,7 @@ def test_open_first_tab_refuses_unreadable_model_without_opening_tab(monkeypatch
 
 def test_open_first_tab_refuses_disallowed_model_without_opening_tab(monkeypatch, tmp_path):
     monkeypatch.setattr(state, "_root", lambda: tmp_path)
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     state.start("obiettivo test")
     task_id = "test-task-2"
     task_dir = tmp_path / task_id
@@ -135,7 +137,7 @@ def test_open_first_tab_refuses_disallowed_model_without_opening_tab(monkeypatch
 
     opener_called = False
 
-    def fake_opener(title, argv, cwd=None, marker=None):
+    def fake_opener(title, argv, cwd=None, marker=None, env=None):
         nonlocal opener_called
         opener_called = True
         return {"pid": 1234, "title": title}
@@ -154,6 +156,7 @@ def test_open_first_tab_refuses_disallowed_model_without_opening_tab(monkeypatch
 
 def test_open_first_tab_trusts_model_passed_on_argv_for_agy_and_records_in_diary(monkeypatch, tmp_path):
     monkeypatch.setattr(state, "_root", lambda: tmp_path)
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     state.start("obiettivo test")
     task_id = "test-task-3"
     task_dir = tmp_path / task_id
@@ -161,11 +164,12 @@ def test_open_first_tab_trusts_model_passed_on_argv_for_agy_and_records_in_diary
     state.append_jsonl(task_dir / state.JOURNAL_FILE, {"at": "now", "event": "started", "task": task_id})
 
     adapter = AntigravityAdapter()
+    adapter.prepare_mcp(task_id, tmp_path, [])
     monkeypatch.setattr(harness, "_executable_for", lambda a: "agy")
 
     opener_called = False
 
-    def fake_opener(title, argv, cwd=None, marker=None):
+    def fake_opener(title, argv, cwd=None, marker=None, env=None):
         nonlocal opener_called
         opener_called = True
         return {"pid": 1234, "title": title}
@@ -239,6 +243,7 @@ def test_a_foreign_session_reopens_on_the_model_the_journal_recorded(monkeypatch
     review.write_text("# Revisione\n\ncorrezioni\n", encoding="utf-8")
     monkeypatch.setattr(harness, "_executable_for", lambda adapter: "agy")
     monkeypatch.setattr(harness.policy, "allowed_models", lambda: ("gemini-3.8-flash",))
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     monkeypatch.setenv("ANTIGRAVITY_HOME", str(tmp_path / "agy-home"))
     opened: list = []
 
@@ -247,7 +252,7 @@ def test_a_foreign_session_reopens_on_the_model_the_journal_recorded(monkeypatch
 
     res = harness.send_corrections(
         task_id, "u1", review, 1,
-        opener=lambda title, argv, *, cwd, marker="": opened.append(list(argv)) or {"title": title, "pid": 7},
+        opener=lambda title, argv, *, cwd, marker="", env=None: opened.append(list(argv)) or {"title": title, "pid": 7},
         runner=lambda *args: pytest.fail("agy non riceve un run invisibile"),
         measure=a_session_that_is_gone, lister=lambda: [], wait_s=0,
     )

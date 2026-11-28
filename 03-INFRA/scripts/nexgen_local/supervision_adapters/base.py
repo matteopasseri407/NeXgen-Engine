@@ -178,6 +178,32 @@ class Adapter:
         """Put the executor's permission profile in the copy before its tab opens."""
         raise Unsupported(self.name, "write_permissions")
 
+    def prepare_mcp(self, task_id: str, folder: Path,
+                    mcp: list[str] | tuple[str, ...] | None = None) -> None:
+        """Fix, before any turn, the MCP servers this unit's worker will see: the assigned ones only.
+
+        A harness that honours the assignment elsewhere (OpenCode, in the project
+        profile `write_profile` writes) declares `mcp` and has nothing to do here.
+        One that cannot limit its servers at all stops the unit: starting it would
+        hand the worker every server of the owner's global configuration.
+        """
+        if self.capabilities.has("mcp"):
+            return None
+        from ..supervision_mcp import McpAssignmentError
+
+        raise McpAssignmentError(
+            f"{self.label} non sa limitare i server MCP di un worker: l'unità partirebbe con tutti "
+            "quelli della configurazione globale, quindi non parte (assegnala a un altro harness)"
+        )
+
+    def mcp_argv(self, argv: list[str], folder: Path) -> list[str]:
+        """`argv` with whatever this harness needs to see only the unit's servers."""
+        return list(argv)
+
+    def mcp_env(self, folder: Path) -> dict[str, str]:
+        """Environment the unit's turns need for the same purpose; most harnesses need none."""
+        return {}
+
     def check_folder(self, folder: Path) -> None:
         """Refuse a copy this harness cannot work in, before anything is started.
 

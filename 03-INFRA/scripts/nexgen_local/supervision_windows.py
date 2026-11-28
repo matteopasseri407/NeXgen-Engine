@@ -63,13 +63,16 @@ _LINUX_TERMINALS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-def open_window(title: str, argv: Sequence[str], *, cwd: str | Path, marker: str = "") -> dict:
+def open_window(title: str, argv: Sequence[str], *, cwd: str | Path, marker: str = "",
+                env: dict[str, str] | None = None) -> dict:
     """Open a visible terminal that runs `argv` and stays open; return what started.
 
     Raises ``WindowError`` when the platform cannot show one. Nothing is ever
     launched hidden: every refusing branch raises before a process starts.
     `marker` is the tab's name in the process table, so `close_tab` can find this
-    tab later without guessing and without touching another one.
+    tab later without guessing and without touching another one. `env` is set in
+    the tab's shell before the command runs, for a harness whose isolation is an
+    environment variable rather than a flag.
     """
     command = [str(token) for token in argv]
     if not command:
@@ -78,9 +81,9 @@ def open_window(title: str, argv: Sequence[str], *, cwd: str | Path, marker: str
     if not folder.is_dir():
         raise WindowError(f"cartella di lavoro inesistente: {folder}")
     if os.name == "nt":
-        launcher, spawned = _windows_window(title, command, folder, marker)
+        launcher, spawned = _windows_window(title, command, folder, marker, env)
     else:
-        launcher, spawned = _linux_window(title, command, folder, marker)
+        launcher, spawned = _linux_window(title, command, folder, marker, env)
     try:
         proc = subprocess.Popen(spawned[0], **spawned[1])
     except OSError as exc:
@@ -403,6 +406,7 @@ def _filter_unit_roots(roots: list[dict], table: list[dict], task_id: str, unit:
 
 def _windows_window(
     title: str, command: list[str], folder: Path, marker: str = "",
+    env: dict[str, str] | None = None,
 ) -> tuple[str, tuple[list[str], dict]]:
     """Windows Terminal when installed, else a dedicated console; both stay open."""
     try:
@@ -410,6 +414,8 @@ def _windows_window(
     except processes.ProcessError as exc:
         raise WindowError(str(exc)) from exc
     script = _powershell_invocation(command)
+    for name, value in sorted((env or {}).items()):
+        script = f"$env:{_env_name(name)} = {powershell_literal(str(value))}\n{script}"
     if marker:
         script = f"$env:{TAB_ENV} = {powershell_literal(marker)}\n{script}"
     terminal = shutil.which("wt.exe")
@@ -425,6 +431,13 @@ def _windows_window(
     argv = [shell, "-NoExit", "-Command", titled]
     flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x00000010)
     return shell, (argv, {"cwd": str(folder), "creationflags": flags})
+
+
+def _env_name(name: str) -> str:
+    """A variable name a shell assignment can carry as it is; anything else is refused."""
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(name)):
+        raise WindowError(f"nome di variabile d'ambiente non valido: {name!r}")
+    return str(name)
 
 
 def _wt_value(text: str) -> str:
@@ -451,6 +464,7 @@ def _powershell_invocation(command: list[str]) -> str:
 
 def _linux_window(
     title: str, command: list[str], folder: Path, marker: str = "",
+    env: dict[str, str] | None = None,
 ) -> tuple[str, tuple[list[str], dict]]:
     """The first graphical terminal installed; the shell stays after the command ends.
 
@@ -468,6 +482,8 @@ def _linux_window(
     parts = []
     if marker:
         parts.append(f"export {TAB_ENV}={shlex.quote(marker)}")
+    for name, value in sorted((env or {}).items()):
+        parts.append(f"export {_env_name(name)}={shlex.quote(str(value))}")
     parts.append(shlex.join(command) + "; exec bash")
     inner = ["bash", "-c", "; ".join(parts)]
     # The terminal owns the window: detach it from this process group so a

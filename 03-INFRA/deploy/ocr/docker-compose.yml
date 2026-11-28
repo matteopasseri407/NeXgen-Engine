@@ -24,11 +24,17 @@ services:
       - "127.0.0.1:3033:3033"
     environment:
       VAULT_OCR_MAX_BYTES: "15728640"
-      # Optional bearer token (see .env.example + api/app.py:require_ocr_token).
-      # Left empty by default: the API logs a WARN and stays open, matching
-      # this service's historical no-auth behavior for local/tunnel-only
-      # use. Fill it in to require the header on POST /ocr.
+      # Required bearer token (see .env.example + api/app.py:require_ocr_token).
+      # bootstrap-vps.sh generates it into .env like every other secret. With
+      # no token the API answers 503 on POST /ocr; the only way back to an
+      # open endpoint is the explicit opt-in below, never an empty default.
       VAULT_OCR_TOKEN: ${VAULT_OCR_TOKEN:-}
+      # Opt-in for an unauthenticated local/tunnel-only deploy (default off).
+      VAULT_OCR_ALLOW_NO_TOKEN: ${VAULT_OCR_ALLOW_NO_TOKEN:-}
+      # Load bounds: concurrent OCR requests before 429, and per-request time
+      # before 504 (see api/app.py: MAX_CONCURRENT, REQUEST_TIMEOUT_S).
+      VAULT_OCR_MAX_CONCURRENT: ${VAULT_OCR_MAX_CONCURRENT:-2}
+      VAULT_OCR_REQUEST_TIMEOUT_S: ${VAULT_OCR_REQUEST_TIMEOUT_S:-120}
       OMP_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"

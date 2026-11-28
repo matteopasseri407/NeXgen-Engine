@@ -184,8 +184,10 @@ The desktop app is a renderer target with its own contract: `nexgen_core/mcp_ren
 
 **What Chat and Cowork get by default: nothing.** No server reaches the app until its manifest entry sets
 `desktop_allow: true`, and the shipped template declares that flag on no server at all
-(`03-INFRA/agent-universal-layer/mcp/manifest.yaml`). Two filters apply, in this order: the flag (absent or not
-exactly `true` means deny), and the gateway (refused even when flagged, because every server behind it, mutating
+(`03-INFRA/agent-universal-layer/mcp/manifest.yaml`). Three filters apply, in this order, and the transport only
+decides how an entry that survives is mounted: the flag (absent or not exactly `true` means deny), the `readonly: true`
+declaration on the same entry (the renderer refuses `desktop_allow` on its own, and `mcp.desktop_allowlist` reports it
+as a failure, not a warning), and the gateway (refused even with the flags, because every server behind it, mutating
 ones included, would become reachable through it). An allowlisted entry is rendered whether it speaks stdio or
 HTTP: a remote one is mounted through the engine's `mcp-http-bridge.mjs`, the same bridge Antigravity uses, because
 the app can only be handed a child process.

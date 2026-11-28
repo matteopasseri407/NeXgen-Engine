@@ -50,6 +50,7 @@ GLOBAL = {
 
 @pytest.fixture
 def lane(tmp_path, monkeypatch):
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(state, "lane_state_dir", lambda: tmp_path / "lane")
     return tmp_path / "lane"
 

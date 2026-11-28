@@ -58,8 +58,9 @@ def run_turn(adapter, executable: str, session: str, prompt: str, folder: Path, 
         adapter.headless_argv(executable, folder, prompt, session=session, model=model)
         if first else adapter.send_argv(executable, session, prompt, model=model)
     )
-    argv = windows_command_argv(built)
+    argv = windows_command_argv(adapter.mcp_argv(built, folder))
     extra = adapter.turn_env(model) if hasattr(adapter, "turn_env") else {}
+    extra = {**extra, **adapter.mcp_env(folder)}
     env = turn_environment(folder, extra)
     log = adapter.turn_log(session)
     errors = stderr_log(folder, session)

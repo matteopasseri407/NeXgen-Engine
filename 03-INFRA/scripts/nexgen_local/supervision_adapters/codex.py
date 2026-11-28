@@ -19,6 +19,7 @@ from pathlib import Path
 
 from nexgen_core.paths import resolve_home
 
+from .. import supervision_mcp as mcp_plan
 from ..supervision_costs import SessionFacts, SessionMissing
 from ..supervision_state import SupervisionError
 from . import base
@@ -45,7 +46,7 @@ class CodexAdapter(base.Adapter):
     capabilities = base.Capabilities(
         open_tab=True, headless=True, find_session=True, send_turn=True, live_state=True, cost=False,
         tokens=True, write_permissions=False, resume=True, scout=True,
-        session_model=True, last_turn=True,
+        session_model=True, last_turn=True, mcp=True,
         deny_push="sandbox workspace-write senza rete, nessuna approvazione, pushurl bloccata della copia",
         limits="su Windows il sandbox scrive come un utente separato: il motore non legge né cancella il lavoro, quindi l'esecutore non è utilizzabile end-to-end",
     )
@@ -110,6 +111,71 @@ class CodexAdapter(base.Adapter):
         if prompt:
             argv.append(prompt)
         return argv
+
+    def global_mcp_servers(self) -> dict[str, dict]:
+        """The `[mcp_servers.*]` tables of `$CODEX_HOME/config.toml`, or none when it cannot be read."""
+        import tomllib
+
+        path = _codex_home() / "config.toml"
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # nexgen: allow reason="un config assente o illeggibile non dichiara server"
+            return {}
+        servers = data.get("mcp_servers")
+        return {str(k): v for k, v in (servers or {}).items() if isinstance(v, dict)}
+
+    def prepare_mcp(self, task_id: str, folder: Path,
+                    mcp: list[str] | tuple[str, ...] | None = None) -> None:
+        """Decide which of the owner's servers stay on for this unit; nothing is copied.
+
+        Always-loaded servers are switched on or off by name with `-c`. Assigned
+        lazy servers switch `lazy_mcp` on and carry `LAZY_MCP_ONLY` via `-c` so
+        the command line carries names and never a definition or a credential.
+        """
+        declared = self.global_mcp_servers()
+        assignment = mcp_plan.resolve_assignment(mcp, declared, self.name, self.label)
+        on_names = set(assignment.direct)
+        if assignment.lazy:
+            on_names.add(assignment.gateway_name)
+        plan: dict = {
+            "on": sorted(on_names),
+            "off": sorted(name for name in declared if name not in on_names),
+        }
+        if assignment.lazy:
+            plan["gateway"] = assignment.gateway_name
+            plan["lazy_only"] = ",".join(assignment.lazy)
+        target = mcp_plan.plan_path(folder, self.name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        mcp_plan.secure(target)
+
+    def mcp_argv(self, argv: list[str], folder: Path) -> list[str]:
+        """`codex -c features.apps=false … -c mcp_servers.<n>.enabled=… …`.
+
+        The overrides are global options, valid before `exec`, `resume` and a tab
+        alike, so they go right after the executable. When lazy servers are
+        assigned, `-c mcp_servers.<gw>.env.LAZY_MCP_ONLY="…"` merges into the
+        existing `[mcp_servers.<gw>.env]` table without replacing other keys.
+        """
+        target = mcp_plan.plan_path(folder, self.name)
+        if not target.is_file():
+            raise mcp_plan.McpAssignmentError(mcp_plan.MISSING_PLAN_MESSAGE)
+        plan = json.loads(target.read_text(encoding="utf-8"))
+        extra: list[str] = []
+        for feature in _MCP_FEATURES_OFF:
+            extra.extend(["-c", f"features.{feature}=false"])
+        for name in plan.get("off") or ():
+            extra.extend(["-c", f"mcp_servers.{_toml_key(name)}.enabled=false"])
+        for name in plan.get("on") or ():
+            extra.extend(["-c", f"mcp_servers.{_toml_key(name)}.enabled=true"])
+        gateway = str(plan.get("gateway") or "")
+        lazy_only = str(plan.get("lazy_only") or "")
+        if gateway and lazy_only:
+            extra.extend([
+                "-c",
+                f"mcp_servers.{_toml_key(gateway)}.env.LAZY_MCP_ONLY={json.dumps(lazy_only)}",
+            ])
+        return [argv[0], *extra, *argv[1:]]
 
     def find_session(self, folder: Path, since_ms: int, *, executable: str = "", expected: str = "",
                      wait_s: float = SESSION_WAIT_S, poll_s: float = POLL_S, clock=None,
@@ -279,9 +345,26 @@ def _error(raw) -> tuple[str, str]:
     return "errore", str(parsed)[:300]
 
 
+#: Features that bring MCP servers no `mcp_servers.<name>` switch reaches: the ChatGPT
+#: account's connectors and the installed plugins (Canva, Notion, computer use, the app tools).
+_MCP_FEATURES_OFF = ("apps", "plugins", "remote_plugin")
+
+
+def _codex_home() -> Path:
+    """`$CODEX_HOME`, or `~/.codex`."""
+    return Path(os.environ.get("CODEX_HOME") or (resolve_home() / ".codex"))
+
+
+def _toml_key(name: str) -> str:
+    """A server name as a dotted-path segment `-c` accepts: bare when it can be, quoted otherwise."""
+    if re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        return name
+    return json.dumps(name)
+
+
 def _newest(pattern: str) -> Path | None:
     """The newest store matching a versioned name, or None when Codex never wrote one."""
-    home = Path(os.environ.get("CODEX_HOME") or (resolve_home() / ".codex"))
+    home = _codex_home()
     found = sorted(glob.glob(str(home / pattern)), key=lambda item: Path(item).stat().st_mtime, reverse=True)
     return Path(found[0]) if found else None
 

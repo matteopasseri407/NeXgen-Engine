@@ -98,7 +98,7 @@ def test_run_puts_the_model_the_owner_asked_for_on_the_tab(task, lane, monkeypat
 
     result = harness.run_unit(
         task, "prova", harness="agy", model="gemini-3.8-flash-high", wait_s=0,
-        opener=lambda title, argv, *, cwd, marker="": opened.append(list(argv)) or {"title": title, "pid": 9},
+        opener=lambda title, argv, *, cwd, marker="", env=None: opened.append(list(argv)) or {"title": title, "pid": 9},
         lister=lambda: [],
     )
 
@@ -126,7 +126,7 @@ def test_run_writes_the_profile_with_only_the_mcp_the_unit_was_given(task, lane,
 
     harness.run_unit(
         task, "mcp",
-        opener=lambda title, argv, *, cwd, marker="": {"title": title, "pid": 1},
+        opener=lambda title, argv, *, cwd, marker="", env=None: {"title": title, "pid": 1},
         lister=lambda: [], wait_s=0,
     )
 
@@ -141,7 +141,7 @@ def test_run_says_so_when_no_session_can_be_told_apart(task, unit, monkeypatch):
 
     result = harness.run_unit(
         task, "prova",
-        opener=lambda title, argv, *, cwd, marker="": {"title": title, "launcher": "finto", "pid": 1},
+        opener=lambda title, argv, *, cwd, marker="", env=None: {"title": title, "launcher": "finto", "pid": 1},
         lister=lambda: [],
         wait_s=0,
     )
@@ -343,7 +343,7 @@ def test_a_first_tab_on_a_disallowed_model_is_named_and_not_attached(
 
     result = harness.run_unit(
         task, "prova",
-        opener=lambda title, argv, *, cwd, marker="": {"title": title, "launcher": "finto", "pid": 5},
+        opener=lambda title, argv, *, cwd, marker="", env=None: {"title": title, "launcher": "finto", "pid": 5},
         lister=lambda: sessions,
         measure=lambda session: SimpleNamespace(model="altro-provider/modello"),
         wait_s=0,
@@ -418,7 +418,7 @@ def test_a_session_the_export_says_is_gone_opens_the_one_new_tab(task, unit, mon
 
     result = harness.run_unit(
         task, "prova",
-        opener=lambda title, argv, *, cwd, marker="": opened.append((title, argv)) or {
+        opener=lambda title, argv, *, cwd, marker="", env=None: opened.append((title, argv)) or {
             "title": title, "launcher": "finto", "pid": 3,
         },
         runner=lambda *a: pytest.fail("una sessione sparita non riceve il lavoro"),
@@ -541,7 +541,7 @@ def test_corrections_with_a_lost_session_open_the_tab_and_keep_the_round(task, u
 
     result = harness.send_corrections(
         task, "prova", review_file, 2,
-        opener=lambda title, argv, *, cwd, marker="": opened.append(argv) or {"title": title, "launcher": "finto", "pid": 4},
+        opener=lambda title, argv, *, cwd, marker="", env=None: opened.append(argv) or {"title": title, "launcher": "finto", "pid": 4},
         runner=lambda *a: pytest.fail("la sessione sparita non riceve le correzioni"),
         measure=broken, lister=lambda: sessions, wait_s=0,
     )
@@ -642,7 +642,7 @@ def test_a_delivery_after_the_engine_closed_the_tab_reopens_it_on_that_session(t
 
     result = harness.send_corrections(
         task, "prova", review_file, 1,
-        opener=lambda title, argv, *, cwd, marker="": opened.append(argv) or {"title": title, "pid": 6},
+        opener=lambda title, argv, *, cwd, marker="", env=None: opened.append(argv) or {"title": title, "pid": 6},
         runner=lambda *a: pytest.fail("nessun `run` invisibile dopo la chiusura"),
         measure=lambda session: SimpleNamespace(stopped=True), lister=lambda: [], wait_s=0,
     )
@@ -779,6 +779,15 @@ def test_a_turn_that_dies_before_its_envelope_keeps_what_it_said(unit, monkeypat
         def send_argv(self, executable, session, prompt, model=""):
             return [executable, "-c", "pass"]
 
+        def prepare_mcp(self, task_id, folder, mcp=None):
+            """Nessun server da fissare: questa prova riguarda lo stderr del turno."""
+
+        def mcp_argv(self, argv, folder):
+            return list(argv)
+
+        def mcp_env(self, folder):
+            return {}
+
         def turn_log(self, session):
             return None
 
@@ -796,7 +805,7 @@ def test_open_first_tab_records_pid_in_event(task, unit, monkeypatch, harness_cl
     """L'apertura della scheda registra il PID dell'handle nel diario degli eventi."""
     result = harness._open_first_tab(
         task, "prova", unit, "prompt",
-        opener=lambda title, argv, cwd, marker="": {"title": title, "pid": 9876},
+        opener=lambda title, argv, cwd, marker="", env=None: {"title": title, "pid": 9876},
         lister=lambda: [], wait_s=0,
     )
     assert result["window"]["pid"] == 9876
@@ -805,13 +814,16 @@ def test_open_first_tab_records_pid_in_event(task, unit, monkeypatch, harness_cl
     assert events[0]["pid"] == 9876
 
 
-def test_a_tab_states_the_model_it_was_asked_for_and_says_so(task, unit, harness_cli):
+def test_a_tab_states_the_model_it_was_asked_for_and_says_so(task, unit, harness_cli, tmp_path, monkeypatch):
     """agy ha solo la scheda per scegliere il modello: l'argv lo dichiara e il motivo lo dice."""
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
+    adapter = harness.adapters.get("agy")
+    adapter.prepare_mcp(task, unit, [])
     opened: list = []
     result = harness._open_first_tab(
         task, "prova", unit, "prompt",
-        opener=lambda title, argv, cwd, marker="": opened.append(list(argv)) or {"title": title, "pid": 11},
-        lister=lambda: [], wait_s=0, adapter=harness.adapters.get("agy"), model="gemini-3.8-flash-high",
+        opener=lambda title, argv, cwd, marker="", env=None: opened.append(list(argv)) or {"title": title, "pid": 11},
+        lister=lambda: [], wait_s=0, adapter=adapter, model="gemini-3.8-flash-high",
     )
 
     assert opened[0][opened[0].index("--model") + 1] == "gemini-3.8-flash-high"
@@ -819,13 +831,18 @@ def test_a_tab_states_the_model_it_was_asked_for_and_says_so(task, unit, harness
     assert result["model_applied"] is True
 
 
-def test_a_harness_without_a_model_on_the_tab_never_claims_it_was_applied(task, unit, harness_cli, monkeypatch):
+def test_a_harness_without_a_model_on_the_tab_never_claims_it_was_applied(task, unit, harness_cli, monkeypatch, tmp_path):
     """Claude Code sceglie il modello nella configurazione, non sulla scheda: il motore non mente."""
     monkeypatch.setattr(shutil, "which", lambda name: f"{name}-finto")
+    # Il piano dei server e la casa da cui si leggono i globali restano in questa prova.
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude-config"))
+    adapter = harness.adapters.get("claude")
+    adapter.prepare_mcp(task, unit, [])
     result = harness._open_first_tab(
         task, "prova", unit, "prompt",
-        opener=lambda title, argv, cwd, marker="": {"title": title, "pid": 12},
-        lister=lambda: [], wait_s=0, adapter=harness.adapters.get("claude"),
+        opener=lambda title, argv, cwd, marker="", env=None: {"title": title, "pid": 12},
+        lister=lambda: [], wait_s=0, adapter=adapter,
         model="anthropic/claude-opus-5-5",
     )
 
@@ -834,9 +851,17 @@ def test_a_harness_without_a_model_on_the_tab_never_claims_it_was_applied(task, 
 
 
 def test_agy_tab_finds_and_attaches_session_after_tab_open(task, unit, tmp_path, monkeypatch, harness_cli):
-    """Con agy, la conversazione nel DB sqlite viene cercata e agganciata."""
-    conv_dir = tmp_path / "conversations"
+    """Con agy, la conversazione nel DB sqlite viene cercata e agganciata.
+
+    Il profilo utente dell'unità è dove l'adattatore la cerca: preparare i server
+    MCP crea `<copia>/../62-mcp-agy-…` e da lì in poi è quello il `USERPROFILE`
+    del turno, non la casa del proprietario.
+    """
+    from nexgen_local.supervision_adapters import antigravity
+
+    conv_dir = antigravity.profile_home(unit) / ".gemini" / "antigravity-cli" / "conversations"
     conv_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "casa"))
     monkeypatch.setenv("ANTIGRAVITY_HOME", str(tmp_path))
 
     conv_id = "c0555555-5555-5555-5555-55555555555c"
@@ -849,9 +874,10 @@ def test_agy_tab_finds_and_attaches_session_after_tab_open(task, unit, tmp_path,
     con.close()
 
     adapter = harness.adapters.get("agy")
+    adapter.prepare_mcp(task, unit, [])
     result = harness._open_first_tab(
         task, "prova", unit, "prompt",
-        opener=lambda title, argv, cwd, marker="": {"title": title, "pid": 4321},
+        opener=lambda title, argv, cwd, marker="", env=None: {"title": title, "pid": 4321},
         lister=lambda: [], wait_s=0.1, adapter=adapter,
     )
     assert result["session"] is not None
@@ -916,7 +942,7 @@ def test_rework_reopens_the_agy_tab_when_the_engine_closed_it(task, unit, monkey
     opened: list = []
     result = harness.send_corrections(
         task, "prova", review_file, 1,
-        opener=lambda title, argv, *, cwd, marker="": opened.append((title, argv, cwd)) or {"title": title, "pid": 78},
+        opener=lambda title, argv, *, cwd, marker="", env=None: opened.append((title, argv, cwd)) or {"title": title, "pid": 78},
         runner=lambda *a: pytest.fail("la scheda chiusa si riapre, non si invia un run invisibile"),
         measure=lambda session: pytest.fail("una scheda riaperta non interroga la conversazione"),
         lister=lambda: [], wait_s=0,

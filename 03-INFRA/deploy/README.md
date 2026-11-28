@@ -216,6 +216,41 @@ VAULT_LIBRARY_TOKEN=<value bootstrap-vps.sh wrote into the VPS .env>
 Set `VAULT_MCP_ENABLED=0` before running `bootstrap-vps.sh` to skip this
 stack (e.g. a VPS that only hosts n8n for a Local-Only install).
 
+## Vault OCR (`vault-ocr-api`)
+
+`ocr/` builds the OCR API (FastAPI + RapidOCR) and runs it on
+`127.0.0.1:3033`. Workstations reach it through the OCR tunnel with the
+`vault-ocr` MCP server, which sends the same token.
+
+`POST /ocr` requires a bearer token. `bootstrap-vps.sh` generates
+`VAULT_OCR_TOKEN` into `.env` like the other secrets, and the MCP client reads
+the same variable name, so one value covers both sides: put the generated
+value on the workstation too. Without a token the service fails closed and
+answers `503 VAULT_OCR_TOKEN not configured`. That is the intended state of a
+stack nobody gave a token, not a bug.
+
+| Response | Meaning |
+| --- | --- |
+| `401` | missing or wrong `Authorization: Bearer <token>` |
+| `429` | too many concurrent requests; `Retry-After` says when to come back |
+| `503` | `VAULT_OCR_TOKEN` is not configured on the server |
+| `504` | the request ran past `VAULT_OCR_REQUEST_TIMEOUT_S` |
+
+`GET /health` stays unauthenticated on purpose: it is what the container's own
+healthcheck probes, so it must answer before any token reaches the service.
+
+`VAULT_OCR_ALLOW_NO_TOKEN=1` re-opens `POST /ocr` without authentication when
+no token is set, logging a one-time warning. It exists for a local,
+tunnel-only box that cannot keep a token, and it is not recommended: it leaves
+an OCR service open to anyone who reaches the port.
+
+Concurrency is bounded twice. uvicorn refuses past `--limit-concurrency 4`
+connections, and the API serves at most `VAULT_OCR_MAX_CONCURRENT` OCR jobs at
+once (default 2), answering `429` with `Retry-After` instead of piling tasks up
+on the threadpool. `VAULT_OCR_REQUEST_TIMEOUT_S` (default 120) caps one
+request and answers `504` when recognition runs long. Both are optional
+overrides in `.env.example`.
+
 ## Resource notes
 
 - n8n: 1g memory limit.

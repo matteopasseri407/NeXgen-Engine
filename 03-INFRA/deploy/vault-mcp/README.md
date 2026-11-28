@@ -81,7 +81,8 @@ VAULT_LIBRARY_TOKEN=<the value bootstrap-vps.sh wrote into the VPS .env>
 | `VAULT_TOKEN` | — | Bearer auth; wired to `VAULT_LIBRARY_TOKEN` from `.env`. Required: a write-enabled server never runs open. |
 | `VAULT_WRITE_ENABLED` | `true` | The whole point of this deploy; set `false` for a read-only instance |
 | `MAX_WRITE_BYTES` | `262144` | Per-write size cap |
-| `WRITE_EXCLUDE_PATH_PREFIXES` | `99-SECRETS,.git` | Never writable, regardless of token |
+| `EXCLUDE_PATH_PREFIXES` | `99-SECRETS` | Prefixes hidden from the read index (`read_note`, `search_notes`, `list_related`, `map_overview`), comma-separated. The operator list ADDS to a fixed floor of `99-SECRETS`: naming other prefixes never reopens the secrets folder |
+| `WRITE_EXCLUDE_PATH_PREFIXES` | `99-SECRETS,.git` | Never writable, regardless of token, comma-separated. The operator list ADDS to a fixed floor of `99-SECRETS` and `.git`: naming other prefixes never reopens them |
 | `SEMANTIC_ENABLED` | `false` | Optional semantic-search sidecar (not bundled; leave off) |
 
 The container runs read-only (`read_only: true`, `tmpfs /tmp`) as the host

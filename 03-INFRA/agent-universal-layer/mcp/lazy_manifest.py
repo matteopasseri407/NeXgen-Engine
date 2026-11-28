@@ -53,6 +53,42 @@ def served_cli() -> str:
     return os.environ.get("LAZY_MCP_CLI", "").strip().lower()
 
 
+def fold_server_name(name: str) -> str:
+    """Compare server names ignoring case, edge whitespace, and '-' vs '_'."""
+    return str(name or "").strip().lower().replace("_", "-")
+
+
+def only_servers() -> list[str] | None:
+    """Server names from LAZY_MCP_ONLY (stripped, non-empty, folded-deduped), or None when unset."""
+    raw = os.environ.get("LAZY_MCP_ONLY")
+    if raw is None:
+        return None
+    seen: dict[str, str] = {}
+    for part in raw.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        seen.setdefault(fold_server_name(token), token)
+    return list(seen.values())
+
+
+def _allowed_filter(raw_servers: dict[str, Any],
+                    on_unknown_only: Callable[[list[str]], None] | None) -> set[str] | None:
+    """Folded allowlist from LAZY_MCP_ONLY, reporting undeclared names via callback; None when unset."""
+    only = only_servers()
+    if only is None:
+        return None
+    declared = {
+        fold_server_name(name)
+        for name, srv in raw_servers.items()
+        if isinstance(srv, dict) and name != "lazy-mcp"
+    }
+    unknown = [name for name in only if fold_server_name(name) not in declared]
+    if unknown and on_unknown_only is not None:
+        on_unknown_only(unknown)
+    return {fold_server_name(name) for name in only}
+
+
 def served_by_gateway(srv: dict[str, Any], cli: str, placement) -> bool:
     """Whether this gateway, mounted in `cli`, serves `srv`: the placement rule's one answer.
 
@@ -146,14 +182,19 @@ def prepare_entry(name: str, srv: dict[str, Any], ctx: dict[str, str], credentia
 
 
 def lazy_servers(data: dict[str, Any], ctx: dict[str, str], credentials: lazy_env.Credentials,
-                 expand_templates: Callable[[str], str]) -> dict[str, dict[str, Any]]:
+                 expand_templates: Callable[[str], str],
+                 on_unknown_only: Callable[[list[str]], None] | None = None) -> dict[str, dict[str, Any]]:
     """The servers behind this gateway for the CLI it serves (placeholders expanded; `_unavailable` says why one
     cannot work)."""
     cli = served_cli()
     placement = placement_module() if cli else None
+    raw_servers = data.get("servers") or {}
+    allowed = _allowed_filter(raw_servers, on_unknown_only)
     out: dict[str, dict[str, Any]] = {}
-    for name, srv in (data.get("servers") or {}).items():
+    for name, srv in raw_servers.items():
         if not isinstance(srv, dict) or name == "lazy-mcp" or not served_by_gateway(srv, cli, placement):
+            continue
+        if allowed is not None and fold_server_name(name) not in allowed:
             continue
         entry = prepare_entry(name, srv, ctx, credentials, expand_templates)
         if entry is not None:
@@ -162,7 +203,12 @@ def lazy_servers(data: dict[str, Any], ctx: dict[str, str], credentials: lazy_en
 
 
 def served_entry(name: str, data: dict[str, Any], ctx: dict[str, str], credentials: lazy_env.Credentials,
-                 expand_templates: Callable[[str], str]) -> dict[str, Any] | None:
+                 expand_templates: Callable[[str], str],
+                 on_unknown_only: Callable[[list[str]], None] | None = None) -> dict[str, Any] | None:
     """One server's entry regardless of where the plan places it (the trimming shim serves a server mounted directly)."""
-    srv = (data.get("servers") or {}).get(name)
+    raw_servers = data.get("servers") or {}
+    allowed = _allowed_filter(raw_servers, on_unknown_only)
+    if allowed is not None and fold_server_name(name) not in allowed:
+        return None
+    srv = raw_servers.get(name)
     return prepare_entry(name, srv, ctx, credentials, expand_templates) if isinstance(srv, dict) else None

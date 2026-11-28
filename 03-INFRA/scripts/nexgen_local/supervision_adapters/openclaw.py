@@ -66,7 +66,7 @@ class OpenClawAdapter(base.Adapter):
     capabilities = base.Capabilities(
         open_tab=True, window=False, headless=True, find_session=True, send_turn=True, live_state=True,
         cost=True, tokens=True, write_permissions=False, resume=True, scout=False,
-        dispose_location=False, session_model=True, last_turn=True,
+        dispose_location=False, session_model=True, last_turn=True, mcp=True,
         deny_push="pushurl bloccata della copia; OpenClaw non ha un profilo di progetto che il motore scriva",
         limits=(
             "nessuna finestra propria: il turno si guarda nella Control UI; l'agente gira nel suo "
@@ -159,6 +159,40 @@ class OpenClawAdapter(base.Adapter):
             f"`agents.entries.{agent}.workspace` sulla cartella del compito. Una cartella fuori da "
             "ogni radice richiede `openclaw workboard dispatch --admin`"
         )
+
+    def prepare_mcp(self, task_id: str, folder: Path,
+                    mcp: list[str] | tuple[str, ...] | None = None) -> None:
+        """Refuse whenever the Gateway mounts any MCP server, or when servers are assigned."""
+        from ..supervision_mcp import McpAssignmentError, resolve_assignment
+
+        unreadable = McpAssignmentError(
+            "OpenClaw: non riesco a leggere `mcp.servers` del Gateway, quindi non posso garantire "
+            "che il worker veda solo i server assegnati; l'unità non parte"
+        )
+        argv = [self.executable, "config", "get", "mcp.servers", "--json"]
+        try:
+            done = processes.captured(argv, timeout=LIST_TIMEOUT_S)
+        except processes.ProcessError as exc:
+            raise unreadable from exc
+        if done.returncode == 1 and not (done.stdout or "").strip():
+            servers: object = {}  # the documented answer for a key nobody set
+        elif done.returncode:
+            raise unreadable
+        else:
+            try:
+                servers = json.loads(done.stdout or "null") or {}
+            except ValueError as exc:
+                raise unreadable from exc
+        if not isinstance(servers, dict):
+            raise unreadable
+
+        if servers:
+            mounted = ", ".join(sorted(str(k) for k in servers))
+            raise McpAssignmentError(
+                f"OpenClaw: il Gateway monta già dei server MCP ({mounted}) e non sa isolare "
+                "un worker; affida l'unità a un altro harness"
+            )
+        resolve_assignment(mcp, {}, "", f"{self.label} (usa un altro harness)")
 
     def cwd_of(self, agent: str = "") -> Path | None:
         """The task directory this agent's tools run in, when the owner declared one.

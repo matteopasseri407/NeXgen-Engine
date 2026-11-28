@@ -7,6 +7,7 @@ absent. A session is attached only when uniquely matched by copy folder or brief
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import sqlite3
@@ -15,6 +16,7 @@ from pathlib import Path
 
 from nexgen_core.paths import resolve_home
 
+from .. import supervision_mcp as mcp_plan
 from .. import supervision_processes as processes
 from ..supervision_costs import SessionFacts
 from . import base
@@ -56,7 +58,27 @@ def model_id(model: str) -> str:
     return variants[0]
 
 
-def _conversations_dir() -> Path:
+def profile_home(folder: Path) -> Path:
+    """The user profile a unit's agy runs in: beside the copy, in the task folder, never in it."""
+    return mcp_plan.plan_path(folder, "agy").with_suffix("")
+
+
+def global_mcp_servers() -> dict[str, dict]:
+    """The owner's agy servers (`~/.gemini/config/mcp_config.json`), or none when unreadable."""
+    path = resolve_home() / ".gemini" / "config" / "mcp_config.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # nexgen: allow reason="un manifest assente o illeggibile non dichiara server"
+        return {}
+    servers = data.get("mcpServers") if isinstance(data, dict) else None
+    return {str(k): v for k, v in (servers or {}).items() if isinstance(v, dict)}
+
+
+def _conversations_dir(folder: Path | None = None) -> Path:
+    if folder is not None:
+        own = profile_home(Path(folder)) / ".gemini" / "antigravity-cli" / "conversations"
+        if own.parent.parent.is_dir():
+            return own
     custom = os.environ.get("ANTIGRAVITY_HOME")
     if custom:
         p = Path(custom)
@@ -111,9 +133,54 @@ class AntigravityAdapter(base.Adapter):
     capabilities = base.Capabilities(
         open_tab=True, headless=True, find_session=True, send_turn=True, live_state=True, cost=False,
         tokens=False, write_permissions=False, resume=True, scout=True,
-        dispose_location=False, session_model=False, last_turn=False,
+        dispose_location=False, session_model=False, last_turn=False, mcp=True,
         deny_push="solo pushurl bloccata della copia (agy non ha un profilo di progetto)",
+        limits=(
+            "i server MCP si limitano solo con un profilo utente per unità (USERPROFILE): le "
+            "conversazioni dell'unità stanno lì, accanto alla copia, e non nell'agy del proprietario"
+        ),
     )
+
+    def prepare_mcp(self, task_id: str, folder: Path,
+                    mcp: list[str] | tuple[str, ...] | None = None) -> None:
+        """Give the unit a user profile of its own whose MCP manifest lists only its servers.
+
+        agy reads its manifest (`~/.gemini/config/mcp_config.json`) from the user's
+        home (`USERPROFILE` on Windows, `HOME` on Linux). Assigned lazy servers mount
+        `lazy-mcp` with `LAZY_MCP_ONLY`; on Linux `~/.gitconfig` is copied into the
+        profile when present so git keeps the owner's configuration under `HOME`.
+        """
+        home = profile_home(folder)
+        assignment = mcp_plan.resolve_assignment(
+            mcp, global_mcp_servers(), self.name, self.label,
+        )
+        chosen = dict(assignment.direct)
+        if assignment.lazy and assignment.gateway_entry is not None:
+            chosen[assignment.gateway_name] = mcp_plan.with_lazy_only(
+                assignment.gateway_entry, assignment.lazy,
+            )
+        mcp_plan.refuse_literal_secrets(chosen, self.label)
+        manifest = home / ".gemini" / "config" / "mcp_config.json"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(json.dumps({"mcpServers": chosen}, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+        settings = resolve_home() / ".gemini" / "antigravity-cli" / "settings.json"
+        if settings.is_file():
+            target = home / ".gemini" / "antigravity-cli" / "settings.json"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(settings.read_bytes())
+        if os.name != "nt":
+            gitconfig = resolve_home() / ".gitconfig"
+            if gitconfig.is_file():
+                (home / ".gitconfig").write_bytes(gitconfig.read_bytes())
+        mcp_plan.secure(manifest)
+
+    def mcp_env(self, folder: Path) -> dict[str, str]:
+        """Profile home override for agy (`USERPROFILE` on Windows, `HOME` on POSIX)."""
+        home = profile_home(folder)
+        if not (home / ".gemini" / "config" / "mcp_config.json").is_file():
+            raise mcp_plan.McpAssignmentError(mcp_plan.MISSING_PLAN_MESSAGE)
+        return {"USERPROFILE": str(home)} if os.name == "nt" else {"HOME": str(home)}
 
     def tab_argv(self, executable: str, folder: Path, prompt: str, *, session: str = "",
                  model: str = "") -> list[str]:
@@ -197,8 +264,12 @@ class AntigravityAdapter(base.Adapter):
         self, folder: Path, since_ms: int, *, executable: str = "", expected: str = "",
         wait_s: float = SESSION_WAIT_S, poll_s: float = POLL_S, clock=None, sleep=None,
     ) -> base.SessionRef | None:
-        """Find the agy conversation SQLite database matching copy folder or brief."""
-        conv_dir = _conversations_dir()
+        """Find the agy conversation SQLite database matching copy folder or brief.
+
+        A unit with its own profile keeps its conversations there; one started
+        before profiles existed is still read from the owner's store.
+        """
+        conv_dir = _conversations_dir(folder)
         if not conv_dir.is_dir():
             return None
         now, pause = clock or time.monotonic, sleep or time.sleep

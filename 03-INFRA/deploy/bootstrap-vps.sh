@@ -183,11 +183,11 @@ ensure_env_secret() {
 # rather than inside the backed-up volume.
 ensure_env_secret N8N_ENCRYPTION_KEY
 
-# VAULT_OCR_TOKEN is deliberately NOT auto-generated here -- the OCR API
-# treats it as opt-in (see ocr/api/app.py) and defaults to logging a warning
-# rather than requiring it, to stay backward-compatible with existing
-# local/tunnel-only deploys; generate it yourself in .env if you want to turn
-# enforcement on.
+# VAULT_OCR_TOKEN: bearer auth for the vault-ocr-api container AND the
+# workstation vault-ocr MCP client (see ocr/api/app.py). Generated
+# unconditionally on first run so the API never comes up without a token
+# (ocr/api/app.py fails closed with HTTP 503 when VAULT_OCR_TOKEN is empty).
+ensure_env_secret VAULT_OCR_TOKEN
 
 # VAULT_LIBRARY_TOKEN: bearer auth for the vault-mcp container AND the
 # workstation CLIs (manifest.yaml reads the same variable name). Generated

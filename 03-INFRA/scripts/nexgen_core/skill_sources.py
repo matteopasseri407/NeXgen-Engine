@@ -20,6 +20,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -75,6 +76,20 @@ GIT_NONINTERACTIVE_ENV = _github.GIT_NONINTERACTIVE_ENV
 def is_safe_skill_name(name: str) -> bool:
     """True if the name can become a path segment with no surprises."""
     return bool(name) and name not in (".", "..") and bool(SKILL_NAME_RE.match(name))
+
+
+def unsafe_skill_notes(names: Iterable[str]) -> list[str]:
+    """One error line per declared name that cannot become a folder.
+
+    The writer skips the entry; this is what keeps the skip from being silent,
+    because a declared skill that never appears on any runtime otherwise looks
+    like a sync that did not run.
+    """
+    return [
+        ERROR + t("skill '{name}' was skipped: its name cannot become a folder", name=name)
+        for name in sorted(names)
+        if not is_safe_skill_name(name)
+    ]
 
 
 def same_tree_content(src: Path, dst: Path) -> bool:
