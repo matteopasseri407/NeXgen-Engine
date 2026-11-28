@@ -74,3 +74,14 @@ def test_a_valid_server_survives_beside_the_refused_ones(tmp_path):
     servers = load_mcp_manifest(manifest)["servers"]
     assert set(servers) == {"good"}
     assert servers["good"]["args"] == ["-y", "pkg@1.0.0"]
+
+
+def test_a_multi_line_script_argument_is_still_a_server(tmp_path):
+    """`python -c "<script>"` is how a small stdio server is often declared, and a
+    script has lines: every renderer escapes a newline inside a string value, so in
+    an argument it is content, not a second entry. A NUL or an escape still is not."""
+    script = "import sys\nfor line in sys.stdin:\n\tpass\n"
+    manifest = _manifest(tmp_path, {
+        "inline": {"command": "python", "args": ["-c", script]},
+    })
+    assert load_mcp_manifest(manifest)["servers"]["inline"]["args"] == ["-c", script]

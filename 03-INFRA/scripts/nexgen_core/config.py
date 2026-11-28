@@ -193,6 +193,10 @@ def _split_if_block(text: str, start: int) -> tuple[str, str, int]:
 #: own format, where a newline is a second line of a file and a NUL is a
 #: truncated argument.
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+#: An argument may hold a script (`python -c "<lines>"`): every renderer escapes a
+#: newline or a tab inside a string value, so there they are content. The other
+#: control characters (NUL, escape, carriage return) are still refused.
+_ARG_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
 def _manifest_launch_field_with_control_chars(srv: dict[str, Any]) -> str | None:
@@ -204,13 +208,13 @@ def _manifest_launch_field_with_control_chars(srv: dict[str, Any]) -> str | None
     cannot start or pretends to be a second entry in the file that receives
     it. The name is checked separately, against the key rule `mcp add` uses.
     """
-    fields: list[tuple[str, Any]] = [("command", srv.get("command") or srv.get("cmd") or "")]
+    command = srv.get("command") or srv.get("cmd") or ""
+    if isinstance(command, str) and _CONTROL_CHARS_RE.search(command):
+        return "command"
     args = srv.get("args")
-    if isinstance(args, list):
-        fields.extend((f"args[{index}]", arg) for index, arg in enumerate(args))
-    for field, value in fields:
-        if isinstance(value, str) and _CONTROL_CHARS_RE.search(value):
-            return field
+    for index, arg in enumerate(args if isinstance(args, list) else []):
+        if isinstance(arg, str) and _ARG_CONTROL_CHARS_RE.search(arg):
+            return f"args[{index}]"
     return None
 
 
