@@ -190,13 +190,15 @@ la tabella `mcpServers` di `claude_desktop_config.json` e nient'altro, perché i
 delle finestre) appartiene all'app, che può salvarlo in qualsiasi momento.
 
 **Cosa ricevono Chat e Cowork per impostazione predefinita: niente.** Nessun server arriva all'app finché la sua voce
-nel manifest non imposta `desktop_allow: true`, e il modello distribuito non dichiara quel flag su nessun server
+nel manifest non sceglie `desktop_allow: true` con `readonly: true`, oppure l'esplicito `desktop_allow: write`, e il
+modello distribuito non dichiara nessuno di questi valori su nessun server
 (`03-INFRA/agent-universal-layer/mcp/manifest.yaml`). Decidono tre filtri, e il trasporto decide solo come viene montata
-una voce che sopravvive: il flag (assente o non esattamente `true` significa nega), la dichiarazione `readonly: true`
-nella stessa voce (il renderer rifiuta `desktop_allow` da solo, e `mcp.desktop_allowlist` lo segnala come errore, non
-come avviso), poi il gateway (rifiutato anche con i flag, perché tutto ciò che sta dietro diventerebbe raggiungibile,
-compresi i server che scrivono). Una voce stdio viene
-scritta col suo comando; una remota passa dal `mcp-http-bridge.mjs` del motore, la stessa forma
+una voce che sopravvive: il flag (assente, `false`, o qualunque valore diverso da `true`/`write` significa nega), la
+dichiarazione `readonly: true` che `desktop_allow: true` richiede (il renderer rifiuta il flag da solo, e
+`mcp.desktop_allowlist` lo segnala come errore, non come avviso), poi il gateway (rifiutato anche con i flag, perché
+tutto ciò che sta dietro diventerebbe raggiungibile, compresi i server che scrivono). `desktop_allow: write` è la
+rinuncia esplicita del proprietario alla regola della sola lettura: la voce viene montata anche se sa scrivere. Una voce
+stdio viene scritta col suo comando; una remota passa dal `mcp-http-bridge.mjs` del motore, la stessa forma
 `node <bridge> <url> <variabile del token> mcp-remote@0.1.38` che riceve Antigravity, quindi l'app riceve l'URL e il NOME
 della variabile del bearer, mai il suo valore.
 
@@ -219,13 +221,16 @@ questo: una scrittura costruita su una lettura vecchia viene rifiutata invece ch
 quindi si può annullare, e il server non espone nessun tool di cancellazione. La convenzione della sola lettura non vale
 per lui.
 
-Quindi il Vault in Chat e Cowork è la voce `vault-library` distribuita più un flag:
+Quindi il Vault in Chat e Cowork è la voce `vault-library` distribuita più l'opt-in esplicito alla scrittura:
 
 ```yaml
   vault-library:
     # ... i campi distribuiti (transport: http, url, auth, require_env) ...
-    desktop_allow: true
+    desktop_allow: write
 ```
+
+`desktop_allow: write` dice che il server scrive e che il proprietario lo accetta comunque nell'app;
+`desktop_allow: true` da solo resta rifiutato finché la stessa voce non dichiara anche `readonly: true`.
 
 Poi lancia `nexgen sync` (o lascia che ci arrivi `guard`) e riavvia l'app. `vault-library` è `transport: http`, quindi il
 renderer lo monta dal `mcp-http-bridge.mjs`, lo stesso bridge che usa Antigravity. La voce generata è

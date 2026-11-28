@@ -7,12 +7,13 @@ save preferences at any moment; a blind overwrite would lose them, and a
 write the app later supersedes heals on the next guard cycle).
 
 Default deny: a server is rendered here only when its manifest entry sets
-`desktop_allow: true` AND `readonly: true`. One flag is not enough: the
-Desktop app has no guardrail hooks, so it is the least protected runtime,
-and handing it the full CLI toolset (Vault writes, workflow mutation,
-arbitrary browser code) would leave only the "Allow" popup between an
-untrusted document and the host. An entry that can write is refused even
-when someone opted it in, and the refusal names it in the log. Revocation is
+`desktop_allow: true` AND `readonly: true`, or when it sets the explicit
+`desktop_allow: write`. One `true` flag is not enough: the Desktop app has no
+guardrail hooks, so it is the least protected runtime, and handing it the full
+CLI toolset (Vault writes, workflow mutation, arbitrary browser code) would
+leave only the "Allow" popup between an untrusted document and the host. A
+server that writes is refused unless the owner says `write`, and the refusal
+names both ways out and the entry in the log. Revocation is
 tracked in a sidecar file: names the renderer wrote that lose the flag
 are removed again, while entries the renderer never wrote stay additive
 and `check_desktop_allowlist` reports the manifest-known ones instead of
@@ -42,13 +43,20 @@ from nexgen_core.processes import windows_command_argv
 logger = logging.getLogger("nexgen.render.desktop")
 
 #: The manifest flag that opts a server into the Desktop app. Absent or
-#: not exactly True means deny, whatever the server's `targets` say.
+#: not `true`/`write` means deny, whatever the server's `targets` say.
 DESKTOP_ALLOW_KEY = "desktop_allow"
 
-#: The declarative counterpart the opt-in requires: `mcp add --readonly`
-#: writes it, and the app refuses anything without it. The flag says who
-#: wants the server on Desktop; this one says the server cannot change
-#: anything once it is there, which is the only thing the app can promise.
+#: The explicit opt-in for a server that writes: the owner accepts it on a
+#: runtime with no guardrail hooks (vault-library's hash-checked notes are
+#: the case it exists for). It is a declaration, not a guess that the server
+#: is read-only.
+DESKTOP_ALLOW_WRITE = "write"
+
+#: The declarative counterpart `desktop_allow: true` requires: `mcp add
+#: --readonly` writes it, and the renderer refuses a bare `true` without it.
+#: The flag says who wants the server on Desktop; this one says the server
+#: cannot change anything once it is there, which is the only thing the app
+#: can promise. `desktop_allow: write` is the explicit exception.
 DESKTOP_READONLY_KEY = "readonly"
 
 #: The per-server keys this renderer writes. Anything else in an entry belongs to
@@ -74,10 +82,15 @@ def _read_managed(cfg_file: Path) -> set[str]:
 def _desktop_allowed(srv: dict) -> bool:
     """Whether a manifest entry may mount on the Desktop app.
 
-    Two flags, not one: `desktop_allow` is a wish, `readonly` is the only
+    `desktop_allow: true` is a wish and still needs `readonly: true`, the only
     thing that makes the wish safe on a runtime without guardrail hooks.
+    `desktop_allow: write` is the owner's explicit decision that this server
+    writes and belongs in the app anyway.
     """
-    return srv.get(DESKTOP_ALLOW_KEY) is True and srv.get(DESKTOP_READONLY_KEY) is True
+    allow = srv.get(DESKTOP_ALLOW_KEY)
+    if allow == DESKTOP_ALLOW_WRITE:
+        return True
+    return allow is True and srv.get(DESKTOP_READONLY_KEY) is True
 
 
 def allowed_desktop_servers(renderer: Any) -> dict[str, dict]:
@@ -86,7 +99,7 @@ def allowed_desktop_servers(renderer: Any) -> dict[str, dict]:
     Resolution is the shared one (`McpRenderer._resolve_entry`), so what
     Desktop launches is expanded exactly like what a CLI would launch for
     the same entry. Placement (`targets`, `exposure`) does not apply here:
-    the allowlist pair is the only gate, which is why it defaults to deny.
+    the allowlist value is the only gate, which is why it defaults to deny.
     A remote entry is emitted too: it is mounted through the engine's
     `mcp-http-bridge.mjs`, the same way Antigravity mounts one, because the
     app can only be handed a child process. The gateway itself is refused
@@ -102,13 +115,21 @@ def allowed_desktop_servers(renderer: Any) -> dict[str, dict]:
     for name, srv in raw.items():
         if not isinstance(srv, dict) or srv.get("enabled") is False:
             continue
-        if srv.get(DESKTOP_ALLOW_KEY) is not True:
+        allow = srv.get(DESKTOP_ALLOW_KEY)
+        if allow is None:
             continue
         if not _desktop_allowed(srv):
-            logger.error(
-                "MCP server %r carries desktop_allow without readonly: the app has no guardrail "
-                "hooks and only a read-only server may mount there; skipped", name,
-            )
+            if allow is True:
+                logger.error(
+                    "MCP server %r carries desktop_allow without readonly: add 'readonly: true' "
+                    "if it cannot write, or 'desktop_allow: write' if it must; skipped", name,
+                )
+            else:
+                logger.warning(
+                    "MCP server %r carries an unsupported desktop_allow value %r: accepted values "
+                    "are 'desktop_allow: true' with 'readonly: true' and 'desktop_allow: write'; skipped",
+                    name, allow,
+                )
             continue
         if name == GATEWAY:
             logger.error(

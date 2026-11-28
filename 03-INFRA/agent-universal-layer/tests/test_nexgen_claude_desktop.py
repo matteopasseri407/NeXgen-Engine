@@ -532,6 +532,89 @@ def test_a_write_server_flagged_for_desktop_is_refused_and_never_rendered(tmp_pa
     assert "vault-writer" not in table
 
 
+def test_desktop_allow_write_mounts_a_writing_server_and_the_check_is_ok(tmp_path):
+    """`desktop_allow: write` is the explicit opt-in for a server that writes.
+
+    vault-library is used in the app read and write: its writes are refused on a
+    stale read and every one is a commit, so the read-only-only rule does not
+    apply to it. The check must be OK and name the writer.
+    """
+    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.report import Severity
+
+    renderer = make_renderer(tmp_path, {
+        "vault-writer": {"transport": "stdio", "command": "python", "args": ["writer.py"],
+                         "tier": "core", "desktop_allow": "write"},
+    })
+    cfg = desktop_file(tmp_path)
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text("{}", encoding="utf-8")
+    ok, _ = renderer.render_claude_desktop(write=True)
+    assert ok
+    table = json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"]
+    assert "vault-writer" in table
+
+    outcome = check_desktop_allowlist(tmp_path / "vault", tmp_path / "home")
+    assert outcome.severity == Severity.OK
+    assert "vault-writer" in (outcome.detail or "")
+
+
+def test_desktop_allow_true_without_readonly_is_refused_and_the_check_names_write(tmp_path, caplog):
+    """The bare `true` promises nothing about writing: refused, and both ways
+    out are named (`readonly: true` or `desktop_allow: write`)."""
+    import logging
+
+    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.report import Severity
+
+    renderer = make_renderer(tmp_path, {
+        "vault-writer": {"transport": "stdio", "command": "python", "args": ["writer.py"],
+                         "tier": "core", "desktop_allow": True},
+    })
+    cfg = desktop_file(tmp_path)
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text("{}", encoding="utf-8")
+    with caplog.at_level(logging.ERROR, logger="nexgen.render.desktop"):
+        ok, _ = renderer.render_claude_desktop(write=True)
+    assert ok
+    assert "vault-writer" not in json.loads(cfg.read_text(encoding="utf-8")).get("mcpServers", {})
+    assert "desktop_allow: write" in caplog.text
+
+    outcome = check_desktop_allowlist(tmp_path / "vault", tmp_path / "home")
+    assert outcome.severity == Severity.BROKEN
+    assert "desktop_allow: write" in outcome.message
+
+
+def test_desktop_allow_true_with_readonly_is_mounted(tmp_path):
+    """The read-only opt-in keeps working exactly as before."""
+    renderer = make_renderer(tmp_path, {
+        "reader": {"transport": "stdio", "command": "python", "args": ["reader.py"],
+                   "tier": "core", "desktop_allow": True, "readonly": True},
+    })
+    desktop_file(tmp_path).parent.mkdir(parents=True)
+    renderer.render_claude_desktop(write=True)
+    table = json.loads(desktop_file(tmp_path).read_text(encoding="utf-8"))["mcpServers"]
+    assert "reader" in table
+
+
+def test_an_unknown_desktop_allow_value_is_never_mounted(tmp_path, caplog):
+    """Only `true` (with `readonly`) and `write` are accepted: anything else is
+    skipped with a message instead of silently mounting or silently dropping."""
+    import logging
+
+    renderer = make_renderer(tmp_path, {
+        "vault-writer": {"transport": "stdio", "command": "python", "args": ["writer.py"],
+                         "tier": "core", "desktop_allow": "yes"},
+    })
+    cfg = desktop_file(tmp_path)
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text("{}", encoding="utf-8")
+    with caplog.at_level(logging.WARNING, logger="nexgen.render.desktop"):
+        renderer.render_claude_desktop(write=True)
+    assert "vault-writer" not in json.loads(cfg.read_text(encoding="utf-8")).get("mcpServers", {})
+    assert "desktop_allow" in caplog.text
+
+
 def test_the_desktop_allowlist_check_fails_when_the_flag_lacks_readonly(tmp_path):
     """A write server left in the live file by an older engine is a failure, not
     a warning: the flag alone says nothing about what the server can do."""

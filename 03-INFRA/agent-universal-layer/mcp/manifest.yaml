@@ -11,6 +11,8 @@
 #    never by value. Secrets live in env / 99-SECRETS.
 #  - transport: "stdio" (local process) | "http" (remote server with bearer).
 #  - targets: which CLIs mount this server.
+#  - Claude Desktop: `desktop_allow: true` needs `readonly: true` on the same
+#    entry; a server that writes needs the explicit `desktop_allow: write`.
 #  - schema_version: keep this at 1 until a documented migration says otherwise.
 #  - origin: where the connector was created ("openclaw" when adopted from
 #    OpenClaw, accompanied by openclaw_id; omitted for canonical library items).

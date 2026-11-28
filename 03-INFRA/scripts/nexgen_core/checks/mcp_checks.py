@@ -661,15 +661,21 @@ def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
     """Manifest-known servers live in the Desktop app without being allowed.
 
     The Desktop renderer is default-deny (`desktop_allow: true` opts in) and
-    opens only for an entry that also declares `readonly: true`, because the
-    app has no guardrail hooks. Two findings, in order of what they cost:
-    an entry flagged for Desktop without `readonly` is BROKEN even before the
-    app ever launches here, since the next render would be the one to mount a
-    writer; a manifest-known server found live without the flag is WARN-only
-    and never removed, because someone put it there and the check's only job
-    is to make that visible instead of letting it drift silently.
+    opens for an entry that also declares `readonly: true`, because the app has
+    no guardrail hooks, or for an entry that says `desktop_allow: write` (the
+    owner explicitly accepts a writer there). Two findings, in order of what
+    they cost: an entry flagged `true` for Desktop without `readonly` is BROKEN
+    even before the app ever launches here, since the next render would be the
+    one to mount a writer; a manifest-known server found live without an
+    accepted flag is WARN-only and never removed, because someone put it there
+    and the check's only job is to make that visible instead of letting it
+    drift silently. An OK outcome names the writers on Desktop in its detail.
     """
-    from nexgen_core.mcp_render.claude_desktop import DESKTOP_ALLOW_KEY, DESKTOP_READONLY_KEY
+    from nexgen_core.mcp_render.claude_desktop import (
+        DESKTOP_ALLOW_KEY,
+        DESKTOP_ALLOW_WRITE,
+        DESKTOP_READONLY_KEY,
+    )
 
     path = claude_desktop_config(home)
     try:
@@ -700,10 +706,11 @@ def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
             id="mcp.desktop_allowlist",
             severity=Severity.BROKEN,
             message=t(
-                "Claude Desktop is allowed a server that is not declared read-only (the app has no guardrail hooks): {names}",
+                "Claude Desktop is allowed a server that is not declared read-only (the app has no guardrail hooks): {names}. "
+                "Use 'readonly: true' if it cannot write, or 'desktop_allow: write' if it must.",
                 names=", ".join(misflagged),
             ),
-            action=t("Add 'readonly: true' to those entries only if they really cannot write, otherwise drop 'desktop_allow'."),
+            action=t("Set 'readonly: true' on those entries only if they really cannot write, otherwise set 'desktop_allow: write'."),
         )
 
     if not path.is_file():
@@ -725,7 +732,8 @@ def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
         entry = raw.get(name)
         if not isinstance(entry, dict) or entry.get("enabled") is False:
             return False
-        return entry.get(DESKTOP_ALLOW_KEY) is not True
+        allow = entry.get(DESKTOP_ALLOW_KEY)
+        return allow is not True and allow != DESKTOP_ALLOW_WRITE
 
     denied = sorted(name for name in live if _unflagged(name))
     if denied:
@@ -736,12 +744,21 @@ def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
                 "Claude Desktop runs manifest servers without the Desktop allow flag (no guardrail hooks there): {names}",
                 names=", ".join(denied),
             ),
-            action=t("Set 'desktop_allow: true' in mcp/manifest.yaml only for read-only servers, or remove them from the Desktop config with the app closed."),
+            action=t(
+                "Set 'desktop_allow: true' with 'readonly: true' for a read-only server, "
+                "'desktop_allow: write' for one that writes, or remove them from the Desktop config with the app closed."
+            ),
         )
+    writers = sorted(
+        name for name in live
+        if isinstance(raw.get(name), dict) and raw[name].get("enabled") is not False
+        and raw[name].get(DESKTOP_ALLOW_KEY) == DESKTOP_ALLOW_WRITE
+    )
     return CheckOutcome(
         id="mcp.desktop_allowlist",
         severity=Severity.OK,
         message=t("Every manifest server in Claude Desktop carries the Desktop allow flag"),
+        detail=t("Write access in Claude Desktop: {names}", names=", ".join(writers)) if writers else None,
     )
 
 
