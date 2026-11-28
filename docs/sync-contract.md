@@ -182,15 +182,16 @@ The desktop app is a renderer target with its own contract: `nexgen_core/mcp_ren
 `mcpServers` table of `claude_desktop_config.json` and nothing else, because the app owns the rest of that file
 (preferences, window state) and may save it at any moment.
 
-**What Chat and Cowork get by default: nothing.** No server reaches the app until its manifest entry sets
-`desktop_allow: true`, and the shipped template declares that flag on no server at all
-(`03-INFRA/agent-universal-layer/mcp/manifest.yaml`). Three filters apply, in this order, and the transport only
-decides how an entry that survives is mounted: the flag (absent or not exactly `true` means deny), the `readonly: true`
-declaration on the same entry (the renderer refuses `desktop_allow` on its own, and `mcp.desktop_allowlist` reports it
-as a failure, not a warning), and the gateway (refused even with the flags, because every server behind it, mutating
-ones included, would become reachable through it). An allowlisted entry is rendered whether it speaks stdio or
-HTTP: a remote one is mounted through the engine's `mcp-http-bridge.mjs`, the same bridge Antigravity uses, because
-the app can only be handed a child process.
+**What Chat and Cowork get by default: nothing.** No server reaches the app until its manifest entry opts in with
+`desktop_allow: true` and `readonly: true`, or with the explicit `desktop_allow: write`, and the shipped template
+declares no such flag on any server (`03-INFRA/agent-universal-layer/mcp/manifest.yaml`). Three filters apply, in this
+order, and the transport only decides how an entry that survives is mounted: the flag (absent, `false`, or any value
+other than `true`/`write` means deny), the `readonly: true` declaration that `desktop_allow: true` requires (the
+renderer refuses the bare flag, and `mcp.desktop_allowlist` reports it as a failure, not a warning), and the gateway
+(refused even with the flags, because every server behind it, mutating ones included, would become reachable through
+it). `desktop_allow: write` is the owner's explicit waiver of the read-only rule: the entry is mounted even though it
+can write. An allowlisted entry is rendered whether it speaks stdio or HTTP: a remote one is mounted through the
+engine's `mcp-http-bridge.mjs`, the same bridge Antigravity uses, because the app can only be handed a child process.
 
 **Why the default is deny.** The app has no guardrail hooks: no permission file, no hook, no sandbox in front of a tool
 call, so the only thing between an untrusted document and the host is the app's own Allow popup. The toolset the app
@@ -210,13 +211,16 @@ this one: a write built on a stale read is refused instead of applied (`update_n
 `expected_hash`, and `create_note` refuses to overwrite), every write is a Git commit, so anything can be reverted, and
 the server exposes no delete tool at all. The read-only-only convention therefore does not apply to it.
 
-So the Vault in Chat and Cowork is the shipped `vault-library` entry plus one flag:
+So the Vault in Chat and Cowork is the shipped `vault-library` entry plus the explicit write opt-in:
 
 ```yaml
   vault-library:
     # ... the shipped fields (transport: http, url, auth, require_env) ...
-    desktop_allow: true
+    desktop_allow: write
 ```
+
+`desktop_allow: write` says the server writes and the owner accepts it in the app anyway; `desktop_allow: true` alone is
+still refused unless the same entry also declares `readonly: true`.
 
 Then run `nexgen sync` (or let `guard` reach it) and restart the app. `vault-library` is `transport: http`, so the
 renderer mounts it through `mcp-http-bridge.mjs`, the same bridge Antigravity uses. The generated entry is

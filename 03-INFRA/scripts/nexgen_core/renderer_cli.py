@@ -317,7 +317,8 @@ def _adopt_entry(cli: str, spec: dict) -> dict:
     if cli == "claude-desktop":
         # The Desktop app never mounts by `targets` (default-deny allowlist);
         # resolution reuses the CLI's, so an adopted entry starts there and
-        # the reviewer opts it in with `desktop_allow: true` when read-only.
+        # the reviewer opts it in with `desktop_allow: true` plus
+        # `readonly: true`, or with `desktop_allow: write` for a writer.
         entry["targets"] = ["claude"]
     else:
         entry["targets"] = [cli]

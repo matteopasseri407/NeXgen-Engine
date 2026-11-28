@@ -255,8 +255,8 @@ def print_desktop_stubs(names: list[str], home: Path | None = None) -> dict[str,
     not reviewed; the stubs below go under 'servers:' by hand, or with
     'nexgen import --from claude-desktop --apply'. A stub targets the
     Claude CLI (the Desktop renderer resolves from there); opting it into
-    the app itself is a separate manual 'desktop_allow: true', only for
-    read-only servers.
+    the app itself is a separate manual 'desktop_allow: true' with
+    'readonly: true', or 'desktop_allow: write' for a server that writes.
     """
     from nexgen_core import renderer_cli
 
@@ -275,7 +275,7 @@ def print_desktop_stubs(names: list[str], home: Path | None = None) -> dict[str,
         print("  " + t("nothing left to absorb."))
         return adopted
     print("  " + t("manifest.yaml STUB below -- review it, adjust it, then place it under 'servers:'."))
-    print("  " + t("Opting a server into the Desktop app itself is a separate manual 'desktop_allow: true', only for read-only servers."))
+    print("  " + t("Opting a server into the Desktop app itself is a separate manual 'desktop_allow: true' with 'readonly: true', or 'desktop_allow: write' for a server that writes."))
     print("servers:")
     for stub in stubs:
         print(stub)
