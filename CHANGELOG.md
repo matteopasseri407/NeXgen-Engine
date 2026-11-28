@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-11-29
+
 ### Fixed
 
 - Claude Desktop: `desktop_allow: write` is the explicit opt-in for a server that writes (vault-library's hash-checked notes); 3.2.0 refused every server not declared read-only, which took the vault out of the app and failed the update's doctor. `desktop_allow: true` still requires `readonly: true`, an unknown value is skipped with a message, and `mcp.desktop_allowlist` is OK and names the writers
