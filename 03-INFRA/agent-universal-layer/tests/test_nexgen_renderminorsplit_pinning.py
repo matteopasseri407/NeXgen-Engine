@@ -123,6 +123,7 @@ def test_desktop_render_su_server_finti_ritorna_config_attesa(tmp_path, monkeypa
                 "tier": "core",
                 "env": {"MODE": "x"},
                 "desktop_allow": True,
+                "readonly": True,
             },
             "denied": {
                 "transport": "stdio",
@@ -156,6 +157,7 @@ def test_desktop_render_stabile_su_doppia_chiamata(tmp_path, monkeypatch) -> Non
                 "args": ["-V"],
                 "tier": "core",
                 "desktop_allow": True,
+                "readonly": True,
             },
         },
     )

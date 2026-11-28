@@ -7,10 +7,12 @@ save preferences at any moment; a blind overwrite would lose them, and a
 write the app later supersedes heals on the next guard cycle).
 
 Default deny: a server is rendered here only when its manifest entry sets
-`desktop_allow: true`. The Desktop app has no guardrail hooks, so it is
-the least protected runtime; handing it the full CLI toolset (Vault
-writes, workflow mutation, arbitrary browser code) would leave only the
-"Allow" popup between an untrusted document and the host. Revocation is
+`desktop_allow: true` AND `readonly: true`. One flag is not enough: the
+Desktop app has no guardrail hooks, so it is the least protected runtime,
+and handing it the full CLI toolset (Vault writes, workflow mutation,
+arbitrary browser code) would leave only the "Allow" popup between an
+untrusted document and the host. An entry that can write is refused even
+when someone opted it in, and the refusal names it in the log. Revocation is
 tracked in a sidecar file: names the renderer wrote that lose the flag
 are removed again, while entries the renderer never wrote stay additive
 and `check_desktop_allowlist` reports the manifest-known ones instead of
@@ -43,6 +45,12 @@ logger = logging.getLogger("nexgen.render.desktop")
 #: not exactly True means deny, whatever the server's `targets` say.
 DESKTOP_ALLOW_KEY = "desktop_allow"
 
+#: The declarative counterpart the opt-in requires: `mcp add --readonly`
+#: writes it, and the app refuses anything without it. The flag says who
+#: wants the server on Desktop; this one says the server cannot change
+#: anything once it is there, which is the only thing the app can promise.
+DESKTOP_READONLY_KEY = "readonly"
+
 #: The per-server keys this renderer writes. Anything else in an entry belongs to
 #: the app (a `disabled` toggle set from its screen, for instance) and is kept.
 _OWNED_KEYS = frozenset({"command", "args", "env", "url", "type", "headers"})
@@ -63,13 +71,22 @@ def _read_managed(cfg_file: Path) -> set[str]:
     return set(names) if isinstance(names, list) and all(isinstance(n, str) for n in names) else set()
 
 
+def _desktop_allowed(srv: dict) -> bool:
+    """Whether a manifest entry may mount on the Desktop app.
+
+    Two flags, not one: `desktop_allow` is a wish, `readonly` is the only
+    thing that makes the wish safe on a runtime without guardrail hooks.
+    """
+    return srv.get(DESKTOP_ALLOW_KEY) is True and srv.get(DESKTOP_READONLY_KEY) is True
+
+
 def allowed_desktop_servers(renderer: Any) -> dict[str, dict]:
     """Resolved manifest entries explicitly allowed on the Desktop app.
 
     Resolution is the shared one (`McpRenderer._resolve_entry`), so what
     Desktop launches is expanded exactly like what a CLI would launch for
     the same entry. Placement (`targets`, `exposure`) does not apply here:
-    the allowlist flag is the only gate, which is why it defaults to deny.
+    the allowlist pair is the only gate, which is why it defaults to deny.
     A remote entry is emitted too: it is mounted through the engine's
     `mcp-http-bridge.mjs`, the same way Antigravity mounts one, because the
     app can only be handed a child process. The gateway itself is refused
@@ -86,6 +103,12 @@ def allowed_desktop_servers(renderer: Any) -> dict[str, dict]:
         if not isinstance(srv, dict) or srv.get("enabled") is False:
             continue
         if srv.get(DESKTOP_ALLOW_KEY) is not True:
+            continue
+        if not _desktop_allowed(srv):
+            logger.error(
+                "MCP server %r carries desktop_allow without readonly: the app has no guardrail "
+                "hooks and only a read-only server may mount there; skipped", name,
+            )
             continue
         if name == GATEWAY:
             logger.error(
@@ -114,7 +137,7 @@ def gated_desktop_names(renderer) -> set[str]:
     return {
         name for name, srv in raw.items()
         if isinstance(srv, dict) and srv.get("enabled") is not False
-        and srv.get(DESKTOP_ALLOW_KEY) is True and name != GATEWAY
+        and _desktop_allowed(srv) and name != GATEWAY
         and srv.get("require_env") and not os.environ.get(srv["require_env"])
     } - set(renderer.retired_server_names())
 

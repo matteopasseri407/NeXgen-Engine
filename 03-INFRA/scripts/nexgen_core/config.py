@@ -26,6 +26,8 @@ logger = logging.getLogger("nexgen.config")
 #: from it, because two hand-kept constants are how the lists drift apart.
 RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode", "openclaw", "dsh")
 RUNTIME_TARGETS = frozenset(RUNTIMES)
+#: The shape of an MCP server name the manifest accepts; `mcp_add` uses the same one.
+MCP_SERVER_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 SKILL_TARGETS = RUNTIME_TARGETS
 SKILL_ORIGINS = frozenset({"vault", "engine", "github", "installer", "upstream"})
 SKILL_EXPOSURES = frozenset({"lazy", "eager", "manual", "core"})
@@ -186,6 +188,32 @@ def _split_if_block(text: str, start: int) -> tuple[str, str, int]:
         cursor = token.end()
 
 
+#: A control character, newline and NUL included. No launch field of an MCP
+#: connector may carry one: every renderer copies these values into a CLI's
+#: own format, where a newline is a second line of a file and a NUL is a
+#: truncated argument.
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _manifest_launch_field_with_control_chars(srv: dict[str, Any]) -> str | None:
+    """Names the launch field carrying a control character, or None.
+
+    `command`/`cmd` and the elements of `args` end up in a subprocess argv
+    and in the generated configuration of every CLI: a control character
+    there is never a server anyone meant to declare, and the entry either
+    cannot start or pretends to be a second entry in the file that receives
+    it. The name is checked separately, against the key rule `mcp add` uses.
+    """
+    fields: list[tuple[str, Any]] = [("command", srv.get("command") or srv.get("cmd") or "")]
+    args = srv.get("args")
+    if isinstance(args, list):
+        fields.extend((f"args[{index}]", arg) for index, arg in enumerate(args))
+    for field, value in fields:
+        if isinstance(value, str) and _CONTROL_CHARS_RE.search(value):
+            return field
+    return None
+
+
 def _load_mcp_manifest_impl(path: Path, *, strict: bool = False) -> dict[str, Any]:
     """Corpo di load_mcp_manifest (helper privato dello split)."""
     raw = _load_yaml(path, "MCP manifest")
@@ -212,6 +240,19 @@ def _load_mcp_manifest_impl(path: Path, *, strict: bool = False) -> dict[str, An
         url = srv.get("url")
         if not cmd and not url:
             problems.append(f"connector '{name}': neither 'command' nor 'url', entry skipped")
+            continue
+
+        if not MCP_SERVER_NAME_RE.fullmatch(label):
+            problems.append(
+                f"connector '{label}': not a safe key (letters, digits, dot, dash, underscore), entry skipped"
+            )
+            continue
+
+        unsafe_field = _manifest_launch_field_with_control_chars(srv)
+        if unsafe_field:
+            problems.append(
+                f"connector '{label}': '{unsafe_field}' carries a control character, entry skipped"
+            )
             continue
 
         if label in retired_servers:

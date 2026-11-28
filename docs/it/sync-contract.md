@@ -191,9 +191,11 @@ delle finestre) appartiene all'app, che può salvarlo in qualsiasi momento.
 
 **Cosa ricevono Chat e Cowork per impostazione predefinita: niente.** Nessun server arriva all'app finché la sua voce
 nel manifest non imposta `desktop_allow: true`, e il modello distribuito non dichiara quel flag su nessun server
-(`03-INFRA/agent-universal-layer/mcp/manifest.yaml`). Decidono due filtri, e il trasporto decide solo come viene montata
-una voce che sopravvive: il flag (assente o non esattamente `true` significa nega), poi il gateway (rifiutato anche con il
-flag, perché tutto ciò che sta dietro diventerebbe raggiungibile, compresi i server che scrivono). Una voce stdio viene
+(`03-INFRA/agent-universal-layer/mcp/manifest.yaml`). Decidono tre filtri, e il trasporto decide solo come viene montata
+una voce che sopravvive: il flag (assente o non esattamente `true` significa nega), la dichiarazione `readonly: true`
+nella stessa voce (il renderer rifiuta `desktop_allow` da solo, e `mcp.desktop_allowlist` lo segnala come errore, non
+come avviso), poi il gateway (rifiutato anche con i flag, perché tutto ciò che sta dietro diventerebbe raggiungibile,
+compresi i server che scrivono). Una voce stdio viene
 scritta col suo comando; una remota passa dal `mcp-http-bridge.mjs` del motore, la stessa forma
 `node <bridge> <url> <variabile del token> mcp-remote@0.1.38` che riceve Antigravity, quindi l'app riceve l'URL e il NOME
 della variabile del bearer, mai il suo valore.

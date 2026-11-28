@@ -68,7 +68,7 @@ def test_default_deny_leaves_a_live_file_byte_identical(tmp_path):
 def test_allowlisted_stdio_renders_in_the_classic_desktop_shape(tmp_path):
     renderer = make_renderer(tmp_path, {
         "alpha": {"transport": "stdio", "command": "/usr/bin/python3", "args": ["-V"],
-                  "env": {"MODE": "x"}, "tier": "core", "desktop_allow": True},
+                  "env": {"MODE": "x"}, "tier": "core", "desktop_allow": True, "readonly": True},
         "mutating": {"transport": "stdio", "command": "/usr/bin/python3", "args": ["-V"],
                      "tier": "core"},
     })
@@ -89,7 +89,7 @@ def test_allowlisted_server_keeps_the_state_the_app_set_on_it(tmp_path):
     """
     renderer = make_renderer(tmp_path, {
         "alpha": {"transport": "stdio", "command": "/usr/bin/python3", "args": ["-V"],
-                  "tier": "core", "desktop_allow": True},
+                  "tier": "core", "desktop_allow": True, "readonly": True},
     })
     cfg = desktop_file(tmp_path)
     cfg.parent.mkdir(parents=True)
@@ -105,7 +105,7 @@ def test_env_gated_allowlisted_server_is_omitted_without_its_env(tmp_path, monke
     monkeypatch.delenv("OCR_TUNNEL_PORT", raising=False)
     renderer = make_renderer(tmp_path, {
         "ocr": {"transport": "stdio", "command": "python3", "args": ["ocr.py"], "tier": "core",
-                "require_env": "OCR_TUNNEL_PORT", "desktop_allow": True},
+                "require_env": "OCR_TUNNEL_PORT", "desktop_allow": True, "readonly": True},
     })
     assert allowed_desktop_servers(renderer) == {}
     ok, _ = renderer.render_claude_desktop(write=True)
@@ -121,7 +121,7 @@ def test_retired_allowlisted_server_is_removed_but_preferences_survive(tmp_path)
     manifest.write_text(yaml.safe_dump({
         "retired_servers": ["gone"],
         "servers": {"gone": {"transport": "stdio", "command": "python", "tier": "core",
-                             "desktop_allow": True}},
+                             "desktop_allow": True, "readonly": True}},
     }))
     home.mkdir()
     renderer = McpRenderer(vault_data=vault, engine_root=tmp_path / "engine", home=home)
@@ -137,7 +137,7 @@ def test_retired_allowlisted_server_is_removed_but_preferences_survive(tmp_path)
 
 def test_non_object_mcp_servers_stops_the_render(tmp_path):
     renderer = make_renderer(tmp_path, {
-        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True},
+        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True, "readonly": True},
     })
     cfg = desktop_file(tmp_path)
     cfg.parent.mkdir(parents=True)
@@ -151,7 +151,7 @@ def test_hand_added_manifest_server_is_kept_and_flagged(tmp_path):
     from nexgen_core.report import Severity
 
     renderer = make_renderer(tmp_path, {
-        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True},
+        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True, "readonly": True},
         "n8n": {"transport": "stdio", "command": "python", "tier": "core"},
     })
     cfg = desktop_file(tmp_path)
@@ -181,7 +181,7 @@ def test_allowlist_check_is_quiet_when_clean_or_absent(tmp_path):
 
 def test_render_all_covers_desktop_and_isolates_its_corruption(tmp_path):
     renderer = make_renderer(tmp_path, {
-        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True},
+        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True, "readonly": True},
     })
     cfg = desktop_file(tmp_path)
     cfg.parent.mkdir(parents=True)
@@ -194,7 +194,7 @@ def test_render_all_covers_desktop_and_isolates_its_corruption(tmp_path):
 def test_trimmed_allowlisted_server_keeps_its_tool_filter(tmp_path):
     renderer = make_renderer(tmp_path, {
         "filtered": {"transport": "stdio", "command": "python3", "args": ["srv.py"], "tier": "core",
-                     "tools_deny": ["dangerous_tool"], "desktop_allow": True},
+                     "tools_deny": ["dangerous_tool"], "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
     renderer.render_claude_desktop(write=True)
@@ -208,7 +208,7 @@ def test_trimmed_allowlisted_server_keeps_its_tool_filter(tmp_path):
 def test_gateway_flagged_is_never_rendered(tmp_path):
     renderer = make_renderer(tmp_path, {
         "lazy-mcp": {"transport": "stdio", "command": "python3", "args": ["lazy.py"],
-                     "exposure": "eager", "desktop_allow": True},
+                     "exposure": "eager", "desktop_allow": True, "readonly": True},
     })
     assert allowed_desktop_servers(renderer) == {}
 
@@ -218,6 +218,7 @@ def test_revoking_the_flag_removes_only_what_the_renderer_wrote(tmp_path):
         entry = {"transport": "stdio", "command": "python", "tier": "core"}
         if allow:
             entry["desktop_allow"] = True
+        entry["readonly"] = True
         return {"alpha": entry}
 
     renderer = make_renderer(tmp_path, servers(True))
@@ -265,7 +266,7 @@ def test_unreadable_desktop_config_without_expected_servers_is_skipped(tmp_path)
 
 def test_no_app_directory_means_no_file_created(tmp_path):
     renderer = make_renderer(tmp_path, {
-        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True},
+        "alpha": {"transport": "stdio", "command": "python", "tier": "core", "desktop_allow": True, "readonly": True},
     })
     assert not (tmp_path / "home" / ".config" / "Claude").exists()
     ok, _ = renderer.render_claude_desktop(write=True)
@@ -277,9 +278,9 @@ def test_bare_commands_resolve_to_absolute_paths(tmp_path):
     import os
 
     renderer = make_renderer(tmp_path, {
-        "alpha": {"transport": "stdio", "command": "python3", "tier": "core", "desktop_allow": True},
+        "alpha": {"transport": "stdio", "command": "python3", "tier": "core", "desktop_allow": True, "readonly": True},
         "ghost": {"transport": "stdio", "command": "definitely-not-a-real-binary-xyz",
-                  "tier": "core", "desktop_allow": True},
+                  "tier": "core", "desktop_allow": True, "readonly": True},
     })
     cfg = desktop_file(tmp_path)
     cfg.parent.mkdir(parents=True)
@@ -334,7 +335,7 @@ def test_windows_npm_shim_is_written_as_node_and_its_entry(tmp_path, monkeypatch
     monkeypatch.setattr(shutil, "which", _npm_which(shim, node))
     renderer = make_renderer(tmp_path, {
         "alpha": {"transport": "stdio", "command": "npx", "args": ["-y", "pkg"],
-                  "tier": "core", "desktop_allow": True},
+                  "tier": "core", "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
     renderer.render_claude_desktop(write=True)
@@ -351,7 +352,7 @@ def test_the_shim_rule_leaves_a_posix_command_as_it_was_resolved(tmp_path, monke
     monkeypatch.setattr(shutil, "which", _npm_which(shim, node))
     renderer = make_renderer(tmp_path, {
         "alpha": {"transport": "stdio", "command": "npx", "args": ["-y", "pkg"],
-                  "tier": "core", "desktop_allow": True},
+                  "tier": "core", "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
     renderer.render_claude_desktop(write=True)
@@ -376,7 +377,7 @@ def test_guard_without_the_shell_env_keeps_env_gated_desktop_entries(tmp_path, m
     """The guard runs without OCR_TUNNEL_PORT: what the shell wrote must survive it."""
     renderer = make_renderer(tmp_path, {
         "ocr": {"transport": "stdio", "command": "/usr/bin/python3", "args": ["ocr.py"], "tier": "core",
-                "require_env": "OCR_TUNNEL_PORT", "desktop_allow": True},
+                "require_env": "OCR_TUNNEL_PORT", "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
     monkeypatch.setenv("OCR_TUNNEL_PORT", "9000")
@@ -400,7 +401,7 @@ def test_a_command_resolved_earlier_survives_a_different_path(tmp_path, monkeypa
         exe.chmod(0o755)
         bins.append(exe)
     renderer = make_renderer(tmp_path, {
-        "alpha": {"transport": "stdio", "command": "tool", "args": [], "tier": "core", "desktop_allow": True},
+        "alpha": {"transport": "stdio", "command": "tool", "args": [], "tier": "core", "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
     monkeypatch.setenv("PATH", str(bins[0].parent))
@@ -437,7 +438,7 @@ def test_gated_names_leave_out_retired_entries_and_keep_a_pending_remote_one(tmp
     home, vault = tmp_path / "home", tmp_path / "vault"
     manifest = vault / "03-INFRA/agent-universal-layer/mcp/manifest.yaml"
     manifest.parent.mkdir(parents=True)
-    gate = {"tier": "core", "desktop_allow": True, "require_env": "NEXGEN_TEST_GATE"}
+    gate = {"tier": "core", "desktop_allow": True, "readonly": True, "require_env": "NEXGEN_TEST_GATE"}
     manifest.write_text(yaml.safe_dump({
         "retired_servers": ["old"],
         "servers": {
@@ -461,7 +462,7 @@ def test_an_allowlisted_http_server_is_mounted_through_the_bridge(tmp_path, monk
     renderer = make_renderer(tmp_path, {
         "vault": {"transport": "http", "url": "https://vault.invalid/mcp",
                   "auth": {"type": "bearer", "env": "VAULT_TOKEN"},
-                  "tier": "core", "desktop_allow": True},
+                  "tier": "core", "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
     renderer.render_claude_desktop(write=True)
@@ -497,7 +498,7 @@ def test_the_guard_keeps_a_bridge_entry_it_cannot_resolve(tmp_path, monkeypatch)
     renderer = make_renderer(tmp_path, {
         "vault": {"transport": "http", "url": "${VAULT_LIBRARY_URL}",
                   "auth": {"type": "bearer", "env": "VAULT_LIBRARY_TOKEN"},
-                  "require_env": "VAULT_LIBRARY_URL", "tier": "core", "desktop_allow": True},
+                  "require_env": "VAULT_LIBRARY_URL", "tier": "core", "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
     monkeypatch.setenv("VAULT_LIBRARY_URL", "https://vault.invalid/mcp")
@@ -508,6 +509,49 @@ def test_the_guard_keeps_a_bridge_entry_it_cannot_resolve(tmp_path, monkeypatch)
     monkeypatch.delenv("VAULT_LIBRARY_URL")
     renderer.render_claude_desktop(write=True)
     assert desktop_file(tmp_path).read_text(encoding="utf-8") == interactive
+
+
+def test_a_write_server_flagged_for_desktop_is_refused_and_never_rendered(tmp_path, caplog):
+    """`desktop_allow` alone is not enough: the app has no guardrail hooks, so a
+    server that can write is not mounted there even when someone flags it, and
+    the refusal names it."""
+    import logging
+
+    renderer = make_renderer(tmp_path, {
+        "vault-writer": {"transport": "stdio", "command": "python", "args": ["writer.py"],
+                         "tier": "core", "desktop_allow": True},
+    })
+    desktop_file(tmp_path).parent.mkdir(parents=True)
+    desktop_file(tmp_path).write_text("{}", encoding="utf-8")
+    with caplog.at_level(logging.ERROR, logger="nexgen.render.desktop"):
+        assert allowed_desktop_servers(renderer) == {}
+    assert "vault-writer" in caplog.text
+    ok, _ = renderer.render_claude_desktop(write=True)
+    assert ok
+    table = json.loads(desktop_file(tmp_path).read_text(encoding="utf-8")).get("mcpServers", {})
+    assert "vault-writer" not in table
+
+
+def test_the_desktop_allowlist_check_fails_when_the_flag_lacks_readonly(tmp_path):
+    """A write server left in the live file by an older engine is a failure, not
+    a warning: the flag alone says nothing about what the server can do."""
+    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.report import Severity
+
+    make_renderer(tmp_path, {
+        "vault-writer": {"transport": "stdio", "command": "python", "args": ["writer.py"],
+                         "tier": "core", "desktop_allow": True},
+        "reader": {"transport": "stdio", "command": "python", "args": ["reader.py"],
+                   "tier": "core", "desktop_allow": True, "readonly": True},
+    })
+    cfg = desktop_file(tmp_path)
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text(json.dumps({"mcpServers": {
+        "vault-writer": {"command": "python", "args": ["writer.py"], "env": {}}}}), encoding="utf-8")
+    outcome = check_desktop_allowlist(tmp_path / "vault", tmp_path / "home")
+    assert outcome.severity == Severity.BROKEN
+    assert "vault-writer" in outcome.message
+    assert "reader" not in outcome.message
 
 
 def test_a_preferences_save_landing_mid_render_survives_the_write(tmp_path, monkeypatch):
@@ -525,7 +569,7 @@ def test_a_preferences_save_landing_mid_render_survives_the_write(tmp_path, monk
 
     renderer = make_renderer(tmp_path, {
         "alpha": {"transport": "stdio", "command": "python", "args": ["-V"],
-                  "tier": "core", "desktop_allow": True},
+                  "tier": "core", "desktop_allow": True, "readonly": True},
     })
     cfg = desktop_file(tmp_path)
     cfg.parent.mkdir(parents=True)

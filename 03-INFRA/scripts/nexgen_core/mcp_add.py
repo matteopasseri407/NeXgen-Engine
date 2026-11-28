@@ -23,14 +23,16 @@ from __future__ import annotations
 import re
 
 from nexgen_core import secret_shapes
-from nexgen_core.config import RUNTIME_TARGETS, load_mcp_manifest
+from nexgen_core.config import MCP_SERVER_NAME_RE, RUNTIME_TARGETS, load_mcp_manifest
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, GATEWAY, GATEWAY_KIND, place
 from nexgen_core.paths import resolve_home, resolve_vault_data
 
 #: Same shape the renderer accepts as a section name elsewhere; a name that
-#: escapes this is exactly the shape that means something else in YAML.
-SERVER_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+#: escapes this is exactly the shape that means something else in YAML. It lives
+#: in `config`, which the gateway imports: importing this module from there would
+#: pull every helper it reaches into the gateway's process.
+SERVER_NAME_RE = MCP_SERVER_NAME_RE
 
 #: Values that are credentials wearing plain strings, and names that announce a secret: the
 #: definitions live in `nexgen_core.secret_shapes`, shared with every other place that has to

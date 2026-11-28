@@ -92,6 +92,67 @@ def test_note_writer_never_follows_a_stale_predictable_temp_symlink(tmp_path):
     assert stale.is_symlink()
 
 
+def test_note_writer_refuses_a_parent_swapped_to_a_symlink_before_the_rename(tmp_path, monkeypatch):
+    """The destination is checked twice: once before the temporary file exists and
+    again just before the rename. A parent directory swapped for a symlink in that
+    window must not let the write land outside the vault, and the temp must go.
+
+    The swap is emulated in the filesystem helpers (this host cannot create a
+    symlink without a privilege): after `mkstemp` the parent answers as a symlink
+    resolving outside the root, and `os.replace` would follow it."""
+    import tempfile
+
+    settings = _settings(tmp_path)
+    target = settings.vault_root / "notes" / "note.md"
+    target.parent.mkdir()
+    target.write_text("old")
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+    outside_target = outside_dir / "note.md"
+    outside_target.write_text("untouched")
+
+    real_mkstemp = tempfile.mkstemp
+    real_is_symlink = Path.is_symlink
+    real_resolve = Path.resolve
+    real_replace = os.replace
+    swapped = {"on": False}
+
+    def swap_parent_after_validation(*args, **kwargs):
+        fd, name = real_mkstemp(*args, **kwargs)
+        swapped["on"] = True
+        return fd, name
+
+    def is_symlink(self):
+        if swapped["on"] and self == target.parent:
+            return True
+        return real_is_symlink(self)
+
+    def resolve(self, *args, **kwargs):
+        if swapped["on"]:
+            if self == target.parent:
+                return outside_dir
+            if self == target:
+                return outside_target
+        return real_resolve(self, *args, **kwargs)
+
+    def replace(src, dst, *args, **kwargs):
+        # A symlinked parent makes the rename land outside the root: emulate that.
+        real_dst = outside_target if swapped["on"] and Path(dst) == target else dst
+        return real_replace(src, real_dst, *args, **kwargs)
+
+    monkeypatch.setattr(tempfile, "mkstemp", swap_parent_after_validation)
+    monkeypatch.setattr(Path, "is_symlink", is_symlink)
+    monkeypatch.setattr(Path, "resolve", resolve)
+    monkeypatch.setattr(os, "replace", replace)
+
+    with pytest.raises(ValueError, match="symlink|escapes the vault root"):
+        VaultService(settings)._write_note_file(target, "new", already_validated=True)
+
+    assert outside_target.read_text() == "untouched"
+    assert target.read_text() == "old"
+    assert [p.name for p in target.parent.iterdir()] == ["note.md"], "the temporary file must be gone"
+
+
 def test_note_writer_cleans_only_its_temp_after_failed_rename(tmp_path, monkeypatch):
     settings = _settings(tmp_path)
     target = settings.vault_root / "note.md"

@@ -115,7 +115,7 @@ def test_rendered_managed_servers_are_not_offered_back(tmp_path, monkeypatch):
 
     vault = _vault_with_manifest(tmp_path, {
         "alpha": {"transport": "stdio", "command": "/usr/bin/python3",
-                  "tier": "core", "desktop_allow": True},
+                  "tier": "core", "desktop_allow": True, "readonly": True},
     })
     home = _home_with_desktop(tmp_path, {"handmade": {"command": "x"}})
     renderer = McpRenderer(vault_data=vault, engine_root=tmp_path / "engine", home=home)

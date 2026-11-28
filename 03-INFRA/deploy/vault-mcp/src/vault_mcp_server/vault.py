@@ -1248,17 +1248,28 @@ class VaultService:
             )
         return content if content.endswith("\n") else f"{content}\n"
 
+    def _refuse_an_escaped_write_target(self, target_path: Path) -> None:
+        """Refuses a destination that left the vault between the two checks.
+
+        `_resolve_write_path` checks the parent chain, and `_write_note_file`
+        checks it again before the temporary file exists: a directory swapped
+        for a symlink in that window would carry both the temporary file and
+        the rename outside the root. `os.replace` never follows the final
+        component, so only the parent chain can escape, and only a re-check
+        after `mkstemp` sees a swap that landed in between.
+        """
+        if target_path.is_symlink() or target_path.parent.is_symlink():
+            raise ValueError("note_path resolves through a symlink; refusing the write")
+        for candidate in (target_path.parent.resolve(), target_path.resolve()):
+            try:
+                candidate.relative_to(self.root)
+            except ValueError as exc:
+                raise ValueError("note_path escapes the vault root") from exc
+
     def _write_note_file(self, target_path: Path, content: str, *, already_validated: bool = False) -> None:
         normalized = content if already_validated else self._normalize_write_content(content)
         target_path.parent.mkdir(parents=True, exist_ok=True)
-        if target_path.is_symlink():
-            raise ValueError("note_path resolves through a symlink; refusing the write")
-        try:
-            target_path.resolve().relative_to(self.root)
-        except ValueError as exc:
-            # The parent chain was swapped after _resolve_write_path checked
-            # it: refuse before touching anything.
-            raise ValueError("note_path escapes the vault root") from exc
+        self._refuse_an_escaped_write_target(target_path)
         # Tmp + rename in the same directory: readers never see a half
         # write, and a crash leaves the old content plus an orphan tmp file
         # instead of a truncated note. os.replace on a symlinked target
@@ -1281,6 +1292,10 @@ class VaultService:
                 os.fsync(handle.fileno())
             if old_mode is not None:
                 os.chmod(tmp_path, old_mode)
+            # Again, and for the last time, with the temporary file already on
+            # disk: the swap this guards against has the whole write to land in,
+            # and a refusal here leaves the note untouched and the tmp removed.
+            self._refuse_an_escaped_write_target(target_path)
             os.replace(tmp_path, target_path)
         finally:
             tmp_path.unlink(missing_ok=True)
