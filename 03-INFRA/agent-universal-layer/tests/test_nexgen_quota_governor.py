@@ -263,6 +263,36 @@ def test_the_proposal_carries_the_chain_in_the_shape_openclaw_documents():
     assert config["agents"]["entries"]["capo"]["model"]["fallbacks"] == ["openai/gpt-6-luna"]
 
 
+def test_a_chain_the_policy_names_replaces_the_one_in_the_file():
+    """A shorter policy has to shrink the chain: appending left the old step in front."""
+    config = {"agents": {"entries": {"capo": {"model": {
+        "primary": "anthropic/claude-opus-5-5",
+        "fallbacks": [
+            "google-antigravity-cli/gemini-3.8-flash", "opencode-go/deepseek-v4.1-flash",
+        ],
+    }}}}}
+
+    updated = governor.with_chains(
+        config, quota_policy.Failover(agents={"capo": ("opencode-go/kimi-k3.1-pro",)})
+    )
+
+    assert updated["agents"]["entries"]["capo"]["model"]["fallbacks"] == ["opencode-go/kimi-k3.1-pro"]
+
+
+def test_a_chain_written_by_hand_survives_on_an_agent_the_policy_does_not_name():
+    """The shared chain extends what the person wrote, and comes after it."""
+    config = {"agents": {"entries": {"posta": {"model": {
+        "primary": "opencode-go/deepseek-v4.1-flash",
+        "fallbacks": ["ollama/qwen3:8b"],
+    }}}}}
+
+    updated = governor.with_chains(config, quota_policy.Failover(chain=("anthropic/claude-sonnet-5-5",)))
+
+    assert updated["agents"]["entries"]["posta"]["model"]["fallbacks"] == [
+        "ollama/qwen3:8b", "anthropic/claude-sonnet-5-5",
+    ]
+
+
 def test_the_sidecar_section_names_only_the_agents_the_setup_creates():
     config = governor.with_chains(agent_config("main"), a_policy())
 

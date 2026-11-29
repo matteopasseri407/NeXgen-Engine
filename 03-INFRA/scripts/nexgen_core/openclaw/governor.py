@@ -13,10 +13,14 @@ the same reading, and only when the squad writes `acp_admission: true`.
 
 Two rules are not preferences:
 
-- a chain the owner wrote by hand is never removed. The proposal and the merge both
-  put the person's entries first and only add what is missing;
-- an empty policy writes nothing. Which providers to pay for and in which order is
-  the owner's rule, and the engine has no default chain to fall back on.
+- when the owner names an agent in the policy, that chain is the whole chain and it
+  replaces what the file carried. A policy that could only grow could never shrink or
+  reorder one, and the fallback chosen later stayed behind the older steps;
+- an agent the policy does not name keeps the chain written by hand, and only receives
+  what is missing from the shared one. Nothing is ever dropped that nobody asked to drop.
+
+An empty policy writes nothing. Which providers to pay for and in which order is
+the owner's rule, and the engine has no default chain to fall back on.
 """
 from __future__ import annotations
 
@@ -66,6 +70,13 @@ def with_chains(config: dict[str, Any], policy: Failover) -> dict[str, Any]:
         model = entry.get("model") if isinstance(entry, dict) else None
         primary = model.get("primary") if isinstance(model, dict) else model
         if not chain or not isinstance(primary, str) or not primary.strip():
+            continue
+        if agent_id in policy.agents:
+            # The owner named this agent, so the declaration is the whole chain. A
+            # policy that could only grow could not shrink or reorder one: on
+            # 2026-11-29 the old fallback stayed in front of the new one, and Daru
+            # would have spent Gemini before reaching the Kimi step written for him.
+            updated[agent_id] = {**entry, "model": {"primary": primary, "fallbacks": list(chain)}}
             continue
         kept = [ref for ref in _refs(model) if ref not in chain]
         updated[agent_id] = {**entry, "model": {"primary": primary, "fallbacks": [*kept, *chain]}}
