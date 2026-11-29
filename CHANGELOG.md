@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.2.2] - 2026-11-29
+
+### Changed
+
+- agy compacts its own conversation at 80% of the model window, and the doctor reports when nothing tells it where to stop
+
 ## [3.2.1] - 2026-11-29
 
 ### Fixed
