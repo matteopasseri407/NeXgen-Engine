@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from nexgen_core.i18n import t
-from nexgen_core.openclaw import agy_bridge, agy_prereqs
+from nexgen_core.openclaw import agy_bridge, agy_compaction_env, agy_prereqs
 from nexgen_core.openclaw.agy_backend import AUTO_APPROVING_MODE, GUARDED_MODES
 from nexgen_core.openclaw.terms import local_agy_backend
 from nexgen_core.processes import command_line_text
@@ -40,6 +40,10 @@ CHECK_ID = "openclaw.google.cli_backend"
 PLUGIN_CHECK_ID = "openclaw.google.cli_backend.plugin"
 BRIDGE_CHECK_ID = "openclaw.google.cli_backend.bridge"
 AGY_CHECK_ID = "openclaw.google.cli_backend.agy"
+#: The point at which `agy` compacts its own conversation. Its own fact, because the
+#: plugin that declares `ownsNativeCompaction` never supplies it, and without it the
+#: gateway applies no ceiling of its own.
+COMPACTION_CHECK_ID = "openclaw.google.cli_backend.compaction"
 
 Which = Callable[[str], "str | None"]
 
@@ -186,11 +190,51 @@ def check_local_agy(
             _plugin_line(backend, state_dir),
             _bridge_line(backend, state_dir),
             _agy_line(backend, config, home, which),
+            _compaction_line(backend, state_dir),
         )
         if outcome is not None
     ]
     outcomes.append(_mode_line(backend, config))
     return outcomes
+
+
+def _compaction_line(backend: str, state_dir: Path | None) -> CheckOutcome | None:
+    """Whether the gateway tells `agy` at which point to compact its own conversation.
+
+    The plugin declares `ownsNativeCompaction: true`, so OpenClaw runs no summarizer of
+    its own for these sessions. Nothing else supplies the threshold, and without one the
+    conversation grows until the provider refuses it. The value lives in the gateway's
+    environment file, which is where the setup writes it and where this reads it.
+    """
+    if state_dir is None:
+        return None
+    env_file = state_dir / ".env"
+    value = agy_compaction_env.read(env_file)
+    if value is None:
+        return CheckOutcome(
+            id=COMPACTION_CHECK_ID,
+            severity=Severity.WARN,
+            message=t("The '{backend}' backend runs 'agy', which compacts its own conversation only when it is "
+                      "told at which point, and {key} is missing from {path}: nothing bounds a long turn until "
+                      "the provider refuses it.", backend=backend, key=agy_compaction_env.ENV_KEY,
+                      path=str(env_file)),
+            action=t("Run 'nexgen openclaw setup' to write {key}={value} into the gateway's environment, then "
+                     "restart the gateway.", key=agy_compaction_env.ENV_KEY, value=agy_compaction_env.DEFAULT_VALUE),
+        )
+    if not agy_compaction_env.valid(value):
+        return CheckOutcome(
+            id=COMPACTION_CHECK_ID,
+            severity=Severity.WARN,
+            message=t("The gateway tells 'agy' to compact at '{value}', which is not a share, a token count or a "
+                      "K/M shorthand 'agy' accepts, so 'agy' ignores it.", value=value),
+            action=t("Set {key} to {value} in {path}.", key=agy_compaction_env.ENV_KEY,
+                     value=agy_compaction_env.DEFAULT_VALUE, path=str(env_file)),
+        )
+    return CheckOutcome(
+        id=COMPACTION_CHECK_ID,
+        severity=Severity.OK,
+        message=t("'agy' is told to compact its own conversation at '{value}' of the model window.", value=value),
+    )
 
 
 def _mode_line(backend: str, config: dict[str, Any]) -> CheckOutcome:

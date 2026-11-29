@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
 from nexgen_core.mcp_render import load_json_object
+from nexgen_core.openclaw import agy_compaction_env
 from nexgen_core.openclaw.claude_cli import ANTHROPIC, claude_cli_agents, is_claude_cli
 
 if TYPE_CHECKING:
@@ -232,6 +233,9 @@ def write_gateway_service_env(
     referenced = extract_referenced_env_vars(config) | extract_mounted_mcp_env_vars(setup.config_path)
     env_source: Mapping[str, str] = setup.env or os.environ
     active_vars = {k: env_source[k] for k in sorted(referenced) if k in env_source and env_source[k]}
+    # A derived setting, not a reference: `agy` compacts only when told at which point,
+    # and the plugin that claims ownership never tells it (`agy_compaction_env` argues).
+    active_vars.update(agy_compaction_env.environment(config))
     retired = _retired_keys(config, referenced)
 
     env_file = setup.state_dir / ".env"
