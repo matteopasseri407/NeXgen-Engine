@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.2.3] - 2026-11-29
+
+### Changed
+
+- a declared fallback chain now replaces the one in the file, so a policy can shrink or reorder it
+
 ## [3.2.2] - 2026-11-29
 
 ### Changed
