@@ -207,6 +207,8 @@ def _run_external(args: Sequence[str], *, timeout: int = 30) -> subprocess.Compl
     except subprocess.TimeoutExpired as exc:
         stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
         return subprocess.CompletedProcess(list(args), 1, stdout, f"timed out after {timeout}s")
+    except OSError as exc:  # nexgen: allow reason="a command the OS refuses to start is a failed command, not a crash: schtasks with an ONLOGON trigger answers Access denied before it runs, and that exception ended the whole sync on 2026-11-29"
+        return subprocess.CompletedProcess(list(args), 1, "", f"{type(exc).__name__}: {exc}")
 
 
 def _atomic_write_text(path: Path, content: str) -> None:
@@ -446,7 +448,8 @@ def install_scheduled_task(
             return heartbeat_ok
         # No marker on failure: the next cycle must retry instead of
         # concluding "failed previously; not retrying" over a stale hash.
-        log(f"scheduled-task: logon trigger failed ({r.stdout}{r.stderr}); falling back to the Startup folder")
+        log(f"scheduled-task: logon trigger failed ({r.stdout}{r.stderr}); falling back to the Startup folder. "
+            "An ONLOGON task needs an administrator: from an elevated terminal, run 'nexgen sync' once.")
     else:
         log(f"scheduled-task: '{task_name} Logon' failed previously; not retrying (wrapper unchanged)")
 

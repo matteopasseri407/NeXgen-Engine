@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.2.4] - 2026-11-29
+
+### Changed
+
+- a scheduled task Windows refuses to create no longer fails the whole sync and rolls an update back
+
 ## [3.2.3] - 2026-11-29
 
 ### Changed

@@ -62,6 +62,43 @@ def test_wrapper_modes_differ_but_share_template(tmp_path: Path):
     assert "heartbeat" in beat
 
 
+def test_a_binary_the_os_refuses_to_start_is_a_result_and_not_a_crash(monkeypatch):
+    """schtasks with an ONLOGON trigger is denied before it starts, and the exception
+    used to travel out of the scheduler phase and roll a whole engine update back."""
+    def denied(args, **_kwargs):
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(scheduler.subprocess, "run", denied)
+
+    result = scheduler._run_external(["schtasks.exe", "/Create"], timeout=1)
+
+    assert result.returncode != 0
+    assert "denied" in (result.stderr or "").lower()
+
+
+def test_a_logon_task_the_os_refuses_costs_a_warning_and_not_the_install(tmp_path: Path, monkeypatch):
+    """The 30-minute task is the guard's real coverage; the logon trigger is a bonus."""
+    home, engine_root, vault_data, vault = _fake_home(tmp_path)
+    shim = home / ".local" / "bin" / "nexgen.cmd"
+    shim.parent.mkdir(parents=True, exist_ok=True)
+    shim.write_text("synthetic launcher", encoding="utf-8")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    monkeypatch.setattr(scheduler, "_host_mutations_disabled", lambda: False)
+    monkeypatch.setattr(scheduler, "host_mutations_disabled", lambda: False)
+    monkeypatch.setattr(scheduler, "_scheduled_task_invokes_wrapper", lambda name, path: "Logon" not in name)
+    monkeypatch.setattr(
+        scheduler, "_run_external", lambda args, **k: subprocess.CompletedProcess(args, 1, "", "Access is denied")
+    )
+    messages: list[str] = []
+
+    ok = scheduler.install_scheduled_task(
+        home=home, engine_root=engine_root, vault_data=vault_data, vault=vault, branch="main", log=messages.append,
+    )
+
+    assert ok is True, messages
+    assert any("administrator" in message for message in messages), messages
+
+
 def test_install_refuses_without_shim_with_clear_message(tmp_path: Path, monkeypatch):
     home, engine_root, vault_data, vault = _fake_home(tmp_path)
     monkeypatch.setattr(scheduler, "_host_mutations_disabled", lambda: False)
