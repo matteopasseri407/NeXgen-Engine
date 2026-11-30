@@ -129,12 +129,12 @@ def _environment_d_values(config_home: Path) -> dict[str, str]:
     directory = config_home / "environment.d"
     try:
         files = sorted(directory.glob("*.conf"))
-    except OSError:
+    except OSError:  # nexgen: allow reason="a machine with no environment.d declares no session variables, and nothing was claimed about it"
         return values
     for path in files:
         try:
             text = path.read_text(encoding="utf-8")
-        except OSError:
+        except OSError:  # nexgen: allow reason="an unreadable session file declares nothing, and the next file still counts"
             continue
         for line in text.splitlines():
             stripped = line.strip()
