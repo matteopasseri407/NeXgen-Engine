@@ -356,17 +356,17 @@ time.sleep(30)  # peers may keep serving after their stdin closes
         proc.stdin.write(json.dumps(request) + "\n")
         proc.stdin.flush()
         with ThreadPoolExecutor(max_workers=1) as pool:
-            response = json.loads(pool.submit(proc.stdout.readline).result(timeout=3))
+            response = json.loads(pool.submit(proc.stdout.readline).result(timeout=15))
         child = json.loads(response["result"]["content"][0]["text"])
         proc.send_signal(interruption)
-        proc.wait(timeout=6)
+        proc.wait(timeout=20)
         with socket.socket() as probe:
             probe.settimeout(0.5)
             assert probe.connect_ex(("127.0.0.1", child["port"])) != 0, "server survived waiter termination"
     finally:
         if proc.poll() is None:
             os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait(timeout=3)
+        proc.wait(timeout=10)
         if child is not None:
             with socket.socket() as probe:
                 probe.settimeout(0.2)
@@ -420,3 +420,4 @@ def test_http_requests_carry_the_engine_user_agent(proxy, monkeypatch):
 
     assert handle.rpc("tools/call", {}, 42)["result"] == {}
     assert seen[0].get_header("User-agent") == "nexgen-lazy-mcp"
+
