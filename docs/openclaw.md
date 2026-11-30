@@ -248,6 +248,16 @@ The cost is real and named: with polling on, the memory index and the skills ref
 
 A change of mode takes effect at the next start. The setup does not cycle the gateway for this key alone: it writes the key, and the ordinary write path restarts the gateway once, which the plan says when the key is new. `nexgen openclaw doctor` says whether the machine is in the recursive case, already polling, or polling when nothing needs it any more.
 
+## The sandbox, and the Docker socket it needs
+
+An agent sandbox on backend `docker` is a container on the machine's own daemon, and OpenClaw talks to that daemon with the uid the gateway runs as: the engine does not elevate for it. So the gateway user needs to be able to open the socket. On a stock install that means membership of the `docker` group; a rootless daemon or a socket proxy satisfies the same requirement in its own way, and what matters is that the gateway user, not root, is the one allowed through.
+
+Without it the first turn stops in `sandbox_provisioning` with `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock`, and nothing before that point says why: the configuration is valid, the image is there, the failure is a file mode on a socket.
+
+The fix is on the machine, not in the configuration. `usermod -aG docker <user>` adds the membership, and then the user's systemd manager has to be replaced: `systemctl restart user@<uid>.service`. Restarting only the gateway is not enough, because a process keeps the group list it was started with, so the new membership stays invisible until the manager that owns the whole user session restarts and brings the gateway up again.
+
+The check is the one Docker itself gives: `docker ps`, run as the gateway user, must list containers. `permission denied` there means the group is still missing or the manager was never restarted; it is the same answer the sandbox will give on the next turn.
+
 ## Terms of service
 
 OpenClaw uses the person's own subscriptions through the logins that already exist on the machine. The engine writes no API key of its own there, and no credential value ever enters the configuration it produces.
