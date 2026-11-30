@@ -23,6 +23,18 @@ from nexgen_core.paths import resolve_state_dir  # noqa: E402
 
 LAUNCHER = "nexgen.cmd" if os.name == "nt" else "nexgen"
 
+#: Variables that decide whether a connector looks active to the doctor. A developer's shell
+#: must not decide how this clean machine looks: on 2026-11-30 a machine with VAULT_LIBRARY_URL
+#: exported by the caller but no token in the process turned the canary red for a defect of the
+#: caller's environment, not of the install. Removed for the length of the test and nothing else.
+_AMBIENT_DOCTOR_INPUTS = (
+    "VAULT_LIBRARY_URL",
+    "VAULT_LIBRARY_TOKEN",
+    "FIRECRAWL_API_KEY",
+    "N8N_MCP_TOKEN",
+    "FINANCE_AIS_MCP_TOKEN_NEXGEN",
+)
+
 
 def _fresh_clone(tmp_path: Path) -> Path:
     """The vault of a machine with nothing on it: a clone of the project."""
@@ -63,6 +75,8 @@ def test_a_clean_machine_installs_syncs_and_reports_ready(tmp_path: Path, monkey
     vault = _fresh_clone(tmp_path)
     for key, value in _clean_env(home, vault).items():
         monkeypatch.setenv(key, value)
+    for name in _AMBIENT_DOCTOR_INPUTS:
+        monkeypatch.delenv(name, raising=False)
 
     from nexgen_core import bootstrap, runtime
 
@@ -84,3 +98,4 @@ def test_a_clean_machine_installs_syncs_and_reports_ready(tmp_path: Path, monkey
     before = _machine_files(home)
     assert bootstrap.main(["--local", "--root", str(vault)]) == 0
     assert _machine_files(home) == before, "the second install rewrote the machine"
+

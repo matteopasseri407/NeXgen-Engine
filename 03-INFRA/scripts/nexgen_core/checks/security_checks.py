@@ -116,9 +116,75 @@ def _openclaw_env_carries(name: str, home: Path | None) -> bool:
     return False
 
 
+def _environment_d_values(config_home: Path) -> dict[str, str]:
+    """The variables `~/.config/environment.d/*.conf` declares, later files winning.
+
+    systemd reads them for the user's session, and `lazy-mcp` resolves a manifest entry's
+    declared credentials from the same files. A token here is one the machine hands to the
+    processes it starts after login, so a shell that predates the file is not a missing token.
+    Same parsing as `lazy_env.machine_environment`: `KEY=VALUE`, comments and blanks skipped,
+    quotes stripped.
+    """
+    values: dict[str, str] = {}
+    directory = config_home / "environment.d"
+    try:
+        files = sorted(directory.glob("*.conf"))
+    except OSError:
+        return values
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in stripped:
+                continue
+            key, _, value = stripped.partition("=")
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            if key and value:
+                values[key] = value
+    return values
+
+
+def _windows_environment(name: str) -> str:
+    """A variable Windows keeps for the user or the machine, from the Environment keys.
+
+    `setx` writes there and does not reach a process that is already running, so a doctor
+    started from an agent, a service or an old shell is not looking at the environment the
+    next login will get: without this a working machine is reported broken. Read-only.
+    """
+    try:
+        import winreg
+    except ImportError:  # nexgen: allow reason="a system without winreg has no registry to read, and nothing was claimed about it"
+        return ""
+    for hive, subkey in (
+        (winreg.HKEY_CURRENT_USER, "Environment"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+    ):
+        try:
+            with winreg.OpenKey(hive, subkey) as key:
+                value, _kind = winreg.QueryValueEx(key, name)
+        except OSError:
+            continue
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def _machine_gives(name: str, home: Path | None) -> bool:
+    """Whether the machine hands this variable to the processes it starts from now on."""
+    if os.name == "nt":
+        return bool(_windows_environment(name))
+    return bool(_environment_d_values(resolve_home(home) / ".config").get(name))
+
+
 def _token_present(srv: dict[str, Any], env_name: str, home: Path | None) -> bool:
     """Whether one active server's bearer token is somewhere this machine gives it from."""
     if os.environ.get(env_name):
+        return True
+    if _machine_gives(env_name, home):
         return True
     # Behind the gateway the gateway finds the token in the secrets deposit; direct shell CLIs need os.environ.
     # OpenClaw is excluded: direct servers read its daemon/.env rather than the shell, checked by openclaw doctor.
@@ -358,3 +424,4 @@ def check_leak_patterns_twin(vault_data: Path, engine_root: Path) -> CheckOutcom
         message=t("The Vault's copy of the leak-scan rules differs from the engine's, so its push gate may be weaker than CI's."),
         action=t("Copy {source} over {twin}, then commit it in the Vault.", source=source, twin=twin),
     )
+

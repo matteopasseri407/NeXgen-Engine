@@ -21,12 +21,37 @@ _ENGINE_ROOT_LINE = re.compile(r'^Environment="AGENT_ENGINE_ROOT=((?:[^"\\]|\\.)
 
 
 def _systemctl(args: list[str]) -> tuple[int, str]:
+    """One `systemctl --user` call: its exit code and what it said, stderr included on failure.
+
+    The stderr matters: "Failed to connect to bus" is the difference between a machine with no
+    timers and a process that cannot see the user's manager at all, and only the second one is
+    not a failure.
+    """
     try:
         proc = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=15, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 1, str(exc)
-    return proc.returncode, (proc.stdout or "").strip()
+    detail = (proc.stdout or "").strip()
+    if proc.returncode != 0 and not detail:
+        # Only a bus failure is worth keeping: it is the one that means "this process cannot
+        # see the user's manager". A missing unit's own stderr would replace the short
+        # "not found" the message shows, with a line nobody needs.
+        error = (proc.stderr or "").strip()
+        detail = error if _user_bus_unreachable(error) else ""
+    return proc.returncode, detail
+
+
+#: What systemd prints when this process cannot reach the user's manager at all, as opposed to a
+#: unit that is genuinely missing or stopped. The doctor is often started by an agent or a service
+#: without `XDG_RUNTIME_DIR`: that is not evidence the machine is untended.
+_USER_BUS_MARKERS = ("failed to connect to bus", "no medium found", "xdg_runtime_dir", "connection refused")
+
+
+def _user_bus_unreachable(detail: str) -> bool:
+    """Whether a failed `systemctl --user` call failed because there is no user bus here."""
+    lowered = detail.casefold()
+    return any(marker in lowered for marker in _USER_BUS_MARKERS)
 
 
 def check_timers_armed() -> CheckOutcome:
@@ -49,6 +74,20 @@ def check_timers_armed() -> CheckOutcome:
     for unit in TIMERS:
         enabled_rc, enabled = _systemctl(["is-enabled", unit])
         active_rc, active = _systemctl(["is-active", unit])
+        if enabled_rc != 0 and _user_bus_unreachable(enabled):
+            return CheckOutcome(
+                id="host.timers", severity=Severity.UNDETERMINED,
+                message=t("The user's systemd bus is not reachable from this process, so the guard's timers were not checked."),
+                action=t("Run the doctor as the user who owns the timers, with XDG_RUNTIME_DIR set "
+                         "(for example: XDG_RUNTIME_DIR=/run/user/$(id -u) nexgen doctor)."),
+            )
+        if active_rc != 0 and _user_bus_unreachable(active):
+            return CheckOutcome(
+                id="host.timers", severity=Severity.UNDETERMINED,
+                message=t("The user's systemd bus is not reachable from this process, so the guard's timers were not checked."),
+                action=t("Run the doctor as the user who owns the timers, with XDG_RUNTIME_DIR set "
+                         "(for example: XDG_RUNTIME_DIR=/run/user/$(id -u) nexgen doctor)."),
+            )
         if enabled_rc != 0 or active_rc != 0:
             problems.append(f"{unit} ({enabled or 'not found'}/{active or 'not found'})")
     if problems:
@@ -150,3 +189,4 @@ def check_launchers(home: Path) -> CheckOutcome:
         )
     return CheckOutcome(id="host.launchers", severity=Severity.OK,
                         message=t("Every engine command points at an engine that exists ({count} checked)", count=len(launchers)))
+
