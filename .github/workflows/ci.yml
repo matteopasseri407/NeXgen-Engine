@@ -217,6 +217,9 @@ jobs:
           fetch-depth: 0
 
       - name: Lane contract check
+        # A push from an agent branch is the lane at work, not a lane violation: it is
+        # turned into a draft PR, and the pull_request run judges the target branch.
+        if: ${{ !(github.event_name == 'push' && startsWith(github.ref_name, 'agent/')) }}
         env:
           LANE_REF: ${{ github.base_ref || github.ref_name }}
           LANE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
