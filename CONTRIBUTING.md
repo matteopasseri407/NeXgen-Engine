@@ -35,16 +35,16 @@ new lint findings rather than regenerating the baseline.
 
 ### The gate on a real machine: give pytest an empty HOME
 
-The suite is not hermetic with respect to the home directory. A handful of tests read the configuration and the state of the machine they run on: `test_nexgen_update_command.py` (the pin and update cases), `test_nexgen_host_safety.py::test_the_engine_pin_goes_back_with_the_engine`, and `test_nexgen_openclaw_contract_groom.py::test_every_chat_the_groom_lists_can_be_asked_to_compact`. On a development machine with a populated `~/.config/nexgen` they fail; in CI they pass, because the home is empty there. Pointing `HOME` and the `XDG_*` directories at a throwaway folder for the pytest step is what makes the gate comparable to CI:
+The suite is not hermetic with respect to the home directory. A handful of tests read the configuration and the state of the machine they run on: `test_nexgen_update_command.py` (the pin and update cases), `test_nexgen_host_safety.py::test_the_engine_pin_goes_back_with_the_engine`, and `test_nexgen_openclaw_contract_groom.py::test_every_chat_the_groom_lists_can_be_asked_to_compact`. On a development machine with a populated `~/.config/nexgen` they fail; in CI they pass, because the home is empty there. Pointing `HOME` and the XDG config, state and cache directories at a throwaway folder for the pytest step is what makes the gate comparable to CI. Leave `XDG_DATA_HOME` alone: the tests that call the `opencode` CLI find the running service through it, and a throwaway data directory makes every call wait twenty seconds before failing.
 
 ```sh
 scratch="$(mktemp -d)"
-HOME="$scratch" XDG_CONFIG_HOME="$scratch/.config" XDG_DATA_HOME="$scratch/.local/share" \
+HOME="$scratch" XDG_CONFIG_HOME="$scratch/.config" \
   XDG_STATE_HOME="$scratch/.local/state" XDG_CACHE_HOME="$scratch/.cache" \
   python -m pytest 03-INFRA/agent-universal-layer/tests -q
 ```
 
-This is a workaround, not the fix: making the tests isolate the home themselves is separate work. Until then, a red gate on those four tests on a real machine is the environment, not the change.
+This is a workaround, not the fix: making the tests isolate the home themselves is separate work. Until then, a red gate on those five tests on a real machine is the environment, not the change.
 
 ### Where the suite puts its temporary files
 
