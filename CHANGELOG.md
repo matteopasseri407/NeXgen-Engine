@@ -10,6 +10,21 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- the doctor no longer calls a healthy machine broken: a token that the gateway reads from its own persisted environment is found (Windows user and machine registry, `environment.d`), and an unreachable systemd user bus is `UNDETERMINED` instead of a failure that sends the person to look for a problem that is not there
+- the clean-machine canary is hermetic: it no longer inherits the connector variables of the person running the suite
+- the lazy-mcp transport test no longer fails on a slow machine: its waits allow a loaded host while still proving the server does not outlive its waiter
+
+### Changed
+
+- the CI lane guard no longer fails on a push from an `agent/*` branch: those branches become pull requests, the pull request run already judges the target branch, and a red check means a real problem again
+
+### Docs
+
+- `docs/openclaw.md` says what the Docker sandbox needs: the gateway user must reach the Docker socket (`docker` group), and the user's systemd manager must be restarted because a running process keeps the group list it started with
+
+
 ## [3.2.4] - 2026-11-29
 
 ### Changed
