@@ -166,7 +166,7 @@ def _windows_environment(name: str) -> str:
         try:
             with winreg.OpenKey(hive, subkey) as key:
                 value, _kind = winreg.QueryValueEx(key, name)
-        except OSError:
+        except OSError:  # nexgen: allow reason="a machine without that registry key declares no variable, and nothing was claimed about it"
             continue
         if isinstance(value, str) and value.strip():
             return value.strip()
@@ -348,7 +348,7 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
                 if "=" in line:
                     k, v = line.split("=", 1)
                     env_vars[k.strip()] = v.strip().strip('"').strip("'")
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError):  # nexgen: allow reason="a session file that cannot be read declares nothing, and the next file still counts"
             pass
 
     if (shutil.which("opencode") or opencode_auth.exists()) and opencode_auth.is_file():
