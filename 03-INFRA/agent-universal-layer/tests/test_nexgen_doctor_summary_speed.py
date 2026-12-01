@@ -35,15 +35,18 @@ def _slow(seconds: float, check_id: str = "slow"):
 
 
 def test_the_independent_checks_run_at_the_same_time():
-    """Four checks that each wait 0.2s cost 0.2s, not 0.8s."""
-    checks = [schedule.Check(f"c{index}", _slow(0.2, f"c{index}")) for index in range(4)]
+    """Four checks that each wait 0.5s cost 0.5s, not 2.0s."""
+    checks = [schedule.Check(f"c{index}", _slow(0.5, f"c{index}")) for index in range(4)]
 
     started = time.monotonic()
     report = schedule.run(checks, deadline_seconds=5.0)
     spent = time.monotonic() - started
 
     assert [o.id for o in report.outcomes] == ["c0", "c1", "c2", "c3"]
-    assert spent < 0.6, spent
+    # A loaded Windows runner needs most of a second to start four threads: the
+    # gap between parallel (about 0.5s plus startup) and serial (2.0s) has to
+    # survive that, or the test measures the runner instead of the schedule.
+    assert spent < 1.5, spent
 
 
 def test_a_check_past_the_deadline_is_reported_missing_never_dropped():
