@@ -22,6 +22,7 @@ sys.path.insert(0, str(INFRA / "scripts"))
 LAZY = INFRA / "agent-universal-layer" / "mcp" / "lazy-mcp.py"
 
 from nexgen_core import deposit_env  # noqa: E402
+from nexgen_core.checks import security_checks  # noqa: E402
 from nexgen_core.checks.security_checks import check_tokens_in_env  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
 
@@ -307,3 +308,36 @@ def test_the_doctor_accepts_a_deposit_token_when_direct_only_in_openclaw(home):
     assert check_tokens_in_env(manifest_with(home, exposure="lazy")).severity is Severity.OK
     assert check_tokens_in_env(manifest_with(home, exposure="lazy", targets=["openclaw"])).severity is Severity.OK
 
+
+@posix_only
+def test_a_token_the_users_session_declares_is_not_missing(home):
+    """`~/.config/environment.d` e' la sessione della macchina: un token li' non e' un token mancante."""
+    user_home = home / "home"
+    session = user_home / ".config" / "environment.d"
+    session.mkdir(parents=True)
+    (session / "90-secrets.conf").write_text("SVC_API_TOKEN=from-the-session\n", encoding="utf-8")
+
+    outcome = check_tokens_in_env(manifest_with(home, exposure="eager"), user_home)
+
+    assert outcome.severity is Severity.OK
+    assert "from-the-session" not in outcome.message
+
+
+def test_the_session_files_are_read_the_way_systemd_reads_them(home):
+    """Stesso parsing di lazy_env: KEY=VALUE, commenti saltati, ultimo file vince, virgolette tolte."""
+    config_home = home / "session"
+    session = config_home / "environment.d"
+    session.mkdir(parents=True)
+    (session / "10-base.conf").write_text('SVC_API_TOKEN=first\n# comment\nQUOTED="two words"\n', encoding="utf-8")
+    (session / "90-last.conf").write_text("SVC_API_TOKEN='last'\n", encoding="utf-8")
+
+    values = security_checks._environment_d_values(config_home)
+
+    assert values["SVC_API_TOKEN"] == "last"
+    assert values["QUOTED"] == "two words"
+
+
+def test_a_token_the_machine_hands_out_satisfies_a_directly_mounted_server(home, monkeypatch):
+    """Il cablaggio: se la macchina lo da', il doctor non pretende una shell con l'export."""
+    monkeypatch.setattr(security_checks, "_machine_gives", lambda name, home_: name == "SVC_API_TOKEN")
+    assert check_tokens_in_env(manifest_with(home, exposure="eager")).severity is Severity.OK

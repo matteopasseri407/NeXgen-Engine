@@ -76,3 +76,27 @@ def test_a_script_that_is_not_ours_is_ignored(tmp_path):
     (home / ".local" / "bin").mkdir(parents=True)
     (home / ".local" / "bin" / "mine").write_text('#!/bin/sh\nNEXGEN_ENTRY="/nowhere"\n', encoding="utf-8")
     assert host_checks.check_launchers(home).severity == Severity.UNDETERMINED
+
+@linux_only
+def test_a_user_bus_this_process_cannot_reach_is_not_a_failure(systemd):
+    """Un doctor lanciato da un agente non ha XDG_RUNTIME_DIR: non e' una macchina lasciata a se'."""
+    systemd({(verb, unit): (1, "Failed to connect to bus: No medium found")
+             for unit in host_checks.TIMERS for verb in ("is-enabled", "is-active")})
+
+    outcome = host_checks.check_timers_armed()
+
+    assert outcome.severity == Severity.UNDETERMINED
+    assert "bus" in outcome.message
+
+
+@linux_only
+def test_a_missing_unit_is_still_a_failure_not_a_bus_problem(systemd):
+    """Un'unita' che non esiste non e' un bus irraggiungibile: resta BROKEN."""
+    systemd({(verb, unit): (4, "") for unit in host_checks.TIMERS for verb in ("is-enabled", "is-active")})
+
+    outcome = host_checks.check_timers_armed()
+
+    assert outcome.severity == Severity.BROKEN and "not found" in outcome.message
+    # "No such file or directory" e' quello che systemctl stampa per un'unita' mancante: non e' un bus giu'.
+    assert not host_checks._user_bus_unreachable(
+        "Failed to get unit file state for it: No such file or directory")
