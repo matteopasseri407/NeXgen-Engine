@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.2.5] - 2026-12-01
+
 ### Fixed
 
 - the doctor no longer calls a healthy machine broken: a token that the gateway reads from its own persisted environment is found (Windows user and machine registry, `environment.d`), and an unreachable systemd user bus is `UNDETERMINED` instead of a failure that sends the person to look for a problem that is not there
@@ -23,7 +25,6 @@ of any engine release.
 ### Docs
 
 - `docs/openclaw.md` says what the Docker sandbox needs: the gateway user must reach the Docker socket (`docker` group), and the user's systemd manager must be restarted because a running process keeps the group list it started with
-
 
 ## [3.2.4] - 2026-11-29
 
