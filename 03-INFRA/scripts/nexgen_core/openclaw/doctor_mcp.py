@@ -5,6 +5,10 @@ so an operator or legacy renderer might inadvertently write the resolved secret 
 (e.g. the vault's private token or hexadecimal path) into `openclaw.json`.
 The doctor detects such cleartext exposures and flags them as FAIL without ever
 printing the secret value.
+
+The reachability check lives in `doctor_mcp_reach.py`, one component with its own
+job, and is re-exported here so the doctor registers it beside this one without
+growing the module that calls them.
 """
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ from typing import Any
 
 from nexgen_core.i18n import t
 from nexgen_core.mcp_render.openclaw import ENGINE_RESOLVED_VARS
+from nexgen_core.openclaw.doctor_mcp_reach import check_mcp_urls  # noqa: F401 - re-exported for the doctor
 from nexgen_core.report import CheckOutcome, Severity
 
 _REFERENCE_NAME = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}")
