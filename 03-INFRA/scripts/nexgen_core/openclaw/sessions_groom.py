@@ -56,7 +56,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from nexgen_core.i18n import t
-from nexgen_core.openclaw import groom_memory, groom_run, sessions_rows
+from nexgen_core.openclaw import groom_memory, groom_run, sessions_rows, sessions_run_prune
 from nexgen_core.openclaw.groom_lines import (
     Decision,
     GroomReport,
@@ -324,6 +324,39 @@ def _preview(
     return lines
 
 
+def _prune_runs(
+    binary: str, entries: list[dict[str, Any]], dry_run: bool, emit: Callable[[str], None],
+) -> list[str]:
+    """Delete the sessions that were one run, and return the lines saying which.
+
+    A run session is not a chat: the next run of its job rebuilds it, and left in
+    the list it is a row a person scrolls past for months. A dry run only names
+    them, because the groom's read-only mode changes nothing on the gateway.
+    """
+    shown: list[str] = []
+
+    def note(text: str) -> None:
+        shown.append(text)
+        emit(text)
+
+    sessions_run_prune.prune_runs(entries, binary, run=_run, dry_run=dry_run, emit=note)
+    return shown
+
+
+def _preview_report(
+    binary: str,
+    entries: list[dict[str, Any]],
+    planned: list[Decision],
+    limit: int,
+    moment: float,
+    blocked: frozenset[str],
+    emit: Callable[[str], None],
+) -> GroomReport:
+    """What a read-only run prints: the queue it would pick, and the run sessions it would delete."""
+    lines = _preview(entries, planned, limit, moment, blocked, emit)
+    return GroomReport(lines=lines + _prune_runs(binary, entries, True, emit), failed=0)
+
+
 def _decide(
     entries: list[dict[str, Any]],
     moment: float,
@@ -416,7 +449,7 @@ def groom(
         entries, moment, memory, state_dir, env, dry_run, emit,
     )
     if dry_run:
-        return GroomReport(lines=_preview(entries, planned, limit, moment, blocked, emit), failed=0)
+        return _preview_report(binary, entries, planned, limit, moment, blocked, emit)
     if limit <= 0:
         # A switched-off run still publishes what it forgot: a repaired backend must
         # not stay refused when the person switches compaction back on.
@@ -430,6 +463,7 @@ def groom(
         msg = leftover_message(len(deferred))
         lines.append(msg)
         emit(msg)
+    lines.extend(_prune_runs(binary, entries, dry_run, emit))
     failed = _failures(attempts, deferred, phone)
     _remember_run(memory, entries, attempts, _sessions_after(binary, attempts), moment)
     groom_memory.save_changed(memory, before, home)
