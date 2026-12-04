@@ -279,6 +279,7 @@ def _gateway_outcomes(
         doctor_config.check_skill_root(config, env or os.environ, home_dir),
         prompt_budget.check(config, canon),
         doctor_mcp.check_mcp_secret_url(config, manifest_p, env or os.environ),
+        *doctor_mcp.check_mcp_urls(config, env or os.environ),
         check_agent_models(config, snapshot),
         check_model_overrides(config),
         background.report(config),

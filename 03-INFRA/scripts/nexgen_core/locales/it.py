@@ -466,6 +466,8 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen openclaw setup', then 'nexgen openclaw restart', as the gateway's user: the setup rewrites {env} without the key and aligns the unit's copy at {copy} by the same rule. The restart is what makes the gateway read them. Never reinstall the service to refresh it: a reinstall erases the service's other environment variables.": "Lancia 'nexgen openclaw setup', poi 'nexgen openclaw restart', come utente del gateway: il setup riscrive {env} senza la chiave e allinea con la stessa regola la copia dell'unità in {copy}. Il riavvio è ciò che fa rileggere i file al gateway. Non reinstallare il servizio per aggiornarlo: una reinstallazione cancella le altre variabili d'ambiente del servizio.",
     "OpenClaw gateway environment copy at {path} aligned ({rewritten} updated, {added} added, {removed} removed).": "Copia dell'ambiente del gateway OpenClaw in {path} allineata ({rewritten} aggiornate, {added} aggiunte, {removed} rimosse).",
     "OpenClaw gateway environment copy at {path} already carries the current values.": "La copia dell'ambiente del gateway OpenClaw in {path} porta già i valori correnti.",
+    "{key} was not written: its value ends in /mcp, which is not the path the server publishes. Take the right path, the one that starts with /mcp-, from the environment file the setup reads (on Linux ~/.config/environment.d/90-nexgen.conf) and rerun the setup.":
+        "{key} non è stato scritto: il valore punta a /mcp, che non è il percorso pubblicato dal server. Prendi il percorso giusto, quello che comincia con /mcp-, dal file d'ambiente da cui il setup legge la variabile (su Linux ~/.config/environment.d/90-nexgen.conf) e rilancia il setup.",
     "No ANTHROPIC_API_KEY sits in the gateway's environment: the {count} agent(s) on Claude Code's CLI add nothing the model catalogue has to fail over.": "Nessuna ANTHROPIC_API_KEY nell'ambiente del gateway: i {count} agenti sulla CLI di Claude Code non aggiungono niente su cui il catalogo dei modelli debba inciampare.",
     'Antigravity configuration updated': 'Configurazione Antigravity aggiornata',
     'OpenCode configuration updated': 'Configurazione OpenCode aggiornata',
@@ -1938,6 +1940,18 @@ MESSAGES: dict[str, str] = {
         "Esegui 'nexgen sync' o 'nexgen mcp render' per riscrivere il connettore attraverso il ponte.",
     "No literal secret URLs in OpenClaw MCP configuration.":
         "Nessun URL segreto letterale nella configurazione MCP di OpenClaw.",
+    "URL of server {server} is correct: the server answers.":
+        "URL del server {server} corretto: il server risponde.",
+    "URL of server {server} is wrong: the server answers 404":
+        "URL del server {server} sbagliato: il server risponde 404",
+    "URL of server {server} answered {status}: that is not an MCP server's answer.":
+        "URL del server {server} ha risposto {status}: non è la risposta di un server MCP.",
+    "URL of server {server} is unreachable: the server did not answer.":
+        "URL del server {server} non raggiungibile: il server non ha risposto.",
+    "Take the path the server publishes, the one that starts with /mcp-, from the gateway's environment file and rerun 'nexgen openclaw setup'.":
+        "Prendi il percorso pubblicato dal server, quello che comincia con /mcp-, dal file d'ambiente del gateway e rilancia 'nexgen openclaw setup'.",
+    "Check that the server is running and reachable from this machine.":
+        "Controlla che il server sia acceso e raggiungibile da questa macchina.",
     "The setup adds a binding for these channels: {pairs}.":
         "Il setup aggiunge un binding per questi canali: {pairs}.",
     "The gateway asks for a token.":

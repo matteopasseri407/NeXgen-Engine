@@ -14,6 +14,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
@@ -214,6 +215,44 @@ def _align_gateway_service_copy(
                     path=copy_file))
 
 
+#: The path a mounted MCP server answers on is `/mcp-<token>`; `/mcp` alone is a 404.
+_BARE_MCP_PATH = "/mcp"
+
+#: The URL variables whose server publishes on `/mcp-<token>`: the Vault is the one
+#: this engine mounts. A third-party server may publish on the bare `/mcp` legitimately,
+#: so the guard names its variables instead of matching every URL: guessing wrong here
+#: would stop the setup from writing a connector that works.
+TOKEN_PATH_URL_VARS = frozenset({"VAULT_LIBRARY_URL"})
+
+
+def _is_bare_mcp_url(value: str) -> bool:
+    """Whether the value is an HTTP URL whose path is exactly `/mcp`, with or without a slash."""
+    parts = urlsplit(value.strip().strip("'\""))
+    return parts.scheme in ("http", "https") and bool(parts.netloc) and parts.path.rstrip("/") == _BARE_MCP_PATH
+
+
+def _drop_bare_mcp_urls(setup: Setup, values: Mapping[str, str]) -> dict[str, str]:
+    """The values to write, minus a token-path URL left on the bare `/mcp` path.
+
+    Those servers publish their endpoint on `/mcp-<token>`, so the bare path answers
+    404 on every call. This writer used to copy such a value from its own environment
+    without looking, which is how a gateway kept a connector that never worked. The
+    line names the variable and the file to correct, and never the value. A variable
+    outside `TOKEN_PATH_URL_VARS` is written as before, whatever its path.
+    """
+    kept: dict[str, str] = {}
+    for key, value in values.items():
+        if key not in TOKEN_PATH_URL_VARS or not _is_bare_mcp_url(value):
+            kept[key] = value
+            continue
+        setup.out(t(
+            "{key} was not written: its value ends in /mcp, which is not the path the server publishes. "
+            "Take the right path, the one that starts with /mcp-, from the environment file the setup reads "
+            "(on Linux ~/.config/environment.d/90-nexgen.conf) and rerun the setup.", key=key,
+        ))
+    return kept
+
+
 def write_gateway_service_env(
     setup: Setup,
     config: dict[str, Any],
@@ -236,6 +275,7 @@ def write_gateway_service_env(
     # A derived setting, not a reference: `agy` compacts only when told at which point,
     # and the plugin that claims ownership never tells it (`agy_compaction_env` argues).
     active_vars.update(agy_compaction_env.environment(config))
+    active_vars = _drop_bare_mcp_urls(setup, active_vars)
     retired = _retired_keys(config, referenced)
 
     env_file = setup.state_dir / ".env"

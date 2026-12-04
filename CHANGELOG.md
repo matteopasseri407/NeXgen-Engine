@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.2.6] - 2026-12-04
+
+### Changed
+
+- OpenClaw: la Vault non resta più su un URL /mcp senza token, il doctor segnala un server MCP in 404 e il groom toglie dall'elenco le chat dei check heartbeat
+
 ## [3.2.5] - 2026-12-01
 
 ### Fixed
