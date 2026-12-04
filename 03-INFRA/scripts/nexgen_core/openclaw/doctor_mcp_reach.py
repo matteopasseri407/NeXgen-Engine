@@ -10,9 +10,7 @@ value it is given and the doctor only looked for cleartext secrets.
 Two consequences are part of the design. The HTTP client is a parameter, so a
 test never opens a socket. And nothing here prints a token: every URL in a
 message is cut from `/mcp-` on, and a network error's own text is not echoed,
-because it can carry the URL. The lines a person reads are Italian, the
-language this check was specified in; the rest of the doctor translates
-through `t()`.
+because it can carry the URL.
 """
 from __future__ import annotations
 
@@ -24,6 +22,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
+from nexgen_core.i18n import t
 from nexgen_core.mcp_render.openclaw import is_engine_bridge
 from nexgen_core.report import CheckOutcome, Severity
 
@@ -49,10 +48,10 @@ Post = Callable[[str, dict[str, Any], Mapping[str, str]], int]
 _REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _MCP_MARKER = "/mcp-"
 
-#: The one action a person can take when the URL is the problem.
+#: The one action a person can take when the URL is the problem, in the source language.
 _FIX = (
-    "Prendi il percorso pubblicato dal server, quello che comincia con /mcp-, "
-    "dal file d'ambiente del gateway e rilancia 'nexgen openclaw setup'."
+    "Take the path the server publishes, the one that starts with /mcp-, from the gateway's environment "
+    "file and rerun 'nexgen openclaw setup'."
 )
 
 
@@ -140,18 +139,19 @@ def _answered(name: str, url: str, status: int) -> CheckOutcome:
     if 200 <= status < 300:
         return CheckOutcome(
             id=CHECK_ID, severity=Severity.OK,
-            message=f"URL del server {name} corretto: il server risponde.", detail=detail,
+            message=t("URL of server {server} is correct: the server answers.", server=name), detail=detail,
         )
     if status == 404:
         return CheckOutcome(
             id=CHECK_ID, severity=Severity.BROKEN,
-            message=f"URL del server {name} sbagliato: il server risponde 404",
-            action=_FIX, detail=detail,
+            message=t("URL of server {server} is wrong: the server answers 404", server=name),
+            action=t(_FIX), detail=detail,
         )
     return CheckOutcome(
         id=CHECK_ID, severity=Severity.WARN,
-        message=f"URL del server {name} ha risposto {status}: non è la risposta di un server MCP.",
-        action=_FIX, detail=detail,
+        message=t("URL of server {server} answered {status}: that is not an MCP server's answer.",
+                  server=name, status=status),
+        action=t(_FIX), detail=detail,
     )
 
 
@@ -159,9 +159,9 @@ def _unreachable(name: str, url: str) -> CheckOutcome:
     """The outcome for a server that did not answer at all: a warning, not a failure."""
     return CheckOutcome(
         id=CHECK_ID, severity=Severity.WARN,
-        message=f"URL del server {name} non raggiungibile: il server non ha risposto.",
-        action="Controlla che il server sia acceso e raggiungibile da questa macchina.",
-        detail=f"POST {_mask(url)}: nessuna risposta",
+        message=t("URL of server {server} is unreachable: the server did not answer.", server=name),
+        action=t("Check that the server is running and reachable from this machine."),
+        detail=f"POST {_mask(url)}: no answer",
     )
 
 

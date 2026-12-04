@@ -218,6 +218,12 @@ def _align_gateway_service_copy(
 #: The path a mounted MCP server answers on is `/mcp-<token>`; `/mcp` alone is a 404.
 _BARE_MCP_PATH = "/mcp"
 
+#: The URL variables whose server publishes on `/mcp-<token>`: the Vault is the one
+#: this engine mounts. A third-party server may publish on the bare `/mcp` legitimately,
+#: so the guard names its variables instead of matching every URL: guessing wrong here
+#: would stop the setup from writing a connector that works.
+TOKEN_PATH_URL_VARS = frozenset({"VAULT_LIBRARY_URL"})
+
 
 def _is_bare_mcp_url(value: str) -> bool:
     """Whether the value is an HTTP URL whose path is exactly `/mcp`, with or without a slash."""
@@ -226,24 +232,24 @@ def _is_bare_mcp_url(value: str) -> bool:
 
 
 def _drop_bare_mcp_urls(setup: Setup, values: Mapping[str, str]) -> dict[str, str]:
-    """The values to write, minus an MCP URL that points at the bare `/mcp` path.
+    """The values to write, minus a token-path URL left on the bare `/mcp` path.
 
-    The server publishes its endpoint on `/mcp-<token>`, so the bare path answers
-    404 on every call. This writer used to copy such a value from its own
-    environment without looking, which is how a gateway kept a connector that
-    never worked. The line names the variable and the file to correct, and
-    never the value.
+    Those servers publish their endpoint on `/mcp-<token>`, so the bare path answers
+    404 on every call. This writer used to copy such a value from its own environment
+    without looking, which is how a gateway kept a connector that never worked. The
+    line names the variable and the file to correct, and never the value. A variable
+    outside `TOKEN_PATH_URL_VARS` is written as before, whatever its path.
     """
     kept: dict[str, str] = {}
     for key, value in values.items():
-        if not _is_bare_mcp_url(value):
+        if key not in TOKEN_PATH_URL_VARS or not _is_bare_mcp_url(value):
             kept[key] = value
             continue
-        setup.out(
-            f"{key} non è stato scritto: il valore punta a /mcp, che non è il percorso pubblicato dal server. "
-            "Prendi il percorso giusto, quello che comincia con /mcp-, dal file d'ambiente da cui il setup legge "
-            "la variabile (su Linux ~/.config/environment.d/90-nexgen.conf) e rilancia il setup."
-        )
+        setup.out(t(
+            "{key} was not written: its value ends in /mcp, which is not the path the server publishes. "
+            "Take the right path, the one that starts with /mcp-, from the environment file the setup reads "
+            "(on Linux ~/.config/environment.d/90-nexgen.conf) and rerun the setup.", key=key,
+        ))
     return kept
 
 

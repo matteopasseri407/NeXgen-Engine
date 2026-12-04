@@ -18,6 +18,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import i18n  # noqa: E402 - sys.path shim
 from nexgen_core.openclaw.doctor_mcp_reach import CHECK_ID, check_mcp_urls  # noqa: E402 - sys.path shim
 from nexgen_core.report import Severity  # noqa: E402 - sys.path shim
 
@@ -31,6 +32,14 @@ BRIDGED = {"mcp": {"servers": {"vault-library": {
     "args": ["/opt/nexgen/mcp-http-bridge.mjs", "${VAULT_LIBRARY_URL}", "VAULT_LIBRARY_TOKEN", "mcp-remote@0.1.38"],
 }}}}
 ENV = {"VAULT_LIBRARY_URL": URL, "VAULT_LIBRARY_TOKEN": SECRET_TOKEN}
+
+
+@pytest.fixture(autouse=True)
+def _english():
+    """The source language, whatever the machine reads: these lines are English by construction."""
+    i18n.set_language("en")
+    yield
+    i18n.set_language(None)
 
 
 def _answering(status: int, seen: list | None = None):
@@ -56,8 +65,19 @@ def test_a_404_on_the_mounted_url_is_a_failure():
 
     assert outcome.id == CHECK_ID
     assert outcome.severity == Severity.BROKEN
-    assert outcome.message == "URL del server vault-library sbagliato: il server risponde 404"
+    assert outcome.message == "URL of server vault-library is wrong: the server answers 404"
     assert "/mcp-" in outcome.action
+
+
+def test_the_failure_line_is_italian_when_the_machine_reads_italian():
+    i18n.set_language("it")
+    try:
+        outcome = _only(check_mcp_urls(BRIDGED, ENV, post=_answering(404)))
+    finally:
+        i18n.set_language("en")
+
+    assert outcome.message == "URL del server vault-library sbagliato: il server risponde 404"
+    assert "Prendi il percorso pubblicato dal server" in outcome.action
 
 
 def test_a_server_that_answers_initialize_is_a_pass():
@@ -77,7 +97,7 @@ def test_a_server_that_does_not_answer_is_only_a_warning():
     outcome = _only(check_mcp_urls(BRIDGED, ENV, post=silent))
 
     assert outcome.severity == Severity.WARN
-    assert "non raggiungibile" in outcome.message
+    assert "unreachable" in outcome.message
     assert calls == [URL]
     assert SECRET_TOKEN not in _fields(outcome)
     assert SECRET_PATH not in _fields(outcome)

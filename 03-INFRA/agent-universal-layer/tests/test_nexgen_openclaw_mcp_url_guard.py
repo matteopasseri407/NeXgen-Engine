@@ -18,6 +18,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import i18n  # noqa: E402 - sys.path shim
 from nexgen_core.openclaw.setup_service_env import write_gateway_service_env  # noqa: E402 - sys.path shim
 
 
@@ -70,6 +71,30 @@ def test_a_url_with_the_published_path_is_written(tmp_path):
 
     assert f'VAULT_LIBRARY_URL="{url}"' in written
     assert all("VAULT_LIBRARY_URL" not in line for line in setup.said), setup.said
+
+
+def test_a_third_party_server_on_the_bare_mcp_path_is_written(tmp_path):
+    """Other servers may publish on `/mcp`: only the token-path variables are guarded."""
+    url = "https://example.com/mcp"
+    setup = _setup(tmp_path, {"OTHER_MCP_URL": url})
+    config = {"mcp": {"servers": {"third-party": {"env": {"URL": "${OTHER_MCP_URL}"}}}}}
+
+    written = write_gateway_service_env(setup, config).read_text(encoding="utf-8")
+
+    assert f'OTHER_MCP_URL="{url}"' in written
+    assert all("OTHER_MCP_URL" not in line for line in setup.said), setup.said
+
+
+def test_the_refusal_line_is_italian_when_the_machine_reads_italian(tmp_path):
+    setup = _setup(tmp_path, {"VAULT_LIBRARY_URL": "http://127.0.0.1:8081/mcp"})
+    i18n.set_language("it")
+    try:
+        write_gateway_service_env(setup, MOUNTED)
+    finally:
+        i18n.set_language(None)
+
+    line = next(line for line in setup.said if "VAULT_LIBRARY_URL" in line)
+    assert "non è stato scritto" in line
 
 
 def test_the_systemd_copy_never_receives_the_bare_url(tmp_path):
