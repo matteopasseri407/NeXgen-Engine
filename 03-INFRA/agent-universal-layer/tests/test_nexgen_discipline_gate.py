@@ -28,6 +28,17 @@ def test_big_change_is_complex(repo):
     assert total >= Config().complexity_threshold and any("dependency" in r for r in reasons)
 
 
+def test_an_authorization_committed_on_the_branch_counts_against_main(repo):
+    """A branch that adds the authorization and removes the test must pass against the old base."""
+    repo.write("tests/test_a.py", "def test_one():\n    assert True\n")
+    base = repo.commit("a test")
+    repo.write(".nexgen-discipline.toml", 'test_removal_ok = ["tests/test_a.py"]\n')
+    repo.commit("authorize the removal")
+    (repo.path / "tests" / "test_a.py").unlink()
+    repo.commit("remove the test")
+    assert cli.main(["gate", "--base", base]) == 0
+
+
 def test_a_complex_change_passes_the_gate_without_any_receipt(repo, capsys):
     """Nothing needs a review: the gate judges the tests and the shell, not the size of the change."""
     production(repo)
