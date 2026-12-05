@@ -1,8 +1,8 @@
 """Pinning di SkillMaterializer.materialize su vault finto in tmp_path.
 
 Fissa il comportamento attuale, non quello desiderato: lo split di
-materialize nei tre helper (_collect_desired, _remove_stale_views,
-_write_views) non deve cambiare esiti. Nessuna rete, nessuna HOME reale.
+materialize fra il manifest (`desired`) e le viste (`_remove_stale_views`,
+`_write_views`) non deve cambiare esiti. Nessuna rete, nessuna HOME reale.
 """
 from __future__ import annotations
 

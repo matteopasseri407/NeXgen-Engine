@@ -8,6 +8,7 @@ from nexgen_core.config import load_skills_manifest
 from nexgen_core.i18n import t
 from nexgen_core.paths import skills_manifest
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.skill_manifest import belongs_here
 from nexgen_core.skills import SkillMaterializer, is_safe_skill_name
 
 
@@ -184,10 +185,10 @@ def check_skills_not_materialized(vault_data: Path, home: Path) -> CheckOutcome:
     # An upstream skill is inventoried only: its own installer owns the bytes,
     # so the engine never materializes it and must not report it missing.
     # A personal skill of another member belongs to that member's machine: the
-    # one rule that decides this is `_belongs_here`, the same one materialize() uses.
+    # one rule that decides this is `belongs_here`, the same one materialize() uses.
     missing = sorted(
         name for name, entry in declared.items()
-        if entry.origin != "upstream" and mat._belongs_here(entry)
+        if entry.origin != "upstream" and belongs_here(entry)
         and not (library_dir / name / "SKILL.md").is_file()
     )
 
