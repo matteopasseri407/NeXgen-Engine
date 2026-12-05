@@ -1,4 +1,4 @@
-"""Pinning dei check MCP principali (mcp_checks) su vault finto in tmp_path.
+"""Pinning dei check MCP principali (manifest, render, runtime) su vault finto in tmp_path.
 
 Fissa il comportamento attuale, non quello desiderato: se il refactor
 (raggruppamento per dominio + blocco SHARED) cambia un esito, questi test
@@ -14,7 +14,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.checks import mcp_checks  # noqa: E402
+from nexgen_core.checks import mcp_manifest_checks, mcp_runtime_checks  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
 
 _MANIFEST = """\
@@ -53,7 +53,7 @@ def _write_claude(home: Path, *names: str) -> Path:
 
 def test_valid_manifest_is_promoted(tmp_path: Path):
     vault, _home = _vault_with_manifest(tmp_path)
-    outcome = mcp_checks.check_mcp_manifest(_manifest_path(vault))
+    outcome = mcp_manifest_checks.check_mcp_manifest(_manifest_path(vault))
     assert outcome.id == "mcp.manifest_valid"
     assert outcome.severity == Severity.OK
     assert "demo-server" not in outcome.message  # il messaggio conta, non elenca
@@ -62,7 +62,7 @@ def test_valid_manifest_is_promoted(tmp_path: Path):
 
 def test_missing_manifest_is_broken(tmp_path: Path):
     vault = tmp_path / "vault"
-    outcome = mcp_checks.check_mcp_manifest(_manifest_path(vault))
+    outcome = mcp_manifest_checks.check_mcp_manifest(_manifest_path(vault))
     assert outcome.severity == Severity.BROKEN
     assert outcome.id == "mcp.manifest_present"
 
@@ -70,7 +70,7 @@ def test_missing_manifest_is_broken(tmp_path: Path):
 def test_orphan_is_reported_with_path(tmp_path: Path):
     vault, home = _vault_with_manifest(tmp_path)
     _write_claude(home, "demo-server", "stray-server")
-    outcome = mcp_checks.check_mcp_orphans(vault, home)
+    outcome = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert outcome.id == "mcp.orphans"
     assert outcome.severity == Severity.WARN
     assert "stray-server" in outcome.message
@@ -82,7 +82,7 @@ def test_allowlist_is_respected(tmp_path: Path):
         tmp_path, extra='\norphans_allowlist: ["stray-server"]\n'
     )
     _write_claude(home, "demo-server", "stray-server")
-    outcome = mcp_checks.check_mcp_orphans(vault, home)
+    outcome = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert outcome.id == "mcp.orphans"
     assert outcome.severity == Severity.OK
 
@@ -92,13 +92,13 @@ def test_cli_scoped_allowlist_is_respected(tmp_path: Path):
         tmp_path, extra='\norphans_allowlist: ["claude:stray-server"]\n'
     )
     _write_claude(home, "demo-server", "stray-server")
-    outcome = mcp_checks.check_mcp_orphans(vault, home)
+    outcome = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert outcome.severity == Severity.OK
 
 
 def test_deps_ok_when_nothing_declared(tmp_path: Path):
     vault, _home = _vault_with_manifest(tmp_path)
-    outcome = mcp_checks.check_mcp_deps(_manifest_path(vault), tmp_path / "state")
+    outcome = mcp_runtime_checks.check_mcp_deps(_manifest_path(vault), tmp_path / "state")
     assert outcome.id == "mcp.deps"
     assert outcome.severity == Severity.OK
 
@@ -116,7 +116,7 @@ def test_deps_warn_when_workspace_missing(tmp_path: Path):
             f"    deps: {{kind: git, repo: \"https://example.invalid/r.git\", rev: \"{_GIT_REV}\"}}\n"
         ).replace("  need-git:", "\n  need-git:"),
     )
-    outcome = mcp_checks.check_mcp_deps(_manifest_path(vault), tmp_path / "state")
+    outcome = mcp_runtime_checks.check_mcp_deps(_manifest_path(vault), tmp_path / "state")
     assert outcome.id == "mcp.deps"
     assert outcome.severity == Severity.WARN
     assert "need-git" in outcome.message
@@ -126,14 +126,14 @@ def test_outcome_is_stable_when_run_twice(tmp_path: Path):
     vault, home = _vault_with_manifest(tmp_path)
     _write_claude(home, "demo-server", "stray-server")
 
-    first_manifest = mcp_checks.check_mcp_manifest(_manifest_path(vault))
-    second_manifest = mcp_checks.check_mcp_manifest(_manifest_path(vault))
+    first_manifest = mcp_manifest_checks.check_mcp_manifest(_manifest_path(vault))
+    second_manifest = mcp_manifest_checks.check_mcp_manifest(_manifest_path(vault))
     assert (second_manifest.severity, second_manifest.id, second_manifest.message) == (
         first_manifest.severity, first_manifest.id, first_manifest.message,
     )
 
-    first_orphans = mcp_checks.check_mcp_orphans(vault, home)
-    second_orphans = mcp_checks.check_mcp_orphans(vault, home)
+    first_orphans = mcp_manifest_checks.check_mcp_orphans(vault, home)
+    second_orphans = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert (second_orphans.severity, second_orphans.id, second_orphans.message) == (
         first_orphans.severity, first_orphans.id, first_orphans.message,
     )

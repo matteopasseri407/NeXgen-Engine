@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from nexgen_core.checks.mcp_checks import _allowlist_from_raw, _collect_dep_problems
+from nexgen_core.checks.mcp_shared import _allowlist_from_raw, _collect_dep_problems
 from nexgen_core.config import load_skills_manifest
 from nexgen_core.i18n import t
 from nexgen_core.paths import skills_manifest

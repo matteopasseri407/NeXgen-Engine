@@ -131,9 +131,9 @@ def test_codex_order_does_not_depend_on_the_environment(tmp_path, monkeypatch):
     assert sections == ["[mcp_servers.private_tool]", "[mcp_servers.alpha]", "[mcp_servers.gated]", "[mcp_servers.omega]"]
 
 
-def test_mcp_checks_give_the_same_verdict_with_and_without_the_gate(tmp_path, monkeypatch):
+def test_mcp_orphans_give_the_same_verdict_with_and_without_the_gate(tmp_path, monkeypatch):
     """Guard (no shell env) and shell must not disagree on orphans."""
-    from nexgen_core.checks.mcp_checks import check_mcp_orphans
+    from nexgen_core.checks.mcp_manifest_checks import check_mcp_orphans
     from nexgen_core.report import Severity
 
     home, vault = tmp_path / "home", tmp_path / "vault"

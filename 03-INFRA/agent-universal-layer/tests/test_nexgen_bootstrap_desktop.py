@@ -326,7 +326,7 @@ def test_wire_without_store_access_prints_names_and_writes_nothing(monkeypatch, 
 
 
 def test_unresolved_refs_names_missing_env_only(tmp_path, monkeypatch):
-    from nexgen_core.checks.mcp_checks import check_mcp_unresolved_refs
+    from nexgen_core.checks.mcp_manifest_checks import check_mcp_unresolved_refs
     from nexgen_core.report import Severity
 
     vault = _vault_with_manifest(tmp_path, {
@@ -344,7 +344,7 @@ def test_unresolved_refs_names_missing_env_only(tmp_path, monkeypatch):
 
 
 def test_hidden_placeholder_is_flagged(tmp_path, monkeypatch):
-    from nexgen_core.checks.mcp_checks import check_mcp_unresolved_refs
+    from nexgen_core.checks.mcp_manifest_checks import check_mcp_unresolved_refs
     from nexgen_core.report import Severity
 
     vault = _vault_with_manifest(tmp_path, {

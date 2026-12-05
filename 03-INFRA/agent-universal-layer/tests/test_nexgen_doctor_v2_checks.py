@@ -25,7 +25,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core.checks import (
     git_checks,
     instructions_checks,
-    mcp_checks,
+    mcp_manifest_checks,
+    mcp_render_checks,
     reachability_checks,
     security_checks,
     skill_checks,
@@ -402,7 +403,7 @@ def test_mcp_configs_rendered_undetermined_when_never_launched(tmp_path: Path):
     home.mkdir()
     _write_mcp_manifest(vault)
 
-    outcome = mcp_checks.check_mcp_configs_rendered(vault, home)
+    outcome = mcp_render_checks.check_mcp_configs_rendered(vault, home)
     assert outcome.severity == Severity.UNDETERMINED
 
 
@@ -414,7 +415,7 @@ def test_mcp_configs_rendered_broken_when_server_missing(tmp_path: Path):
 
     (home / ".claude.json").write_text(json.dumps({"mcpServers": {}}))
 
-    outcome = mcp_checks.check_mcp_configs_rendered(vault, home)
+    outcome = mcp_render_checks.check_mcp_configs_rendered(vault, home)
     assert outcome.severity == Severity.BROKEN
     assert "demo-server" in outcome.message
 
@@ -436,7 +437,7 @@ def test_mcp_configs_rendered_ok_when_all_clis_aligned(tmp_path: Path):
     (home / ".config" / "opencode").mkdir(parents=True)
     (home / ".config" / "opencode" / "opencode.json").write_text(json.dumps({"mcp": {"servers": {"demo-server": {}}}}))
 
-    outcome = mcp_checks.check_mcp_configs_rendered(vault, home)
+    outcome = mcp_render_checks.check_mcp_configs_rendered(vault, home)
     assert outcome.severity == Severity.OK
 
 
@@ -449,7 +450,7 @@ def test_mcp_configs_rendered_detects_opencode_v1_flat_layout(tmp_path: Path):
     cfg.parent.mkdir(parents=True)
     cfg.write_text(json.dumps({"mcp": {"demo-server": {"type": "local", "command": ["echo"]}}}))
 
-    outcome = mcp_checks.check_mcp_configs_rendered(vault, home)
+    outcome = mcp_render_checks.check_mcp_configs_rendered(vault, home)
     assert outcome.severity == Severity.BROKEN
     assert "opencode: missing demo-server" in outcome.message
 
@@ -465,7 +466,7 @@ def test_mcp_orphans_reads_opencode_v2_servers_not_the_container_key(tmp_path: P
         "demo-server": {}, "outside": {},
     }, "timeout": {"catalog": 30000}}}))
 
-    outcome = mcp_checks.check_mcp_orphans(vault, home)
+    outcome = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert outcome.severity == Severity.WARN
     assert "outside" in outcome.message
     assert "): servers" not in outcome.message
@@ -483,13 +484,13 @@ def test_mcp_orphans_warns_with_the_config_path(tmp_path: Path):
         "mcpServers": {"demo-server": {}, "stray-server": {}}
     }))
 
-    outcome = mcp_checks.check_mcp_orphans(vault, home)
+    outcome = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert outcome.severity == Severity.WARN
     assert "stray-server" in outcome.message
     assert ".claude.json" in outcome.message
     # l'orfano non deve comparire come server mancante nel check di render:
     # qui resta tutto allineato tranne le CLI mai lanciate (indeterminato)
-    rendered = mcp_checks.check_mcp_configs_rendered(vault, home)
+    rendered = mcp_render_checks.check_mcp_configs_rendered(vault, home)
     assert rendered.severity != Severity.BROKEN
 
 
@@ -501,7 +502,7 @@ def test_mcp_orphans_gone_when_the_entry_is_gone(tmp_path: Path):
 
     (home / ".claude.json").write_text(json.dumps({"mcpServers": {"demo-server": {}}}))
 
-    outcome = mcp_checks.check_mcp_orphans(vault, home)
+    outcome = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert outcome.severity == Severity.OK
 
 
@@ -526,7 +527,7 @@ def test_mcp_orphans_honours_the_allowlist(tmp_path: Path):
         '[mcp_servers.stray_server]\ncommand = "echo"\n'
     )
 
-    outcome = mcp_checks.check_mcp_orphans(vault, home)
+    outcome = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert outcome.severity == Severity.OK, outcome.message
 
 
@@ -855,7 +856,7 @@ def test_a_manifest_the_renderer_cannot_resolve_is_broken_not_undetermined(tmp_p
     )
     (home / ".claude.json").write_text(json.dumps({"mcpServers": {}}))
 
-    outcome = mcp_checks.check_mcp_configs_rendered(vault, home)
+    outcome = mcp_render_checks.check_mcp_configs_rendered(vault, home)
     assert outcome.severity == Severity.BROKEN
     assert "cannot be rendered" in outcome.message
 

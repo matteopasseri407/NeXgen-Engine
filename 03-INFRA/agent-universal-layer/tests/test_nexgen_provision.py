@@ -215,7 +215,7 @@ def test_verify_missing_workspace_no_network(tmp_path):
 
 def test_check_mcp_deps_reports_the_unsatisfied_workspace(tmp_path):
     """The doctor owns the report now: the removed provision helper duplicated it."""
-    from nexgen_core.checks.mcp_checks import check_mcp_deps
+    from nexgen_core.checks.mcp_runtime_checks import check_mcp_deps
 
     manifest = tmp_path / "vault" / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     manifest.parent.mkdir(parents=True)

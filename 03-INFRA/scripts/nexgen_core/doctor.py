@@ -52,18 +52,22 @@ from nexgen_core.checks.instructions_checks import (  # noqa: E402 - sys.path sh
     check_opencode_instructions,
 )
 from nexgen_core.checks.desktop_extensions import check_desktop_extensions  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks.mcp_checks import (  # noqa: E402 - sys.path shim for cloned checkout
-    check_desktop_allowlist,
-    check_antigravity_fanout,
-    check_mcp_commands,
-    check_mcp_configs_rendered,
-    check_mcp_placement,
-    check_mcp_trials,
-    check_mcp_content_drift,
-    check_mcp_deps,
+from nexgen_core.checks.mcp_manifest_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_mcp_manifest,
     check_mcp_orphans,
     check_mcp_unresolved_refs,
+)
+from nexgen_core.checks.mcp_render_checks import (  # noqa: E402 - sys.path shim for cloned checkout
+    check_antigravity_fanout,
+    check_mcp_configs_rendered,
+    check_mcp_content_drift,
+)
+from nexgen_core.checks.mcp_runtime_checks import (  # noqa: E402 - sys.path shim for cloned checkout
+    check_desktop_allowlist,
+    check_mcp_commands,
+    check_mcp_deps,
+    check_mcp_placement,
+    check_mcp_trials,
 )
 from nexgen_core.checks.maintainer_checks import check_maintainer_registration  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.module_checks import check_modules_catalog, check_modules_ready  # noqa: E402 - sys.path shim for cloned checkout

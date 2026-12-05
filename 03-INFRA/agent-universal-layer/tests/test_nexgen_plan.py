@@ -155,7 +155,7 @@ def test_a_probe_that_cannot_run_is_drift_not_silence(sandbox, monkeypatch):
         raise RuntimeError("boomed")
 
     monkeypatch.setattr(
-        "nexgen_core.checks.mcp_checks.check_mcp_configs_rendered",
+        "nexgen_core.checks.mcp_render_checks.check_mcp_configs_rendered",
         exploding_probe,
     )
 
@@ -166,11 +166,11 @@ def test_a_probe_that_cannot_run_is_drift_not_silence(sandbox, monkeypatch):
 
 def test_undetermined_probes_are_declared_not_hidden(sandbox, monkeypatch):
     """UNDETERMINED non è né drift né allineato: finisce in not_checked."""
-    import nexgen_core.checks.mcp_checks as mcp_checks
+    import nexgen_core.checks.mcp_render_checks as mcp_render_checks
     from nexgen_core.report import CheckOutcome, Severity
 
     monkeypatch.setattr(
-        mcp_checks, "check_mcp_configs_rendered",
+        mcp_render_checks, "check_mcp_configs_rendered",
         lambda *a, **k: CheckOutcome(id="mcp.rendered_configs", severity=Severity.UNDETERMINED, message="indeterminato di prova"),
     )
 
@@ -181,15 +181,16 @@ def test_undetermined_probes_are_declared_not_hidden(sandbox, monkeypatch):
 
 def test_warnings_are_never_filed_as_aligned(sandbox, monkeypatch):
     """WARN with a remedy is drift apply would fix; without one it needs the user."""
-    import nexgen_core.checks.mcp_checks as mcp_checks
+    import nexgen_core.checks.mcp_manifest_checks as mcp_manifest_checks
+    import nexgen_core.checks.mcp_render_checks as mcp_render_checks
     from nexgen_core.report import CheckOutcome, Severity
 
     monkeypatch.setattr(
-        mcp_checks, "check_mcp_content_drift",
+        mcp_render_checks, "check_mcp_content_drift",
         lambda *a, **k: CheckOutcome(id="mcp.rendered_content", severity=Severity.WARN, message="deriva riparabile", remedy=lambda: True),
     )
     monkeypatch.setattr(
-        mcp_checks, "check_mcp_unresolved_refs",
+        mcp_manifest_checks, "check_mcp_unresolved_refs",
         lambda *a, **k: CheckOutcome(id="mcp.unresolved_refs", severity=Severity.WARN, message="segreto da collegare"),
     )
 
@@ -203,11 +204,11 @@ def test_plan_human_output_survives_a_cp850_console(sandbox, monkeypatch, capsys
     """Lo stdout non UTF-8 di Windows (codepage 850/1252 o output rediretto)
     non codifica U+2192: se il piano umano lo emette, `nexgen plan` muore
     di UnicodeEncodeError (visto in v2.15.0)."""
-    import nexgen_core.checks.mcp_checks as mcp_checks
+    import nexgen_core.checks.mcp_render_checks as mcp_render_checks
     from nexgen_core.report import CheckOutcome, Severity
 
     monkeypatch.setattr(
-        mcp_checks, "check_mcp_content_drift",
+        mcp_render_checks, "check_mcp_content_drift",
         lambda *a, **k: CheckOutcome(
             id="mcp.rendered_content", severity=Severity.WARN,
             message="deriva riparabile", action="esegui apply",

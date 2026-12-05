@@ -273,7 +273,7 @@ def test_the_engine_keeps_one_runtime_list_and_the_placement_rule_uses_it():
 # --- doctor and `mcp add` ------------------------------------------------------------------------------
 
 def test_doctor_flags_a_gateway_that_is_not_where_it_is_needed(tmp_path):
-    from nexgen_core.checks.mcp_checks import check_mcp_placement
+    from nexgen_core.checks.mcp_runtime_checks import check_mcp_placement
     from nexgen_core.report import Severity
 
     vault = tmp_path / "vault"

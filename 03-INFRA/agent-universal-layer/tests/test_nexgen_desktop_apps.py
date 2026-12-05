@@ -19,7 +19,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core import bootstrap, platforms  # noqa: E402
-from nexgen_core.checks import desktop_checks, mcp_checks  # noqa: E402
+from nexgen_core.checks import desktop_checks, mcp_render_checks  # noqa: E402
 from nexgen_core.paths import canonical_instructions  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
 
@@ -288,14 +288,14 @@ def test_fanout_is_ok_when_every_consumer_links_to_the_canonical(tmp_path):
     vault, home, canonical, _ = _mcp_setup(tmp_path)
     for name in CONSUMER_DIRS:
         _consumer(home, name).symlink_to(canonical)
-    assert mcp_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
+    assert mcp_render_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
 
 
 def test_fanout_is_ok_for_an_identical_real_copy(tmp_path):
     vault, home, canonical, _ = _mcp_setup(tmp_path)
     for name in CONSUMER_DIRS:
         _consumer(home, name).write_bytes(canonical.read_bytes())
-    assert mcp_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
+    assert mcp_render_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
 
 
 @requires_symlinks
@@ -312,7 +312,7 @@ def test_fanout_is_ok_on_a_machine_still_in_the_old_layout(tmp_path):
     canonical.symlink_to(legacy)
     for name in ("antigravity-cli", "antigravity-ide"):
         _consumer(home, name).symlink_to(legacy)
-    assert mcp_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
+    assert mcp_render_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
 
 
 def test_fanout_is_broken_for_a_consumer_that_diverged_and_names_it(tmp_path):
@@ -320,7 +320,7 @@ def test_fanout_is_broken_for_a_consumer_that_diverged_and_names_it(tmp_path):
     _consumer(home, "antigravity-cli").write_bytes(canonical.read_bytes())
     stale = _consumer(home, "antigravity-ide")
     stale.write_text(json.dumps({"mcpServers": {}}), encoding="utf-8")
-    outcome = mcp_checks.check_antigravity_fanout(vault, home)
+    outcome = mcp_render_checks.check_antigravity_fanout(vault, home)
     assert outcome.severity == Severity.BROKEN
     assert "antigravity-ide" in outcome.message
     assert outcome.remedy is not None
@@ -330,21 +330,21 @@ def test_fanout_remedy_reruns_the_render_and_keeps_the_copys_servers(tmp_path):
     vault, home, canonical, _ = _mcp_setup(tmp_path)
     stale = _consumer(home, "antigravity-ide")
     stale.write_text(json.dumps({"mcpServers": {"hand-added": {"command": "mine", "args": [], "env": {}}}}))
-    outcome = mcp_checks.check_antigravity_fanout(vault, home)
+    outcome = mcp_render_checks.check_antigravity_fanout(vault, home)
     assert outcome.remedy() is True
     assert "hand-added" in json.loads(canonical.read_text(encoding="utf-8"))["mcpServers"]
-    assert mcp_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
+    assert mcp_render_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
 
 
 def test_fanout_undetermined_when_antigravity_never_rendered(tmp_path):
     vault, home = tmp_path / "vault", tmp_path / "home"
     vault.mkdir()
     home.mkdir()
-    assert mcp_checks.check_antigravity_fanout(vault, home).severity == Severity.UNDETERMINED
+    assert mcp_render_checks.check_antigravity_fanout(vault, home).severity == Severity.UNDETERMINED
 
 
 def test_fanout_ignores_a_consumer_directory_that_was_never_created(tmp_path):
     vault, home, canonical, _ = _mcp_setup(tmp_path)
     # Only antigravity-cli exists here; the other two were never launched, so there is nothing to compare.
     _consumer(home, "antigravity-cli").write_bytes(canonical.read_bytes())
-    assert mcp_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
+    assert mcp_render_checks.check_antigravity_fanout(vault, home).severity == Severity.OK
