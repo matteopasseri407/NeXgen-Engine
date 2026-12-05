@@ -115,6 +115,8 @@ def reachable_wildcards(detected: Any, current: dict[str, Any] | None = None) ->
         providers.append("ollama")
     if getattr(local, "llamacpp", ()):
         providers.append("llama-cpp")
+    if getattr(local, "unsloth", ()):
+        providers.append("unsloth")
     if approved(current):
         providers.append(LOCAL_AGY_BACKEND)
     return [wildcard(provider) for provider in providers]

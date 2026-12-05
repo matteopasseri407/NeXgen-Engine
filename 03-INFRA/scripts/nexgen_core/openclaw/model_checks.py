@@ -16,6 +16,7 @@ from typing import Any
 
 from nexgen_core.i18n import t
 from nexgen_core.openclaw.detect import Detection
+from nexgen_core.openclaw.local_models import LOCAL_PROVIDERS
 from nexgen_core.report import CheckOutcome, Severity
 
 #: Which subscription a model provider depends on. Local providers are not here:
@@ -61,11 +62,11 @@ def _provider_model_ids(config: dict[str, Any], provider: str) -> list[str]:
 def _local_refs(config: dict[str, Any]) -> list[str]:
     """Every local model the configuration can actually name, provider-qualified."""
     refs: list[str] = []
-    for provider in ("ollama", "llama-cpp"):
+    for provider in LOCAL_PROVIDERS:
         refs.extend(f"{provider}/{model_id}" for model_id in _provider_model_ids(config, provider))
     refs.extend(
         ref for ref in agent_model_refs(config).values()
-        if ref.split("/", 1)[0] in ("ollama", "llama-cpp")
+        if ref.split("/", 1)[0] in LOCAL_PROVIDERS
     )
     return sorted(set(refs))
 
