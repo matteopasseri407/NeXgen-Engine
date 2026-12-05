@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-05
+
 ### Changed
 
 - the retired local lane loses its own model loop, tool registry, tiers and evaluation suites: `nexgen local` keeps `drive-propose`, `drive-upload`, `drive-mcp` and `sup`, and `langchain-ollama` is no longer a dependency
