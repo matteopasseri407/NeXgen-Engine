@@ -65,4 +65,9 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawlunifysplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_update_command.py",
   "03-INFRA/agent-universal-layer/tests/conftest.py",
+  # 2026-12-05: the module-level `status/install/stop/start/restart/stopped/
+  # uninstall` shortcuts existed only to be called by this one test. The class
+  # API they forwarded to is already exercised by the dry-run test above them,
+  # so the wrapper test went with the wrappers.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_service.py",
 ]
