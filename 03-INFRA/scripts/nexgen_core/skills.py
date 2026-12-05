@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# nexgen: one-job reason="the skill materializer, the views it writes and the CLI that drives it: one object owns the library and its native views"
 """Skill materialization and sync for NeXgen Engine v2.
 
 Handles the 4 skill origins:
@@ -13,24 +14,17 @@ from __future__ import annotations
 
 import os
 import platform
-import re
 import shutil
 import sys
 from pathlib import Path
-
-import yaml
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import skill_manifest as _manifest  # noqa: E402 - reading the manifest is its own job
+from nexgen_core import skill_migration as _migration  # noqa: E402 - the legacy quarantine is its own job
 from nexgen_core.action_notes import ERROR, WARN, is_error  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.config import (  # noqa: E402
-    SKILL_EXPOSURES,
-    SKILL_ORIGINS,
-    SKILL_TARGETS,
-    load_skills_manifest,
-)
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_mark as _safe_mark  # noqa: E402
 from nexgen_core.paths import opencode_skills_dir, resolve_engine_root, resolve_home, resolve_vault_data, skills_manifest  # noqa: E402
@@ -47,23 +41,6 @@ from nexgen_core.skill_sources import (  # noqa: E402
 )
 
 IS_WINDOWS = platform.system() == "Windows"
-
-
-def _extract_frontmatter_description(path: Path) -> str:
-    """Extracts the description field from YAML frontmatter in a skill file."""
-    if not path.is_file():
-        return ""
-    try:
-        content = path.read_text(encoding="utf-8")
-        match = re.match(r"\A---\s*\n(.*?)\n---\s*\n?", content, re.DOTALL)
-        if match:
-            loaded = yaml.safe_load(match.group(1))
-            if isinstance(loaded, dict) and loaded.get("description"):
-                desc = str(loaded["description"]).strip().replace("\n", " ")
-                return " ".join(desc.split())
-    except (OSError, yaml.YAMLError, UnicodeDecodeError, ValueError, TypeError, AttributeError):
-        return ""
-    return ""
 
 
 class SkillMaterializer:
@@ -132,68 +109,12 @@ class SkillMaterializer:
         self.dirs_by_target["claude"] = () if self.claude_plugin else (self.claude_dir,)
 
     def load_manifest(self) -> dict[str, SkillEntry]:
-        manifest_file = skills_manifest(self.vault_data)
-        if not manifest_file.is_file():
-            return {}
+        """The declared skills, read from the manifest and resolved to their sources.
 
-        data = load_skills_manifest(manifest_file)
-        skills: dict[str, SkillEntry] = {}
-        for name, raw in data.get("skills", {}).items():
-            entry = SkillEntry(
-                name=name,
-                origin=raw.get("origin", "vault"),
-                exposure=raw.get("exposure", "lazy"),
-                scope=raw.get("scope", "shared"),
-                owner=raw.get("owner"),
-                targets=raw.get("targets", ["claude", "codex", "antigravity", "opencode"]),
-                repo=raw.get("repo"),
-                commit=raw.get("commit"),
-                version=raw.get("version"),
-                install=list(raw.get("install") or []),
-                path=raw.get("path") or raw.get("sub"),
-                description=raw.get("description", ""),
-                deps=raw.get("deps") if isinstance(raw.get("deps"), dict) else None,
-            )
-            # Source path resolution
-            if entry.origin == "vault":
-                entry.source_path = self.vault_data / "03-INFRA" / "agent-universal-layer" / "skills" / name
-            elif entry.origin == "engine":
-                entry.source_path = self.engine_root / "agent-universal-layer" / "skills" / name
-
-            # Fallback to SKILL.md frontmatter description when not explicitly declared in manifest
-            if not entry.description:
-                for candidate in (
-                    self.library_dir / name / "SKILL.md",
-                    self.library_dir / f"{name}.md",
-                    (entry.source_path / "SKILL.md") if entry.source_path else None,
-                    entry.source_path if entry.source_path and entry.source_path.suffix == ".md" else None,
-                ):
-                    if candidate and candidate.is_file():
-                        desc = _extract_frontmatter_description(candidate)
-                        if desc:
-                            entry.description = desc
-                            break
-
-            skills[name] = entry
-
-        return skills
-
-    def _belongs_here(self, entry: SkillEntry) -> bool:
-        """Does this skill concern whoever is using this machine?
-
-        `scope` and `owner` used to be read from the manifest and applied to
-        nothing: a field you can set that has no effect is worse than a
-        missing field, because it makes you think something was decided.
-
-        On a single-operator install — no `AGENT_TEAM_MEMBER` declared —
-        everything belongs to whoever is there, and nothing gets skipped.
+        The reading itself belongs to `nexgen_core.skill_manifest`: this is the
+        class face that `plugin_claude`, the checks and the CLI already call.
         """
-        if entry.scope != "personal":
-            return True
-        member = os.environ.get("AGENT_TEAM_MEMBER", "").strip()
-        if not member:
-            return True
-        return entry.owner is None or entry.owner == member
+        return _manifest.load_entries(self.vault_data, self.engine_root, self.library_dir)
 
     def validate_manifest(self) -> list[str]:
         """Checks the manifest without writing anything, and says what's wrong.
@@ -202,48 +123,7 @@ class SkillMaterializer:
         declared without a source, a pin that isn't a commit, a name that
         can't become a folder.
         """
-        problems: list[str] = []
-        manifest_file = skills_manifest(self.vault_data)
-        if not manifest_file.is_file():
-            return [t("The skills manifest doesn't exist: {path}", path=manifest_file)]
-
-        for name, entry in self.load_manifest().items():
-            if not is_safe_skill_name(name):
-                problems.append(t("'{name}': the name can't become a folder", name=name))
-            if entry.origin not in SKILL_ORIGINS:
-                problems.append(t("'{name}': unknown origin '{origin}'", name=name, origin=entry.origin))
-            if entry.exposure not in SKILL_EXPOSURES:
-                problems.append(t("'{name}': unknown exposure '{exposure}'", name=name, exposure=entry.exposure))
-            unknown = [target for target in entry.targets if target not in SKILL_TARGETS]
-            if unknown:
-                problems.append(t("'{name}': unknown runtimes {runtimes}", name=name, runtimes=", ".join(unknown)))
-            if entry.origin == "github":
-                if not entry.repo:
-                    problems.append(t("'{name}': github origin without 'repo'", name=name))
-                if not entry.commit:
-                    problems.append(t("'{name}': github origin without 'commit'", name=name))
-                elif not COMMIT_SHA_RE.match(entry.commit):
-                    problems.append(
-                        t("'{name}': pin '{commit}' is not a full 40-character commit", name=name, commit=entry.commit)
-                    )
-            if entry.origin == "installer" and not entry.version:
-                problems.append(t("'{name}': installer origin without 'version'", name=name))
-            if entry.origin == "upstream":
-                # Inventoried only: the upstream installer owns the bytes.
-                # The deps: block is the contract the doctor verifies.
-                if not entry.deps:
-                    problems.append(t("'{name}': upstream origin without 'deps' (the pin the doctor verifies)", name=name))
-                else:
-                    try:
-                        from nexgen_core.provision import validate_deps
-                        validate_deps(entry.deps, name)
-                    except Exception as exc:  # noqa: BLE001 - skill error is reported, never raises
-                        problems.append(str(exc))
-            if entry.origin in ("vault", "engine"):
-                src = entry.source_path
-                if src is None or not (src / "SKILL.md").is_file():
-                    problems.append(t("'{name}': missing SKILL.md file under {path}", name=name, path=src))
-        return problems
+        return _manifest.validate_entries(self.load_manifest(), self.vault_data)
 
     def _targets_of(self, directory: Path) -> tuple[str, ...]:
         """Which runtimes read this directory.
@@ -349,20 +229,11 @@ class SkillMaterializer:
     def desired(self) -> dict[str, SkillEntry]:
         """The manifest entries that concern whoever is using this machine, by name.
 
-        The one public name for the filter `_collect_desired` applies: a second component
-        that needs to know which skills exist here (the native plugin) must not re-derive
-        `scope` and `owner` on its own.
+        The one public name for the manifest filter: a second component that
+        needs to know which skills exist here (the native plugin) must not
+        re-derive `scope` and `owner` on its own.
         """
-        return self._collect_desired(self.load_manifest())
-
-    def _collect_desired(self, skills: dict[str, SkillEntry]) -> dict[str, SkillEntry]:
-        """Which manifest entries concern whoever is using this machine, and can be written.
-
-        The name check lives here, and only here, because this dict is the one
-        list every writer reads (`_write_views`, the Claude plugin's `desired()`).
-        """
-        return {name: entry for name, entry in skills.items()
-                if is_safe_skill_name(name) and self._belongs_here(entry)}
+        return _manifest.desired(self.load_manifest())
 
     def _write_views(
         self, desired: dict[str, SkillEntry], apply: bool, allow_installer_exec: bool
@@ -499,7 +370,7 @@ class SkillMaterializer:
         self.active_dir.mkdir(parents=True, exist_ok=True)
 
         actions.extend(unsafe_skill_notes(skills))
-        desired = self._collect_desired(skills)
+        desired = _manifest.desired(skills)
         written, write_actions = self._write_views(desired, apply, allow_installer_exec)
         changes += written
         actions.extend(write_actions)
@@ -528,69 +399,20 @@ class SkillMaterializer:
         installations put third-party skills directly under the discovery
         roots. The recurring guard must not delete or silently move them;
         --migrate-legacy preserves them in a local, non-indexed quarantine.
-        """
-        skills = self.load_manifest()
-        actions: list[str] = []
-        views = {
-            "shared": self.active_dir,
-            "codex": self.codex_dir,
-            "claude": self.claude_dir,
-            "opencode": (self.opencode_dir, self.opencode_native_dir),
-        }
-        legacy_root = self.library_dir / "legacy"
-        for scope, roots in views.items():
-            if isinstance(roots, Path):
-                roots = (roots,)
-            for root in roots:
-                actions.extend(self._migrate_legacy_root(scope, root, skills, legacy_root, apply))
-        return actions
 
-    def _migrate_legacy_root(
-        self,
-        scope: str,
-        root: Path,
-        skills: dict[str, SkillEntry],
-        legacy_root: Path,
-        apply: bool,
-    ) -> list[str]:
-        """Quarantines one discovery root's unmanaged views (see
-        :meth:`migrate_legacy`). Split out so every runtime root --
-        including the two OpenCode ones -- shares the exact same rule."""
-        actions: list[str] = []
-        if not root.is_dir() or root.is_symlink():
-            return actions
-        for entry in sorted(root.iterdir()):
-            if entry.name.startswith(".") or entry.name == "INDEX.md":
-                continue
-            body = entry / "SKILL.md" if entry.is_dir() else entry
-            if not body.is_file():
-                continue
-            managed = self.library_dir / entry.name
-            spec = skills.get(entry.name)
-            # One rule per scope, mirroring what materialize() creates: a
-            # native view exists for every manifest skill naming that runtime
-            # in targets (the shared catalog is the exposure-only exception).
-            # The target comes from the folder, so the retired codex root --
-            # which no runtime reads any more -- keeps nothing.
-            expected = (
-                (scope == "shared" and spec is not None)
-                or (spec is not None and bool(set(self._targets_of(root)) & set(spec.targets or [])))
-            )
-            prefix = f"legacy/{scope}/{entry.name}"
-            if expected and (managed.exists() or managed.is_symlink()):
-                actions.append(t("{prefix}: managed view kept", prefix=prefix))
-                continue
-            destination = legacy_root / scope / entry.name
-            if destination.exists() or destination.is_symlink():
-                actions.append(t("{prefix}: destination already exists, view left untouched", prefix=prefix))
-                continue
-            if not apply:
-                actions.append(t("{prefix}: would be quarantined outside the discovery roots", prefix=prefix))
-                continue
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(entry), str(destination))
-            actions.append(t("{prefix}: quarantined outside the discovery roots", prefix=prefix))
-        return actions
+        The rule itself belongs to `nexgen_core.skill_migration`: this method is
+        the class face the CLI (`--migrate-legacy`) already calls.
+        """
+        return _migration.migrate_legacy(
+            library_dir=self.library_dir,
+            active_dir=self.active_dir,
+            codex_dir=self.codex_dir,
+            claude_dir=self.claude_dir,
+            opencode_dirs=(self.opencode_dir, self.opencode_native_dir),
+            dirs_by_target=self.dirs_by_target,
+            entries=self.load_manifest(),
+            apply=apply,
+        )
 
 
 def main(argv: list[str] | None = None) -> int:

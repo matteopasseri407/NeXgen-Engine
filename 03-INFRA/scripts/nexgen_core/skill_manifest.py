@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""What the skills manifest declares: reading it, filtering it, checking it.
+
+`skills.py` decides HOW a declared skill materializes (library, views, pruning);
+this module owns WHAT is declared. It is the one place that turns the YAML into
+`SkillEntry` objects, the one rule that says whether an entry concerns the person
+using this machine, and the one list of every way a declaration can be wrong.
+A second component that needs to know which skills exist here (the guard checks,
+the Claude plugin) reads it through here instead of re-deriving `scope`, `owner`
+or a source path on its own.
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from nexgen_core.config import (  # noqa: E402 - sys.path shim for cloned checkout
+    SKILL_EXPOSURES,
+    SKILL_ORIGINS,
+    SKILL_TARGETS,
+    load_skills_manifest,
+)
+from nexgen_core.i18n import t  # noqa: E402
+from nexgen_core.paths import skills_manifest  # noqa: E402
+from nexgen_core.skill_sources import (  # noqa: E402
+    COMMIT_SHA_RE,
+    SkillEntry,
+    is_safe_skill_name,
+)
+
+
+def _extract_frontmatter_description(path: Path) -> str:
+    """Extracts the description field from YAML frontmatter in a skill file."""
+    if not path.is_file():
+        return ""
+    try:
+        content = path.read_text(encoding="utf-8")
+        match = re.match(r"\A---\s*\n(.*?)\n---\s*\n?", content, re.DOTALL)
+        if match:
+            loaded = yaml.safe_load(match.group(1))
+            if isinstance(loaded, dict) and loaded.get("description"):
+                desc = str(loaded["description"]).strip().replace("\n", " ")
+                return " ".join(desc.split())
+    except (OSError, yaml.YAMLError, UnicodeDecodeError, ValueError, TypeError, AttributeError):  # nexgen: allow reason="a skill file that cannot be read has no description: the caller keeps the manifest text"
+        return ""
+    return ""
+
+
+def load_entries(vault_data: Path, engine_root: Path, library_dir: Path) -> dict[str, SkillEntry]:
+    """The declared skills, resolved to a source path and a description."""
+    manifest_file = skills_manifest(vault_data)
+    if not manifest_file.is_file():
+        return {}
+
+    data = load_skills_manifest(manifest_file)
+    skills: dict[str, SkillEntry] = {}
+    for name, raw in data.get("skills", {}).items():
+        entry = SkillEntry(
+            name=name,
+            origin=raw.get("origin", "vault"),
+            exposure=raw.get("exposure", "lazy"),
+            scope=raw.get("scope", "shared"),
+            owner=raw.get("owner"),
+            targets=raw.get("targets", ["claude", "codex", "antigravity", "opencode"]),
+            repo=raw.get("repo"),
+            commit=raw.get("commit"),
+            version=raw.get("version"),
+            install=list(raw.get("install") or []),
+            path=raw.get("path") or raw.get("sub"),
+            description=raw.get("description", ""),
+            deps=raw.get("deps") if isinstance(raw.get("deps"), dict) else None,
+        )
+        # Source path resolution
+        if entry.origin == "vault":
+            entry.source_path = vault_data / "03-INFRA" / "agent-universal-layer" / "skills" / name
+        elif entry.origin == "engine":
+            entry.source_path = engine_root / "agent-universal-layer" / "skills" / name
+
+        # Fallback to SKILL.md frontmatter description when not explicitly declared in manifest
+        if not entry.description:
+            for candidate in (
+                library_dir / name / "SKILL.md",
+                library_dir / f"{name}.md",
+                (entry.source_path / "SKILL.md") if entry.source_path else None,
+                entry.source_path if entry.source_path and entry.source_path.suffix == ".md" else None,
+            ):
+                if candidate and candidate.is_file():
+                    desc = _extract_frontmatter_description(candidate)
+                    if desc:
+                        entry.description = desc
+                        break
+
+        skills[name] = entry
+
+    return skills
+
+
+def belongs_here(entry: SkillEntry) -> bool:
+    """Does this skill concern whoever is using this machine?
+
+    `scope` and `owner` used to be read from the manifest and applied to
+    nothing: a field you can set that has no effect is worse than a
+    missing field, because it makes you think something was decided.
+
+    On a single-operator install — no `AGENT_TEAM_MEMBER` declared —
+    everything belongs to whoever is there, and nothing gets skipped.
+    """
+    if entry.scope != "personal":
+        return True
+    member = os.environ.get("AGENT_TEAM_MEMBER", "").strip()
+    if not member:
+        return True
+    return entry.owner is None or entry.owner == member
+
+
+def desired(entries: dict[str, SkillEntry]) -> dict[str, SkillEntry]:
+    """Which manifest entries concern whoever is using this machine, and can be written.
+
+    The name check lives here, and only here, because this dict is the one
+    list every writer reads (`_write_views`, the Claude plugin's `desired()`).
+    """
+    return {name: entry for name, entry in entries.items()
+            if is_safe_skill_name(name) and belongs_here(entry)}
+
+
+def validate_entries(entries: dict[str, SkillEntry], vault_data: Path) -> list[str]:
+    """Checks the manifest without writing anything, and says what's wrong.
+
+    Meant to catch an error before the guard cycle runs into it: a skill
+    declared without a source, a pin that isn't a commit, a name that
+    can't become a folder.
+    """
+    problems: list[str] = []
+    manifest_file = skills_manifest(vault_data)
+    if not manifest_file.is_file():
+        return [t("The skills manifest doesn't exist: {path}", path=manifest_file)]
+
+    for name, entry in entries.items():
+        if not is_safe_skill_name(name):
+            problems.append(t("'{name}': the name can't become a folder", name=name))
+        if entry.origin not in SKILL_ORIGINS:
+            problems.append(t("'{name}': unknown origin '{origin}'", name=name, origin=entry.origin))
+        if entry.exposure not in SKILL_EXPOSURES:
+            problems.append(t("'{name}': unknown exposure '{exposure}'", name=name, exposure=entry.exposure))
+        unknown = [target for target in entry.targets if target not in SKILL_TARGETS]
+        if unknown:
+            problems.append(t("'{name}': unknown runtimes {runtimes}", name=name, runtimes=", ".join(unknown)))
+        if entry.origin == "github":
+            if not entry.repo:
+                problems.append(t("'{name}': github origin without 'repo'", name=name))
+            if not entry.commit:
+                problems.append(t("'{name}': github origin without 'commit'", name=name))
+            elif not COMMIT_SHA_RE.match(entry.commit):
+                problems.append(
+                    t("'{name}': pin '{commit}' is not a full 40-character commit", name=name, commit=entry.commit)
+                )
+        if entry.origin == "installer" and not entry.version:
+            problems.append(t("'{name}': installer origin without 'version'", name=name))
+        if entry.origin == "upstream":
+            # Inventoried only: the upstream installer owns the bytes.
+            # The deps: block is the contract the doctor verifies.
+            if not entry.deps:
+                problems.append(t("'{name}': upstream origin without 'deps' (the pin the doctor verifies)", name=name))
+            else:
+                try:
+                    from nexgen_core.provision import validate_deps
+                    validate_deps(entry.deps, name)
+                except Exception as exc:  # noqa: BLE001 - skill error is reported, never raises
+                    problems.append(str(exc))
+        if entry.origin in ("vault", "engine"):
+            src = entry.source_path
+            if src is None or not (src / "SKILL.md").is_file():
+                problems.append(t("'{name}': missing SKILL.md file under {path}", name=name, path=src))
+    return problems

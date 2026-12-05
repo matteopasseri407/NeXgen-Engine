@@ -694,7 +694,7 @@ MESSAGES: dict[str, str] = {
     '{path} still holds the old pointer: kept, because {target} holds your own instructions':
         "{path} contiene ancora il vecchio puntatore: tenuto, perché {target} contiene tue istruzioni",
 
-    # --- checks/mcp_checks.py ---
+    # --- checks/mcp_*.py ---
     "The MCP manifest '{manifest_path}' does not exist.": "Il manifest MCP '{manifest_path}' non esiste.",
     "Create or restore mcp/manifest.yaml from the templates.": "Crea o ripristina mcp/manifest.yaml dai template.",
     "MCP manifest valid with {count} servers declared": "Manifest MCP valido con {count} server dichiarati",

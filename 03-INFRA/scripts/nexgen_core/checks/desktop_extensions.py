@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from nexgen_core.checks.mcp_checks import _orphans_allowlist
+from nexgen_core.checks.mcp_manifest_checks import _orphans_allowlist
 from nexgen_core.i18n import t
 from nexgen_core.paths import claude_desktop_config
 from nexgen_core.report import CheckOutcome, Severity

@@ -17,7 +17,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.checks import mcp_checks, skill_checks  # noqa: E402
+from nexgen_core.checks import mcp_manifest_checks, mcp_runtime_checks, skill_checks  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
 
 _GIT_REV = "b" * 40
@@ -106,21 +106,21 @@ def _library_skill(home: Path, name: str) -> Path:
 
 def test_mcp_deps_ok_su_manifest_finto_coerente(tmp_path: Path) -> None:
     vault, _home = _vault_with_mcp(tmp_path, _MCP_BASE)
-    outcome = mcp_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
+    outcome = mcp_runtime_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
     assert outcome.id == "mcp.deps"
     assert outcome.severity == Severity.OK
 
 
 def test_mcp_deps_warn_quando_workspace_mancante(tmp_path: Path) -> None:
     vault, _home = _vault_with_mcp(tmp_path, _MCP_BASE + _MCP_GIT_EXTRA)
-    outcome = mcp_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
+    outcome = mcp_runtime_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
     assert outcome.id == "mcp.deps"
     assert outcome.severity == Severity.WARN
     assert "need-git" in outcome.message
 
 
 def test_mcp_deps_indeterminato_quando_manifest_illeggibile(tmp_path: Path) -> None:
-    outcome = mcp_checks.check_mcp_deps(tmp_path / "nope.yaml", tmp_path / "state")
+    outcome = mcp_runtime_checks.check_mcp_deps(tmp_path / "nope.yaml", tmp_path / "state")
     assert outcome.id == "mcp.deps"
     assert outcome.severity == Severity.UNDETERMINED
 
@@ -149,12 +149,12 @@ def test_skill_deps_indeterminato_quando_manifest_illeggibile(tmp_path: Path) ->
 def test_mcp_allowlist_orfani_rispettata(tmp_path: Path) -> None:
     vault, home = _vault_with_mcp(tmp_path, _MCP_BASE)
     _write_claude(home, "demo-server", "stray-server")
-    before = mcp_checks.check_mcp_orphans(vault, home)
+    before = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert before.id == "mcp.orphans"
     assert before.severity == Severity.WARN
     assert "stray-server" in before.message
     _write(_mcp_manifest(vault), _MCP_BASE + '\norphans_allowlist: ["stray-server"]\n')
-    after = mcp_checks.check_mcp_orphans(vault, home)
+    after = mcp_manifest_checks.check_mcp_orphans(vault, home)
     assert after.id == "mcp.orphans"
     assert after.severity == Severity.OK
     assert "stray-server" not in after.message
@@ -181,8 +181,8 @@ def test_skill_allowlist_orfani_rispettata(tmp_path: Path) -> None:
 
 def test_esiti_stabili_a_parita_di_manifest_finti(tmp_path: Path) -> None:
     vault, home = _vault_with_mcp(tmp_path, _MCP_BASE + _MCP_GIT_EXTRA)
-    first = mcp_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
-    second = mcp_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
+    first = mcp_runtime_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
+    second = mcp_runtime_checks.check_mcp_deps(_mcp_manifest(vault), tmp_path / "state")
     assert (second.severity, second.id, second.message) == (
         first.severity, first.id, first.message,
     )
@@ -195,7 +195,7 @@ def test_esiti_stabili_a_parita_di_manifest_finti(tmp_path: Path) -> None:
 
 
 def test_firme_pubbliche_invariate() -> None:
-    assert list(inspect.signature(mcp_checks.check_mcp_deps).parameters) == [
+    assert list(inspect.signature(mcp_runtime_checks.check_mcp_deps).parameters) == [
         "manifest_path",
         "state_dir",
     ]
@@ -203,7 +203,7 @@ def test_firme_pubbliche_invariate() -> None:
         "manifest_path",
         "state_dir",
     ]
-    assert list(inspect.signature(mcp_checks._orphans_allowlist).parameters) == [
+    assert list(inspect.signature(mcp_manifest_checks._orphans_allowlist).parameters) == [
         "manifest_path",
     ]
     assert list(inspect.signature(skill_checks._skills_orphans_allowlist).parameters) == [

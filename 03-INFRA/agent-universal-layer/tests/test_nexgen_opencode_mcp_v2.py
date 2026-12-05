@@ -15,7 +15,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core import renderer_cli  # noqa: E402
-from nexgen_core.checks.mcp_checks import _rendered_names_opencode  # noqa: E402
+from nexgen_core.checks.mcp_rendered import rendered_names_opencode  # noqa: E402
 from nexgen_core.jsonc import parse_jsonc  # noqa: E402
 from nexgen_core.renderer import McpRenderer  # noqa: E402
 
@@ -101,7 +101,7 @@ def test_opencode_v2_migrates_legacy_and_preserves_unmanaged_servers(
     assert servers["outside"]["timeout"] == {"execution": 9000}
     assert data["tools"] == {"websearch": True}
     assert {"action": "managed_expensive_tool", "resource": "*", "effect": "deny"} in data["permissions"]
-    assert _rendered_names_opencode(cfg) == set(servers)
+    assert rendered_names_opencode(cfg) == set(servers)
 
     monkeypatch.setattr(renderer_cli, "_cli_config_path", lambda cli: cfg)
     assert set(renderer_cli._load_live("opencode")) == set(servers)

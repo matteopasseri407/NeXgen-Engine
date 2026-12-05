@@ -203,7 +203,9 @@ def _build_sync_plan_impl(
         check_openclaw_instructions,
         check_opencode_instructions,
     )
-    from nexgen_core.checks.mcp_checks import check_desktop_allowlist, check_mcp_configs_rendered, check_mcp_content_drift, check_mcp_orphans, check_mcp_unresolved_refs
+    from nexgen_core.checks.mcp_manifest_checks import check_mcp_orphans, check_mcp_unresolved_refs
+    from nexgen_core.checks.mcp_render_checks import check_mcp_configs_rendered, check_mcp_content_drift
+    from nexgen_core.checks.mcp_runtime_checks import check_desktop_allowlist
     from nexgen_core.checks.skill_checks import (
         check_engine_starter_views,
         check_skill_library_symlinks,

@@ -147,7 +147,7 @@ def test_non_object_mcp_servers_stops_the_render(tmp_path):
 
 
 def test_hand_added_manifest_server_is_kept_and_flagged(tmp_path):
-    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.checks.mcp_runtime_checks import check_desktop_allowlist
     from nexgen_core.report import Severity
 
     renderer = make_renderer(tmp_path, {
@@ -166,7 +166,7 @@ def test_hand_added_manifest_server_is_kept_and_flagged(tmp_path):
 
 
 def test_allowlist_check_is_quiet_when_clean_or_absent(tmp_path):
-    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.checks.mcp_runtime_checks import check_desktop_allowlist
     from nexgen_core.report import Severity
 
     vault, home = tmp_path / "vault", tmp_path / "home"
@@ -235,7 +235,7 @@ def test_revoking_the_flag_removes_only_what_the_renderer_wrote(tmp_path):
 
 
 def test_unreadable_desktop_config_without_expected_servers_is_skipped(tmp_path):
-    from nexgen_core.checks import mcp_checks
+    from nexgen_core.checks import mcp_render_checks
     from nexgen_core.report import Severity
 
     vault = tmp_path / "vault"
@@ -260,7 +260,7 @@ def test_unreadable_desktop_config_without_expected_servers_is_skipped(tmp_path)
     cfg.parent.mkdir(parents=True)
     cfg.write_text("{not json", encoding="utf-8")
 
-    outcome = mcp_checks.check_mcp_configs_rendered(vault, home)
+    outcome = mcp_render_checks.check_mcp_configs_rendered(vault, home)
     assert outcome.severity == Severity.OK
 
 
@@ -539,7 +539,7 @@ def test_desktop_allow_write_mounts_a_writing_server_and_the_check_is_ok(tmp_pat
     stale read and every one is a commit, so the read-only-only rule does not
     apply to it. The check must be OK and name the writer.
     """
-    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.checks.mcp_runtime_checks import check_desktop_allowlist
     from nexgen_core.report import Severity
 
     renderer = make_renderer(tmp_path, {
@@ -564,7 +564,7 @@ def test_desktop_allow_true_without_readonly_is_refused_and_the_check_names_writ
     out are named (`readonly: true` or `desktop_allow: write`)."""
     import logging
 
-    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.checks.mcp_runtime_checks import check_desktop_allowlist
     from nexgen_core.report import Severity
 
     renderer = make_renderer(tmp_path, {
@@ -618,7 +618,7 @@ def test_an_unknown_desktop_allow_value_is_never_mounted(tmp_path, caplog):
 def test_the_desktop_allowlist_check_fails_when_the_flag_lacks_readonly(tmp_path):
     """A write server left in the live file by an older engine is a failure, not
     a warning: the flag alone says nothing about what the server can do."""
-    from nexgen_core.checks.mcp_checks import check_desktop_allowlist
+    from nexgen_core.checks.mcp_runtime_checks import check_desktop_allowlist
     from nexgen_core.report import Severity
 
     make_renderer(tmp_path, {

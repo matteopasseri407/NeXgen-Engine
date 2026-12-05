@@ -172,7 +172,7 @@ def test_the_guard_cycle_tidies_expired_trials(env, tmp_path, monkeypatch):
 
 
 def test_doctor_reminds_about_a_running_trial_and_is_quiet_without_one(env):
-    from nexgen_core.checks.mcp_checks import check_mcp_trials
+    from nexgen_core.checks.mcp_runtime_checks import check_mcp_trials
     from nexgen_core.report import Severity
 
     assert check_mcp_trials().severity == Severity.OK

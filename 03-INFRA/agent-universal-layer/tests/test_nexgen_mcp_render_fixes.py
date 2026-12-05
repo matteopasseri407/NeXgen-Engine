@@ -219,11 +219,11 @@ def test_agy_inside_openclaw_without_a_gateway_still_gets_lazy_servers_directly(
 def test_the_doctor_expects_of_agy_inside_openclaw_what_the_render_writes(tmp_path, monkeypatch):
     """The render leaves the gateway out of agy's file when OpenClaw drives agy; the doctor
     asked the plain antigravity list and reported `antigravity: missing lazy-mcp` forever."""
-    from nexgen_core.checks import mcp_checks
+    from nexgen_core.checks import mcp_render_checks
 
     _render_agy_with_and_without_openclaw(
         tmp_path, monkeypatch, ["claude", "codex", "antigravity", "opencode", "openclaw"])
-    outcome = mcp_checks.check_mcp_configs_rendered(_vault(tmp_path), tmp_path / "home")
+    outcome = mcp_render_checks.check_mcp_configs_rendered(_vault(tmp_path), tmp_path / "home")
 
     # OpenClaw's own file is a stub in this fixture; only agy's verdict is under test.
     assert "antigravity: missing" not in outcome.message, outcome.message
@@ -338,10 +338,10 @@ def test_the_old_layout_is_migrated_without_losing_a_server(tmp_path):
     saved = [json.loads(path.read_text(encoding="utf-8")) for path in backups(legacy)]
     assert saved == [old]
 
-    from nexgen_core.checks import mcp_checks
+    from nexgen_core.checks import mcp_render_checks
     from nexgen_core.report import Severity
 
-    assert mcp_checks.check_antigravity_fanout(tmp_path / "vault", renderer.home).severity == Severity.OK
+    assert mcp_render_checks.check_antigravity_fanout(tmp_path / "vault", renderer.home).severity == Severity.OK
 
     renderer.render_antigravity(write=True)
     assert [json.loads(path.read_text(encoding="utf-8")) for path in backups(legacy)] == [old]
@@ -677,7 +677,7 @@ def _vault(tmp_path) -> Path:
 
 
 def test_after_apply_the_doctor_sees_nothing_to_change_in_any_cli(tmp_path):
-    from nexgen_core.checks import mcp_checks
+    from nexgen_core.checks import mcp_render_checks
     from nexgen_core.report import Severity
 
     renderer = make_renderer(tmp_path, {
@@ -686,12 +686,12 @@ def test_after_apply_the_doctor_sees_nothing_to_change_in_any_cli(tmp_path):
         "remote": {"transport": "http", "url": "https://example.com/mcp", "tier": "core"},
     })
     renderer.render_all(write=True)
-    outcome = mcp_checks.check_mcp_content_drift(_vault(tmp_path), tmp_path / "home", tmp_path / "engine")
+    outcome = mcp_render_checks.check_mcp_content_drift(_vault(tmp_path), tmp_path / "home", tmp_path / "engine")
     assert outcome.severity == Severity.OK, outcome.message
 
 
 def test_doctor_names_the_server_whose_entry_would_change_and_writes_nothing(tmp_path):
-    from nexgen_core.checks import mcp_checks
+    from nexgen_core.checks import mcp_render_checks
     from nexgen_core.report import Severity
 
     renderer = make_renderer(tmp_path)
@@ -701,27 +701,27 @@ def test_doctor_names_the_server_whose_entry_would_change_and_writes_nothing(tmp
     renderer.manifest_path.write_text(yaml.safe_dump({"servers": {
         "alpha": {"transport": "stdio", "command": "python", "args": ["-V", "--changed"], "tier": "core"},
     }}))
-    outcome = mcp_checks.check_mcp_content_drift(_vault(tmp_path), home, tmp_path / "engine")
+    outcome = mcp_render_checks.check_mcp_content_drift(_vault(tmp_path), home, tmp_path / "engine")
     assert outcome.severity == Severity.WARN
     for cli in ("claude", "codex", "antigravity", "opencode"):
         assert f"{cli}: alpha" in outcome.message
     assert {p: p.read_bytes() for p in snapshot} == snapshot
     assert outcome.remedy() is True
-    assert mcp_checks.check_mcp_content_drift(_vault(tmp_path), home, tmp_path / "engine").severity == Severity.OK
+    assert mcp_render_checks.check_mcp_content_drift(_vault(tmp_path), home, tmp_path / "engine").severity == Severity.OK
 
 
 def test_doctor_content_check_ignores_a_cli_that_was_never_launched(tmp_path):
-    from nexgen_core.checks import mcp_checks
+    from nexgen_core.checks import mcp_render_checks
     from nexgen_core.report import Severity
 
     make_renderer(tmp_path)
-    outcome = mcp_checks.check_mcp_content_drift(_vault(tmp_path), tmp_path / "home", tmp_path / "engine")
+    outcome = mcp_render_checks.check_mcp_content_drift(_vault(tmp_path), tmp_path / "home", tmp_path / "engine")
     assert outcome.severity == Severity.OK
     assert list((tmp_path / "home").iterdir()) == []
 
 
 def test_doctor_flags_a_server_whose_program_is_not_installed(tmp_path):
-    from nexgen_core.checks import mcp_checks
+    from nexgen_core.checks import mcp_runtime_checks
     from nexgen_core.report import Severity
 
     make_renderer(tmp_path, {
@@ -729,6 +729,6 @@ def test_doctor_flags_a_server_whose_program_is_not_installed(tmp_path):
         "absent": {"transport": "stdio", "command": "definitely-not-installed-xyz", "tier": "core"},
         "remote": {"transport": "http", "url": "https://example.com/mcp", "tier": "core"},
     })
-    outcome = mcp_checks.check_mcp_commands(_vault(tmp_path), tmp_path / "home")
+    outcome = mcp_runtime_checks.check_mcp_commands(_vault(tmp_path), tmp_path / "home")
     assert outcome.severity == Severity.WARN
     assert "absent" in outcome.message and "present" not in outcome.message and "remote" not in outcome.message

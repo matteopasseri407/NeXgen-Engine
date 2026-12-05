@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 from nexgen_core import i18n, mcp_state
-from nexgen_core.checks.mcp_checks import check_mcp_orphans
+from nexgen_core.checks.mcp_manifest_checks import check_mcp_orphans
 from nexgen_core.jsonc import parse_jsonc
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import Severity

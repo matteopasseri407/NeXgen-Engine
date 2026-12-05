@@ -287,7 +287,7 @@ def test_the_gateway_environment_cannot_satisfy_a_server_it_does_not_mount(home)
 def test_a_server_switched_off_needs_no_token(home):
     """`enabled: false` vuol dire spento: il suo token mancante non è un difetto.
 
-    `nexgen mcp bump` e la lettura dei riferimenti (mcp_checks) saltano già i
+    `nexgen mcp bump` e la lettura dei riferimenti (i check MCP) saltano già i
     server disabilitati; qui il controllo segnalava BROKEN per un server che
     l'utente ha spento di proposito.
     """
