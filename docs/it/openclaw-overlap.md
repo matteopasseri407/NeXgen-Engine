@@ -102,8 +102,4 @@ Quando OpenClaw pilota il backend locale `agy`, il renderer di antigravity scriv
 
 `nexgen-local run <domanda>`:
 
-- Il comando rivolto alla persona è ritirato, e il suo avviso di rinvio è stato rimosso il 14 novembre 2026: il verbo non viene più intercettato, quindi `nexgen-local run` fallisce come comando sconosciuto.
-- `run` è uscito dalla lista dei sottocomandi di `nexgen-local --help` (`EXPECTED_COMMANDS` in `test_nexgen_local_help_surface.py`) ed è registrato in `RETIRED_COMMANDS`.
-- `cmd_run` in `nexgen_local/cmds/run.py` non è più raggiungibile dalla riga di comando; sparisce insieme al resto della corsia ritirata quando quel passo verrà eseguito.
-- `run_lane` resta in `nexgen_local/engine.py` come driver interno per `eval` e `tier evaluate`.
-- Il passo è stato eseguito il 5 dicembre 2026: `cmds/run.py`, `cmds/tier.py`, `cmds/service.py`, `engine.py`, `llm.py`, `tools.py`, `evidence.py`, `tiers.py`, `source_selection.py` ed `evals/` sono eliminati, quindi `run_lane` e la superficie di valutazione non esistono più.
+`nexgen-local run` è ritirato e il suo avviso di rinvio è stato rimosso il 14 novembre 2026, quindi il verbo fallisce come comando sconosciuto. Il passo è stato eseguito il 5 dicembre 2026: `cmds/run.py`, `cmds/tier.py`, `cmds/service.py`, `engine.py`, `llm.py`, `tools.py`, `evidence.py`, `tiers.py`, `source_selection.py` ed `evals/` sono eliminati, quindi `run_lane` e la superficie di valutazione non esistono più.

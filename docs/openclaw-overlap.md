@@ -102,8 +102,4 @@ When OpenClaw drives the local `agy` backend, the antigravity renderer writes th
 
 `nexgen-local run <question>`:
 
-- The user-facing command is retired, and its redirect notice was removed on 2026-11-14: the verb is no longer intercepted, so `nexgen-local run` fails as an unknown command.
-- `run` left the subcommand list on `nexgen-local --help` (`EXPECTED_COMMANDS` in `test_nexgen_local_help_surface.py`) and is recorded in `RETIRED_COMMANDS`.
-- `cmd_run` in `nexgen_local/cmds/run.py` is now unreachable from the command line; it goes with the rest of the retired lane when that step runs.
-- `run_lane` stays in `nexgen_local/engine.py` as the internal driver for `eval` and `tier evaluate`.
-- The step has run (2026-12-05): `cmds/run.py`, `cmds/tier.py`, `cmds/service.py`, `engine.py`, `llm.py`, `tools.py`, `evidence.py`, `tiers.py`, `source_selection.py` and `evals/` are deleted, so `run_lane` and the evaluation surface no longer exist anywhere.
+`nexgen-local run` is retired, and its redirect notice was removed on 2026-11-14, so the verb fails as an unknown command. The step ran on 2026-12-05: `cmds/run.py`, `cmds/tier.py`, `cmds/service.py`, `engine.py`, `llm.py`, `tools.py`, `evidence.py`, `tiers.py`, `source_selection.py` and `evals/` are deleted, so `run_lane` and the evaluation surface no longer exist anywhere.
