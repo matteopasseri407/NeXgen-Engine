@@ -22,6 +22,7 @@ from nexgen_core.runtimes.codex import CodexRuntime
 from nexgen_core.runtimes.dsh import DshRuntime
 from nexgen_core.runtimes.openclaw import OpenClawRuntime
 from nexgen_core.runtimes.opencode import OpenCodeRuntime
+from nexgen_core.runtimes.unsloth import UnslothRuntime
 
 #: name -> instance. Adding a CLI means adding a runtimes/<name>.py file
 #: with its class and one line here, never touching the others.
@@ -32,6 +33,7 @@ REGISTRY: dict[str, Runtime] = {
     "antigravity": AntigravityRuntime(),
     "openclaw": OpenClawRuntime(),
     "dsh": DshRuntime(),
+    "unsloth": UnslothRuntime(),
 }
 
 

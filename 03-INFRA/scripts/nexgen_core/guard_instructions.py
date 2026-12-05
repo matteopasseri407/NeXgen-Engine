@@ -24,6 +24,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from nexgen_core import unsloth_studio
 from nexgen_core.action_notes import WARN
 from nexgen_core.files import atomic_write_text, symlink_write_target
 from nexgen_core.i18n import t
@@ -406,21 +407,24 @@ def align_openclaw_instructions(runner) -> list[str]:
 
 
 def align_local_model_runtime(runner) -> list[str]:
-    """Windows-only: relinks the private local-model-agent.ps1 adapter (bring-your-own).
+    """Unsloth Studio's rows everywhere, then the Windows-only local-model adapter.
 
-    Port of the release's local_model_runtime step: the vault can supply
-    a private adapter (never in the public product); if it's absent
-    that's the expected default, not an error. Also installs the stable
+    Studio is aligned first and on every platform: it is a desktop app whose
+    database exists wherever the person installed it, and a Linux host running
+    it needs the same preset and MCP rows. The adapter that follows is the
+    Windows-only relink of the private local-model-agent.ps1 (bring-your-own):
+    the vault can supply it (never in the public product), and if it's absent
+    that's the expected default, not an error. It also installs the stable
     local-worker/local-agent wrappers.
     """
+    actions = unsloth_studio.align_unsloth_studio(runner)
     if sys.platform != "win32":
-        return []
+        return actions
     src = runner.vault_data / "03-INFRA" / "scripts" / "local-model-agent.ps1"
     if not src.is_file():
-        return []
+        return actions
     local_bin = runner.home / ".local" / "bin"
     local_bin.mkdir(parents=True, exist_ok=True)
-    actions: list[str] = []
     runtime = local_bin / "local-model-agent.ps1"
     try:
         if runtime.is_symlink() or runtime.exists():
