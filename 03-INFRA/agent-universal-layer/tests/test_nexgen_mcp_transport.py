@@ -326,6 +326,222 @@ def test_http_live_connection_cannot_extend_declared_deadline(proxy, http_peer, 
         pool.shutdown(wait=False)
 
 
+class _StatefulPeer:
+    """The server side of a stateful Streamable HTTP peer, like `mcp.supabase.com` (spec 2025-11-25).
+
+    It answers 400 to any request that carries no session, names one on `initialize` (and on every later
+    reply), answers 404 to a session it has been told to forget, and records `(method, session)` per request.
+    `mode["sse"]` answers requests on `text/event-stream`; `mode["stateless"]` never names a session at all.
+    """
+
+    def __init__(self) -> None:
+        self.mode = {"sse": False, "stateless": False, "expired": False, "events": [], "sessions": [],
+                     "issued": 0, "notify_status": 202}
+        self.tools = [{"name": "echo", "inputSchema": {"type": "object"}}]
+        self._lock = threading.Lock()
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
+        self._server.daemon_threads = True
+        self._worker = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.05})
+        self._worker.start()
+
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self._server.server_port}/mcp"
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+        self._worker.join(timeout=2)
+
+    def _handler(self):
+        peer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *_):
+                pass
+
+            def _headers(self, status: int, content_type: str | None, length: int | None,
+                         session: str | None) -> None:
+                self.send_response(status)
+                if content_type:
+                    self.send_header("Content-Type", content_type)
+                if length is not None:
+                    self.send_header("Content-Length", str(length))
+                if session:
+                    self.send_header("Mcp-Session-Id", session)
+                self.end_headers()
+
+            def json(self, status: int, payload: dict, session: str | None = None) -> None:
+                body = json.dumps(payload, ensure_ascii=False).encode()
+                self._headers(status, "application/json", len(body), session)
+                self.wfile.write(body)
+
+            def accepted(self, status: int, session: str | None) -> None:
+                self._headers(status, None, 0, session)
+
+            def sse(self, payload: dict, session: str | None) -> None:
+                self._headers(200, "text/event-stream", None, session)
+                self.wfile.write(("data: " + json.dumps(payload, ensure_ascii=False) + "\n\n").encode())
+                self.wfile.flush()
+                self.close_connection = True
+
+            def do_POST(self):
+                req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                peer.answer(self, req, (self.headers.get("Mcp-Session-Id") or "").strip())
+
+        return Handler
+
+    def answer(self, http, req: dict, presented: str) -> None:
+        """One request, decided exactly as the stateful server would decide it."""
+        with self._lock:
+            session, expired, known = self._decide(req.get("method"), presented)
+        if expired:
+            return http.json(404, self._error(req, -32001, "session expired"))
+        if not known:
+            return http.json(400, self._error(req, -32000, "session required"))
+        if "id" not in req:
+            return http.accepted(self.mode["notify_status"], session)
+        frame = {"jsonrpc": "2.0", "id": req["id"], "result": self._result(req.get("method"))}
+        if self.mode["sse"]:
+            http.sse(frame, session)
+        else:
+            http.json(200, frame, session)
+
+    def _decide(self, method: str, presented: str):
+        self.mode["events"].append((method, presented))
+        current = presented if presented in self.mode["sessions"] else None
+        if method == "initialize":
+            self.mode["issued"] += 1
+            current = f"s{self.mode['issued']}"
+            self.mode["sessions"].append(current)
+        known = self.mode["stateless"] or current is not None
+        return (None if self.mode["stateless"] else current,
+                self.mode["expired"] and bool(presented), known)
+
+    def _error(self, req: dict, code: int, message: str) -> dict:
+        return {"jsonrpc": "2.0", "id": req.get("id"), "error": {"code": code, "message": message}}
+
+    def _result(self, method: str) -> dict:
+        if method == "tools/list":
+            return {"tools": self.tools}
+        if method == "tools/call":
+            return {"content": [{"type": "text", "text": "ok"}]}
+        return {"protocolVersion": "2025-06-18", "capabilities": {},
+                "serverInfo": {"name": "stateful", "version": "1"}}
+
+
+@pytest.fixture
+def stateful_http_peer():
+    peer = _StatefulPeer()
+    try:
+        yield peer.url(), peer.mode
+    finally:
+        peer.close()
+
+
+def _stateful_handle(proxy, url):
+    return proxy._ServerHandle("synthetic", {"url": url, "timeouts": {"startup": 5, "tool": 5}})
+
+
+def test_stateful_http_handshake_opens_a_session_and_indexes_the_tools(proxy, stateful_http_peer):
+    url, mode = stateful_http_peer
+    handle = _stateful_handle(proxy, url)
+    try:
+        assert [tool["name"] for tool in handle.tools_list()] == ["echo"]
+        session = handle._http_session_id
+        assert session == mode["sessions"][0]
+        assert [method for method, _ in mode["events"]] == [
+            "tools/list", "initialize", "notifications/initialized", "tools/list",
+        ]
+        assert mode["events"][2] == ("notifications/initialized", session)
+        assert mode["events"][3] == ("tools/list", session)
+        assert handle._init_done is True
+    finally:
+        handle.stop()
+
+
+def test_stateful_http_tool_call_reuses_the_session(proxy, stateful_http_peer):
+    url, mode = stateful_http_peer
+    handle = _stateful_handle(proxy, url)
+    try:
+        assert handle.tools_list()
+        session = handle._http_session_id
+        reply = handle.rpc("tools/call", {"name": "echo", "arguments": {}}, 5000)
+        assert reply["result"] == {"content": [{"type": "text", "text": "ok"}]}
+        assert mode["events"][-1] == ("tools/call", session)
+        assert handle._http_session_id == session
+    finally:
+        handle.stop()
+
+
+def test_stateful_sse_http_keeps_the_session_across_calls(proxy, stateful_http_peer):
+    url, mode = stateful_http_peer
+    mode["sse"] = True
+    handle = _stateful_handle(proxy, url)
+    try:
+        assert [tool["name"] for tool in handle.tools_list()] == ["echo"]
+        session = handle._http_session_id
+        assert session == "s1"
+        reply = handle.rpc("tools/call", {"name": "echo", "arguments": {}}, 5001)
+        assert reply["result"] == {"content": [{"type": "text", "text": "ok"}]}
+        assert mode["events"][-1] == ("tools/call", session)
+        assert handle._http_session_id == session
+    finally:
+        handle.stop()
+
+
+def test_http_404_drops_the_session_without_retrying_the_call(proxy, stateful_http_peer):
+    url, mode = stateful_http_peer
+    handle = _stateful_handle(proxy, url)
+    try:
+        assert handle.tools_list()
+        mode["expired"] = True
+        before = len(mode["events"])
+        reply = handle.rpc("tools/call", {"name": "echo", "arguments": {}}, 5002)
+        assert "error" in reply, reply
+        assert "404" in reply["error"]["message"]
+        assert [event for event in mode["events"][before:] if event[0] == "tools/call"] == [
+            ("tools/call", "s1"),
+        ], "a call whose outcome is unknown is never retried"
+        assert handle._http_session_id is None
+        assert handle._init_done is False
+        assert handle.index is None
+        mode["expired"] = False
+        assert [tool["name"] for tool in handle.tools_list()] == ["echo"]
+        assert handle._http_session_id == "s2"
+        assert ("initialize", "") in mode["events"]
+    finally:
+        handle.stop()
+
+
+def test_stateless_http_list_needs_no_handshake(proxy, stateful_http_peer):
+    url, mode = stateful_http_peer
+    mode["stateless"] = True
+    handle = _stateful_handle(proxy, url)
+    try:
+        assert [tool["name"] for tool in handle.tools_list()] == ["echo"]
+        assert mode["events"] == [("tools/list", "")]
+        assert handle._http_session_id is None
+        assert handle._init_done is False
+    finally:
+        handle.stop()
+
+
+@pytest.mark.parametrize("status", [200, 202, 204])
+def test_http_handshake_accepts_every_notification_status(proxy, stateful_http_peer, status):
+    """`notifications/initialized` has no reply: a bare 200, 202 or 204 all mean the server took it."""
+    url, mode = stateful_http_peer
+    mode["notify_status"] = status
+    handle = _stateful_handle(proxy, url)
+    try:
+        assert handle.tools_list()
+        assert handle._init_done is True
+        assert handle._http_session_id == "s1"
+    finally:
+        handle.stop()
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX signal delivery; Windows tree cleanup tested separately")
 @pytest.mark.parametrize("interruption", [signal.SIGTERM, signal.SIGINT])
 def test_waiter_signal_cleans_up_owned_server(tmp_path, interruption):

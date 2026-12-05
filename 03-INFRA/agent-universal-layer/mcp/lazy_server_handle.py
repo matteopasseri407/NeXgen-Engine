@@ -3,8 +3,9 @@
 
 A lazy server is nothing until something starts it: a stdio subprocess or an HTTP endpoint, at most one per
 gateway, kept alive between calls and stopped when it has been silent too long. This module is that connection:
-spawn and provisioning hand-off, the version-bounded JSON-RPC exchange over both transports, the legacy handshake
-a FastMCP server insists on, the stderr tail that says why a server died, and the idle stop. It knows nothing
+spawn and provisioning hand-off, the version-bounded JSON-RPC exchange, the legacy handshake a FastMCP server
+insists on, the stderr tail that says why a server died, and the idle stop. What goes on the HTTP wire — the
+request, the SSE/JSON read, the `Mcp-Session-Id` of a stateful server — belongs to `lazy_http`. It knows nothing
 about which servers exist or what the index looks like; its owner hands it a spec and the state it must ask.
 """
 from __future__ import annotations
@@ -19,46 +20,24 @@ import sys
 import threading
 import time
 import urllib.error
-import urllib.request
 import zlib
 from typing import Any, Callable
 
 import lazy_env
+import lazy_http
+from lazy_http import TransportError, matching_reply  # re-exported: the wire's own errors and framing
 
 PROTOCOL_VERSION = "2026-07-28"
 #: Version offered when the waiter has to open the legacy handshake with a
 #: stdio server: the `mcp` SDK 1.x (FastMCP) refuses `tools/list` before
 #: `initialize`, while the 2026-07-28 contract is stateless and needs none.
 LEGACY_PROTOCOL_VERSION = "2025-06-18"
-SSE_ACCEPT = "application/json, text/event-stream"
 MAX_REPLY_BYTES = 8 * 1024 * 1024
 TRANSPORT_ERROR = -32000
 INDEX_TTL = int(os.environ.get("LAZY_MCP_INDEX_TTL", "300"))
 IDLE_MS = int(os.environ.get("LAZY_MCP_IDLE_MS", "600000"))
 STDERR_KEEP_LINES = 40
 STDERR_SHOWN_CHARS = 600
-
-
-class TransportError(RuntimeError):
-    """A safe diagnostic, never the raw peer payload or exception message."""
-
-
-def matching_reply(raw: bytes, rid: int) -> dict[str, Any] | None:
-    """The reply to `rid` out of one frame, or None when the frame is a notification, a reverse request or
-    another request's answer. A malformed frame is a transport error, never a silent skip."""
-    try:
-        reply = json.loads(raw)
-    except (ValueError, UnicodeError) as exc:
-        raise TransportError("invalid JSON response") from exc
-    if not isinstance(reply, dict) or reply.get("jsonrpc") != "2.0":
-        raise TransportError("invalid JSON-RPC response")
-    if "method" in reply or type(reply.get("id")) is not type(rid) or reply["id"] != rid:
-        return None  # notification, reverse request, or reply to another request
-    if ("result" in reply) == ("error" in reply):
-        raise TransportError("response needs exactly one result or error")
-    if not isinstance(reply.get("result", reply.get("error")), dict):
-        raise TransportError("response result or error must be an object")
-    return reply
 
 
 class ServerHandle:
@@ -92,6 +71,8 @@ class ServerHandle:
         self.tools_allow = set(spec.get("tools_allow") or [])
         self.active_calls = 0
         self._init_done = False
+        #: The session a stateful Streamable HTTP server named on `initialize`, resent on every later request.
+        self._http_session_id: str | None = None
         self._rid = 600
         self._rpc_lock = threading.RLock()
         self._modern_protocol = False
@@ -290,67 +271,13 @@ class ServerHandle:
         return self._exchange(exchange, timeout, stdio=True)
 
     def _rpc_http(self, method: str, params: dict[str, Any], rid: int) -> dict[str, Any]:
+        """One HTTP request; the wire and the session belong to `lazy_http`, this handle owns the state."""
         try:
             timeout = self._timeout(method)
             params = self._request_params(method, params)
-            body = json.dumps({"jsonrpc": "2.0", "id": rid, "method": method, "params": params}).encode()
-            req = urllib.request.Request(self.spec["url"], data=body, headers={
-                "Content-Type": "application/json", "Accept": SSE_ACCEPT, "User-Agent": "nexgen-lazy-mcp",
-            })
-            auth = self.spec.get("auth") or {}
-            auth_env = auth.get("env") if isinstance(auth, dict) else None
-            if auth_env:
-                token = self._credentials.declared(auth_env)
-                if not token:
-                    return self._error(f"missing credential: {auth_env} is not set in this session's environment")
-                req.add_header("Authorization", f"Bearer {token}")
         except TransportError as exc:
             return self._error(str(exc))
-        except Exception as exc:  # configuration boundary, URLs/headers stay private
-            return self._error(f"invalid HTTP request ({type(exc).__name__})")
-
-        def exchange(cancelled, deadline):
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                sse = "text/event-stream" in resp.headers.get("Content-Type", "").lower()
-                pending = bytearray()
-                event: list[bytes] = []
-                received = 0
-                while not cancelled.is_set() and time.monotonic() < deadline:
-                    # read1 returns available bytes rather than waiting for
-                    # EOF or a full buffer on an open SSE connection.
-                    chunk = resp.read1(65536)
-                    received += len(chunk)
-                    if received > self._reply_limit():
-                        raise TransportError("response exceeds output limit")
-                    pending.extend(chunk)
-                    if sse:
-                        while b"\n" in pending:
-                            line, _, rest = pending.partition(b"\n")
-                            pending = bytearray(rest)
-                            line = line.rstrip(b"\r")
-                            if line.startswith(b"data:"):
-                                event.append(line[5:].lstrip(b" "))
-                            elif not line and event:
-                                reply = matching_reply(b"\n".join(event), rid)
-                                event.clear()
-                                if reply is not None:
-                                    return reply
-                            if cancelled.is_set() or time.monotonic() >= deadline:
-                                raise TransportError("RPC timeout; operation outcome may be unknown")
-                    if not chunk:
-                        if sse:
-                            if event:
-                                reply = matching_reply(b"\n".join(event), rid)
-                                if reply is not None:
-                                    return reply
-                            raise TransportError("HTTP stream closed before a matching response")
-                        reply = matching_reply(bytes(pending), rid)
-                        if reply is None:
-                            raise TransportError("HTTP response ID does not match request")
-                        return reply
-            raise TransportError("RPC timeout; operation outcome may be unknown")
-
-        return self._exchange(exchange, timeout, stdio=False)
+        return lazy_http.request(self, method, params, rid, timeout)
 
     def rpc(self, method: str, params: dict[str, Any], rid: int) -> dict[str, Any]:
         with self._rpc_lock:
@@ -417,6 +344,38 @@ class ServerHandle:
         self._init_done = True
         return True
 
+    def _notify_http(self, method: str, params: dict[str, Any]) -> bool:
+        """A notification over HTTP: no id, no JSON-RPC reply, 200/202/204 all mean it landed."""
+        return lazy_http.notify(self, method, params, self._timeout(method))
+
+    def _initialize_http(self) -> bool:
+        """Open a Streamable HTTP session with a stateful server.
+
+        The stateless contract needs no handshake, which is why `tools/list`
+        is tried bare first. A stateful server (spec 2025-11-25, e.g.
+        mcp.supabase.com) refuses it until `initialize` has been answered and
+        `notifications/initialized` delivered, and sticks its session id on
+        the responses; `lazy_http` keeps that id on the handle, so every later
+        request - and a later tool call - belongs to the same session.
+        """
+        resp = self.rpc("initialize", {
+            "protocolVersion": LEGACY_PROTOCOL_VERSION,
+            "capabilities": {},
+            "clientInfo": dict(self._client_info),
+        }, self._next_rid())
+        if "error" in resp or "result" not in resp:
+            return False
+        if not self._notify_http("notifications/initialized", {}):
+            return False
+        self._init_done = True
+        return True
+
+    def _expire_http_session(self) -> None:
+        """The server answered 404 to a session id: it forgot the session, so everything derived from it goes."""
+        self._http_session_id = None
+        self._init_done = False
+        self.index = None
+
     def tools_list(self) -> list[dict[str, Any]]:
         with self._rpc_lock:
             return self._tools_list()
@@ -433,14 +392,21 @@ class ServerHandle:
         # handshake era that every server in the fleet speaks (dual-era ones
         # included); the envelope is tried only on a fresh spawn, for a
         # modern-only server.
-        resp = self.rpc("tools/list", {}, 900 + zlib.crc32(self.name.encode()) % 100)
-        if resp.get("error", {}).get("code") == TRANSPORT_ERROR:
+        rid = 900 + zlib.crc32(self.name.encode()) % 100
+        resp = self.rpc("tools/list", {}, rid)
+        if self.spec.get("url"):
+            # A stateful Streamable HTTP server answers the bare list with 400
+            # until its session is open: handshake once, retry once, never more.
+            resp = self._tools_list_http(resp, rid)
+            if resp is None:
+                return []
+        elif resp.get("error", {}).get("code") == TRANSPORT_ERROR:
             return []
-        if ("error" in resp or "result" not in resp) and not self.spec.get("url"):
+        elif "error" in resp or "result" not in resp:
             # Handshake server (mcp SDK 1.x, custom servers): it refuses the
             # list until `initialize` has been honoured.
             if self._initialize_stdio():
-                resp = self.rpc("tools/list", {}, 900 + zlib.crc32(self.name.encode()) % 100)
+                resp = self.rpc("tools/list", {}, rid)
             if self._transport_failed:
                 return []
         if "error" in resp or "result" not in resp:
@@ -452,7 +418,7 @@ class ServerHandle:
                 "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
                 "io.modelcontextprotocol/clientCapabilities": {},
             }}
-            resp = self.rpc("tools/list", modern, 900 + zlib.crc32(self.name.encode()) % 100)
+            resp = self.rpc("tools/list", modern, rid)
             if "result" in resp:
                 self._modern_protocol = True
         if "error" in resp or "result" not in resp:
@@ -466,6 +432,17 @@ class ServerHandle:
         self.index = tools
         self.index_at = time.time()
         return tools
+
+    def _tools_list_http(self, resp: dict[str, Any], rid: int) -> dict[str, Any] | None:
+        """Bare list first; a stateful server answers 400 until the session is open, so handshake and retry once."""
+        if "result" in resp and "error" not in resp:
+            return resp
+        if self._init_done or not self._initialize_http():
+            return None
+        resp = self.rpc("tools/list", {}, rid)
+        if "error" in resp or "result" not in resp or self._transport_failed:
+            return None
+        return resp
 
     def idle(self) -> bool:
         return bool(self.proc and self.proc.poll() is None and time.time() - self.last_use > IDLE_MS / 1000)
@@ -485,10 +462,12 @@ class ServerHandle:
             force_stop, _, _ = self._process_helpers()
             force_stop(self.proc, process_group=getattr(self, "_process_group", None))
             self._process_group = None
-            self._init_done = False
             # Always: a worker stuck in readline only ends when its stream
             # closes, and that stream belongs to the process just stopped.
             self._close_pipes()
+        # An HTTP handle has no process to reap and still owns a session: stopping is what ends both.
+        self._init_done = False
+        self._http_session_id = None
 
     def _close_pipes(self) -> None:
         if self.proc is not None:
