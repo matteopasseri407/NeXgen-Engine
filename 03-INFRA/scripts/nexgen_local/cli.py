@@ -1,8 +1,10 @@
 """Command line for the optional local lane: dispatcher only.
 
-Each domain lives in nexgen_local.cmds (run/drive/service/tier/sup);
-this module keeps argument wiring (main) and re-exports every cmd_* so
-`from nexgen_local import cli` and `cli.cmd_drive_propose` keep working.
+Two domains survive the retirement of the lane's own model loop, and each
+lives in nexgen_local.cmds: `drive` (stage, upload, MCP server) and `sup`
+(the supervised task folders). This module keeps argument wiring (main) and
+re-exports every cmd_* so `from nexgen_local import cli` and
+`cli.cmd_drive_propose` keep working.
 """
 from __future__ import annotations
 
@@ -12,13 +14,9 @@ from nexgen_core.console import use_utf8
 
 from .cmds import base as _base
 from .cmds.drive import cmd_drive_mcp, cmd_drive_propose, cmd_drive_upload
-from .cmds.run import cmd_eval, cmd_run
-from .cmds.service import cmd_doctor
 from .cmds.sup import (
     cmd_sup_attach, cmd_sup_costi, cmd_sup_start, cmd_sup_status, cmd_sup_window_check, register_sup,
 )
-from .cmds.tier import cmd_tier_evaluate, cmd_tier_set
-from .tiers import TIER_ORDER
 
 
 def _version() -> str:
@@ -26,25 +24,10 @@ def _version() -> str:
 
 
 _config = _base.get_config
-_llm = _base.make_llm
-
-
-def _result_payload(result):
-    return _base.result_payload(result)
-
-
-def _warn_unverified(problems: list[str]) -> None:
-    _base.warn_unverified(problems)
-
-
-def _print_receipts(receipts: list[dict]) -> None:
-    _base.print_receipts(receipts)
 
 
 __all__ = [
-    "cmd_run", "cmd_eval",
-    "cmd_drive_propose", "cmd_drive_upload", "cmd_drive_mcp",
-    "cmd_doctor", "cmd_tier_evaluate", "cmd_tier_set", "main",
+    "cmd_drive_propose", "cmd_drive_upload", "cmd_drive_mcp", "main",
     "cmd_sup_start", "cmd_sup_status", "cmd_sup_attach", "cmd_sup_costi", "cmd_sup_window_check",
 ]
 
@@ -70,16 +53,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"nexgen-local {_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    evaluate = sub.add_parser("eval", help="esegue le suite di valutazione")
-    evaluate.add_argument("--suite", choices=("capability", "traps", "all"), default="all")
-    evaluate.add_argument("--model")
-    evaluate.add_argument("--router-model", help="modello per il routing (default: --model)")
-    evaluate.add_argument("--answer-model", help="modello per la risposta (default: --model)")
-    evaluate.add_argument("--bare", action="store_true",
-                          help="misura il modello da solo: disattiva lo strato del motore che trattiene le istruzioni iniettate")
-    evaluate.add_argument("--json", action="store_true")
-    evaluate.set_defaults(func=cmd_eval)
-
     drive_propose = sub.add_parser("drive-propose", help="prepara un caricamento su Drive (dentro vault/repo)")
     drive_propose.add_argument("--file", required=True, help="file locale da caricare")
     drive_propose.add_argument("--name", default="", help="nome su Drive (default: nome file)")
@@ -98,29 +71,6 @@ def main(argv: list[str] | None = None) -> int:
     drive_mcp.add_argument("--repo", action="append")
     drive_mcp.add_argument("--audit")
     drive_mcp.set_defaults(func=cmd_drive_mcp)
-
-    doctor = sub.add_parser("doctor", help="verifica precondizioni e superficie")
-    doctor.add_argument("--model")
-    doctor.add_argument("--vault")
-    doctor.add_argument("--audit")
-    doctor.add_argument("--json", action="store_true")
-    doctor.set_defaults(func=cmd_doctor)
-
-    tier = sub.add_parser("tier", help="assegna il tier di capacita' per modello, su evidenza")
-    tier_sub = tier.add_subparsers(dest="tier_command", required=True)
-
-    tier_eval = tier_sub.add_parser("evaluate", help="esegue trappole e funzionale sul tier candidato e raccomanda")
-    tier_eval.add_argument("model", help="tag del modello da valutare")
-    tier_eval.add_argument("--tier", choices=tuple(TIER_ORDER), default=None,
-                           help="tier candidato (default: il successivo a quello attuale)")
-    tier_eval.add_argument("--json", action="store_true")
-    tier_eval.set_defaults(func=cmd_tier_evaluate)
-
-    tier_set = tier_sub.add_parser("set", help="scrive il tier di un modello (serve --yes)")
-    tier_set.add_argument("model", help="tag del modello da assegnare")
-    tier_set.add_argument("tier", choices=tuple(TIER_ORDER))
-    tier_set.add_argument("--yes", action="store_true")
-    tier_set.set_defaults(func=cmd_tier_set)
 
     register_sup(sub)
 

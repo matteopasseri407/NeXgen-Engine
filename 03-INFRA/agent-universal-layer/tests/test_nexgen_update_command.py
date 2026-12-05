@@ -917,9 +917,13 @@ def test_interactive_rollback_that_cannot_finish_keeps_the_manual_recovery(tmp_p
 
 
 def test_provisioner_installs_real_command_on_both_platforms(sandbox):
+    from nexgen_core.shims import LEGACY_ALIASES
+
     module = load_agent_sync_module(sandbox)
-    command = module.LINKED_COMMANDS["nexgen-update"]
-    assert command == {"source": "engine", "posix": True, "windows": True}
+    # The alias table has one owner (nexgen_core.shims); agent_sync is only the
+    # entry point, so a second copy there would be a table kept in step by hand.
+    assert not hasattr(module, "LINKED_COMMANDS")
+    assert LEGACY_ALIASES["nexgen-update"] == ["update"]
     scripts = REAL_VAULT / "03-INFRA" / "scripts"
     # Since v2.3.0 the update reaches the engine through the tree entry,
     # never through a transitional twin: those files are gone for good and

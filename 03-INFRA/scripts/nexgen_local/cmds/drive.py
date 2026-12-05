@@ -6,7 +6,6 @@ import json
 import sys
 
 from . import base as _base
-from ..tools import ToolError
 
 
 _config = _base.command_config
@@ -18,7 +17,7 @@ def cmd_drive_propose(args: argparse.Namespace) -> int:
     cfg = _config(args)
     try:
         staged = stage_upload(cfg, args.file, args.name or "", args.folder or "")
-    except (DriveGateError, ToolError) as exc:
+    except DriveGateError as exc:
         print(f"nexgen-local: caricamento rifiutato: {exc}", file=sys.stderr)
         return 1
     if args.json:
@@ -38,7 +37,7 @@ def cmd_drive_upload(args: argparse.Namespace) -> int:
     cfg = _config(args)
     try:
         result = confirm_upload(cfg, args.proposal_id, args.yes)
-    except (DriveGateError, ToolError) as exc:
+    except DriveGateError as exc:
         print(f"nexgen-local: {exc}", file=sys.stderr)
         return 1
     if args.json:

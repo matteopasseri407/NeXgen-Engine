@@ -10,7 +10,7 @@ import pytest
 
 from nexgen_core import beat, files, git_ops, megaphone, module_install, provision, scheduler
 from nexgen_core.tools import notifier_boot
-from nexgen_local.connectors import auth, outlook, token_store
+from nexgen_local.connectors import auth, token_store
 from nexgen_local.version import engine_version
 
 
@@ -26,7 +26,7 @@ def test_source_version_without_installed_distribution(tmp_path, monkeypatch):
 def test_local_config_compatibility_allows_wrapping_original(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from nexgen_local import cli
-    from nexgen_local.cmds import service
+    from nexgen_local.cmds import drive
 
     original = cli._config
     called = []
@@ -37,27 +37,8 @@ def test_local_config_compatibility_allows_wrapping_original(tmp_path, monkeypat
 
     monkeypatch.setattr(cli, "_config", wrapper)
     args = SimpleNamespace(vault=tmp_path)
-    assert service._config(args).vault_root == tmp_path
+    assert drive._config(args).vault_root == tmp_path
     assert called == [args]
-
-
-def test_local_model_compatibility_allows_wrapping_original(monkeypatch):
-    from nexgen_local import cli, llm
-    from nexgen_local.cmds import run
-
-    original = cli._llm
-    marker = object()
-    called = []
-    monkeypatch.setattr(llm, "ChatOllamaLLM", lambda cfg: marker)
-
-    def wrapper(cfg):
-        called.append(cfg)
-        return original(cfg)
-
-    monkeypatch.setattr(cli, "_llm", wrapper)
-    cfg = object()
-    assert run._llm(cfg) is marker
-    assert called == [cfg]
 
 
 def test_failed_governor_inventory_publication_is_reported(tmp_path, monkeypatch, capsys):
@@ -117,7 +98,7 @@ def test_corrupt_manifest_logs_no_embedded_credentials(kind, tmp_path, monkeypat
     assert marker not in caplog.text
 
 
-@pytest.mark.parametrize("provider,env", [(auth, "WORKSPACE_MCP_TOKEN_DIR"), (outlook, "OUTLOOK_TOKEN_DIR")])
+@pytest.mark.parametrize("provider,env", [(auth, "WORKSPACE_MCP_TOKEN_DIR")])
 @pytest.mark.parametrize("rotated", ["synthetic-rotated", None])
 def test_refresh_persists_rotated_token_or_keeps_previous(provider, env, rotated, tmp_path, monkeypatch):
     directory = tmp_path / "tokens"
@@ -141,7 +122,7 @@ def test_refresh_persists_rotated_token_or_keeps_previous(provider, env, rotated
         assert directory.stat().st_mode & 0o777 == 0o700
 
 
-@pytest.mark.parametrize("provider,env", [(auth, "WORKSPACE_MCP_TOKEN_DIR"), (outlook, "OUTLOOK_TOKEN_DIR")])
+@pytest.mark.parametrize("provider,env", [(auth, "WORKSPACE_MCP_TOKEN_DIR")])
 @pytest.mark.parametrize("payload", [None, [], {"access_token": None},
                                      {"access_token": "synthetic", "expires_in": None}])
 def test_invalid_refresh_response_keeps_previous_tokens(provider, env, payload, tmp_path, monkeypatch):

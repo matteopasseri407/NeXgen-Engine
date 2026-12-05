@@ -23,13 +23,13 @@ authors = [{ name = "Matteo Passeri" }]
 keywords = ["agents", "mcp", "automation", "knowledge-vault", "ai-agents", "claude-code", "codex", "opencode", "antigravity", "agents-md", "model-context-protocol", "dotfiles", "git-backed-memory", "developer-tools"]
 
 # Manifest parsing and orchestration dependencies are declared here.
-# The orchestration (LangGraph loops, LangChain model calls, MCP client,
-# SQLite checkpoints) is core: every machine provisions it. Only the model
-# endpoint itself (your Ollama server, your opencode-attached model) is the
-# user's own business and never ships here.
+# The orchestration (LangGraph loops, MCP client, SQLite checkpoints) is
+# core: every machine provisions it. Only the model endpoint itself (your
+# Ollama server, your opencode-attached model) is the user's own business
+# and never ships here.
 # psutil reads and stops the process table the supervisor works on, on both platforms.
 # tomlkit edits Codex's own config.toml without rewriting the lines it does not own.
-dependencies = ["PyYAML>=6.0,<7.0", "langgraph>=1.0,<2", "langchain-ollama>=1.0,<2", "httpx>=0.28,<1", "mcp>=2.2.0,<3", "langgraph-checkpoint-sqlite>=3,<4", "filelock>=4.2,<5", "psutil>=6.0,<8", "tomlkit>=0.15,<1"]
+dependencies = ["PyYAML>=6.0,<7.0", "langgraph>=1.0,<2", "httpx>=0.28,<1", "mcp>=2.2.0,<3", "langgraph-checkpoint-sqlite>=3,<4", "filelock>=4.2,<5", "psutil>=6.0,<8", "tomlkit>=0.15,<1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-xdist>=3.6", "ruff>=0.6"]
@@ -37,10 +37,6 @@ dev = ["pytest>=8.0", "pytest-xdist>=3.6", "ruff>=0.6"]
 # so these install nothing extra.
 local = []
 council = []
-# Run the lane on a frontier model instead of the local pair: `NEXGEN_LANE_MODEL=anthropic:<model>`
-# (or `openai:<model>`). The provider packages stay out of a default install: a machine that only
-# uses local models never loads them. See docs/local-lane.md.
-frontier = ["langchain>=1.0,<2", "langchain-anthropic>=1.0,<2", "langchain-openai>=1.0,<2"]
 
 [project.urls]
 Homepage = "https://github.com/matteopasseri407/NeXgen-Engine"

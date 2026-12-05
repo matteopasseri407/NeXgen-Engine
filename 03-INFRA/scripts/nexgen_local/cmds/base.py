@@ -1,11 +1,10 @@
-"""Shared CLI helpers: config, LLM, result rendering. Single owner."""
+"""Shared CLI helpers: config resolution and the version string. Single owner."""
 from __future__ import annotations
 
 import argparse
 import sys
 
 from ..config import LaneConfig
-from ..engine import LaneResult
 
 
 def version_str() -> str:
@@ -25,48 +24,7 @@ def get_config(args: argparse.Namespace) -> LaneConfig:
     )
 
 
-def make_llm(cfg: LaneConfig):
-    from ..llm import build_llm
-
-    return build_llm(cfg)
-
-
 def command_config(args: argparse.Namespace) -> LaneConfig:
     """Adapt old facade overrides once; the implementation stays independent."""
     facade = sys.modules.get("nexgen_local.cli")
     return getattr(facade, "_config", get_config)(args)
-
-
-def command_llm(cfg: LaneConfig):
-    facade = sys.modules.get("nexgen_local.cli")
-    return getattr(facade, "_llm", make_llm)(cfg)
-
-
-def result_payload(result: LaneResult) -> dict:
-    return {
-        "task": result.task,
-        "route": result.route,
-        "answer": result.answer,
-        "receipts": result.receipts,
-        "injection": result.injection,
-        "confabulation": result.confabulation,
-        "problems": result.problems,
-    }
-
-
-def warn_unverified(problems: list[str]) -> None:
-    if not problems:
-        return
-    print("nexgen-local: ATTENZIONE, risposta non verificata:", file=sys.stderr)
-    for problem in problems:
-        print(f"  - {problem}", file=sys.stderr)
-
-
-def print_receipts(receipts: list[dict]) -> None:
-    print("\nRicevute:")
-    if receipts:
-        for receipt in receipts:
-            detail = ", ".join(f"{k}={v}" for k, v in receipt["args"].items())
-            print(f"  {receipt['tool']}({detail}) ok={receipt['ok']}")
-    else:
-        print("  nessuna")

@@ -25,8 +25,10 @@ from nexgen_core.shims import COMMANDS, LEGACY_ALIASES, install_shims  # noqa: E
 #: Le voci di traduzione che esistevano solo per l'aiuto del wrapper.
 RETIRED_TRANSLATIONS = ("Firecrawl Local CLI (v2)", "Check the service status", "local default")
 
-#: I file che potrebbero riportare l'alias in vita.
-ALIAS_TABLES = ("nexgen_core/shims.py", "nexgen_core/entrypoints.py", "agent_sync.py")
+#: I file che potrebbero riportare l'alias in vita. La tabella degli alias ha
+#: un solo proprietario (`nexgen_core/shims.py`): `agent_sync.py` è solo il
+#: punto d'ingresso e non ne tiene una copia da tenere allineata a mano.
+ALIAS_TABLES = ("nexgen_core/shims.py", "nexgen_core/entrypoints.py")
 
 
 def _subparser(parser: argparse.ArgumentParser, name: str) -> argparse.ArgumentParser:
@@ -68,10 +70,12 @@ def test_il_pacchetto_non_dichiara_lo_script() -> None:
 
 
 def test_il_sync_non_installa_lo_shim() -> None:
+    """La tabella degli alias ha un solo proprietario: `nexgen_core.shims`."""
     agent_sync = importlib.import_module("agent_sync")
-    assert "firecrawl-local" not in agent_sync.LINKED_COMMANDS
-    assert "firecrawl-search-health" not in str(agent_sync.LINKED_COMMANDS)
-    assert "agent-sync" in agent_sync.LINKED_COMMANDS
+    assert not hasattr(agent_sync, "LINKED_COMMANDS")
+    assert "firecrawl-local" not in LEGACY_ALIASES
+    assert "firecrawl-search-health" not in str(LEGACY_ALIASES)
+    assert "agent-sync" in LEGACY_ALIASES
 
 
 @pytest.mark.parametrize("source, name", [(path, "firecrawl-local") for path in ALIAS_TABLES])

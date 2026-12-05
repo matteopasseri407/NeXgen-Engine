@@ -1,10 +1,10 @@
-"""Personal connectors owned by the engine: Gmail and Drive, read-only.
+"""The engine-owned Google connector: Drive, read-only, plus the token store.
 
 The runtime already has a working private adapter (``workspace_mcp.py`` in the
 vault's agent layer); this package is the product side: the same Google REST
 shapes, the same machine-local token store, but engine-owned code with the
-lane's receipt and outcome contract. No MCP server here on purpose: these are
-in-process read tools for the lane, not a new service to mount.
+Drive server's receipt and outcome contract. No MCP server here on purpose:
+these are in-process read tools for that server.
 
 Rules:
 
@@ -16,9 +16,10 @@ Rules:
 - Never trigger an interactive login on your own: without tokens the
   connectors fail closed with a message that names the one-time login step.
   The human does that step, never an unattended run.
-- Every failure supplies a display message to ``ToolRegistry._refuse``, which
-  records an explicit error status. Empty searches declare empty status;
-  the engine picks ABSENCE vs ERROR without interpreting the message.
+- Every failure supplies a display message the Drive server returns as a
+  refusal and records as an explicit error status. Empty searches declare
+  empty status; the reader picks ABSENCE vs ERROR without interpreting the
+  message.
 """
 
 from .auth import AuthError, ConnectorError, NeedsLogin

@@ -6,6 +6,10 @@ confirm executes it once, and only when ``confirm`` is explicitly true. A
 refused or unknown id, a changed file, or a missing ``confirm`` all refuse
 without touching Drive. Intent goes to the audit before the upload, the
 outcome (provider id) after.
+
+The read and receipt helpers live here because this server is the only
+survivor of the retired local lane that still needs them: the lane's own
+fourteen-tool registry went with it.
 """
 
 from __future__ import annotations
@@ -13,22 +17,83 @@ from __future__ import annotations
 import hashlib
 import json
 import mimetypes
+import shutil
+import subprocess
+import tempfile
 import time
 from dataclasses import asdict, dataclass
+from typing import Any, Literal
+
 from nexgen_core.files import write_private_text
 from pathlib import Path
-from typing import Any
 
 from .config import LaneConfig
 from .connectors import ConnectorError
 from .connectors import drive as drive_conn
 from .proposals import (content_sha, read_proposal_data, new_proposal_id, valid_proposal_id,
                         proposal_lock, record_attempt, refuse_prior_attempt, validate_content)
-from .tools import ToolError, audit_event
 
 
 class DriveGateError(RuntimeError):
-    """The stage or the upload was refused."""
+    """The stage, the upload or a read was refused."""
+
+
+ToolStatus = Literal["ok", "empty", "error"]
+
+
+@dataclass(frozen=True)
+class RunResult:
+    """Outcome of a subprocess call: the exit code decides, never the printed text."""
+
+    rc: int
+    out: str
+    err: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.rc == 0
+
+
+def _run(cmd: list[str], timeout: int) -> RunResult:
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        return RunResult(proc.returncode, proc.stdout, proc.stderr)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return RunResult(1, "", str(exc))
+
+
+def audit_event(
+    cfg: LaneConfig, name: str, args: dict[str, Any], ok: bool, chars: int, *, status: ToolStatus | None = None,
+) -> None:
+    """Append one JSONL receipt. Raises when the audit cannot be written."""
+    entry = {
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "tool": name,
+        "args": args,
+        "ok": ok,
+        "chars": chars,
+    }
+    if status is not None:
+        entry["status"] = status
+    try:
+        cfg.audit_path.parent.mkdir(parents=True, exist_ok=True)
+        with cfg.audit_path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError as exc:
+        raise DriveGateError(f"audit non scrivibile, chiamata rifiutata: {exc}") from exc
+
+
+def _record(cfg: LaneConfig, name: str, args: dict[str, Any], output: str, *, status: ToolStatus = "ok") -> str:
+    """Write the receipt for one call and hand back the text the model reads."""
+    if status == "ok" and not output.strip():
+        status = "empty"
+    audit_event(cfg, name, args, ok=status == "ok", chars=len(output), status=status)
+    return output
+
+
+def _refuse(cfg: LaneConfig, name: str, args: dict[str, Any], message: str, *, status: ToolStatus = "error") -> str:
+    """A refusal is an event too: it leaves a receipt, or it never happened."""
+    return _record(cfg, name, args, message, status=status)
 
 
 @dataclass
@@ -209,19 +274,82 @@ def _confirm_upload(cfg: LaneConfig, proposal_id: str) -> dict[str, Any]:
 
 
 def tool_drive_search(cfg: LaneConfig, query: str) -> str:
-    tools = _registry(cfg)
-    return tools.search_drive(query)
+    """Drive files matching the query, one per line with name/type/date."""
+    args = {"query": query}
+    query = str(query or "").strip()
+    if not query:
+        return _refuse(cfg, "search_drive", args, "(query vuota)")
+    try:
+        hits = drive_conn.search_files(query, cfg.max_results)
+    except ConnectorError as exc:
+        return _refuse(cfg, "search_drive", args, exc.refusal)
+    if not hits:
+        return _record(cfg, "search_drive", args, "(nessun risultato)", status="empty")
+    lines = [
+        f"{hit['id']} | {hit.get('name', '')} | {hit.get('mimeType', '')} | {hit.get('modifiedTime', '')}"
+        for hit in hits[: cfg.max_results]
+    ]
+    return _record(cfg, "search_drive", args, "\n".join(lines))
 
 
 def tool_drive_read(cfg: LaneConfig, file_id: str) -> str:
-    tools = _registry(cfg)
-    return tools.read_drive(file_id)
+    """One file's text, capped, with a receipt that says text or refusal."""
+    file_id = str(file_id or "").strip()
+    args = {"id": file_id}
+    if not file_id:
+        return _refuse(cfg, "read_drive", args, "(id file vuoto)")
+    try:
+        doc = drive_conn.read_file(file_id)
+    except ConnectorError as exc:
+        if "non leggibile come testo" in exc.refusal:
+            converted = _drive_pdf_text(cfg, file_id)
+            if converted is not None:
+                return _record(cfg, "read_drive", args, converted)
+        return _refuse(cfg, "read_drive", args, exc.refusal)
+    lines = [
+        f"[drive:{doc.get('name', file_id)} ({doc['id']})]",
+        f"Tipo: {doc.get('mimeType', '')}",
+        f"Modificato: {doc.get('modifiedTime', '')}",
+        "",
+        str(doc.get("text", "")),
+    ]
+    return _record(cfg, "read_drive", {"id": file_id, "name": doc.get("name", "")}, _cap(cfg, "\n".join(lines)))
 
 
-def _registry(cfg: LaneConfig):
-    from .tools import ToolRegistry
+def _cap(cfg: LaneConfig, text: str) -> str:
+    if len(text) > cfg.read_chars:
+        return text[: cfg.read_chars] + "\n[...troncato]"
+    return text
 
-    return ToolRegistry(cfg)
+
+def _drive_pdf_text(cfg: LaneConfig, file_id: str) -> str | None:
+    """Drive-hosted PDF through pdftotext: download, convert, forget.
+
+    Returns the text, or None when pdftotext is missing or the bytes convert
+    to nothing: then the connector's refusal stands. Temp file removed in
+    every case.
+    """
+    try:
+        raw = drive_conn.download_bytes(file_id)
+    except ConnectorError:  # nexgen: allow reason="a failed download keeps the connector's original refusal"
+        return None
+    if not shutil.which(cfg.pdftotext_cmd):
+        return None
+    tmp: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile("wb", suffix=".pdf", delete=False) as handle:
+            handle.write(raw)
+            tmp = Path(handle.name)
+        run = _run([cfg.pdftotext_cmd, "-layout", str(tmp), "-"], timeout=60)
+        if not run.ok:
+            return None
+        output = run.out.strip()
+        if not output:
+            return None
+        return _cap(cfg, f"[drive:{file_id} (pdf)]\n\n{output}")
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 def _build_server(cfg: LaneConfig):
@@ -242,14 +370,14 @@ def _build_server(cfg: LaneConfig):
     def drive_search(query: str) -> str:
         try:
             return tool_drive_search(cfg, query)
-        except (DriveGateError, ToolError) as exc:
+        except DriveGateError as exc:
             return f"(rifiutato: {exc})"
 
     @server.tool(description="Legge il testo di un file Drive per id (solo testo ed export Docs).")
     def drive_read(file_id: str) -> str:
         try:
             return tool_drive_read(cfg, file_id)
-        except (DriveGateError, ToolError) as exc:
+        except DriveGateError as exc:
             return f"(rifiutato: {exc})"
 
     @server.tool(
@@ -261,7 +389,7 @@ def _build_server(cfg: LaneConfig):
     def drive_propose_upload(local_path: str, name: str = "", folder_id: str = "") -> str:
         try:
             staged = stage_upload(cfg, local_path, name, folder_id)
-        except (DriveGateError, ToolError) as exc:
+        except DriveGateError as exc:
             return f"(rifiutato: {exc})"
         return json.dumps(staged, ensure_ascii=False, indent=1)
 
@@ -273,7 +401,7 @@ def _build_server(cfg: LaneConfig):
     def drive_confirm_upload(proposal_id: str, confirm: bool = False) -> str:
         try:
             done = confirm_upload(cfg, proposal_id, confirm)
-        except (DriveGateError, ToolError) as exc:
+        except DriveGateError as exc:
             return f"(rifiutato: {exc})"
         return json.dumps(done, ensure_ascii=False, indent=1)
 
@@ -281,7 +409,7 @@ def _build_server(cfg: LaneConfig):
 
 
 def build_server(cfg: LaneConfig | None = None):
-    """Build the Drive stdio server. Imported lazily like the lane server."""
+    """Build the Drive stdio server. `mcp` is imported inside, so a plain import needs nothing."""
     cfg = cfg or LaneConfig.from_env()
     return _build_server(cfg)
 
