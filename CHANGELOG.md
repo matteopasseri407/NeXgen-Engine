@@ -10,6 +10,11 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- internal maintenance: the MCP checks are four modules by job (`mcp_manifest_checks`, `mcp_render_checks`, `mcp_runtime_checks`, `mcp_shared`), and the skills manifest and legacy quarantine live in `skill_manifest.py` and `skill_migration.py`; no behavior change
+- `openclaw-overlap` no longer claims the retired `run_lane` still exists
+
 ## [3.3.0] - 2026-12-05
 
 ### Changed
