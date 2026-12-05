@@ -433,6 +433,12 @@ def render(
     mcp_config = _mcp_block(existing, cfg_file)
     servers_table = dict(mcp_config["servers"])
     effective_http = http_servers if http_servers is not None else getattr(renderer, "openclaw_http_servers", None)
+    if effective_http is None:
+        # The bridge is the producer of that map and nothing set the attribute:
+        # ask it here, once, so a running bridge is what a plain render sees.
+        from nexgen_core.mcp_bridge import bridged_http_servers
+
+        effective_http = bridged_http_servers(renderer.home)
     _apply_servers(renderer, servers_table, servers, _env_references(renderer), effective_http)
     mcp_config["servers"] = servers_table
     existing["mcp"] = mcp_config

@@ -20,7 +20,6 @@ from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import GATEWAY
 from nexgen_core.paths import resolve_state_dir
 
-DEFAULT_HOURS = 24.0
 MAX_HOURS = 24.0 * 7
 FILENAME = "mcp-trials.json"
 

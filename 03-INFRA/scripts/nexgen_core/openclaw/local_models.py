@@ -4,7 +4,8 @@ One job: turn what detection found into the `models.providers` shape, with the
 id and the provider each backend really uses. Ollama is a plain provider;
 llama.cpp is reached through OpenClaw's own `llama-cpp` plugin provider, so its
 refs are `llama-cpp/<id>` and its block carries the private-network allowance
-that plugin expects.
+that plugin expects. Unsloth Studio is a custom OpenAI-compatible provider on
+loopback, so its refs are `unsloth/<id>` and it carries the same allowance.
 """
 from __future__ import annotations
 
@@ -16,13 +17,16 @@ from nexgen_core.openclaw.detect import Detection, LocalModelInfo
 #: Provider-level settings OpenClaw's own plugin expects, per provider id.
 #: `llama-cpp` is a plugin provider: it discovers and talks to llama-server
 #: itself, and it needs the private-network allowance for a loopback endpoint.
+#: Studio runs the same server under its own process, reached as a custom
+#: OpenAI-compatible provider, and needs the same allowance.
 PROVIDER_EXTRAS: dict[str, dict[str, Any]] = {
     "llama-cpp": {"request": {"allowPrivateNetwork": True}},
+    "unsloth": {"request": {"allowPrivateNetwork": True}},
 }
 
 #: The providers a local model answers from: the backends this engine starts
 #: and cages, and the only ones the evidence check watches.
-LOCAL_PROVIDERS: tuple[str, ...] = ("ollama", "llama-cpp")
+LOCAL_PROVIDERS: tuple[str, ...] = ("ollama", "llama-cpp", "unsloth")
 
 #: The completion budget a local model block declares, and the context an Ollama
 #: server is given when the model reports no window of its own.
@@ -77,6 +81,10 @@ def local_models(detected: Detection) -> tuple[LocalModel, ...]:
         detected.local.llamacpp, "llama-cpp",
         detected.local.llamacpp_url.rstrip("/") + "/v1", "openai-completions",
     )
+    models += _local_models(
+        detected.local.unsloth, "unsloth",
+        detected.local.unsloth_url.rstrip("/") + "/v1", "openai-completions",
+    )
     return tuple(models)
 
 
@@ -121,11 +129,12 @@ def _model_entry(model: LocalModel, current: dict[str, Any] | None) -> dict[str,
         # OpenClaw's Ollama pass writes this context on a native model when the block
         # leaves it out; declaring it here keeps the engine's block the one that stands.
         proposed["params"] = {"num_ctx": model.context_window or MAX_TOKENS}
-    if model.provider == "llama-cpp":
+    if model.provider in ("llama-cpp", "unsloth"):
         # Its chat template compiles tool arguments into GBNF, where large
         # `pattern`/`maxLength` constraints break the build. OpenClaw's own
         # llama-cpp provider ships this cleaner; naming the profile keeps the
         # same guarantee if the block is read by a custom provider path.
+        # Studio runs on llama.cpp too, so the same constraints apply.
         proposed["compat"]["toolSchemaProfile"] = "llamacpp"
     existing = _existing_model(current, model.provider, model.model_id)
     merged = dict(existing) if existing is not None else {}

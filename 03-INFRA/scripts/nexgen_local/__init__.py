@@ -1,9 +1,9 @@
-"""Optional governed lane for local models in NeXgen Engine.
+"""The engine-owned slice of the retired local-model lane.
 
-The lane is read-only by construction, decides its tools on the engine side,
-writes a receipt for every call, and treats retrieved content as data: a
-hidden instruction in a note, a PDF or a web result never becomes an order.
-See ``docs/local-lane.md`` and run ``nexgen-local doctor``.
+What is left is the part other machines depend on: the Drive MCP server
+(``nexgen-local drive-mcp``), its staged-upload gate, and the supervisor's
+task folders (``nexgen-local sup``). The lane's own model loop, tool
+registry, tiers and evaluation suites were removed with the lane.
 """
 
-__all__ = ["config", "engine", "tools"]
+__all__ = ["config", "drive_mcp", "proposals"]

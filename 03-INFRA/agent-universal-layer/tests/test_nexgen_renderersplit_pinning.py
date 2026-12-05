@@ -70,12 +70,11 @@ def test_load_su_manifest_finto_stabile(tmp_path, monkeypatch) -> None:
     second = renderer.load_resolved_servers("claude")
     assert set(first) == {"alpha", "beta"}
     assert first == second
-    assert set(renderer.manifest_server_names()) == {"alpha", "beta", "gated"}
+    assert set(renderer._manifest_servers()) == {"alpha", "beta", "gated"}
 
 
 def test_firme_pubbliche_invariate() -> None:
     assert list(inspect.signature(McpRenderer.load_resolved_servers).parameters) == ["self", "cli_target"]
-    assert list(inspect.signature(McpRenderer.manifest_server_names).parameters) == ["self"]
     assert list(inspect.signature(McpRenderer.retired_server_names).parameters) == ["self"]
     assert list(inspect.signature(McpRenderer._resolve_entry).parameters) == [
         "self", "name", "srv", "cli_target", "gateway",

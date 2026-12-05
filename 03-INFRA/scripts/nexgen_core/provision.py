@@ -41,10 +41,8 @@ except ImportError:  # pragma: no cover - the waiter imports with a fallback
     NPM_SPEC_RE = __import__("re").compile(r"^(?P<name>(?:@[\w.-]+/)?[\w.-]+)@(?P<version>\d[\w.+-]*)$")
 
 from nexgen_core.files import atomic_write_text, retry_transient_lock
-from nexgen_core.config import load_mcp_manifest
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
-from nexgen_core.paths import mcp_manifest, resolve_state_dir
 from nexgen_core.processes import ShimEntryError, windows_command_argv
 
 logger = logging.getLogger(__name__)
@@ -370,27 +368,3 @@ def ensure_deps(deps: dict[str, Any], state_dir: Path, install: bool = False, se
     offline-safe check (markers and tool presence only).
     """
     return _ensure_deps_impl(deps, state_dir, install=install, server=server)
-
-
-def _report_unsatisfied_deps_impl(vault_data: Path, state_dir: Path | None = None) -> list[str]:
-    state = Path(state_dir) if state_dir is not None else resolve_state_dir()
-    path = mcp_manifest(vault_data)
-    try:
-        data = load_mcp_manifest(path)
-    except Exception as exc:  # noqa: BLE001 - unreadable manifest means no report, never a doctor crash
-        logger.debug("ignoring unreadable MCP manifest %s (%s)", path, type(exc).__name__)
-        return []
-    problems: list[str] = []
-    for name, srv in (data.get("servers") or {}).items():
-        deps = srv.get("deps")
-        if not isinstance(deps, dict):
-            continue
-        _, error = ensure_deps(deps, state, install=False, server=name)
-        if error:
-            problems.append(f"{name}: {error}")
-    return problems
-
-
-def report_unsatisfied_deps(vault_data: Path, state_dir: Path | None = None) -> list[str]:
-    """Doctor-side, offline-safe report of servers whose declared deps are missing."""
-    return _report_unsatisfied_deps_impl(vault_data, state_dir=state_dir)

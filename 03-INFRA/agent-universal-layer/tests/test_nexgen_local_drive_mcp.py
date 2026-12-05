@@ -21,7 +21,6 @@ from nexgen_local.drive_mcp import (
     load_proposal,
     stage_upload,
 )
-from nexgen_local.tools import ToolRegistry
 
 
 def _cfg(tmp_path: Path) -> LaneConfig:
@@ -159,17 +158,31 @@ def test_upload_multipart_shape(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 def test_drive_read_receipt_says_text_or_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """What the model reads is what the receipt recorded: text with `ok`, a refusal without."""
+    import nexgen_local.connectors.drive as drive_conn
+    from nexgen_local.drive_mcp import tool_drive_read, tool_drive_search
+
     cfg = _cfg(tmp_path)
     monkeypatch.setattr(
-        ToolRegistry, "search_drive", lambda self, q: self._record("search_drive", {"query": q}, "d1 | a.txt | text/plain | ieri")
+        drive_conn, "search_files",
+        lambda q, n=5, http=None: [
+            {"id": "d1", "name": "a.txt", "mimeType": "text/plain", "modifiedTime": "ieri"}
+        ],
     )
     monkeypatch.setattr(
-        ToolRegistry, "read_drive", lambda self, fid: self._record("read_drive", {"id": fid}, "[drive:a.txt (d1)]\ntesto")
+        drive_conn, "read_file",
+        lambda fid, meta=None, http=None: {
+            "id": fid, "name": "a.txt", "mimeType": "text/plain",
+            "modifiedTime": "ieri", "text": "testo",
+        },
     )
-    from nexgen_local.drive_mcp import tool_drive_read, tool_drive_search
 
     assert "a.txt" in tool_drive_search(cfg, "contratto")
     assert "testo" in tool_drive_read(cfg, "d1")
+
+    receipts = [json.loads(line) for line in cfg.audit_path.read_text(encoding="utf-8").splitlines()]
+    assert [receipt["tool"] for receipt in receipts] == ["search_drive", "read_drive"]
+    assert all(receipt["ok"] is True and receipt["status"] == "ok" for receipt in receipts)
 
 
 def test_drive_pdf_falls_back_to_pdftotext(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -177,30 +190,31 @@ def test_drive_pdf_falls_back_to_pdftotext(tmp_path: Path, monkeypatch: pytest.M
     import shutil
 
     import nexgen_local.connectors.drive as drive_conn
-    from nexgen_local.connectors import ConnectorError
-    from nexgen_local.tools import RunResult
+    import nexgen_local.drive_mcp as drive_mcp
 
     cfg = _cfg(tmp_path)
-    monkeypatch.setattr(
-        drive_conn, "read_file",
-        lambda fid, meta=None, http=None: (_ for _ in ()).throw(
-            ConnectorError("(drive: formato non leggibile come testo: application/pdf)")
-        ),
-    )
+
+    def unreadable_as_text(fid, meta=None, http=None):
+        raise ConnectorError("(drive: formato non leggibile come testo: application/pdf)")
+
+    monkeypatch.setattr(drive_conn, "read_file", unreadable_as_text)
     monkeypatch.setattr(drive_conn, "download_bytes", lambda fid, http=None: b"%PDF-1.4 fake")
     monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/bin/pdftotext")
     monkeypatch.setattr(
-        ToolRegistry, "_run",
-        staticmethod(lambda cmd, timeout: RunResult(0, "Testo dalla scansione.", "")),
+        drive_mcp, "_run",
+        lambda cmd, timeout: drive_mcp.RunResult(0, "Testo dalla scansione.", ""),
     )
-    tools = ToolRegistry(cfg)
-    assert "scansione" in tools.read_drive("d9")
-    assert tools.calls[-1].ok is True
+
+    out = drive_mcp.tool_drive_read(cfg, "d9")
+    assert "scansione" in out
+    receipt = json.loads(cfg.audit_path.read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert receipt["ok"] is True
 
     monkeypatch.setattr(shutil, "which", lambda cmd: None)
-    tools2 = ToolRegistry(cfg)
-    out = tools2.read_drive("d9")
-    assert out.startswith("(") and tools2.calls[-1].ok is False
+    out = drive_mcp.tool_drive_read(cfg, "d9")
+    assert out.startswith("(")
+    receipt = json.loads(cfg.audit_path.read_text(encoding="utf-8").strip().splitlines()[-1])
+    assert receipt["ok"] is False
 
 
 def test_build_server_builds(tmp_path: Path) -> None:

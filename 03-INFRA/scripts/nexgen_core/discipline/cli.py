@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import gates, review
-from .config import COMMAND, Config, ConfigError, load
+from .config import COMMAND, Config, ConfigError, load, load_gate
 from .health import report, run_smoke
 from .gitutil import STAGED, Change, GitError, files_at, fork_point, git, own_changes, parents, repo_root, resolve_base
 from .score import is_complex
@@ -48,7 +48,7 @@ def _scope(args: argparse.Namespace) -> tuple[Path, Config, str, str | None]:
         base, head = _staged_base(root), STAGED
     else:
         base, head = resolve_base(root, args.base), args.head
-    return root, load(root, base), base, head
+    return root, load_gate(root, base, head), base, head
 
 
 def cmd_check(args: argparse.Namespace, per_commit: bool = False) -> int:
@@ -156,7 +156,7 @@ def cmd_ci(args: argparse.Namespace) -> int:
     base = pushed_before or fork_point(root, base_ref, head) or resolve_base(root)
     release = (pull_request and args.head_ref == "developer" and args.base_ref == "main") or \
         (not pull_request and args.head_ref == "main")
-    out = gates.run(root, load(root, base), base, head, per_commit=not release, release=release)
+    out = gates.run(root, load_gate(root, base, head), base, head, per_commit=not release, release=release)
     print(gates.render(out))
     return 0 if out.ok else 1
 

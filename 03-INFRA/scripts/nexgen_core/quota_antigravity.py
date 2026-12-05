@@ -20,9 +20,6 @@ from pathlib import Path
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
 
-#: Substrings identifying quota logs written by the Antigravity quota extension.
-LOG_NAME_PATTERNS = ("quota.log", "quota.log")
-
 #: Header prefix logged immediately before the JSON snapshot.
 QUOTA_UPDATE_PREFIX = "Quota update received:"
 

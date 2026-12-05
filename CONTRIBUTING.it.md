@@ -58,14 +58,9 @@ home e non cambia niente.
 | Dove un processo mette i suoi file temporanei | `nexgen_core/scratch.py`; i chiamanti sono `tests/conftest.py` e `nexgen_local/supervision_pytest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Lock dell'host | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Ripiego della versione in un checkout sorgente | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
-| Dispatch della CLI locale e adapter condivisi di configurazione e LLM | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`; comandi di dominio in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py`, `test_nexgen_cmdsservicesplit_pinning.py` |
-| Persistenza dei token OAuth e payload di refresh | `nexgen_local/connectors/token_store.py`; richieste ai provider in `auth.py` e `outlook.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_smallfamsplit_pinning.py` |
+| Dispatch della CLI locale e configurazione della corsia | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; comandi in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py`, `test_nexgen_routing_tiers.py` |
+| Persistenza dei token OAuth e payload di refresh | `nexgen_local/connectors/token_store.py`; richieste ai provider in `auth.py` e `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
 | Cache degli aggiornamenti, avvisi sulle skill, richieste e hook di shell e avvio | `nexgen_core/tools/notifier_state.py`, `notifier_skills.py`, `notifier_prompt.py`, `notifier_boot.py` | `test_nexgen_update_notifier.py`, `test_nexgen_stabilization_contracts.py` |
-| Percorsi sorgente, sanificazione del testo, termini di ricerca | `nexgen_local/source_selection.py` | `test_nexgen_local.py` |
-| Esiti dei tool e ricevute di audit | `nexgen_local/tools.py` | `test_nexgen_tool_outcomes.py`, `test_nexgen_toolssplit_pinning.py` |
-| Affermazioni nelle risposte e ricevute di lettura riuscita | `nexgen_local/evidence.py` | `test_nexgen_local.py`, `test_nexgen_quality_regressions.py` |
-| Instradamento e pipeline di risposta, controllo delle affermazioni | `nexgen_local/engine.py` | `test_nexgen_local.py`, `test_nexgen_local_tiers.py` |
-| Richieste ai modelli e scadenze | `nexgen_local/llm.py` | `test_nexgen_llm_deadlines.py` |
 | Id delle proposte, approvazione esclusiva e tentativi durevoli | `nexgen_local/proposals.py`; il cancello di upload in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
 | Ciclo di vita dei processi del Council e checkpoint del relay | `03-INFRA/agent-universal-layer/council/` | `test_nexgen_council_*.py` |
 | Componenti di terze parti dentro i moduli (`upstream:` nel catalogo dei moduli) | `nexgen_core/modules.py` (la dichiarazione), `nexgen_core/depwatch.py` (legge il pin, interroga monte) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
@@ -86,15 +81,7 @@ home e non cambia niente.
 | Allarme sulle dimensioni (coda di split), cancello shell e PowerShell, integrità dei test, prove di test per commit; brief di revisione facoltativo e decisione del proprietario | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
 
 Controlla i nomi reali dei file prima di scegliere un test. I moduli a grafo guidano le funzioni decisionali esistenti;
-non tengono una seconda implementazione. Importa gli helper dal loro proprietario. `engine.py` conserva export di
-compatibilità per i chiamanti più vecchi, ma i consumatori nuovi usano il modulo proprietario.
-
-Il recupero interno usa `ToolRegistry.call_result`: `status` dichiara `ok`, `empty` o `error`, `usable` decide se
-consumare il risultato e `text` contiene il contenuto. Non dedurre mai un esito da parentesi o dalla formulazione di un
-messaggio. Le implementazioni dei tool, doppi di test compresi, registrano esplicitamente risultati vuoti ed errori.
-L'audit deve riuscire prima che una ricevuta entri nel registro. Serializza le ricevute con `ToolCall.receipt()` così i
-checkpoint di ricerca conservano lo stato quando riprendono. I metodi solo testuali restano disponibili per i chiamanti
-CLI e MCP; l'interpretazione del testo di rifiuto è limitata ai checkpoint più vecchi senza stato.
+non tengono una seconda implementazione. Importa gli helper dal loro proprietario.
 
 Gli aggiornamenti dei pin usano `nexgen_core/files.py` invece di un secondo scrittore atomico. Gli artefatti del Council
 e gli snapshot di recupero usano lo stesso proprietario; `backup_file` accetta uno snapshot testuale già letto senza

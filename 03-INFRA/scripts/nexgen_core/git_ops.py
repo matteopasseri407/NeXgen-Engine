@@ -69,9 +69,6 @@ INFRA_PATH_PREFIXES = (
     "00-START-HERE.md",
 )
 
-# Private callers can require this contract without depending on a release label.
-PATH_SCOPED_COMMITS = True
-
 
 def is_infra_file(filepath: str) -> bool:
     """True if filepath is a known infrastructure, configuration, or instruction file.

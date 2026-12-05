@@ -2,8 +2,8 @@
 
 The launchers used to start whatever `python3` was first on PATH. That interpreter
 has PyYAML, which is all the guard needs, and none of the libraries the rest of
-the engine declares as core: LangGraph for the Council relay and the local lane,
-LangChain for its model calls, `mcp` for the servers. So on a machine where nobody
+the engine declares as core: LangGraph for the Council relay and the supervisor,
+`mcp` for the servers. So on a machine where nobody
 had installed them by hand the Council's resumable relay answered "missing
 dependency" and the `drive` server came up with no tools, and nothing said why.
 
@@ -45,7 +45,6 @@ ESSENTIAL_IMPORTS: Mapping[str, str] = {
     "yaml": "PyYAML",
     "langgraph": "langgraph",
     "langgraph.checkpoint.sqlite": "langgraph-checkpoint-sqlite",
-    "langchain_ollama": "langchain-ollama",
     "httpx": "httpx",
     "mcp": "mcp",
     "filelock": "filelock",

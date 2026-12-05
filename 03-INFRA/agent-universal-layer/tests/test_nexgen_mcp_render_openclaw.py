@@ -454,6 +454,19 @@ def test_render_with_renderer_attribute_http_servers(renderer) -> None:
     assert servers["py-tool"]["headers"] == {"Authorization": "Bearer ${NEXGEN_MCP_BRIDGE_TOKEN}"}
 
 
+def test_a_running_bridge_is_used_without_the_renderer_being_told(renderer, monkeypatch) -> None:
+    """The producer is asked by the render itself, so no caller can forget to connect it."""
+    _install_openclaw(renderer)
+    monkeypatch.setattr(
+        "nexgen_core.mcp_bridge.bridged_http_servers",
+        lambda home=None: {"py-tool": {"url": "http://127.0.0.1:8765/mcp/py-tool"}},
+    )
+    assert renderer.render_openclaw(write=True)[0]
+    servers = _servers(renderer)
+    assert servers["py-tool"]["url"] == "http://127.0.0.1:8765/mcp/py-tool"
+    assert servers["py-tool"]["transport"] == "streamable-http"
+
+
 def test_a_bridged_entry_keeps_its_timeouts_and_takes_the_bridge_token(renderer) -> None:
     """Only the transport changes: what the engine promised that connector still travels with it."""
     _install_openclaw(renderer)

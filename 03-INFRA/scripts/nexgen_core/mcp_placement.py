@@ -140,20 +140,15 @@ def place(srv: dict[str, Any], cli: str) -> Placement:
     return _place_impl(srv, cli)
 
 
-def _plan_impl(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = CLIS) -> dict[str, dict[str, Placement]]:
-    """name -> cli -> Placement, for every server."""
-    return {name: {cli: _place_impl(srv, cli, name=name) for cli in clis} for name, srv in servers.items() if isinstance(srv, dict)}
-
-
 def plan(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = CLIS) -> dict[str, dict[str, Placement]]:
     """name -> cli -> Placement, for every server."""
-    return _plan_impl(servers, clis)
+    return {name: {cli: _place_impl(srv, cli, name=name) for cli in clis} for name, srv in servers.items() if isinstance(srv, dict)}
 
 
 def _problems_impl(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = CLIS) -> list[str]:
     """What makes the plan incoherent, in plain words: a CLI that would be told to use a gateway it does not have."""
     found: list[str] = []
-    table = _plan_impl(servers, clis)
+    table = plan(servers, clis)
     gateway = table.get(GATEWAY)
     for cli in clis:
         routed = sorted(name for name, row in table.items() if name != GATEWAY and row[cli].kind == GATEWAY_KIND)

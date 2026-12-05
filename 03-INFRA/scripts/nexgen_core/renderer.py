@@ -254,13 +254,6 @@ class McpRenderer:
 
         return apply_state_overrides(servers, home=self.home)
 
-    def manifest_server_names(self) -> list[str]:
-        """Every server the manifest declares, in manifest order, resolvable here or not."""
-        return self._manifest_server_names_impl()
-
-    def _manifest_server_names_impl(self) -> list[str]:
-        return list(self._manifest_servers())
-
     def load_resolved_servers(self, cli_target: str) -> dict[str, dict[str, Any]]:
         """Loads the MCP servers resolved and filtered for a specific CLI.
 

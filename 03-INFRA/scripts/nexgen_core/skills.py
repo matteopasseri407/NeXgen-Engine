@@ -33,13 +33,12 @@ from nexgen_core.config import (  # noqa: E402
 )
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_mark as _safe_mark  # noqa: E402
-from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_vault_data, skills_manifest  # noqa: E402
+from nexgen_core.paths import opencode_skills_dir, resolve_engine_root, resolve_home, resolve_vault_data, skills_manifest  # noqa: E402
 from nexgen_core.skill_index import write_index  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.skill_sources import (  # noqa: E402
     COMMIT_SHA_RE,
     SkillEntry,
     SkillFetcher,
-    clone_url as clone_url,
     github_skill_source,
     is_safe_skill_name,
     make_link_or_copy,
@@ -95,11 +94,12 @@ class SkillMaterializer:
         # app is left with no skill at all.
         self.codex_dir = self.home / ".codex" / "skills"
         self.opencode_dir = self.home / ".opencode" / "skills"
-        # OpenCode V2 discovers `~/.config/opencode/skills` natively (plus,
-        # for compatibility, `~/.agents/skills` and `~/.claude/skills`). The
-        # legacy `~/.opencode/skills` stays as a view target so machines
-        # that still carry it keep working, but new views land native.
-        self.opencode_native_dir = self.home / ".config" / "opencode" / "skills"
+        # OpenCode V2 discovers `~/.config/opencode/skills` natively (plus
+        # `~/.agents/skills` and `~/.claude/skills`); the legacy
+        # `~/.opencode/skills` stays as a view target so machines that still
+        # carry it keep working, but new views land native. The path comes from
+        # `paths`, which honors XDG_CONFIG_HOME; this used to ignore it.
+        self.opencode_native_dir = opencode_skills_dir(self.home)
 
         #: Le cartelle da cui i runtime scoprono le skill da soli. Un
         #: installer di terze parti ci lascia la propria copia, e da lì viene

@@ -17,7 +17,7 @@ from nexgen_core.doctor import Doctor
 from nexgen_core.git_ops import GitState, GitStatusResult
 from nexgen_core.guard import GuardMode, GuardRunner
 from nexgen_core.renderer import McpRenderer
-from nexgen_core.shims import COMMANDS, install_shims
+from nexgen_core.shims import LEGACY_ALIASES, install_shims
 from nexgen_core.skills import SkillMaterializer
 from nexgen_core.skills import main as skills_main
 from nexgen_core.updater import EngineUpdater
@@ -259,14 +259,13 @@ def test_r3_council_tool_and_subcommand():
 
 
 def test_r4_vault_groom_tool_and_shims():
-    """R4: vault-groom esiste in nexgen_core/tools ed è presente in shims.py COMMANDS."""
+    """R4: vault-groom esiste in nexgen_core/tools ed ha un alias in shims.py."""
     groom_tool = SCRIPTS_DIR / "nexgen_core" / "tools" / "vault_groom.py"
     assert groom_tool.is_file()
     assert groom_tool.read_text(encoding="utf-8").splitlines()[0].startswith("#!/usr/bin/env python")
 
-    cmd_names = [cmd for cmd, _ in COMMANDS]
-    assert "vault-groom" in cmd_names
-    assert "council" in cmd_names
+    assert "vault-groom" in LEGACY_ALIASES
+    assert "council" in LEGACY_ALIASES
 
 
 def test_r5_mcp_remote_pin():

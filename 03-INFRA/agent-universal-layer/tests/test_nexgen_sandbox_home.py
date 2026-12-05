@@ -12,16 +12,14 @@ for extra in (INFRA / "scripts", INFRA / "agent-universal-layer" / "council"):
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
-from nexgen_local.connectors import auth, outlook, token_store  # noqa: E402
+from nexgen_local.connectors import auth, token_store  # noqa: E402
 
 
 def test_connector_tokens_follow_nexgen_home(tmp_path, monkeypatch):
     sandbox = tmp_path / "sandbox"
     monkeypatch.setenv("NEXGEN_HOME", str(sandbox))
     monkeypatch.delenv("WORKSPACE_MCP_TOKEN_DIR", raising=False)
-    monkeypatch.delenv("OUTLOOK_TOKEN_DIR", raising=False)
     assert auth.token_dir() == sandbox / ".config" / "nexgen-workspace-mcp"
-    assert outlook.token_dir() == sandbox / ".config" / "nexgen-outlook"
 
 
 def test_an_explicit_token_dir_still_wins(tmp_path, monkeypatch):

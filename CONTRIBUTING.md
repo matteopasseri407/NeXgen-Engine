@@ -56,14 +56,9 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Where a process puts its scratch files | `nexgen_core/scratch.py`; callers are `tests/conftest.py` and `nexgen_local/supervision_pytest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Host locking | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
-| Local CLI dispatch and shared config/LLM adapters | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`; domain commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py`, `test_nexgen_cmdsservicesplit_pinning.py` |
-| OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `outlook.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_smallfamsplit_pinning.py` |
+| Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py`, `test_nexgen_routing_tiers.py` |
+| OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
 | Update cache, skill notices, prompts and shell/boot hooks | `nexgen_core/tools/notifier_state.py`, `notifier_skills.py`, `notifier_prompt.py`, `notifier_boot.py` | `test_nexgen_update_notifier.py`, `test_nexgen_stabilization_contracts.py` |
-| Source paths, text sanitization, search terms | `nexgen_local/source_selection.py` | `test_nexgen_local.py` |
-| Tool outcomes and audit receipts | `nexgen_local/tools.py` | `test_nexgen_tool_outcomes.py`, `test_nexgen_toolssplit_pinning.py` |
-| Response claims and successful read receipts | `nexgen_local/evidence.py` | `test_nexgen_local.py`, `test_nexgen_quality_regressions.py` |
-| Routing and answer pipeline, claim check | `nexgen_local/engine.py` | `test_nexgen_local.py`, `test_nexgen_local_tiers.py` |
-| Model requests and deadlines | `nexgen_local/llm.py` | `test_nexgen_llm_deadlines.py` |
 | Proposal ids, exclusive approval and durable attempts | `nexgen_local/proposals.py`; the upload gate in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
 | Council process lifecycle and relay checkpoints | `03-INFRA/agent-universal-layer/council/` | `test_nexgen_council_*.py` |
 | Third-party components inside modules (`upstream:` in the module catalog) | `nexgen_core/modules.py` (the declaration), `nexgen_core/depwatch.py` (reading the pin, asking upstream) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
@@ -84,15 +79,7 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Size alarm (split queue), shell and PowerShell gate, test integrity, per-commit test proofs; optional review brief and owner's decision | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
 
 Check the actual filenames before selecting a test. Graph modules drive the existing decision functions; they do not
-hold a second implementation. Import helpers from their owner. `engine.py` keeps compatibility exports for older
-callers, but new consumers use the owning module.
-
-Internal retrieval uses `ToolRegistry.call_result`: `status` declares `ok`, `empty` or `error`, `usable` determines
-whether to consume the result, and `text` holds the content. Never infer an outcome from parentheses or message
-wording. Tool implementations, including test doubles, record empty results and errors explicitly. Audit must succeed
-before a receipt enters the registry. Serialize receipts with `ToolCall.receipt()` so research checkpoints keep their
-status when resumed. Text-only methods remain available for CLI and MCP callers; refusal-text interpretation is limited
-to older checkpoints without status.
+hold a second implementation. Import helpers from their owner.
 
 Pin updates use `nexgen_core/files.py` rather than a second atomic writer. Council artifacts and recovery snapshots use
 the same owner; `backup_file` accepts an already-read text snapshot without generating a second filename policy. MCP

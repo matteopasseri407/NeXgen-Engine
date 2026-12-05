@@ -37,9 +37,9 @@ Three rules are not preferences:
   never replaced;
 - an explicit `allowModelOverride: false` is a decision, not a gap: without the
   gate OpenClaw refuses the model, so nothing is proposed for that plugin;
-- `ollama` and `llama-cpp` are the only two local providers `local_models` can
-  produce, so the provider a ref names is enough to tell local from cloud and
-  neither module needs the other.
+- `ollama`, `llama-cpp` and `unsloth` are the only local providers
+  `local_models` can produce, so the provider a ref names is enough to tell
+  local from cloud and neither module needs the other.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ from nexgen_core.report import CheckOutcome, Severity
 
 #: The providers `local_models` serves from: a ref under one of these is a model
 #: on this machine, whatever the detection answered this time.
-LOCAL_PROVIDERS = ("ollama", "llama-cpp")
+LOCAL_PROVIDERS = ("ollama", "llama-cpp", "unsloth")
 
 #: CLI harness backends that cannot do isolated completion.
 CLI_HARNESS_PROVIDERS = frozenset({"google-antigravity-cli", "claude-cli", "codex"})

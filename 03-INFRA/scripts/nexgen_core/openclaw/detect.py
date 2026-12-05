@@ -8,9 +8,8 @@ ever returned, logged or formatted. Everything else under a home is only
 tested for existence, apart from a package's own `package.json` and the
 configuration OpenClaw already wrote.
 
-The two model backends are probed with JSON against a loopback URL through a
-client the caller injects, so a test answers without opening a socket and a
-machine without Ollama costs a handful of short timeouts.
+The local backends are probed with JSON against a loopback URL through a client
+the caller injects, so a test answers without a socket and no local server costs a few short waits.
 
 The result is the input of a pure function (`profile.build_config`), which is
 why everything is gathered here once, in one place, and never re-read there.
@@ -32,6 +31,7 @@ from typing import Any
 from nexgen_core.i18n import t
 from nexgen_core.openclaw.companion import Companion, probe as probe_companion
 from nexgen_core.openclaw.package_resolve import resolve_openclaw_package
+from nexgen_core.openclaw.unsloth_backend import DEFAULT_UNSLOTH_URL, openai_models, probe_unsloth, unsloth_url
 from nexgen_core.paths import openclaw_config, resolve_engine_root, resolve_home, resolve_vault_data
 
 #: Ollama's own default, and the variable that overrides it (Ollama reads it too).
@@ -114,11 +114,13 @@ class LocalModels:
     ollama: tuple[LocalModelInfo, ...] = ()
     llamacpp_url: str = DEFAULT_LLAMACPP_URL
     llamacpp: tuple[LocalModelInfo, ...] = ()
+    unsloth_url: str = DEFAULT_UNSLOTH_URL
+    unsloth: tuple[LocalModelInfo, ...] = ()
     detail: str = ""
 
     @property
     def available(self) -> bool:
-        return bool(self.ollama or self.llamacpp)
+        return bool(self.ollama or self.llamacpp or self.unsloth)
 
     @property
     def ollama_names(self) -> tuple[str, ...]:
@@ -127,6 +129,10 @@ class LocalModels:
     @property
     def llamacpp_names(self) -> tuple[str, ...]:
         return tuple(model.name for model in self.llamacpp)
+
+    @property
+    def unsloth_names(self) -> tuple[str, ...]:
+        return tuple(model.name for model in self.unsloth)
 
 
 @dataclass(frozen=True)
@@ -440,34 +446,28 @@ def _llamacpp_context(url: str, probe: HttpJson) -> int | None:
 def _probe_llamacpp(url: str, probe: HttpJson) -> tuple[LocalModelInfo, ...]:
     """The model ids llama.cpp's OpenAI-compatible endpoint reports."""
     answer = probe(f"{url}/v1/models", PROBE_TIMEOUT_SECONDS)
-    data = answer.get("data") if isinstance(answer, dict) else None
-    if not isinstance(data, list):
+    if not isinstance(answer, dict) or not isinstance(answer.get("data"), list):
         return ()
-    context = _llamacpp_context(url, probe)
-    return tuple(
-        LocalModelInfo(name=str(item["id"]), context_window=context)
-        for item in data
-        if isinstance(item, dict) and item.get("id")
-    )
+    return openai_models(answer, _llamacpp_context(url, probe))
 
 
-def _detect_local(env: dict[str, str], probe: HttpJson) -> LocalModels:
-    """Both local backends, each with its own URL and its own short timeout.
+def _detect_local(env: dict[str, str], probe: HttpJson, *, is_default_probe: bool = False) -> LocalModels:
+    """All three local backends, each with its own URL and its own short timeout.
 
-    Asked at the same time: they are two independent servers on this machine and
-    a health summary paid the sum of their waits. Each one is still bounded by
-    its own timeout, so a wedged backend cannot hold the other.
+    Asked at the same time, each bounded by its own timeout: a wedged one cannot hold the others.
     """
     ollama_url = _base_url(env.get("OLLAMA_HOST"), DEFAULT_OLLAMA_URL)
     llamacpp_url = _base_url(env.get("NEXGEN_LLAMACPP_URL"), DEFAULT_LLAMACPP_URL)
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         ollama_call = pool.submit(_probe_ollama, ollama_url, probe)
         llamacpp_call = pool.submit(_probe_llamacpp, llamacpp_url, probe)
-        ollama, llamacpp = ollama_call.result(), llamacpp_call.result()
-    detail = ""
-    if not ollama and not llamacpp:
-        detail = t("no local model backend answered")
-    return LocalModels(ollama_url=ollama_url, ollama=ollama, llamacpp_url=llamacpp_url, llamacpp=llamacpp, detail=detail)
+        studio_call = pool.submit(probe_unsloth, env, probe, PROBE_TIMEOUT_SECONDS, is_default_probe=is_default_probe)
+        ollama, llamacpp, studio = ollama_call.result(), llamacpp_call.result(), studio_call.result()
+    detail = "" if ollama or llamacpp or studio else t("no local model backend answered")
+    return LocalModels(
+        ollama_url=ollama_url, ollama=ollama, llamacpp_url=llamacpp_url, llamacpp=llamacpp,
+        unsloth_url=unsloth_url(env), unsloth=studio, detail=detail,
+    )
 
 
 def _module_state(module_id: str, engine_root: Path, vault_data: Path, env: dict[str, str]) -> str:
@@ -517,7 +517,7 @@ def detect(
         claude=_detect_claude(home_dir, resolved_which, system),
         codex=_detect_codex(home_dir, values, resolved_which),
         opencode_go=_detect_opencode_go(home_dir, values, config),
-        local=_detect_local(values, probe),
+        local=_detect_local(values, probe, is_default_probe=http_json is None),
         # The owner keeps n8n on a VPS: remote is active too, not only local.
         n8n=_module_state("n8n", engine, vault, values) in ("local", "remote"),
         # The command line itself, not a login: the ACP agent launches it.

@@ -39,11 +39,6 @@ LEGACY_ALIASES: dict[str, list[str]] = {
     "nexgen-local": ["local"],
 }
 
-#: Backward compatibility for anyone importing the historical table.
-COMMANDS: list[tuple[str, str]] = [(PRIMARY, "nexgen_core/cli/__init__.py")] + [
-    (name, "nexgen_core/cli/__init__.py") for name in LEGACY_ALIASES
-]
-
 _POSIX_TEMPLATE = """#!/usr/bin/env sh
 # NeXgen Engine — auto-generated, do not edit by hand.
 # {note}

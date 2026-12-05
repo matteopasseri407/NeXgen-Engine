@@ -47,7 +47,6 @@ C_SLATE = _c("\033[38;2;130;138;148m")      # #828A94
 C_DARK_SLATE = _c("\033[38;2;60;66;75m")   # #3C424B
 C_WHITE = _c("\033[38;2;241;241;237m")     # #F1F1ED
 C_GREEN = _c("\033[38;2;52;211;153m")      # #34D399
-C_CYAN = _c("\033[38;2;56;189;248m")       # #38BDF8
 C_YELLOW = _c("\033[38;2;251;191;36m")     # #FBBF24
 
 LOGO_LINES = [
@@ -447,13 +446,3 @@ def inventory_lines(
 
     lines.append("\n" + t("Read-only: nothing was modified."))
     return lines, (2 if problems else 0)
-
-
-def render_inventory(
-    home: Path | None = None,
-    vault_data: Path | None = None,
-    engine_root: Path | None = None,
-) -> tuple[str, int]:
-    """The inventory screen as a single text, plus its exit code."""
-    lines, code = inventory_lines(home=home, vault_data=vault_data, engine_root=engine_root)
-    return "\n".join(lines), code

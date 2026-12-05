@@ -228,7 +228,7 @@ def test_smoke_inventory_reads_the_v2_session_store_not_the_dead_path(
     longer exists on migrated machines -- every V2 install reported "no
     transcripts" with a live session store next to it. V2 sessions live
     under XDG data; the legacy path stays as fallback only."""
-    from nexgen_core.cli.engine import _native_memory_report
+    from nexgen_core.tools.info import _native_memory_report
 
     home = tmp_path / "home"
     home.mkdir()

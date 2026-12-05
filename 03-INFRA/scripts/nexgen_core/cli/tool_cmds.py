@@ -221,13 +221,6 @@ def _usage(parser) -> int:
     return 0
 
 
-def _run(module_name: str, argv: list[str]) -> int:
-    import importlib
-
-    module = importlib.import_module(f"nexgen_core.tools.{module_name}")
-    return module.main(argv)
-
-
 def cmd_update_notifier(args) -> int:
     from nexgen_core.tools import update_notifier
 

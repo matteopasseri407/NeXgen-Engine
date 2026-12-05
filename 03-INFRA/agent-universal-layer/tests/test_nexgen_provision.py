@@ -21,7 +21,6 @@ if _scripts not in sys.path:
 from nexgen_core import provision  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.provision import (  # noqa: E402 - sys.path shim for cloned checkout
     ensure_deps,
-    report_unsatisfied_deps,
     workspace_path,
 )
 
@@ -214,11 +213,13 @@ def test_verify_missing_workspace_no_network(tmp_path):
     assert err is not None and "not provisioned" in err
 
 
-def test_report_unsatisfied_deps(tmp_path):
-    vault = tmp_path / "vault"
-    mcp = vault / "03-INFRA" / "agent-universal-layer" / "mcp"
-    mcp.mkdir(parents=True)
-    (mcp / "manifest.yaml").write_text(
+def test_check_mcp_deps_reports_the_unsatisfied_workspace(tmp_path):
+    """The doctor owns the report now: the removed provision helper duplicated it."""
+    from nexgen_core.checks.mcp_checks import check_mcp_deps
+
+    manifest = tmp_path / "vault" / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(
         """
 servers:
   a:
@@ -232,9 +233,9 @@ servers:
 """,
         encoding="utf-8",
     )
-    problems = report_unsatisfied_deps(vault, tmp_path / "state")
-    assert any("b:" in p and "not provisioned" in p for p in problems)
-    assert not any(p.startswith("a:") for p in problems)
+    outcome = check_mcp_deps(manifest, tmp_path / "state")
+    assert "b:" in outcome.message and "not provisioned" in outcome.message
+    assert "a:" not in outcome.message
 
 
 def test_run_build_handles_quoted_arguments(tmp_path: Path):

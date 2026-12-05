@@ -84,8 +84,6 @@ def expand_placeholders(text: str, context: dict[str, str] | None = None) -> str
 #: `windows:` block because ONE arg carries a path is the hand-synced copy
 #: the architecture forbids.
 _IF_OPEN_RE = re.compile(r"\{\{\s*if\s+eq\s+\.([A-Za-z_][A-Za-z0-9_]*)\s+\"([^\"]*)\"\s*\}\}")
-_IF_ELSE_RE = re.compile(r"\{\{\s*else\s*\}\}")
-_IF_END_RE = re.compile(r"\{\{\s*end\s*\}\}")
 _TOKEN_RE = re.compile(r"\{\{\s*(if\s+eq\s+\.[A-Za-z_][A-Za-z0-9_]*\s+\"[^\"]*\"|else|end)\s*\}\}")
 _TEMPLATE_RE = re.compile(r"\{\{\s*(.+?)\s*\}\}")
 _VAR_RE = re.compile(r"^\.([A-Za-z_][A-Za-z0-9_]*)$")
@@ -218,8 +216,21 @@ def _manifest_launch_field_with_control_chars(srv: dict[str, Any]) -> str | None
     return None
 
 
-def _load_mcp_manifest_impl(path: Path, *, strict: bool = False) -> dict[str, Any]:
-    """Corpo di load_mcp_manifest (helper privato dello split)."""
+def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
+    """Loads and validates mcp/manifest.yaml tolerantly.
+
+    ``retired_servers`` is the explicit, cross-CLI removal mechanism: a name
+    listed there disappears from the returned active connectors, so every
+    consumer (the renderer, dependency watch) sees it exactly once. A name
+    present both among the retired and among the active servers is a manifest
+    error: the active entry is skipped with a warning, and the document is
+    never rejected (invariant 8).
+
+    ``strict=True`` turns skipped entries into one `ConfigError` naming them
+    all: the guard preflight and the doctor validity check use it, so a typo
+    can never silently drop a connector while every report says aligned.
+    Unknown *fields* stay tolerated in both modes (forward compatibility).
+    """
     raw = _load_yaml(path, "MCP manifest")
     servers = raw.get("servers", {})
     if not isinstance(servers, dict):
@@ -282,26 +293,13 @@ def _load_mcp_manifest_impl(path: Path, *, strict: bool = False) -> dict[str, An
     }
 
 
-def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
-    """Loads and validates mcp/manifest.yaml tolerantly.
+def load_skills_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
+    """Loads and validates skills.manifest.yaml tolerantly.
 
-    ``retired_servers`` is the explicit, cross-CLI removal mechanism: a name
-    listed there disappears from the returned active connectors, so every
-    consumer (the renderer, dependency watch) sees it exactly once. A name
-    present both among the retired and among the active servers is a manifest
-    error: the active entry is skipped with a warning, and the document is
-    never rejected (invariant 8).
-
-    ``strict=True`` turns skipped entries into one `ConfigError` naming them
-    all: the guard preflight and the doctor validity check use it, so a typo
-    can never silently drop a connector while every report says aligned.
-    Unknown *fields* stay tolerated in both modes (forward compatibility).
+    ``strict=True`` turns structurally invalid entries into one `ConfigError`
+    (unknown *origins* stay tolerated in both modes: a machine receiving a
+    skill from a future origin must warn and continue, never stop).
     """
-    return _load_mcp_manifest_impl(path, strict=strict)
-
-
-def _load_skills_manifest_impl(path: Path, *, strict: bool = False) -> dict[str, Any]:
-    """Corpo di load_skills_manifest (helper privato dello split)."""
     raw = _load_yaml(path, "Skills manifest")
     skills = raw.get("skills", {})
     if not isinstance(skills, dict):
@@ -334,16 +332,6 @@ def _load_skills_manifest_impl(path: Path, *, strict: bool = False) -> dict[str,
         "skills": validated_skills,
         "raw": raw,
     }
-
-
-def load_skills_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
-    """Loads and validates skills.manifest.yaml tolerantly.
-
-    ``strict=True`` turns structurally invalid entries into one `ConfigError`
-    (unknown *origins* stay tolerated in both modes: a machine receiving a
-    skill from a future origin must warn and continue, never stop).
-    """
-    return _load_skills_manifest_impl(path, strict=strict)
 
 
 #: Hosts a local seat's endpoint may name. A local seat is what the privacy role falls back

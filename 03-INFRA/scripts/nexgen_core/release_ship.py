@@ -53,9 +53,6 @@ IGNORED_CHECKS = ("lane-guard",)
 #: shadow a CI job's check anywhere else.
 SMOKE_CONTEXT = "smoke-windows" if sys.platform == "win32" else "smoke-local"
 
-_PENDING = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"}
-_GREEN = {"SUCCESS", "SKIPPED", "NEUTRAL"}
-
 
 class ShipStop(Exception):
     def __init__(self, step: str, reason: str) -> None:

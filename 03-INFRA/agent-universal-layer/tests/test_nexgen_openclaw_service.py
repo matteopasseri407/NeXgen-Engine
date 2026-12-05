@@ -23,13 +23,6 @@ from nexgen_core.openclaw_service import (  # noqa: E402
     RunResult,
     is_gateway_process,
     removal_commands,
-    install as service_install,
-    restart as service_restart,
-    start as service_start,
-    status as service_status,
-    stop as service_stop,
-    stopped as service_stopped,
-    uninstall as service_uninstall,
 )
 from nexgen_core.openclaw_pairing import (  # noqa: E402
     approve as pairing_approve,
@@ -462,33 +455,6 @@ def test_dry_run_executes_no_processes(fake_env) -> None:
     assert service.status(dry_run=True)["dry_run"] is True
 
     assert runner.calls == [], "a dry run runs nothing at all"
-
-
-def test_module_level_shortcuts(fake_env) -> None:
-    runner = RecordingRunner(default_code=0)
-    st = service_status(platform="linux", home=fake_env["home"], runner=runner,
-                        process_lister=lambda: [], port_probe=lambda p, h="127.0.0.1": False, dry_run=True)
-    assert st["dry_run"] is True
-
-    inst = service_install(platform="linux", home=fake_env["home"], runner=runner, dry_run=True)
-    assert inst["dry_run"] is True
-
-    stp = service_stop(platform="linux", home=fake_env["home"], runner=runner, dry_run=True)
-    assert stp["dry_run"] is True
-
-    strt = service_start(platform="linux", home=fake_env["home"], runner=runner, dry_run=True)
-    assert strt["dry_run"] is True
-
-    rst = service_restart(wait=False, platform="linux", home=fake_env["home"], runner=runner, dry_run=True)
-    assert rst["dry_run"] is True
-
-    with service_stopped(wait=False, platform="linux", home=fake_env["home"], runner=runner, dry_run=True):
-        pass
-
-    uninst = service_uninstall(platform="linux", home=fake_env["home"], runner=runner, dry_run=True)
-    assert uninst["dry_run"] is True
-
-    assert runner.calls == [], "not one of those shortcuts ran a command"
 
 
 # ------------------------------------------------ the registration somebody else made

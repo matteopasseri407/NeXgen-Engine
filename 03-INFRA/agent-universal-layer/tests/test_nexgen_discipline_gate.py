@@ -2,7 +2,7 @@ from discipline_repo import production
 import json
 
 from nexgen_core.discipline import cli, review
-from nexgen_core.discipline.config import Config, load
+from nexgen_core.discipline.config import Config, load, load_gate
 from nexgen_core.discipline.gitutil import changes, own_changes
 from nexgen_core.discipline.score import is_complex, is_critical, score
 
@@ -26,6 +26,28 @@ def test_big_change_is_complex(repo):
     complex_change(repo)
     total, reasons = score(changes(repo.path, base))
     assert total >= Config().complexity_threshold and any("dependency" in r for r in reasons)
+
+
+def test_the_gate_reads_the_head_authorizations_but_the_base_loader_does_not(repo):
+    """The split that keeps a unit from authorising its own retirement is the point of the fix."""
+    repo.write(".nexgen-discipline.toml", "")
+    base = repo.commit("no authorization")
+    repo.write(".nexgen-discipline.toml", 'test_removal_ok = ["tests/test_a.py"]\n')
+    head = repo.commit("authorize")
+
+    assert load(repo.path, base).test_removal_ok == ()
+    assert load_gate(repo.path, base, head).test_removal_ok == ("tests/test_a.py",)
+
+
+def test_an_authorization_committed_on_the_branch_counts_against_main(repo):
+    """A branch that adds the authorization and removes the test must pass against the old base."""
+    repo.write("tests/test_a.py", "def test_one():\n    assert True\n")
+    base = repo.commit("a test")
+    repo.write(".nexgen-discipline.toml", 'test_removal_ok = ["tests/test_a.py"]\n')
+    repo.commit("authorize the removal")
+    (repo.path / "tests" / "test_a.py").unlink()
+    repo.commit("remove the test")
+    assert cli.main(["gate", "--base", base]) == 0
 
 
 def test_a_complex_change_passes_the_gate_without_any_receipt(repo, capsys):
