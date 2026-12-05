@@ -10,6 +10,24 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- the retired local lane loses its own model loop, tool registry, tiers and evaluation suites: `nexgen local` keeps `drive-propose`, `drive-upload`, `drive-mcp` and `sup`, and `langchain-ollama` is no longer a dependency
+- the doctor reports a shared Chrome that answers on CDP from a sandbox desktop and has no window the user can see, with `agent-chrome --heal` as the action
+- an OpenClaw render asks the running `mcp-bridge` for the bridged HTTP map instead of waiting for a caller to set it
+- skill materialization resolves the OpenCode native view through the XDG-aware path, so a redirected `XDG_CONFIG_HOME` no longer writes the view somewhere OpenCode does not read
+- `codebase_map.py` regenerates the file outlines of both code maps from the AST, and `--check` fails when the committed copy has drifted
+
+### Removed
+
+- `nexgen local eval`, `nexgen local doctor` and `nexgen local tier`: the lane has no model loop of its own any more; `sup` and the Drive commands remain
+- dead wrappers, duplicated constants and test-only re-exports across paths, config, update_notifier, openclaw_service, shims, provision and the renderer
+
+### Fixed
+
+- a pull request that adds a `test_removal_ok` authorization and removes the test in the same branch no longer fails the discipline gate against `main`
+- CI no longer installs `langchain-ollama`, which the engine does not use
+
 ## [3.2.6] - 2026-12-04
 
 ### Changed
