@@ -12,7 +12,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -24,9 +23,6 @@ USER_DESKTOP = "WinSta0\\Default"
 
 #: The on-demand Task Scheduler entry that starts Chrome on the user's desktop.
 WINDOWS_TASK_NAME = "NeXgen Agent Chrome"
-
-#: How long a Chrome started through the task gets to open the debug port.
-TASK_START_SECONDS = 20.0
 
 _UOI_NAME = 2
 
@@ -196,41 +192,3 @@ def run_task(cmd: list[str], desktop: str) -> bool:
         with contextlib.suppress(OSError):
             os.unlink(xml_path)
     return True
-
-
-def launch_through_task(cmd: list[str], extra_args: list[str], desktop: str, is_cdp_up_fn) -> int:
-    """Starts Chrome through Task Scheduler, then hands it the caller's arguments.
-
-    Task Scheduler runs an interactive task on the user's desktop whoever asks
-    for it, a sandboxed shell included. The arguments (a URL) then reach the
-    running browser by Chrome's ordinary single-instance handoff, which opens
-    them on the browser's own desktop. If the task cannot run, Chrome is not
-    started here: a browser on `desktop` would be invisible to the user.
-    """
-    print(
-        t(
-            "agent-chrome: this shell runs on the desktop {desktop}, which the user cannot see. "
-            "Starting Chrome on the user's desktop through Task Scheduler.",
-            desktop=desktop,
-        ),
-        file=sys.stderr,
-    )
-    if not run_task(cmd, desktop):
-        return 1
-
-    deadline = time.monotonic() + TASK_START_SECONDS
-    while not is_cdp_up_fn():
-        if time.monotonic() >= deadline:
-            print(
-                t(
-                    "agent-chrome: Chrome was started through Task Scheduler but port 9222 "
-                    "did not answer within {seconds} seconds.",
-                    seconds=int(TASK_START_SECONDS),
-                ),
-                file=sys.stderr,
-            )
-            return 1
-        time.sleep(0.5)
-    if extra_args:
-        subprocess.Popen([*cmd, *extra_args], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
-    return 0

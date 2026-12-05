@@ -8,7 +8,7 @@ import os
 
 import pytest
 
-from nexgen_core import beat, files, git_ops, megaphone, module_install, provision, scheduler
+from nexgen_core import beat, files, git_ops, megaphone, module_install, scheduler
 from nexgen_core.tools import notifier_boot
 from nexgen_local.connectors import auth, token_store
 from nexgen_local.version import engine_version
@@ -91,7 +91,9 @@ def test_corrupt_manifest_logs_no_embedded_credentials(kind, tmp_path, monkeypat
         if kind == "remotes":
             assert git_ops.resolve_remotes(tmp_path) == ("origin", [])
         elif kind == "mcp":
-            assert provision.report_unsatisfied_deps(tmp_path, tmp_path / "state") == []
+            from nexgen_core.checks.mcp_checks import check_mcp_deps
+
+            assert check_mcp_deps(path, tmp_path / "state").id == "mcp.deps"
         else:
             assert beat.Heartbeat._skill_scopes(SimpleNamespace(vault_data=tmp_path)) == {}
     assert caplog.records

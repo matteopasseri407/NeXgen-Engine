@@ -34,7 +34,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from nexgen_core.action_notes import ERROR
 from nexgen_core.i18n import t
 from nexgen_core.processes import ShimEntryError, no_window_kwargs, windows_command_argv
 
@@ -144,8 +143,3 @@ def fetch(repo: str, commit: str, skill: str, workdir: Path) -> tuple[Path | Non
     if problem:
         return None, problem
     return folder, None
-
-
-def failure_line(problem: str) -> str:
-    """One line for the caller's report, prefixed like every other acquisition failure."""
-    return ERROR + t("github skill fetched by the skills CLI: {problem}", problem=problem)

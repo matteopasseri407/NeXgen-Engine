@@ -145,11 +145,6 @@ def _plan_impl(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = CLIS)
     return {name: {cli: _place_impl(srv, cli, name=name) for cli in clis} for name, srv in servers.items() if isinstance(srv, dict)}
 
 
-def plan(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = CLIS) -> dict[str, dict[str, Placement]]:
-    """name -> cli -> Placement, for every server."""
-    return _plan_impl(servers, clis)
-
-
 def _problems_impl(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = CLIS) -> list[str]:
     """What makes the plan incoherent, in plain words: a CLI that would be told to use a gateway it does not have."""
     found: list[str] = []

@@ -411,59 +411,7 @@ class OpenClawService:
         return False, None, None
 
 
-def status(**kwargs: Any) -> dict[str, Any]:
-    """Inspect OpenClaw gateway status via a temporary service instance."""
-    dry_run = kwargs.pop("dry_run", False)
-    return OpenClawService(**kwargs).status(dry_run=dry_run)
-
-
-def install(**kwargs: Any) -> dict[str, Any]:
-    """Install OpenClaw gateway via a temporary service instance."""
-    dry_run = kwargs.pop("dry_run", False)
-    return OpenClawService(**kwargs).install(dry_run=dry_run)
-
-
-def stop(**kwargs: Any) -> dict[str, Any]:
-    """Stop OpenClaw gateway via a temporary service instance."""
-    dry_run = kwargs.pop("dry_run", False)
-    return OpenClawService(**kwargs).stop(dry_run=dry_run)
-
-
-def start(**kwargs: Any) -> dict[str, Any]:
-    """Start OpenClaw gateway via a temporary service instance."""
-    dry_run = kwargs.pop("dry_run", False)
-    return OpenClawService(**kwargs).start(dry_run=dry_run)
-
-
-def restart(
-    wait: bool = True,
-    timeout_s: float = DEFAULT_RESTART_TIMEOUT_SECONDS,
-    **kwargs: Any,
-) -> dict[str, Any]:
-    """Restart OpenClaw gateway via a temporary service instance."""
-    dry_run = kwargs.pop("dry_run", False)
-    return OpenClawService(**kwargs).restart(wait=wait, timeout_s=timeout_s, dry_run=dry_run)
-
-
-@contextlib.contextmanager
-def stopped(
-    wait: bool = True,
-    timeout_s: float = DEFAULT_RESTART_TIMEOUT_SECONDS,
-    **kwargs: Any,
-) -> Iterator[dict[str, Any]]:
-    """Context manager holding OpenClaw gateway stopped."""
-    dry_run = kwargs.pop("dry_run", False)
-    svc = OpenClawService(**kwargs)
-    with svc.stopped(wait=wait, timeout_s=timeout_s, dry_run=dry_run) as res:
-        yield res
-
-
 def extra_services(**kwargs: Any) -> list[dict[str, Any]]:
     """The gateway registrations other than the managed service, via a temporary instance."""
     return OpenClawService(**kwargs).extra_services()
 
-
-def uninstall(**kwargs: Any) -> dict[str, Any]:
-    """Uninstall OpenClaw gateway via a temporary service instance."""
-    dry_run = kwargs.pop("dry_run", False)
-    return OpenClawService(**kwargs).uninstall(dry_run=dry_run)

@@ -80,7 +80,7 @@ def test_firme_pubbliche_invariate() -> None:
     assert list(inspect.signature(provision.validate_deps).parameters) == ["deps", "server"]
     assert list(inspect.signature(provision.workspace_path).parameters) == ["deps", "state_dir"]
     assert list(inspect.signature(provision.ensure_deps).parameters) == ["deps", "state_dir", "install", "server"]
-    assert list(inspect.signature(provision.report_unsatisfied_deps).parameters) == ["vault_data", "state_dir"]
+    assert not hasattr(provision, "report_unsatisfied_deps")
 
 
 def test_wrapper_pubblici_delegano_a_helper_privati() -> None:
@@ -89,14 +89,12 @@ def test_wrapper_pubblici_delegano_a_helper_privati() -> None:
         "def _validate_deps_impl",
         "def _workspace_path_impl",
         "def _ensure_deps_impl",
-        "def _report_unsatisfied_deps_impl",
     ):
         assert name in src, f"helper privato mancante: {name}"
     for public, private in (
         ("def validate_deps", "_validate_deps_impl("),
         ("def workspace_path", "_workspace_path_impl("),
         ("def ensure_deps", "_ensure_deps_impl("),
-        ("def report_unsatisfied_deps", "_report_unsatisfied_deps_impl("),
     ):
         start = src.index(public)
         nxt = src.find("\ndef ", start + len(public))

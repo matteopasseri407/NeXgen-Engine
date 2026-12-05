@@ -20,7 +20,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core.cli import build_parser  # noqa: E402
-from nexgen_core.shims import COMMANDS, LEGACY_ALIASES, install_shims  # noqa: E402
+from nexgen_core.shims import LEGACY_ALIASES, install_shims  # noqa: E402
 
 #: Le voci di traduzione che esistevano solo per l'aiuto del wrapper.
 RETIRED_TRANSLATIONS = ("Firecrawl Local CLI (v2)", "Check the service status", "local default")
@@ -52,7 +52,6 @@ def test_il_verbo_firecrawl_non_e_piu_un_sottocomando() -> None:
 
 def test_nessun_alias_storico_si_chiama_firecrawl_local() -> None:
     assert "firecrawl-local" not in LEGACY_ALIASES
-    assert "firecrawl-local" not in dict(COMMANDS)
     assert "agent-sync" in LEGACY_ALIASES and "council" in LEGACY_ALIASES
 
 

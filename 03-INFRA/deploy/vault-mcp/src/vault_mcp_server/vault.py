@@ -402,9 +402,6 @@ class VaultService:
     def root(self) -> Path:
         return self._settings.vault_root
 
-    def note_count(self) -> int:
-        return len(self._get_index().records)
-
     def get_start_here(self) -> dict[str, Any]:
         index = self._get_index()
         preferred_names = [

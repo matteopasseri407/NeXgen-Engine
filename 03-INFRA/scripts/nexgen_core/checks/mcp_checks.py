@@ -510,7 +510,8 @@ def check_mcp_deps(manifest_path: Path, state_dir: Path) -> CheckOutcome:
     """
     try:
         data = load_mcp_manifest(manifest_path)
-    except Exception:  # noqa: BLE001 - check failure is reported, never raises
+    except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises
+        logger.debug("ignoring unreadable MCP manifest (%s)", type(exc).__name__)
         return CheckOutcome(
             id="mcp.deps",
             severity=Severity.UNDETERMINED,

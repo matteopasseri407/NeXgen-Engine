@@ -425,7 +425,7 @@ def _section_for_tool(section_heading: str | None, section: str | None) -> str:
 def _health_body() -> dict[str, Any]:
     """Liveness only, and the one identity a deployment is measured by.
 
-    No vault walk here: note_count() on every scrape is both a cost and an
+    No vault walk here: walking it on every scrape is both a cost and an
     unauthenticated disclosure. Orchestrators need up/down, so that is what the
     route answers, plus the short engine commit the image was built from: the
     doctor compares that with the engine checkout that describes the deployment,

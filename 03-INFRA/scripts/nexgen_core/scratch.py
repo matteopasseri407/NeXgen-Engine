@@ -24,7 +24,7 @@ privilege, and the per-user folder keeps two accounts from sharing one root.
 
 When none of them works the answer is None, and the caller keeps the default:
 the suite still runs, it is just noisier for the gateway. Silence would be
-worse, so `describe` says what happened in one line a caller can print.
+worse, so a caller can say what happened in one line instead of guessing.
 
 Cleanup is pytest's own: `PYTEST_DEBUG_TEMPROOT` makes it keep its numbered
 `pytest-of-<user>` trees under that root and rotate the oldest away, which is
@@ -147,11 +147,3 @@ def apply_to_pytest(
         return None
     values[PYTEST_TEMPROOT_VAR] = str(root)
     return root
-
-
-def describe(home: Path | None = None, platform: str | None = None) -> str:
-    """One line about the scratch root, for a report or a log: never an exception."""
-    root = scratch_root(home=home, platform=platform)
-    if root is None:
-        return "scratch files stay in the system temporary directory"
-    return f"scratch files go to {root}, outside the home"
