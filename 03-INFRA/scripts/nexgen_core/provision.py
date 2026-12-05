@@ -368,4 +368,3 @@ def ensure_deps(deps: dict[str, Any], state_dir: Path, install: bool = False, se
     offline-safe check (markers and tool presence only).
     """
     return _ensure_deps_impl(deps, state_dir, install=install, server=server)
-

@@ -414,4 +414,3 @@ class OpenClawService:
 def extra_services(**kwargs: Any) -> list[dict[str, Any]]:
     """The gateway registrations other than the managed service, via a temporary instance."""
     return OpenClawService(**kwargs).extra_services()
-
