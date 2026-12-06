@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import logging
 import os
-import subprocess
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -36,7 +35,6 @@ from nexgen_core.paths import (
     resolve_state_dir,
     resolve_vault_data,
 )
-from nexgen_core.processes import no_window_kwargs
 from nexgen_core.updater import (
     EXIT_REFUSED as UPDATE_EXIT_REFUSED,
     EXIT_ROLLBACK_FAILED as UPDATE_EXIT_ROLLBACK_FAILED,
@@ -59,27 +57,6 @@ _AUTO_UPDATE_OFF = {"0", "false", "no", "off"}
 def auto_update_enabled(environ: Mapping[str, str] | None = None) -> bool:
     value = (os.environ if environ is None else environ).get(AUTO_UPDATE_ENV, "")
     return value.strip().lower() not in _AUTO_UPDATE_OFF
-
-
-def refresh_update_cache_from_checkout(engine_root: Path) -> bool:
-    """Refresh the update cache from the checkout's own origin, without a console window.
-
-    One job: the beat's own reading of the checkout. The beat is started by a scheduled
-    task nobody is watching, so nothing it starts may put a console on the screen; every
-    other spawn on this path already asks for that, and this one did not. True means the
-    cache was refreshed from a readable checkout.
-    """
-    from nexgen_core.tools.update_notifier import refresh_update_cache
-
-    probe = subprocess.run(
-        ["git", "-C", str(engine_root), "rev-parse", "--show-toplevel"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=20,
-        **no_window_kwargs(),
-    )
-    if probe.returncode != 0 or not probe.stdout.strip():
-        return False
-    refresh_update_cache(probe.stdout.strip())
-    return True
 
 
 def _system_uptime_seconds() -> float | None:
@@ -374,10 +351,6 @@ class Heartbeat:
         regularly without holding the guard lock."""
         liveness_ok, liveness_msg = self.check_liveness()
         self_upgrade = self.run_self_upgrade()
-        try:
-            refresh_update_cache_from_checkout(self.engine_root)
-        except Exception as exc:  # noqa: BLE001 - offline cache refresh never fails the beat
-            logger.debug("background update-cache refresh skipped (%s)", type(exc).__name__)
         return {
             "liveness_ok": liveness_ok,
             "liveness_msg": liveness_msg,

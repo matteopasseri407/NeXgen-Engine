@@ -1,6 +1,6 @@
 """How a note from the sync cycle says it is a warning or an error.
 
-Skills, runtimes, shims, the notifier and the pin bump all return plain
+Skills, runtimes, shims and the pin bump all return plain
 strings, and the severity rode in a prefix that each of them typed by hand and
 each reader matched by hand. The two sides drifted: `skill_sources` wrote
 `[WARNING]`, the guard counted `[WARN]` and `[AVVISO]` (which nothing writes),

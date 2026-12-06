@@ -234,11 +234,6 @@ MESSAGES: dict[str, str] = {
     "The last lines of a service that won't start": 'Le ultime righe di un servizio che non parte',
     'Connector variables written to {target}': 'Variabili dei connettori scritte in {target}',
     'Tools shipped with the engine': 'Utensili distribuiti con il motore',
-    'Configure user autostart': 'Configura avvio automatico utente',
-    'Install the shell startup notice': "Installa l'avviso all'avvio della shell",
-    'With an install flag: remove instead of installing': "Con un flag d'installazione: rimuovi invece di installare",
-    'With shell hook: only this shell': 'Con hook shell: solo questa shell',
-    'Update notice lanes not ensured: {error}': 'Avvisi di update non garantiti: {error}',
     'The trustworthy local time, with sync status': "L'ora locale attendibile, con lo stato della sincronizzazione",
     "Open a folder in the system's file manager": 'Apri una cartella nel gestore file del sistema',
     'Start or revive Chrome on the debug port': 'Avvia o rianima Chrome sulla porta di debug',
@@ -1170,10 +1165,6 @@ MESSAGES: dict[str, str] = {
         'Sposta il lavoro nella tua corsia dev/<agent> e verificalo prima di integrarlo.',
     'Lock timeout must be finite.':
         'Il timeout del lock deve essere un numero finito.',
-    'Shell hook: cannot update {path}.':
-        'Hook della shell: impossibile aggiornare {path}.',
-    'Shell hook: unrecognized managed block in {path}; preserved.':
-        'Hook della shell: blocco gestito non riconosciuto in {path}, conservato. Rimuovilo manualmente dopo averlo controllato.',
 
     # --- Falla traballanti: scheduler/moduli/runtime/monitor ------------------
     "template condition on unknown variable '.{name}'":
@@ -1224,8 +1215,6 @@ MESSAGES: dict[str, str] = {
         'Installa il programma mancante, oppure disattiva il server nel manifest su questa macchina.',
     'Every stdio MCP server has a program to start':
         'Ogni server MCP locale ha un programma da avviare',
-    'Could not record the choice in {path}: {error}':
-        'Impossibile salvare la scelta in {path}: {error}',
     "Refusing to publish: {remote} is the engine's public repository ({url}), and the vault is private. The commit stays local; point the remote at your own private repository.":
         "Pubblicazione rifiutata: {remote} è il repository pubblico dell'engine ({url}) e il vault è privato. Il commit resta locale; punta il remote al tuo repository privato.",
     "No remote of the Vault points at the engine's public repository":

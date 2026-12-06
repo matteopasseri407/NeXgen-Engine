@@ -1,7 +1,7 @@
 """The doctor's one line about third-party updates: what waits for a yes, what needs a look.
 
 One job: make the guardian's verdict visible where the owner already looks. Until this existed, the
-verdict file was read only by `nexgen info` and the notifier lanes, so a machine could sit with eight
+verdict file was read only by `nexgen info`, so a machine could sit with eight
 held updates for a year and `nexgen doctor` stayed green and silent.
 
 It never fetches and never applies: it reads the two files the hourly watch leaves behind, and the

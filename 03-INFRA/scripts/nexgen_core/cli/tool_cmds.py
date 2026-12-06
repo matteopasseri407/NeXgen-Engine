@@ -5,6 +5,7 @@ stays its own module: this is just the hook into the dispatcher.
 """
 from __future__ import annotations
 
+import argparse
 import sys
 
 from nexgen_core.i18n import t
@@ -42,15 +43,9 @@ def _register_utilities(sub) -> None:
 
 
 def _register_update_notifier(tsub) -> None:
-    """The update notice: the check, the prompt, and where it is installed."""
-    q = tsub.add_parser("update-notifier", help=t("Check for engine updates and display native UI prompt"))
-    q.add_argument("--force", action="store_true", help=t("Ignore time throttle and prompt if update available"))
-    q.add_argument("--demo", action="store_true", help=t("Simulate prompt dialog for test"))
-    q.add_argument("--install-autostart", action="store_true", help=t("Configure user autostart"))
-    q.add_argument("--install-shell-hook", action="store_true", help=t("Install the shell startup notice"))
-    q.add_argument("--remove", action="store_true", help=t("With an install flag: remove instead of installing"))
-    q.add_argument("--shell", choices=["bash", "powershell"], default=None, help=t("With shell hook: only this shell"))
-    q.set_defaults(func=cmd_update_notifier)
+    """A retired verb that stays as a no-op: shell hooks and boot tasks written by older engines still call it."""
+    q = tsub.add_parser("update-notifier", help=argparse.SUPPRESS)
+    q.set_defaults(func=lambda args: 0)
 
 
 def _register_mcp_block(sub) -> None:
@@ -213,21 +208,6 @@ def _register_usage(sub) -> None:
 def _usage(parser) -> int:
     parser.print_help()
     return 0
-
-
-def cmd_update_notifier(args) -> int:
-    from nexgen_core.tools import update_notifier
-
-    argv = list(_all(args))
-    for flag, token in (("force", "--force"), ("demo", "--demo"),
-                        ("install_autostart", "--install-autostart"),
-                        ("install_shell_hook", "--install-shell-hook"),
-                        ("remove", "--remove")):
-        if getattr(args, flag, False) and token not in argv:
-            argv.append(token)
-    if getattr(args, "shell", None):
-        argv.extend(["--shell", args.shell])
-    return update_notifier.main(argv)
 
 
 def cmd_now(args) -> int:

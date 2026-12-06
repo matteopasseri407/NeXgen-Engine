@@ -60,7 +60,6 @@ home e non cambia niente.
 | Ripiego della versione in un checkout sorgente | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Dispatch della CLI locale e configurazione della corsia | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; comandi in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | Persistenza dei token OAuth e payload di refresh | `nexgen_local/connectors/token_store.py`; richieste ai provider in `auth.py` e `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
-| Cache degli aggiornamenti, avvisi sulle skill, richieste e hook di shell e avvio | `nexgen_core/tools/notifier_state.py`, `notifier_skills.py`, `notifier_prompt.py`, `notifier_boot.py` | `test_nexgen_update_notifier.py`, `test_nexgen_stabilization_contracts.py` |
 | Id delle proposte, approvazione esclusiva e tentativi durevoli | `nexgen_local/proposals.py`; il cancello di upload in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
 | Componenti di terze parti dentro i moduli (`upstream:` nel catalogo dei moduli) | `nexgen_core/modules.py` (la dichiarazione), `nexgen_core/depwatch.py` (legge il pin, interroga monte) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
 | Pulizia dei sottoprocessi posseduti e adapter di avvio Windows | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
@@ -123,8 +122,7 @@ in un file diverso.
 
 `cmds/base.py` possiede la configurazione della CLI locale e l'adapter dei modelli, compreso il confine di compatibilità
 per i chiamanti più vecchi che fanno patch su `cli._config` o `cli._llm`. I comandi di dominio importano quegli helper
-direttamente. `update_notifier.py` tiene i punti di ingresso dei comandi; cache, avvisi sulle skill, richieste e hook di
-avvio hanno ciascuno il proprio proprietario. I modelli degli hook di shell vivono solo in `notifier_boot.py`. Google e
+direttamente. Google e
 Outlook condividono pubblicazione dei token e fusione dei payload di refresh tramite `token_store.py`, mentre ogni
 provider mantiene il proprio endpoint e i propri scope. La diagnostica dei guasti su credenziali e manifest registra
 l'operazione e il tipo di eccezione; i messaggi grezzi delle eccezioni possono contenere URL di token o contenuti di

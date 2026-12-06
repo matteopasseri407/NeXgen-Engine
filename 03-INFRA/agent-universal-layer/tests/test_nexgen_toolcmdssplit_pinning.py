@@ -23,7 +23,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core.cli import tool_cmds as tc_mod  # noqa: E402
 
 MCP_VERBS = {"add", "try", "trials", "promote", "drop", "list", "bump", "plan", "check"}
-TOOL_VERBS = {"now", "open", "chrome", "update-notifier"}
+TOOL_VERBS = {"now", "open", "chrome"}
 
 
 def _no_real_commands_no_network(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -130,6 +130,16 @@ def test_unknown_verb_rejected_with_clear_error(capsys: pytest.CaptureFixture) -
         parser.parse_args(["mcp", "verbo-inesistente-xyz"])
     assert exc2.value.code != 0
     assert "invalid choice" in capsys.readouterr().err
+
+
+def test_a_shell_hook_written_by_an_older_engine_still_exits_quietly(capsys: pytest.CaptureFixture) -> None:
+    """The update notice is gone, but its hook may still sit in a shell profile or a boot task."""
+    from nexgen_core.cli import main
+
+    for flags in (["--shell-check"], ["--boot"], ["--force"]):
+        assert main(["tool", "update-notifier", *flags]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == ""
 
 
 def test_public_signatures_unchanged() -> None:

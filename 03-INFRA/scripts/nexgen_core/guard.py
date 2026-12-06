@@ -32,7 +32,7 @@ from nexgen_core.action_notes import ERROR, WARN, is_error, is_warning  # noqa: 
 from nexgen_core.beat import Heartbeat
 from nexgen_core.errors import AlignmentError
 from nexgen_core.config import load_mcp_manifest, load_skills_manifest
-from nexgen_core.git_ops import get_current_branch, resolve_remotes, run_git
+from nexgen_core.git_ops import get_current_branch, resolve_remotes
 from nexgen_core.guard_instructions import _same_file  # noqa: F401 - kept importable from this module
 from nexgen_core.guard_result import GuardMode, GuardResult
 from nexgen_core.i18n import t
@@ -110,24 +110,6 @@ class GuardRunner:
         """Puts the managed block in every OpenClaw agent workspace's AGENTS.md."""
         return guard_instructions.align_openclaw_instructions(self)
 
-    def _refresh_update_cache_best_effort(self) -> None:
-        """Records the newest released tag for the shell-startup notice.
-
-        The guard already talked to the network (git inspection fetches),
-        so one read-only `ls-remote` more is marginal -- and it is what
-        feeds `nexgen tool update-notifier --shell-check` without any
-        network at shell startup. Silent by design: an offline machine
-        keeps yesterday's cache, which beats an error in a recurring job.
-        """
-        try:
-            from nexgen_core.tools.update_notifier import refresh_update_cache
-
-            probe = run_git(self.engine_root, "rev-parse", "--show-toplevel")
-            if probe.returncode == 0 and probe.stdout.strip():
-                refresh_update_cache(probe.stdout.strip())
-        except Exception as exc:  # noqa: BLE001 - offline cache refresh never fails the guard
-            logger.debug("background update-cache refresh skipped (%s)", type(exc).__name__)
-
     def apply_runtime_permissions(self) -> list[str]:
         """Guardrail hook for every installed CLI."""
         return guard_permissions.apply_runtime_permissions(self)
@@ -166,7 +148,6 @@ class GuardRunner:
                 # otherwise the user believes they are synchronized while
                 # every CLI still runs yesterday's configs.
                 if mode == GuardMode.PULL:
-                    self._refresh_update_cache_best_effort()
                     abort = self._phase_preflight(mode)
                     if abort is not None:
                         return abort
@@ -403,9 +384,7 @@ class GuardRunner:
             actions.append(t("Commands realigned ({count})", count=len(repaired)))
 
     def _phase_scheduler(self, actions: list[str], branch: str) -> None:
-        """Startup self-alignment installation (systemd / scheduled task),
-        plus the update notice lanes: shell hook and boot-time check are
-        drift like any other, so the guard keeps them installed."""
+        """Startup self-alignment installation (systemd / scheduled task)."""
         sched_ok = install_scheduler(
             home=self.home,
             engine_root=self.engine_root,
@@ -418,10 +397,6 @@ class GuardRunner:
             actions.append(t("Startup self-alignment configured"))
         else:
             actions.append(WARN + t("Startup self-alignment reported no success and no error; verify with `nexgen doctor`"))
-        from nexgen_core.tools.update_notifier import ensure_boot_check, ensure_shell_hook
-
-        actions.extend(ensure_shell_hook(self.home))
-        actions.extend(ensure_boot_check(self.home))
 
     def _phase_modules(self, actions: list[str]) -> None:
         """Modules this machine declared: their commands and units
@@ -497,4 +472,3 @@ class GuardRunner:
             warns = sum(1 for action in actions if is_warning(action))
             self.heartbeat.record_liveness(warnings=warns, failed_phases=failed or ())
             actions.append(t("Liveness recorded successfully"))
-            self._refresh_update_cache_best_effort()

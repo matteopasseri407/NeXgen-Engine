@@ -16,8 +16,8 @@ Three verdicts, in order of trust:
   rewritten history, minor/major npm jumps). Per-item manual review.
 
 NEVER notifies, NEVER writes pins or manifests: v1 only writes the
-machine-readable verdict file next to depwatch's report, for the
-notifier lanes and a future batch-apply command to read. Being offline
+machine-readable verdict file next to depwatch's report, for
+`nexgen info` and a future batch-apply command to read. Being offline
 is not an incident: git/npm failures hold the item, they never fail
 the run.
 """

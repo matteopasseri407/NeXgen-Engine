@@ -289,20 +289,6 @@ def test_text_writer_edits_through_a_symlink_instead_of_replacing_it(tmp_path):
     assert target.read_text(encoding="utf-8") == "# mine\n# hook\n"
 
 
-def test_shell_hook_installation_keeps_a_dotfiles_symlink(tmp_path):
-    from nexgen_core.tools.notifier_boot import _BASH_HOOK, _append_once
-
-    target = tmp_path / "dotfiles" / "bashrc"
-    target.parent.mkdir()
-    target.write_text("export A=1\n", encoding="utf-8")
-    link = tmp_path / ".bashrc"
-    link.symlink_to(target)
-
-    assert _append_once(link, _BASH_HOOK) is True
-    assert link.is_symlink()
-    assert "NeXgen Engine update notice" in target.read_text(encoding="utf-8")
-
-
 def test_a_symlinked_instruction_pointer_never_overwrites_the_canonical_file(sandbox):
     """Guard rail on the fix above: the Claude pointer is a derivative the engine
     regenerates. If the user made it a symlink to the canonical bootstrap,

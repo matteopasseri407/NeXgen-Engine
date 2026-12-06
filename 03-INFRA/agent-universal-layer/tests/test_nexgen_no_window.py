@@ -352,30 +352,6 @@ def test_the_hourly_groom_job_stays_windowless(monkeypatch):
 
 
 @windows_only
-def test_the_heartbeat_checkout_probe_stays_windowless(tmp_path, monkeypatch):
-    """The beat is installed as a hidden scheduled task: a console here is nobody's window."""
-    from types import SimpleNamespace
-
-    from nexgen_core import beat, processes
-
-    captured: dict = {}
-    refreshed: list[str] = []
-
-    def fake_run(argv, **kwargs):
-        captured.update(kwargs)
-        return subprocess.CompletedProcess(argv, 0, f"{tmp_path}\n", "")
-
-    monkeypatch.setattr(processes, "os", SimpleNamespace(name="nt"))
-    monkeypatch.setattr(beat.subprocess, "run", fake_run)
-    monkeypatch.setattr("nexgen_core.tools.update_notifier.refresh_update_cache", refreshed.append)
-
-    assert beat.refresh_update_cache_from_checkout(tmp_path) is True
-    assert captured.get("creationflags", 0) & 0x08000000
-    assert "startupinfo" in captured
-    assert refreshed == [str(tmp_path)]
-
-
-@windows_only
 def test_the_flags_do_not_break_a_nested_batch_or_powershell_launch():
     """A flag that stops a working launch is worse than the window it hides.
 

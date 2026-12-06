@@ -9,7 +9,6 @@ import os
 import pytest
 
 from nexgen_core import beat, files, git_ops, megaphone, module_install, scheduler
-from nexgen_core.tools import notifier_boot
 from nexgen_local.connectors import auth, token_store
 from nexgen_local.version import engine_version
 
@@ -39,22 +38,6 @@ def test_local_config_compatibility_allows_wrapping_original(tmp_path, monkeypat
     args = SimpleNamespace(vault=tmp_path)
     assert drive._config(args).vault_root == tmp_path
     assert called == [args]
-
-
-def test_failed_governor_inventory_publication_is_reported(tmp_path, monkeypatch, capsys):
-    from types import SimpleNamespace
-
-    script = tmp_path / "03-INFRA" / "governor-publish-inventory.py"
-    script.parent.mkdir()
-    script.write_text("# synthetic publisher\n", encoding="utf-8")
-    monkeypatch.setattr("nexgen_core.paths.resolve_vault_data", lambda: tmp_path)
-    monkeypatch.setattr(notifier_boot.subprocess, "run", lambda *a, **k: SimpleNamespace(
-        returncode=7, stdout="", stderr="synthetic failure"))
-    notifier_boot._publish_inventory()
-    output = capsys.readouterr().out
-    assert "non pubblicato" in output
-    assert "7" in output
-    assert "nexgen boot-check" in output
 
 
 @pytest.mark.parametrize("transport", ["telegram", "webhook"])
@@ -173,8 +156,6 @@ def test_failed_token_permissions_do_not_publish_credentials(tmp_path, monkeypat
 
 @pytest.mark.parametrize("writer", [
     lambda p, s: module_install._write_if_different(p, s, False),
-    notifier_boot._write_if_different,
-    lambda p, s: notifier_boot._write_text_if_different(str(p), s),
 ])
 def test_refactored_writers_preserve_previous_bytes_on_failure(writer, tmp_path, monkeypatch):
     target = tmp_path / "managed"

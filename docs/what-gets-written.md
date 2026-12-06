@@ -281,13 +281,6 @@ writers.
   adapter, never part of the public engine): that script is relinked, or copied when symlink privileges are
   unavailable, to `~/.local/bin/local-model-agent.ps1`, alongside two stable wrappers,
   `~/.local/bin/local-worker.ps1` and `~/.local/bin/local-agent.ps1`.
-- Update notice in your shell and at login, with an off switch. The guard keeps a guarded block in `~/.bashrc`, plus
-  `~/.zshrc`, fish and PowerShell profiles where those shells exist here (a PowerShell profile is written only where
-  `pwsh` is installed or the profile already exists), and a boot-time check: a systemd user timer and XDG autostart on
-  Linux, a logon task on Windows. `nexgen tool update-notifier --install-shell-hook --remove` and
-  `--install-autostart --remove` remove them and record the choice in `update-notifier-optout.txt` in the
-  machine-local state directory, so the next guard cycle does not put them back; the matching install command lifts
-  it.
 - Antigravity's four config paths. `~/.gemini/config/mcp_config.json` is the canonical file;
   `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/mcp_config.json` are links to it, copies where links cannot
   be made. A real file already at one of those three paths is backed up beside itself first, and any servers it holds

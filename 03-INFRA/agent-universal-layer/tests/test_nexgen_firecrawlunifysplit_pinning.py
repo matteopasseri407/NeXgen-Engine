@@ -46,7 +46,7 @@ def test_il_verbo_firecrawl_non_e_piu_un_sottocomando() -> None:
         action.choices for action in tools._actions if isinstance(action, argparse._SubParsersAction)
     )
     assert "firecrawl" not in choices
-    assert {"now", "open", "chrome", "update-notifier"} <= set(choices)
+    assert {"now", "open", "chrome"} <= set(choices)
     assert verbs, "il verbo tool non ha sottocomandi: la verifica sarebbe vuota"
 
 

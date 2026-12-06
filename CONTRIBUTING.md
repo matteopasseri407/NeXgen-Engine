@@ -58,7 +58,6 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
-| Update cache, skill notices, prompts and shell/boot hooks | `nexgen_core/tools/notifier_state.py`, `notifier_skills.py`, `notifier_prompt.py`, `notifier_boot.py` | `test_nexgen_update_notifier.py`, `test_nexgen_stabilization_contracts.py` |
 | Proposal ids, exclusive approval and durable attempts | `nexgen_local/proposals.py`; the upload gate in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
 | Third-party components inside modules (`upstream:` in the module catalog) | `nexgen_core/modules.py` (the declaration), `nexgen_core/depwatch.py` (reading the pin, asking upstream) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
 | Owned subprocess cleanup and Windows launch adapters | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
@@ -116,9 +115,7 @@ the durable attempt into a different file.
 
 
 `cmds/base.py` owns the local CLI configuration and model adapter, including the compatibility boundary for older
-callers that patch `cli._config` or `cli._llm`. Domain commands import those helpers directly. `update_notifier.py`
-keeps the command entry points; cache, skill notices, prompts and boot hooks each have their own owner. Shell hook
-templates live only in `notifier_boot.py`. Google and Outlook share token publication and refresh-payload merging
+callers that patch `cli._config` or `cli._llm`. Domain commands import those helpers directly. Google and Outlook share token publication and refresh-payload merging
 through `token_store.py`, while each provider keeps its endpoint and scopes. Failure diagnostics around credentials and
 manifests log the operation and the exception type; raw exception messages can include token URLs or configuration
 contents, so keep those payloads out of logs.

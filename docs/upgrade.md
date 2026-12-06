@@ -44,29 +44,9 @@ in `sync/remotes.yaml`) and remembers the choice with `nexgen update --channel n
 `developer` only when it is signed and its CI gates (leak scan, Linux suite, fast Windows gate) are green on that
 commit. `beta` follows only the newest signed commit the full nightly suite has proved on Windows and Linux.
 
-## Startup notice (one prompt per day, launch or skip)
+## Update notices
 
-Every interactive shell can tell you an upgrade is pending and offer to launch it. The guard installs both lanes on
-every apply, on Linux and Windows: a shell hook plus a boot-time check, which is XDG autostart and a boot timer on
-Linux and a logon task on Windows. Install or remove them by hand with:
-
-```bash
-nexgen tool update-notifier --install-shell-hook   # bash + PowerShell
-nexgen tool update-notifier --install-autostart    # graphical dialog lane (Linux)
-```
-
-Graphical prompts carry the engine logo (`assets/nexgen-logo.jpg`, resolved from the checkout when the dialog opens,
-with the stock icon as fallback when the checkout ships without assets): Linux zenity dialogs through `--window-icon`
-and `notify-send` through `--icon`, Windows passive toasts through BurntToast `-AppLogo`. The logo rides notifications
-that are already being shown, and no fixed icon is installed anywhere. Blocking `MessageBox` prompts stay text only,
-because that API cannot carry a custom image.
-
-Each new shell then runs `--shell-check`: a cache read, never the network, and a stale cache refreshes detached in the
-background. When an upgrade is pending you get one line plus `Aggiorna ora? [s/N]`, at most once per day per version.
-"Yes" hands the terminal to the interactive `nexgen update`, release notes first and its own confirmation second.
-"No" stays silent until tomorrow. The guard cycle and the hourly heartbeat refresh the cache with a read-only tag
-lookup, silent when offline, so the prompt never holds a shell startup hostage. Remove it with
-`nexgen tool update-notifier --install-shell-hook --remove`.
+The engine no longer prints an update prompt in your shell or at login. `nexgen update --check` says whether a newer release exists, and the hourly heartbeat applies patch releases by itself and tells you through the megaphone when an update was refused or rolled back. A shell hook or boot task that an older engine left behind calls a command that now does nothing, so it is harmless; delete it when you like.
 
 ## Upgrading
 

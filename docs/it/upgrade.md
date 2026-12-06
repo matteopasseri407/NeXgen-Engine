@@ -46,30 +46,9 @@ Le build di sviluppo sono per chi lavora al motore. Il valore predefinito è `st
 (leak scan, suite Linux, gate Windows veloce) sono verdi su quel commit. `beta` segue solo l'ultimo commit firmato che
 la suite nightly completa ha dimostrato su Windows e Linux.
 
-## Avviso all'avvio (un invito al giorno, lancia o salta)
+## Avvisi di aggiornamento
 
-Ogni shell interattiva può dirti che c'è un aggiornamento in attesa e proporti di lanciarlo. La guardia installa
-entrambe le corsie a ogni apply, su Linux e Windows: hook di shell più controllo all'avvio, cioè autostart XDG e un
-timer di boot su Linux e un'attività all'accesso su Windows. Per installarli o rimuoverli a mano:
-
-```bash
-nexgen tool update-notifier --install-shell-hook   # bash + PowerShell
-nexgen tool update-notifier --install-autostart    # corsia con finestra grafica (Linux)
-```
-
-Le richieste grafiche portano il logo del motore (`assets/nexgen-logo.jpg`, risolto dal checkout quando la finestra si
-apre, con l'icona di sistema come ripiego se il checkout non ha gli asset): finestre zenity su Linux tramite
-`--window-icon` e `notify-send` tramite `--icon`, toast passivi su Windows tramite BurntToast `-AppLogo`. Il logo viaggia
-su notifiche che vengono già mostrate, e nessuna icona fissa viene installata da nessuna parte. Le finestre bloccanti
-`MessageBox` restano solo testo, perché quell'API non può portare un'immagine propria.
-
-Da lì ogni nuova shell esegue `--shell-check`: una lettura di cache, mai la rete, e una cache vecchia si aggiorna in
-sottofondo staccata. Quando c'è un aggiornamento in attesa ricevi una riga più `Aggiorna ora? [s/N]`, al massimo una
-volta al giorno per versione. "Sì" passa il terminale al `nexgen update` interattivo, prima le note di rilascio e poi
-la sua conferma. "No" resta zitto fino a domani. La cache viene aggiornata dal ciclo di guardia e dal battito orario,
-con una lettura dei tag in sola lettura, silenziosa quando sei offline, così l'invito non tiene mai in ostaggio l'avvio
-di una shell. Per toglierlo:
-`nexgen tool update-notifier --install-shell-hook --remove`.
+Il motore non stampa più un invito ad aggiornare nella shell o all'accesso. `nexgen update --check` dice se esiste una release più nuova, e il battito orario applica da solo le release di patch e ti avvisa tramite il megafono quando un aggiornamento è stato rifiutato o annullato. Un hook di shell o un'attività di avvio lasciati da un motore più vecchio chiamano un comando che ora non fa niente, quindi sono innocui; toglili quando vuoi.
 
 ## Aggiornare
 

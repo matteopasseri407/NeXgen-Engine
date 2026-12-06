@@ -16,8 +16,8 @@ NEVER notifies (no alerts, ever). Being offline is not an incident: if no
 check reaches upstream, it writes nothing and reports nothing, because a
 workstation is offline all the time. The produced report
 (``third-party-upgrades.md``) plus its machine-readable sidecar
-(``nexgen/third-party-status.json``, same stale set for the
-update-notifier lanes) live in the machine-local state folder and never
+(``nexgen/third-party-status.json``, same stale set for
+`nexgen info`) live in the machine-local state folder and never
 sync. Stdlib only, always with short timeouts.
 """
 from __future__ import annotations
@@ -445,10 +445,10 @@ def run_depwatch(
 
 
 def _write_status_sidecar(state_dir: Path, findings: list[PinFinding]) -> None:
-    """Machine-readable twin of the report for the update-notifier lanes.
+    """Machine-readable twin of the report for `nexgen info`.
 
-    The shell hook and the GUI timer must never touch the network: they
-    read this file only. Written exactly when the report is written, so
+    `nexgen info` must never touch the network: it
+    reads this file only. Written exactly when the report is written, so
     "no sidecar" unambiguously means "nothing fresh to show".
     """
     try:

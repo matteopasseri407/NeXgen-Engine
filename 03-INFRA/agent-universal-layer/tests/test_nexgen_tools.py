@@ -336,24 +336,3 @@ def test_context_rejects_negative_hops(tmp_path: Path):
 
     with pytest.raises(ValueError):
         build_context(_context_vault(tmp_path), "hub", hops=-1)
-
-
-def test_update_notifier_check(monkeypatch, tmp_path: Path):
-    from nexgen_core.tools import update_notifier
-
-    home = tmp_path / "home"
-    home.mkdir()
-    monkeypatch.setenv("NEXGEN_HOME", str(home))
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("AGENT_STATE_DIR", str(tmp_path / "state"))
-
-    # Mock no updates
-    monkeypatch.setattr("nexgen_core.updater.EngineUpdater.check_updates", lambda: (False, "v2.1.4", "v2.1.4"))
-    assert update_notifier.cmd_check(force=True) == 0
-
-    # Mock update available with prompt declined
-    monkeypatch.setattr("nexgen_core.updater.EngineUpdater.check_updates", lambda: (True, "v2.1.4", "v2.1.5"))
-    monkeypatch.setattr(update_notifier, "_prompt_user", lambda *args, **kwargs: False)
-    assert update_notifier.cmd_check(force=True) == 0
-    assert update_notifier._dismissed_today("v2.1.5")
-

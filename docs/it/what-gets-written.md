@@ -249,13 +249,6 @@ riportare l'interruttore a `false` fa tornare i writer classici.
   bring-your-own, mai parte del motore pubblico): quello script viene ricollegato, o copiato quando i privilegi di
   symlink mancano, in `~/.local/bin/local-model-agent.ps1`, accanto a due wrapper stabili,
   `~/.local/bin/local-worker.ps1` e `~/.local/bin/local-agent.ps1`.
-- Avviso di aggiornamento nella shell e all'accesso, con un interruttore per spegnerlo. La guardia tiene un blocco
-  gestito in `~/.bashrc`, più `~/.zshrc`, fish e i profili PowerShell dove quelle shell esistono (un profilo PowerShell
-  viene scritto solo dove `pwsh` è installato o il profilo esiste già), e un controllo all'avvio: un timer utente
-  systemd e l'autostart XDG su Linux, un'attività all'accesso su Windows.
-  `nexgen tool update-notifier --install-shell-hook --remove` e `--install-autostart --remove` li rimuovono e registrano
-  la scelta in `update-notifier-optout.txt` nella directory di stato della macchina, così il ciclo di guardia successivo
-  non li rimette; il comando di installazione corrispondente toglie il divieto.
 - I quattro percorsi di configurazione di Antigravity. `~/.gemini/config/mcp_config.json` è il file canonico;
   `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/mcp_config.json` sono link a esso, copie dove i link non si
   possono fare. Un file reale già presente in uno di quei tre percorsi viene prima salvato accanto a sé, e i server che
