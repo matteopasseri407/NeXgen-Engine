@@ -32,7 +32,6 @@ from nexgen_core.checks.desktop_checks import (  # noqa: E402 - sys.path shim fo
     check_codex_desktop_skew,
     check_shared_browser_desktop,
 )
-from nexgen_core.checks.dsh_instructions import check_dsh_instructions  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.identity_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_agent_self,
     check_agent_self_metadata,
@@ -351,7 +350,6 @@ def _run_instruction_checks(run, vault: Path, home: Path) -> None:
     run("instructions.canonical_present", lambda: check_canonical_instructions_present(vault))
     run("instructions.claude_pointer", lambda: check_claude_pointer(vault, home))
     run("instructions.cli_pointers", lambda: check_cli_instruction_pointers(vault, home))
-    run("instructions.dsh_pointer", lambda: check_dsh_instructions(vault, home))
     run("instructions.opencode", lambda: check_opencode_instructions(vault, home))
     run("instructions.bootstrap_size_budget", lambda: check_bootstrap_size_budget(vault))
     # What each installed harness will truncate the bootstrap at, so the rules

@@ -12,7 +12,7 @@ itself validate a ``verdict`` field against an enum, so the value stops being a
 guess about prose: a review that quotes ``> VERDICT: REJECT`` cannot outvote
 the field, and a reply without the field is the CLI's schema violation rather
 than a silent ``(absent)``. Seats whose CLI has no such flag (``opencode``,
-``dsh``, ``ollama``) keep the positional contract in ``verdict.py`` unchanged.
+``ollama``) keep the positional contract in ``verdict.py`` unchanged.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ VERDICT_VALUES = ("APPROVE", "REVISE", "REJECT")
 # binaries installed here on 2026-11-15: claude 2.1.323 (`--json-schema
 # <schema>`, inline), codex-cli 0.155.1 (`exec --output-schema <FILE>`) and agy
 # 1.5.9 (`--json-schema`, which it refuses unless `--output-format json`).
-# opencode 2 `run --help`, `dsh` and `ollama run --help` have no equivalent, so
+# opencode 2 `run --help` and `ollama run --help` have no equivalent, so
 # their seats are not in this tuple.
 STRUCTURED_VERDICT_CLIS = ("agy", "claude", "codex")
 

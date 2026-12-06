@@ -63,7 +63,7 @@ def test_agy_seat_switches_print_mode_to_json_before_asking_for_the_schema(tmp_p
     assert json.loads(Path(argv[argv.index("--json-schema") + 1]).read_text(encoding="utf-8")) == EXPECTED_SCHEMA
 
 
-@pytest.mark.parametrize("cli", ["opencode", "dsh", "ollama"])
+@pytest.mark.parametrize("cli", ["opencode", "ollama"])
 def test_seats_without_a_schema_flag_keep_their_arguments(cli, tmp_path):
     invocation = SeatInvocation(["vendor", "--print"], None, None, None)
 

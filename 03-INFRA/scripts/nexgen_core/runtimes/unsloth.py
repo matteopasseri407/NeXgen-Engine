@@ -2,7 +2,7 @@
 
 Studio is a desktop application, not a CLI with a configuration file this layer
 may own: it has no guardrail extension point, so `install_guardrail` returns
-`None` exactly like the DSH adapter. Its settings are aligned as database rows
+`None` exactly like the other adapters. Its settings are aligned as database rows
 by `nexgen_core.unsloth_studio`, which is the caller's phase, not this file's.
 
 What this adapter exists for is the one question the rest of the cycle must not

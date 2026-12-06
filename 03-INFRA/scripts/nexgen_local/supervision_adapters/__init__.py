@@ -11,7 +11,6 @@ from . import base
 from .antigravity import AntigravityAdapter
 from .claude import ClaudeAdapter
 from .codex import CodexAdapter
-from .dsh import DshAdapter
 from .local import LocalAdapter
 from .opencode import OpenCodeAdapter
 
@@ -20,7 +19,6 @@ _ADAPTERS: dict[str, base.Adapter] = {
     adapter.name: adapter
     for adapter in (
         OpenCodeAdapter(), ClaudeAdapter(), CodexAdapter(), AntigravityAdapter(), LocalAdapter(),
-        DshAdapter(),
     )
 }
 #: The other spellings an owner may type, mapped to the canonical name.
@@ -32,7 +30,6 @@ ALIASES = {
     "antigravity": "agy",
     "gemini": "agy",
     "local-model": "local",
-    "deepseek-harness": "dsh",
 }
 
 

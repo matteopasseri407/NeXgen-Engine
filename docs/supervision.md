@@ -3,7 +3,7 @@
 🇮🇹 [Italiano](it/supervision.md)
 
 A supervised job is one objective carried out by harness agents that the owner can watch: a frontier model writes the brief, an executor works headless in a session of its own harness, and the engine keeps the files, the money and the verdict.
-This page covers phases 1, 2, 3a, 3b and 3c: the task folder, the visible windows when `--tab` asks for one, the cost register, the unit's working copy, the permissions the executor runs under, the gates the engine runs before anybody reviews a diff, the review round, publication, the resume graph, the scout, the rebase, the harness adapters, the local executor, OpenClaw as a harness with its Workboard mirror, the DeepSeek Harness adapter, and the retirement of a finished unit.
+This page covers phases 1, 2, 3a, 3b and 3c: the task folder, the visible windows when `--tab` asks for one, the cost register, the unit's working copy, the permissions the executor runs under, the gates the engine runs before anybody reviews a diff, the review round, publication, the resume graph, the scout, the rebase, the harness adapters, the local executor, and the retirement of a finished unit.
 
 **Status: preview.** The verbs work and are covered by tests, but the supervisor still drives every step.
 Read "What the gates guarantee, and what they do not" before relying on a PASS.
@@ -59,20 +59,6 @@ nexgen-local sup window-check                               # opens a visible wi
 `sup attach` writes the journal event and one row in `05-costi.jsonl`.
 `sup status` and `sup costi` never compute a price of their own: they read what the harness reported.
 
-### From OpenClaw
-
-The plugin command `/sup` answers with the same lines a terminal prints: no argument gives every task with its units and the spend of the sessions, an id gives that one task.
-It is read-only, and it runs `nexgen-local sup status --json` and `sup costi --json`, so the phone and the desk cannot disagree.
-
-The verbs that change something are tools, one per verb: `nexgen_sup_start`, `nexgen_sup_unit`, `nexgen_sup_run`, `nexgen_sup_collect`, `nexgen_sup_review` and `nexgen_sup_publish`.
-Each one is a thin wrapper of the verb above and returns the lines the engine printed.
-They are registered `optional` in the plugin, which in OpenClaw means "not offered to any model until an operator allowlists the exact name".
-`nexgen openclaw setup` writes that allowlist on the supervisor agent (`capo`) and on no other, as `agents.entries.capo.tools.alsoAllow`.
-If that agent already has its own `tools.allow`, the engine leaves it alone, because OpenClaw refuses `allow` and `alsoAllow` in the same scope, and `nexgen openclaw plan` names the tools to add there.
-
-Two read-only tools are available to any agent: `nexgen_sup_status` and `nexgen_sup_costs`.
-The engine's guardrail sees every one of these calls on `before_tool_call`, like any other tool call.
-
 ## Who does what
 
 The supervisor is whoever can run the `sup` verbs: a person, a Claude Code session, an OpenCode session with its own window.
@@ -102,21 +88,18 @@ A name nobody registered is refused before a turn starts, naming the typo and th
 | `local` (OpenCode + local provider) | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | project profile + blocked pushurl |
 | `claude` | yes | yes | yes | yes | yes | yes | yes | yes (`.claude/settings.json`) | yes | yes | no | project profile + blocked pushurl |
 | `codex` | yes | yes | yes | yes | yes | no (said unreadable) | yes | no (launch sandbox) | yes | yes | no | `workspace-write` without network + blocked pushurl |
-| `openclaw` | yes (a session, not a window) | yes | yes | yes | yes (the turn's own envelope) | yes | yes | no | yes | no | no | blocked pushurl only |
 | `agy` | yes | yes | yes | yes | yes (process table) | no | no | no | yes | yes | no | blocked pushurl only |
-| `dsh` | no (always headless) | yes | yes (from the turn's own NDJSON) | yes (`--session-id`) | yes (process table and `final` event) | no | yes | no | yes (the next turn) | no | no | blocked pushurl only (workspace-write preset, approvals denied) |
 
 The table answers "can this harness do it", and does not promise that every operation is useful.
 `agy` opens a tab and writes its report, and finds its session by looking up the copy folder or brief in agy's local SQLite database (`~/.gemini/antigravity-cli/conversations/<uuid>.db`) in read-only mode, refusing when ambiguous.
 It now sends a turn into the conversation (`agy --mode accept-edits --conversation <id> --print <pointer>`), so corrections do not reopen an interactive tab when the unit started headless.
 Its busy state is read from the process table: an `agy` process carrying the conversation id on its command line.
 Codex can execute and resume, but its cost is not exposed in a form the engine reads, so the package says so instead of writing zero.
-`openclaw` opens no window of its own: its session is the work surface, and the section below says how it is driven.
 The "stops a push" column is the real stop behind the others: a harness with no project profile is still running in a copy whose `pushurl` points at a blocked URL.
 
 A unit starts with no MCP server at all: the supervisor names the ones it needs with `sup unit ... --mcp <name>`, repeatable, and the journal keeps the list, which `sup status` shows.
 The name is written in the spelling of one harness and compared folding case and the `-`/`_` difference, so `vault-library` in Claude Code and `vault_library` in Codex are the same server.
-A name no global configuration declares stops the unit with a message listing the servers that exist, and a credential written out in a definition stops it too: the value belongs in an environment variable, reached as `${NAME}`, or as `${credential:NAME}` in dsh.
+A name no global configuration declares stops the unit with a message listing the servers that exist, and a credential written out in a definition stops it too: the value belongs in an environment variable, reached as `${NAME}`.
 
 Servers behind the lazy gateway arrive as one stdio entry named `lazy-mcp`, carrying the variable `LAZY_MCP_ONLY=<assigned names>`.
 The gateway lists and starts only those servers, on request; a server outside the list is invisible and cannot be started, and the children do not inherit the variable.
@@ -130,66 +113,6 @@ How far each harness goes is its own answer:
 | `claude` | yes | `--mcp-config <plan> --strict-mcp-config` on every command. The plan sits in the task folder, beside the copy, and credentials stay `${VAR}`. Verified live on 2.1.330: without the flags a worker saw 7 servers, the claude.ai connectors among them; with the plan, only the assigned ones |
 | `codex` | yes | `-c features.apps=false -c features.plugins=false -c features.remote_plugin=false` plus `-c mcp_servers.<name>.enabled=…` for every server of the configuration. Without apps and plugins off, Codex also starts the ChatGPT account's connectors and the plugins' own servers (Canva, Notion, computer use). The command carries names, never a definition or a credential. Verified with `codex mcp list` on 0.155.1; the live turn is not verified, because the account in use has no access to a Codex model |
 | `agy` | yes | a user profile per unit (`USERPROFILE`) beside the copy, with a manifest of the assigned servers only. The unit's conversations live there, not in the owner's agy. The login works (verified on 1.5.19) |
-| `dsh` | yes, with one limit | the `headless` profile has no `mcp-manager`: a unit mounts one `@deepseek-ai/dsh-mcp-client` plugin per server, through a patch written for the turn. The headless profile has no credentials service either, so a server that authenticates with `${credential:…}` (for example `vault-library`) stops the unit. For `lazy-mcp` the children's credentials are removed, and the plan says so |
-| `openclaw` | no, it stops | a gateway turn sees every server the Gateway mounts and has no flag to limit them; `agent exec` would isolate, but it is a single turn with no session, no corrections and no cost. If the Gateway mounts at least one server, the unit does not start, and the message says to use another harness |
-
-## OpenClaw as a harness, and the Workboard
-
-OpenClaw is the owner's own harness: agents, sessions shown in its Control UI and on his phone, and a Workboard of cards.
-Supervision can drive it instead of opening a terminal tab, and `--harness openclaw`, or `supervision.roles`, is all it takes to put a unit there.
-
-**One turn, one session key the engine chose.** The adapter runs the documented CLI turn:
-
-```bash
-openclaw agent --agent <id> --session-key sup-<task>-<unit> --message "<pointer>" --json
-```
-
-The key is built from the task and the unit, so the attach is a lookup and not a race, and the Control UI shows exactly the name the journal records.
-The engine opens no window: the session is the surface, the owner watches it where he already watches his agents, and a correction is the same command again on the same key.
-The agent is `sviluppo` unless the lane names another one:
-
-```json
-{
-  "supervision": {
-    "roles": {"esecutore": "openclaw"},
-    "openclaw": {"agent": "sviluppo", "workboard": true}
-  }
-}
-```
-
-**The folder is the honest limit.** A gateway-backed turn runs its tools in the agent's task directory when the owner declared one (`agents.entries.<agent>.cwd`, or `agents.defaults.cwd`) and in its workspace otherwise; the documented CLI has no flag for another folder, and a host path outside both roots needs `operator.admin`.
-So the engine asks OpenClaw for both folders before anything starts, accepts the unit's copy when it is under either one, and refuses with both clean ways out when it is not:
-
-```bash
-openclaw config set agents.entries.<agent>.cwd '~/.local/state/nexgen/local-lane/supervision'
-```
-
-Every task folder and its `23-unita-<unit>/` copy then sit under that root, and the agent's bootstrap (`AGENTS.md`, `SOUL.md`, memory) stays where it is, which is why `cwd` is the smaller change: pointing `agents.entries.<agent>.workspace` at the task folder moves all of that too.
-The third way is `openclaw workboard dispatch --admin`, for a folder outside every configured root.
-Two limits come with the first one: a distinct `cwd` needs an unsandboxed run (`agents.entries.<agent>.sandbox.mode: off`), because a sandboxed turn rejects a working directory other than its workspace, and the tools' folder is the task root, not the copy, so every path in the brief is written absolute.
-An unreadable configuration is not a declared folder: the check falls back to the workspace and refuses, so a failed read never becomes a permission.
-A turn that looks like work in the unit and is not is the failure this refusal exists to prevent.
-
-**Where the numbers come from.** `openclaw sessions --json` carries the tokens, the model and the clock.
-The money of a run is not in that list: it is in the `--json` envelope the turn prints, so each turn's envelope is appended as one line of `<lane>/openclaw/<key>.jsonl` and the lines are added up.
-A turn that printed no cost leaves the cost absent and the tokens stand in, with the note saying so; nothing is ever written as zero.
-A process still carrying the key means the turn is working; when it exits, the session is idle.
-Publishing a unit, or retiring it, archives its OpenClaw session (`openclaw sessions archive`), and a refusal there is one line, not a failed verb.
-
-**The Workboard is a mirror, never the truth.** With `openclaw` on the machine and the mirror on, `sup unit` creates one card for the unit, titled `unità <unit> · <task>` with notes carrying the copy, the branch and the brief in short, labels with the task and the unit, assigned to the harness agent. The verbs move it:
-
-| engine step | card status |
-|---|---|
-| `sup unit` | `todo` |
-| `sup run` | `running` |
-| `sup collect` | `review` |
-| `sup review --rework` | `running` |
-| `sup publish` | `done` |
-| `sup review --approve --close` (retired) | `blocked`, with the reason in the line |
-
-The journal stays the state: the card is a view, the moves are best effort, and a board that is absent, switched off (`supervision.openclaw.workboard: false`) or refusing costs one printed line and nothing else.
-The CLI has no archive verb, so a retired unit is `blocked` with its reason rather than archived.
-Every call is `... --json`, and the engine's test switch (`NEXGEN_DISABLE_HOST_MUTATIONS=1`) stops the mirror before anything is looked up, so no test writes into a real board.
 
 ## The unit's working copy
 
@@ -236,10 +159,7 @@ The command line is the adapter's: another harness starts its own turn with its 
 The session that a new turn opens is found in `opencode session list --format json`, which reports `id`, `created` and `directory`: the newest session whose `directory` is the unit's copy and whose `created` is at or after the moment the turn was started.
 When no session matches within the wait (30 seconds), `sup run` says so and the attach stays a manual `sup attach`: the engine never guesses which session belongs to which unit.
 The cost of the attached session lands in `05-costi.jsonl` like any other attach.
-The adapter owns the lookup: OpenCode lists its session store, Claude Code reads its transcript directory, Codex reads its thread store, `openclaw` looks for the key the engine chose in `openclaw sessions --json`, `agy` reads its local SQLite database, and `dsh` reads the id from the turn's own NDJSON log.
-
-A harness that shows its own sessions opens none of the engine's windows (`window=False` in its capability table): `sup run` starts the turn itself, detached, and attaches the session by the key it chose or by the id the turn reports, so the attach is not a guess made from a clock.
-OpenClaw and `dsh` are those harnesses today.
+The adapter owns the lookup: OpenCode lists its session store, Claude Code reads its transcript directory, Codex reads its thread store and `agy` reads its local SQLite database.
 
 ### Headless is the default: `sup run` and `--tab`
 
@@ -256,8 +176,6 @@ Each harness has one headless form, and later turns go into the same session:
 - `claude`: `claude -p --session-id <uuid chosen by the engine> [--model <m>] --permission-mode acceptEdits <pointer>`; later turns `claude -p --resume <id> ...`.
 - `codex`: `codex exec -C <copy> -s workspace-write --add-dir <task folder> --add-dir <git dir> [-m <m>] <pointer>`; later turns `codex exec ... resume <id> <pointer>`. The Windows limit of Codex (the sandbox runs as a separate user) is the one already documented.
 - `agy`: `agy --mode accept-edits [--model <id>] --print <pointer>`; later turns `agy --mode accept-edits --conversation <id> --print <pointer>`. `--print` takes the prompt as its own value, so the prompt comes immediately after it and last. Verified live: the second turn with `--conversation` remembers the first.
-- `openclaw`: unchanged, it never opened windows.
-- `dsh`: always headless, described below.
 
 The journal records the delivery as `mode: "turn"`, not as a tab, and nothing carries `NEXGEN_SUP_TAB`, so `sup collect`, `sup review` and `sup pulizia` have no tab to close and never look for one.
 What the turn prints on stderr goes to `60-stderr-<session>.log` in the task folder, the file every one-shot turn already writes; a turn whose session does not exist yet appends to `60-stderr-session.log` until its id is known.
@@ -265,7 +183,7 @@ What the turn prints on stderr goes to `60-stderr-<session>.log` in the task fol
 A correction, a lost session or a `--resend` without a session opens the new session the same way the unit started: in a tab only when the unit's last start was a tab (`mode: "tab"` in the journal), and headless otherwise.
 Reopening a tab after `tab_closed` applies only to units that started in a tab.
 
-The session stays visible inside its own harness's app: OpenCode (`opencode session list`), Claude Code (`claude --resume`), Codex, agy, DeepSeek Harness (`~/.dsh/sessions`, the same folder its desktop app uses), OpenClaw.
+The session stays visible inside its own harness's app: OpenCode (`opencode session list`), Claude Code (`claude --resume`), Codex, agy.
 
 A headless turn needs no desktop session, because no terminal is started: a supervisor that runs the verbs from an application without a terminal works the same way.
 `--tab` does need one, and on Linux it refuses without `DISPLAY` or `WAYLAND_DISPLAY`.
@@ -362,35 +280,6 @@ The scheme exists because of a measured run on 2026-10-21: the local model wrote
 Tests written by somebody else and red before the unit starts are the cheapest way to make the claim checkable: `sup collect` runs the same tests, and a green run is a fact, not a sentence.
 
 The model is named in the lane's `local_model.model`, and `sup run --harness local` selects the local adapter for one unit. The journal records the harness, so the review delivery returns to the same session.
-
-## The DeepSeek Harness adapter (`dsh`)
-
-`dsh`, also registered as `deepseek-harness`, is always headless (`window=False`) and never opens a window:
-
-```bash
-dsh --profile headless --patch <file> --permission-mode workspace-write --approval-policy never \
-    --add-dir <task folder> --add-dir <git dir> --json <pointer>
-```
-
-Later turns add `--session-id session-<uuid>`.
-
-The model `sup` asks for travels in a YAML patch written for that call: `agent-default-model` with `provider` and `model`, together with `llm-pi-ai` with the variable that carries the key and three privacy switches (the DeepSeek session log off, session telemetry OTel `DISABLED`, the DeepSeek plugin package inventory off).
-Verified live on DeepSeek Harness 0.2.2-rc.5: the patch really overrides the model, and the session records the model asked for; a model the provider does not have is refused by dsh with `UNKNOWN_MODEL`, with no fallback to another model.
-
-The default is `opencode-go/deepseek-v4.1-flash`.
-A model without `provider/` is refused before the turn starts, and so is a lane with no key.
-The key is looked up in `OPENCODE_GO_API_KEY` for `opencode-go`, in `OPENCODE_ZEN_API_KEY` for `opencode`, then in `OPENCODE_API_KEY`, in the environment and in the secret store, and it is passed to the process as `OPENCODE_API_KEY`.
-
-The first turn leaves the session id to dsh: the engine reads it from the first `session` event in the turn's NDJSON log (`<lane state>/dsh-turns/*.ndjson`) and attaches it.
-It reports tokens (`step_end.usage.totalTokens`), not money, and the last turn is read from the `final` event.
-The sessions stay in the user's store, `~/.dsh/sessions`, so the desktop app shows them.
-
-The launcher is `dsh` on `PATH`, otherwise `%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd`.
-The code it shares with the Council's dsh seat is `nexgen_core/dsh_cli.py`.
-
-It is a developer preview: every release candidate may change flags and format, and the adapter refuses the forms it does not recognise instead of guessing.
-Known limit, seen live on Windows with 0.2.2-rc.5: the `workspace-write` sandbox does not let the worker write git objects into the checkout's `.git` even when that folder is passed with `--add-dir`, so the files land in the copy and the commit does not.
-Until the harness fixes it, a `dsh` unit on Windows is good for work whose result is the files, and the commit is left to the supervisor.
 
 ## The quota, before dispatch
 

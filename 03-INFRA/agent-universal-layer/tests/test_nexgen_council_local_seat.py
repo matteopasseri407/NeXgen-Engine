@@ -55,7 +55,7 @@ def test_a_local_seat_that_could_leak_or_cannot_run_is_refused(tmp_path, overrid
         _load(tmp_path, {**MINICPM, **override})
 
 
-@pytest.mark.parametrize("cli", ["dsh", "opencode", "ollama"])
+@pytest.mark.parametrize("cli", ["opencode", "ollama"])
 def test_a_supported_cli_is_accepted_while_the_file_is_read(tmp_path, cli):
     seat = {**MINICPM, "cli": cli}
     if cli != "opencode":
@@ -65,7 +65,7 @@ def test_a_supported_cli_is_accepted_while_the_file_is_read(tmp_path, cli):
 
 def test_a_mistyped_cli_is_refused_while_the_file_is_read(tmp_path):
     """Un `cli` sbagliato non deve comparire nel menu dei seggi per poi fallire alla partenza."""
-    with pytest.raises(ConfigError, match="cli must be one of .*dsh"):
+    with pytest.raises(ConfigError, match="cli must be one of .*ollama"):
         _load(tmp_path, {**MINICPM, "cli": "dshh"})
 
 

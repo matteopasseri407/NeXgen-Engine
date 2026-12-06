@@ -45,12 +45,11 @@ def _git_repo(path: Path) -> Path:
 
 def test_the_registry_names_every_adapter_and_resolves_its_aliases():
     assert registry.names() == (
-        "opencode", "claude", "codex", "agy", "local", "dsh",
+        "opencode", "claude", "codex", "agy", "local",
     )
     assert registry.get("claude-code") is registry.get("claude")
     assert registry.get("antigravity") is registry.get("agy")
     assert registry.get("local-model") is registry.get("local")
-    assert registry.get("deepseek-harness") is registry.get("dsh")
 
 
 def test_an_unknown_harness_is_refused_with_the_names_that_exist():
@@ -673,4 +672,3 @@ def test_mcp_capability_declared_only_for_supported_adapters():
     assert registry.get("claude").capabilities.has("mcp") is True
     assert registry.get("codex").capabilities.has("mcp") is True
     assert registry.get("agy").capabilities.has("mcp") is True
-    assert registry.get("dsh").capabilities.has("mcp") is True

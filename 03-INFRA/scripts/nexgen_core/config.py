@@ -24,12 +24,12 @@ logger = logging.getLogger("nexgen.config")
 #: command-line choices list them. This ordered tuple is the only copy of the
 #: list: the MCP connectors, the skill views and the placement rule all derive
 #: from it, because two hand-kept constants are how the lists drift apart.
-RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode", "dsh")
+RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode")
 RUNTIME_TARGETS = frozenset(RUNTIMES)
 #: Targets the engine no longer configures. A manifest written before the retirement may still name
 #: one in `targets`: it is dropped with one warning per manifest, never an error, so an update never
 #: blocks the sync of the runtimes that remain. A name that is neither here nor in `RUNTIMES` stays unknown.
-RETIRED_TARGETS = frozenset({"openclaw"})
+RETIRED_TARGETS = frozenset({"openclaw", "dsh"})
 #: The shape of an MCP server name the manifest accepts; `mcp_add` uses the same one.
 MCP_SERVER_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 SKILL_TARGETS = RUNTIME_TARGETS
@@ -363,7 +363,7 @@ LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 #: The CLIs a Council seat can actually be launched with. `seat_process.SUPPORTED_CLIS` is
 #: this tuple, so a seat whose `cli` is a typo is refused while the file is being read instead
 #: of failing after the person has already picked it from the seat menu.
-COUNCIL_CLIS = ("opencode", "agy", "codex", "claude", "ollama", "dsh")
+COUNCIL_CLIS = ("opencode", "agy", "codex", "claude", "ollama")
 
 
 def _validate_local_seat(name: str, seat: dict[str, Any]) -> None:

@@ -3,7 +3,7 @@
 🇬🇧 [English](../supervision.md)
 
 Un lavoro supervisionato è un obiettivo portato a termine da agenti harness che il proprietario può guardare: un modello frontier scrive il brief, un esecutore lavora senza finestra in una sessione del proprio harness, e il motore tiene i file, i soldi e il verdetto.
-Questa pagina copre le fasi 1, 2, 3a, 3b e 3c: la cartella del compito, le finestre visibili quando le chiede `--tab`, il registro dei costi, la copia di lavoro dell'unità, i permessi con cui gira l'esecutore, i cancelli che il motore esegue prima che qualcuno riveda un diff, il giro di revisione, la pubblicazione, il grafo di ripresa, il ricognitore, il rebase, gli adattatori degli harness, l'esecutore locale, OpenClaw come harness con il suo specchio Workboard, l'adattatore DeepSeek Harness, e il ritiro di un'unità finita.
+Questa pagina copre le fasi 1, 2, 3a, 3b e 3c: la cartella del compito, le finestre visibili quando le chiede `--tab`, il registro dei costi, la copia di lavoro dell'unità, i permessi con cui gira l'esecutore, i cancelli che il motore esegue prima che qualcuno riveda un diff, il giro di revisione, la pubblicazione, il grafo di ripresa, il ricognitore, il rebase, gli adattatori degli harness, l'esecutore locale, e il ritiro di un'unità finita.
 
 **Stato: anteprima.** I verbi funzionano e sono coperti dai test, ma il supervisore guida ancora ogni passo.
 Leggi "Cosa garantiscono i cancelli, e cosa no" prima di fidarti di un PASS.
@@ -59,20 +59,6 @@ nexgen-local sup window-check                               # opens a visible wi
 `sup attach` scrive l'evento nel diario e una riga in `05-costi.jsonl`.
 `sup status` e `sup costi` non calcolano mai un prezzo da soli: leggono quello che l'harness ha riportato.
 
-### Da OpenClaw
-
-Il comando del plugin `/sup` risponde con le stesse righe che stampa un terminale: senza argomento dà ogni compito con le sue unità e la spesa delle sessioni, con un id dà quel compito.
-È di sola lettura, ed esegue `nexgen-local sup status --json` e `sup costi --json`, così telefono e scrivania non possono discordare.
-
-I verbi che cambiano qualcosa sono tool, uno per verbo: `nexgen_sup_start`, `nexgen_sup_unit`, `nexgen_sup_run`, `nexgen_sup_collect`, `nexgen_sup_review` e `nexgen_sup_publish`.
-Ognuno è un involucro sottile del verbo sopra e restituisce le righe stampate dal motore.
-Sono registrati `optional` nel plugin, che in OpenClaw significa "non offerto a nessun modello finché un operatore non mette il nome esatto in allowlist".
-`nexgen openclaw setup` scrive quella allowlist sull'agente supervisore (`capo`) e su nessun altro, come `agents.entries.capo.tools.alsoAllow`.
-Se quell'agente ha già un proprio `tools.allow`, il motore lo lascia stare, perché OpenClaw rifiuta `allow` e `alsoAllow` nello stesso ambito, e `nexgen openclaw plan` nomina i tool da aggiungere lì.
-
-Due tool di sola lettura sono disponibili a qualsiasi agente: `nexgen_sup_status` e `nexgen_sup_costs`.
-La guardia del motore vede ognuna di queste chiamate su `before_tool_call`, come ogni altra chiamata a un tool.
-
 ## Chi fa cosa
 
 Il supervisore è chiunque possa eseguire i verbi `sup`: una persona, una sessione Claude Code, una sessione OpenCode con la propria finestra.
@@ -102,21 +88,18 @@ Un nome che nessuno ha registrato viene rifiutato prima che parta un turno, nomi
 | `local` (OpenCode + provider locale) | sì | sì | sì | sì | sì | sì | sì | sì | sì | sì | sì | profilo di progetto + pushurl bloccata |
 | `claude` | sì | sì | sì | sì | sì | sì | sì | sì (`.claude/settings.json`) | sì | sì | no | profilo di progetto + pushurl bloccata |
 | `codex` | sì | sì | sì | sì | sì | no (detto illeggibile) | sì | no (sandbox di avvio) | sì | sì | no | `workspace-write` senza rete + pushurl bloccata |
-| `openclaw` | sì (una sessione, non una finestra) | sì | sì | sì | sì (l'involucro del turno) | sì | sì | no | sì | no | no | solo pushurl bloccata |
 | `agy` | sì | sì | sì | sì | sì (tabella dei processi) | no | no | no | sì | sì | no | solo pushurl bloccata |
-| `dsh` | no (sempre headless) | sì | sì (dal NDJSON del turno) | sì (`--session-id`) | sì (tabella dei processi ed evento `final`) | no | sì | no | sì (il turno dopo) | no | no | solo pushurl bloccata (preset workspace-write, approvazioni negate) |
 
 La tabella risponde a "questo harness sa farlo", e non promette che ogni operazione sia utile.
 `agy` apre una scheda e scrive il suo resoconto, e trova la sua sessione cercando la cartella della copia o il brief nel database SQLite locale di agy (`~/.gemini/antigravity-cli/conversations/<uuid>.db`) in sola lettura, rifiutando quando è ambiguo.
 Ora sa mandare un turno nella conversazione (`agy --mode accept-edits --conversation <id> --print <pointer>`), quindi le correzioni non riaprono una scheda interattiva quando l'unità è partita headless.
 Il suo stato occupato si legge dalla tabella dei processi: un processo `agy` con l'id della conversazione nella riga di comando.
 Codex sa eseguire e riprendere, ma il suo costo non è esposto in una forma che il motore legga, quindi il pacchetto lo dice invece di scrivere zero.
-`openclaw` non apre nessuna finestra propria: la sua sessione è la superficie di lavoro, e la sezione qui sotto dice come viene guidata.
 La colonna "ferma un push" è il vero stop dietro le altre: un harness senza profilo di progetto gira comunque in una copia la cui `pushurl` punta a un URL bloccato.
 
 Un'unità parte senza nessun server MCP: il supervisore nomina quelli che servono con `sup unit ... --mcp <name>`, ripetibile, e il diario tiene la lista, che `sup status` mostra.
 Il nome si scrive nella grafia di un harness e si confronta ignorando maiuscole e la differenza tra `-` e `_`, quindi `vault-library` di Claude Code e `vault_library` di Codex sono lo stesso server.
-Un nome che nessuna configurazione globale dichiara ferma l'unità con un messaggio che elenca i server esistenti, e anche una credenziale scritta in chiaro in una definizione la ferma: il valore va in una variabile d'ambiente, raggiunta come `${NOME}`, oppure come `${credential:NOME}` in dsh.
+Un nome che nessuna configurazione globale dichiara ferma l'unità con un messaggio che elenca i server esistenti, e anche una credenziale scritta in chiaro in una definizione la ferma: il valore va in una variabile d'ambiente, raggiunta come `${NOME}`.
 
 I server dietro il gateway lazy arrivano come un'unica voce stdio chiamata `lazy-mcp`, con la variabile `LAZY_MCP_ONLY=<nomi assegnati>`.
 Il gateway elenca e avvia solo quei server, a richiesta; un server fuori dalla lista è invisibile e non si può avviare, e i figli non ereditano la variabile.
@@ -130,66 +113,6 @@ Quanto lontano arriva ogni harness è la sua risposta:
 | `claude` | sì | `--mcp-config <piano> --strict-mcp-config` su ogni comando. Il piano sta nella cartella del compito, accanto alla copia, e le credenziali restano `${VAR}`. Verificato dal vivo su 2.1.330: senza i flag un worker vedeva 7 server, i connettori claude.ai compresi; con il piano solo quelli assegnati |
 | `codex` | sì | `-c features.apps=false -c features.plugins=false -c features.remote_plugin=false` più `-c mcp_servers.<nome>.enabled=…` per ogni server della configurazione. Senza spegnere app e plugin, Codex avvia anche i connettori dell'account ChatGPT e i server dei plugin (Canva, Notion, computer use). Sul comando vanno solo nomi, mai definizioni o credenziali. Verificato con `codex mcp list` su 0.155.1; il turno dal vivo non è verificato, perché l'account in uso non ha accesso a un modello Codex |
 | `agy` | sì | un profilo utente per unità (`USERPROFILE`) accanto alla copia, con il manifest dei soli server assegnati. Le conversazioni dell'unità stanno lì e non nell'agy del proprietario. Il login funziona (verificato su 1.5.19) |
-| `dsh` | sì, con un limite | il profilo `headless` non ha `mcp-manager`: un'unità monta un plugin `@deepseek-ai/dsh-mcp-client` per server, con una patch scritta per il turno. Il profilo headless non ha il servizio credenziali, quindi un server che si autentica con `${credential:…}` (per esempio `vault-library`) ferma l'unità. Per `lazy-mcp` le credenziali dei figli vengono tolte, e il piano lo annota |
-| `openclaw` | no, si ferma | un turno del Gateway vede tutti i server del Gateway e non ha un flag per limitarli; `agent exec` isolerebbe, ma è un turno singolo senza sessione, correzioni o costi. Se il Gateway monta almeno un server, l'unità non parte e il messaggio dice di usare un'altra harness |
-
-## OpenClaw come harness e il Workboard
-
-OpenClaw è l'harness del proprietario: agenti, sessioni mostrate nella sua Control UI e sul suo telefono, e un Workboard di schede.
-La supervisione può guidarlo invece di aprire una scheda di terminale, e `--harness openclaw`, oppure `supervision.roles`, è tutto quello che serve per mettere lì un'unità.
-
-**Un turno, una chiave di sessione scelta dal motore.** L'adattatore esegue il turno documentato della CLI:
-
-```bash
-openclaw agent --agent <id> --session-key sup-<task>-<unit> --message "<pointer>" --json
-```
-
-La chiave è costruita dal compito e dall'unità, così l'aggancio è una ricerca e non una corsa, e la Control UI mostra esattamente il nome che il diario registra.
-Il motore non apre nessuna finestra: la sessione è la superficie, il proprietario la guarda dove già guarda i suoi agenti, e una correzione è lo stesso comando di nuovo sulla stessa chiave.
-L'agente è `sviluppo` a meno che la corsia non ne nomini un altro:
-
-```json
-{
-  "supervision": {
-    "roles": {"esecutore": "openclaw"},
-    "openclaw": {"agent": "sviluppo", "workboard": true}
-  }
-}
-```
-
-**La cartella è il limite onesto.** Un turno che passa dal gateway esegue i suoi tool nella cartella di lavoro dichiarata per quell'agente (`agents.entries.<agent>.cwd`, oppure `agents.defaults.cwd`) e nel suo workspace altrimenti; la CLI documentata non ha un flag per un'altra cartella, e un percorso sull'host fuori da entrambe le radici richiede `operator.admin`.
-Quindi il motore chiede a OpenClaw entrambe le cartelle prima che parta qualcosa, accetta la copia dell'unità quando sta sotto una delle due, e rifiuta indicando entrambe le vie pulite quando non lo è:
-
-```bash
-openclaw config set agents.entries.<agent>.cwd '~/.local/state/nexgen/local-lane/supervision'
-```
-
-Ogni cartella di compito e la sua copia `23-unita-<unit>/` stanno così sotto quella radice, e il bootstrap dell'agente (`AGENTS.md`, `SOUL.md`, memoria) resta dov'è, ed è per questo che `cwd` è il cambiamento più piccolo: puntare `agents.entries.<agent>.workspace` alla cartella del compito sposta anche tutto quello.
-La terza via è `openclaw workboard dispatch --admin`, per una cartella fuori da ogni radice configurata.
-Due limiti arrivano con la prima: un `cwd` distinto richiede una run senza sandbox (`agents.entries.<agent>.sandbox.mode: off`), perché un turno in sandbox rifiuta una cartella di lavoro diversa dal suo workspace, e la cartella dei tool è la radice del compito, non la copia, quindi ogni percorso nel brief va scritto assoluto.
-Una configurazione illeggibile non è una cartella dichiarata: il controllo ripiega sul workspace e rifiuta, così una lettura fallita non diventa mai un permesso.
-Un turno che sembra lavoro nell'unità e non lo è: è il guasto che questo rifiuto esiste per prevenire.
-
-**Da dove vengono i numeri.** `openclaw sessions --json` porta i token, il modello e l'orologio.
-I soldi di una run non sono in quella lista: sono nell'involucro `--json` che il turno stampa, quindi l'involucro di ogni turno viene aggiunto come una riga di `<lane>/openclaw/<key>.jsonl` e le righe vengono sommate.
-Un turno che non ha stampato un costo lascia il costo assente e i token restano al suo posto, con la nota che lo dice; nulla viene mai scritto come zero.
-Un processo che porta ancora la chiave significa che il turno sta lavorando; quando esce, la sessione è inattiva.
-Pubblicare un'unità, o ritirarla, archivia la sua sessione OpenClaw (`openclaw sessions archive`), e un rifiuto lì è una riga, non un verbo fallito.
-
-**Il Workboard è uno specchio, mai la verità.** Con `openclaw` sulla macchina e lo specchio attivo, `sup unit` crea una scheda per l'unità, con titolo `unità <unit> · <task>`, note che portano la copia, il ramo e il brief in breve, etichette con il compito e l'unità, assegnata all'agente harness. I verbi la muovono:
-
-| passo del motore | stato della scheda |
-|---|---|
-| `sup unit` | `todo` |
-| `sup run` | `running` |
-| `sup collect` | `review` |
-| `sup review --rework` | `running` |
-| `sup publish` | `done` |
-| `sup review --approve --close` (ritirata) | `blocked`, con il motivo nella riga |
-
-Il diario resta lo stato: la scheda è una vista, i movimenti sono il meglio che si può, e un tabellone assente, spento (`supervision.openclaw.workboard: false`) o che rifiuta costa una riga stampata e nulla più.
-La CLI non ha un verbo di archiviazione, quindi un'unità ritirata è `blocked` con il suo motivo invece di essere archiviata.
-Ogni chiamata è `... --json`, e l'interruttore di test del motore (`NEXGEN_DISABLE_HOST_MUTATIONS=1`) ferma lo specchio prima che si cerchi qualcosa, così nessun test scrive in un tabellone vero.
 
 ## La copia di lavoro dell'unità
 
@@ -233,10 +156,7 @@ La riga di comando è dell'adattatore: un altro harness avvia il proprio turno c
 La sessione che apre un turno nuovo si trova in `opencode session list --format json`, che riporta `id`, `created` e `directory`: la sessione più recente la cui `directory` è la copia dell'unità e il cui `created` è pari o successivo al momento in cui il turno è stato avviato.
 Quando nessuna sessione corrisponde entro l'attesa (30 secondi), `sup run` lo dice e l'aggancio resta un `sup attach` manuale: il motore non indovina mai quale sessione appartiene a quale unità.
 Il costo della sessione agganciata finisce in `05-costi.jsonl` come ogni altro aggancio.
-La ricerca è dell'adattatore: OpenCode elenca il proprio archivio di sessioni, Claude Code legge la propria cartella di transcript, Codex legge il proprio archivio di thread, `openclaw` cerca in `openclaw sessions --json` la chiave scelta dal motore, `agy` legge il proprio database SQLite, e `dsh` legge l'id dal log NDJSON del turno.
-
-Un harness che mostra le proprie sessioni non apre nessuna delle finestre del motore (`window=False` nella sua tabella di capacità): `sup run` avvia il turno da sé, staccato, e aggancia la sessione con la chiave che ha scelto o con l'id che il turno riporta, così l'aggancio non è un'induzione fatta da un orologio.
-OpenClaw e `dsh` sono oggi quegli harness.
+La ricerca è dell'adattatore: OpenCode elenca il proprio archivio di sessioni, Claude Code legge la propria cartella di transcript, Codex legge il proprio archivio di thread e `agy` legge il proprio database SQLite.
 
 ### Headless è il predefinito: `sup run` e `--tab`
 
@@ -253,8 +173,6 @@ Ogni harness ha una forma headless, e i turni dopo vanno nella stessa sessione:
 - `claude`: `claude -p --session-id <uuid scelto dal motore> [--model <m>] --permission-mode acceptEdits <pointer>`; poi `claude -p --resume <id> ...`.
 - `codex`: `codex exec -C <copy> -s workspace-write --add-dir <cartella del compito> --add-dir <git dir> [-m <m>] <pointer>`; poi `codex exec ... resume <id> <pointer>`. Il limite di Codex su Windows (la sandbox gira come utente separato) resta quello già documentato.
 - `agy`: `agy --mode accept-edits [--model <id>] --print <pointer>`; poi `agy --mode accept-edits --conversation <id> --print <pointer>`. `--print` prende il prompt come proprio valore, quindi il prompt sta subito dopo e per ultimo. Verificato dal vivo: il secondo turno con `--conversation` ricorda il primo.
-- `openclaw`: invariato, non ha mai aperto finestre.
-- `dsh`: sempre headless, descritto sotto.
 
 Il diario registra la consegna come `mode: "turn"`, non come scheda, e nessun processo porta `NEXGEN_SUP_TAB`: `sup collect`, `sup review` e `sup pulizia` non hanno schede da chiudere e non ne cercano.
 Quello che il turno scrive su stderr finisce in `60-stderr-<session>.log` nella cartella del compito, il file che ogni turno one-shot già scrive; un turno la cui sessione non esiste ancora accoda in `60-stderr-session.log` finché il suo id non è noto.
@@ -262,7 +180,7 @@ Quello che il turno scrive su stderr finisce in `60-stderr-<session>.log` nella 
 Una correzione, una sessione persa o un `--resend` senza sessione aprono la sessione nuova nello stesso modo in cui l'unità era partita: in una scheda solo se l'ultimo avvio dell'unità era una scheda (`mode: "tab"` nel diario), altrimenti headless.
 La riapertura di una scheda dopo `tab_closed` vale solo per le unità partite in scheda.
 
-La sessione resta visibile dentro l'app del proprio harness: OpenCode (`opencode session list`), Claude Code (`claude --resume`), Codex, agy, DeepSeek Harness (`~/.dsh/sessions`, la stessa cartella che usa la sua app desktop), OpenClaw.
+La sessione resta visibile dentro l'app del proprio harness: OpenCode (`opencode session list`), Claude Code (`claude --resume`), Codex, agy.
 
 Un turno headless non ha bisogno di una sessione grafica, perché nessun terminale viene avviato: un supervisore che guida i verbi da un'applicazione senza terminale funziona allo stesso modo.
 `--tab` invece la richiede, e su Linux rifiuta senza `DISPLAY` o `WAYLAND_DISPLAY`.
@@ -359,35 +277,6 @@ Lo schema esiste per una run misurata il 2026-10-21: il modello locale ha scritt
 Test scritti da qualcun altro e rossi prima che l'unità parta sono il modo più economico di rendere verificabile quella dichiarazione: `sup collect` esegue gli stessi test, e una run verde è un fatto, non una frase.
 
 Il modello è nominato in `local_model.model` della corsia, e `sup run --harness local` seleziona l'adattatore locale per un'unità. Il diario registra l'harness, così la consegna della revisione torna alla stessa sessione.
-
-## L'adattatore DeepSeek Harness (`dsh`)
-
-`dsh`, registrato anche come `deepseek-harness`, è sempre headless (`window=False`) e non apre mai una finestra:
-
-```bash
-dsh --profile headless --patch <file> --permission-mode workspace-write --approval-policy never \
-    --add-dir <cartella del compito> --add-dir <git dir> --json <pointer>
-```
-
-I turni dopo aggiungono `--session-id session-<uuid>`.
-
-Il modello che `sup` chiede passa in una patch YAML scritta per quella chiamata: `agent-default-model` con `provider` e `model`, insieme a `llm-pi-ai` con la variabile della chiave e tre interruttori privacy (il session log verso DeepSeek spento, la telemetria di sessione OTel `DISABLED`, il plugin package inventory verso DeepSeek spento).
-Verificato dal vivo su DeepSeek Harness 0.2.2-rc.5: la patch sovrascrive davvero il modello, e la sessione registra il modello chiesto; un modello che il provider non ha viene rifiutato da dsh con `UNKNOWN_MODEL`, senza ripiego su un altro modello.
-
-Il predefinito è `opencode-go/deepseek-v4.1-flash`.
-Un modello senza `provider/` viene rifiutato prima che il turno parta, e così una corsia senza chiave.
-La chiave si cerca in `OPENCODE_GO_API_KEY` per `opencode-go`, in `OPENCODE_ZEN_API_KEY` per `opencode`, poi in `OPENCODE_API_KEY`, nell'ambiente e nel deposito dei segreti, e viene passata al processo come `OPENCODE_API_KEY`.
-
-Il primo turno lascia l'id della sessione a dsh: il motore lo legge dal primo evento `session` nel log NDJSON del turno (`<lane state>/dsh-turns/*.ndjson`) e lo aggancia.
-Riporta i token (`step_end.usage.totalTokens`), non il denaro, e l'ultimo turno si legge dall'evento `final`.
-Le sessioni restano nello store dell'utente, `~/.dsh/sessions`, quindi l'app desktop le mostra.
-
-Il launcher è `dsh` sul `PATH`, altrimenti `%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd`.
-Il codice condiviso con il seggio dsh del Council è `nexgen_core/dsh_cli.py`.
-
-È una developer preview: ogni release candidate può cambiare flag e formato, e l'adattatore rifiuta in modo esplicito le forme che non riconosce invece di indovinare.
-Limite noto, visto dal vivo su Windows con la 0.2.2-rc.5: il sandbox `workspace-write` non lascia scrivere gli oggetti git nel `.git` del checkout nemmeno quando quella cartella è passata con `--add-dir`, quindi i file arrivano nella copia e il commit no.
-Finché l'harness non lo corregge, un'unità `dsh` su Windows va bene per lavoro il cui risultato sono i file, e il commit resta al supervisore.
 
 ## La quota, prima di partire
 

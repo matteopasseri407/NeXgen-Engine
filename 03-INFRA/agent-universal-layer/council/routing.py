@@ -15,7 +15,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +22,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from nexgen_core.processes import windows_command_argv as _windows_command_argv
-from seat_dsh import dsh_executable, dsh_probe_argv
 
 LEGACY_HEADING = "### Ranking per ruoli reali"
 LEGACY_END_HEADING = "### Motivazioni concise"
@@ -71,9 +69,7 @@ def seat_channel(seat: dict[str, Any]) -> str | None:
     cli = seat.get("cli")
     if cli == "opencode" and seat.get("base_url"):
         return "local"
-    if cli in ("opencode", "dsh"):
-        # A dsh seat still spends a plan's quota: the harness is the CLI, the pool is the
-        # route. Reading the pool from the CLI would make "a dsh seat is not Go" a rule.
+    if cli == "opencode":
         provider, _, model = str(seat.get("model", "")).partition("/")
         if provider == "opencode-go":
             return "go"
@@ -441,7 +437,7 @@ def seat_capabilities(seats: dict[str, dict[str, Any]]) -> dict[str, SeatCapabil
         if host and host.casefold() != socket.gethostname().casefold():
             capabilities[name] = SeatCapability(False, f"seat bound to host '{host}'")
             continue
-        if not (dsh_executable() if cli == "dsh" else shutil.which(cli)):
+        if not shutil.which(cli):
             capabilities[name] = SeatCapability(False, f"CLI '{cli}' not present on this host")
             continue
         if cli == "opencode" and seat.get("base_url"):
@@ -454,22 +450,6 @@ def seat_capabilities(seats: dict[str, dict[str, Any]]) -> dict[str, SeatCapabil
 
         if cli == "codex":
             capabilities[name] = _probe_codex_inventory(seat)
-            continue
-        if cli == "dsh":
-            # Presence is checked via the headless profile's own help; the model is trusted to
-            # the explicit per-call patch, because the harness exposes no local model inventory
-            # to read (its catalog is bundled, and a seat pins the route itself).
-            if cli not in cli_probe_cache:
-                with tempfile.TemporaryDirectory(prefix="council-capability-") as scratch:
-                    cli_probe_cache[cli] = _run_probe(dsh_probe_argv(Path(scratch)))
-            successful, output = cli_probe_cache[cli]
-            if not successful:
-                capabilities[name] = SeatCapability(False, f"dsh probe failed: {output}")
-                continue
-            capabilities[name] = SeatCapability(
-                True,
-                "dsh CLI present; model selected explicitly by the seat's per-call patch",
-            )
             continue
         if cli == "agy":
             # Presence is checked via --help and model selection is trusted
@@ -554,8 +534,8 @@ def _routing_id_variants(value: str) -> set[str]:
 def _matches(seat: dict[str, Any], candidate: RoutingCandidate) -> bool:
     """Whether this seat could answer the candidate's model, in its pool.
 
-    A named channel is the pool and it decides on its own: a ``dsh`` seat on the ``go`` route
-    spends the same pool as an OpenCode one, and the channel comes from the route. The CLI is
+    A named channel is the pool and it decides on its own: an OpenCode seat on the ``go`` route
+    spends that pool, and the channel comes from the route. The CLI is
     then a preference (see ``_matched_seats``), and only a candidate with no channel falls back
     to requiring the CLI itself.
     """

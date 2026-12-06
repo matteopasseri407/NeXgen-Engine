@@ -8,7 +8,7 @@ brief text every mode hands to its first prompt (``build_brief``).
 ``extract_verdict`` reads that closing line. For claude, codex and agy the line
 was written by ``seat_verdict`` from the field the CLI itself validated, so the
 parser below re-reads our own canonical line instead of trusting the model's
-prose; for the seats whose CLI has no schema flag (opencode, dsh, ollama) it
+prose; for the seats whose CLI has no schema flag (opencode, ollama) it
 still decides the verdict from the model's own last line.
 """
 from __future__ import annotations

@@ -259,7 +259,7 @@ def writable_roots(folder: Path) -> list[Path]:
 
     The brief and the report live one level above the copy, and the objects of a
     worktree live in the checkout it was cut from. A harness that sandboxes the copy
-    (Codex, dsh) refuses the brief and the commit without these roots.
+    (Codex) refuses the brief and the commit without these roots.
     """
     roots = [folder.parent]
     marker = folder / ".git"

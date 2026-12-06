@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -25,7 +24,7 @@ from nexgen_local import supervision_permissions as permissions
 from nexgen_local import supervision_state as state
 from nexgen_local import supervision_turn_launch as launch
 from nexgen_local import supervision_windows as windows
-from nexgen_local.supervision_adapters import antigravity, base, claude, codex, dsh, opencode
+from nexgen_local.supervision_adapters import antigravity, base, claude, codex, opencode
 
 MCP_ERROR = mcp_plan.McpAssignmentError
 VAULT = {"type": "stdio", "command": "node", "args": ["vault.js"]}
@@ -58,19 +57,19 @@ def vault_manifest(home):
         "servers": {
             "vault-library": {
                 "exposure": "eager", "transport": "stdio", "command": "node", "args": ["vault.js"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode"],
             },
             "playwright": {
                 "exposure": "lazy", "transport": "stdio", "command": "node", "args": ["pw.js"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode"],
             },
             "firecrawl": {
                 "exposure": "lazy", "transport": "stdio", "command": "npx", "args": ["-y", "fc"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode"],
             },
             "lazy-mcp": {
                 "exposure": "eager", "transport": "stdio", "command": "python", "args": ["lazy-mcp.py"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode"],
             },
         },
     }
@@ -174,7 +173,7 @@ def test_a_nonexistent_posix_or_tilde_secret_value_is_refused():
 def test_a_literal_key_in_an_env_block_is_refused():
     """The env block is the other half of the same rule."""
     with pytest.raises(MCP_ERROR, match="OPENCODE_API_KEY"):
-        mcp_plan.refuse_literal_secrets({"dsh": {"env": {"OPENCODE_API_KEY": "sk-abc"}}}, "DeepSeek Harness")
+        mcp_plan.refuse_literal_secrets({"srv": {"env": {"OPENCODE_API_KEY": "sk-abc"}}}, "OpenCode")
 
 
 def test_the_plan_lives_beside_the_copy_and_hashes_the_full_folder_path(tmp_path):
@@ -462,124 +461,6 @@ def test_agy_reads_the_conversations_of_the_units_profile_once_it_exists(folder,
     conversations = antigravity._conversations_dir(folder)
 
     assert conversations == antigravity.profile_home(folder) / ".gemini" / "antigravity-cli" / "conversations"
-
-
-# --- dsh: headless client rows, credential refusal, and dropped_credentials ---
-
-
-def _dsh_patch(home: Path, servers: dict) -> Path:
-    """Write the `mcp-manager` entry the desktop app keeps, where the adapter reads it."""
-    patch = home / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml"
-    patch.parent.mkdir(parents=True)
-    patch.write_text(
-        yaml.safe_dump([{"id": dsh.MCP_PLUGIN_ID, "config": {"servers": servers}}]),
-        encoding="utf-8",
-    )
-    return patch
-
-
-@pytest.fixture
-def dsh_home(home, monkeypatch, vault_manifest):
-    """`$DSH_HOME` is what the harness itself reads, so the adapter must read the same tree."""
-    root = home / ".dsh"
-    monkeypatch.setenv("DSH_HOME", str(root))
-    return root
-
-
-def test_dsh_with_no_assignment_inserts_no_row(folder, dsh_home):
-    """With no assignment, dsh writes an empty server plan and inserts no client row."""
-    _dsh_patch(dsh_home.parent, {"vault-library": VAULT, "lazy-mcp": LAZY_MCP})
-    adapter = dsh.DshAdapter()
-
-    adapter.prepare_mcp("", folder, [])
-
-    assert dsh._mcp_rows(folder) == []
-
-
-def test_dsh_mounts_only_lazy_mcp_with_lazy_mcp_only_for_one_lazy_server(folder, dsh_home):
-    """One lazy server inserts only the `lazy-mcp` client row with `LAZY_MCP_ONLY`."""
-    _dsh_patch(dsh_home.parent, {"vault-library": VAULT, "lazy-mcp": LAZY_MCP})
-    adapter = dsh.DshAdapter()
-
-    adapter.prepare_mcp("", folder, ["playwright"])
-
-    rows = dsh._mcp_rows(folder)
-    assert len(rows) == 1
-    assert [row["id"] for row in rows[0]["insert"]] == ["mcp-client-lazy-mcp"]
-    assert rows[0]["insert"][0]["config"]["env"]["LAZY_MCP_ONLY"] == "playwright"
-
-
-def test_dsh_mounts_lazy_and_always_loaded_servers_together(folder, dsh_home):
-    """Two lazy servers plus one always-loaded server insert both clients with scoped `LAZY_MCP_ONLY`."""
-    _dsh_patch(dsh_home.parent, {"vault-library": VAULT, "lazy-mcp": LAZY_MCP})
-    adapter = dsh.DshAdapter()
-
-    adapter.prepare_mcp("", folder, ["playwright", "firecrawl", "vault-library"])
-
-    clients = {row["config"]["serverName"]: row["config"] for row in dsh._mcp_rows(folder)[0]["insert"]}
-    assert set(clients) == {"lazy-mcp", "vault-library"}
-    assert clients["lazy-mcp"]["env"]["LAZY_MCP_ONLY"] == "playwright,firecrawl"
-
-
-def test_dsh_refuses_lazy_mcp_assigned_directly(folder, dsh_home):
-    """Assigning `lazy-mcp` directly is refused on dsh."""
-    _dsh_patch(dsh_home.parent, {"vault-library": VAULT, "lazy-mcp": LAZY_MCP})
-    with pytest.raises(MCP_ERROR, match="per nome"):
-        dsh.DshAdapter().prepare_mcp("", folder, ["lazy-mcp"])
-
-
-def test_dsh_refuses_an_undeclared_server_name_and_lists_available(folder, dsh_home):
-    """An unknown name is refused on dsh and lists available global and lazy servers."""
-    _dsh_patch(dsh_home.parent, {"vault-library": VAULT, "lazy-mcp": LAZY_MCP})
-    with pytest.raises(MCP_ERROR) as caught:
-        dsh.DshAdapter().prepare_mcp("", folder, ["non-dichiarato"])
-
-    msg = str(caught.value)
-    assert "non-dichiarato" in msg
-    assert "vault-library" in msg and "playwright" in msg
-
-
-def test_dsh_refuses_a_direct_server_whose_header_or_env_needs_the_credential_service(folder, dsh_home):
-    """A directly mounted server with `${credential:…}` in headers or env cannot run headless in dsh."""
-    _dsh_patch(dsh_home.parent, {
-        "vault-http": {
-            "transport": "http", "url": "http://127.0.0.1:9999/mcp",
-            "headers": {"Authorization": "Bearer ${credential:VAULT_LIBRARY_TOKEN}"},
-        },
-        "vault-stdio": {
-            "transport": "stdio", "command": "node", "args": ["vault.js"],
-            "env": {"VAULT_TOKEN": "${credential:VAULT_LIBRARY_TOKEN}", "VAULT_HOME": r"C:\vault"},
-        },
-    })
-    adapter = dsh.DshAdapter()
-
-    with pytest.raises(MCP_ERROR, match="credential"):
-        adapter.prepare_mcp("", folder, ["vault-http"])
-    with pytest.raises(MCP_ERROR, match="credential"):
-        adapter.prepare_mcp("", folder, ["vault-stdio"])
-
-
-def test_dsh_drops_lazy_mcp_credential_templates_and_records_dropped_and_note(folder, dsh_home):
-    """For `lazy-mcp`, `${credential:…}` env vars are removed, named in `dropped_credentials`, and noted."""
-    _dsh_patch(dsh_home.parent, {
-        "lazy-mcp": {
-            "transport": "stdio", "command": "python", "args": ["lazy-mcp.py"],
-            "env": {
-                "AGENT_VAULT_DATA": r"C:\vault",
-                "FIRECRAWL_API_KEY": "${credential:FIRECRAWL_API_KEY}",
-                "N8N_MCP_TOKEN": "${credential:N8N_MCP_TOKEN}",
-            },
-        },
-    })
-    adapter = dsh.DshAdapter()
-
-    adapter.prepare_mcp("", folder, ["playwright"])
-
-    plan = json.loads(mcp_plan.plan_path(folder, "dsh").read_text(encoding="utf-8"))
-    env = plan["servers"]["lazy-mcp"]["env"]
-    assert env == {"AGENT_VAULT_DATA": r"C:\vault", "LAZY_MCP_ONLY": "playwright"}
-    assert plan["dropped_credentials"] == ["FIRECRAWL_API_KEY", "N8N_MCP_TOKEN"]
-    assert "note" in plan and "FIRECRAWL_API_KEY" in plan["note"] and "N8N_MCP_TOKEN" in plan["note"]
 
 
 # --- opencode: project `opencode.json` replacement-safe `lazy-mcp` entry ------

@@ -47,7 +47,6 @@ consigli; lo script non salva nessuna delle tue risposte. Niente qui richiede ad
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml` | `~/.codex/skills/` (la radice che `codex debug prompt-input` elenca, verificata su codex-cli 0.155.1) e il catalogo condiviso `~/.agents/skills/` che l'app Codex/ChatGPT legge, per ogni skill con `codex` nei `targets`. Si scrivono entrambe le viste: una versione della CLI che legge solo la prima resterebbe senza nessuna skill dell'utente |
 | OpenCode v2 | `~/.config/opencode/AGENTS.md`, symlink agli `AGENTS.md` di questo repo (V2 accetta l'array `instructions` ma non lo risolve mai, quindi non viene più scritto; le voci aggiunte dal motore vengono rimosse una volta, quelle tue restano) | `mcp.servers` in `opencode.jsonc` o `opencode.json`, con il layout piatto V1 migrato una volta, più le chiavi native `plugins` e `permissions` (`plugin` e `permission` migrano una volta, le regole tue non vengono mai sovrascritte) | viste native in `~/.config/opencode/skills/` e catalogo condiviso `~/.agents/skills/`, per ogni skill con `opencode` nei `targets` |
 | Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json`\* | tre cartelle insieme, vedi sotto |
-| DeepSeek Harness | `$DSH_HOME/AGENTS.md` (`~/.dsh/AGENTS.md`), symlink agli `AGENTS.md` di questo repo: l'harness lo legge per primo nella sua catena user-global, prima del condiviso `~/.agents/AGENTS.md`. Solo symlink: se l'host non può crearlo il sync lo dice e non lascia nulla al suo posto (verificato il 06/12/2026 sull'app 44.7.0, che è la versione dell'app e non quella di questo motore) | `mcp-manager.config.servers` in `<dsh_home>/profiles/desktop/cordis.patch.yml`, dove `dsh_home` è `$DSH_HOME` o `~/.dsh`; ogni altra voce di quella patch resta com'è | il catalogo condiviso `~/.agents/skills/`, che DSH scopre da solo, per ogni skill con `dsh` nei `targets` |
 
 `exposure` non decide se una skill ottiene una vista. Una skill dichiarata viene collegata in ogni runtime nominato nei
 suoi `targets`, qualunque sia la sua exposure; `lazy`, il valore predefinito, `eager`, `manual` e `core` cambiano solo
@@ -96,7 +95,6 @@ regola scritta oltre quel punto smette di esistere per quel runtime soltanto.
 |---|---|---|---|
 | Antigravity | `~/.gemini/config/AGENTS.md` | 24.000 byte, oltre i quali il file viene troncato | https://antigravity.google/docs/rules/ |
 | Codex | `~/.codex/AGENTS.md` | 32 KiB di default (`project_doc_max_bytes`) | https://learn.chatgpt.com/docs/agent-configuration/agents-md |
-| DeepSeek harness | `~/.dsh/AGENTS.md` | 65.536 byte per catena di istruzioni | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/context/agent-instructions/README.md |
 | Claude Code | `~/.claude/CLAUDE.md` | 4 MiB, oltre i quali il file viene saltato del tutto | https://code.claude.com/docs/en/memory |
 
 OpenCode non documenta nessun limite in byte per il suo `AGENTS.md` (https://opencode.ai/docs/instructions/), quindi per
