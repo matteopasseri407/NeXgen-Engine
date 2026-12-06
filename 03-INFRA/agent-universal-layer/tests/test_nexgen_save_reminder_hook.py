@@ -1,0 +1,164 @@
+"""The save reminder: two sentences to the model, once, only when work cost something and nothing was saved.
+
+Fake transcripts and a fake state folder; the hook is the real script run by node. It must never
+stop a CLI: every abnormal input ends in silence and exit 0.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+HOOKS = Path(__file__).resolve().parents[1] / "hooks"
+SCRIPT = HOOKS / "nexgen-save-reminder.mjs"
+NODE = shutil.which("node") or "node"
+
+CLAUDE_CALL = json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {}}]}})
+CODEX_CALL = json.dumps({"type": "response_item", "payload": {"type": "function_call", "name": "shell", "arguments": "{}"}})
+CLAUDE_WRITE = json.dumps({"type": "assistant", "message": {"content": [
+    {"type": "tool_use", "name": "mcp__vault-library__append_note", "input": {"path": "x.md"}}]}})
+CODEX_WRITE = json.dumps({"type": "response_item", "payload": {
+    "type": "function_call", "name": "mcp__vault-library__update_section", "arguments": "{}"}})
+#: Mentioned in conversation or listed as available: neither is a write.
+MENTION = json.dumps({"type": "user", "message": {"content": "please use vault-library create_note later"}})
+AVAILABLE = json.dumps({"type": "attachment", "tools": ["mcp__vault-library__append_note"]})
+
+
+@pytest.fixture
+def setup(tmp_path: Path):
+    """A deployed hook with its sidecar, and a state folder of its own."""
+    deployed = tmp_path / "cli"
+    deployed.mkdir()
+    shutil.copyfile(SCRIPT, deployed / SCRIPT.name)
+    state = tmp_path / "state"
+
+    def write_config(**over) -> None:
+        config = {"enabled": True, "threshold": 15, "stateDir": str(state), **over}
+        (deployed / "nexgen-save-reminder.config.json").write_text(json.dumps(config), encoding="utf-8")
+
+    write_config()
+    return deployed, state, write_config
+
+
+def _transcript(tmp_path: Path, lines: list[str], name: str = "t.jsonl") -> Path:
+    path = tmp_path / name
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _run(deployed: Path, cli: str, event: str, payload: dict | str):
+    stdin = payload if isinstance(payload, str) else json.dumps(payload)
+    done = subprocess.run(
+        [NODE, str(deployed / SCRIPT.name), cli, event], input=stdin, capture_output=True,
+        text=True, encoding="utf-8", timeout=60, check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def test_work_and_no_vault_write_asks_once_in_two_lines(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    out = _run(deployed, "claude", "stop", {"session_id": "s1", "transcript_path": str(path)})
+    answer = json.loads(out)
+    assert answer["decision"] == "block"
+    assert len(answer["reason"].splitlines()) == 2
+    assert "Vault" in answer["reason"] and "one line" in answer["reason"]
+
+
+def test_one_vault_write_keeps_it_silent(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 20 + [CLAUDE_WRITE])
+    assert _run(deployed, "claude", "stop", {"session_id": "s1", "transcript_path": str(path)}) == ""
+
+
+def test_a_mention_or_a_tool_list_is_not_a_write(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15 + [MENTION, AVAILABLE])
+    assert _run(deployed, "claude", "stop", {"session_id": "s1", "transcript_path": str(path)}) != ""
+
+
+def test_the_second_stop_of_a_session_is_silent(setup, tmp_path):
+    deployed, state, _cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    payload = {"session_id": "s1", "transcript_path": str(path)}
+    assert _run(deployed, "claude", "stop", payload) != ""
+    assert _run(deployed, "claude", "stop", payload) == ""
+    assert [p.name for p in (state / "save-reminder").iterdir()] == ["claude-s1"]
+    # another session is its own
+    assert _run(deployed, "claude", "stop", {**payload, "session_id": "s2"}) != ""
+
+
+def test_below_the_threshold_is_silent_and_the_threshold_is_configurable(setup, tmp_path):
+    deployed, _state, cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 4)
+    payload = {"session_id": "s1", "transcript_path": str(path)}
+    assert _run(deployed, "claude", "stop", payload) == ""
+    cfg(threshold=3)
+    assert _run(deployed, "claude", "stop", payload) != ""
+
+
+@pytest.mark.parametrize("payload", [
+    {"session_id": "s1"},
+    {"session_id": "s1", "transcript_path": "does-not-exist.jsonl"},
+    {"session_id": "s1", "transcript_path": 7},
+    "not json at all",
+    "",
+])
+def test_no_transcript_or_an_unreadable_one_is_silent(setup, payload):
+    deployed, _state, _cfg = setup
+    assert _run(deployed, "claude", "stop", payload) == ""
+
+
+def test_a_continuation_the_hook_started_is_never_answered(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    assert _run(deployed, "claude", "stop", {"session_id": "s", "transcript_path": str(path), "stop_hook_active": True}) == ""
+    assert _run(deployed, "antigravity", "stop", {"conversationId": "s", "transcript_path": str(path), "continuationActive": True}) == ""
+
+
+def test_switched_off_or_unconfigured_it_says_nothing(setup, tmp_path):
+    deployed, _state, cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    payload = {"session_id": "s1", "transcript_path": str(path)}
+    cfg(enabled=False)
+    assert _run(deployed, "claude", "stop", payload) == ""
+    assert _run(deployed, "claude", "precompact", {}) == ""
+    (deployed / "nexgen-save-reminder.config.json").unlink()
+    assert _run(deployed, "claude", "stop", payload) == ""
+
+
+def test_an_unwritable_state_folder_means_silence_not_a_repeat(setup, tmp_path):
+    deployed, _state, cfg = setup
+    blocker = tmp_path / "blocker"
+    blocker.write_text("a file where a folder should be", encoding="utf-8")
+    cfg(stateDir=str(blocker))
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    assert _run(deployed, "claude", "stop", {"session_id": "s1", "transcript_path": str(path)}) == ""
+
+
+def test_codex_counts_function_calls_and_sees_its_own_vault_write(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    work = _transcript(tmp_path, [CODEX_CALL] * 15, "a.jsonl")
+    saved = _transcript(tmp_path, [CODEX_CALL] * 15 + [CODEX_WRITE], "b.jsonl")
+    assert json.loads(_run(deployed, "codex", "stop", {"session_id": "c1", "transcript_path": str(work)}))["decision"] == "block"
+    assert _run(deployed, "codex", "stop", {"session_id": "c2", "transcript_path": str(saved)}) == ""
+
+
+def test_antigravity_answers_in_its_own_words(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    answer = json.loads(_run(deployed, "antigravity", "stop", {"conversationId": "g1", "transcript_path": str(path)}))
+    assert answer["decision"] == "continue" and "Vault" in answer["reason"]
+
+
+def test_before_compaction_one_line_and_each_cli_gets_its_own_shape(setup):
+    deployed, _state, _cfg = setup
+    claude = _run(deployed, "claude", "precompact", {"trigger": "auto"})
+    assert len(claude.strip().splitlines()) == 1 and "Vault" in claude and "summar" in claude
+    codex = json.loads(_run(deployed, "codex", "precompact", {}))
+    assert "Vault" in codex["systemMessage"]
+    assert _run(deployed, "antigravity", "precompact", {}) == ""  # Antigravity has no such event
