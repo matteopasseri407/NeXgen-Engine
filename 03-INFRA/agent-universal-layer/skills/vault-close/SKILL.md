@@ -23,12 +23,15 @@ the session.
    Markdown note directly and commit it with plain `git` instead — that is
    the correct and only path there, not a fallback
    (`03-INFRA/vault-write-architecture.md`).
-3. If the session touched infra files (scripts, manifests, instructions),
+3. Make the contradiction round: for each outcome, search the vault for
+   notes it makes wrong, then correct them or mark them superseded with a
+   pointer to the canonical note. Archive, never delete.
+4. If the session touched infra files (scripts, manifests, instructions),
    publish them with `vault-push`; notes written through `vault-library` are
    already committed.
-4. Verify the writes landed (read the note back or check
+5. Verify the writes landed (read the note back or check
    `recent_activity`), then report what was saved as one short list.
-5. If `agent-doctor` or git reports any quarantine branch (`quarantine/*`),
+6. If `agent-doctor` or git reports any quarantine branch (`quarantine/*`),
    inspect its diff with `git diff main..<branch>`, reconcile the intended
    changes into canonical files, publish with `vault-push`, and remove the
    quarantine branch with `git branch -D <branch>`.
