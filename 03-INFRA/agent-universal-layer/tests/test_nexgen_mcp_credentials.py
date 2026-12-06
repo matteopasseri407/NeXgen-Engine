@@ -359,3 +359,14 @@ def test_a_token_the_machine_hands_out_satisfies_a_directly_mounted_server(home,
     """Il cablaggio: se la macchina lo da', il doctor non pretende una shell con l'export."""
     monkeypatch.setattr(security_checks, "_machine_gives", lambda name, home_: name == "SVC_API_TOKEN")
     assert check_tokens_in_env(manifest_with(home, exposure="eager")).severity is Severity.OK
+
+
+@posix_only
+def test_the_doctor_ignores_a_gateway_env_file_left_in_the_old_openclaw_folder(home, monkeypatch):
+    """A token written only in `~/.openclaw/.env` is not a token: the deposit is the one place it is read from."""
+    user_home = home / "machine"
+    (user_home / ".openclaw").mkdir(parents=True)
+    (user_home / ".openclaw" / ".env").write_text("SVC_API_TOKEN=old-place\n", encoding="utf-8")
+    assert check_tokens_in_env(manifest_with(home, exposure="lazy"), user_home).severity is Severity.BROKEN
+    write_deposit(home, "export SVC_API_TOKEN='deposit-value-4'\n")
+    assert check_tokens_in_env(manifest_with(home, exposure="lazy"), user_home).severity is Severity.OK
