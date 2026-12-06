@@ -112,4 +112,21 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_discipline_gitutil.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_command_surface.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_alert_texts.py",
+  # 2026-12-06: the owner retired the engine's own update notices (shell hook, boot check, prompt) and the reading of
+  # subscription quotas; Orca and the harnesses show both. `nexgen update`, `nexgen upgrades` and the hourly patch update
+  # stay. Those tests go with the code they proved; the files after them only lose the assertions about it.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_update_notifier.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_notifier*.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_audit_regressions.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawlunifysplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_no_window.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_single_writer.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_stabilization_contracts.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_tools.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_*.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_ccusage.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_phase5.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_skills_tool.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawl_cloud.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_vault_checkpoint_briefing.py",
 ]
