@@ -78,4 +78,8 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_pin.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_node_apply.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_no_window.py",
+  # 2026-12-06: OpenClaw is retired from the engine (owner's decision, orchestrated cut). Each
+  # entry below is a test of the OpenClaw wiring that goes with the wiring it proved.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_anthropic_catalog.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_flat_wiring.py",
 ]
