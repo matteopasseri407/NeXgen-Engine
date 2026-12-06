@@ -400,11 +400,16 @@ def test_a_unit_path_with_backslashes_reads_back_unchanged(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("builder", ["_systemd_service_content", "_systemd_heartbeat_content"])
-def test_the_units_load_the_nexgen_deposit_and_never_an_openclaw_folder(tmp_path, builder):
+def test_the_units_never_ask_systemd_to_read_the_export_style_deposit(tmp_path, builder):
+    """The deposit is `export NAME=value`, which systemd rejects as an invalid assignment.
+
+    The command the unit launches loads the deposit itself, so naming it here would only
+    add a line systemd ignores.
+    """
     from nexgen_core import scheduler
 
     home = tmp_path / "home"
     unit = getattr(scheduler, builder)(home, tmp_path / "engine" / "03-INFRA", tmp_path / "v", tmp_path / "v")
 
     files = [line for line in unit.splitlines() if line.startswith("EnvironmentFile=")]
-    assert files == [f"EnvironmentFile=-{home / '.config' / 'nexgen' / 'secrets.env'}"]
+    assert files == []

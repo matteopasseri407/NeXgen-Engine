@@ -1,9 +1,12 @@
 """The credentials this machine's secrets deposit materialized: `~/.config/nexgen/secrets.env` (`export K='v'`).
 
-Nothing loads that file into a graphical session or a service, so a token that is safely in the deposit still never
-reached a CLI started from a launcher: "Supabase / Vercel are not found". Whoever reads it for a server's credential
-(the gateway when it starts the server, the doctor when it asks whether the token is there) goes through this one
-reader, so they agree on what is in it and on when the file is not to be trusted.
+systemd cannot load that file (`export` is not an assignment it accepts), so the commands the
+timers launch read it here, at their entry point, and put the missing keys into their own
+environment. A token that is safely in the deposit therefore reaches a CLI started from a
+launcher: "Supabase / Vercel are not found" is what it looked like before. Whoever reads it for a
+server's credential (the gateway when it starts the server, the doctor when it asks whether the
+token is there) goes through this one reader, so they agree on what is in it and on when the file
+is not to be trusted.
 
 The file is the user's own and only the user's: it is ignored when someone else owns it or anyone else can write it,
 because a file a stranger could edit must not decide what a server is given. A quote left open anywhere makes the
@@ -56,3 +59,16 @@ def read_deposit() -> dict[str, str]:
         index += 1
     _CACHE = (signature, values)
     return values
+
+
+def load_deposit_into_environment() -> None:
+    """Put the deposit's keys into this process, without replacing what it already has.
+
+    systemd's `EnvironmentFile=` cannot read this file: its lines are `export NAME=value`,
+    which systemd rejects as an invalid assignment, so a unit that named it gave the
+    scheduled command nothing. The commands the timers launch therefore load it here, at
+    their entry point, through the same reader every other consumer uses. A value already
+    in the environment wins: the unit and the person's shell are explicit.
+    """
+    for key, value in read_deposit().items():
+        os.environ.setdefault(key, value)

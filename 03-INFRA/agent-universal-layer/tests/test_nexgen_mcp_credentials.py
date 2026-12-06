@@ -1,8 +1,10 @@
 """Where a server's credential comes from when the CLI was not started from a shell that exported it.
 
-The deposit (`nexgen-secrets materialize`) writes `~/.config/nexgen/secrets.env`, but nothing loads that file into a
-launcher-started CLI, so a token that was safely stored still never reached "Vercel" or "Supabase". The gateway now reads
-the credentials a server's entry names from that file, and nothing else from it. These tests use made-up values only.
+The deposit (`nexgen-secrets materialize`) writes `~/.config/nexgen/secrets.env`, and the commands
+the systemd timers launch load it at their entry point, because systemd cannot read its
+`export NAME=value` lines. A token that was safely stored therefore reaches "Vercel" or "Supabase".
+The gateway also reads the credentials a server's entry names from that file, and nothing else from
+it. These tests use made-up values only.
 """
 from __future__ import annotations
 
@@ -370,3 +372,63 @@ def test_the_doctor_ignores_a_gateway_env_file_left_in_the_old_openclaw_folder(h
     assert check_tokens_in_env(manifest_with(home, exposure="lazy"), user_home).severity is Severity.BROKEN
     write_deposit(home, "export SVC_API_TOKEN='deposit-value-4'\n")
     assert check_tokens_in_env(manifest_with(home, exposure="lazy"), user_home).severity is Severity.OK
+
+
+# --- the deposit reaches the commands the systemd units launch -----------------------------------------
+
+
+def test_the_loader_understands_both_quote_styles(home, monkeypatch):
+    """The materializer writes `export NAME='value'` and `export NAME="value"`; both must arrive."""
+    for name in ("ONE", "TWO"):
+        monkeypatch.delenv(name, raising=False)
+    write_deposit(home, "export ONE='single value'\nexport TWO=\"double value\"\n")
+
+    deposit_env.load_deposit_into_environment()
+
+    assert os.environ["ONE"] == "single value"
+    assert os.environ["TWO"] == "double value"
+
+
+def test_an_explicit_environment_value_is_not_replaced(home, monkeypatch):
+    """The unit and the person's shell are explicit; the deposit only fills what is missing."""
+    write_deposit(home)
+    monkeypatch.setenv("FIRST_TOKEN", "from-the-shell")
+
+    deposit_env.load_deposit_into_environment()
+
+    assert os.environ["FIRST_TOKEN"] == "from-the-shell"
+
+
+@pytest.mark.parametrize("command", ["sync", "heartbeat"])
+def test_a_scheduled_command_sees_a_token_that_only_the_deposit_has(home, monkeypatch, command):
+    """systemd cannot read the export-style deposit, so the command loads it at its entry point."""
+    from types import SimpleNamespace
+
+    write_deposit(home)
+    seen = {}
+    if command == "heartbeat":
+        import nexgen_core.beat as beat
+
+        class FakeBeat:
+            def run_beat(self):
+                seen["token"] = os.environ.get("FIRST_TOKEN")
+                return {"liveness_ok": True, "liveness_msg": "proof"}
+
+        monkeypatch.setattr(beat, "Heartbeat", FakeBeat)
+        from nexgen_core.cli.engine import cmd_heartbeat
+
+        assert cmd_heartbeat(None) == 0
+    else:
+        import nexgen_core.guard as guard
+
+        class FakeRunner:
+            def run(self, **_kwargs):
+                seen["token"] = os.environ.get("FIRST_TOKEN")
+                return SimpleNamespace(actions_taken=[], message="", exit_code=0)
+
+        monkeypatch.setattr(guard, "GuardRunner", FakeRunner)
+        from nexgen_core.cli.engine import cmd_sync
+
+        assert cmd_sync(SimpleNamespace(mode="guard")) == 0
+
+    assert seen["token"] == "first-from-deposit"

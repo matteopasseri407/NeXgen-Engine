@@ -159,6 +159,9 @@ def _action_mark(act: str) -> tuple[str, str]:
 
 
 def cmd_sync(args) -> int:
+    from nexgen_core.deposit_env import load_deposit_into_environment
+
+    load_deposit_into_environment()
     if getattr(args, "dry_run", False) or getattr(args, "check", False):
         return cmd_plan(args)
     from nexgen_core.guard import GuardMode, GuardRunner
@@ -344,7 +347,9 @@ def _set_authoritative_remote(vault_data: Path, remote: str) -> int:
 
 def cmd_heartbeat(args) -> int:
     from nexgen_core.beat import Heartbeat
+    from nexgen_core.deposit_env import load_deposit_into_environment
 
+    load_deposit_into_environment()
     res = Heartbeat().run_beat()
     status = t("active") if res["liveness_ok"] else t("stalled")
     print(t("Heartbeat: {status} ({message})", status=status, message=res["liveness_msg"]))
