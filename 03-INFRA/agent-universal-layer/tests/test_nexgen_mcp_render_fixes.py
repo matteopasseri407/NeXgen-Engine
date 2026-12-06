@@ -522,7 +522,7 @@ def test_codex_keeps_every_line_the_engine_does_not_own(tmp_path):
 
     A hand-written connector (with its comment and its env sub-table), the app's own
     tables and the comments inside a managed section come out of a render byte for
-    byte as they went in, the engine's marker appears once, and a second render
+    byte as they went in, the engine adds no header comment of its own, and a second render
     writes nothing.
     """
     renderer = make_renderer(tmp_path)
@@ -548,7 +548,7 @@ def test_codex_keeps_every_line_the_engine_does_not_own(tmp_path):
     # line it does not own, for the same reason it does not rewrite one.
     assert text.index("[apps.connector_demo]") > text.index("[mcp_servers.alpha]")
     assert apps in text
-    assert text.count("# NeXgen Engine - Codex MCP configuration, auto-generated") == 1
+    assert "# NeXgen Engine" not in text
     assert tomllib.loads(text)["mcp_servers"]["alpha"] == {
         "command": "python", "args": ["-V"], "disabled_tools": ["write_note"],
         "tools": {"read": {"approval_mode": "approve"}},

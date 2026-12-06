@@ -12,7 +12,7 @@ import tomllib
 from typing import Any
 
 import tomlkit
-from tomlkit.items import Comment, Table, Whitespace
+from tomlkit.items import Table, Whitespace
 from tomlkit.toml_document import TOMLDocument
 
 from nexgen_core.i18n import t
@@ -25,9 +25,6 @@ _OWNED_KEYS = frozenset({
     "command", "args", "url", "bearer_token_env_var", "env",
     "startup_timeout_sec", "tool_timeout_sec",
 })
-
-#: The comment that marks the engine's block, above the first `[mcp_servers.*]` section.
-_HEADER = "NeXgen Engine - Codex MCP configuration, auto-generated"
 
 
 def _section_name(key: str) -> str:
@@ -140,21 +137,6 @@ def _server_table(current: Table | None, srv: dict) -> Table:
     return table
 
 
-def _stamp_header(document: TOMLDocument, table: Table) -> None:
-    """Put the engine marker above the first section, once and not twice.
-
-    tomlkit writes a table's leading comment from the table's own trivia and reads it
-    back as a comment of the body that holds the section, so the marker is looked for
-    in both places: that is what keeps every run from adding a copy of it.
-    """
-    sections = _sections(table)
-    bodies = [document.body, *(section.value.body for _, section in sections)]
-    if any(isinstance(item, Comment) and str(item).strip() == f"# {_HEADER}" for body in bodies for _, item in body):
-        return
-    if sections:
-        sections[0][1].trivia.indent += f"# {_HEADER}\n"
-
-
 def _separate(document: TOMLDocument, table: Table) -> None:
     """One blank line between the last section and whatever follows it in the file.
 
@@ -191,7 +173,6 @@ def _apply(document: TOMLDocument, servers: dict, managed: set, unmounted: set) 
         written_table = _server_table(current[1] if in_place else None, srv)
         if not in_place:
             table[section] = written_table
-    _stamp_header(document, table)
     _separate(document, table)
 
 
