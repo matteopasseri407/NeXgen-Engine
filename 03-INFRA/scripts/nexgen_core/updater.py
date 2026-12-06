@@ -71,6 +71,8 @@ UPDATE_LOCK_WAIT_SECONDS = 120.0
 EXIT_REFUSED = 70
 EXIT_ROLLED_BACK = 71
 EXIT_ROLLBACK_FAILED = 72
+#: Asked for a yes with no keyboard to give it: a bot reads this and reruns with --yes.
+EXIT_NEEDS_CONFIRMATION = 2
 REJECTED_FILE = "update-rejected.json"
 #: This machine's own unattended ceiling, written by --set-unattended-ceiling.
 CEILING_FILE = "update-unattended-ceiling"
@@ -85,6 +87,12 @@ class UpdateRefused(UpdateError):
     """The release signature is wrong, or made by a key this install does not pin."""
 
     exit_code = EXIT_REFUSED
+
+
+class ConfirmationNeeded(UpdateError):
+    """The update needs a yes and there is no keyboard to give it."""
+
+    exit_code = EXIT_NEEDS_CONFIRMATION
 
 
 class PostMergeError(UpdateError):
@@ -121,11 +129,13 @@ def _run(
     capture: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     timeout = GIT_TIMEOUT_SECONDS if args and args[0] == "git" else COMMAND_TIMEOUT_SECONDS
-    env = dict(os.environ)
-    env.setdefault("GIT_TERMINAL_PROMPT", "0")
+    env = {**os.environ, **update_channel.NONINTERACTIVE_ENV}
     try:
         proc = subprocess.Popen(
             list(args), cwd=str(cwd), text=True, encoding="utf-8", errors="replace",
+            # Nobody types into an update: a child that asks (a passphrase, a password) sees the end of
+            # input and fails, instead of holding the terminal until its time limit.
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE if capture else None,
             stderr=subprocess.PIPE if capture else None,
             start_new_session=os.name == "posix",
@@ -883,6 +893,10 @@ def main(
         step += 1
         print(f"  {step}. agent-doctor --summary")
 
+        if not (args.yes or args.unattended) and input_fn is input and not sys.stdin.isatty():
+            raise ConfirmationNeeded(
+                "no keyboard to ask for a yes: review the plan above, then run 'nexgen update --yes' to install it"
+            )
         if not (args.yes or args.unattended) and not _confirm(input_fn, current=current, target=target.label):
             print("Update cancelled. No installed files or branch were changed.")
             return 0
@@ -1031,7 +1045,7 @@ def main(
             print("nexgen-update: interrupted before anything was changed.", file=sys.stderr)
             return 130
         print(f"nexgen-update: ERROR: {safe_error}", file=sys.stderr)
-        return exc.exit_code if isinstance(exc, UpdateRefused) else 1
+        return exc.exit_code if isinstance(exc, (UpdateRefused, ConfirmationNeeded)) else 1
 
 
 class EngineUpdater:
