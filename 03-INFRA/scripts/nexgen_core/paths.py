@@ -124,7 +124,7 @@ def resolve_engine_root(home: Path | None = None, override: Path | None = None) 
     if default.is_dir():
         return default
     # No checkout: an installed wheel carries its own copy of the layer. Without
-    # this, `nexgen council` and everything else that reads the layer looked for a
+    # this, every command that reads the layer looked for a
     # folder that only exists in a clone.
     return bundled_engine_root() or default
 
@@ -417,9 +417,7 @@ def dsh_agents_file(home: Path | None = None, env: Mapping[str, str] | None = No
 
 #: Where the Windows installer puts DSH's launcher, relative to `%LOCALAPPDATA%`.
 #: The app ships it inside `resources` and never puts it on the PATH, which is why
-#: the installed-footprint check looks here. The Council seat knows the same
-#: product fact (`council/seat_dsh.py`): this layer cannot import the private
-#: council folder, so the path is stated where the runtime adapter can read it.
+#: the installed-footprint check looks here.
 DSH_WINDOWS_LAUNCHER = (
     Path("Programs") / "DeepSeek Harness" / "resources" / "runtime" / "cli" / "bin" / "dsh.cmd"
 )

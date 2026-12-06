@@ -35,7 +35,6 @@ LEGACY_ALIASES: dict[str, list[str]] = {
     "nexgen-update": ["update"],
     "skills-sync": ["skill"],
     "agent-skill": ["skill"],
-    "council": ["council"],
     "nexgen-local": ["local"],
 }
 
@@ -51,7 +50,7 @@ fi
 AGENT_ENGINE_ROOT="${{NEXGEN_ENTRY%/scripts/nexgen_core/cli/__init__.py}}"
 export AGENT_ENGINE_ROOT
 # The engine's own environment, once the guard has provisioned and verified it: it
-# holds the libraries the Council, the local lane and the MCP servers need. A plain
+# holds the libraries the local lane and the MCP servers need. A plain
 # file test decides, so no interpreter is started just to choose one. Until then (or
 # if it is gone) any suitable Python runs, which is all the guard and doctor need.
 NEXGEN_RUNTIME="{runtime}"

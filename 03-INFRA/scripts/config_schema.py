@@ -19,7 +19,6 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.config import (  # noqa: E402 - sys.path shim for cloned checkout
     ConfigError,
-    load_council_config,
     load_mcp_manifest,
     load_skills_manifest,
 )
@@ -30,7 +29,6 @@ ConfigValidationError = ConfigError
 __all__ = [
     "ConfigError",
     "ConfigValidationError",
-    "load_council_config",
     "load_mcp_manifest",
     "load_skills_manifest",
 ]

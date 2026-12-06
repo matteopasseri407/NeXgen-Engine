@@ -16,9 +16,6 @@ from .sizes import split_queue
 from .scaffold import init_project
 from .violations import CODE_EXT, SHELL_EXT
 
-COUNCIL = ("council code-review .nexgen-discipline/review.diff --context .nexgen-discipline/brief.md "
-           "--author-vendor anthropic")  # change the vendor if another vendor wrote the code
-
 
 def _staged_base(root: Path) -> str:
     """HEAD, or the empty tree before the first commit."""
@@ -77,9 +74,9 @@ def cmd_review(args: argparse.Namespace) -> int:
     _, total, reasons = is_complex(own_changes(root, base, head), cfg)
     diff_path, brief_path, digest = review.write_brief(root, base, head, total, reasons)
     print(f"Wrote {diff_path.relative_to(root)} and {brief_path.relative_to(root)} (review id {digest}).\n"
-          "Do NOT pick the reviewer yourself. Run `council propose`, show the owner the options in plain "
-          "words, and wait for their go-ahead. Then run, piping the result into the receipt:\n"
-          f"  {COUNCIL} | {COMMAND} receipt --reviewer council\n"
+          "Do NOT pick the reviewer yourself: ask the owner who reviews it and wait for their go-ahead. "
+          "The reviewer's answer must end in a `VERDICT: APPROVE|REVISE|REJECT` line; pipe it into the receipt:\n"
+          f"  <reviewer output> | {COMMAND} receipt --reviewer <name>\n"
           "Any change to the code after this point invalidates the review: run `review` again.")
     strays = git(root, "ls-files", "--others", "--exclude-standard", "--", ".", ":(exclude).nexgen-discipline").split()
     if strays:

@@ -30,9 +30,6 @@ import pytest
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
-COUNCIL_DIR = Path(__file__).resolve().parents[1] / "council"
-if str(COUNCIL_DIR) not in sys.path:
-    sys.path.insert(0, str(COUNCIL_DIR))
 
 from nexgen_core import mcp_check, scheduler  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
@@ -116,32 +113,6 @@ def test_lazy_server_spawn_stays_windowless(monkeypatch):
         handle._start_stdio()
     finally:
         handle.proc = None
-    assert captured.get("creationflags", 0) & 0x08000000
-    assert "startupinfo" in captured
-
-
-@windows_only
-def test_council_seat_spawn_stays_windowless(monkeypatch, tmp_path):
-    import seat_process
-    from seat_process import SeatInvocation, run_seat
-
-    script = tmp_path / "provider.py"
-    script.write_text("print('VERDICT: APPROVE')\n", encoding="utf-8")
-    env = {key: value for key, value in os.environ.items()
-           if key in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"}}
-    env["PYTHONUTF8"] = "1"
-    invocation = SeatInvocation([sys.executable, "-u", str(script)], "", None, None, env, tmp_path)
-    monkeypatch.setattr(seat_process, "_build_seat_command", lambda *args: invocation)
-    real_popen = seat_process.subprocess.Popen
-    captured: dict = {}
-
-    def spy(argv, **kwargs):
-        captured.update(kwargs)
-        return real_popen(argv, **kwargs)
-
-    monkeypatch.setattr(seat_process.subprocess, "Popen", spy)
-    answer, _ = run_seat({"cli": "ollama", "model": "offline-test"}, "", tmp_path, 30)
-    assert "VERDICT: APPROVE" in answer
     assert captured.get("creationflags", 0) & 0x08000000
     assert "startupinfo" in captured
 

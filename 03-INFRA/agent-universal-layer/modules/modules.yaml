@@ -132,16 +132,6 @@ modules:
     # where the dependency watch reads it directly. Declaring it here too would be a second copy to keep
     # in step with the one that really runs.
 
-  council:
-    label: "AI Council (multi-model review, seats-driven)"
-    kind: feature
-    states: [absent, local]
-    env_gates: []
-    mcp_servers: []
-    stack: null
-    depends_on: [memory]
-    health: "nexgen council contract"
-
   local-lane:
     label: "Governed local lane (read-only, optional)"
     kind: feature

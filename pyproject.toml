@@ -33,10 +33,8 @@ dependencies = ["PyYAML>=6.0,<7.0", "langgraph>=1.0,<2", "httpx>=0.28,<1", "mcp>
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-xdist>=3.6", "ruff>=0.6"]
-# Kept for compatibility: the lane and council orchestration is core now,
-# so these install nothing extra.
+# Kept for compatibility: the lane is core now, so this installs nothing extra.
 local = []
-council = []
 
 [project.urls]
 Homepage = "https://github.com/matteopasseri407/NeXgen-Engine"
@@ -62,7 +60,6 @@ agent-chrome = "nexgen_core.entrypoints:agent_chrome"
 nexgen-update = "nexgen_core.entrypoints:nexgen_update"
 skills-sync = "nexgen_core.entrypoints:skills_sync"
 agent-skill = "nexgen_core.entrypoints:agent_skill"
-council = "nexgen_core.entrypoints:council"
 
 # La lane locale: orchestrazione nel core, solo il modello e' dell'utente.
 nexgen-local = "nexgen_local.cli:main"

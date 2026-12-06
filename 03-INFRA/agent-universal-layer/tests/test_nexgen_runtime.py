@@ -1,7 +1,6 @@
 """The engine's own Python environment, the launchers that use it, and the wheel that carries the layer.
 
-On the machine this was found on, the Council's resumable relay answered "missing
-dependency" and the `drive` MCP server came up with no tools: the launchers started
+On the machine this was found on, the `drive` MCP server came up with no tools: the launchers started
 whatever `python3` was first on PATH, which had PyYAML and none of the libraries the
 engine declares as core, and the doctor only asked about PyYAML.
 """
@@ -426,7 +425,7 @@ def _build_lib(project: Path, out: Path) -> subprocess.CompletedProcess:
 
 @needs_setuptools
 def test_the_wheel_carries_the_layer_the_commands_run(tmp_path):
-    """`nexgen council` forwarded to a folder that exists only in a clone: the wheel had the
+    """A command forwarded to a folder that exists only in a clone: the wheel had the
     commands and none of what they run."""
     before = subprocess.run(["git", "status", "--porcelain"], cwd=REAL_VAULT, capture_output=True, text=True).stdout
     out = tmp_path / "lib"
@@ -435,7 +434,7 @@ def test_the_wheel_carries_the_layer_the_commands_run(tmp_path):
 
     assert built.returncode == 0, built.stderr[-800:]
     layer = out / "nexgen_core" / "_engine" / "agent-universal-layer"
-    for expected in ("council/council.py", "mcp/lazy-mcp.py", "mcp/manifest.yaml", "leak-scan/leak_scan.py",
+    for expected in ("mcp/lazy-mcp.py", "mcp/manifest.yaml", "leak-scan/leak_scan.py",
                      "skills/skills.manifest.yaml.example", "trust/release-signers.txt"):
         assert (layer / expected).is_file(), expected
     assert not (layer / "tests").exists()

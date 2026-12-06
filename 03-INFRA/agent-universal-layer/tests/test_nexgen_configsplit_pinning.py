@@ -17,7 +17,6 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.config import (  # noqa: E402
     ConfigError,
-    load_council_config,
     load_mcp_manifest,
     load_skills_manifest,
 )
@@ -98,12 +97,6 @@ def test_missing_config_clear_error(tmp_path: Path) -> None:
         assert "not found" in str(exc)
     else:
         raise AssertionError("mancante doveva sollevare ConfigError")
-    try:
-        load_council_config(missing)
-    except ConfigError as exc:
-        assert "not found" in str(exc)
-    else:
-        raise AssertionError("mancante doveva sollevare ConfigError")
 
 
 def test_empty_config_clear_error(tmp_path: Path) -> None:
@@ -119,4 +112,3 @@ def test_empty_config_clear_error(tmp_path: Path) -> None:
 def test_firme_pubbliche_invariate() -> None:
     assert list(inspect.signature(load_mcp_manifest).parameters) == ["path", "strict"]
     assert list(inspect.signature(load_skills_manifest).parameters) == ["path", "strict"]
-    assert list(inspect.signature(load_council_config).parameters) == ["path"]

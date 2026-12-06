@@ -247,17 +247,6 @@ def test_r2_updater_shebang_and_execution():
         assert os.access(str(updater_path), os.X_OK)
 
 
-def test_r3_council_tool_and_subcommand():
-    """R3: council tool e sottocomando agent-sync council funzionano."""
-    council_tool = SCRIPTS_DIR / "nexgen_core" / "tools" / "council.py"
-    assert council_tool.is_file()
-    assert council_tool.read_text(encoding="utf-8").splitlines()[0].startswith("#!/usr/bin/env python")
-
-    # Verifica che cli.py accetti il comando council
-    with pytest.raises(SystemExit):
-        cli_main(["council", "--help"])
-
-
 def test_r4_vault_groom_tool_and_shims():
     """R4: vault-groom esiste in nexgen_core/tools ed ha un alias in shims.py."""
     groom_tool = SCRIPTS_DIR / "nexgen_core" / "tools" / "vault_groom.py"
@@ -265,7 +254,6 @@ def test_r4_vault_groom_tool_and_shims():
     assert groom_tool.read_text(encoding="utf-8").splitlines()[0].startswith("#!/usr/bin/env python")
 
     assert "vault-groom" in LEGACY_ALIASES
-    assert "council" in LEGACY_ALIASES
 
 
 def test_r5_mcp_remote_pin():

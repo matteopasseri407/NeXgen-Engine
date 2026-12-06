@@ -232,7 +232,7 @@ def force_stop_process_tree(
             pass
     try:
         proc.wait(timeout=max(0.0, deadline - time.monotonic()))
-    except TypeError:  # compatibility with lightweight Council test doubles
+    except TypeError:  # compatibility with lightweight test doubles
         proc.wait()
     except (OSError, subprocess.TimeoutExpired):
         return False

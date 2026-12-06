@@ -52,14 +52,14 @@ def test_il_verbo_firecrawl_non_e_piu_un_sottocomando() -> None:
 
 def test_nessun_alias_storico_si_chiama_firecrawl_local() -> None:
     assert "firecrawl-local" not in LEGACY_ALIASES
-    assert "agent-sync" in LEGACY_ALIASES and "council" in LEGACY_ALIASES
+    assert "agent-sync" in LEGACY_ALIASES
 
 
 def test_il_pacchetto_non_registra_l_entry_point() -> None:
     entrypoints = importlib.import_module("nexgen_core.entrypoints")
     assert not hasattr(entrypoints, "firecrawl_local")
     assert not [name for name in dir(entrypoints) if "firecrawl" in name]
-    assert hasattr(entrypoints, "agent_sync") and hasattr(entrypoints, "council")
+    assert hasattr(entrypoints, "agent_sync")
 
 
 def test_il_pacchetto_non_dichiara_lo_script() -> None:

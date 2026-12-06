@@ -63,7 +63,7 @@ def _register_sync(sub) -> None:
     p.add_argument("--root", default=None, help=t("Vault root (default: the repository folder)"))
     p.set_defaults(func=cmd_init)
 
-    p = sub.add_parser("runtime", help=t("The engine's own Python environment (libraries the Council and the lane need)"))
+    p = sub.add_parser("runtime", help=t("The engine's own Python environment (libraries the lane needs)"))
     runtime_sub = p.add_subparsers(dest="runtime_action", required=True)
     runtime_sub.add_parser("check", help=t("Exit non-zero when an essential library cannot be imported"))
     runtime_sub.add_parser("ensure", help=t("Create or repair the environment from the engine's dependency list"))

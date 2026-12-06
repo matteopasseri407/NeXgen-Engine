@@ -79,11 +79,6 @@ def test_mcp_block_registers_all_verbs() -> None:
 def test_tool_utilities_registered() -> None:
     choices = _tool_choices()
     assert TOOL_VERBS <= set(choices), f"utility mancanti: {TOOL_VERBS - set(choices)}"
-    from nexgen_core.cli import build_parser
-
-    parser = build_parser()
-    top = next(iter(parser._subparsers._group_actions)).choices
-    assert "council" in top
 
 
 def test_fake_now_runs_on_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,7 +136,6 @@ def test_public_signatures_unchanged() -> None:
     assert list(inspect.signature(tc_mod.register).parameters) == ["sub"]
     assert list(inspect.signature(tc_mod.cmd_now).parameters) == ["args"]
     assert list(inspect.signature(tc_mod.cmd_open).parameters) == ["args"]
-    assert list(inspect.signature(tc_mod.cmd_council).parameters) == ["args"]
     assert list(inspect.signature(tc_mod.cmd_mcp_add).parameters) == ["args"]
 
 

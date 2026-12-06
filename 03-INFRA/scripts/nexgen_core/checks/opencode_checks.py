@@ -4,7 +4,7 @@ The engine writes the V2 dialect (`permissions`, ordered `action`/`resource`/
 `effect` rules) and `opencode_compat` decides which dialect to write. This is
 the other half of the same question, asked about what is already there: a V2
 config in front of a V1 binary is refused at parse time, so every `opencode`
-invocation dies and the whole OpenCode lane -- council seats, the model
+invocation dies and the whole OpenCode lane -- the model
 inventory, the provider behind it -- dies with it, silently.
 
 Issue 142 was exactly that state: config written for V2, `opencode-ai@1.19.3`

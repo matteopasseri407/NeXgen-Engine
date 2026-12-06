@@ -8,10 +8,6 @@ output shape (one redacted line per finding, silent when clean) and the fail-clo
 when the scanner is not installed.
 
 gitleaks is a maintainer tool, and only the commit gate runs on the engine's own repository.
-The text of a person's session, the brief about to reach a seat and the output a seat produced,
-is scanned by `scan_text` with the built-in matcher and the forms in `leak_patterns.yaml`: a
-Council that stopped working because a maintainer's binary is not installed would be a product
-regression, and requiring nobody's secret to leave the process is the point of the gate.
 
 Where each mode lands:
   --tree PATH...           `gitleaks dir PATH` (fixtures, a working tree)
@@ -46,17 +42,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
-
-import yaml
 
 SCAN_DIR = Path(__file__).resolve().parent
 DEFAULT_CONFIG = SCAN_DIR / "gitleaks.toml"
 DEFAULT_BASELINE = SCAN_DIR / "gitleaks-baseline.json"
-#: The forms the built-in matcher uses, for the gates that must work with no binary installed.
-DEFAULT_PATTERNS = SCAN_DIR / "leak_patterns.yaml"
 #: Rule ids with this prefix warn; every other rule, including the private deny-list, blocks.
 SOFT_RULE_PREFIX = "nexgen-soft-"
 GITLEAKS_MISSING = """[leak-scan] ABORT: gitleaks is not on PATH and it is this gate's scanner.
@@ -74,63 +65,6 @@ class Finding(NamedTuple):
     kind: str
     redacted: str
     blocking: bool  # True blocks; False is a soft rule, printed as a warning only
-
-
-class Unit(NamedTuple):
-    """One line of text to match: what the finding can point a person at."""
-
-    label: str  # "brief", "generated output", a file path
-    lineno: int
-    text: str
-
-
-def load_patterns(path: Path) -> tuple[list[tuple[str, str, bool]], list[str]]:
-    """The built-in forms: blocking, warning, and the values they agree to ignore.
-
-    `leak_hard` blocks, `leak_soft` warns, `leak_allow` exempts a token a pattern
-    accounts for whole. An empty `leak_hard` is refused rather than read as
-    "nothing is a secret".
-    """
-    if not path.is_file():
-        sys.exit(f"[leak-scan] ABORT: pattern file not found: {path}")
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    hard = data.get("leak_hard", [])
-    if not hard:
-        sys.exit("[leak-scan] ABORT: leak_hard is empty in the pattern file")
-    soft = data.get("leak_soft", [])
-    named = [(f"h{index}", pattern, True) for index, pattern in enumerate(hard)]
-    named += [(f"s{index}", pattern, False) for index, pattern in enumerate(soft)]
-    return named, data.get("leak_allow", [])
-
-
-def _allowlisted(token: str, allowed: list[re.Pattern[str]]) -> bool:
-    """Whether an allow pattern accounts for the WHOLE flagged token.
-
-    `any(a.search(tok))` used to answer "an allow pattern appears somewhere inside
-    the token", so a real value that merely contained an allowlisted one was waved
-    through with it. `fullmatch` keeps `^`/`$` in the allow entries meaning "this
-    value stands alone" while still judging the true extent of what was flagged.
-    """
-    return any(pattern.fullmatch(token) for pattern in allowed)
-
-
-def scan_units(units: Iterable[Unit], patterns: list[tuple[str, str, bool]], allowed: list[str],
-               denylist: list[str]) -> list[Finding]:
-    """Every match in `units`, redacted, with the private values matched literally."""
-    allow_re = [re.compile(pattern) for pattern in allowed]
-    prepared = [(name, re.compile(pattern), blocking) for name, pattern, blocking in patterns]
-    findings: list[Finding] = []
-    for unit in units:
-        for name, regex, blocking in prepared:
-            for match in regex.finditer(unit.text):
-                token = match.group(0)
-                if _allowlisted(token, allow_re):
-                    continue
-                findings.append(Finding(unit.label, unit.lineno, f"pattern:{name}", redact(token), blocking))
-        for literal in denylist:
-            if literal and literal in unit.text:
-                findings.append(Finding(unit.label, unit.lineno, "denylist", redact(literal), True))
-    return findings
 
 
 def redact(token: str) -> str:
@@ -265,19 +199,6 @@ def _findings_for(args: argparse.Namespace, binary: str, config: Path,
     entries = _run_report(binary, ["git", "--log-opts", args.commit_range, args.repo], config, baseline)
     return [_finding(entry) for entry in entries] + _message_findings(
         binary, args.repo, args.commit_range, config, baseline)
-
-
-def scan_text(text: str, label: str = "text") -> list[Finding]:
-    """Scan a string that is not a file on disk: a Council brief, a seat's generated output.
-
-    The built-in matcher, never gitleaks: these two gates run inside a person's own
-    session and must keep working on a machine where no maintainer binary is
-    installed. The text is matched line by line, so a finding still names the line
-    the caller has to redact.
-    """
-    patterns, allowed = load_patterns(DEFAULT_PATTERNS)
-    units = [Unit(label, number, line) for number, line in enumerate(text.splitlines(), 1)]
-    return scan_units(units, patterns, allowed, [])
 
 
 #: Set by GitHub on its own runners. The lock there is the repository's permissions, not this

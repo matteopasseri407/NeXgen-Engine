@@ -35,7 +35,7 @@ from nexgen_core.paths import dsh_profile_patch
 from nexgen_core.runtimes.dsh import DshRuntime
 
 #: The profile the desktop app composes for itself. The `headless` one belongs to
-#: one-shot runs and is written per call by the Council seat, never by a sync.
+#: one-shot runs and is never written by a sync.
 PROFILE = "desktop"
 
 MCP_ID = "mcp-manager"

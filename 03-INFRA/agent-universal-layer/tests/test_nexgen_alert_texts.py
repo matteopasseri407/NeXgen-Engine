@@ -139,23 +139,3 @@ def test_every_alert_says_the_one_thing_to_do_about_it():
     assert no_action == {
         "MODEL_FAILED", "MODEL_OUT_OF_QUOTA", "WORKER_RELAUNCHED", "WORKER_STUCK",
     }, no_action
-
-
-def test_the_council_line_is_plain_and_fits_too(monkeypatch):
-    """Anche il consiglio parla alla persona: le sue frasi fisse passano le stesse regole."""
-    # I moduli del consiglio si importano per nome, con la loro cartella in testa al
-    # percorso: è lo stesso schema con cui li carica `council.py`.
-    council_dir = Path(__file__).resolve().parents[1] / "council"
-    if str(council_dir) not in sys.path:
-        sys.path.insert(0, str(council_dir))
-    import announce
-
-    for language in LANGUAGES:
-        i18n.set_language(language)
-        title, message, action = announce.outcome_lines(
-            "consult", "c1", "APPROVE=2", "/kept/council-q", "",
-        )
-        assert len(title) <= alerts.TITLE_LIMIT
-        assert len(message) <= alerts.BODY_LIMIT
-        for word in BANNED:
-            assert word not in f"{title} {message} {action}".lower()

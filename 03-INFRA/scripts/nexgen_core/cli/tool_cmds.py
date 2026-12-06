@@ -16,7 +16,7 @@ def _all(args) -> list[str]:
 
 
 def _register_utilities(sub) -> None:
-    """The small tools, and the councils, which live on the top-level dispatcher."""
+    """The small tools, which live on the top-level dispatcher."""
     p = sub.add_parser("tool", aliases=["tools"], help=t("Tools shipped with the engine"))
     tsub = p.add_subparsers(dest="tool_command", metavar="tool")
 
@@ -39,12 +39,6 @@ def _register_utilities(sub) -> None:
 
     _register_update_notifier(tsub)
     p.set_defaults(func=lambda a: _usage(p))
-
-    # The council isn't a tool: it's its own top-level verb. The runner is
-    # the launcher in nexgen_core/tools/council.py, which subprocesses
-    # agent-universal-layer/council/council.py where the logic lives.
-    c = sub.add_parser("council", help=t("Convene a review across models from different vendors"))
-    c.set_defaults(func=cmd_council)
 
 
 def _register_update_notifier(tsub) -> None:
@@ -272,12 +266,6 @@ def cmd_chrome(args) -> int:
         argv.extend(args.args)
     argv.extend(_all(args))
     return chrome_main(argv)
-
-
-def cmd_council(args) -> int:
-    from nexgen_core.tools.council import main as council_main
-
-    return council_main(_all(args))
 
 
 def cmd_quota(args) -> int:
