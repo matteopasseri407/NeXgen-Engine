@@ -503,6 +503,8 @@ MESSAGES: dict[str, str] = {
     "Codex: the guardrail hook changed after it was accepted, so Codex skips it until it is reviewed again.": "Codex: l'hook del guardrail e' cambiato dopo essere stato accettato, quindi lo salta finche' non lo rivedi.",
     "Open Codex, run /hooks and accept the new version of the NeXgen guardrail hook.": "Apri Codex, lancia /hooks e accetta la nuova versione dell'hook del guardrail NeXgen.",
     "Codex: the guardrail hook is registered but not trusted, so Codex skips it.": "Codex: l'hook del guardrail e' registrato ma non accettato, quindi lo salta.",
+    "Codex: the guardrail hook sits at position {index} in its hooks.json, not first. Codex records consent by position, so the hash at that slot may belong to another hook.": "Codex: l'hook del guardrail sta in posizione {index} nel suo hooks.json, non per primo. Codex registra il consenso per posizione, quindi l'impronta in quello slot puo' appartenere a un altro hook.",
+    "Run 'nexgen sync' to move it first, then open Codex, run /hooks and accept the NeXgen guardrail hook.": "Lancia 'nexgen sync' per spostarlo per primo, poi apri Codex, lancia /hooks e accetta l'hook del guardrail NeXgen.",
     "Open Codex, run /hooks and accept the NeXgen guardrail hook.": "Apri Codex, lancia /hooks e accetta l'hook del guardrail NeXgen.",
     "posture is no longer applied: each app's own setting decides": "la postura non viene piu' applicata: decide l'impostazione di ogni app",
     'it is in plugins.deny': 'sta in plugins.deny',
