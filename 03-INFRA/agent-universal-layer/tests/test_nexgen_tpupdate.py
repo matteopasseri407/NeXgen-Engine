@@ -71,8 +71,8 @@ NPM = (_finding("small", "small-pkg", "1.0.0", "1.0.1"),      # patch: batch
 
 def _run(tmp_path: Path, vault: Path, **kw) -> dict:
     kw.setdefault("watch", _watch(*NPM))
-    return run_update(scope="mcp", home=tmp_path / "home", vault_data=vault, state_dir=tmp_path / "state",
-                      sync=False, **kw)
+    kw.setdefault("sync", False)
+    return run_update(scope="mcp", home=tmp_path / "home", vault_data=vault, state_dir=tmp_path / "state", **kw)
 
 
 def _tree(root: Path) -> dict[str, bytes]:
@@ -278,3 +278,69 @@ def test_a_clone_that_may_only_read_is_not_written(tmp_path: Path, monkeypatch):
         _run(tmp_path, vault)
     assert "small-pkg@1.0.0" in _mcp_text(vault)
     assert _run(tmp_path, vault, check=True)["updated"] == []  # looking is always allowed
+
+
+def _photographs(*shots: dict):
+    queue = list(shots)
+    return lambda: queue.pop(0)
+
+
+def test_a_doctor_check_that_gets_worse_puts_every_pin_back(tmp_path: Path):
+    vault = _vault(tmp_path)
+    before = _mcp_text(vault)
+    run = _run(tmp_path, vault, snapshot=_photographs({"mcp.rendered_content": "ok", "skills.manifest": "ok"},
+                                                      {"mcp.rendered_content": "broken", "skills.manifest": "ok"}))
+    assert _mcp_text(vault) == before
+    assert run["updated"] == [] and run["ok"] is False
+    assert run["rolled_back"][0]["name"] == "small"
+    assert "mcp.rendered_content" in run["rolled_back"][0]["reason"]
+    assert not list(vault.joinpath(*MCP_DIR).glob("*.bak-*-pre")), "no stray photographs of the manifest are left"
+
+
+def test_what_was_put_back_is_not_retried_every_hour_but_an_approval_retries_it(tmp_path: Path):
+    vault = _vault(tmp_path)
+    worse = _photographs({"a": "ok"}, {"a": "broken"})
+    _run(tmp_path, vault, snapshot=worse)
+    again = _run(tmp_path, vault, snapshot=_photographs({"a": "ok"}, {"a": "ok"}))
+    assert again["updated"] == [] and "small-pkg@1.0.0" in _mcp_text(vault)
+    small = next(w for w in again["waiting"] if w["name"] == "small")
+    assert "put back" in small["reason"] and small["command"] == "nexgen mcp update --approve small"
+    retried = _run(tmp_path, vault, approve=("small",), snapshot=_photographs({"a": "ok"}, {"a": "ok"}))
+    assert [u["name"] for u in retried["updated"]] == ["small"]
+
+
+def test_a_check_that_was_already_bad_does_not_block_an_update(tmp_path: Path):
+    from nexgen_core.thirdparty_snapshot import worsened
+
+    assert worsened({"a": "warn", "b": "ok"}, {"a": "warn", "b": "ok"}) == []
+    assert worsened({"a": "ok"}, {"a": "warn"}) == ["a"]
+    assert worsened({"a": "warn"}, {"a": "broken"}) == ["a"]
+    assert worsened({"a": "broken"}, {"a": "warn"}) == []
+    assert worsened({}, {"new.crashed": "broken"}) == ["new.crashed"]
+    vault = _vault(tmp_path)
+    run = _run(tmp_path, vault, snapshot=_photographs({"mcp.unresolved_refs": "warn"}, {"mcp.unresolved_refs": "warn"}))
+    assert [u["name"] for u in run["updated"]] == ["small"]
+
+
+def test_the_doctor_photograph_reads_only_skill_and_mcp_checks(tmp_path: Path):
+    from nexgen_core.thirdparty_snapshot import take
+
+    vault = _vault(tmp_path)
+    shot = take(tmp_path / "home", vault, tmp_path / "state")
+    assert shot and all(check.startswith(("mcp.", "skills.")) for check in shot)
+    assert set(shot.values()) <= {"ok", "warn", "broken", "undetermined"}
+
+
+def test_a_put_back_also_regenerates_the_configurations_from_the_old_pins(tmp_path: Path, monkeypatch):
+    import nexgen_core.thirdparty_bump as bump_mod
+    import nexgen_core.thirdparty_update as update_mod
+
+    vault = _vault(tmp_path)
+    before = _mcp_text(vault)
+    rendered: list[tuple] = []
+    monkeypatch.setattr(bump_mod, "_rematerialize", lambda *a, **k: [])
+    monkeypatch.setattr(update_mod, "_rematerialize", lambda v, h, skills, mcp: rendered.append((skills, mcp)) or [])
+    run = _run(tmp_path, vault, sync=True, verify=lambda names: [],
+               snapshot=_photographs({"a": "ok"}, {"a": "broken"}))
+    assert _mcp_text(vault) == before and run["rolled_back"][0]["name"] == "small"
+    assert rendered == [(True, True)]

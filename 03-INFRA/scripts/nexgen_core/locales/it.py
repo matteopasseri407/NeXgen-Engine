@@ -1631,4 +1631,6 @@ MESSAGES: dict[str, str] = {
         'Un altro aggiornamento di terze parti è già in corso, riprova fra un minuto.',
     'This machine does not write the Vault: {reason}':
         'Questa macchina non scrive nel Vault: {reason}',
+    'The doctor got worse after the update ({checks}): every pin is back where it was.':
+        "Dopo l'aggiornamento il doctor è peggiorato ({checks}): ogni versione è tornata dov'era.",
 }

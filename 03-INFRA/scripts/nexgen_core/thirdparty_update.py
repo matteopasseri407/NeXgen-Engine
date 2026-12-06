@@ -21,16 +21,27 @@ from nexgen_core import thirdparty_summary as summary
 from nexgen_core.action_notes import ERROR, is_error
 from nexgen_core.depwatch import PinFinding, run_depwatch
 from nexgen_core.i18n import t
-from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_state_dir, resolve_vault_data
+from nexgen_core.paths import (
+    mcp_manifest,
+    resolve_engine_root,
+    resolve_home,
+    resolve_state_dir,
+    resolve_vault_data,
+    skills_manifest,
+)
 from nexgen_core.thirdparty_approve import approval_problem, approver
 from nexgen_core.thirdparty_bump import (
+    _backup,
     _commit_manifests,
     _live_verifier,
     _record_applied,
+    _rematerialize,
+    _rollback_bump,
     apply_plan,
     read_guard_payload,
 )
 from nexgen_core.thirdparty_names import short_name
+from nexgen_core.thirdparty_snapshot import worsened
 from nexgen_core.vault_readonly import readonly_reason
 
 #: The one setting for the hourly beat: `all` (default) applies what is cleared, `auto` only what is
@@ -51,6 +62,8 @@ class Machine:
     state: Path
     sync: bool = True
     verify: Callable[[list[str]], list[str]] | None = None
+    #: Takes the doctor photograph; None means the real one when this machine materializes, none otherwise.
+    snapshot: Callable[[], dict[str, str]] | None = None
 
 
 def beat_tiers(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
@@ -136,20 +149,56 @@ def _check_names(names: tuple[str, ...], payload: dict, findings: list[PinFindin
             raise ValueError(t("No third-party item called '{name}' is declared on this machine.", name=name))
 
 
+def _photographer(machine: Machine) -> Callable[[], dict[str, str]] | None:
+    if machine.snapshot is not None or not machine.sync:
+        return machine.snapshot
+    from nexgen_core.thirdparty_snapshot import take
+
+    return lambda: take(machine.home, machine.vault, machine.state)
+
+
+def _put_back(machine: Machine, backups: dict[str, Path]) -> list[str]:
+    """Restores both manifests from the copies taken before the run and regenerates what was written from them."""
+    failures = _rollback_bump(skills_manifest(machine.vault), mcp_manifest(machine.vault), backups)
+    if machine.sync:
+        try:
+            failures += [n for n in _rematerialize(machine.vault, machine.home, True, True) if is_error(n)]
+        except Exception as exc:  # noqa: BLE001 - reported as a failed restore, never raised
+            failures.append(ERROR + t("could not regenerate the configurations ({error})", error=exc))
+    return failures
+
+
 def _apply(machine: Machine, raisable: list[dict]) -> tuple[list[dict], list[str]]:
-    """Moves the pins under the same locks as every other bump; returns what moved and the notes."""
+    """Moves the pins under the same locks as every other bump; returns what moved and the notes.
+
+    The doctor is photographed before and after. If a check got worse, the manifests come back from the
+    copies taken first (the restore the bump itself uses) and nothing is committed.
+    """
     from nexgen_core.lock import HostLock, host_mutation
 
-    with HostLock(lock_path=machine.state / "third-party-bump.lock", timeout=30, command_name="third-party-bump"), \
-            host_mutation("third-party-bump", state_dir=machine.state, timeout=30):
+    photograph = _photographer(machine)
+    with HostLock(lock_path=machine.state / "third-party-bump.lock", timeout=30, command_name="third-party-bump"),             host_mutation("third-party-bump", state_dir=machine.state, timeout=30):
         verify = machine.verify
         if verify is None and machine.sync:
             verify = _live_verifier(machine.home, machine.vault)
-        _bumps, notes, moved = apply_plan(raisable, machine.vault, sync=machine.sync, home=machine.home,
-                                          verify=verify)
-        if moved:
-            _commit_manifests(machine.vault, moved, auto=False)
-            _record_applied(machine.state, moved)
+        before = photograph() if photograph else None
+        copies = {key: _backup(path) for key, path in (("skills", skills_manifest(machine.vault)),
+                                                       ("mcp", mcp_manifest(machine.vault)))}
+        copies = {key: path for key, path in copies.items() if path is not None}
+        try:
+            _bumps, notes, moved = apply_plan(raisable, machine.vault, sync=machine.sync, home=machine.home,
+                                              verify=verify)
+            worse = worsened(before, photograph()) if moved and photograph else []
+            if worse:
+                failures = _put_back(machine, copies)
+                return [], notes + [ERROR + t("The doctor got worse after the update ({checks}): every pin is back where it was.",
+                                               checks=", ".join(worse))] + [ERROR + f for f in failures]
+            if moved:
+                _commit_manifests(machine.vault, moved, auto=False)
+                _record_applied(machine.state, moved)
+        finally:
+            for copy in copies.values():
+                copy.unlink(missing_ok=True)
     return moved, notes
 
 
@@ -232,12 +281,12 @@ def process(payload: dict, findings: list[PinFinding], machine: Machine, *, scop
 
 def run_update(*, scope: str, names: tuple[str, ...] = (), approve: tuple[str, ...] = (), by: str | None = None,
                check: bool = False, home: Path | None = None, vault_data: Path | None = None,
-               state_dir: Path | None = None, sync: bool = True, verify=None, watch=None,
+               state_dir: Path | None = None, sync: bool = True, verify=None, watch=None, snapshot=None,
                now: float | None = None) -> dict:
     """The command: ask upstream now, then `process`. With `check` nothing is written anywhere."""
     resolved_home = resolve_home(home)
     machine = Machine(resolved_home, resolve_vault_data(resolved_home, override=vault_data),
-                      resolve_state_dir(resolved_home, override=state_dir), sync=sync, verify=verify)
+                      resolve_state_dir(resolved_home, override=state_dir), sync=sync, verify=verify, snapshot=snapshot)
     reason = None if check else readonly_reason(machine.vault, home=machine.home)
     if reason:
         # A clone that may only read would commit the pins as work nobody can publish.
