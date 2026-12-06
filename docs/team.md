@@ -37,8 +37,8 @@ This page exists so you can judge whether NeXgen Engine fits a team today, with 
 
 ## A declarative routing aid is not multi-user support
 
-`99-INDEX/USER-PROFILE.md` has an optional "Team members" section that declares who besides the vault owner uses this framework, so the Council `seats.yaml` does not have to be one file everyone edits at once, and a skill can be marked `scope: personal` so `nexgen skill sync` (historical name `skills-sync.py`) only puts it on its owner's machine.
-That is all it does: it routes seats and skills, saying who owns which host, which seat file, which skills.
+`99-INDEX/USER-PROFILE.md` has an optional "Team members" section that declares who besides the vault owner uses this framework, so a skill can be marked `scope: personal` so `nexgen skill sync` (historical name `skills-sync.py`) only puts it on its owner's machine.
+That is all it does: it routes skills, saying who owns which host and which skills.
 It is not a security boundary, and every constraint above still holds.
 There is still one profile file where the last edit wins, one secrets archive with one key per enrolled machine, no OS-independent access control, and no per-person audit trail.
 Declaring team members makes seat and skill routing more convenient; it adds no identity, isolation or permissions.

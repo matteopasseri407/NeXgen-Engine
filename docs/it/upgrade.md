@@ -114,8 +114,7 @@ disfacibile, con il recupero manuale stampato.
 
 ### L'ambiente Python del motore
 
-LangGraph, LangChain e `mcp` sono dipendenze fondamentali: il relay riprendibile del Council, la corsia locale e i
-server MCP girano su di esse, e il `python3` di sistema di solito non ne ha nessuna. Per un checkout la guardia
+`mcp` è una dipendenza fondamentale: i server MCP girano su di essa, e il `python3` di sistema di solito non ce l'ha. Per un checkout la guardia
 prepara quindi un ambiente proprio, `~/.local/share/nexgen-engine/runtime`, fuori da ogni albero git così non rende mai
 sporco il checkout, dall'elenco delle dipendenze in `pyproject.toml`. I launcher lo usano appena è stato preparato e
 verificato, e fino ad allora ripiegano su un Python adatto qualsiasi, così la guardia e il doctor continuano a non aver

@@ -28,7 +28,6 @@ NeXgen Engine è un unico repository Git che configura Claude Code, Codex, OpenC
 - Ricavi di più dai piani flat. `nexgen quota` legge quello che gli harness su questa macchina hanno già scritto sul proprio consumo: quanto ha consumato ogni piano, la percentuale dove il fornitore la pubblica, il momento del reset quando è noto, e quanto è vecchia la lettura. Una finestra che da qui non si può misurare lo dice, invece di mostrare un numero inventato. Se installi il binario opzionale [tokscale](https://github.com/junhoyeo/tokscale), vengono mostrate anche le sue quote live per provider, accese da una riga di `quota.yaml` e spente da una parola. Se dichiari una catena di fallback in `quota.yaml`, `nexgen openclaw setup` la scrive negli agenti OpenClaw che il motore crea: quando l'ultima lettura supera la soglia, 95% per default, il turno successivo parte sul modello seguente invece di sbattere contro un piano esaurito. Vedi [quota.md](docs/it/quota.md).
 - Quanto ha speso il bot. `nexgen openclaw cost` legge le trascrizioni che OpenClaw ha già scritto, tramite il binario opzionale [ccusage](https://github.com/ccusage/ccusage) (MIT), e risponde per giorno, per sessione e per agente: le viste daily e session sia del JSONL sia dell'SQLite di ogni agente, così una sessione è attribuita alla cartella che la possiede e la bolletta di ieri ha un nome. `nexgen openclaw doctor` la aggiunge come una riga, mai rossa. Vedi [openclaw.md](docs/it/openclaw.md#quanto-ha-speso-il-bot).
 
-- Modelli di vendor diversi sullo stesso lavoro. `council` convoca come seggi le CLI che hai già, ognuna sul proprio modello, per fare brainstorming, attaccare un piano o rivedere codice scritto da un altro vendor. È opzionale: senza `seats.yaml` il Council non esiste. Vedi [council.md](docs/it/council.md). Un compito supervisionato va oltre: un modello frontier scrive il brief, un worker economico lo porta a termine senza finestra in una sessione del proprio harness su un piano flat scelto con `nexgen quota`, e il motore tiene i file, il registro dei costi e i gate che girano prima che qualcuno guardi una diff, e chiude tutto l'albero di processi del turno quando finisce. Quella parte è in anteprima, e la documentazione dice cosa i gate non garantiscono. Vedi [supervision.md](docs/it/supervision.md).
 
 - Connettori e skill configurati una volta sola. Un manifest MCP e un manifest delle skill nel Vault vengono resi nel formato nativo di ogni CLI da `nexgen sync`. L'unione è additiva, quindi un server che hai aggiunto a mano resta. Claude Desktop fa eccezione: riceve solo i connettori che abiliti con `desktop_allow: true` (server in sola lettura) o `desktop_allow: write` (un server che scrive, se lo accetti esplicitamente lì). Vedi [sync-contract.md](docs/it/sync-contract.md) e [what-gets-written.md](docs/it/what-gets-written.md).
 
@@ -93,7 +92,7 @@ nexgen info
 nexgen doctor
 ```
 
-Un'installazione come pacchetto porta con sé tutto il motore (il Council, il proxy MCP, gli hook, i template) e lascia i launcher al gestore di pacchetti. Non ha una cartella di repository, quindi il Vault arriva dal repository template:
+Un'installazione come pacchetto porta con sé tutto il motore (il proxy MCP, gli hook, i template) e lascia i launcher al gestore di pacchetti. Non ha una cartella di repository, quindi il Vault arriva dal repository template:
 
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
@@ -131,7 +130,7 @@ Apri `INIT.md` e incollalo nella CLI che usi già: Claude Code, Codex, OpenCode 
 
 | Sistema | Stato | Su quale evidenza |
 |---|---|---|
-| Linux | **rilasciato** | la piattaforma su cui viene sviluppato e usato ogni giorno; il ciclo completo (install, allineamento, doctor, grooming, council, update) gira qui e in CI |
+| Linux | **rilasciato** | la piattaforma su cui viene sviluppato e usato ogni giorno; il ciclo completo (install, allineamento, doctor, grooming, update) gira qui e in CI |
 | Windows | **rilasciato** | verificato su hardware reale e in CI; esecuzione Python nativa completa, shim dei comandi nativi e allineamento completo delle CLI |
 | macOS | **non testato** | condivide i percorsi POSIX con Linux e dovrebbe funzionare, ma nessuno l'ha provato da capo a fondo; considera un guasto qui come previsto, e segnalarlo come utile |
 
@@ -139,8 +138,8 @@ Apri `INIT.md` e incollalo nella CLI che usi già: Claude Code, Codex, OpenCode 
 |---|---|---|
 | Claude Code | **completo** | istruzioni, connettori MCP, skill, guardrail |
 | Codex | **completo** | istruzioni, connettori MCP, skill |
-| OpenCode | **completo** | istruzioni nei file di scope, connettori MCP, plugin e permessi nativi, skill e un seggio nel Council |
-| Antigravity | **completo** | istruzioni, connettori MCP, skill e un seggio nel Council; l'adapter del Council usa agy --print --model ... --disable-slash-commands --new-project --sandbox con il prompt su stdin; i limiti di isolamento del vendor sono in docs/it/council.md |
+| OpenCode | **completo** | istruzioni nei file di scope, connettori MCP, plugin e permessi nativi, skill |
+| Antigravity | **completo** | istruzioni, connettori MCP, skill |
 
 ## Confronto
 

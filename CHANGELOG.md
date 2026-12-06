@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Removed
+
+- The Council (`nexgen council`, the `council` script, the `nexgen-council` and `vault-council` skills, `seats.yaml`, the egress and output scan patterns) and local supervision (`nexgen local sup`, `nexgen models`, routing tiers, the adapters, gates, spend rows and the model discovery of the hourly beat). Orca is the one entry for bots, automations and workers; the engine keeps the manifest, lazy-mcp, the Vault and the release. `nexgen-local` stays only for `drive-mcp`.
+
 ## [3.4.0] - 2026-12-06
 
 ### Changed

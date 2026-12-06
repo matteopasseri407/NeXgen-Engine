@@ -32,7 +32,6 @@ vendored in this repo under `03-INFRA/agent-universal-layer/skills/`:
 |---|---|---|---|
 | **nexgen-update** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-close** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-council** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-doctor** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-groom** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-map** | Matteo Passeri (this repo) | — | This repo's LICENSE |
@@ -51,11 +50,8 @@ today. Add a row here the day one actually does.
 | google-api-python-client / google-auth | Apache-2.0 |
 | Pillow | HPND |
 | onnxruntime | MIT |
-| LangGraph / langgraph-checkpoint-sqlite (`[local]`, `[council]` extras) | MIT |
-| langchain-ollama (`[local]` extra) | MIT |
 | mcp — https://github.com/modelcontextprotocol/python-sdk (the official MCP SDK; replaces the engine's own stdio MCP wire protocol in `nexgen_core/mcp_stdio.py`, so the bridge and `nexgen mcp check` both get its spawning, framing, handshake and reply correlation) | MIT (Copyright (c) 2024 Anthropic, PBC) |
 | filelock — https://github.com/tox-dev/filelock (replaces the engine's own `msvcrt`/`fcntl` split in `nexgen_core/lock.py`) | MIT |
-| psutil — https://github.com/giampaolo/psutil (reads and stops the process table of `nexgen_local` supervision, in place of the engine's own `/proc` reader and per-question CIM call) | BSD-3-Clause |
 | tomlkit — https://github.com/python-poetry/tomlkit (the line-preserving TOML round-trip of the Codex renderer in `nexgen_core/mcp_render/codex.py`, in place of the engine's own line scanner, key quoter and value writer) | MIT |
 
 ## Optional external tools
@@ -65,7 +61,7 @@ dependencies of it, and the numbers they produce are theirs:
 
 | Tool | Upstream | License | Purpose |
 |---|---|---|---|
-| **gitleaks** | https://github.com/gitleaks/gitleaks | MIT (Copyright (c) 2019 Zachary Rice) | The scanner behind the engine's own commit gate: `leak-scan/leak_scan.py` maps its four modes onto `gitleaks git --staged/--pre-commit/--log-opts`, `gitleaks dir` and `gitleaks stdin`, so the engine keeps only its rules and the private deny-list. It replaces the engine's own scanner for that gate (`published_exceptions.yaml` became a gitleaks baseline). The gate refuses to run when the binary is absent, and says how to install it. The Council's egress gate and its output redaction never use it: they keep the built-in matcher and `leak_patterns.yaml`, because they must work on an installation that has no maintainer binary |
+| **gitleaks** | https://github.com/gitleaks/gitleaks | MIT (Copyright (c) 2019 Zachary Rice) | The scanner behind the engine's own commit gate: `leak-scan/leak_scan.py` maps its four modes onto `gitleaks git --staged/--pre-commit/--log-opts`, `gitleaks dir` and `gitleaks stdin`, so the engine keeps only its rules and the private deny-list. It replaces the engine's own scanner for that gate (`published_exceptions.yaml` became a gitleaks baseline). The gate refuses to run when the binary is absent, and says how to install it.yaml`, because they must work on an installation that has no maintainer binary |
 | **tokscale** | https://github.com/junhoyeo/tokscale | MIT (Copyright 2025 Junho Yeo) | Optional quota backend: reads the logins stored on this machine and reports each provider's own remaining quota to `nexgen quota` |
 | **ccusage** | https://github.com/ccusage/ccusage | MIT (Copyright 2025 Junho Yeo) | Optional spend backend, two readers: reads the bot's own transcripts, JSONL and per-agent SQLite, and reports what it spent per day and per session to `nexgen openclaw cost` and one doctor line; reads the harness archive `opencode.db` with fork deduplication and prices each session, replacing the engine's flat sum of the recorded `cost` column behind the 5h, 7d and 30d windows of `sup costi`, `nexgen usage` and `nexgen quota` |
 | **uv** | https://github.com/astral-sh/uv | MIT OR Apache-2.0 (Copyright (c) 2025 Astral Software Inc.) | Optional environment builder: when it is on `PATH`, `uv venv` and `uv pip install` create and fill the engine's runtime in `nexgen runtime ensure`, replacing the venv call, the pip bootstrap and the pip flags. Without it the engine uses `python -m venv` and `python -m pip` |

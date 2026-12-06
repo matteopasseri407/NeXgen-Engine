@@ -109,8 +109,7 @@ manual recovery printed.
 
 ### The engine's own Python environment
 
-LangGraph, LangChain and `mcp` are core dependencies: the Council's resumable relay, the local lane and the MCP servers
-run on them, and the system `python3` usually has none of them. For a checkout the guard therefore provisions an
+`mcp` is a core dependency: the MCP servers run on it, and the system `python3` usually does not have it. For a checkout the guard therefore provisions an
 environment of its own, `~/.local/share/nexgen-engine/runtime`, outside every git tree so it never makes the checkout
 dirty, from the dependency list in `pyproject.toml`. The launchers use it as soon as it has been provisioned and
 verified, and fall back to any suitable Python until then, so the guard and the doctor still need nothing but PyYAML.

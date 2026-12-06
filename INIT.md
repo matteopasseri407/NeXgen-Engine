@@ -36,7 +36,7 @@ In MINIMAL non saranno installati `nexgen sync`/`nexgen doctor` (nomi storici `a
 
 ### Step 1.4b: I moduli, con scelte multiple deterministiche
 
-L'engine è un insieme di **moduli** (memory, semantic-rag, ocr, n8n, browser, council, local-lane, openclaw, sync), ognuno con i suoi stati possibili: `absent` (rimosso), `local` (self-hostato su questa macchina), `remote` (su una VPS di proprietà, raggiunto via tunnel). L'intervista la fai tu, ma le risposte non sono libere: sono scelte multiple sugli stati che il catalogo dichiara per quel modulo, e le scrivi con comandi deterministici.
+L'engine è un insieme di **moduli** (memory, semantic-rag, ocr, n8n, browser, local-lane, openclaw, sync), ognuno con i suoi stati possibili: `absent` (rimosso), `local` (self-hostato su questa macchina), `remote` (su una VPS di proprietà, raggiunto via tunnel). L'intervista la fai tu, ma le risposte non sono libere: sono scelte multiple sugli stati che il catalogo dichiara per quel modulo, e le scrivi con comandi deterministici.
 
 Procedura:
 1. Esegui `nexgen modules list` e mostra la tabella: cosa esiste e qual è lo stato dichiarato.
@@ -132,7 +132,7 @@ File di destinazione per ogni CLI (corrispondono a quelli che il sync MULTI scri
 
 Per ogni server MCP nel manifest, l'agente risolve il comando concreto nel dialetto della CLI scelta (Claude, Codex, OpenCode e Antigravity usano formati diversi, vedi `03-INFRA/agent-universal-layer/mcp/render.py` come riferimento per i dialetti).
 
-Le skill le sceglie l'utente, listandole nel proprio `skills.manifest.yaml` dentro il Vault (`03-INFRA/agent-universal-layer/skills/skills.manifest.yaml`) — con una sola eccezione: i **comandi starter** che il motore stesso spedisce (`nexgen-doctor`, `vault-close`, `vault-save`, `nexgen-council`, `vault-groom`, `nexgen-update`, `vault-map`; i nomi precedenti `vault-doctor`, `vault-council` e `vault-update` restano come alias deprecati). Quelli non sono una scelta da fare, sono il prodotto: `/nexgen-update` è il comando con cui l'utente aggiornerà il motore, e senza di lui non ha modo di farlo.
+Le skill le sceglie l'utente, listandole nel proprio `skills.manifest.yaml` dentro il Vault (`03-INFRA/agent-universal-layer/skills/skills.manifest.yaml`) — con una sola eccezione: i **comandi starter** che il motore stesso spedisce (`nexgen-doctor`, `vault-close`, `vault-save`, `vault-groom`, `nexgen-update`, `vault-map`; i nomi precedenti `vault-doctor` e `vault-update` restano come alias deprecati). Quelli non sono una scelta da fare, sono il prodotto: `/nexgen-update` è il comando con cui l'utente aggiornerà il motore, e senza di lui non ha modo di farlo.
 
 Se `skills.manifest.yaml` non esiste ancora, **crealo tu copiando `skills.manifest.yaml.example` che sta nella stessa cartella**, in entrambi i profili: `nexgen sync` non lo seeda da solo, se il file manca tratta in silenzio il set di skill come vuoto. Un manifest già esistente non si tocca mai. Se l'utente non vuole nessun comando starter, si svuota (`skills: {}`) e resta vuoto per sempre.
 
@@ -167,7 +167,6 @@ In MINIMAL la diagnostica è visiva: verifica che la CLI scelta carichi AGENTS.m
 
 **Se l'architettura scelta allo Step 1 è Local-Full**, dopo questo provisioning esegui `nexgen stack up` (serve Docker installato e funzionante): avvia i cinque connettori in container su questa macchina, genera i segreti mancanti la prima volta, e scrive le variabili dei connettori (URL su `127.0.0.1`, token) in un file d'ambiente della workstation. Segui poi le istruzioni che stampa — riaprire la sessione o esportare quelle variabili — e rilancia `nexgen sync` così le CLI montano i connettori appena avviati. Nessun tunnel SSH, nessun `03-INFRA/deploy/bootstrap-vps.sh`: quello è solo per Cloud-Server (Step 7). `nexgen stack status` mostra quali servizi rispondono, `nexgen stack down` li ferma lasciando intatti i dati.
 
-Menziona il Consiglio AI come espansione opzionale, a prescindere dal profilo: se l'utente usa già più di una CLI agentica, `nexgen council` (nome storico `council`) può convocarle come consulenti per brainstorming, sfidare un piano, o code review incrociata. È inerte senza configurazione — rimanda a `docs/council.md` solo se l'utente è interessato, non configurarlo di tua iniziativa.
 
 ### Step 7: (Solo Cloud-Server) Deploy dello stack remoto
 
@@ -222,7 +221,7 @@ In MINIMAL, `nexgen sync`/`nexgen doctor` (historical names `agent-sync`, `agent
 
 ### Step 1.4b: The modules, with deterministic multiple-choice
 
-The engine is a set of **modules** (memory, semantic-rag, ocr, n8n, browser, council, local-lane, openclaw, sync), each with its own possible states: `absent` (off), `local` (self-hosted on this machine), `remote` (on a VPS you own, reached via tunnel). You conduct the interview, but the answers are not open-ended: they are multiple-choice selections among the states that the catalog declares for that module, and you write them with deterministic commands.
+The engine is a set of **modules** (memory, semantic-rag, ocr, n8n, browser, local-lane, openclaw, sync), each with its own possible states: `absent` (off), `local` (self-hosted on this machine), `remote` (on a VPS you own, reached via tunnel). You conduct the interview, but the answers are not open-ended: they are multiple-choice selections among the states that the catalog declares for that module, and you write them with deterministic commands.
 
 Procedure:
 1. Run `nexgen modules list` and show the table: what exists and what is currently declared.
@@ -318,7 +317,7 @@ Destination file for each CLI (these match what the MULTI sync would write):
 
 For each MCP server in the manifest, the agent resolves the concrete command in the chosen CLI's dialect (Claude, Codex, OpenCode, and Antigravity use different formats, see `03-INFRA/agent-universal-layer/mcp/render.py` as a reference for the dialects).
 
-Skills are the user's own choice, listed in their own `skills.manifest.yaml` inside the Vault (`03-INFRA/agent-universal-layer/skills/skills.manifest.yaml`) -- with one exception: the **starter commands** the engine itself ships (`nexgen-doctor`, `vault-close`, `vault-save`, `nexgen-council`, `vault-groom`, `nexgen-update`, `vault-map`; the earlier names `vault-doctor`, `vault-council`, and `vault-update` remain as deprecated aliases). Those are not a choice to make, they are the product: `/nexgen-update` is how the user will upgrade the engine, and without it they have no way to.
+Skills are the user's own choice, listed in their own `skills.manifest.yaml` inside the Vault (`03-INFRA/agent-universal-layer/skills/skills.manifest.yaml`) -- with one exception: the **starter commands** the engine itself ships (`nexgen-doctor`, `vault-close`, `vault-save`, `vault-groom`, `nexgen-update`, `vault-map`; the earlier names `vault-doctor` and `vault-update` remain as deprecated aliases). Those are not a choice to make, they are the product: `/nexgen-update` is how the user will upgrade the engine, and without it they have no way to.
 
 If `skills.manifest.yaml` does not exist yet, **create it yourself by copying `skills.manifest.yaml.example` from the same folder**, in either profile: `nexgen sync` does not seed it for you -- if the file is missing, it silently treats the skill set as empty. An existing manifest is never touched. A user who wants none of the starter commands empties it (`skills: {}`) and it stays empty forever.
 
@@ -353,7 +352,6 @@ In MINIMAL, diagnostics are visual: verify that the chosen CLI loads AGENTS.md, 
 
 **If the architecture chosen in Step 1 is Local-Full**, after this provisioning run `nexgen stack up` (needs Docker installed and working): it starts the five connectors as containers on this machine, generates any missing secrets on first run, and writes the connector variables (URLs on `127.0.0.1`, tokens) to a workstation environment file. Then follow the instructions it prints — reopen the session or export those variables — and rerun `nexgen sync` so the CLIs mount the connectors that just started. No SSH tunnel, no `03-INFRA/deploy/bootstrap-vps.sh`: that is Cloud-Server only (Step 7). `nexgen stack status` shows which services are responding, `nexgen stack down` stops them without touching the data.
 
-Mention the AI Council as an optional expansion, regardless of profile: if the user runs more than one agentic CLI already, `nexgen council` (historical name `council`) can convene them as advisors for brainstorming, challenging a plan, or cross-vendor code review. It is inert with no setup — point to `docs/council.md` only if the user is interested, don't set it up unprompted.
 
 ### Step 7: (Cloud-Server only) Remote stack deployment
 

@@ -53,17 +53,15 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Skill fetch, replacement and pins | `nexgen_core/skill_sources.py` | `test_nexgen_skill_fetch.py`, `test_nexgen_skill_versions.py`, `test_nexgen_lazy_skills.py`, `test_nexgen_quality_regressions.py` |
 | Skill catalog page (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py`, `test_nexgen_openclaw_sync_skills.py` |
 | OpenClaw's unattended jobs and its configuration watcher | `nexgen_core/openclaw/background.py`, `nexgen_core/openclaw/observation.py` | `test_nexgen_openclaw_background.py`, `test_nexgen_openclaw_observation.py` |
-| Where a process puts its scratch files | `nexgen_core/scratch.py`; callers are `tests/conftest.py` and `nexgen_local/supervision_pytest.py` | `test_nexgen_pytest_scratch_root.py` |
+| Where a process puts its scratch files | `nexgen_core/scratch.py`; caller is `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Host locking | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
-| Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py`, `test_nexgen_routing_tiers.py` |
+| Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
 | Update cache, skill notices, prompts and shell/boot hooks | `nexgen_core/tools/notifier_state.py`, `notifier_skills.py`, `notifier_prompt.py`, `notifier_boot.py` | `test_nexgen_update_notifier.py`, `test_nexgen_stabilization_contracts.py` |
 | Proposal ids, exclusive approval and durable attempts | `nexgen_local/proposals.py`; the upload gate in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
-| Council process lifecycle and relay checkpoints | `03-INFRA/agent-universal-layer/council/` | `test_nexgen_council_*.py` |
 | Third-party components inside modules (`upstream:` in the module catalog) | `nexgen_core/modules.py` (the declaration), `nexgen_core/depwatch.py` (reading the pin, asking upstream) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
-| Council seat flags against the installed vendor CLIs (`nexgen council contract`) | `council/cli_contract.py`; the flags come from `_build_seat_command` in `council/seat_process.py` | `test_nexgen_council_cli_contract.py` |
-| Owned subprocess cleanup and Windows launch adapters | `nexgen_core/processes.py` | `test_nexgen_council_process_integration.py`, `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
+| Owned subprocess cleanup and Windows launch adapters | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
 | Vault publication and selected files | `nexgen_core/git_ops.py` | `test_nexgen_scoped_publish.py` |
 | Standalone Vault MCP indexing and note publication | `deploy/vault-mcp/src/vault_mcp_server/vault.py` | `test_deploy_vault_mcp.py` |
 | OCR path gates and bounded image reads | `deploy/ocr/mcp/vault_ocr_mcp.py` | `test_deploy_ocr_mcp.py` |
@@ -81,7 +79,7 @@ deletes the rest. On Linux the system temporary directory is already outside the
 Check the actual filenames before selecting a test. Graph modules drive the existing decision functions; they do not
 hold a second implementation. Import helpers from their owner.
 
-Pin updates use `nexgen_core/files.py` rather than a second atomic writer. Council artifacts and recovery snapshots use
+Pin updates use `nexgen_core/files.py` rather than a second atomic writer. Recovery snapshots use
 the same owner; `backup_file` accepts an already-read text snapshot without generating a second filename policy. MCP
 dialects share `McpRenderer.unmounted_server_names` for mount decisions. Skill fetch and placement share
 `github_skill_source` for repository boundaries. Skill version records must be readable maps of names to version
@@ -89,7 +87,7 @@ strings. An invalid record is preserved and reported by doctor. A failed pin wri
 cannot certify a completed update. The record's own host lock serializes its read and write, preserving pins from
 concurrent writers without nesting the global sync lock.
 
-Council, lazy MCP and Vault grooming share `nexgen_core/processes.py` for terminating owned subprocess trees. Pass only
+Lazy MCP and Vault grooming share `nexgen_core/processes.py` for terminating owned subprocess trees. Pass only
 a process group created by the caller. Lazy MCP applies manifest startup and tool deadlines to RPC I/O, including pipe
 writes, and limits received bytes to 8 MiB per exchange. Provisioning has its own deadlines. A helper process the
 gateway can reach declares its stdin (`DEVNULL`), because the gateway's own stdin is the protocol stream, and
@@ -97,12 +95,9 @@ gateway can reach declares its stdin (`DEVNULL`), because the gateway's own stdi
 and is never automatically retried. Only matching JSON-RPC responses complete a request; notifications and replies to
 other requests do not.
 
-Council captures at most 8 MiB across stdout and stderr per invocation and reads at most 8 MiB from the authoritative
-result file. Overflow wakes the watchdog even when stdout is silent. `output_limit` and `invalid_output` are terminal
-failures and must not trigger automatic retries or a fallback seat. Engine updater commands use the same process owner,
-with a 120-second Git budget and a 600-second command budget. Failures after mutation begins retain the previous commit
-and the manual recovery instructions. Do not infer a rollback from a failed command; verify the actual ref before
-describing the outcome.
+Engine updater commands use the same process owner, with a 120-second Git budget and a 600-second command budget.
+Failures after mutation begins retain the previous commit and the manual recovery instructions. Do not infer a rollback
+from a failed command; verify the actual ref before describing the outcome.
 
 Router JSON field types are validated before paths or keywords are used; malformed forms use deterministic routing
 without another model request. The upload gate holds `proposals.proposal_lock` before loading the artifact through
@@ -119,9 +114,6 @@ remain readable. Fingerprints detect changed fields; they are not signatures aga
 JSON. The artifact id must match the locked filename before loading the gate, and changing an id must never redirect
 the durable attempt into a different file.
 
-Council relay execution and cleanup share `session.session_run_lock`, held through removal. Its lock file lives outside
-the deletable session tree and is never removed. Older in-tree locks are also honored. Windows may preserve an older
-session when its open legacy lock prevents removal.
 
 `cmds/base.py` owns the local CLI configuration and model adapter, including the compatibility boundary for older
 callers that patch `cli._config` or `cli._llm`. Domain commands import those helpers directly. `update_notifier.py`

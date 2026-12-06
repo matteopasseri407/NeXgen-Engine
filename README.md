@@ -28,7 +28,6 @@ NeXgen Engine is one Git repository that configures Claude Code, Codex, OpenCode
 - More out of the flat plans. `nexgen quota` reads what the harnesses on this machine already wrote about their own usage: what each plan has used, the percentage where the provider publishes one, the reset time when it is known, and how old the reading is. A window it cannot measure from here says so instead of showing a guess. If you install the optional [tokscale](https://github.com/junhoyeo/tokscale) binary, its live per-provider quotas are shown too, from one line of `quota.yaml` and off by a single word. If you declare a fallback chain in `quota.yaml`, `nexgen openclaw setup` writes it into the OpenClaw agents the engine creates: once the last reading is past the line, 95% by default, the next turn starts on the next model instead of running into a spent plan. See [quota.md](docs/quota.md).
 - What the bot itself spent. `nexgen openclaw cost` reads the transcripts OpenClaw already wrote, through the optional [ccusage](https://github.com/ccusage/ccusage) binary (MIT), and answers per day, per session and per agent: the daily and session views of both the JSONL and the per-agent SQLite, so a session is attributed to the folder that owns it and yesterday's bill has a name on it. `nexgen openclaw doctor` adds it as one line, never red. See [openclaw.md](docs/openclaw.md#what-the-bot-spent).
 
-- Models from different vendors on the same job. `council` convenes the CLIs you already have as seats, each on its own model, to brainstorm, attack a plan or review code written by another vendor. It is opt-in: with no `seats.yaml` there is no Council. See [council.md](docs/council.md). A supervised task goes further: a frontier model writes the brief, a cheap worker carries it out headless in a session of its own harness on a flat plan chosen with `nexgen quota`, and the engine keeps the files, the cost register and the gates that run before anyone reviews a diff, and closes the turn's whole process tree when it ends. That part is a preview, and the docs say what the gates do not guarantee. See [supervision.md](docs/supervision.md).
 
 - Connectors and skills configured once. One MCP manifest and one skills manifest in the Vault are rendered into each CLI's own native format by `nexgen sync`. The merge is additive, so a server you added by hand survives. Claude Desktop is the exception: it gets only the connectors you opt into with `desktop_allow: true` (read-only servers) or `desktop_allow: write` (a writer you explicitly accept there). See [sync-contract.md](docs/sync-contract.md) and [what-gets-written.md](docs/what-gets-written.md).
 
@@ -93,7 +92,7 @@ nexgen info
 nexgen doctor
 ```
 
-A package install carries the whole engine (the Council, the MCP proxy, the hooks, the templates) and leaves the launchers to the package manager. It has no repository folder, so the Vault comes from the template repository:
+A package install carries the whole engine (the MCP proxy, the hooks, the templates) and leaves the launchers to the package manager. It has no repository folder, so the Vault comes from the template repository:
 
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
@@ -133,7 +132,7 @@ Open `INIT.md` and paste it into the agent CLI you already use: Claude Code, Cod
 
 | System | Status | On what evidence |
 |---|---|---|
-| Linux | **released** | the platform this is developed and used on daily; the full cycle (install, alignment, doctor, grooming, council, update) runs here and in CI |
+| Linux | **released** | the platform this is developed and used on daily; the full cycle (install, alignment, doctor, grooming, update) runs here and in CI |
 | Windows | **released** | verified on real hardware and in CI; full native Python execution, native command shims, and complete CLI alignment |
 | macOS | **untested** | shares the POSIX paths with Linux and should work, but nobody has run it end to end; treat a failure here as expected, and reporting it as useful |
 
@@ -141,8 +140,8 @@ Open `INIT.md` and paste it into the agent CLI you already use: Claude Code, Cod
 |---|---|---|
 | Claude Code | **complete** | instructions, MCP connectors, skills, guardrails |
 | Codex | **complete** | instructions, MCP connectors, skills |
-| OpenCode | **complete** | scope-file instructions, MCP connectors, native plugins/permissions, skills, and a Council seat |
-| Antigravity | **complete** | instructions, MCP connectors, skills, and a Council seat; the Council adapter uses agy --print --model ... --disable-slash-commands --new-project --sandbox with the prompt on stdin; vendor isolation limits are documented in docs/council.md |
+| OpenCode | **complete** | scope-file instructions, MCP connectors, native plugins/permissions, skills |
+| Antigravity | **complete** | instructions, MCP connectors, skills |
 
 <!-- platform-status:end -->
 
