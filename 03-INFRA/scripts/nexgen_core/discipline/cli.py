@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 from . import gates
-from .config import COMMAND, Config, ConfigError, load, load_gate
+from .config import Config, ConfigError, load, load_gate
 from .health import report, run_smoke
-from .gitutil import STAGED, Change, GitError, files_at, fork_point, git, own_changes, parents, repo_root, resolve_base
+from .gitutil import STAGED, Change, GitError, files_at, fork_point, git, parents, repo_root, resolve_base
 from .shellgate import check_shell
 from .sizes import split_queue
 from .scaffold import init_project
