@@ -2,8 +2,7 @@
 
 One job: turn the readings that exist on this machine into rows a person can
 read, and say plainly which ones cannot be measured. Codex reports its own
-percentage and the engine repeats it; the harness archive gives the spend of the
-paid lanes, split by provider; Claude Code gives token counters and no
+percentage and the engine repeats it; Claude Code gives token counters and no
 percentage at all, because its plan usage is not in any local file.
 
 No number here is guessed. A paid lane shows a percentage only when a ceiling
@@ -37,8 +36,6 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-import yaml
-
 from nexgen_core import (
     quota_agy, quota_antigravity, quota_claude, quota_codex, quota_ignore, quota_policy, quota_tokscale,
 )
@@ -65,15 +62,13 @@ STATE_CACHED = "cached"
 #: person can read here and still be looking at today.
 ANTIGRAVITY_MAX_READING_AGE_SECONDS = 24 * 3600
 
-#: The provider ids the harness archive uses, and the name a person reads.
+#: The provider ids of the two OpenCode lanes, and the name a person reads.
 PROVIDER_NAMES = {"opencode-go": "OpenCode Go", "opencode": "OpenCode Zen"}
 
 #: The id Claude Code's plan is reached by in a fallback chain, which both the
 #: token rows and the live reading of the same plan carry.
 CLAUDE_PROVIDER_ID = "anthropic"
 
-#: The windows the report shows for the harness archive, in reading order.
-SPEND_WINDOWS = ("5h", "7d", "30d")
 #: The windows the report shows for Claude Code.
 CLAUDE_WINDOWS = ("5h", "7d")
 
@@ -199,7 +194,7 @@ def percentage_rows(*, home: Path | None = None, vault: Path | None = None,
     """The rows whose percentage is a real number, and why some are missing.
 
     This is the cheap half of the report: Codex reads a few kilobytes from the
-    tail of its newest session, the harness archive answers one query. No
+    tail of its newest session. No
     transcript is opened, so it is safe to call from a timer. The optional
     tokscale backend is asked here too, and it answers from a cache that is a few
     minutes old, because one run of it costs seconds and asks the network.
@@ -233,7 +228,6 @@ def _rows_and_ignored(*, home: Path | None, vault: Path | None, now: float | Non
     external = quota_tokscale.read_usage(home, config=limits_path(home, vault=vault), now=moment,
                                          max_age=backend_max_age)
     rows.extend(_codex_rows(home, moment, notes))
-    rows.extend(_opencode_rows(home, vault, moment, notes))
     rows.extend(_antigravity_rows(home, moment, notes))
     displayed = quota_tokscale.report_rows(external, rows, notes)
     ignored, unusable = quota_ignore.load(limits_path(home, vault=vault))
@@ -308,39 +302,6 @@ def limits_path(home: Path | None = None, *, vault: Path | None = None) -> Path:
     return (vault or resolve_vault_data(home)).joinpath(*QUOTA_SUBPATH)
 
 
-def load_limits(path: Path) -> tuple[dict[str, dict[str, float]], list[str]]:
-    """The declared ceilings per provider and window, and what could not be used.
-
-    The file is optional: without it every paid lane reports spend and no
-    percentage. A file that cannot be read costs the percentages, never the
-    command, and says so once.
-    """
-    if not path.is_file():
-        return {}, []
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except (OSError, yaml.YAMLError) as exc:
-        return {}, [t("The declared limits in {path} cannot be read: {error}", path=path, error=exc)]
-    declared = data.get("limits") if isinstance(data, dict) else None
-    if not isinstance(declared, dict):
-        return {}, []
-    limits: dict[str, dict[str, float]] = {}
-    ignored: list[str] = []
-    for provider, windows in declared.items():
-        if not isinstance(windows, dict):
-            ignored.append(str(provider))
-            continue
-        for window, amount in windows.items():
-            if isinstance(amount, (int, float)) and not isinstance(amount, bool) and amount > 0:
-                limits.setdefault(str(provider), {})[str(window)] = float(amount)
-            else:
-                ignored.append(f"{provider}/{window}")
-    return limits, [
-        t("The declared limit for {entry} is not a positive number: ignored.", entry=entry)
-        for entry in ignored
-    ]
-
-
 def main(as_json: bool = False) -> int:
     """Prints the report: a source that cannot be read is an answer here, never an error."""
     report = build_report()
@@ -382,52 +343,6 @@ def _codex_rows(home: Path | None, now: float, notes: list[str]) -> list[QuotaRo
             read_at=usage.read_at,
             state="stale" if stale else _state(limit.used_percent),
         ))
-    return rows
-
-
-def _opencode_rows(home: Path | None, vault: Path | None, now: float, notes: list[str]) -> list[QuotaRow]:
-    """The harness archive's spend per provider, with a percentage only when declared.
-
-    The arithmetic is the harness lane's own (`supervision_spend`): this module
-    decides what a person reads, not how a cost is computed. A checkout without
-    that lane is a real state (it is a separate package inside the engine), and it
-    costs this one source, never the command. A session whose `model` names no
-    provider is counted under that lane's own Italian placeholder, translated here
-    like every other word on the row.
-    """
-    try:
-        from nexgen_local import supervision_spend
-    except ImportError:
-        notes.append(t("OpenCode: the harness lane is not installed in this engine."))
-        return []
-
-    spend = supervision_spend.spend_by_provider(home=home, now=now)
-    if spend["note"]:
-        notes.append(t("OpenCode: spend is unknown, the harness archive could not be read."))
-        return []
-    limits, unusable = load_limits(limits_path(home, vault=vault))
-    notes.extend(unusable)
-    rows: list[QuotaRow] = []
-    for provider, windows in sorted(spend["providers"].items()):
-        declared = limits.get(provider, {})
-        for window in SPEND_WINDOWS:
-            counted = windows.get(window) or {}
-            if not counted.get("sessions"):
-                continue
-            cost = float(counted.get("cost_usd") or 0.0)
-            ceiling = declared.get(window)
-            percent = round(100.0 * cost / ceiling, 1) if ceiling else None
-            rows.append(QuotaRow(
-                provider=t("(unknown)") if provider == supervision_spend.UNKNOWN_PROVIDER else PROVIDER_NAMES.get(provider, provider),
-                provider_id=provider,
-                window=window,
-                used=round(cost, 2),
-                unit="usd",
-                percent=percent,
-                ceiling=ceiling,
-                read_at=now,
-                state=_state(percent) if percent is not None else "ok",
-            ))
     return rows
 
 

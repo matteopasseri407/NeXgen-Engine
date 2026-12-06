@@ -21,7 +21,7 @@ Il motore in sé continua a non leggere nessun file di credenziali e a non chiam
 | `nexgen quota --json` | le stesse righe come dati, più `lines`: il testo già composto, nella lingua della macchina |
 | `nexgen quota --line` | una riga sola e compatta: la finestra peggiore di ogni piano, il suo reset e, oltre i dieci minuti, la sua età. È quella che inietta l'avvio di una sessione |
 | `/quota` in OpenClaw | le `lines` del JSON, inoltrate in chat |
-| `nexgen usage` / `nexgen usage --json` | le stesse letture, un blocco per provider: la spesa delle corsie flat, i token usati da Claude Code, la percentuale che Codex e Antigravity riportano, e una frase dove una corsia non è leggibile |
+| `nexgen usage` / `nexgen usage --json` | le stesse letture, un blocco per provider: i token usati da Claude Code, la percentuale che Codex e Antigravity riportano, e una frase dove una corsia non è leggibile |
 | `/spend` in OpenClaw | le `lines` di `nexgen usage`, inoltrate in chat |
 
 Le stringhe vengono composte una volta sola, dal motore.
@@ -37,7 +37,7 @@ Quota: Claude 5h 40% (reset 18:00) · Codex 30d 72% · OpenCode Go weekly 0% · 
 ```
 
 È `nexgen quota --line`: la finestra peggiore di ogni piano, il reset che il provider ha dato, e `stale` per un piano la cui lettura non è stata rinfrescata.
-Un piano senza nessuna percentuale, cioè spesa senza un tetto dichiarato o qualcosa che questa macchina non misura, resta fuori invece di essere ipotizzato, e il report completo è il posto dove compare.
+Un piano senza nessuna percentuale, o qualcosa che questa macchina non misura, resta fuori invece di essere ipotizzato, e il report completo è il posto dove compare.
 L'hook non compone niente: stampa la frase del motore, quindi il contesto della sessione e il terminale non possono contraddirsi.
 Il comando scrive quella frase in UTF-8 qualunque code page avesse il terminale all'avvio, perché l'hook lo lancia con una pipe e la decodifica come UTF-8: il `·` fra due piani è un carattere, non un byte singolo di una code page di Windows.
 
@@ -62,7 +62,7 @@ L'ordine è lo stesso per ogni provider e non si mescola, così nessun piano com
 | --- | --- | --- | --- |
 | Claude Code / Claude Max | le finestre session e weekly live di tokscale; i contatori `message.usage` di `~/.claude/projects/*/*.jsonl` quando non ha niente | le percentuali `Session` e `Weekly` con il reset e l'età della lettura; altrimenti i token delle ultime `5h`/`7d` dai transcript | i transcript non contengono il tetto del piano, e Anthropic limita l'endpoint delle quote: finché lo fa, si mostra l'ultima lettura buona senza percentuale |
 | ChatGPT / Codex | le finestre session, weekly e monthly live di tokscale; altrimenti l'ultimo evento `rate_limits` del file più recente `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | `5h`, `7d`, `30d` come li dichiara il provider, con `resets_at` | il nome del piano è quello che riporta l'account collegato, quindi un secondo account sulla stessa macchina è un altro piano |
-| OpenCode Go, OpenCode Zen | le finestre rolling, weekly e monthly di tokscale; altrimenti l'archivio dell'harness `~/.local/share/opencode/opencode.db` | le tre percentuali del provider; la spesa archiviata per finestra, con percentuale solo quando `quota.yaml` dichiara un tetto | l'archivio riporta dollari, mai un tetto del piano |
+| OpenCode Go, OpenCode Zen | solo le finestre rolling, weekly e monthly di tokscale | le tre percentuali del provider | nessun file locale che questo motore sappia leggere |
 | Google Antigravity | l'endpoint loopback dell'IDE, tramite tokscale; il log locale `*-Antigravity Quota.log` scritto dalla sua estensione quando quell'endpoint non si raggiunge | i crediti prompt `30d`, con l'età; la lettura dal log viene scartata come scaduta dopo un giorno | serve un language server in esecuzione e, dalla versione 1.5.3, il suo token CSRF: senza nessuno dei due resta solo il log locale, e una macchina che usa solo la CLI `agy` non scrive niente su disco |
 | GitHub Copilot | solo la lettura live di tokscale | `Chat`, `Completions`, `Premium`, con il reset che dà il provider | nessun file locale che questo motore sappia leggere |
 | qualunque altro piano che tokscale impari | solo la lettura live di tokscale | quello che nomina il provider, alla percentuale del provider | nessun lettore locale, e non se ne inventa uno |
@@ -74,16 +74,6 @@ Il motore legge la coda della sessione più recente, al massimo 8 MiB, e ripete 
 
 Una lettura più vecchia della finestra che descrive viene stampata come scaduta e la sua percentuale viene scartata.
 Dopo che una finestra è girata, la vecchia percentuale descrive un periodo già azzerato, e ripeterla sarebbe peggio che tacere.
-
-### OpenCode
-
-La spesa è quella che l'harness ha archiviato, divisa per il provider registrato su ogni sessione: `opencode-go` (l'abbonamento flat) e `opencode` (Zen, a consumo).
-I dollari per sessione li dà il binario opzionale [ccusage](https://github.com/ccusage/ccusage) (MIT) quando è installato, che è quello che prezza l'uso di un abbonamento flat invece di leggere lo zero che l'harness registra, e la colonna `cost` dell'archivio quando non lo è.
-Un id di modello che finisce in `-free` costa zero, quindi una corsia gratuita compare come `0.00 $` invece di sparire: un piano a costo zero è un fatto che vale una riga.
-
-L'aritmetica è quella della corsia dell'harness, in `nexgen_local/supervision_spend.py`.
-Il report delle quote decide cosa legge una persona, mai come si calcola un costo.
-Un motore installato senza quella corsia lo dice in una riga e mostra le altre fonti.
 
 ### Claude Code
 
@@ -127,8 +117,7 @@ Si guadagna il posto con le righe che nessun file locale sa rispondere:
 I lettori locali restano, e sono la riserva.
 Quando tokscale risponde per un piano che il motore legge anche in locale, quello che vedi è il numero live e la riga locale viene nascosta, quindi niente compare due volte.
 Vale anche per i conteggi di token di Claude Code, che non si stampano accanto a una lettura live dello stesso piano: un piano, una riga, un significato.
-Quando tokscale per quel piano non ha niente, la riga locale viene stampata come è sempre stata, compresa la percentuale di Codex dal suo rollout, i dollari dell'archivio dell'harness e il log di Antigravity.
-`nexgen usage` continua a mostrare la spesa per provider dell'archivio, quindi i dollari di OpenCode Go non si perdono quando una percentuale di quota li sostituisce in `nexgen quota`.
+Quando tokscale per quel piano non ha niente, la riga locale viene stampata come è sempre stata, compresa la percentuale di Codex dal suo rollout e il log di Antigravity.
 
 ### I suoi dieci minuti di memoria
 
@@ -176,7 +165,7 @@ backends:
   tokscale: off
 ```
 
-L'interruttore è per macchina e sta accanto ai tetti di cui fa parte. `NEXGEN_QUOTA_TOKSCALE=off` dice la stessa cosa per una sola esecuzione, senza toccare il file: un job schedulato, uno script, o una sandbox che non deve leggere gli account di chi è collegato.
+L'interruttore è per macchina e sta accanto alle altre chiavi di `quota.yaml`. `NEXGEN_QUOTA_TOKSCALE=off` dice la stessa cosa per una sola esecuzione, senza toccare il file: un job schedulato, uno script, o una sandbox che non deve leggere gli account di chi è collegato.
 
 ## Ignorare un fornitore
 
@@ -190,27 +179,6 @@ ignore: [copilot]
 Una voce è l'id di un fornitore (`copilot`, `openai`, `anthropic`, `opencode-go`) oppure il nome che stampa il report (`Copilot`, `OpenCode Go`), confrontato senza distinzione di maiuscole. Le righe di un fornitore ignorato spariscono da ogni superficie: `nexgen quota`, la riga con cui parte una sessione, `nexgen doctor` e lo stato di failover, quindi per lui non arriva nessun avviso. Una riga in fondo al report nomina i fornitori ignorati, e il resto non cambia: il fornitore non viene disinstallato, i suoi accessi non vengono toccati, e il motore continua a chiedere gli altri piani.
 
 Un valore che non è una lista viene rifiutato intero e nominato in una riga: una chiave scritta male non deve mai valere "ignora tutti i fornitori". Una voce che non è un nome viene nominata in una riga e saltata, e le altre voci valgono lo stesso.
-
-## Una percentuale ha bisogno di un tetto
-
-OpenCode riporta quanto è stato speso, mai quanto era concesso.
-Una percentuale compare solo quando la macchina dichiara il tetto, in `03-INFRA/agent-universal-layer/quota.yaml` dentro il Vault:
-
-```yaml
-limits:
-  opencode-go:
-    5h: 12
-    7d: 40
-  opencode:
-    30d: 20
-```
-
-`templates/quota.yaml.example` è lo stesso file con i commenti che lo spiegano.
-I tetti sono per provider e per finestra, in dollari, e solo per le finestre che il report mostra.
-Una voce che non è un numero positivo viene ignorata e nominata in una riga in fondo: un limite dichiarato e inutilizzabile non deve diventare uno zero silenzioso.
-
-Senza il file ogni corsia a pagamento mostra la sua spesa e nessuna percentuale.
-Nessun tetto viene mai dedotto dal mese prima, dal nome di un piano o da un'ipotesi.
 
 ## I due avvisi
 
@@ -264,7 +232,7 @@ Un provider senza catena dichiarata stampa la sua riga come ha sempre fatto, e n
 
 Niente di questa pagina serve a una macchina che paga a consumo, e nessuna parte del motore ti chiede di cambiare. Questa sezione serve a un caso solo: ogni piano che usi è flat, un abbonamento o un modello su questa macchina, e vuoi che il motore smetta di offrirti il resto.
 
-La chiave è una riga nello stesso `quota.yaml` che contiene i tetti:
+La chiave è una riga nello stesso `quota.yaml`:
 
 ```yaml
 # 03-INFRA/agent-universal-layer/quota.yaml

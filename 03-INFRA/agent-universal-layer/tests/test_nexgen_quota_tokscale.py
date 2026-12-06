@@ -639,31 +639,7 @@ def test_a_provider_the_backend_does_not_answer_keeps_its_local_reading(tmp_path
     assert rows_for(report, "Copilot")[0].percent == 100.0
 
 
-def archive(home: Path, rows: list[tuple[str, str, float, float]]) -> Path:
-    """The harness store: `(session, provider, cost, hours ago)` in `session_v2`."""
-    import sqlite3
-
-    path = home / ".local" / "share" / "opencode" / "opencode.db"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path)
-    con.execute(
-        "create table session_v2 (id text primary key, parent_id text, cost real, "
-        "time_updated integer, model text)"
-    )
-    con.executemany(
-        "insert into session_v2 values (?, null, ?, ?, ?)",
-        [
-            (session, cost, int((NOW - hours * 3600) * 1000), json.dumps({"providerID": provider}))
-            for session, provider, cost, hours in rows
-        ],
-    )
-    con.commit()
-    con.close()
-    return path
-
-
-def test_the_local_spend_of_a_plan_the_backend_answered_is_not_shown_twice(tmp_path, monkeypatch):
-    archive(tmp_path, [("s1", "opencode-go", 1.0, 1.0)])
+def test_a_plan_the_backend_answered_is_shown_by_its_own_windows(tmp_path, monkeypatch):
     backend(monkeypatch, recorded())
 
     rows, _notes = quota.percentage_rows(home=tmp_path, now=NOW)
@@ -680,19 +656,6 @@ def quota_state_payload(rows: list[quota.QuotaRow]) -> dict:
     from nexgen_core import quota_state
 
     return quota_state.payload(rows, now=NOW)
-
-
-def test_without_the_backend_the_local_spend_is_still_shown(tmp_path, monkeypatch):
-    archive(tmp_path, [("s1", "opencode-go", 1.0, 1.0)])
-    backend(monkeypatch, recorded())
-    quota_file(tmp_path, "backends:\n  tokscale: off\n")
-
-    rows, _notes = quota.percentage_rows(home=tmp_path, now=NOW)
-
-    go = [row for row in rows if row.provider == "OpenCode Go"]
-    assert [row.unit for row in go] == ["usd", "usd", "usd"]
-    assert [row.window for row in go] == ["5h", "7d", "30d"]
-    assert go[0].used == 1.0
 
 
 def test_a_percentage_the_backend_reports_reaches_the_handover(tmp_path, monkeypatch):

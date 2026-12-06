@@ -7,7 +7,6 @@ that the 95% alert is never swallowed by the 80% one that came before it.
 from __future__ import annotations
 
 import json
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -60,26 +59,6 @@ def codex_percent(home: Path, percent: float, *, window: int = 720,
     }) + "\n", encoding="utf-8")
 
 
-def declared_ceiling(home: Path, *, spent: float, ceiling: float) -> None:
-    """A harness archive with one paid session, and the ceiling it is measured against."""
-    store = home / ".local" / "share" / "opencode" / "opencode.db"
-    store.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(store)
-    con.execute(
-        "create table session_v2 (id text primary key, parent_id text, cost real, "
-        "time_updated integer, model text)"
-    )
-    con.execute(
-        "insert into session_v2 values (?, null, ?, ?, ?)",
-        ("s1", spent, int((NOW - 600) * 1000), json.dumps({"providerID": "opencode-go"})),
-    )
-    con.commit()
-    con.close()
-    path = home / "KnowledgeVault" / "03-INFRA" / "agent-universal-layer" / "quota.yaml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"limits:\n  opencode-go:\n    5h: {ceiling}\n", encoding="utf-8")
-
-
 def test_nothing_is_sent_below_the_first_threshold(tmp_path):
     codex_percent(tmp_path, 59.0)
     phone = RecordingMegaphone()
@@ -126,26 +105,6 @@ def test_the_ninety_five_alert_has_its_own_key_so_eighty_cannot_silence_it(tmp_p
         for band in (eighty, ninety)
     }
     assert len(keys) == 2
-
-
-def test_a_declared_ceiling_makes_a_paid_lane_raise_the_alert_too(tmp_path):
-    declared_ceiling(tmp_path, spent=9.0, ceiling=10.0)
-    phone = RecordingMegaphone()
-
-    quota_watch.check_and_alert(home=tmp_path, megaphone=phone, now=NOW)
-
-    keys = [alert["key"] for alert in phone.sent]
-    assert "quota:OpenCode Go:5h:80" in keys
-
-
-def test_a_paid_lane_with_no_declared_ceiling_stays_quiet(tmp_path):
-    declared_ceiling(tmp_path, spent=9.0, ceiling=10.0)
-    (tmp_path / "KnowledgeVault" / "03-INFRA" / "agent-universal-layer" / "quota.yaml").unlink()
-    phone = RecordingMegaphone()
-
-    quota_watch.check_and_alert(home=tmp_path, megaphone=phone, now=NOW)
-
-    assert phone.sent == []
 
 
 def test_a_reading_older_than_its_window_never_raises_anything(tmp_path):

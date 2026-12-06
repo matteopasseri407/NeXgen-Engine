@@ -21,7 +21,7 @@ The engine itself still reads no credential file and calls no provider endpoint:
 | `nexgen quota --json` | the same rows as data, plus `lines`: the text already rendered, in the machine's language |
 | `nexgen quota --line` | one compact line: each plan's worst window, its reset and, past ten minutes, its age. What a session start injects |
 | `/quota` in OpenClaw | the `lines` of the JSON, forwarded to the chat |
-| `nexgen usage` / `nexgen usage --json` | the same readings, one block per provider: the spend of the flat lanes, the tokens Claude Code used, the percentage Codex and Antigravity report, and a sentence where a lane cannot be read |
+| `nexgen usage` / `nexgen usage --json` | the same readings, one block per provider: the tokens Claude Code used, the percentage Codex and Antigravity report, and a sentence where a lane cannot be read |
 | `/spend` in OpenClaw | the `lines` of `nexgen usage`, forwarded to the chat |
 
 The engine formats the strings once.
@@ -37,7 +37,7 @@ Quota: Claude 5h 40% (reset 18:00) · Codex 30d 72% · OpenCode Go weekly 0% · 
 ```
 
 It is `nexgen quota --line`: the worst window of each plan, the reset the provider gave, and `stale` for a plan whose reading could not be refreshed.
-A plan with no percentage at all — spend without a declared ceiling, or something this machine never measures — is left out rather than guessed at, and the full report is where it appears.
+A plan with no percentage at all, or something this machine never measures, is left out rather than guessed at, and the full report is where it appears.
 The hook formats nothing; it prints the engine's own sentence, so the session context and the terminal cannot disagree either.
 The command writes that sentence as UTF-8 whatever code page the console started with, because the hook spawns it with a pipe and decodes it as UTF-8: the `·` between two plans is a character, not a single byte of a Windows code page.
 
@@ -65,7 +65,7 @@ printed twice and no row is a guess.
 | --- | --- | --- | --- |
 | Claude Code / Claude Max | tokscale's live session and weekly windows; the `message.usage` counters of `~/.claude/projects/*/*.jsonl` when it has nothing | `Session` and `Weekly` percentages with the reset and the age of the reading; the tokens of the last `5h`/`7d` from the transcripts otherwise | the transcripts hold no plan ceiling, and Anthropic throttles the usage endpoint: while it does, the last good reading is shown without a percentage |
 | ChatGPT / Codex | tokscale's live session, weekly and monthly windows; the last `rate_limits` event of the newest `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` otherwise | `5h`, `7d`, `30d` as the provider declares them, with `resets_at` | the plan name is whatever the logged-in account reports, so a second account on the same machine is a different plan |
-| OpenCode Go, OpenCode Zen | tokscale's rolling, weekly and monthly windows; the harness archive `~/.local/share/opencode/opencode.db` otherwise | the provider's own three percentages; the archived spend per window, with a percentage only when `quota.yaml` declares a ceiling | the archive reports dollars, never a plan ceiling |
+| OpenCode Go, OpenCode Zen | only tokscale's rolling, weekly and monthly windows | the provider's own three percentages | no local file this engine can read |
 | Google Antigravity | the IDE's own loopback endpoint, through tokscale; the local `*-Antigravity Quota.log` written by its quota extension when that endpoint cannot be reached | `30d` prompt credits, with the age; the log reading is dropped as stale after a day | needs a running language server and, from version 1.5.3, its CSRF token: with neither, the local log is the only source, and a machine that only runs the `agy` CLI writes nothing to disk |
 | GitHub Copilot | only tokscale's live reading | `Chat`, `Completions`, `Premium`, with the reset the provider gives | no local file this engine can read |
 | anything else tokscale learns | only tokscale's live reading | whatever the provider names, at the provider's own percentage | no local reader, and none is invented |
@@ -77,16 +77,6 @@ The engine reads the tail of the newest session, at most 8 MiB, and repeats the 
 
 A reading older than the window it describes is printed as stale and its percentage is dropped.
 After a window has rolled over, the old percentage describes a period that has already reset, and repeating it would be worse than saying nothing.
-
-### OpenCode
-
-The spend is what the harness archived, split by the provider recorded on each session: `opencode-go` (the flat subscription) and `opencode` (Zen, pay per use).
-The dollars per session come from the optional [ccusage](https://github.com/ccusage/ccusage) binary (MIT) when it is installed, which is what prices a flat subscription's usage instead of reading the zero it stores, and the archive's own `cost` column when it is not.
-A model id ending in `-free` costs zero, so a free lane appears as `0.00 $` instead of disappearing: a plan with no cost is a fact worth one line.
-
-The arithmetic is the harness lane's own, in `nexgen_local/supervision_spend.py`.
-The quota report decides what a person reads, never how a cost is computed.
-An engine installed without that lane says so in one line and shows the other sources.
 
 ### Claude Code
 
@@ -130,8 +120,7 @@ It earns its place with the rows no local file can answer:
 The local readers stay, and they are the fallback.
 When tokscale answers for a plan the engine also reads locally, the live number is what you see and the local row is hidden, so nothing is printed twice.
 That includes Claude Code's token counts, which are not printed beside a live reading of the same plan: one plan, one row, one meaning.
-When tokscale has nothing for that plan, the local row is printed as it always was, including the Codex percentage from its own rollout, the harness archive's dollars, and Antigravity's log.
-`nexgen usage` still shows the harness archive's spend per provider, so the dollars of OpenCode Go are not lost when a quota percentage replaces them in `nexgen quota`.
+When tokscale has nothing for that plan, the local row is printed as it always was, including the Codex percentage from its own rollout and Antigravity's log.
 
 ### Its ten minutes of memory
 
@@ -179,7 +168,7 @@ backends:
   tokscale: off
 ```
 
-The switch is per machine and lives beside the ceilings it belongs with. `NEXGEN_QUOTA_TOKSCALE=off` says the same thing for a single run, without editing the file: a scheduled job, a script, or a sandbox that must not read the accounts of whoever is logged in.
+The switch is per machine and lives beside the other keys of `quota.yaml`. `NEXGEN_QUOTA_TOKSCALE=off` says the same thing for a single run, without editing the file: a scheduled job, a script, or a sandbox that must not read the accounts of whoever is logged in.
 
 ## Ignoring a provider
 
@@ -193,27 +182,6 @@ ignore: [copilot]
 An entry is a provider id (`copilot`, `openai`, `anthropic`, `opencode-go`) or the name the report prints (`Copilot`, `OpenCode Go`), compared without case. The rows of an ignored provider disappear from every surface: `nexgen quota`, the line a session starts with, `nexgen doctor` and the failover state, so no alert is raised for it. One line at the bottom of the report names the ignored providers, and nothing else changes: the provider is not uninstalled, its logins are not touched, and the engine still asks the other plans.
 
 A value that is not a list is refused whole and named in one line: a misspelt key must never read as "ignore every provider". An entry that is not a name is named in one line and skipped, and the other entries still apply.
-
-## A percentage needs a ceiling
-
-OpenCode reports what was spent, never how much was allowed.
-A percentage appears only when the machine declares the ceiling, in `03-INFRA/agent-universal-layer/quota.yaml` inside the Vault:
-
-```yaml
-limits:
-  opencode-go:
-    5h: 12
-    7d: 40
-  opencode:
-    30d: 20
-```
-
-`templates/quota.yaml.example` is the same file with the comments that explain it.
-The ceilings are per provider and per window, in dollars, and only for the windows the report shows.
-An entry that is not a positive number is ignored and named in one line at the bottom: a declared limit that cannot be used must not become a silent zero.
-
-Without the file every paid lane shows its spend and no percentage.
-No ceiling is ever inferred from a previous month, from a plan name or from a guess.
 
 ## The two alerts
 
@@ -267,7 +235,7 @@ A provider with no chain declared prints its row as it always did, and no handov
 
 Nothing on this page is needed by a machine that pays per token, and no part of the engine asks you to switch. This section is for one case: every plan you run is flat, a subscription or a model on this machine, and you want the engine to stop offering the rest.
 
-The key is one line in the same `quota.yaml` that holds the ceilings:
+The key is one line in the same `quota.yaml`:
 
 ```yaml
 # 03-INFRA/agent-universal-layer/quota.yaml

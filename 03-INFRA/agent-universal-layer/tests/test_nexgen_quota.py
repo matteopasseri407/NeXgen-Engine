@@ -1,14 +1,13 @@
 """The quota report: one row per window, and an honest unknown where nothing is readable.
 
 Every fixture is built under `tmp_path`: a Codex session with a rate-limit line,
-a harness archive with three sessions, a `quota.yaml` with declared ceilings.
+a `quota.yaml` with the providers to ignore.
 The report is asserted from what it prints and from what its JSON carries, so a
 change in either surface has to be deliberate.
 """
 from __future__ import annotations
 
 import json
-import sqlite3
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -83,35 +82,6 @@ def codex_reading(home: Path, *, used: float = 59.0, window: int = 43200,
     return path
 
 
-def archive(home: Path, rows: list[tuple[str, str, float, float]]) -> Path:
-    """The harness store: `(session, provider, cost, hours ago)` in `session_v2`."""
-    path = home / ".local" / "share" / "opencode" / "opencode.db"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path)
-    con.execute(
-        "create table session_v2 (id text primary key, parent_id text, cost real, "
-        "time_updated integer, model text)"
-    )
-    con.executemany(
-        "insert into session_v2 values (?, null, ?, ?, ?)",
-        [
-            (session, cost, int((NOW - hours * 3600) * 1000), json.dumps({"providerID": provider}))
-            for session, provider, cost, hours in rows
-        ],
-    )
-    con.commit()
-    con.close()
-    return path
-
-
-def write_limits(home: Path, text: str) -> Path:
-    """A `quota.yaml` at the path the report reads it from."""
-    path = home / "KnowledgeVault" / "03-INFRA" / "agent-universal-layer" / "quota.yaml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    return path
-
-
 def antigravity_reading(home: Path, *, used: float = 85.0,
                         name: str = "8-Antigravity Quota.log") -> Path:
     """An Antigravity quota log matching the extension format."""
@@ -150,7 +120,6 @@ def test_a_machine_with_nothing_readable_still_answers(tmp_path):
     text = "\n".join(report.lines)
     assert "Antigravity: not measured" in text
     assert "Codex sessions" in text or "session" in text.lower()
-    assert "harness archive" in text
 
 
 def test_codex_contributes_its_own_percentage_reset_and_age(tmp_path):
@@ -186,91 +155,6 @@ def test_a_reading_inside_its_window_keeps_it(tmp_path):
     report = quota.build_report(home=tmp_path, now=READ_AT + 4 * 3600)
 
     assert rows_for(report, "Codex (free)")[0].percent == 59.0
-
-
-def test_spend_is_split_by_provider_and_window(tmp_path):
-    archive(tmp_path, [
-        ("s1", "opencode-go", 1.0, 1.0),
-        ("s2", "opencode-go", 4.0, 72.0),
-        ("s3", "opencode", 0.0, 2.0),
-    ])
-
-    report = quota.build_report(home=tmp_path, now=NOW)
-
-    go = {row.window: row for row in rows_for(report, "OpenCode Go")}
-    assert go["5h"].used == 1.0
-    assert go["7d"].used == 5.0
-    assert go["30d"].used == 5.0
-    assert all(row.percent is None for row in go.values())
-
-
-def test_a_free_lane_is_shown_as_zero_and_not_hidden(tmp_path):
-    archive(tmp_path, [("s1", "opencode", 0.0, 2.0)])
-
-    report = quota.build_report(home=tmp_path, now=NOW)
-
-    rows = rows_for(report, "OpenCode Zen")
-    assert rows and all(row.used == 0.0 for row in rows)
-    assert any("0.00 $ spent in the last 5h" in line for line in report.lines)
-
-
-def test_a_session_that_names_no_provider_is_not_italian_in_an_english_report(tmp_path):
-    """The harness lane's placeholder for "no provider" is an Italian word.
-
-    Every other sentence of the report travels through `t`, so the one word a
-    person reads as a provider name has to as well: it appeared three times, once
-    per window, under an otherwise English (or otherwise translated) report.
-    """
-    archive(tmp_path, [("s1", "", 0.04, 1.0)])
-
-    report = quota.build_report(home=tmp_path, now=NOW)
-    text = "\n".join(report.lines)
-
-    assert "(unknown):" in text
-    assert "sconosciuto" not in text
-
-
-def test_a_declared_ceiling_turns_spend_into_a_percentage(tmp_path):
-    archive(tmp_path, [("s1", "opencode-go", 1.0, 1.0), ("s2", "opencode-go", 4.0, 72.0)])
-    write_limits(tmp_path, "limits:\n  opencode-go:\n    5h: 4.0\n    7d: 5.0\n")
-
-    report = quota.build_report(home=tmp_path, now=NOW)
-
-    go = {row.window: row for row in rows_for(report, "OpenCode Go")}
-    assert go["5h"].percent == 25.0
-    assert go["5h"].state == "ok"
-    assert go["7d"].percent == 100.0
-    assert go["7d"].state == "warn"
-    assert any("1.00 $ of 4.00 $" in line for line in report.lines)
-
-
-def test_a_ceiling_for_another_provider_is_not_borrowed(tmp_path):
-    archive(tmp_path, [("s1", "opencode", 3.0, 1.0)])
-    write_limits(tmp_path, "limits:\n  opencode-go:\n    5h: 4.0\n")
-
-    report = quota.build_report(home=tmp_path, now=NOW)
-
-    assert all(row.percent is None for row in rows_for(report, "OpenCode Zen"))
-
-
-def test_an_unreadable_limits_file_cost_the_percentages_and_nothing_else(tmp_path):
-    archive(tmp_path, [("s1", "opencode-go", 1.0, 1.0)])
-    write_limits(tmp_path, "limits: [not: a: map\n")
-
-    report = quota.build_report(home=tmp_path, now=NOW)
-
-    assert rows_for(report, "OpenCode Go")[0].percent is None
-    assert any("cannot be read" in line for line in report.notes)
-
-
-def test_a_ceiling_that_is_not_a_positive_number_is_ignored_out_loud(tmp_path):
-    archive(tmp_path, [("s1", "opencode-go", 1.0, 1.0)])
-    write_limits(tmp_path, "limits:\n  opencode-go:\n    5h: 0\n    7d: niente\n")
-
-    report = quota.build_report(home=tmp_path, now=NOW)
-
-    assert rows_for(report, "OpenCode Go")[0].percent is None
-    assert sum("is not a positive number" in line for line in report.notes) == 2
 
 
 def test_claude_code_shows_tokens_and_says_its_limit_is_not_readable(tmp_path):
@@ -363,7 +247,6 @@ def test_antigravity_reading_written_this_morning_still_counts(tmp_path):
 
 def test_the_json_carries_the_lines_the_plugin_prints(tmp_path):
     codex_reading(tmp_path)
-    archive(tmp_path, [("s1", "opencode-go", 1.0, 1.0)])
 
     data = quota.build_report(home=tmp_path, now=NOW).to_dict()
 

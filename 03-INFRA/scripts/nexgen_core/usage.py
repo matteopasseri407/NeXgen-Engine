@@ -1,9 +1,8 @@
 """What this machine spent, and what is left of each plan, one provider at a time.
 
 One job: answer the question about money with the numbers the engine can actually
-read -- OpenCode Go and Zen from the harness archive, Claude Code from its own
-transcripts, Codex from the rate limits it writes, Antigravity from its quota log --
-grouped by the provider that was paid rather than by window.
+read -- Claude Code from its own transcripts, Codex from the rate limits it writes,
+Antigravity from its quota log -- grouped by the provider that was paid rather than by window.
 
 OpenClaw's own `/usage cost` sums its session logs, so a subscription agent reports
 $0 and a flat lane the person really paid for is invisible. This is the engine's
@@ -28,11 +27,6 @@ from typing import Any
 from nexgen_core import quota, quota_antigravity, quota_claude, quota_codex
 from nexgen_core.i18n import t
 from nexgen_core.paths import codex_home, resolve_home
-
-#: The two paid lanes the harness archive splits, by the provider id it stores, and
-#: the name a person reads. `opencode-go` is the flat subscription, `opencode` is Zen:
-#: two invoices, so a total over both would answer the wrong question.
-HARNESS_PROVIDERS: dict[str, str] = {"opencode-go": "OpenCode Go", "opencode": "OpenCode Zen"}
 
 #: The one window Antigravity reports, its monthly prompt credits.
 ANTIGRAVITY_WINDOW = "30d"
@@ -111,7 +105,6 @@ def build(home: Path | None = None, now: float | None = None) -> Usage:
     moment = time.time() if now is None else float(now)
     home_dir = resolve_home(home)
     return Usage(read_at=moment, providers=(
-        *_harness(home_dir, moment),
         _claude(home_dir, moment),
         _codex(home_dir, moment),
         _antigravity(home_dir, moment),
@@ -134,8 +127,6 @@ def render_window(window: Window, now: float | None = None) -> str:
     """
     if window.used is None or not window.unit:
         return window.note or t("not measured")
-    if window.unit == "usd":
-        return t("{amount} in the last {window}", amount=f"{window.used:.2f} $", window=window.label)
     if window.unit == "tokens":
         return t("{tokens} tokens in the last {window}", tokens=f"{int(window.used):,}", window=window.label)
     return _percent_line(window, now)
@@ -176,44 +167,6 @@ def main(as_json: bool = False) -> int:
 
 
 # ------------------------------------------------------------------ the four lanes
-
-
-def _harness(home: Path, now: float) -> list[Provider]:
-    """OpenCode Go and Zen: what the harness archive itself recorded, per window.
-
-    The arithmetic is the harness lane's own (`supervision_spend`), and a checkout
-    without that lane is a real state: it costs this source, never the command.
-    """
-    try:
-        from nexgen_local import supervision_spend
-    except ImportError:
-        return [Provider(name=name, provider_id=pid, note=t("the harness lane is not installed in this engine"))
-                for pid, name in HARNESS_PROVIDERS.items()]
-    spend = supervision_spend.spend_by_provider(home=home, now=now)
-    labels = tuple(key for key, _ in supervision_spend.SPEND_WINDOWS)
-    if spend["note"]:
-        return [Provider(name=name, provider_id=pid, note=t("the harness archive could not be read"))
-                for pid, name in HARNESS_PROVIDERS.items()]
-    found = spend["providers"]
-    providers: list[Provider] = []
-    for pid, name in HARNESS_PROVIDERS.items():
-        windows = found.get(pid)
-        providers.append(Provider(
-            name=name, provider_id=pid,
-            windows=_spend_windows(windows, labels) if windows else (),
-            note="" if windows else t("no session in the last {window}", window=labels[-1]),
-        ))
-    for pid in sorted(set(found) - set(HARNESS_PROVIDERS)):
-        providers.append(Provider(name=pid, provider_id=pid, windows=_spend_windows(found[pid], labels)))
-    return providers
-
-
-def _spend_windows(windows: dict, labels: tuple[str, ...]) -> tuple[Window, ...]:
-    """The archive's windows for one provider, in the order the archive sums them."""
-    return tuple(
-        Window(label=label, used=float((windows.get(label) or {}).get("cost_usd") or 0.0), unit="usd")
-        for label in labels
-    )
 
 
 def _claude(home: Path, now: float) -> Provider:

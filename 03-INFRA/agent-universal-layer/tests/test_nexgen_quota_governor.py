@@ -24,8 +24,7 @@ WHEN = "2026-10-23T11:21:43.532Z"
 NOW = datetime(2026, 10, 23, 11, 21, 43, tzinfo=timezone.utc).timestamp() + 0.532
 RESETS_AT = int(NOW) + 3600
 
-QUOTA_YAML = ("limits:\n  opencode-go:\n    5h: 12.0\n"
-              "failover:\n"
+QUOTA_YAML = ("failover:\n"
               "  chain:\n"
               "    - anthropic/claude-opus-5-5\n"
               "    - openai/gpt-6-luna\n"
@@ -151,12 +150,10 @@ def test_an_unreadable_policy_costs_the_policy_and_never_the_command(tmp_path):
     assert path.is_file()
 
 
-def test_the_policy_is_the_file_the_ceilings_already_live_in(tmp_path):
+def test_the_policy_is_the_quota_file(tmp_path):
     quota_file(tmp_path)
 
     assert quota_policy.path(tmp_path) == quota.limits_path(tmp_path)
-    limits, notes = quota.load_limits(quota.limits_path(tmp_path))
-    assert limits == {"opencode-go": {"5h": 12.0}} and notes == []
 
 
 def test_a_row_hands_over_to_the_first_model_that_runs_elsewhere():

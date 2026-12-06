@@ -7,11 +7,9 @@ output or the one word saying why there is none. It also stores and reloads one
 answer per view in the machine-local state directory, because a run walks a
 database of transcripts and costs seconds.
 
-Why a shared module. Two adapters already read this binary: `openclaw/spend.py`
-answers what the bot spent, and `nexgen_local/supervision_spend.py` answers what
-the harness archive spent, using ccusage's fork deduplication. Both need the same
-three awkward details, and a second copy of them is how two numbers drift apart:
-the npm shim on Windows is a batch file, so the argv comes from the engine's own
+Why a separate module. The adapter `openclaw/spend.py` answers what the bot spent
+and needs three awkward details that another adapter would need too: the npm shim
+on Windows is a batch file, so the argv comes from the engine's own
 resolver; the shim's `node` grandchild keeps the pipe after the shim is killed,
 so the child is owned and its tree is stopped on a timeout; and a missing binary
 is an answer, never an exception.

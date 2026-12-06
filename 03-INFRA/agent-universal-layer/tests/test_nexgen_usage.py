@@ -8,7 +8,6 @@ says so instead of showing a zero. Every source here is a file in `tmp_path`.
 from __future__ import annotations
 
 import json
-import sqlite3
 import sys
 import time
 from datetime import datetime
@@ -33,24 +32,6 @@ def _english():
     i18n.set_language("en")
     yield
     i18n.set_language(None)
-
-
-def harness_archive(home: Path, rows: list[tuple[float, float, str]]) -> Path:
-    """The harness's own store, with one row per session: when it moved, its cost, its model."""
-    db = home / ".local" / "share" / "opencode" / "opencode.db"
-    db.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(db)
-    con.execute(
-        "create table session_v2 (id text primary key, time_updated integer, cost real, model text)"
-    )
-    for index, (updated, cost, provider) in enumerate(rows):
-        con.execute(
-            "insert into session_v2 values (?, ?, ?, ?)",
-            (f"ses_{index}", int(updated * 1000), cost, json.dumps({"providerID": provider})),
-        )
-    con.commit()
-    con.close()
-    return db
 
 
 def codex_reading(home: Path, *, used: float, window_minutes: int, read_at: float) -> Path:
@@ -101,45 +82,6 @@ def line_of(reading: usage.Usage, name: str) -> str:
 
 
 # ------------------------------------------------------------------ what it reads
-
-
-def test_the_flat_lane_reports_the_spend_of_the_last_thirty_days(tmp_path):
-    harness_archive(tmp_path, [
-        (NOW - 3600, 0.25, "opencode-go"),
-        (NOW - 3 * 86400, 1.75, "opencode-go"),
-        (NOW - 40 * 86400, 9.0, "opencode-go"),  # outside the widest window
-    ])
-
-    reading = usage.build(home=tmp_path, now=NOW)
-
-    windows = {window.label: window.used for window in by_name(reading)["OpenCode Go"].windows}
-    assert windows == {"5h": 0.25, "7d": 2.0, "30d": 2.0}
-    assert "2.00 $ in the last 30d" in line_of(reading, "OpenCode Go")
-
-
-def test_the_two_paid_lanes_are_never_added_together(tmp_path):
-    """`opencode-go` is a flat subscription and `opencode` is Zen: two invoices, two lines."""
-    harness_archive(tmp_path, [(NOW - 3600, 1.0, "opencode-go"), (NOW - 3600, 4.0, "opencode")])
-
-    reading = usage.build(home=tmp_path, now=NOW)
-
-    assert by_name(reading)["OpenCode Go"].windows[-1].used == 1.0
-    assert by_name(reading)["OpenCode Zen"].windows[-1].used == 4.0
-
-
-def test_a_lane_with_no_session_says_so_instead_of_showing_a_zero(tmp_path):
-    harness_archive(tmp_path, [])
-
-    line = line_of(usage.build(home=tmp_path, now=NOW), "OpenCode Go")
-
-    assert line == "OpenCode Go: no session in the last 30d"
-
-
-def test_an_archive_that_cannot_be_read_is_named_not_guessed(tmp_path):
-    """No store at all: the sentence says the reading did not happen."""
-    line = line_of(usage.build(home=tmp_path, now=NOW), "OpenCode Go")
-
-    assert line == "OpenCode Go: the harness archive could not be read"
 
 
 def test_claude_reports_the_tokens_it_wrote_and_that_the_plan_limit_is_not_here(tmp_path):
@@ -237,14 +179,14 @@ def test_an_antigravity_reading_older_than_a_day_is_not_shown_as_current(tmp_pat
 
 
 def test_the_json_carries_the_providers_and_the_lines_the_chat_shows(tmp_path):
-    harness_archive(tmp_path, [(NOW - 3600, 2.5, "opencode-go")])
+    codex_reading(tmp_path, used=42.0, window_minutes=300, read_at=NOW - 240)
 
     payload = json.loads(json.dumps(usage.build(home=tmp_path, now=NOW).to_dict()))
 
-    assert payload["providers"][0]["name"] == "OpenCode Go"
-    assert payload["providers"][0]["windows"][-1] == {
-        "window": "30d", "used": 2.5, "unit": "usd", "note": "", "read_at": None, "state": "ok",
-    }
+    codex = next(provider for provider in payload["providers"] if provider["name"] == "Codex")
+    assert codex["windows"][0]["window"] == "5h"
+    assert codex["windows"][0]["used"] == 42.0
+    assert codex["windows"][0]["unit"] == "percent"
     assert payload["lines"] == usage.build(home=tmp_path, now=NOW).lines
     assert payload["read_at"].startswith("20")
 
@@ -272,11 +214,11 @@ def test_every_known_lane_answers_even_when_it_cannot_be_read(tmp_path):
     """A chat that asks must get one line per provider it could have read, never silence."""
     names = [line.split(":", 1)[0] for line in usage.build(home=tmp_path, now=NOW).lines]
 
-    assert names == ["OpenCode Go", "OpenCode Zen", "Claude Code", "Codex", "Antigravity"]
+    assert names == ["Claude Code", "Codex", "Antigravity"]
 
 
 def test_a_window_with_no_number_is_a_sentence_and_never_a_zero():
-    assert usage.render_window(Window(label="5h", used=None, unit="usd")) == "not measured"
+    assert usage.render_window(Window(label="5h", used=None, unit="percent")) == "not measured"
     assert usage.render_window(Window(label="5h", used=1.0)) == "not measured"
 
 
@@ -292,7 +234,6 @@ def test_a_stale_window_with_no_moment_cannot_claim_an_age():
 
 def test_the_quantity_is_written_once_by_the_engine():
     """The chat forwards these lines, so they carry their own unit and rounding."""
-    assert usage.render_window(Window(label="30d", used=2.0, unit="usd")) == "2.00 $ in the last 30d"
     assert usage.render_window(Window(label="5h", used=1234, unit="tokens")) == "1,234 tokens in the last 5h"
     assert usage.render_window(Window(label="7d", used=71.25, unit="percent")) == "71.2% of the 7d window used"
 
@@ -304,23 +245,23 @@ def test_the_usage_verb_prints_its_lines(tmp_path, monkeypatch, capsys):
     from nexgen_core.cli import tool_cmds
 
     monkeypatch.setattr(usage, "build", lambda: usage.Usage(
-        read_at=NOW, providers=(Provider(name="OpenCode Go", windows=(Window("30d", 2.0, "usd"),)),),
+        read_at=NOW, providers=(Provider(name="Codex", windows=(Window("30d", 2.0, "percent"),)),),
     ))
 
     assert tool_cmds.cmd_usage(type("Args", (), {"json": False})()) == 0
-    assert capsys.readouterr().out.strip() == "OpenCode Go: 2.00 $ in the last 30d"
+    assert capsys.readouterr().out.strip() == "Codex: 2% of the 30d window used"
 
 
 def test_the_usage_verb_prints_json_when_asked(tmp_path, monkeypatch, capsys):
     from nexgen_core.cli import tool_cmds
 
     monkeypatch.setattr(usage, "build", lambda: usage.Usage(
-        read_at=NOW, providers=(Provider(name="OpenCode Go", windows=(Window("30d", 2.0, "usd"),)),),
+        read_at=NOW, providers=(Provider(name="Codex", windows=(Window("30d", 2.0, "percent"),)),),
     ))
 
     assert tool_cmds.cmd_usage(type("Args", (), {"json": True})()) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["lines"] == ["OpenCode Go: 2.00 $ in the last 30d"]
+    assert payload["lines"] == ["Codex: 2% of the 30d window used"]
 
 
 def test_the_parser_exposes_usage_with_json():
