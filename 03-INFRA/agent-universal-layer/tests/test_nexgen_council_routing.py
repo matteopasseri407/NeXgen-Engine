@@ -37,7 +37,7 @@ NDA.
 | Slot | Modello | Canale | Costo | Motivo |
 |---|---|---|---:|---|
 | prescelto | gemma4-12b-64k:latest | local | $0 | fuori classifica |
-| rimpiazzo 1 | gemma4-12b-openclaw:latest | local | $0 | fuori classifica |
+| rimpiazzo 1 | gemma4-12b-local:latest | local | $0 | fuori classifica |
 | rimpiazzo 2 | gemma4:12b | local | $0 | fuori classifica |
 | rimpiazzo 3 | — | zen-free | — | escluso: dati personali |
 
@@ -71,7 +71,7 @@ def test_v4_parser_extracts_top_three_with_cli() -> None:
     privacy = plan.roles["Privacy"]
     assert [(c.value, c.cli) for c in privacy] == [
         ("gemma4-12b-64k:latest", "opencode"),
-        ("gemma4-12b-openclaw:latest", "opencode"),
+        ("gemma4-12b-local:latest", "opencode"),
         ("gemma4:12b", "opencode"),
     ]
 

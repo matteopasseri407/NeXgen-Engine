@@ -21,22 +21,20 @@
 
 **Fai lavorare come una sola squadra gli abbonamenti AI che paghi già, su tutte le tue macchine.**
 
-NeXgen Engine è un unico repository Git che configura Claude Code, Codex, OpenCode, Antigravity e OpenClaw da una sola sorgente, e li tiene allineati su ogni PC che usi.
+NeXgen Engine è un unico repository Git che configura Claude Code, Codex, OpenCode e Antigravity da una sola sorgente, e li tiene allineati su ogni PC che usi.
 
 ## Cosa ottieni
 
-- Ricavi di più dai piani flat. `nexgen quota` legge quello che gli harness su questa macchina hanno già scritto sul proprio consumo: quanto ha consumato ogni piano, la percentuale dove il fornitore la pubblica, il momento del reset quando è noto, e quanto è vecchia la lettura. Una finestra che da qui non si può misurare lo dice, invece di mostrare un numero inventato. Se installi il binario opzionale [tokscale](https://github.com/junhoyeo/tokscale), vengono mostrate anche le sue quote live per provider, accese da una riga di `quota.yaml` e spente da una parola. Se dichiari una catena di fallback in `quota.yaml`, `nexgen openclaw setup` la scrive negli agenti OpenClaw che il motore crea: quando l'ultima lettura supera la soglia, 95% per default, il turno successivo parte sul modello seguente invece di sbattere contro un piano esaurito. Vedi [quota.md](docs/it/quota.md).
-- Quanto ha speso il bot. `nexgen openclaw cost` legge le trascrizioni che OpenClaw ha già scritto, tramite il binario opzionale [ccusage](https://github.com/ccusage/ccusage) (MIT), e risponde per giorno, per sessione e per agente: le viste daily e session sia del JSONL sia dell'SQLite di ogni agente, così una sessione è attribuita alla cartella che la possiede e la bolletta di ieri ha un nome. `nexgen openclaw doctor` la aggiunge come una riga, mai rossa. Vedi [openclaw.md](docs/it/openclaw.md#quanto-ha-speso-il-bot).
+- Ricavi di più dai piani flat. `nexgen quota` legge quello che gli harness su questa macchina hanno già scritto sul proprio consumo: quanto ha consumato ogni piano, la percentuale dove il fornitore la pubblica, il momento del reset quando è noto, e quanto è vecchia la lettura. Una finestra che da qui non si può misurare lo dice, invece di mostrare un numero inventato. Se installi il binario opzionale [tokscale](https://github.com/junhoyeo/tokscale), vengono mostrate anche le sue quote live per provider, accese da una riga di `quota.yaml` e spente da una parola. Vedi [quota.md](docs/it/quota.md).
 
 - Modelli di vendor diversi sullo stesso lavoro. `council` convoca come seggi le CLI che hai già, ognuna sul proprio modello, per fare brainstorming, attaccare un piano o rivedere codice scritto da un altro vendor. È opzionale: senza `seats.yaml` il Council non esiste. Vedi [council.md](docs/it/council.md). Un compito supervisionato va oltre: un modello frontier scrive il brief, un worker economico lo porta a termine senza finestra in una sessione del proprio harness su un piano flat scelto con `nexgen quota`, e il motore tiene i file, il registro dei costi e i gate che girano prima che qualcuno guardi una diff, e chiude tutto l'albero di processi del turno quando finisce. Quella parte è in anteprima, e la documentazione dice cosa i gate non garantiscono. Vedi [supervision.md](docs/it/supervision.md).
 
 - Connettori e skill configurati una volta sola. Un manifest MCP e un manifest delle skill nel Vault vengono resi nel formato nativo di ogni CLI da `nexgen sync`. L'unione è additiva, quindi un server che hai aggiunto a mano resta. Claude Desktop fa eccezione: riceve solo i connettori che abiliti con `desktop_allow: true` (server in sola lettura) o `desktop_allow: write` (un server che scrive, se lo accetti esplicitamente lì). Vedi [sync-contract.md](docs/it/sync-contract.md) e [what-gets-written.md](docs/it/what-gets-written.md).
 
-- Più PC da una sola sorgente. `nexgen sync` applica la configurazione su ogni macchina e `nexgen doctor` segnala cosa si è scostato. I segreti stanno in un unico file cifrato con age, con una chiave per ogni macchina registrata, e i token OAuth sono conservati per host, così un token che ruota su un PC non rompe un altro. Vedi [roles.md](docs/it/roles.md).
+- Più PC da una sola sorgente. `nexgen sync` applica la configurazione su ogni macchina e `nexgen doctor` segnala cosa si è scostato. I segreti stanno in un unico file cifrato con age, con una chiave per ogni macchina registrata, e i token OAuth sono conservati per host, così un token che ruota su un PC non rompe un altro.
 
 - Memoria che puoi leggere e confrontare. Il KnowledgeVault è Markdown dentro Git: note, decisioni, stato dei progetti. Le scritture passano dal server MCP del Vault, che controlla prima l'hash della nota o della sezione e rifiuta una sostituzione basata su una versione vecchia. Vedi [architecture-contract.md](docs/it/architecture-contract.md).
 
-- Il bot che risponde mentre i PC sono spenti. OpenClaw gira sulla macchina sempre accesa ed è quello che raggiungi dai canali di chat che già usi, Telegram compreso: una squadra di agenti dichiarata in `squad.yaml`, un nodo per PC e binding di canale che portano una chat all'agente giusto. Sta accanto alle app in cui lavori, che configura `nexgen sync`, e il suo pannello web e la sua app sul telefono usano gli abbonamenti che paghi già. Vedi [openclaw.md](docs/it/openclaw.md) e [squad.md](docs/it/squad.md).
 
 ## Demo
 
@@ -79,7 +77,7 @@ Claude · Codex ·          Zero passphrase (0600)         Note Git con blocco C
 OpenCode · Antigravity    Slot OAuth per host            Mappa dei link
 ```
 
-Ogni file che questi comandi creano è elencato in [what-gets-written.md](docs/it/what-gets-written.md). L'unica scrittura fuori dalla tua home è la policy sudo del ruolo server, descritta in [roles.md](docs/it/roles.md).
+Ogni file che questi comandi creano è elencato in [what-gets-written.md](docs/it/what-gets-written.md).
 
 ## Guida rapida
 
@@ -107,11 +105,7 @@ Aggiorna l'installazione con il gestore che l'ha creata. Le release pubblicano u
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
 cd ~/KnowledgeVault
-# Scegli il comando per il ruolo di questa macchina (vedi docs/it/roles.md):
-sh install.sh --role server      # gateway Linux headless, sempre acceso
-sh install.sh --role node        # nodo che si unisce a un gateway esistente
-sh install.sh --role standalone  # PC locale con il proprio gateway
-# Windows PowerShell: .\install.ps1 -Role <server|node|standalone>
+sh install.sh        # Windows PowerShell: .\install.ps1
 ```
 
 L'installer esegue il bootstrap. Verificalo, poi allinea e controlla ogni volta che cambi qualcosa:

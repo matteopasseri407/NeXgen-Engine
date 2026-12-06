@@ -146,28 +146,6 @@ Ogni modalità accetta `--context FILE` per un contesto aggiuntivo.
 Una seduta senza una garanzia di zero-retention confermata resta utilizzabile, ma Council stampa un avviso su stderr prima di inviare il brief.
 Il vecchio flag `--allow-training-risk` è stato rimosso del tutto invece di essere tenuto come no-op: passarlo oggi è un errore della CLI.
 
-## Da OpenClaw
-
-`/council <question>` interroga il Council da una chat.
-Una run del Council richiede minuti e apre CLI di vendor, quindi il comando non la aspetta: risponde subito con un identificatore e avvia
-
-```bash
-council brainstorm "<question>" --auto --keep-session --notify --tag <id>
-```
-
-staccata, così la run sopravvive al turno di chat e al gateway stesso.
-`--auto` perché non c'è nessuno a un terminale a scegliere una seduta, `--keep-session` perché l'esito completo resti su disco dopo, `--notify` perché la fine arrivi dove sta la persona.
-
-`--notify` manda una riga attraverso il megafono, l'unica superficie di avviso del motore, prima che il processo esca: su un verdetto, su un rifiuto, su qualunque errore.
-`--tag` viene citato in quella riga, così due run nella stessa ora restano distinte.
-La riga porta il verdetto, l'identificatore e la cartella di sessione quando la sessione è stata conservata; una run che si è fermata dice invece perché.
-Il guasto viene comunque sollevato e imposta comunque il codice di uscita: la notifica lo riporta e non lo sostituisce mai.
-Lo stesso flag funziona su ogni modalità, `consult` e `relay` comprese.
-
-`nexgen_council` è lo stesso avvio come tool per gli agenti: restituisce l'identificatore.
-`nexgen_council_result` rilegge quello che la run ha prodotto finora, ancora in corso oppure la fine del log, e la cartella di sessione della run tiene il resto.
-Nessuno dei due tool è un'adesione dell'operatore: chiedere al Council non è un cambio di stato.
-
 ## Proposte di routing approvate da una persona
 
 Council funziona senza Governor.

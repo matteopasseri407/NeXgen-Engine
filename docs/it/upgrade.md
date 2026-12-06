@@ -9,9 +9,6 @@ Un solo clone, come `~/KnowledgeVault`, può contenere sia il codice del motore 
 separata li tiene in clone distinti, scelti da `AGENT_ENGINE_ROOT` e `AGENT_VAULT_DATA`. L'updater gestisce entrambe le
 disposizioni, e un'installazione separata registra la versione del motore in `99-INDEX/ENGINE-PIN.txt`.
 
-Se stai aggiungendo un PC esistente a un gateway centrale, vedi
-[Ruoli della macchina](roles.md#hai-già-nexgen-su-questo-pc).
-
 ## Perché tenere traccia della versione
 
 I tuoi dati (manifest, istruzioni, skill) sono scritti contro un comportamento noto del motore. Prendere ogni volta

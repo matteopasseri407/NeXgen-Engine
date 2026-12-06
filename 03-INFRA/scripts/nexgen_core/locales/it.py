@@ -64,8 +64,6 @@ MESSAGES: dict[str, str] = {
     "The last tidy-up closed none of them. Chats still waiting: {count}.":
         "L'ultima pulizia non ne ha chiusa nessuna. Chat ancora in attesa: {count}.",
     "NeXgen: the tidy-up cannot read the chats": "NeXgen: la pulizia non riesce a leggere le chat",
-    "OpenClaw did not say which chats exist, so none of them was compacted.":
-        "OpenClaw non ha detto quali chat esistono, quindi nessuna è stata compattata.",
     "NeXgen: a new model has no known cost": "NeXgen: un modello nuovo non ha un costo noto",
     "The model {model} turned up, but nobody wrote down how much work it gets.":
         "Il modello {model} è comparso, ma nessuno ha scritto quanto lavoro riceve.",
@@ -421,18 +419,13 @@ MESSAGES: dict[str, str] = {
     "Usage: render.py [--write CLI|--revert CLI|--reset CLI|--adopt CLI [--apply]|--inventory]\n  --write CLI      regenerate the CLI's MCP section from the manifest\n  --revert CLI     restore the CLI's config from its most recent backup\n  --reset CLI      backup + remove the config (antigravity/opencode only)\n  --adopt CLI      manifest stub for live servers outside the manifest (--apply to apply)\n  --inventory      list the MCP servers per CLI (read-only)": "Uso: render.py [--write CLI|--revert CLI|--reset CLI|--adopt CLI [--apply]|--inventory]\n  --write CLI      rigenera la sezione MCP della CLI dal manifest\n  --revert CLI     ripristina la config della CLI dal backup piu' recente\n  --reset CLI      backup + rimozione della config (solo antigravity/opencode)\n  --adopt CLI      stub manifest per i server vivi fuori manifest (--apply per applicare)\n  --inventory      elenca i server MCP per CLI (read-only)",
     'render.py: unknown argument: {arg}': 'render.py: argomento sconosciuto: {arg}',
     'Claude configuration updated': 'Configurazione Claude aggiornata',
-    "The connectors of {agent} reach it through OpenClaw's gateway, not the loopback server.": "I connettori di {agent} arrivano dal gateway di OpenClaw, non dal server di loopback.",
     "Claude Code's own MCP configuration was not rendered: {error}": "Non ho potuto scrivere la configurazione MCP nativa di Claude Code: {error}",
     "An agent runs on Claude Code's CLI, but its connectors are not where they belong: {problems}.": "Un agente gira sulla CLI di Claude Code, ma i suoi connettori non sono dove dovrebbero: {problems}.",
     "still on the loopback server: {connectors}": "ancora sul server di loopback: {connectors}",
-    "the gateway {gateway} is not mounted in OpenClaw, so its connectors reach no road": "il gateway {gateway} non è montato in OpenClaw, quindi i suoi connettori non hanno nessuna strada",
-    "Run 'nexgen openclaw setup': it denies every connector on the loopback server and mounts the gateway in OpenClaw, which is where they load lazily.": "Lancia 'nexgen openclaw setup': nega ogni connettore sul server di loopback e monta il gateway in OpenClaw, dove vengono caricati in modo lazy.",
-    "The {count} agent(s) on Claude Code's CLI keep every connector off the loopback server and reach them through the gateway in OpenClaw.": "I {count} agenti sulla CLI di Claude Code tengono ogni connettore fuori dal server di loopback e li raggiungono tramite il gateway in OpenClaw.",
     "An agent runs on 'agy', but its connectors are not where they belong: {problems}.": "Un agente gira su 'agy', ma i suoi connettori non sono dove dovrebbero: {problems}.",
     "Agents run on CLIs that carry their own connectors, but they are not where they belong: {problems}.": "Gli agenti girano su CLI che portano i propri connettori, ma questi non sono dove dovrebbero: {problems}.",
     "still on the loopback server for an agent on 'agy': {connectors}": "ancora sul server di loopback per un agente su 'agy': {connectors}",
     "missing from the configuration 'agy' reads ({path}): {connectors}": "mancanti dalla configurazione che legge 'agy' ({path}): {connectors}",
-    "Run 'nexgen openclaw setup': it denies every connector on the loopback server, and 'agy' reads them from its own configuration, which 'nexgen sync' writes.": "Lancia 'nexgen openclaw setup': nega ogni connettore sul server di loopback, e 'agy' li legge dalla propria configurazione, che scrive 'nexgen sync'.",
     "The {count} agent(s) that read their connectors from their own CLI keep every connector off the loopback server, and that CLI's configuration carries them.": "I {count} agenti che leggono i connettori dalla propria CLI li tengono tutti fuori dal server di loopback, e la configurazione di quella CLI li porta.",
     "Model providers covered: {providers}.": "Provider di modelli coperti: {providers}.",
     "first prompt is within context budget": "il primo prompt rispetta il budget di contesto",
@@ -442,19 +435,13 @@ MESSAGES: dict[str, str] = {
     "first prompt is over the context budget, which is not a verdict on the release":
         "il primo prompt supera il budget di contesto, il che non è un verdetto sul rilascio",
     "first prompt context budget: not measured (no tokens recorded)": "budget di contesto del primo prompt: non misurato (nessun token registrato)",
-    "No OpenClaw session transcript measured in the look-back window.": "Nessuna trascrizione di sessione OpenClaw misurata nella finestra di osservazione.",
-    "agy is not measured in tokens; no Claude Code or Codex transcript from OpenClaw found.": "agy non è misurato in token; nessuna trascrizione Claude Code o Codex da OpenClaw trovata.",
-    "OpenClaw session in '{slug}' started over context budget: {tokens:,} tokens (budget: {budget:,}).": "La sessione OpenClaw in '{slug}' è partita oltre il budget di contesto: {tokens:,} token (budget: {budget:,}).",
-    "Run 'nexgen openclaw setup', then 'nexgen openclaw doctor'.": "Lancia 'nexgen openclaw setup', poi 'nexgen openclaw doctor'.",
     "First prompt context budget OK (largest seen: {tokens:,} tokens, budget: {budget:,}).": "Budget di contesto del primo prompt OK (massimo osservato: {tokens:,} token, budget: {budget:,}).",
     "Agent '{agent}' spent {tokens:,} tokens in one turn over the per-turn budget ({budget:,}): {calls} model calls in session {session}.": "L'agente '{agent}' ha speso {tokens:,} token in un solo turno, oltre il budget per turno ({budget:,}): {calls} chiamate al modello nella sessione {session}.",
     "Lower the cost of one call before the next turn (see docs/proposals/daru-burn.md): shrink the loopback tool catalogue with a tools.byProvider deny, cap contextTokens, or move this agent to a harness lane so the turn carries its own context.": "Abbassa il costo di una chiamata prima del turno successivo (vedi docs/proposals/daru-burn.md): riduci il catalogo di tool del loopback con un deny in tools.byProvider, metti un tetto a contextTokens, oppure sposta questo agente su una corsia harness così il turno porta il proprio contesto.",
     "Per-turn token budget OK (heaviest turn: {tokens:,} tokens in {calls} model calls, agent '{agent}', budget: {budget:,}).": "Budget di token per turno OK (turno più pesante: {tokens:,} token in {calls} chiamate al modello, agente '{agent}', budget: {budget:,}).",
-    "These agents answer through a provider, so every model call pays OpenClaw's own prompt on that plan: {names}. Lanes: {lanes}.": "Questi agenti rispondono tramite un provider, quindi ogni chiamata al modello paga il prompt di OpenClaw su quel piano: {names}. Corsie: {lanes}.",
     "Give the agent that does the work its own harness in the squad (`harness: claude`, `codex` or `opencode`), or leave it knowingly on the provider lane with `harness: none`. The three lanes are in docs/squad.md.": "Dai all'agente che fa il lavoro il suo harness nella squad (`harness: claude`, `codex` o `opencode`), oppure lascialo consapevolmente sulla corsia provider con `harness: none`. Le tre corsie sono in docs/squad.md.",
     "Agent lanes: {lanes}.": "Corsie degli agenti: {lanes}.",
     "These agents declare an ACP runtime but no ACP binding routes a conversation to them, so a direct chat answers with the default model instead of the harness: {names}.": "Questi agenti dichiarano un runtime ACP ma nessun binding ACP porta loro una conversazione, quindi una chat diretta risponde con il modello predefinito invece che con l'harness: {names}.",
-    "Declare the harness in the squad and run 'nexgen openclaw setup': it writes the runtime block and the binding together.": "Dichiara l'harness nella squad e lancia 'nexgen openclaw setup': scrive insieme il blocco runtime e il binding.",
     "Every ACP runtime has its binding: {names}.": "Ogni runtime ACP ha il suo binding: {names}.",
     "Agent {agent}: `harness: {harness}` is not claude, codex, opencode, agy or none, so the setup wrote nothing for it.": "Agente {agent}: `harness: {harness}` non è claude, codex, opencode, agy o none, quindi il setup non ha scritto nulla per lui.",
     "Agent {agent}: harness {harness} is not installed on this machine, so the setup wrote nothing for it.": "Agente {agent}: l'harness {harness} non è installato su questa macchina, quindi il setup non ha scritto nulla per lui.",
@@ -462,39 +449,13 @@ MESSAGES: dict[str, str] = {
     "Agent {agent}: it has no workspace folder for the harness to run in, so the setup wrote nothing for it.": "Agente {agent}: non ha una cartella di lavoro in cui far girare l'harness, quindi il setup non ha scritto nulla per lui.",
     "Took {key} out of {path}: no agent reads it, and the apps cannot update the models while it is there. The value stays in the engine's secret store.": "Ho tolto {key} da {path}: nessun agente la legge, e finché resta le app non riescono ad aggiornare i modelli. Il valore resta nell'archivio segreti del motore.",
     "The apps that read the gateway (Android included) say they cannot update the models, because Anthropic's catalogue discovery fails: ANTHROPIC_API_KEY is in {paths}, and no agent reads it.": "Le app che leggono il gateway (Android compresa) dicono che non riescono ad aggiornare i modelli, perché la scoperta del catalogo Anthropic fallisce: ANTHROPIC_API_KEY è in {paths} e nessun agente la legge.",
-    "Run 'nexgen openclaw setup', then 'nexgen openclaw restart', as the gateway's user: the setup rewrites {env} without the key, and the gateway reads that file when it starts. Never reinstall the service to refresh it: a reinstall erases the service's other environment variables.": "Lancia 'nexgen openclaw setup', poi 'nexgen openclaw restart', come utente del gateway: il setup riscrive {env} senza la chiave, e il gateway rilegge quel file quando parte. Non reinstallare il servizio per aggiornarlo: una reinstallazione cancella le altre variabili d'ambiente del servizio.",
-    "Run 'nexgen openclaw setup', then 'nexgen openclaw restart', as the gateway's user: the setup rewrites {env} without the key and aligns the unit's copy at {copy} by the same rule. The restart is what makes the gateway read them. Never reinstall the service to refresh it: a reinstall erases the service's other environment variables.": "Lancia 'nexgen openclaw setup', poi 'nexgen openclaw restart', come utente del gateway: il setup riscrive {env} senza la chiave e allinea con la stessa regola la copia dell'unità in {copy}. Il riavvio è ciò che fa rileggere i file al gateway. Non reinstallare il servizio per aggiornarlo: una reinstallazione cancella le altre variabili d'ambiente del servizio.",
-    "OpenClaw gateway environment copy at {path} aligned ({rewritten} updated, {added} added, {removed} removed).": "Copia dell'ambiente del gateway OpenClaw in {path} allineata ({rewritten} aggiornate, {added} aggiunte, {removed} rimosse).",
-    "OpenClaw gateway environment copy at {path} already carries the current values.": "La copia dell'ambiente del gateway OpenClaw in {path} porta già i valori correnti.",
     "{key} was not written: its value ends in /mcp, which is not the path the server publishes. Take the right path, the one that starts with /mcp-, from the environment file the setup reads (on Linux ~/.config/environment.d/90-nexgen.conf) and rerun the setup.":
         "{key} non è stato scritto: il valore punta a /mcp, che non è il percorso pubblicato dal server. Prendi il percorso giusto, quello che comincia con /mcp-, dal file d'ambiente da cui il setup legge la variabile (su Linux ~/.config/environment.d/90-nexgen.conf) e rilancia il setup.",
     "No ANTHROPIC_API_KEY sits in the gateway's environment: the {count} agent(s) on Claude Code's CLI add nothing the model catalogue has to fail over.": "Nessuna ANTHROPIC_API_KEY nell'ambiente del gateway: i {count} agenti sulla CLI di Claude Code non aggiungono niente su cui il catalogo dei modelli debba inciampare.",
     'Antigravity configuration updated': 'Configurazione Antigravity aggiornata',
     'OpenCode configuration updated': 'Configurazione OpenCode aggiornata',
     'Codex configuration updated': 'Configurazione Codex aggiornata',
-    'OpenClaw configuration updated': 'Configurazione OpenClaw aggiornata',
-    'OpenClaw configuration not present: nothing rendered for it': 'Configurazione OpenClaw assente: non ho scritto nulla per lei',
-    'OpenClaw instructions at {path} left untouched ({error})': 'Istruzioni OpenClaw in {path} lasciate come sono ({error})',
-    "OpenClaw instructions at {path}: the managed block's markers are incomplete, left untouched": 'Istruzioni OpenClaw in {path}: i marcatori del blocco gestito sono incompleti, ho lasciato tutto come sta',
-    "OpenClaw instructions at {path}: the org chart block's markers are incomplete, left untouched": "Istruzioni OpenClaw in {path}: i marcatori del blocco dell'organigramma sono incompleti, ho lasciato tutto come sta",
-    "OpenClaw instructions at {path}: the agents sharing this workspace declare different AGENTS.md files, so the manual was left as it is": "Istruzioni OpenClaw in {path}: gli agenti che condividono questa cartella dichiarano AGENTS.md diversi, quindi ho lasciato il manuale com'era",
-    'OpenClaw instructions at {path} left untouched: safety backup failed ({error})': 'Istruzioni OpenClaw in {path} lasciate come sono: la copia di sicurezza non e\' riuscita ({error})',
-    'OpenClaw instructions aligned in {path}': 'Istruzioni OpenClaw allineate in {path}',
-    'OpenClaw org chart aligned in {path}': 'Organigramma OpenClaw allineato in {path}',
-    "Could not read OpenClaw's instructions at {path}: {error}": 'Non ho potuto leggere le istruzioni OpenClaw in {path}: {error}',
-    "OpenClaw's AGENTS.md is not aligned in {count} workspace(s): {paths}.": "L'AGENTS.md di OpenClaw non e' allineato in {count} cartella di lavoro: {paths}.",
     "Run 'nexgen sync' to rewrite the managed block; the text outside it is yours and is never touched.": "Lancia 'nexgen sync' per riscrivere il blocco gestito; il testo fuori dal blocco e' tuo e non viene mai toccato.",
-    "Workspace folders OpenClaw declares but don't exist yet: {paths}": 'Cartelle di lavoro dichiarate da OpenClaw ma non ancora esistenti: {paths}',
-    "OpenClaw declares workspace folder(s) that don't exist yet: {paths}.": 'OpenClaw dichiara cartelle di lavoro che non esistono ancora: {paths}.',
-    "Run 'nexgen openclaw setup' to create the agent workspace and its instructions.": "Lancia 'nexgen openclaw setup' per creare la cartella di lavoro dell'agente e le sue istruzioni.",
-    'OpenClaw reads the canonical AGENTS.md from {count} agent workspace(s)': "OpenClaw legge l'AGENTS.md canonico da {count} cartella di lavoro",
-    "OpenClaw's guardrail plugin is not deposited in {path}.": "Il plugin del guardrail di OpenClaw non e' depositato in {path}.",
-    "Run 'nexgen sync' to deposit it; enabling it is a separate step, 'nexgen openclaw setup'.": "Lancia 'nexgen sync' per depositarlo; abilitarlo e' un passo a parte, 'nexgen openclaw setup'.",
-    "OpenClaw's configuration could not be read, so the plugin's state is unknown: {error}": "Non ho potuto leggere la configurazione di OpenClaw, quindi lo stato del plugin e' ignoto: {error}",
-    "Fix the JSON in OpenClaw's own configuration file, then run 'nexgen doctor' again.": "Sistema il JSON nel file di configurazione di OpenClaw, poi rilancia 'nexgen doctor'.",
-    "OpenClaw's guardrail plugin is deposited but not enabled ({reason}).": "Il plugin del guardrail di OpenClaw e' depositato ma non abilitato ({reason}).",
-    "Run 'nexgen openclaw setup' to enable it with the gateway stopped: a plugins.* change on a running gateway breaks it. Until then OpenClaw's shell commands are not checked.": "Lancia 'nexgen openclaw setup' per abilitarlo con il gateway fermo: cambiare plugins.* a gateway acceso lo rompe. Fino ad allora i comandi shell di OpenClaw non vengono controllati.",
-    "OpenClaw's guardrail plugin is deposited and enabled": "Il plugin del guardrail di OpenClaw e' depositato e abilitato",
     "Codex: its own hook file could not be read, so the guardrail's trust is unknown ({error}).": "Codex: non ho potuto leggere il suo file degli hook, quindi non so se il guardrail e' stato accettato ({error}).",
     "Fix the JSON in Codex's hooks.json, then run 'nexgen doctor' again.": "Sistema il JSON in hooks.json di Codex, poi rilancia 'nexgen doctor'.",
     "Codex: the guardrail is deployed but not registered in its own hooks.json.": "Codex: il guardrail e' installato ma non registrato nel suo hooks.json.",
@@ -1578,16 +1539,11 @@ MESSAGES: dict[str, str] = {
         "Esegui 'agent-sync apply' per far puntare di nuovo ogni cartella al file canonico.",
     "Antigravity's MCP configuration is the same in every folder it reads from":
         'La configurazione MCP di Antigravity è la stessa in ogni cartella da cui legge',
-    # --- OpenClaw: l'harness con l'interfaccia -----------------------------------
     # Rilevamento
-    "npm is not on PATH, so a global OpenClaw cannot be found or installed":
-        "npm non è nel PATH, quindi un OpenClaw globale non si trova e non si installa",
     "npm is not on PATH, so the version of {binary} cannot be read":
         "npm non è nel PATH, quindi non posso leggere la versione di {binary}",
     "npm did not say where its global packages live":
         "npm non ha detto dove tiene i pacchetti globali",
-    "no npm package named 'openclaw' under {root}":
-        "nessun pacchetto npm chiamato 'openclaw' sotto {root}",
     "the 'claude' command is not on PATH":
         "il comando 'claude' non è nel PATH",
     "on macOS the login lives in the Keychain: not verifiable from here":
@@ -1609,8 +1565,6 @@ MESSAGES: dict[str, str] = {
         "L'agente delle automazioni non viene creato: non c'è nessun modello disponibile per lui.",
     "The automation agent is not created: the n8n module is not active on this machine.":
         "L'agente delle automazioni non viene creato: il modulo n8n non è attivo su questa macchina.",
-    "The gateway token is a placeholder: 'nexgen openclaw setup' generates the real one.":
-        "Il token del gateway è un segnaposto: 'nexgen openclaw setup' genera quello vero.",
     "The code agent runs Claude with high reasoning and the embedded runtime.":
         "L'agente del codice usa Claude con ragionamento alto e il runtime incorporato.",
     "The assistant runs on Codex; only the models this account has are configured.":
@@ -1619,10 +1573,6 @@ MESSAGES: dict[str, str] = {
         "Nessun modello locale ha risposto. Il motore non ne scarica: avvialo tu, per esempio 'ollama serve' oppure 'llama-server -m <model>.gguf --port 8080', poi richiedi di nuovo.",
     "The context window is unknown for these models and is not written: {models}":
         "La finestra di contesto di questi modelli non è nota e non viene scritta: {models}",
-    "OpenClaw {version} ({path})":
-        "OpenClaw {version} ({path})",
-    "OpenClaw not installed{detail}":
-        "OpenClaw non installato{detail}",
     "Claude: {state}":
         "Claude: {state}",
     "Codex: {state}":
@@ -1651,8 +1601,6 @@ MESSAGES: dict[str, str] = {
         "installato, senza login",
     "installed, login not verifiable":
         "installato, login non verificabile",
-    "OpenClaw plan for {path}":
-        "Piano OpenClaw per {path}",
     "Agents:":
         "Agenti:",
     "The configuration at {path} cannot be read: {error}":
@@ -1671,58 +1619,20 @@ MESSAGES: dict[str, str] = {
         "  tue, lasciate intatte: {items}",
     "  no longer proposed, left in place: {items}":
         "  non più proposte, lasciate al loro posto: {items}",
-    "Nothing was written. 'nexgen openclaw setup' (B2) applies this plan.":
-        "Non è stato scritto niente. 'nexgen openclaw setup' (B2) applica questo piano.",
-    # Il doctor di OpenClaw
     "This machine is a node: the agent configuration lives on the gateway.":
         "Questa macchina è un nodo: la configurazione degli agenti vive sul gateway.",
-    "The OpenClaw module is declared on this machine but OpenClaw is not installed.":
-        "Il modulo OpenClaw è dichiarato su questa macchina ma OpenClaw non è installato.",
     "Install the pinned release: {command}":
         "Installa la versione fissata: {command}",
-    "OpenClaw {version} is installed, but the engine cannot read its pin.":
-        "OpenClaw {version} è installato, ma il motore non riesce a leggere la versione fissata.",
-    "Check agent-universal-layer/openclaw/pin.json: it holds the release the engine expects.":
-        "Controlla agent-universal-layer/openclaw/pin.json: contiene la versione che il motore si aspetta.",
-    "OpenClaw {version} is installed, the engine configures {pinned}.":
-        "OpenClaw {version} è installato, il motore configura {pinned}.",
     "Align it with: {command}":
         "Allinealo con: {command}",
-    "OpenClaw {version} is the pinned release.":
-        "OpenClaw {version} è la versione fissata.",
-    "OpenClaw is installed but this machine does not declare the module.":
-        "OpenClaw è installato ma questa macchina non dichiara il modulo.",
-    "This machine is a node: OpenClaw follows the version the engine pins.":
-        "Questa macchina è un nodo: OpenClaw segue la versione fissata dal motore.",
-    "Declare 'openclaw: local' under this host in modules.state.yaml, or remove OpenClaw.":
-        "Dichiara 'openclaw: local' sotto questa macchina in modules.state.yaml, oppure rimuovi OpenClaw.",
     "The configuration at {path} is valid JSON.":
         "La configurazione in {path} è JSON valido.",
-    "Fix the file or move it aside; 'nexgen openclaw plan' shows what the engine would write.":
-        "Sistema il file o spostalo da parte; 'nexgen openclaw plan' mostra cosa scriverebbe il motore.",
-    "OpenClaw has no configuration at {path} yet.":
-        "OpenClaw non ha ancora una configurazione in {path}.",
-    "Run 'nexgen openclaw plan' to see what the engine would write.":
-        "Lancia 'nexgen openclaw plan' per vedere cosa scriverebbe il motore.",
-    # Il guard che tiene OpenClaw sulla versione fissata
-    "OpenClaw is not installed on this machine: nothing to align here.":
-        "OpenClaw non è installato su questa macchina: non c'è niente da allineare.",
-    "OpenClaw has no configuration here: nothing runs on this machine.":
-        "OpenClaw non ha una configurazione qui: su questa macchina non gira.",
-    "The engine cannot read its OpenClaw pin, so it cannot align what is installed.":
-        "Il motore non riesce a leggere la versione fissata di OpenClaw, quindi non può allineare quella installata.",
-    "OpenClaw {version} is installed but npm is not beside its Node: it cannot be updated from here.":
-        "OpenClaw {version} è installato ma npm non è accanto al suo Node: da qui non si può aggiornare.",
     "Install Node from {url}: it brings npm with it.":
         "Installa Node da {url}: porta npm con sé.",
-    "OpenClaw {version} is installed and the engine pins {pinned}, but Node {node} does not satisfy {requirement}.":
-        "OpenClaw {version} è installato e il motore fissa {pinned}, ma Node {node} non rispetta {requirement}.",
     "(unknown)":
         "(sconosciuta)",
     "Install a Node release in the range {requirement}: the engine never installs Node.":
         "Installa una versione di Node nel range {requirement}: il motore non installa mai Node.",
-    "The last attempt to install OpenClaw {pinned} failed less than 24 hours ago: the next attempt is after that, or as soon as the pin changes.":
-        "L'ultimo tentativo di installare OpenClaw {pinned} è fallito meno di 24 ore fa: il prossimo parte dopo, o appena cambia la versione fissata.",
     # Quando l'aggiornamento deve aspettare: chi legge deve capire perché e che non serve fare niente.
     "Postponed to the night window (03:00-06:00 local time): the next cycle tries again.":
         "Rimandato alla finestra notturna (03:00-06:00 ora locale): il prossimo ciclo riprova.",
@@ -1736,18 +1646,6 @@ MESSAGES: dict[str, str] = {
         "un comando è in corso su questo nodo",
     "the work state cannot be read":
         "lo stato del lavoro è illeggibile",
-    "Installing OpenClaw {pinned} failed (exit {code}): {detail}":
-        "Installare OpenClaw {pinned} non è riuscito (uscita {code}): {detail}",
-    "OpenClaw {pinned} did not work here ({problem}): {previous} was put back.{rollback}":
-        "OpenClaw {pinned} non ha funzionato qui ({problem}): ho rimesso {previous}.{rollback}",
-    "OpenClaw {pinned} is installed and the node service answers.":
-        "OpenClaw {pinned} è installato e il servizio nodo risponde.",
-    "OpenClaw {pinned} is installed and the gateway answers.":
-        "OpenClaw {pinned} è installato e il gateway risponde.",
-    "OpenClaw {pinned} is installed on this machine.":
-        "OpenClaw {pinned} è installato su questa macchina.",
-    "Aligning OpenClaw with the pin failed: {error}":
-        "Allineare OpenClaw alla versione fissata non è riuscito: {error}",
     "the gateway service controller is not available":
         "il controllo del servizio del gateway non è disponibile",
     "the gateway did not restart":
@@ -1764,16 +1662,10 @@ MESSAGES: dict[str, str] = {
         " Anche reinstallare {previous} è fallito ({detail}).",
     " Restarting it failed too ({error}).":
         " Anche riavviarlo è fallito ({error}).",
-    "Ollama model ids carry ':latest', which OpenClaw does not recognise: {ids}":
-        "Gli id dei modelli Ollama hanno ':latest', che OpenClaw non riconosce: {ids}",
-    "Write the id without ':latest' and run 'nexgen openclaw setup' again.":
-        "Scrivi l'id senza ':latest' e rilancia 'nexgen openclaw setup'.",
     "Every Ollama model id is written without ':latest'.":
         "Ogni id dei modelli Ollama è scritto senza ':latest'.",
     "This local model has no cage in tools.byProvider: {models}":
         "Questo modello locale non ha la gabbia in tools.byProvider: {models}",
-    "Run 'nexgen openclaw plan', then setup: a local model must not write, execute or browse.":
-        "Lancia 'nexgen openclaw plan' e poi setup: un modello locale non deve scrivere, eseguire né navigare.",
     "Every local model is caged ({count}).":
         "Ogni modello locale è nella gabbia ({count}).",
     "The engine plugin is not enabled here, so the evidence check is not installed.":
@@ -1786,10 +1678,6 @@ MESSAGES: dict[str, str] = {
         "Il controllo delle evidenze è spento: questa macchina non nomina nessun modello locale di cui controllare le risposte.",
     "The evidence check holds each answer of these local models to its own tool receipts: {providers}.":
         "Il controllo delle evidenze tiene ogni risposta di questi modelli locali alle ricevute dei suoi tool: {providers}.",
-    "The evidence check covers {providers}, but OpenClaw does not let the plugin read the conversation, so no answer is checked.":
-        "Il controllo delle evidenze copre {providers}, ma OpenClaw non lascia che il plugin legga la conversazione: nessuna risposta viene controllata.",
-    "Run 'nexgen openclaw setup' with the gateway stopped: it grants plugins.entries.nexgen.hooks.allowConversationAccess.":
-        "Lancia 'nexgen openclaw setup' con il gateway fermo: concede plugins.entries.nexgen.hooks.allowConversationAccess.",
     "The heartbeat is off, as the engine configures it.":
         "Il battito è spento, come lo configura il motore.",
     "The heartbeat runs every '{every}': it starts system jobs that write to the channels.":
@@ -1804,20 +1692,10 @@ MESSAGES: dict[str, str] = {
         "Il gateway si lega a '{bind}', che non è né loopback né la rete di casa.",
     "The gateway binds to the home network, but its token is missing or still the placeholder.":
         "Il gateway si lega alla rete di casa, ma il suo token manca o è ancora il segnaposto.",
-    "Run 'nexgen openclaw setup' to generate a real token, or set gateway.bind to 'loopback'.":
-        "Lancia 'nexgen openclaw setup' per generare un token vero, oppure imposta gateway.bind a 'loopback'.",
     "The gateway uses token authentication, but the token is missing or still the placeholder.":
         "Il gateway usa l'autenticazione a token, ma il token manca o è ancora il segnaposto.",
-    "Run 'nexgen openclaw setup': it generates the token once and never prints it.":
-        "Lancia 'nexgen openclaw setup': genera il token una volta e non lo stampa mai.",
-    "Node {version} satisfies OpenClaw's requirement ({requirement}).":
-        "Node {version} soddisfa il requisito di OpenClaw ({requirement}).",
-    "Node {version} does not satisfy OpenClaw's requirement ({requirement}).":
-        "Node {version} non soddisfa il requisito di OpenClaw ({requirement}).",
     "Install a Node release in that range from {url}, then run 'nexgen doctor' again.":
         "Installa una versione di Node in quell'intervallo da {url}, poi rilancia 'nexgen doctor'.",
-    "The Node version cannot be read, so OpenClaw's requirement ({requirement}) is unverified.":
-        "Non riesco a leggere la versione di Node, quindi il requisito di OpenClaw ({requirement}) resta non verificato.",
     "Make sure 'node --version' answers in this shell, then run 'nexgen doctor' again.":
         "Assicurati che 'node --version' risponda in questa shell, poi rilancia 'nexgen doctor'.",
     "Lingering is enabled for {user}: the gateway survives logout.":
@@ -1839,12 +1717,6 @@ MESSAGES: dict[str, str] = {
         "Il gateway ascolta sulla rete di casa: un nodo su un altro PC lo raggiunge.",
     "The gateway listens on this machine only ({bind}): a node on another PC cannot reach it.":
         "Il gateway ascolta solo su questa macchina ({bind}): un nodo su un altro PC non lo raggiunge.",
-    "Run 'nexgen openclaw setup --lan' here and restart the gateway.":
-        "Lancia qui 'nexgen openclaw setup --lan' e riavvia il gateway.",
-    "Run 'nexgen openclaw setup --lan' here and restart the gateway, when a second machine has to reach it.":
-        "Lancia qui 'nexgen openclaw setup --lan' e riavvia il gateway, quando una seconda macchina deve raggiungerlo.",
-    "Also list the nodes the running gateway knows (starts OpenClaw's CLI once)":
-        "Elenca anche i nodi che il gateway in esecuzione conosce (avvia una volta la CLI di OpenClaw)",
     "Nodes already paired:":
         "Nodi già accoppiati:",
     "Set gateway.bind to 'loopback', or 'lan' if you use the phone app on your home network.":
@@ -1866,78 +1738,42 @@ MESSAGES: dict[str, str] = {
         "Usa gateway.tailscale.mode 'serve' a meno che l'URL pubblico non sia quello che vuoi.",
     "A gateway published through Tailscale Serve must stay on loopback: this one also listens on {bind}, so the port is reachable without the HTTPS Serve provides.":
         "Un gateway pubblicato con Tailscale Serve deve restare su loopback: questo ascolta anche su {bind}, quindi la porta è raggiungibile senza l'HTTPS che Serve dà.",
-    "Set gateway.bind to 'loopback' and run 'nexgen openclaw setup --server' again.":
-        "Imposta gateway.bind a 'loopback' e rilancia 'nexgen openclaw setup --server'.",
     "The gateway listens on every interface ({bind}): the network it sits on decides who reaches it.":
         "Il gateway ascolta su tutte le interfacce ({bind}): la rete in cui si trova decide chi lo raggiunge.",
     "Set gateway.bind to 'loopback', or to 'lan' when only the devices at home have to reach it.":
         "Imposta gateway.bind a 'loopback', oppure a 'lan' quando solo i dispositivi di casa devono raggiungerlo.",
     "The gateway is published through Tailscale Serve: a node on another PC reaches it by the gateway's MagicDNS name, and no port is opened here.":
         "Il gateway è pubblicato con Tailscale Serve: un nodo su un altro PC lo raggiunge con il nome MagicDNS del gateway, e qui nessuna porta viene aperta.",
-    "Run 'nexgen openclaw node --host <host>.<tailnet>.ts.net' on the other machine.":
-        "Lancia 'nexgen openclaw node --host <host>.<tailnet>.ts.net' sull'altra macchina.",
     "These configured channels have no agent binding: {names}. With explicit ownership their messages reach no agent.":
         "Questi canali configurati non hanno un binding verso un agente: {names}. Con l'ownership esplicita i loro messaggi non arrivano a nessuno.",
-    "Run 'nexgen openclaw setup': it binds them to the main agent and leaves your bindings untouched.":
-        "Lancia 'nexgen openclaw setup': li collega all'agente main e non tocca i tuoi binding.",
     "Every configured channel has an agent binding.":
         "Ogni canale configurato ha un binding verso un agente.",
     "Tool Search is active ({mode}): MCP and runtime tools are deferred behind search and call.":
         "Tool Search è attivo ({mode}): i tool MCP e di runtime sono differiti dietro ricerca e chiamata.",
     "Tool Search is disabled by a legacy engine setting; next setup will remove it.":
         "Tool Search è disabilitato da un residuo del motore: il prossimo setup lo toglie.",
-    "Run 'nexgen openclaw setup' to retire the legacy setting and restore native Tool Search.":
-        "Esegui 'nexgen openclaw setup' per rimuovere il residuo e ripristinare Tool Search.",
     "Tool Search is disabled by user configuration with {count} MCP servers mounted: direct schemas add large overhead to every prompt.":
         "Tool Search è disattivato dalla configurazione utente con {count} server MCP montati: gli schemi diretti appesantiscono ogni prompt.",
-    "Remove 'tools.toolSearch' from openclaw.json to restore native Tool Search.":
-        "Rimuovi 'tools.toolSearch' da openclaw.json per ripristinare il Tool Search nativo.",
     "Tool Search is disabled by user configuration ({count} MCP servers mounted, direct schemas in use).":
         "Tool Search è disattivato dalla configurazione utente ({count} server MCP montati, in uso gli schemi diretti).",
-    "No lazy-mcp gateway is mounted in OpenClaw (connectors are direct).":
-        "Nessun gateway lazy-mcp è montato in OpenClaw (i connettori sono diretti).",
-    "The lazy-mcp gateway is mounted in OpenClaw: an agent on 'claude-cli' reaches its connectors through it.":
-        "Il gateway lazy-mcp è montato in OpenClaw: un agente su 'claude-cli' raggiunge i suoi connettori tramite esso.",
-    "The lazy-mcp gateway is not mounted in OpenClaw, and an agent runs on 'claude-cli': its connectors are denied on the loopback server and reach it nowhere.":
-        "Il gateway lazy-mcp non è montato in OpenClaw e un agente gira su 'claude-cli': i suoi connettori sono negati sul server di loopback e non lo raggiungono da nessuna parte.",
-    "Run 'nexgen openclaw setup' or 'nexgen mcp render': it mounts the gateway, which is the road those connectors take.":
-        "Esegui 'nexgen openclaw setup' o 'nexgen mcp render': monta il gateway, che è la strada di quei connettori.",
-    "A custom 'lazy-mcp' connector is configured under mcp.servers; OpenClaw does not use the engine gateway.":
-        "Un connettore 'lazy-mcp' personalizzato è configurato in mcp.servers; OpenClaw non usa il gateway del motore.",
     "Verify if this custom connector is needed or rename it to avoid collision with the engine gateway.":
         "Verifica se questo connettore personalizzato serve o rinominalo per evitare collisioni con il gateway del motore.",
-    "OpenClaw keeps its state in {default}, so it reads the shared ~/.agents/skills the engine materialises its views into.":
-        "OpenClaw tiene il suo stato in {default}, quindi legge la cartella condivisa ~/.agents/skills in cui il motore materializza le sue viste.",
-    "OPENCLAW_STATE_DIR is set to the default folder ({configured}), so the shared ~/.agents/skills is still read.":
-        "OPENCLAW_STATE_DIR punta alla cartella predefinita ({configured}), quindi la cartella condivisa ~/.agents/skills viene ancora letta.",
-    "OPENCLAW_STATE_DIR points at {configured}, and OpenClaw then leaves the shared ~/.agents/skills out of its skill indexes: every skill the engine materialises is invisible to the bot, with no error anywhere.":
-        "OPENCLAW_STATE_DIR punta a {configured}, e OpenClaw esclude allora la cartella condivisa ~/.agents/skills dai suoi indici delle skill: ogni skill che il motore materializza è invisibile al bot, senza nessun errore da nessuna parte.",
-    "Unset OPENCLAW_STATE_DIR where the gateway is started, so OpenClaw reads {default} and the shared skills with it. A state directory that must stay where it is needs the skills beside it, under {configured}/skills.":
-        "Togli OPENCLAW_STATE_DIR da dove parte il gateway, così OpenClaw legge {default} e con essa le skill condivise. Se la cartella di stato deve restare dov'è, servono le skill accanto, sotto {configured}/skills.",
     "The acpx plugin is {version}, it activates on {harnesses}, and it carries the adapter every harness this file allows ({allowed}) needs.":
         "Il plugin acpx è {version}, si attiva su {harnesses} e porta l'adapter che serve a ogni harness permesso da questo file ({allowed}).",
     "no declared harness list": "nessun elenco di harness dichiarato",
     "no harness allowed": "nessun harness permesso",
     "The acpx plugin's manifest cannot be read ({error}), so the version and the adapters of the lanes this file configures are unknown.":
         "Il manifest del plugin acpx non è leggibile ({error}), quindi la versione e gli adapter delle corsie configurate in questo file sono sconosciuti.",
-    "Reinstall it: 'openclaw plugins install @openclaw/acpx'.":
-        "Reinstallalo: 'openclaw plugins install @openclaw/acpx'.",
     "This file configures an ACP lane, but no acpx plugin is installed under {folder}.":
         "Questo file configura una corsia ACP, ma nessun plugin acpx è installato sotto {folder}.",
-    "Install it: 'openclaw plugins install @openclaw/acpx'.":
-        "Installalo: 'openclaw plugins install @openclaw/acpx'.",
     "The acpx plugin this file relies on no longer matches it ({version}): {drift}. An ACP lane can stop starting with the configuration unchanged.":
         "Il plugin acpx su cui questo file conta non gli corrisponde più ({version}): {drift}. Una corsia ACP può smettere di partire con la configurazione invariata.",
-    "Run 'openclaw plugins update {plugin}' to bring it back to this release's catalogue version.":
-        "Esegui 'openclaw plugins update {plugin}' per riportarlo alla versione di catalogo di questa release.",
     "version {version}": "versione {version}",
     "The acpx plugin installed here declares no version, so it cannot be held against the {version} the engine's lanes were verified on.":
         "Il plugin acpx installato qui non dichiara una versione, quindi non è confrontabile con la {version} su cui sono state verificate le corsie del motore.",
     "it is older than the {version} the engine's lanes were verified against":
         "è più vecchio della {version} su cui sono state verificate le corsie del motore",
     "it declares no adapter for '{harness}'": "non dichiara l'adapter per '{harness}'",
-    "agents.defaults.bootstrapMaxChars is {limit} characters, and the pointer block the engine puts at the top of a workspace AGENTS.md alone needs {needed}: OpenClaw truncates the injected file, so the pointer to the canonical rules is cut.":
-        "agents.defaults.bootstrapMaxChars è {limit} caratteri, e il solo blocco puntatore che il motore mette in cima all'AGENTS.md di un workspace ne richiede {needed}: OpenClaw tronca il file iniettato, quindi il puntatore alle regole canoniche viene tagliato.",
     "Raise it to at least {needed} characters, or remove the key to take the documented {documented}.":
         "Alzalo ad almeno {needed} caratteri, oppure togli la chiave per prendere il valore documentato di {documented}.",
     "Prompt size limits: {per_file} characters per injected file, {total} in total, {skills} for the skills catalog ({source}).":
@@ -1946,12 +1782,8 @@ MESSAGES: dict[str, str] = {
     "as this file sets them": "come li imposta questo file",
     "{count} set by this file, the rest by the documented defaults":
         "{count} impostati da questo file, gli altri dai valori predefiniti documentati",
-    "MCP server '{servers}' has a literal URL matching a secret declared in the manifest; credentials must not be stored in openclaw.json.":
-        "Il server MCP '{servers}' ha un URL letterale che coincide con un segreto dichiarato nel manifest; le credenziali non devono essere salvate in openclaw.json.",
     "Run 'nexgen sync' or 'nexgen mcp render' to rewrite the connector through the bridge.":
         "Esegui 'nexgen sync' o 'nexgen mcp render' per riscrivere il connettore attraverso il ponte.",
-    "No literal secret URLs in OpenClaw MCP configuration.":
-        "Nessun URL segreto letterale nella configurazione MCP di OpenClaw.",
     "URL of server {server} is correct: the server answers.":
         "URL del server {server} corretto: il server risponde.",
     "URL of server {server} is wrong: the server answers 404":
@@ -1960,8 +1792,6 @@ MESSAGES: dict[str, str] = {
         "URL del server {server} ha risposto {status}: non è la risposta di un server MCP.",
     "URL of server {server} is unreachable: the server did not answer.":
         "URL del server {server} non raggiungibile: il server non ha risposto.",
-    "Take the path the server publishes, the one that starts with /mcp-, from the gateway's environment file and rerun 'nexgen openclaw setup'.":
-        "Prendi il percorso pubblicato dal server, quello che comincia con /mcp-, dal file d'ambiente del gateway e rilancia 'nexgen openclaw setup'.",
     "Check that the server is running and reachable from this machine.":
         "Controlla che il server sia acceso e raggiungibile da questa macchina.",
     "The setup adds a binding for these channels: {pairs}.":
@@ -1970,38 +1800,20 @@ MESSAGES: dict[str, str] = {
         "Il gateway chiede un token.",
     "The gateway does not use token authentication (mode: {mode}).":
         "Il gateway non usa l'autenticazione a token (modalità: {mode}).",
-    "Set gateway.auth.mode to 'token' and let 'nexgen openclaw setup' generate the token.":
-        "Imposta gateway.auth.mode a 'token' e lascia che 'nexgen openclaw setup' generi il token.",
-    "OpenClaw is configured with a Google subscription, which its terms do not allow: {names}":
-        "OpenClaw è configurato con un abbonamento Google, che i suoi termini non permettono: {names}",
     "Remove it: use Claude, Codex, the OpenCode Go key or a local model.":
         "Rimuovilo: usa Claude, Codex, la chiave OpenCode Go o un modello locale.",
-    "No Google subscription is configured in OpenClaw.":
-        "Nessun abbonamento Google è configurato in OpenClaw.",
     "The local '{backend}' CLI backend runs 'agy' with permissionMode '{mode}': 'agy' approves every tool call by itself, with no approval from a person.":
         "Il backend CLI locale '{backend}' lancia 'agy' con permissionMode '{mode}': 'agy' approva da solo ogni chiamata di tool, senza l'approvazione di una persona.",
     "Set plugins.entries.{backend}.config.permissionMode to 'sandbox' or 'settings'.":
         "Imposta plugins.entries.{backend}.config.permissionMode a 'sandbox' o 'settings'.",
-    "The local '{backend}' CLI backend is configured: 'agy' keeps its own login and OpenClaw holds no Google credential (permissionMode '{mode}').":
-        "Il backend CLI locale '{backend}' è configurato: 'agy' conserva il proprio login e OpenClaw non detiene nessuna credenziale Google (permissionMode '{mode}').",
     "The local '{backend}' CLI backend declares permissionMode '{mode}', which is neither 'skip' nor 'sandbox'/'settings': the doctor cannot say whether 'agy' approves a tool call by itself.":
         "Il backend CLI locale '{backend}' dichiara permissionMode '{mode}', che non è né 'skip' né 'sandbox'/'settings': il doctor non può dire se 'agy' approva da solo una chiamata di tool.",
-    "The engine cannot read its Antigravity plugin pin, so it will not install an unpinned plugin. Check agent-universal-layer/openclaw/agy-plugin.json and run the setup again.":
-        "Il motore non riesce a leggere il pin del plugin Antigravity, quindi non installa un plugin senza versione bloccata. Controlla agent-universal-layer/openclaw/agy-plugin.json e rilancia il setup.",
     "The Antigravity plugin {plugin} is already {version}.":
         "Il plugin Antigravity {plugin} è già alla versione {version}.",
-    "The Antigravity plugin now carries OpenClaw's manual compaction ('/compact'); the previous file is saved as {backup}.":
-        "Il plugin Antigravity ora porta la compaction manuale di OpenClaw ('/compact'); il file precedente è salvato come {backup}.",
     "The Antigravity plugin was not patched: its backend at {path} no longer has the shape this engine expects. Reinstall the pinned plugin or update the patch.":
         "Il plugin Antigravity non è stato corretto: il suo backend in {path} non ha più la forma che questo motore si aspetta. Reinstalla il plugin bloccato o aggiorna la patch.",
     "The Antigravity plugin could not be patched ({error}); '/compact' stays unavailable.":
         "Il plugin Antigravity non è stato corretto ({error}); '/compact' resta non disponibile.",
-    "dry run: the Antigravity plugin would gain OpenClaw's manual compaction ('/compact') in {path}; nothing is written.":
-        "prova a vuoto: il plugin Antigravity riceverebbe la compaction manuale di OpenClaw ('/compact') in {path}; non viene scritto nulla.",
-    "dry run: the Antigravity plugin's prompt filter would keep the user's message after OpenClaw's context blocks in {path}; nothing is written.":
-        "prova a vuoto: il filtro del prompt del plugin Antigravity terrebbe il messaggio dell'utente dopo i blocchi di contesto di OpenClaw in {path}; non viene scritto nulla.",
-    "The Antigravity plugin's prompt filter now keeps the user's message after OpenClaw's context blocks; restart the gateway to load it. The previous file is saved as {backup}.":
-        "Il filtro del prompt del plugin Antigravity ora tiene il messaggio dell'utente dopo i blocchi di contesto di OpenClaw; riavvia il gateway per caricarlo. Il file precedente è salvato come {backup}.",
     "The Antigravity plugin's prompt filter was not fixed: {path} no longer has the shape this engine expects. Reinstall the pinned plugin or update the fix.":
         "Il filtro del prompt del plugin Antigravity non è stato corretto: {path} non ha più la forma che questo motore si aspetta. Reinstalla il plugin bloccato o aggiorna la correzione.",
     "The Antigravity plugin's prompt filter could not be fixed ({error}); a Telegram message can still be dropped before 'agy' sees it.":
@@ -2018,8 +1830,6 @@ MESSAGES: dict[str, str] = {
         "Il bridge MCP del plugin '{backend}' è corretto: inietta in 'agy' solo il server di loopback e il gateway lazy-mcp.",
     "The '{backend}' plugin's MCP bridge is not patched: 'agy' may start every connector directly instead of on demand through 'lazy-mcp'.":
         "Il bridge MCP del plugin '{backend}' non è corretto: 'agy' potrebbe avviare ogni connettore direttamente anziché su richiesta tramite 'lazy-mcp'.",
-    "Run 'nexgen openclaw setup' to patch the plugin.":
-        "Lancia 'nexgen openclaw setup' per applicare la patch al plugin.",
     "The Antigravity plugin {plugin} is {version}, not the pinned {pinned}: installing the pin.":
         "Il plugin Antigravity {plugin} è alla versione {version}, non alla {pinned} bloccata: installo quella bloccata.",
     "An agent runs on the local 'agy' CLI and the plugin is not installed: installing {pinned}.":
@@ -2048,12 +1858,8 @@ MESSAGES: dict[str, str] = {
         "Lancia 'agy' una volta in ciascuna e accetta la richiesta di fiducia; 'agy' registra la cartella in {settings} sotto {key}.",
     "the Antigravity plugin pin cannot be read: no plugin is installed":
         "il pin del plugin Antigravity non è leggibile: nessun plugin viene installato",
-    "The configuration runs an agent on '{backend}', but the plugin is not installed in {path}: OpenClaw cannot run that agent.":
-        "La configurazione fa girare un agente su '{backend}', ma il plugin non è installato in {path}: OpenClaw non può far girare quell'agente.",
     "The '{backend}' plugin is {version}, not the pinned {pinned}: the engine configures and tests one exact release.":
         "Il plugin '{backend}' è alla versione {version}, non alla {pinned} bloccata: il motore configura e collauda una sola versione esatta.",
-    "Check agent-universal-layer/openclaw/agy-plugin.json: it holds the plugin release the engine expects.":
-        "Controlla agent-universal-layer/openclaw/agy-plugin.json: contiene la versione del plugin che il motore si aspetta.",
     "The '{backend}' plugin runs the 'agy' command, which is not on PATH: install the Antigravity CLI from Google, then run 'agy' once and sign in.":
         "Il plugin '{backend}' lancia il comando 'agy', che non è nel PATH: installa la CLI Antigravity di Google, poi lancia 'agy' una volta e fai il login.",
     "Install the Antigravity CLI from Google, then run 'agy' once and sign in.":
@@ -2068,24 +1874,18 @@ MESSAGES: dict[str, str] = {
         "Il bridge ACP non permette nessun agente Google.",
     "These agents use a subscription this machine does not have: {items}":
         "Questi agenti usano un abbonamento che questa macchina non ha: {items}",
-    "Log in to the subscription, or run 'nexgen openclaw plan' to see the model the engine would choose.":
-        "Fai il login dell'abbonamento, oppure lancia 'nexgen openclaw plan' per vedere il modello che sceglierebbe il motore.",
     "Every agent uses a model this machine can reach.":
         "Ogni agente usa un modello che questa macchina raggiunge.",
     "The model override policy is explicit, so the model map does not restrict it.":
         "La policy di scelta del modello è esplicita, quindi la mappa dei modelli non la limita.",
     "No model override allowlist is in force: any model this machine reaches can be chosen.":
         "Non c'è nessuna lista bianca attiva: si può scegliere qualsiasi modello che questa macchina raggiunge.",
-    "`agents.defaults.models` carries no `agents.defaults.modelPolicy`, so OpenClaw treats its {count} entries as the only models an agent may switch to: {refs}":
-        "`agents.defaults.models` non ha nessuna `agents.defaults.modelPolicy`, quindi OpenClaw tratta le sue {count} voci come gli unici modelli a cui un agente può passare: {refs}",
     "Write `agents.defaults.modelPolicy.allow` with the exact refs or the `provider/*` entries a person may choose, or an empty `modelPolicy: {}` to lift the list.":
         "Scrivi `agents.defaults.modelPolicy.allow` con i riferimenti esatti o le voci `provider/*` che una persona può scegliere, oppure una `modelPolicy: {}` vuota per togliere la lista.",
     "No background job runs on a local model.":
         "Nessun lavoro di fondo gira su un modello locale.",
     "These background jobs would run on the local model {models}: {jobs}.":
         "Questi lavori di fondo girerebbero sul modello locale {models}: {jobs}.",
-    "Run 'nexgen openclaw setup': it points them at the cloud model an agent already uses.":
-        "Lancia 'nexgen openclaw setup': li sposta sul modello cloud che un agente già usa.",
     "dreaming":
         "dreaming",
     "compaction":
@@ -2096,8 +1896,6 @@ MESSAGES: dict[str, str] = {
         "active memory",
     "The gateway watches the whole of {root} with one recursive handle: every file created under it wakes the configuration reload.":
         "Il gateway guarda {root} per intero con un solo handle ricorsivo: ogni file creato lì dentro sveglia il ricaricamento della configurazione.",
-    "Run 'nexgen openclaw setup': it adds env.vars.{name} to the configuration. Restart the gateway once afterwards.":
-        "Lancia 'nexgen openclaw setup': aggiunge env.vars.{name} alla configurazione. Poi riavvia il gateway una volta.",
     "The configuration tells the gateway to poll instead of watching {root} recursively; that applies from the next gateway start.":
         "La configurazione dice al gateway di interrogare il file invece di guardare {root} in modo ricorsivo; vale dal prossimo avvio del gateway.",
     "The gateway watches {root}, which does not contain your home.":
@@ -2108,14 +1906,10 @@ MESSAGES: dict[str, str] = {
         "Il polling è forzato, ma il gateway guarda {root} e non la tua home: non serve più a niente.",
     "Remove env.vars.{name} from {path} and restart the gateway.":
         "Togli env.vars.{name} da {path} e riavvia il gateway.",
-    "OpenClaw changes how it watches its configuration only when it starts: restart the gateway once for this key to take effect.":
-        "OpenClaw cambia il modo in cui guarda la sua configurazione solo quando parte: riavvia il gateway una volta perché questa chiave abbia effetto.",
     "The gateway answers on 127.0.0.1:{port}.":
         "Il gateway risponde su 127.0.0.1:{port}.",
     "The gateway is not listening on 127.0.0.1:{port} (normal when it is stopped).":
         "Il gateway non è in ascolto su 127.0.0.1:{port} (è normale quando è fermo).",
-    "A second OpenClaw from the Microsoft Store is installed ({names}): two gateways in conflict.":
-        "È installato un secondo OpenClaw dal Microsoft Store ({names}): due gateway in conflitto.",
     "Remove the Microsoft Store app: the engine manages the npm one.":
         "Rimuovi l'app del Microsoft Store: il motore gestisce quello npm.",
     "Agent {agent}: {count} learned skills created or changed in the last 24 hours.":
@@ -2132,52 +1926,10 @@ MESSAGES: dict[str, str] = {
         "le sue impostazioni nominano un gateway altrove",
     "the app's isolated native gateway":
         "il gateway nativo isolato dell'app",
-    "The OpenClaw Companion app points to its own isolated native gateway ({signals}) and the engine gateway is here too.":
-        "L'app OpenClaw Companion punta al proprio gateway nativo isolato ({signals}) e c'è anche il gateway del motore.",
-    "In OpenClaw Companion choose 'a local Gateway on this PC' with the engine gateway address, and turn off autostart for the native gateway (or uninstall the OpenClaw Gateway package; the app remains).":
-        "Nell'app scegliere 'gateway su questo PC' con l'indirizzo del gateway del motore, e spegnere l'avvio automatico del gateway nativo (o disinstallare il pacchetto OpenClaw Gateway, l'app resta).",
-    "The OpenClaw Companion app points to its own isolated native gateway ({signals}). This version of the engine configures the native Node gateway, not the isolated one: it writes nothing here and starts no second gateway.":
-        "L'app OpenClaw Companion punta al proprio gateway nativo isolato ({signals}). Questa versione del motore configura il gateway Node nativo, non quello isolato: non scrive nulla qui e non avvia un secondo gateway.",
-    "The OpenClaw Companion app runs the gateway on this PC ({signals}). This version of the engine configures the native gateway, not the app's one: it writes nothing here and starts no second gateway.":
-        "L'app OpenClaw Companion esegue il gateway su questo PC ({signals}). Questa versione del motore configura il gateway nativo, non quello dell'app: qui non scrive niente e non avvia un secondo gateway.",
-    "Use the app as it is, or install the native gateway with {command} and run 'nexgen openclaw setup'.":
-        "Usa l'app così com'è, oppure installa il gateway nativo con {command} e lancia 'nexgen openclaw setup'.",
-    "The OpenClaw Companion app runs a gateway of its own on this PC ({signals}) and the native gateway is here too: two gateways in conflict.":
-        "L'app OpenClaw Companion esegue un gateway suo su questo PC ({signals}) e c'è anche il gateway nativo: due gateway in conflitto.",
-    "Keep the one you want: in OpenClaw Companion open Connections and point it at this PC's gateway, or stay with the app's one and remove the native gateway with 'npm uninstall -g openclaw'.":
-        "Tieni quello che vuoi: in OpenClaw Companion apri Connections e puntalo al gateway di questo PC, oppure resta su quello dell'app e rimuovi il gateway nativo con 'npm uninstall -g openclaw'.",
-    "The OpenClaw Companion app is connected to a gateway elsewhere. Nothing here is in conflict: this version of the engine configures the native gateway on this PC only.":
-        "L'app OpenClaw Companion è collegata a un gateway altrove. Qui non c'è nessun conflitto: questa versione del motore configura solo il gateway nativo di questo PC.",
     "Nothing to do: the app keeps its own gateway.":
         "Niente da fare: l'app tiene il suo gateway.",
-    "The OpenClaw Companion app is installed and names no gateway on this PC.":
-        "L'app OpenClaw Companion è installata e non nomina nessun gateway su questo PC.",
-    "In OpenClaw Companion open Connections and choose 'a local Gateway on this PC', then 'nexgen openclaw pair' approves the request it leaves.":
-        "In OpenClaw Companion apri Connections e scegli 'a local Gateway on this PC', poi 'nexgen openclaw pair' approva la richiesta che l'app lascia.",
-    "The OpenClaw Companion app is set to this PC's gateway on port {port}.":
-        "L'app OpenClaw Companion è puntata al gateway di questo PC sulla porta {port}.",
-    "The gateway lists no device for it yet: 'nexgen openclaw pair' shows the request the app leaves and approves it.":
-        "Il gateway non elenca ancora un dispositivo per l'app: 'nexgen openclaw pair' mostra la richiesta che l'app lascia e la approva.",
     "The gateway lists its device.":
         "Il gateway elenca il suo dispositivo.",
-    "The gateway lists {count} device(s), none of them naming the app: 'nexgen openclaw pair' shows the request and approves it.":
-        "Il gateway elenca {count} dispositivi, nessuno dei quali nomina l'app: 'nexgen openclaw pair' mostra la richiesta e la approva.",
-    "The OpenClaw Companion app runs the gateway on this PC ({signals}) and there is no native one.":
-        "L'app OpenClaw Companion esegue il gateway su questo PC ({signals}) e non ce n'è uno nativo.",
-    "The OpenClaw Companion app points to its own isolated native gateway ({signals}) and there is no native one.":
-        "L'app OpenClaw Companion punta al proprio gateway nativo isolato ({signals}) e non ce n'è uno nativo.",
-    "The OpenClaw Companion app has node mode on and the CLI node service '{name}' is installed too: two nodes on the same PC.":
-        "L'app OpenClaw Companion ha il nodo acceso e c'è anche il servizio nodo della CLI '{name}': due nodi sullo stesso PC.",
-    "The node is the app, and the CLI service stays until the app's node is connected: pair the app on the gateway with 'openclaw devices list' and 'openclaw devices approve <id>', then remove the CLI service with 'nexgen openclaw node --use-app --apply'.":
-        "Il nodo è l'app, e il servizio della CLI resta finché il nodo dell'app non è collegato: associa l'app sul gateway con 'openclaw devices list' e 'openclaw devices approve <id>', poi togli il servizio della CLI con 'nexgen openclaw node --use-app --apply'.",
-    "The OpenClaw Companion app has node mode on but no node credential: its log's last node line is 'No node credential available'.":
-        "L'app OpenClaw Companion ha il nodo acceso ma nessuna credenziale per il nodo: l'ultima riga del suo log sul nodo è 'No node credential available'.",
-    "Pair the app again: in OpenClaw Companion leave node mode on and connect it to the gateway, then on the gateway run 'openclaw devices list' and 'openclaw devices approve <id>'; the CLI node service is removed only after the app's node is connected.":
-        "Associa di nuovo l'app: in OpenClaw Companion lascia il nodo acceso e collegala al gateway, poi sul gateway lancia 'openclaw devices list' e 'openclaw devices approve <id>'; il servizio nodo della CLI si toglie solo dopo che il nodo dell'app è collegato.",
-    "The OpenClaw Companion app is the node of this PC":
-        "Il nodo di questo PC è l'app OpenClaw Companion",
-    "- CLI node service '{name}': uninstalled with 'openclaw node uninstall'":
-        "- servizio nodo della CLI '{name}': disinstallato con 'openclaw node uninstall'",
     "- CLI node service '{name}': not installed, nothing to remove":
         "- servizio nodo della CLI '{name}': non installato, niente da rimuovere",
     "- this machine: role 'node' recorded":
@@ -2186,8 +1938,6 @@ MESSAGES: dict[str, str] = {
         "- i file dell'app: mai scritti, e l'app non viene avviata",
     "Nothing was changed: run the same command with --apply.":
         "Non è cambiato niente: rilancia lo stesso comando con --apply.",
-    "'openclaw node uninstall' failed (exit code {code}): the CLI node service is still there.":
-        "'openclaw node uninstall' non è riuscito (codice d'uscita {code}): il servizio nodo della CLI è ancora lì.",
     "The CLI node service '{name}' is gone.":
         "Il servizio nodo della CLI '{name}' non c'è più.",
     "This machine is recorded as a node.":
@@ -2200,54 +1950,21 @@ MESSAGES: dict[str, str] = {
         "- il nodo dell'app: non collegato, quindi il servizio della CLI resta finché non lo è",
     "The CLI node service '{name}' stays: the app's node is not connected yet, and removing it now would leave this PC with no node.":
         "Il servizio nodo della CLI '{name}' resta: il nodo dell'app non è ancora collegato, e toglierlo adesso lascerebbe questo PC senza nodo.",
-    "1. In OpenClaw Companion open Connections and pair the app with the gateway, leaving node mode on.":
-        "1. In OpenClaw Companion apri Connections e associa l'app al gateway, lasciando il nodo acceso.",
     "   the app's log ends on 'No node credential available': the app needs a setup code or a shared token, and only the app's own Connections screen can take one.":
         "   il log dell'app finisce con 'No node credential available': l'app ha bisogno di un setup code o di un token condiviso, e solo la schermata Connections dell'app può riceverlo.",
-    "2. On the gateway run 'openclaw devices list', then 'openclaw devices approve <id>', and 'nexgen openclaw pair --approve-node <node request id>' for the node request.":
-        "2. Sul gateway lancia 'openclaw devices list', poi 'openclaw devices approve <id>', e 'nexgen openclaw pair --approve-node <node request id>' per la richiesta del nodo.",
-    "3. When OpenClaw Companion shows its node connected, run 'nexgen openclaw node --use-app --apply' again: that is the step that removes the CLI node service.":
-        "3. Quando OpenClaw Companion mostra il suo nodo collegato, rilancia 'nexgen openclaw node --use-app --apply': è quello il passo che toglie il servizio nodo della CLI.",
-    "The node of this PC is OpenClaw Companion now: leave node mode on and keep the app connected.":
-        "Il nodo di questo PC ora è OpenClaw Companion: lascia il nodo acceso e tieni l'app collegata.",
-    "The Companion app exists on Windows only: there is no app node to choose here.":
-        "L'app OpenClaw Companion esiste solo su Windows: qui non c'è un nodo dell'app da scegliere.",
-    "A gateway address is needed: pass --host, or --use-app when the Companion app is the node.":
-        "Serve l'indirizzo del gateway: passa --host, oppure --use-app quando il nodo è l'app OpenClaw Companion.",
-    "The OpenClaw Companion app is the node of this PC: remove the CLI node service and record the role (with --apply)":
-        "Il nodo di questo PC è l'app OpenClaw Companion: toglie il servizio nodo della CLI e registra il ruolo (con --apply)",
     "This version of the engine configures the native Node gateway, which is the road it supports, not the app's one: nothing was installed and nothing was written, because a native gateway beside it would fight over the same port.":
         "Questa versione del motore configura il gateway nativo Node, che è la strada che supporta, non quello dell'app: non è stato installato né scritto niente, perché un gateway nativo accanto a quello dell'app si batterebbe per la stessa porta.",
-    "To use the app with the engine, open Connections in OpenClaw Companion and choose 'a local Gateway on this PC'.":
-        "Per usare l'app con il motore, apri Connections in OpenClaw Companion e scegli 'a local Gateway on this PC'.",
     "Two ways forward: use the app as it is, or install the native gateway with {command} and run this setup again.":
         "Due strade: usa l'app così com'è, oppure installa il gateway nativo con {command} e rilancia questo setup.",
-    "To take the second road while the app's gateway is still here, stop it in OpenClaw Companion and run this setup again with --node-gateway.":
-        "Per prendere la seconda strada mentre il gateway dell'app c'è ancora, fermalo in OpenClaw Companion e rilancia questo setup con --node-gateway.",
-    "Something answers on 127.0.0.1:{port} already: stop the app's gateway in OpenClaw Companion and run this setup again.":
-        "Su 127.0.0.1:{port} qualcosa risponde già: ferma il gateway dell'app in OpenClaw Companion e rilancia questo setup.",
     "Two gateways cannot share the port, and this setup never starts, stops or writes the app's distribution.":
         "Due gateway non possono dividersi la porta, e questo setup non avvia, non ferma e non scrive mai la distribuzione dell'app.",
     "Going ahead with the native gateway: 127.0.0.1:{port} is free.":
         "Vado avanti con il gateway nativo: 127.0.0.1:{port} è libera.",
-    "The app can be pointed at it: in OpenClaw Companion open Connections and choose 'a local Gateway on this PC'.":
-        "L'app può essere puntata lì: in OpenClaw Companion apri Connections e scegli 'a local Gateway on this PC'.",
     ", and it is connected to this PC's gateway on port {port}":
         ", e l'app è collegata al gateway di questo PC sulla porta {port}",
     ", and it is connected to a gateway of its own on port {port}":
         ", e l'app è collegata a un gateway suo sulla porta {port}",
-    "The OpenClaw Companion app runs the gateway on this PC ({signals}): this engine configures the native Node gateway, which is the road it supports, and cannot write the app's one. To use the app with the engine, open Connections in OpenClaw Companion and choose 'a local Gateway on this PC'; the setup stops here until then, and runs beside the app's gateway only with --node-gateway.":
-        "L'app OpenClaw Companion esegue il gateway su questo PC ({signals}): questo motore configura il gateway nativo Node, che è la strada che supporta, e non può scrivere quello dell'app. Per usare l'app con il motore, apri Connections in OpenClaw Companion e scegli 'a local Gateway on this PC'; fino ad allora il setup si ferma qui, e gira accanto al gateway dell'app solo con --node-gateway.",
-    "The OpenClaw Companion app points to its own isolated native gateway ({signals}): this engine configures the native Node gateway, which is the road it supports, and cannot write the app's isolated one. To use the app with the engine, open Connections in OpenClaw Companion and choose 'a local Gateway on this PC'; the setup stops here until then, and runs beside the app's gateway only with --node-gateway.":
-        "L'app OpenClaw Companion punta al proprio gateway nativo isolato ({signals}): questo motore configura il gateway nativo Node, che è la strada che supporta, e non può scrivere quello isolato dell'app. Per usare l'app con il motore, apri Connections in OpenClaw Companion e scegli 'a local Gateway on this PC'; fino ad allora il setup si ferma qui, ed esegue accanto al gateway dell'app solo con --node-gateway.",
-    "The OpenClaw Companion app has a gateway of its own on this PC ({signals}){uses}: the setup below writes the native one.":
-        "L'app OpenClaw Companion ha un gateway suo su questo PC ({signals}){uses}: il setup qui sotto scrive quello nativo.",
-    "The OpenClaw Companion app points to its own isolated native gateway ({signals}){uses}: the setup below writes the native one.":
-        "L'app OpenClaw Companion punta al proprio gateway nativo isolato ({signals}){uses}: il setup qui sotto scrive quello nativo.",
-    "The OpenClaw Companion app is connected to a gateway elsewhere: nothing here is in conflict, and the setup below writes the native gateway on this PC only.":
-        "L'app OpenClaw Companion è collegata a un gateway altrove: qui non c'è nessun conflitto, e il setup qui sotto scrive solo il gateway nativo di questo PC.",
-    "The OpenClaw Companion app is installed and names no gateway on this PC: once the setup below has configured this PC's gateway, open Connections in OpenClaw Companion and choose 'a local Gateway on this PC'.":
-        "L'app OpenClaw Companion è installata e non nomina nessun gateway su questo PC: quando il setup qui sotto ha configurato il gateway di questo PC, apri Connections in OpenClaw Companion e scegli 'a local Gateway on this PC'.",    "Session continuity checkpoint is enabled.":
+    "Session continuity checkpoint is enabled.":
         "Il checkpoint di continuità della sessione è abilitato.",
     "Session continuity checkpoint is disabled.":
         "Il checkpoint di continuità della sessione è disabilitato.",
@@ -2256,18 +1973,12 @@ MESSAGES: dict[str, str] = {
     "{passed} passed, {warned} warnings, {failed} failures":
         "{passed} superati, {warned} avvisi, {failed} errori",
     # Il comando
-    "OpenClaw, the harness with the interface (plan and doctor)":
-        "OpenClaw, l'harness con l'interfaccia (plan e doctor)",
     "Read-only: what the engine would configure, and what stays yours":
         "Sola lettura: cosa configurerebbe il motore e cosa resta tuo",
     "Also reachable from the home network (the phone app)":
         "Raggiungibile anche dalla rete di casa (l'app sul telefono)",
     "Allow the acpx plugin too":
         "Permetti anche il plugin acpx",
-    "Check OpenClaw's installation and configuration":
-        "Controlla installazione e configurazione di OpenClaw",
-    "OpenClaw is not installed here and this machine does not declare the module: nothing to check.":
-        "OpenClaw non è installato qui e questa macchina non dichiara il modulo: non c'è niente da controllare.",
     # L'installazione con un comando (unità B2)
     "Installation":
         "Installazione",
@@ -2287,12 +1998,6 @@ MESSAGES: dict[str, str] = {
         "Telefono",
     "Setup complete.":
         "Installazione completata.",
-    "OpenClaw {version} is already the pinned release.":
-        "OpenClaw {version} è già la versione fissata.",
-    "Node is not installed and OpenClaw needs it. Install it from {url}, then run the setup again.":
-        "Node non è installato e OpenClaw ne ha bisogno. Installalo da {url}, poi rilancia il setup.",
-    "Node {version} does not satisfy what OpenClaw {pinned} needs ({requirement}).":
-        "Node {version} non soddisfa quello che OpenClaw {pinned} richiede ({requirement}).",
     "Install a Node release in that range from {url}, then run the setup again.":
         "Installa una versione di Node in quell'intervallo da {url}, poi rilancia il setup.",
     "The systemd user bus is not available in this session, so the gateway service cannot be managed.":
@@ -2319,8 +2024,6 @@ MESSAGES: dict[str, str] = {
         "Modo server: il gateway resta su loopback e Tailscale Serve lo pubblica in HTTPS sulla tailnet, quindi nessuna porta viene aperta.",
     "--server is for a Linux machine with no screen, and this one runs {platform}.":
         "--server è per una macchina Linux senza schermo, e questa gira {platform}.",
-    "Run 'nexgen openclaw setup' without --server to configure a desktop.":
-        "Lancia 'nexgen openclaw setup' senza --server per configurare un desktop.",
     "Tailscale is not installed, and this setup never installs a system program on its own.":
         "Tailscale non è installato, e questo setup non installa mai un programma di sistema da solo.",
     "Install it from {url}, run 'tailscale up' and log in, then run this setup again.":
@@ -2353,32 +2056,14 @@ MESSAGES: dict[str, str] = {
         "Va avanti anche se questo account ha sudo o il gruppo docker",
     "npm is not beside Node. Install Node from {url}: it brings npm with it.":
         "npm non è accanto a Node. Installa Node da {url}: porta npm con sé.",
-    "The engine cannot read its OpenClaw pin, so it will not install an unknown release. Check agent-universal-layer/openclaw/pin.json and run the setup again.":
-        "Il motore non riesce a leggere il pin di OpenClaw, quindi non installa una versione sconosciuta. Controlla agent-universal-layer/openclaw/pin.json e rilancia il setup.",
-    "OpenClaw {version} is not the pinned {pinned}: installing the pin.":
-        "OpenClaw {version} non è la versione fissata {pinned}: installo quella.",
-    "OpenClaw is not installed: installing {pinned}.":
-        "OpenClaw non è installato: installo {pinned}.",
     "The install failed (exit {code}).":
         "L'installazione è fallita (uscita {code}).",
-    "OpenClaw {pinned} is installed.":
-        "OpenClaw {pinned} è installato.",
-    "Note: 'openclaw' is still not on PATH; a new terminal may be needed.":
-        "Nota: 'openclaw' non è ancora nel PATH; può servire un terminale nuovo.",
-    "A node needs OpenClaw itself: the pinned release goes in before anything else.":
-        "Un nodo ha bisogno di OpenClaw stesso: la versione fissata va installata prima di tutto il resto.",
-    "The node role stops here: without OpenClaw, this machine's own node state cannot be read.":
-        "Il ruolo nodo si ferma qui: senza OpenClaw non si può leggere lo stato del nodo di questa macchina.",
     "The configuration at {path} already exists.":
         "La configurazione in {path} esiste già.",
-    "No configuration yet: letting OpenClaw create the baseline, with no questions.":
-        "Non c'è ancora una configurazione: lascio che OpenClaw crei la base, senza domande.",
     "Onboarding failed (exit {code}); nothing was written.":
         "L'onboarding è fallito (uscita {code}); non è stato scritto niente.",
     "Onboarding finished but {path} was not created.":
         "L'onboarding è finito ma {path} non è stato creato.",
-    "OpenClaw created {path}.":
-        "OpenClaw ha creato {path}.",
     "Write this configuration and start the gateway?":
         "Scrivo questa configurazione e avvio il gateway?",
     "Nothing written: the plan above was not applied.":
@@ -2393,20 +2078,12 @@ MESSAGES: dict[str, str] = {
         "Il plugin del motore {plugin} è depositato e abilitato.",
     "The engine plugin {plugin} is not deposited on this machine: not enabled.":
         "Il plugin del motore {plugin} non è depositato su questa macchina: non lo abilito.",
-    "The configuration at {path} cannot be read ({error}), and OpenClaw refuses to patch a file it cannot parse. Run 'openclaw doctor --fix', then run the setup again.":
-        "La configurazione in {path} non è leggibile ({error}) e OpenClaw non modifica un file che non riesce a leggere. Lancia 'openclaw doctor --fix' e poi rifai il setup.",
     "The configuration is already what the engine would write: nothing to write.":
         "La configurazione è già quella che scriverebbe il motore: non c'è niente da scrivere.",
     "The gateway did not stop ({pids}); its file was left alone.":
         "Il gateway non si è fermato ({pids}); il suo file è rimasto com'era.",
-    "OpenClaw would refuse this configuration, so nothing was written and the gateway was not stopped:":
-        "OpenClaw rifiuterebbe questa configurazione: non ho scritto niente e non ho fermato il gateway:",
-    "OpenClaw refused the configuration and left the file as it was:":
-        "OpenClaw ha rifiutato la configurazione e ha lasciato il file com'era:",
     "Configuration written to {path}; the previous one is kept beside it as {backup}.":
         "Configurazione scritta in {path}; la precedente resta accanto come {backup}.",
-    "OpenClaw refused the node configuration and left the file as it was: {reason}":
-        "OpenClaw ha rifiutato la configurazione del nodo e ha lasciato il file com'era: {reason}",
     "The gateway token was generated for this machine and is not shown.":
         "Il token del gateway è stato generato per questa macchina e non viene mostrato.",
     "The gateway starts again now, so it reads the new configuration.":
@@ -2433,12 +2110,8 @@ MESSAGES: dict[str, str] = {
         "Il gateway risponde su 127.0.0.1:{port} dopo {seconds} secondi.",
     "The gateway did not answer on 127.0.0.1:{port} within {seconds} seconds.":
         "Il gateway non ha risposto su 127.0.0.1:{port} entro {seconds} secondi.",
-    "This machine declares 'openclaw: local' for host {host}.":
-        "Questa macchina dichiara 'openclaw: local' per l'host {host}.",
     "The module declaration did not land: {error}":
         "La dichiarazione del modulo non è andata a buon fine: {error}",
-    "Then approve the request from here: 'nexgen openclaw pair' lists it, 'nexgen openclaw pair --approve <id>' approves it.":
-        "Poi approva la richiesta da qui: 'nexgen openclaw pair' la elenca, 'nexgen openclaw pair --approve <id>' la approva.",
     "To connect the phone, run this in a terminal of yours: {command}":
         "Per collegare il telefono, lancia questo in un tuo terminale: {command}",
     "Restarting the gateway: a cold start takes about five minutes.":
@@ -2461,8 +2134,6 @@ MESSAGES: dict[str, str] = {
         "La richiesta di accoppiamento non è riuscita: {error}",
     "No device is waiting to be paired.":
         "Nessun dispositivo è in attesa di accoppiamento.",
-    "Approve one with 'nexgen openclaw pair --approve <id>'.":
-        "Approva una con 'nexgen openclaw pair --approve <id>'.",
     "Approve device {id}?":
         "Approvo il dispositivo {id}?",
     "Nothing approved.":
@@ -2481,8 +2152,6 @@ MESSAGES: dict[str, str] = {
         "Nessuna richiesta di nodo {id} è in attesa: non ho approvato niente.",
     "Node {node} approved.":
         "Nodo {node} approvato.",
-    "Approve a node with 'nexgen openclaw pair --approve-node <id>'.":
-        "Approva un nodo con 'nexgen openclaw pair --approve-node <id>'.",
     # --- Due PC: un gateway e un nodo -------------------------------------------
     "Connect this machine as a node of a gateway on another PC":
         "Collega questa macchina come nodo di un gateway su un altro PC",
@@ -2494,10 +2163,6 @@ MESSAGES: dict[str, str] = {
         "Il nome che il gateway mostra per questa macchina",
     "Cannot propose the node connection: {error}":
         "Non riesco a proporre il collegamento del nodo: {error}",
-    "OpenClaw node for the gateway at {address}":
-        "Nodo OpenClaw per il gateway su {address}",
-    "Nothing has been changed: these are OpenClaw's own commands, in the order they work.":
-        "Non ho cambiato niente: questi sono i comandi di OpenClaw, nell'ordine in cui funzionano.",
     "on the gateway machine":
         "sulla macchina del gateway",
     "on this machine":
@@ -2508,8 +2173,6 @@ MESSAGES: dict[str, str] = {
         "Cosa resta a te:",
     "One paste, with a join code the gateway mints":
         "Un solo incollaggio, con un codice di ingresso che crea il gateway",
-    "OpenClaw approves the device and its first command surface in the same step.":
-        "OpenClaw approva il dispositivo e la sua prima superficie di comandi nello stesso passaggio.",
     "Single use, ten minutes, administrator access: treat the printed URL like a password.":
         "Monouso, dieci minuti, accesso da amministratore: tratta l'URL stampato come una password.",
     "the command it prints, to be pasted as it is on this machine":
@@ -2532,12 +2195,8 @@ MESSAGES: dict[str, str] = {
         "L'approvazione elenca i comandi che questo nodo esporrebbe, e sono quelli che stai permettendo.",
     "Without lingering, the systemd user service stops when your last session closes.":
         "Senza il lingering, il servizio utente systemd si ferma quando chiudi l'ultima sessione.",
-    "The gateway on the other PC has to answer on the home network: 'nexgen openclaw setup --lan' writes gateway.bind 'lan', and 'nexgen openclaw doctor' there says whether it is reachable.":
-        "Il gateway dell'altro PC deve rispondere sulla rete di casa: 'nexgen openclaw setup --lan' scrive gateway.bind 'lan', e 'nexgen openclaw doctor' lì dice se è raggiungibile.",
     "The address {host} is yours to supply: the engine does not guess another machine's address.":
         "L'indirizzo {host} lo fornisci tu: il motore non indovina l'indirizzo di un'altra macchina.",
-    "Your own gateway is left as it is: the node host is a separate process, so a machine that already serves OpenClaw in loopback keeps serving it.":
-        "Il tuo gateway resta com'è: il nodo è un processo separato, quindi una macchina che già serve OpenClaw in loopback continua a servirlo.",
     "Away from home only a local gateway in loopback is reachable, and a channel such as Telegram lives on one gateway at a time: it belongs to the machine that stays on.":
         "Fuori casa è raggiungibile solo un gateway locale in loopback, e un canale come Telegram vive su un gateway alla volta: appartiene alla macchina che resta accesa.",
     "Every approval is yours: nothing is approved automatically, and each request names the machine and the commands it would run.":
@@ -2545,8 +2204,6 @@ MESSAGES: dict[str, str] = {
     "Port {port} is the one the gateway listens on; a different one there means passing it here too.":
         "La porta {port} è quella su cui ascolta il gateway; se lì è diversa, va passata anche qui.",
     # Un gateway su una macchina accesa, raggiunta per nome MagicDNS
-    "A MagicDNS address means the gateway publishes itself with 'nexgen openclaw setup --server': it stays on loopback and Tailscale Serve gives it the HTTPS address {host} on port 443.":
-        "Un indirizzo MagicDNS significa che il gateway si pubblica con 'nexgen openclaw setup --server': resta su loopback e Tailscale Serve gli dà l'indirizzo HTTPS {host} sulla porta 443.",
     "Both machines have to be on the same tailnet and logged in to Tailscale: the address is reachable there and nowhere else.":
         "Tutte e due le macchine devono stare sulla stessa tailnet e aver fatto il login a Tailscale: l'indirizzo è raggiungibile lì e da nessun'altra parte.",
     "The join code carries the HTTPS address the gateway mints, so the node needs no port and no token of its own; the explicit route needs '--port 443 --tls' because Serve owns that port.":
@@ -2555,22 +2212,8 @@ MESSAGES: dict[str, str] = {
         "La porta 443 è quella che Tailscale Serve occupa sulla macchina del gateway; la porta {port} del gateway resta sul suo loopback.",
     "The approval failed: {error}":
         "L'approvazione è fallita: {error}",
-    "In OpenClaw Companion open Connections and choose 'a local Gateway on this PC': the gateway this setup configured answers on 127.0.0.1:{port}.":
-        "In OpenClaw Companion apri Connections e scegli 'a local Gateway on this PC': il gateway che questo setup ha configurato risponde su 127.0.0.1:{port}.",
-    "The gateway cannot list its devices now: 'nexgen openclaw pair' shows the request and approves it when the gateway answers.":
-        "Il gateway ora non riesce a elencare i suoi dispositivi: 'nexgen openclaw pair' mostra la richiesta e la approva quando il gateway risponde.",
-    "No request from the app is waiting yet: when the app asks, 'nexgen openclaw pair' lists the request and 'nexgen openclaw pair --approve <id>' approves it.":
-        "Nessuna richiesta dall'app è ancora in attesa: quando l'app la lascia, 'nexgen openclaw pair' la elenca e 'nexgen openclaw pair --approve <id>' la approva.",
-    "More than one request is waiting: 'nexgen openclaw pair' lists them, and 'nexgen openclaw pair --approve <id>' approves the one you choose.":
-        "C'è più di una richiesta in attesa: 'nexgen openclaw pair' le elenca, e 'nexgen openclaw pair --approve <id>' approva quella che scegli.",
-    "A request is waiting but its id cannot be read: 'nexgen openclaw pair' shows it.":
-        "Una richiesta è in attesa ma il suo id non si legge: 'nexgen openclaw pair' la mostra.",
     "Approve this device?":
         "Approvo questo dispositivo?",
-    "Nothing approved: 'nexgen openclaw pair --approve {id}' approves it later.":
-        "Non ho approvato niente: 'nexgen openclaw pair --approve {id}' lo approva più tardi.",
-    "The approval failed ({reason}): 'nexgen openclaw pair --approve {id}' retries it.":
-        "L'approvazione è fallita ({reason}): 'nexgen openclaw pair --approve {id}' la riprova.",
     "{agent}: {path} ({written} manuals written, {bootstrap})":
         "{agent}: {path} ({written} manuali scritti, {bootstrap})",
     "first-run file removed":
@@ -2607,8 +2250,6 @@ MESSAGES: dict[str, str] = {
         "L'agente OpenCode non viene creato: non ho rilevato la chiave OpenCode Go.",
     "No key is registered for agent '{agent}': its model runs on the local {backend} CLI, which keeps its own login.":
         "Nessuna chiave viene registrata per l'agente '{agent}': il suo modello gira sulla CLI locale {backend}, che tiene il proprio accesso.",
-    "OpenClaw, the harness with the interface":
-        "OpenClaw, l'harness con l'interfaccia",
     "Install, configure, write the agent manuals and start the gateway":
         "Installa, configura, scrive i manuali degli agenti e avvia il gateway",
     "Do not ask for confirmation":
@@ -2715,13 +2356,8 @@ MESSAGES: dict[str, str] = {
         "{provider} non aggiornato",
     "reset {clock}":
         "si azzera alle {clock}",
-    # L'adozione: ciò che nasce in OpenClaw diventa canonico
-    "Adopt what OpenClaw created into the canonical library":
-        "Adotta nella libreria canonica ciò che ha creato OpenClaw",
     "Only the skills, including the ones the Skill Workshop learned":
         "Solo le skill, comprese quelle imparate dallo Skill Workshop",
-    "Only the MCP servers added in OpenClaw":
-        "Solo i server MCP aggiunti in OpenClaw",
     "Show the plan and the checks, and change nothing":
         "Mostra il piano e i controlli, e non cambia niente",
     "Do not ask: adopt what is safe, and leave what needs a person":
@@ -2740,18 +2376,12 @@ MESSAGES: dict[str, str] = {
         "serve una persona prima",
     "cannot be adopted":
         "non adottabile",
-    "Nothing to adopt: everything OpenClaw created that the engine carries is already in the canonical library.":
-        "Niente da adottare: tutto ciò che OpenClaw ha creato e che il motore porta è già nella libreria canonica.",
-    "{count} resources created in OpenClaw are not in the canonical library yet:":
-        "{count} risorse create in OpenClaw non sono ancora nella libreria canonica:",
     "  note: {note}":
         "  nota: {note}",
     "Dry run: nothing was written.":
         "Prova a vuoto: non è stato scritto niente.",
     "Nothing adopted.":
         "Non ho adottato niente.",
-    "Left alone: {items}. A person decides; run 'nexgen openclaw adopt' to be asked.":
-        "Lasciate stare: {items}. Decide una persona; lancia 'nexgen openclaw adopt' per farti chiedere.",
     "Adopt the resources above into the canonical library now?":
         "Adotto adesso nella libreria canonica le risorse qui sopra?",
     "The adopted MCP servers are in the manifest, but the CLIs were not rewritten ({error}). The next pass will retry.":
@@ -2766,18 +2396,8 @@ MESSAGES: dict[str, str] = {
         "una skill chiamata '{name}' è già dichiarata nel manifest",
     "the manifest cannot be backed up: nothing was written":
         "non riesco a fare il backup del manifest: non ho scritto niente",
-    "archived in the Workshop, so OpenClaw loads the canonical copy":
-        "archiviata nel Workshop, così OpenClaw carica la copia canonica",
-    "left in OpenClaw: only a Workshop copy can be archived, and the Vault now holds the canonical one":
-        "lasciata in OpenClaw: solo una copia del Workshop si può archiviare, e adesso la copia canonica sta nel Vault",
     "the official plugin catalog cannot be read: no plugin skill is offered, and none is taken for the person's":
         "il catalogo ufficiale dei plugin non si riesce a leggere: non offro nessuna skill dei plugin, e non do per scontato che nessuna sia tua",
-    "in the Vault and in the manifest ({changes} views written). OpenClaw: {note}":
-        "nel Vault e nel manifest ({changes} viste scritte). OpenClaw: {note}",
-    "`openclaw` is not on PATH: archive the learned copy by hand when it is":
-        "`openclaw` non è nel PATH: archivia a mano la copia imparata quando c'è",
-    "OpenClaw refused the archive: {reason}":
-        "OpenClaw ha rifiutato l'archiviazione: {reason}",
     "there is no skills manifest here: the Vault is not this machine's library":
         "qui non c'è il manifest delle skill: questo Vault non è la libreria di questa macchina",
     "the copy failed ({error}); nothing was written":
@@ -2788,8 +2408,6 @@ MESSAGES: dict[str, str] = {
         "'{name}' non ha un URL utilizzabile da adottare",
     "'{name}' passes environment variables to a remote server, and the manifest has no place for them: nothing was adopted and nothing was dropped":
         "'{name}' passa variabili d'ambiente a un server remoto, e il manifest non ha un posto per loro: non ho adottato niente e non ho perso niente",
-    "openclaw.json is not readable ({error}): no server can be listed":
-        "openclaw.json non si riesce a leggere ({error}): nessun server può essere elencato",
     "{count} files: a skill is a handful, this is a tree":
         "{count} file: una skill è una manciata, questa è un albero",
     "the whole skill weighs {size} bytes (limit {limit})":
@@ -2810,16 +2428,12 @@ MESSAGES: dict[str, str] = {
         "{name} pesa {size} byte (limite {limit})",
     "{name} is a link: the copy would hold bytes that are not in the skill":
         "{name} è un collegamento: la copia conterrebbe byte che non sono nella skill",
-    "SKILL.md has no readable frontmatter: OpenClaw needs a name and a description":
-        "SKILL.md non ha un frontmatter leggibile: OpenClaw vuole un nome e una descrizione",
     "the description is longer than {limit} bytes":
         "la descrizione supera {limit} byte",
     "'{name}' cannot become a folder name":
         "'{name}' non può diventare il nome di una cartella",
     "the skill folder is a link or is gone: nothing to copy":
         "la cartella della skill è un collegamento o non c'è più: niente da copiare",
-    "no SKILL.md in the folder: OpenClaw would not load it either":
-        "nella cartella non c'è SKILL.md: nemmeno OpenClaw la caricherebbe",
     "its URL is not http(s)":
         "il suo URL non è http(s)",
     "it has neither a URL nor a command":
@@ -2828,14 +2442,6 @@ MESSAGES: dict[str, str] = {
         "'{name}' non è una chiave sicura per il manifest",
     "its command carries a newline":
         "il suo comando contiene un a capo",
-    "{count} resources created in OpenClaw are not adopted yet.":
-        "{count} risorse create in OpenClaw non sono ancora adottate.",
-    "Run 'nexgen openclaw adopt': it shows each one and asks before writing.":
-        "Lancia 'nexgen openclaw adopt': te le mostra una per una e chiede prima di scrivere.",
-    "Every skill and server the engine carries from OpenClaw is in the canonical library.":
-        "Ogni skill e ogni server che il motore porta fuori da OpenClaw è nella libreria canonica.",
-    "{count} skills the Workshop learned stay inside OpenClaw: 'nexgen openclaw adopt --skills' offers them one by one.":
-        "{count} skill imparate dal Workshop restano dentro OpenClaw: 'nexgen openclaw adopt --skills' te le offre una per una.",
 
     # --- Ripiego: quando un piano finisce, il lavoro passa al successivo ------------
     # La politica la scrive il proprietario in quota.yaml: il motore non ne ha una
@@ -2852,12 +2458,8 @@ MESSAGES: dict[str, str] = {
         "La soglia di ripiego {value} non è una percentuale fra 0 e 100: uso {default}.",
     "The fallback reading age {value} is not a positive number of minutes: {default} hours are used.":
         "L'età della lettura di ripiego {value} non è un numero positivo di minuti: uso {default} ore.",
-    "No OpenClaw agent is configured yet: there is no fallback chain to judge.":
-        "Nessun agente OpenClaw è ancora configurato: non c'è nessuna catena di ripiego da giudicare.",
     "The fallback policy names these agents, and their chain is not in the configuration: {names}":
         "La politica di ripiego nomina questi agenti, e la loro catena non è nella configurazione: {names}",
-    "Run 'nexgen openclaw setup', and only for an agent the engine creates: it writes no agent it does not own.":
-        "Lancia 'nexgen openclaw setup', e solo per un agente che il motore crea: non scrive agenti che non sono suoi.",
     "The fallback policy is declared: {covered} agents have a chain, {missing} have none ({names}).":
         "La politica di ripiego è dichiarata: {covered} agenti hanno una catena, {missing} nessuna ({names}).",
     "No fallback policy is declared: {covered} agents have a chain of their own, {missing} have none ({names}).":
@@ -2866,8 +2468,6 @@ MESSAGES: dict[str, str] = {
         "La politica di ripiego è dichiarata: tutti e {count} gli agenti hanno una catena.",
     "No fallback policy is declared; the {count} agents have a chain of their own.":
         "Nessuna politica di ripiego dichiarata; i {count} agenti hanno una catena propria.",
-    "No fallback policy is declared, and no OpenClaw agent has a fallback chain.":
-        "Nessuna politica di ripiego dichiarata, e nessun agente OpenClaw ha una catena di ripiego.",
     "No fallback policy names an agent of this setup: no chain was written.":
         "Nessuna politica di ripiego nomina un agente di questo setup: non ho scritto nessuna catena.",
     "The engine plugin is not deposited: its fallback chains were not written.":
@@ -2876,34 +2476,14 @@ MESSAGES: dict[str, str] = {
         "Le catene di ripiego arrivano a {count} agenti; il plugin le legge a ogni turno.",
     "A spent plan stops these ACP lanes before the harness starts: {agents}":
         "Un piano esaurito ferma queste corsie ACP prima che parta l'harness: {agents}",
-    "OpenClaw MCP server enabled for other harnesses.":
-        "Server MCP di OpenClaw abilitato per gli altri harness.",
-    "Could not enable OpenClaw MCP server: {error}":
-        "Impossibile abilitare il server MCP di OpenClaw: {error}",
     "plugin '{id}' is not an MCP wrapper ({kind}): not adoptable":
         "il plugin '{id}' non è un wrapper MCP ({kind}): non adottabile",
-    "Build the reproducible plugin tarball for OpenClaw gateways":
-        "Costruisce il pacchetto riproducibile del plugin per i gateway OpenClaw",
-    "Notice: shell is retired in favor of OpenClaw TUI":
-        "Avviso: la shell è ritirata a favore di OpenClaw TUI",
-    "The interactive shell has been retired: use 'openclaw tui' or the OpenClaw Dashboard instead.":
-        "La shell interattiva è stata ritirata: usa 'openclaw tui' o la Dashboard di OpenClaw.",
     "Adopt safe resources and retire absent ones without asking":
         "Adotta risorse sicure e ritira quelle assenti senza chiedere",
     "No auto-adoption pass recorded yet.":
         "Nessun passaggio di adozione automatica ancora registrato.",
     "Last adoption pass: {entered} entered, {exited} exited, {pending} waiting for review.":
         "Ultimo passaggio di adozione: {entered} entrate, {exited} uscite, {pending} in attesa di revisione.",
-    "Run 'nexgen openclaw adopt' to review and decide on pending resources.":
-        "Lancia 'nexgen openclaw adopt' per revisionare e decidere sulle risorse in attesa.",
-    "openclaw.json is not readable ({error})":
-        "openclaw.json non è leggibile ({error})",
-    "OpenClaw gateway RPC unreachable ({error})":
-        "Gateway RPC di OpenClaw non raggiungibile ({error})",
-    "OpenClaw config unavailable ({error})":
-        "Configurazione di OpenClaw non disponibile ({error})",
-    "OpenClaw configuration could not be read: {error}. Nothing adopted or removed.":
-        "Impossibile leggere la configurazione di OpenClaw: {error}. Niente adottato o rimosso.",
     "Canonical library manifest could not be read; skipping auto pass.":
         "Impossibile leggere il manifest della libreria canonica; salto il passaggio automatico.",
     "Everything is aligned: no new safe items to adopt, nothing absent to retire.":
@@ -2914,8 +2494,6 @@ MESSAGES: dict[str, str] = {
         "non riesco a leggere il manifest ({error}); sistemalo prima di modificare",
     "server '{name}' is not declared in servers":
         "il server '{name}' non è dichiarato nei servers",
-    "server '{name}' is not origin: openclaw: will not remove automatically":
-        "il server '{name}' non ha origin: openclaw: non verrà rimosso automaticamente",
     "manifest modification failed validation: {error}":
         "la modifica del manifest non ha superato la convalida: {error}",
     "server '{name}' retired from MCP manifest":
@@ -3004,18 +2582,12 @@ MESSAGES: dict[str, str] = {
         '- canali spenti qui: {names}',
     '- session hosting: switched on, so this node can run agent sessions':
         '- session hosting: acceso, così questo nodo può far girare sessioni degli agenti',
-    'Browser profile \'{name}\': it attached OpenClaw to the shared Chrome on {url}, and it is removed. OpenClaw drives no browser of its own here, and an agent that needs a page uses the \'playwright\' MCP.':
-        'Profilo browser \'{name}\': collegava OpenClaw al Chrome condiviso su {url}, ed è stato rimosso. Qui OpenClaw non pilota nessun browser suo, e un agente che ha bisogno di una pagina usa l\'MCP \'playwright\'.',
     'browser.enabled: false, so the built-in browser plugin neither attaches to a browser on this PC nor takes the downloads of the Chrome the person uses.':
         'browser.enabled: false, così il plugin browser integrato non si collega a nessun browser di questo PC e non prende i download del Chrome che la persona usa.',
     "No Chromium that a managed launch can use was found on this server: as the gateway's user run 'npx playwright@latest install chromium', then as root 'npx playwright@latest install-deps chromium', and run this setup again. Do not use the 'chromium' snap package: its AppArmor confinement breaks the managed launch.":
         "Su questo server non c'è un Chromium che un avvio gestito possa usare: come utente del gateway lancia 'npx playwright@latest install chromium', poi come root 'npx playwright@latest install-deps chromium', e rilancia questa configurazione. Non usare il pacchetto snap 'chromium': la sua confinazione AppArmor rompe l'avvio gestito.",
     "The browser path in the file was '{declared}', a snap package whose confinement breaks the managed launch: the Chromium at {found} is used instead.":
         "Il percorso del browser nel file era '{declared}', un pacchetto snap la cui confinazione rompe l'avvio gestito: al suo posto viene usato il Chromium in {found}.",
-    "The browser profile {names} attaches to a browser on this machine through a loopback port without 'attachOnly': OpenClaw reads that port as a profile it manages and reports port ownership errors.":
-        "Il profilo browser {names} si collega a un browser su questa macchina attraverso una porta di loopback senza 'attachOnly': OpenClaw legge quella porta come un profilo che gestisce lui e segnala errori di proprietà della porta.",
-    "Add 'attachOnly': true to browser.profiles.{names} in openclaw.json.":
-        "Aggiungi 'attachOnly': true a browser.profiles.{names} in openclaw.json.",
     'Configuration not readable, left as it is: {reason}':
         "Configurazione non leggibile, lasciata com'è: {reason}",
     'This machine is already a node of {current}.':
@@ -3040,16 +2612,8 @@ MESSAGES: dict[str, str] = {
         "- accoppiamento: il dispositivo aspetta l'approvazione sul gateway, qui non si approva niente",
     '- name shown by the gateway: {name}':
         '- nome mostrato dal gateway: {name}',
-    'Check on this machine: openclaw node status':
-        'Controllo su questa macchina: openclaw node status',
-    'Check on the gateway: openclaw nodes describe --node {name}':
-        'Controllo sul gateway: openclaw nodes describe --node {name}',
-    "The gateway still has to admit this machine: run 'nexgen openclaw pair' there, approve the device, then approve the node request.":
-        "Il gateway deve ancora ammettere questa macchina: lancia 'nexgen openclaw pair' là, approva il dispositivo, poi approva la richiesta del nodo.",
     'Node install failed (exit code {code}).':
         'Installazione del nodo fallita (codice {code}).',
-    "Node service did not start (exit code {code}). Try 'openclaw node status'.":
-        "Il servizio nodo non è partito (codice {code}). Prova 'openclaw node status'.",
     'A local gateway is not a reason to stop, but it is retired first: its own token and its own channels make the node fight the central gateway. --apply does that; the commands above leave it alone, so a machine with no channels can keep serving it.':
         'Un gateway locale non è un motivo per fermarsi, ma viene ritirato prima: il suo token e i suoi canali fanno litigare il nodo con il gateway centrale. Ci pensa --apply; i comandi qui sopra lo lasciano stare, così una macchina senza canali può continuare a servirlo.',
     'Do it on this machine: retire the local gateway, prepare the configuration and start the node service':
@@ -3068,8 +2632,6 @@ MESSAGES: dict[str, str] = {
         'Il link di ingresso è consumato: cancella il file in cui lo avevi messo.',
     'Or let the engine retire the local gateway first and attach for you:':
         "Oppure lascia che il motore ritiri prima il gateway locale e faccia l'aggancio:",
-    '  nexgen openclaw node --host <gateway address> --apply --join-file <file>':
-        '  nexgen openclaw node --host <indirizzo del gateway> --apply --join-file <file>',
     'Compact the agent chats that sat idle or grew too large':
         'Compatta le chat degli agenti rimaste ferme o diventate troppo grandi',
     'Show what would be compacted, change nothing':
@@ -3086,16 +2648,12 @@ MESSAGES: dict[str, str] = {
         '  Guardia del contesto: il job non è stato registrato, il gateway lo ha rifiutato.',
     '  Proactive check: skipped in dry-run.':
         '  Controllo proattivo: saltato in prova a vuoto.',
-    "  Proactive check: the scheduler did not answer, so no job was changed. Check it with 'openclaw automations list --all'.":
-        "  Controllo proattivo: lo scheduler non ha risposto, quindi nessun job è stato cambiato. Controlla con 'openclaw automations list --all'.",
     '  Proactive check: no enabled job runs it.':
         '  Controllo proattivo: nessun job attivo lo esegue.',
     "  Proactive check: no automation job matches it, so there was nothing to converge.":
         "  Controllo proattivo: nessun job di automazione corrisponde, quindi non c'era nulla da convergere.",
     "  Proactive check: '{name}' could not be edited.":
         "  Controllo proattivo: non è stato possibile modificare '{name}'.",
-    "  Proactive check: '{name}' runs as OpenClaw provisioned it, every {every}.":
-        "  Controllo proattivo: '{name}' gira come lo prepara OpenClaw, ogni {every}.",
     "  Proactive check: '{name}' could not be made light.":
         "  Controllo proattivo: non è stato possibile alleggerire '{name}'.",
     "  Proactive check: '{name}' runs every {every} in its own context, without tools.":
@@ -3110,8 +2668,6 @@ MESSAGES: dict[str, str] = {
         "  Controllo proattivo: non è stato possibile accendere '{name}'.",
     "An automation job runs the proactive check over the agent's own conversation: {jobs}. A run like that is one model call over everything that conversation holds, 78,717 tokens measured on this squad, at {count} runs a day.":
         "Un job di automazione esegue il controllo proattivo sulla conversazione dell'agente: {jobs}. Una esecuzione così è una chiamata al modello su tutto quello che quella conversazione contiene, 78.717 token misurati su questa squadra, per {count} esecuzioni al giorno.",
-    "Run 'nexgen openclaw setup': it converges the job to its own session, without the bootstrap files and without tools, every 6 hours. A full check stays an opt-in in squad.yaml (heartbeat: mode: full).":
-        "Esegui 'nexgen openclaw setup': porta il job in una sessione propria, senza i file di avvio e senza strumenti, ogni 6 ore. Un controllo completo resta una scelta in squad.yaml (heartbeat: mode: full).",
     "an unknown number of":
         "un numero non calcolabile di",
     "Engine plugin not deposited: depositing now...":
@@ -3122,36 +2678,22 @@ MESSAGES: dict[str, str] = {
         "Errore: il plugin del motore {plugin} non si è potuto depositare o verificare.",
     "Plugin deposit exception: {error}":
         "Eccezione nel deposito del plugin: {error}",
-    "OpenClaw state permissions corrected (removed group/world-writable).":
-        "Permessi della cartella di stato di OpenClaw corretti (tolto group/world-writable).",
     "The MCP connectors were not rendered: {error}":
         "I connettori MCP non sono stati resi: {error}",
     "Warning: could not inspect state directory permissions: {error}":
         "Avviso: non ho potuto ispezionare i permessi della cartella di stato: {error}",
-    'The retired heartbeat settings are still in this file ({paths}): OpenClaw schedules heartbeats as automation jobs and its doctor converts these keys into them.':
-        'Le impostazioni del battito ritirate sono ancora in questo file ({paths}): OpenClaw programma i battiti come job di automazione e il suo doctor converte queste chiavi in job.',
-    "Run 'openclaw doctor --fix' to convert them, then 'nexgen openclaw setup' to converge the migrated job.":
-        "Esegui 'openclaw doctor --fix' per convertirle, poi 'nexgen openclaw setup' per convergere il job migrato.",
     'Unknown: nothing here asked the scheduler, so whether a proactive check runs is unread.':
         'Sconosciuto: qui nessuno ha interrogato lo scheduler, quindi non si sa se un controllo proattivo gira.',
-    "Run 'nexgen openclaw doctor' (which asks the scheduler) or 'openclaw automations list --all'.":
-        "Esegui 'nexgen openclaw doctor' (che interroga lo scheduler) oppure 'openclaw automations list --all'.",
     "The proactive check is light, but it fires more often than four times a day: {jobs}. Every run is still a model call.":
         "Il controllo proattivo è leggero, ma parte più di quattro volte al giorno: {jobs}. Ogni esecuzione resta una chiamata al modello.",
-    "Run 'nexgen openclaw setup' to converge it to every 6 hours, or set 'heartbeat: every:' in squad.yaml to the cadence you want.":
-        "Esegui 'nexgen openclaw setup' per portarlo ogni 6 ore, oppure imposta 'heartbeat: every:' in squad.yaml alla cadenza che vuoi.",
     "The proactive check runs light: {jobs}, in its own session, without the bootstrap files and without tools.":
         "Il controllo proattivo gira leggero: {jobs}, in una sessione propria, senza i file di avvio e senza strumenti.",
     'No enabled automation job runs a proactive check{detail}.':
         'Nessun job di automazione attivo esegue un controllo proattivo{detail}.',
     "No automation job carries the engine's context guard declaration ({key}): no chat is compacted by it.":
         "Nessun job di automazione porta la dichiarazione della guardia del contesto ({key}): nessuna chat viene compattata.",
-    "Run 'nexgen openclaw setup' with the gateway up. A person who wants no compaction at all switches it off with NEXGEN_OPENCLAW_MAX_COMPACTIONS=0.":
-        "Esegui 'nexgen openclaw setup' con il gateway acceso. Chi non vuole nessuna compattazione la spegne con NEXGEN_OPENCLAW_MAX_COMPACTIONS=0.",
     'The context guard job is not as the engine declares it: {faults}.':
         'Il job della guardia del contesto non è come il motore lo dichiara: {faults}.',
-    "Run 'nexgen openclaw setup' with the gateway up: it re-declares the job with --no-deliver, and OpenClaw patches the one the same declaration key names.":
-        "Esegui 'nexgen openclaw setup' con il gateway acceso: ridichiara il job con --no-deliver, e OpenClaw aggiorna quello che porta la stessa chiave di dichiarazione.",
     "'{name}' is switched off":
         "'{name}' è spento",
     "'{name}' delivers every run ({mode})":
@@ -3184,8 +2726,6 @@ MESSAGES: dict[str, str] = {
         "L'ultima esecuzione non ha compattato nessuna delle chat in attesa. In attesa ora: {count}.",
     "The last context guard run could not read the chats, so none was compacted: {error}":
         "L'ultima esecuzione della guardia del contesto non è riuscita a leggere le chat, quindi non ne ha compattata nessuna: {error}",
-    "Run 'nexgen openclaw groom' and read the reason it prints.":
-        "Esegui 'nexgen openclaw groom' e leggi il motivo che stampa.",
     # --- I ruoli della macchina: il piano di --check ------------------------
     'Plan only: --check writes nothing.':
         'Solo piano: --check non scrive niente.',
@@ -3197,16 +2737,10 @@ MESSAGES: dict[str, str] = {
         'Installerei i comandi del motore in ~/.local/bin',
     "Would put the agents' sudo policy in place":
         'Metterei in vigore la politica sudo degli agenti',
-    'Would configure the OpenClaw gateway for loopback and Tailscale Serve':
-        'Configurerei il gateway OpenClaw su loopback e Tailscale Serve',
-    'Would configure the local OpenClaw gateway':
-        'Configurerei il gateway OpenClaw locale',
     'Would align CLIs, skills and MCP connectors':
         'Allineerei CLI, skill e connettori MCP',
     'Agent folders have no entry in configuration: {names}.':
         'Cartelle degli agenti non dichiarate nella configurazione: {names}.',
-    'Remove the unused folders from {path} or declare them under agents.entries in openclaw.json.':
-        'Rimuovi le cartelle inutilizzate da {path} o dichiarale sotto agents.entries in openclaw.json.',
     'These background jobs would run on a CLI harness that does not support isolated completion ({models}): {jobs}.':
         'Questi job in background girerebbero su un harness CLI che non supporta il completamento isolato ({models}): {jobs}.',
     'Configure a direct cloud model or fallback under agents.entries.main.model that is not a CLI harness.':
@@ -3214,76 +2748,44 @@ MESSAGES: dict[str, str] = {
     # --- l'esecuzione oraria del contesto: cosa compatta e cosa no -------------
     'No hourly context guard job is registered: an idle chat grows until its next message re-sends all of it.':
         "Nessun job orario della guardia del contesto è registrato: una chat inattiva cresce finché il messaggio successivo non la rimanda tutta.",
-    "Run 'nexgen openclaw setup' with the gateway up: it registers the hourly job ('nexgen openclaw groom').":
-        "Esegui 'nexgen openclaw setup' con il gateway acceso: registra il job orario ('nexgen openclaw groom').",
     "The hourly context guard '{name}' is switched off: nothing compacts an idle chat.":
         "La guardia del contesto oraria '{name}' è spenta: niente compatta una chat inattiva.",
-    "Run 'openclaw automations enable {job}' or 'nexgen openclaw setup'.":
-        "Esegui 'openclaw automations enable {job}' oppure 'nexgen openclaw setup'.",
     "The hourly context guard '{name}' has never finished a run: no chat has been compacted by it.":
         "La guardia del contesto oraria '{name}' non ha mai finito un'esecuzione: nessuna chat è stata compattata da lei.",
-    "Run 'nexgen openclaw groom' once by hand to see why, then 'openclaw automations runs {job}'.":
-        "Esegui una volta 'nexgen openclaw groom' a mano per capire perché, poi 'openclaw automations runs {job}'.",
     "The last context guard run ended '{status}': at least one chat it was asked to compact was not compacted.":
         "L'ultima esecuzione della guardia del contesto è finita '{status}': almeno una chat che doveva compattare non è stata compattata.",
-    "Run 'openclaw automations runs {job}' to read the failure, then 'nexgen openclaw groom'.":
-        "Esegui 'openclaw automations runs {job}' per leggere l'errore, poi 'nexgen openclaw groom'.",
     'The last context guard run was {age} ago, more than the {hours}h the hourly job promises: every idle chat is growing.':
         "L'ultima esecuzione della guardia del contesto è stata {age} fa, più delle {hours}h che il job orario promette: ogni chat inattiva sta crescendo.",
-    "Run 'openclaw automations list --all' and 'nexgen openclaw groom': the job is registered but its runs are not landing.":
-        "Esegui 'openclaw automations list --all' e 'nexgen openclaw groom': il job è registrato ma le sue esecuzioni non arrivano.",
     'The context guard has written no run record for {age}: no chat has been compacted since.':
         'La guardia del contesto non scrive un verbale da {age}: da allora nessuna chat è stata compattata.',
-    "Run 'openclaw automations list --all' to see whether the hourly job still runs, then 'nexgen openclaw groom' by hand.":
-        "Esegui 'openclaw automations list --all' per vedere se il job orario gira ancora, poi 'nexgen openclaw groom' a mano.",
     'The context guard ran {age} ago and left no record of its queue: what it compacted and what it left behind is unread.':
         "La guardia del contesto ha girato {age} fa e non ha lasciato traccia della sua coda: cosa ha compattato e cosa ha lasciato indietro non si sa.",
-    "Run 'nexgen openclaw groom' by hand once: it writes the record the doctor reads.":
-        "Esegui una volta 'nexgen openclaw groom' a mano: scrive il verbale che il doctor legge.",
     'Grooming is switched off ({variable}=0): {count} chats wait and none is compacted.':
         'La compattazione è spenta ({variable}=0): {count} chat aspettano e nessuna viene compattata.',
-    "Unset NEXGEN_OPENCLAW_MAX_COMPACTIONS in the gateway's environment to resume the hourly compaction.":
-        "Togli NEXGEN_OPENCLAW_MAX_COMPACTIONS dall'ambiente del gateway per riprendere la compattazione oraria.",
     'The last context guard run left {count} chats waiting and compacted none of them.':
         "L'ultima esecuzione della guardia del contesto ha lasciato {count} chat in attesa e non ne ha compattata nessuna.",
-    "Run 'nexgen openclaw groom' and read the reason it prints for each chat.":
-        "Esegui 'nexgen openclaw groom' e leggi il motivo che stampa per ogni chat.",
     'Last run {age} ago, {count} chats waiting.':
         'Ultima esecuzione {age} fa, {count} chat in attesa.',
     "{key}: {tokens} tokens, not compacted: lane '{lane}' has no idle compaction":
         "{key}: {tokens} token, non compattata: la corsia '{lane}' non ha compattazione a inattività",
-    '{key}: {tokens} tokens, OpenClaw answered compacted=false ({runtime})':
-        '{key}: {tokens} token, OpenClaw ha risposto compacted=false ({runtime})',
-    "An 'acp' chat cannot be compacted by this release at all: start a fresh session to shrink it. A chat OpenClaw refused is compacted once it is written to again.":
-        "Una chat 'acp' non è compattabile da questa release: apri una sessione nuova per rimpicciolirla. Una chat che OpenClaw ha rifiutato viene compattata quando ci si scrive di nuovo.",
     '{count} chat(s) on a lane this release cannot compact: {keys}':
         'Chat su una corsia che questa release non sa compattare: {count} ({keys})',
     "The Antigravity plugin had lost the engine's manual compaction: it is applied again, and {count} chat(s) of that backend are offered again.":
         'Il plugin Antigravity aveva perso la compattazione manuale del motore: viene riapplicata, e {count} chat di quel backend tornano in coda.',
-    "What OpenClaw spent, through the optional ccusage binary":
-        'Quanto ha speso OpenClaw, tramite il binario ccusage opzionale',
     "Only the days from this date on: 2026-11-14 or 20261114":
         'Solo i giorni da questa data in poi: 2026-11-14 oppure 20261114',
     "Cannot read the spend: {error}":
         'Non riesco a leggere la spesa: {error}',
-    "ccusage reported no OpenClaw spend for this period.":
-        'ccusage non ha riportato nessuna spesa OpenClaw per questo periodo.',
     "By agent, each session counted on the day it was last active:":
         'Per agente, ogni sessione contata nel giorno in cui è stata attiva l\'ultima volta:',
     "(no transcript)":
         '(nessuna trascrizione)',
-    "ccusage is not installed on this machine: the optional OpenClaw spend backend is skipped.":
-        'ccusage non è installato su questa macchina: il backend opzionale della spesa OpenClaw viene saltato.',
     "ccusage did not answer within {seconds} seconds: its numbers are not shown.":
         'ccusage non ha risposto entro {seconds} secondi: i suoi numeri non vengono mostrati.',
     "ccusage exited with code {code}: its numbers are not shown.":
         'ccusage è uscito con codice {code}: i suoi numeri non vengono mostrati.',
     "ccusage output format not understood ({detail}): its numbers are not shown.":
         'formato di output di ccusage non riconosciuto ({detail}): i suoi numeri non vengono mostrati.',
-    "Yesterday OpenClaw spent {cost} on {tokens} tokens.":
-        'Ieri OpenClaw ha speso {cost} su {tokens} token.',
-    "Yesterday OpenClaw spent {cost} on {tokens} tokens: {agents}.":
-        'Ieri OpenClaw ha speso {cost} su {tokens} token: {agents}.',
     # --- Strumenti da maintainer: nascosti dove non possono girare -----------------
     "Not a maintainer machine: the publishing tools are hidden here":
         'Non è una macchina da maintainer: qui gli strumenti di pubblicazione sono nascosti',
@@ -3320,8 +2822,6 @@ MESSAGES: dict[str, str] = {
         "Un'altra registrazione può avviare un gateway su questa macchina ({registrations}): un gateway per macchina è ciò che tiene due di loro fuori da una sola porta.",
     "Keep it if it is a second profile you meant. To remove it, run: {commands}":
         'Tienila se è un secondo profilo che volevi. Per rimuoverla, esegui: {commands}',
-    "Keep it if it is a second profile you meant; otherwise inspect it with 'openclaw doctor', which offers to remove a registration from an older release.":
-        "Tienila se è un secondo profilo che volevi, altrimenti guardala con 'openclaw doctor', che propone di rimuovere una registrazione di una release precedente.",
     "Another registration for the gateway is still on this machine: the managed service is not the only one.":
         "C'è ancora un'altra registrazione per il gateway su questa macchina: il servizio gestito non è l'unico.",
     "The engine leaves it alone: run the lines above if you do not need it.":
@@ -3332,8 +2832,6 @@ MESSAGES: dict[str, str] = {
         '(non ispezionata)',
     "The gateway service did not start: {error}":
         'Il servizio gateway non è partito: {error}',
-    "no answer from OpenClaw":
-        'nessuna risposta da OpenClaw',
     # --- il deploy della metà server: le righe che una persona legge ---
     "This engine has no commit to compare: the checkout is not a git repository.":
         'Questo motore non ha un commit da confrontare: il checkout non è un repository git.',
@@ -3413,8 +2911,6 @@ MESSAGES: dict[str, str] = {
         "Il plugin legge i suoi interruttori da plugins.entries.{plugin}.config.",
     "The plugin still reads its switches from nexgen.config.json: the file is kept for one release and then removed.":
         "Il plugin legge ancora i suoi interruttori da nexgen.config.json: il file resta per una release e poi viene rimosso.",
-    "Run 'nexgen openclaw setup' with the gateway stopped: it writes the same switches to plugins.entries.{plugin}.config.":
-        "Lancia 'nexgen openclaw setup' con il gateway fermo: scrive gli stessi interruttori in plugins.entries.{plugin}.config.",
 
     # --- plugin_claude.py: Claude Code come plugin nativo, spento di default ---
     "Claude Code plugin rendered in {path} and installed through `claude plugin`":
@@ -3438,7 +2934,6 @@ MESSAGES: dict[str, str] = {
     "Skill '{name}': the Claude view moved into the plugin":
         "Skill '{name}': la vista di Claude è passata nel plugin",
 
-    # --- openclaw/parity.py e parity_probe.py: quanto costa una harness dentro OpenClaw ---
     "The {lane} command is not installed here.":
         "Il comando {lane} non è installato qui.",
     "The {lane} command did not answer within {seconds} seconds.":
@@ -3451,8 +2946,6 @@ MESSAGES: dict[str, str] = {
         "Non ho capito la risposta di {lane} ({detail}).",
     "The agent declares no model, so the two sides cannot be compared.":
         "L'agente non dichiara un modello, quindi le due parti non si possono confrontare.",
-    "OpenClaw adds {overhead:,} input tokens to this call, over the {limit:,} the owner allows.":
-        "OpenClaw aggiunge {overhead:,} token di input a questa chiamata, oltre i {limit:,} che il proprietario concede.",
     "No configured agent runs on this lane.":
         "Nessun agente configurato gira su questa corsia.",
     "This machine reads the Vault and must not publish it ({reason}), and the vault-library writes "
@@ -3463,33 +2956,6 @@ MESSAGES: dict[str, str] = {
         "possiede il Vault, e rilascia da lì.",
     "The record could not be written to {target} ({error}); it is in {path}.":
         "Non ho potuto scrivere il record in {target} ({error}); è in {path}.",
-    "No OpenClaw token parity record this machine can read: nothing proves a harness inside "
-    "OpenClaw costs what it costs run directly.":
-        "Nessun record di parità dei token di OpenClaw leggibile da questa macchina: niente dimostra che "
-        "una harness dentro OpenClaw costi quanto costa eseguita direttamente.",
-    "Run 'nexgen openclaw parity' on the gateway: it measures each lane and keeps the record.":
-        "Lancia 'nexgen openclaw parity' sul gateway: misura ogni corsia e tiene il record.",
-    "OpenClaw's overhead is over the {limit:,} input tokens the owner allows on {lanes}.":
-        "L'overhead di OpenClaw supera i {limit:,} token di input concessi dal proprietario su {lanes}.",
-    "Run 'nexgen openclaw parity' on the gateway after fixing the lane: no release ships "
-    "on this record.":
-        "Lancia 'nexgen openclaw parity' sul gateway dopo aver sistemato la corsia: nessuna release "
-        "parte con questo record.",
-    "Run 'nexgen openclaw parity' on the gateway: the record has to describe the release "
-    "that is shipping.":
-        "Lancia 'nexgen openclaw parity' sul gateway: il record deve descrivere la release che sta partendo.",
-    "The OpenClaw token parity record was measured on OpenClaw {recorded}, and this machine "
-    "runs {installed}.":
-        "Il record di parità dei token è stato misurato su OpenClaw {recorded}, e questa macchina "
-        "esegue {installed}.",
-    "Run 'nexgen openclaw parity' on the gateway: a new OpenClaw is a new prompt to measure.":
-        "Lancia 'nexgen openclaw parity' sul gateway: un nuovo OpenClaw è un nuovo prompt da misurare.",
-    "OpenClaw token parity {age}: {worst}.":
-        "Parità dei token di OpenClaw {age}: {worst}.",
-    "The OpenClaw token parity record carries no date this machine can read.":
-        "Il record di parità dei token non porta una data che questa macchina sappia leggere.",
-    "The OpenClaw token parity record is {days} days old, and {allowed} is the limit.":
-        "Il record di parità dei token ha {days} giorni, e il limite è {allowed}.",
     "is undated":
         "non ha data",
     "was measured less than a day ago":
@@ -3506,8 +2972,6 @@ MESSAGES: dict[str, str] = {
     "The limit is {limit:,} input tokens per call.":
         "{measured} misurate, {failed} fallite, {skipped} non misurabili, su {total} corsie. "
         "Il limite è {limit:,} token di input per chiamata.",
-    "Cannot read the OpenClaw configuration at {path}{detail}.":
-        "Non riesco a leggere la configurazione di OpenClaw in {path}{detail}.",
     "Unknown lane {lane}: this measures {lanes}.":
         "Corsia sconosciuta: {lane}. Quelle misurate sono {lanes}.",
     "Dry run: {count} lane(s), nothing is called and nothing is written.":
@@ -3516,8 +2980,6 @@ MESSAGES: dict[str, str] = {
         "in {folder}",
     "The record would be written to {path}.":
         "Il record finirebbe in {path}.",
-    "Measure what each harness costs natively and inside OpenClaw":
-        "Misura quanto costa ogni harness da sola e dentro OpenClaw",
     "Measure one lane only: google-antigravity-cli, claude-cli or codex-cli":
         "Misura una sola corsia: google-antigravity-cli, claude-cli o codex-cli",
     "Print the commands a run would start, and spend nothing":

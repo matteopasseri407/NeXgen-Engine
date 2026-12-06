@@ -5,7 +5,7 @@ into one message and hand it to the megaphone. Nothing here decides whether the
 run succeeded: the caller passes the summary the run recorded, the session it
 kept, or the failure that stopped it.
 
-Why the megaphone and not `openclaw message send` from somewhere else: the
+Why the megaphone and not a message sent from somewhere else: the
 engine has exactly one surface allowed to speak to the person (contract
 invariant 7). A second one would be the same alert arriving twice, or a channel
 the person configured that nobody else knows about. Council calls a run that

@@ -68,22 +68,9 @@ che monitora non suona quando quella cosa non parte.
 
 Consegna attraverso questi trasporti, in questo ordine, e solo il desktop aspetta che tutti gli altri falliscano:
 
-1. **OpenClaw**, quando `openclaw` è nel `PATH` e una destinazione è configurata: `NEXGEN_ALERT_CHANNEL` (per esempio
-   `telegram`) più `NEXGEN_ALERT_TARGET` (l'id della chat, `@username`, `channel:<id>` e così via, nella forma che
-   documenta `openclaw message send`). Quando il canale è `telegram` e nessun target è impostato, `TELEGRAM_CHAT_ID` fa
-   da target, così una macchina che conosce già la sua chat non lo dice due volte. L'allarme viaggia come testo
-   semplice, un solo elemento argv e mai una riga di comando montata a mano, con `stdin` chiuso e un tetto di venti
-   secondi. Su Windows lo shim `openclaw.cmd` di npm viene risolto in `node` più il
-   `node_modules/openclaw/openclaw.mjs` del pacchetto, perché Windows avvia un file batch solo tramite `cmd.exe`, che
-   rileggerebbe `&`, `|`, `^` e `%` dentro un allarme che porta messaggi di errore e nomi di file; quando quella voce o
-   node stesso mancano, OpenClaw non è un trasporto su quella macchina. Un'uscita diversa da zero, un timeout o un
-   binario mancante non sono un errore: prende l'allarme il trasporto successivo.
-2. **Telegram diretto**, con `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`, per una macchina senza OpenClaw. Non gira mai
-   dietro un allarme già consegnato da OpenClaw: dove OpenClaw possiede il canale Telegram, la sua consegna e la Bot API
-   sono la stessa destinazione, e mandarle entrambe è lo stesso messaggio due volte.
-3. **Un webhook**, con `AGENT_ALERT_WEBHOOK_URL`, a meno che OpenClaw abbia già portato l'allarme: un allarme raggiunge
-   una sola superficie, e un webhook che ripete ciò che l'harness ha consegnato è lo stesso allarme due volte.
-4. **Il desktop**, solo quando niente prima di lui ha consegnato.
+1. **Telegram diretto**, con `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
+2. **Un webhook**, con `AGENT_ALERT_WEBHOOK_URL`: un'altra superficie che la persona ha configurato.
+3. **Il desktop**, solo quando niente prima di lui ha consegnato.
 
 ### Il battito di liveness
 

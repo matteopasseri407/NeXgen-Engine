@@ -411,7 +411,7 @@ def _section_for_tool(section_heading: str | None, section: str | None) -> str:
 
     read_note calls it `section` and update_section `section_heading`, and a model
     that has just read a section reuses the name it saw: that call used to fail
-    validation (seen on OpenClaw). Both name the same thing; two different values
+    validation (seen in practice). Both name the same thing; two different values
     are refused rather than guessed between.
     """
     if section_heading and section and section_heading != section:

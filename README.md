@@ -21,22 +21,20 @@
 
 **Make the AI subscriptions you already pay for work as one team, across all your machines.**
 
-NeXgen Engine is one Git repository that configures Claude Code, Codex, OpenCode, Antigravity and OpenClaw from a single source, and keeps them aligned on every PC you use.
+NeXgen Engine is one Git repository that configures Claude Code, Codex, OpenCode and Antigravity from a single source, and keeps them aligned on every PC you use.
 
 ## What you get
 
-- More out of the flat plans. `nexgen quota` reads what the harnesses on this machine already wrote about their own usage: what each plan has used, the percentage where the provider publishes one, the reset time when it is known, and how old the reading is. A window it cannot measure from here says so instead of showing a guess. If you install the optional [tokscale](https://github.com/junhoyeo/tokscale) binary, its live per-provider quotas are shown too, from one line of `quota.yaml` and off by a single word. If you declare a fallback chain in `quota.yaml`, `nexgen openclaw setup` writes it into the OpenClaw agents the engine creates: once the last reading is past the line, 95% by default, the next turn starts on the next model instead of running into a spent plan. See [quota.md](docs/quota.md).
-- What the bot itself spent. `nexgen openclaw cost` reads the transcripts OpenClaw already wrote, through the optional [ccusage](https://github.com/ccusage/ccusage) binary (MIT), and answers per day, per session and per agent: the daily and session views of both the JSONL and the per-agent SQLite, so a session is attributed to the folder that owns it and yesterday's bill has a name on it. `nexgen openclaw doctor` adds it as one line, never red. See [openclaw.md](docs/openclaw.md#what-the-bot-spent).
+- More out of the flat plans. `nexgen quota` reads what the harnesses on this machine already wrote about their own usage: what each plan has used, the percentage where the provider publishes one, the reset time when it is known, and how old the reading is. A window it cannot measure from here says so instead of showing a guess. If you install the optional [tokscale](https://github.com/junhoyeo/tokscale) binary, its live per-provider quotas are shown too, from one line of `quota.yaml` and off by a single word. See [quota.md](docs/quota.md).
 
 - Models from different vendors on the same job. `council` convenes the CLIs you already have as seats, each on its own model, to brainstorm, attack a plan or review code written by another vendor. It is opt-in: with no `seats.yaml` there is no Council. See [council.md](docs/council.md). A supervised task goes further: a frontier model writes the brief, a cheap worker carries it out headless in a session of its own harness on a flat plan chosen with `nexgen quota`, and the engine keeps the files, the cost register and the gates that run before anyone reviews a diff, and closes the turn's whole process tree when it ends. That part is a preview, and the docs say what the gates do not guarantee. See [supervision.md](docs/supervision.md).
 
 - Connectors and skills configured once. One MCP manifest and one skills manifest in the Vault are rendered into each CLI's own native format by `nexgen sync`. The merge is additive, so a server you added by hand survives. Claude Desktop is the exception: it gets only the connectors you opt into with `desktop_allow: true` (read-only servers) or `desktop_allow: write` (a writer you explicitly accept there). See [sync-contract.md](docs/sync-contract.md) and [what-gets-written.md](docs/what-gets-written.md).
 
-- Several PCs from one source. `nexgen sync` applies the configuration on each machine and `nexgen doctor` reports what drifted. Secrets live in one age-encrypted file with a key per enrolled machine, and OAuth refresh tokens are stored per host, so a token that rotates on one PC does not break another. See [roles.md](docs/roles.md).
+- Several PCs from one source. `nexgen sync` applies the configuration on each machine and `nexgen doctor` reports what drifted. Secrets live in one age-encrypted file with a key per enrolled machine, and OAuth refresh tokens are stored per host, so a token that rotates on one PC does not break another.
 
 - Memory you can read and diff. The KnowledgeVault is Markdown in Git: notes, decisions and project state. Writes go through the Vault MCP, which checks the note or section hash first and refuses a stale replacement. See [architecture-contract.md](docs/architecture-contract.md).
 
-- The bot that answers while your PCs are off. OpenClaw runs on the machine that stays on and is the one you reach from the chat channels you already use, Telegram among them: an agent squad declared in `squad.yaml`, one node per PC and channel bindings that route a chat to the right agent. It sits beside the apps you work in, which `nexgen sync` configures, and its web panel and phone app use the subscriptions you already pay for. See [openclaw.md](docs/openclaw.md) and [squad.md](docs/squad.md).
 
 ## Demo
 
@@ -79,7 +77,7 @@ Claude · Codex ·          Zero-Passphrase (0600)        CAS Locked Git Notes
 OpenCode · Antigravity    Per-Host OAuth Slots          Link Hygiene Map
 ```
 
-Every file these commands create is listed in [what-gets-written.md](docs/what-gets-written.md). The one write outside your home directory is the server role's sudo policy, described in [roles.md](docs/roles.md).
+Every file these commands create is listed in [what-gets-written.md](docs/what-gets-written.md).
 
 ## Quick start
 
@@ -107,11 +105,7 @@ Update a package install with the manager that installed it. Releases publish a 
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
 cd ~/KnowledgeVault
-# Pick the command for this machine's role (see docs/roles.md):
-sh install.sh --role server      # headless Linux gateway, always on
-sh install.sh --role node        # node joining an existing gateway
-sh install.sh --role standalone  # local PC with its own gateway
-# Windows PowerShell: .\install.ps1 -Role <server|node|standalone>
+sh install.sh        # Windows PowerShell: .\install.ps1
 ```
 
 The installer runs the bootstrap. Verify it, then align and check whenever you change something:

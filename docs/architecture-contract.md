@@ -66,21 +66,9 @@ when that thing fails to start.
 
 It delivers through these transports in this order, and only the desktop waits for all the others to fail:
 
-1. **OpenClaw**, when `openclaw` is on `PATH` and a destination is configured: `NEXGEN_ALERT_CHANNEL` (for example
-   `telegram`) plus `NEXGEN_ALERT_TARGET` (the chat id, `@username`, `channel:<id>`, and so on, in the form
-   `openclaw message send` documents). When the channel is `telegram` and no target is set, `TELEGRAM_CHAT_ID` is the
-   target, so a machine that already knows its chat does not say it twice. The alert travels as plain text, one argv
-   element and never a command line assembled by hand, with `stdin` closed and a twenty-second ceiling. On Windows the
-   npm `openclaw.cmd` shim is resolved to `node` plus the package's own `node_modules/openclaw/openclaw.mjs`, because
-   Windows starts a batch file only through `cmd.exe`, which would re-read `&`, `|`, `^` and `%` inside an alert that
-   carries error messages and file names; when that entry or node itself is missing, OpenClaw is not a transport on
-   that machine. A non-zero exit, a timeout or a missing binary is not an error: the next transport takes the alert.
-2. **Telegram directly**, with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, for a machine without OpenClaw. It never
-   runs behind a delivered OpenClaw alert: where OpenClaw owns the Telegram channel, its delivery and the Bot API are
-   the same destination, and sending both is the same message twice.
-3. **A webhook**, with `AGENT_ALERT_WEBHOOK_URL`, unless OpenClaw already carried the alert: one alert reaches one
-   surface, and a webhook repeating what the harness delivered is the same alarm twice.
-4. **The desktop**, only when nothing before it delivered.
+1. **Telegram directly**, with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+2. **A webhook**, with `AGENT_ALERT_WEBHOOK_URL`: one more surface the person configured.
+3. **The desktop**, only when nothing before it delivered.
 
 ### The liveness beat
 

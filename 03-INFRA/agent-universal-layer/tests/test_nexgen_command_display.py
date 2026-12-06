@@ -18,9 +18,9 @@ POSIX_NPM = "/opt/my tools/npm"
 def test_on_windows_a_path_with_a_space_is_quoted_the_way_createprocess_reads_it(pretend_os):
     pretend_os(processes, "nt")
 
-    line = processes.command_line_text([WINDOWS_NPM, "install", "-g", "openclaw@1"])
+    line = processes.command_line_text([WINDOWS_NPM, "install", "-g", "left-pad@1"])
 
-    assert line == subprocess.list2cmdline([WINDOWS_NPM, "install", "-g", "openclaw@1"])
+    assert line == subprocess.list2cmdline([WINDOWS_NPM, "install", "-g", "left-pad@1"])
     assert f'"{WINDOWS_NPM}" install' in line
 
 
@@ -35,4 +35,4 @@ def test_on_posix_a_path_with_a_space_is_shell_quoted(pretend_os):
 def test_a_plain_command_is_left_alone(pretend_os):
     pretend_os(processes, "posix")
 
-    assert processes.command_line_text(["openclaw", "gateway", "start"]) == "openclaw gateway start"
+    assert processes.command_line_text(["gemini", "gateway", "start"]) == "gemini gateway start"

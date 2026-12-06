@@ -45,7 +45,6 @@ script persists none of your answers. Nothing here needs admin or root.
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml` | `~/.codex/skills/` (the root `codex debug prompt-input` lists, verified on codex-cli 0.155.1) and the shared `~/.agents/skills/` catalog the Codex/ChatGPT app reads, per skill with `codex` in `targets`. Both views are written: one CLI version reading only the first would otherwise end up with no user skill at all |
 | OpenCode v2 | `~/.config/opencode/AGENTS.md`, a symlink to this repo's `AGENTS.md` (V2 accepts the `instructions` array but never resolves it, so it is no longer written; engine-added entries are removed once, user entries stay) | `mcp.servers` in `opencode.jsonc` or `opencode.json`, with the flat V1 layout migrated once, plus the native `plugins` and `permissions` keys (`plugin` and `permission` migrate once, user rules are never overridden) | `~/.config/opencode/skills/` native views and the shared `~/.agents/skills/` catalog, per skill with `opencode` in `targets` |
 | Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json`\* | three folders at once, see below |
-| OpenClaw | the managed block in each agent workspace's `AGENTS.md` (`agents.entries.<id>.workspace`, else `agents.defaults.workspace`, else `<state dir>/workspace`); OpenClaw has no pointer file of its own | `mcp.servers` in `~/.openclaw/openclaw.json`, or the file `OPENCLAW_CONFIG_PATH` names, or `OPENCLAW_STATE_DIR/openclaw.json` | the shared `~/.agents/skills/` catalog, which OpenClaw discovers itself, per skill with `openclaw` in `targets` |
 | DeepSeek Harness | `$DSH_HOME/AGENTS.md` (`~/.dsh/AGENTS.md`), a symlink to this repo's `AGENTS.md`: the harness reads it first in its user-global chain, before the shared `~/.agents/AGENTS.md` | `mcp-manager.config.servers` in `<dsh_home>/profiles/desktop/cordis.patch.yml`, where `dsh_home` is `$DSH_HOME` or `~/.dsh`; every other entry of that patch is preserved | the shared `~/.agents/skills/` catalog, which DSH discovers itself, per skill with `dsh` in `targets` |
 
 `exposure` does not decide whether a skill gets a view. A declared skill is linked into every runtime named in its
@@ -82,24 +81,6 @@ of the copies. Two real files that disagree are never overwritten: the render st
 These are patches to files that must already exist, because each CLI creates its own default config the first time you
 open it. Nothing here creates a CLI's config from scratch; if you never opened a chosen CLI, that step is skipped for
 it.
-
-### OpenClaw: three rules its schema does not let you guess
-
-OpenClaw is the harness with the interface (web panel, phone app) through which the other harnesses are used, so its
-file is its own: the engine writes only the `mcp.servers` table and leaves models, channels and gateway settings alone.
-Three rules of its schema silently cost you a connector, so the renderer enforces them:
-
-- The URL is validated before `${VAR}` is substituted. A `${VAR}` left in the `url` field is refused, so the URL is
-  written already resolved from the variable the manifest names. If that variable is unset, the server is skipped the
-  way `require_env` skips one.
-- An http server needs `"transport": "streamable-http"`. Without it the handshake times out and nothing explains why.
-- A Python MCP server dies with `UnicodeEncodeError` on Windows as soon as a value carries an accent or an emoji.
-  Every server whose command is a Python interpreter (`python`, `python3`, `py`, or a virtualenv's `.exe`) receives
-  `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` in its environment, on every platform.
-
-Timeouts are converted from the manifest's seconds to `connectionTimeoutMs` and `requestTimeoutMs`, and a `tools_deny`
-list becomes `"toolFilter": {"exclude": [...]}`. Secrets stay references (`"Authorization": "Bearer ${NAME}`), never
-values.
 
 ### DeepSeek Harness: one patch entry, and an environment the harness scrubs
 
@@ -227,8 +208,8 @@ writers.
   `skipDangerousModePermissionPrompt` belong to Claude and to whoever picks the mode in its settings screen, and an
   earlier engine that re-asserted them on every cycle could revert that choice. A `posture` block left in the private
   manifest is ignored, and `nexgen doctor` says so once.
-- OpenCode, Antigravity and OpenClaw guardrail hooks, from the same manifest and the same step. A guardrail hook can
-  target `opencode`, `antigravity` or `openclaw` in addition to, or instead of, `claude`. Each CLI's native hook
+- OpenCode and Antigravity guardrail hooks, from the same manifest and the same step. A guardrail hook can
+  target `opencode` or `antigravity` in addition to, or instead of, `claude`. Each CLI's native hook
   contract differs from Claude's, so a thin engine-owned adapter translates it to and from the stdin and stdout JSON
   shape the guardrail body already speaks; the body stays the same private vault file for every CLI it targets. All
   four adapters share one core (`nexgen-guardrail-core.mjs`, deployed beside each) and record every consultation in
@@ -261,14 +242,6 @@ writers.
     `artifactReviewPolicy` are the app's own settings and are not written. This step runs when the `agy` CLI has run
     here **or** when the Antigravity App or IDE has: they all read that same global `hooks.json`, so a machine with
     the app and no CLI is guarded too.
-  - OpenClaw: a native plugin directory, `<openclaw state dir>/extensions/nexgen-guardrail/`, holding the adapter
-    (`index.mjs`), `package.json`, `openclaw.plugin.json`, the shared core, the declared body under `hooks/` and the
-    sidecar. The plugin answers `before_tool_call` for the tools that carry a shell command (`exec`, `process`,
-    `terminal`, `code_execution`): a denial blocks the call, a question becomes an approval request. `openclaw.json` is
-    never touched by this step, because editing `plugins.*` under a running gateway breaks it, so enabling the plugin
-    is `nexgen openclaw setup` with the gateway stopped, and `nexgen doctor` reports "deposited but not enabled" until
-    then. The hook covers only the calls OpenClaw executes itself; an agent on the `claude-cli` or `codex` runtime runs
-    its tools inside that CLI, where its own guardrail already applies.
   - Codex: `codex-guardrail-adapter.mjs` is copied to `~/.codex/codex-guardrail-adapter.mjs` and registered as a
     `PreToolUse` entry with the matcher `Bash` in `~/.codex/hooks.json`, next to the hooks you wrote yourself: the
     engine finds its own entry by its command and never touches another group, event or file. The declared body goes

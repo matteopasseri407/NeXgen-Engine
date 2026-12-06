@@ -1,8 +1,8 @@
 """`nexgen usage`: what this machine spent, per provider, and never a number it did not read.
 
-OpenClaw's `/usage cost` sums its own session logs, so an agent on a subscription
-reads as $0 and the flat lane that was paid for is invisible. The engine's answer
-is the readings it already owns, grouped by provider, and a lane it cannot read
+A harness that sums its own session logs reads a subscription agent as $0, and the
+flat lane that was paid for is invisible. The engine's answer is the readings it
+already owns, grouped by provider, and a lane it cannot read
 says so instead of showing a zero. Every source here is a file in `tmp_path`.
 """
 from __future__ import annotations
