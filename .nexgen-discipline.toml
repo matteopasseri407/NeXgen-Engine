@@ -177,4 +177,9 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_contracts.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_local_seat.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_seat_verdict.py",
+  # 2026-12-06: the owner asked for a prune of the tests nothing needs: two files whose cases a dedicated suite repeats
+  # (the lock, the manifest, the git state, the doctor), and the test of `processes.command_line_text`, which no code calls.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_phase1.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_phase4.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_command_display.py",
 ]
