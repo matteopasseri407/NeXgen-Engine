@@ -300,6 +300,38 @@ def _scheduled_task_invokes_wrapper(task_name: str, wrapper_path: Path) -> bool:
     return str(wrapper_path) in r.stdout
 
 
+#: The logon task 3.4.0 installed to look for updates; its wrapper now starts a
+#: stub that does nothing, so both are debris a sync removes when it finds them.
+LEGACY_UPDATE_CHECK_TASK = "NeXgen Engine Update Check"
+LEGACY_UPDATE_CHECK_WRAPPER = "nexgen-update-check-hidden.vbs"
+
+
+def _delete_scheduled_task(task_name: str) -> bool:
+    """Deletes one task when it is there, and says whether it was. The whole
+    command is behind this function so a test can replace it and never run
+    schtasks against the real Task Scheduler."""
+    query = _run_external(["schtasks.exe", "/Query", "/TN", task_name], timeout=30)
+    if query.returncode != 0:
+        return False
+    deleted = _run_external(["schtasks.exe", "/Delete", "/TN", task_name, "/F"], timeout=30)
+    return deleted.returncode == 0
+
+
+def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
+    """Drops the retired update-check task and the VBS it launched, if either is here."""
+    removed_task = _delete_scheduled_task(LEGACY_UPDATE_CHECK_TASK)
+    wrapper = home / ".local" / "state" / LEGACY_UPDATE_CHECK_WRAPPER
+    if wrapper.is_file() or wrapper.is_symlink():
+        try:
+            wrapper.unlink()
+            removed_task = True
+            log(f"scheduled-task: removed the retired update-check wrapper {wrapper.name}")
+        except OSError as exc:  # nexgen: allow reason="a wrapper the system holds open is retried on the next cycle and never blocks the install"
+            log(f"scheduled-task: cannot remove the retired update-check wrapper ({type(exc).__name__})")
+    if removed_task:
+        log(f"scheduled-task: removed the retired '{LEGACY_UPDATE_CHECK_TASK}' task")
+
+
 def _render_wrapper(
     *,
     script_path: Path,
@@ -350,6 +382,7 @@ def install_scheduled_task(
     """Creates/updates the Windows scheduled tasks (guard every 30 min + hourly heartbeat)."""
     if _host_mutations_disabled():
         return True
+    _remove_legacy_update_check(home, log)
     task_name = "KnowledgeVault Agent Sync"
     # The shim `install_shims` wrote earlier in the cycle: current launcher
     # name first, the historical alias as fallback.

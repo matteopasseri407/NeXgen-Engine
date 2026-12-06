@@ -124,7 +124,46 @@ def test_an_alias_that_names_no_installed_version_keeps_todays_behaviour(tmp_pat
     assert str(old) in entries
 
 
-# --------------------------------------------- the doctor and the unit's engine
+# --------------------------------------------- the retired update-check task
+
+
+def test_the_retired_update_check_task_and_its_wrapper_are_removed(tmp_path: Path, monkeypatch) -> None:
+    """3.4.0 left a logon task that runs a stub doing nothing; a sync sweeps both away.
+
+    The delete command lives in `_delete_scheduled_task`, which this test replaces:
+    no test touches the real Task Scheduler.
+    """
+    home = tmp_path / "home"
+    wrapper = home / ".local" / "state" / "nexgen-update-check-hidden.vbs"
+    wrapper.parent.mkdir(parents=True)
+    wrapper.write_text("stub", encoding="utf-8")
+    deleted: list[str] = []
+    notes: list[str] = []
+    monkeypatch.setattr(scheduler, "_delete_scheduled_task", lambda name: deleted.append(name) or True)
+
+    scheduler._remove_legacy_update_check(home, notes.append)
+
+    assert deleted == ["NeXgen Engine Update Check"]
+    assert not wrapper.exists()
+    assert any("update-check" in note for note in notes)
+
+
+def test_installing_the_tasks_sweeps_the_retired_update_check_first(tmp_path: Path, monkeypatch) -> None:
+    """The sweep runs even when the rest of the install cannot: the leftover is not kept."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.delenv(scheduler.HOST_MUTATIONS_DISABLED_ENV, raising=False)
+    swept: list[Path] = []
+    monkeypatch.setattr(scheduler, "_remove_legacy_update_check", lambda h, log: swept.append(h))
+
+    installed = scheduler.install_scheduled_task(
+        home=home, engine_root=tmp_path / "engine", vault_data=tmp_path / "vault",
+        vault=tmp_path / "vault", branch="main", log=lambda _message: None,
+    )
+
+    assert installed is False  # no shim yet: the old path still returns before installing
+    assert swept == [home]
+
 
 
 def _unit_with_engine(home: Path, name: str, engine: Path) -> None:
