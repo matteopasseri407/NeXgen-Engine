@@ -226,11 +226,17 @@ OPENCODE_CONFIG_NAMES: tuple[str, ...] = ("opencode.jsonc", "opencode.json", "co
 def opencode_config_dir(home: Path | None = None) -> Path:
     """The directory holding OpenCode's global configuration.
 
-    Honors `XDG_CONFIG_HOME` like OpenCode itself does: without it the
-    engine reads and writes `~/.config/opencode` while the CLI on an
-    XDG-redirected machine reads elsewhere, and every render, backup and
-    revert operates on the wrong file while reporting success.
+    `$OPENCODE_CONFIG_DIR` wins when set: Orca launches an OpenCode pane with its
+    own overlay directory there, and a sync that kept writing `~/.config/opencode`
+    would leave that pane with the previous copy. Honors `XDG_CONFIG_HOME` like
+    OpenCode itself does: without it the engine reads and writes
+    `~/.config/opencode` while the CLI on an XDG-redirected machine reads
+    elsewhere, and every render, backup and revert operates on the wrong file
+    while reporting success.
     """
+    override = os.environ.get("OPENCODE_CONFIG_DIR")
+    if override:
+        return Path(override).expanduser()
     xdg = os.environ.get("XDG_CONFIG_HOME")
     if xdg:
         return Path(xdg).expanduser() / "opencode"
@@ -283,16 +289,36 @@ def opencode_skills_dir(home: Path | None = None) -> Path:
     return opencode_config_dir(home) / "skills"
 
 
+def claude_config_dir(home: Path | None = None) -> Path:
+    """Claude Code's configuration directory: `$CLAUDE_CONFIG_DIR` wins when set.
+
+    Orca moves a managed Claude profile there, and Claude Code itself keeps every
+    `~/.claude` path under it. The one exception is `.claude.json`, which sits
+    beside the directory until the variable moves it inside (see `claude_config`).
+    """
+    override = os.environ.get("CLAUDE_CONFIG_DIR")
+    if override:
+        return Path(override).expanduser()
+    return resolve_home(home) / ".claude"
+
+
 def claude_config(home: Path | None = None) -> Path:
     """Claude Code's MCP configuration (session/trust state lives here too,
-    which is why only additive writes are safe on it)."""
+    which is why only additive writes are safe on it).
+
+    Without the variable this is `~/.claude.json`, not a file inside `~/.claude`;
+    with it, Claude Code moves that file under the chosen directory.
+    """
+    override = os.environ.get("CLAUDE_CONFIG_DIR")
+    if override:
+        return Path(override).expanduser() / ".claude.json"
     return resolve_home(home) / ".claude.json"
 
 
 def claude_settings(home: Path | None = None) -> Path:
     """Claude Code's posture/hook settings (written only by Claude itself
     on first launch -- never a valid installed-signal, see the runtimes)."""
-    return resolve_home(home) / ".claude" / "settings.json"
+    return claude_config_dir(home) / "settings.json"
 
 
 def claude_desktop_config(home: Path | None = None) -> Path:
