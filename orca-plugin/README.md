@@ -61,3 +61,7 @@ Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato 
     nexgen update --yes --json
 
 Altro il plugin non lancia. L'unico file che legge fuori da `nexgen` è `agent-guard-liveness`, nella cartella di stato del motore, per sapere quando è finito l'ultimo giro.
+
+## Aspetto
+
+I pannelli usano solo i componenti di Orca e i suoi colori di tema, in chiaro e in scuro: un pannello "components" non può caricare caratteri né fogli di stile, quindi il carattere del sito (Manrope, blu-nero, italiano diretto) passa dai testi, dalla gerarchia e dalla spaziatura, non dai colori. Una colonna sola, niente tabelle larghe, nessun caricamento dalla rete.

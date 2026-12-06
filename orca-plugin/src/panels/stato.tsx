@@ -13,7 +13,6 @@ import {
   set,
   Spinner,
   Stack,
-  Table,
   Text
 } from 'orca'
 import type { PanelContext } from 'orca'
@@ -109,20 +108,20 @@ function Alignment({ stato }: { stato: Stato }) {
   const alignment = stato.alignment
   if (!alignment) return null
   if (alignment.aligned) {
-    return <Callout tone="success" title="La macchina è allineata" />
+    return <Callout tone="success" title="Tutto è allineato" />
   }
   const count = alignment.pending.length
   return (
-    <Callout tone="warning" title="C'è qualcosa da rifare">
+    <Callout tone="warning" title="Qualcosa non è allineato">
       <Stack gap="xs">
         <Text size="xs">
           {count === 1
-            ? 'Il motore rifarebbe una cosa al prossimo giro di allineamento.'
-            : `Il motore rifarebbe ${count} cose al prossimo giro di allineamento.`}
+            ? 'Il motore sistemerà una cosa al prossimo allineamento.'
+            : `Il motore sistemerà ${count} cose al prossimo allineamento.`}
         </Text>
         {count === 0 ? (
           <Text size="xs" muted>
-            Il motore vede una differenza ma non ne scrive il motivo.
+            Il motore vede una differenza ma non dice quale.
           </Text>
         ) : null}
         {alignment.attention > 0 ? (
@@ -146,13 +145,13 @@ function Doctor({ stato }: { stato: Stato }) {
   return (
     <Stack gap="xs">
       <Row gap="xs" align="center" wrap>
-        <Text size="sm" weight="medium">
-          Doctor
+        <Text size="sm" weight="semibold">
+          Controllo della macchina
         </Text>
         <Badge tone={doctor.healthy ? 'success' : 'warning'}>
-          {`${doctor.ok} passati, ${doctor.warnings} avvisi`}
+          {`${doctor.ok} a posto, ${doctor.warnings} da guardare`}
         </Badge>
-        {doctor.broken > 0 ? <Badge tone="danger">{`${doctor.broken} guasti`}</Badge> : null}
+        {doctor.broken > 0 ? <Badge tone="danger">{`${doctor.broken} rotti`}</Badge> : null}
       </Row>
       {doctor.first?.message ? (
         <Text size="xs" muted>
@@ -169,45 +168,39 @@ function Doctor({ stato }: { stato: Stato }) {
 function Connettori({ stato }: { stato: Stato }) {
   return (
     <Stack gap="xs">
-      <Text size="sm" weight="medium">
-        Connettori per CLI
+      <Text size="sm" weight="semibold">
+        Strumenti per ogni CLI
       </Text>
-      <Table
-        label="Connettori visti da ogni CLI"
-        columns={[
-          { key: 'cli', label: 'CLI', width: 'auto', minWidth: 'xs' },
-          { key: 'on', label: 'Accesi', width: 'xs', align: 'end' },
-          { key: 'request', label: 'A richiesta', width: 'xs', align: 'end' },
-          { key: 'off', label: 'Non previsti', width: 'xs', align: 'end' }
-        ]}
-        rows={stato.perCli.map((row) => ({
-          key: row.cli,
-          cells: { cli: row.label, on: row.on, request: row.onRequest, off: row.off }
-        }))}
-        maxHeight="md"
-      />
+      {stato.perCli.map((row) => (
+        <Row key={row.cli} justify="between" align="center" gap="xs" wrap>
+          <Text weight="medium">{row.label}</Text>
+          <Text size="xs" muted>
+            {`${row.on} accesi, ${row.onRequest} a richiesta, ${row.off} spenti`}
+          </Text>
+        </Row>
+      ))}
     </Stack>
   )
 }
 
 function Details({ stato }: { stato: Stato }) {
   const items: { label: string; value: string | number | null; code?: boolean }[] = [
-    { label: 'Motore', value: stato.version ?? 'non letto' },
-    { label: 'Macchina', value: stato.host ?? 'non letta' }
+    { label: 'Versione', value: stato.version ?? 'non letta' },
+    { label: 'Computer', value: stato.host ?? 'non letto' }
   ]
   if (stato.engine.path) {
-    items.push({ label: 'Comando', value: stato.engine.path, code: true })
+    items.push({ label: 'Programma', value: stato.engine.path, code: true })
   }
   return (
     <Stack gap="xs">
       <KeyValue label="Dettagli" items={items} />
       <Row gap="xs" align="center">
         <Text size="xs" muted>
-          Ultimo giro
+          Ultimo allineamento
         </Text>
         {stato.lastCycle ? (
           <Text size="xs">
-            <RelativeTime at={stato.lastCycle.at} /> {`con ${stato.lastCycle.warnings} avvisi`}
+            <RelativeTime at={stato.lastCycle.at} /> {`con ${stato.lastCycle.warnings} da guardare`}
           </Text>
         ) : (
           <Text size="xs" muted>
