@@ -78,4 +78,9 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_pin.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_node_apply.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_no_window.py",
+  # 2026-12-06: Claude Code is written by the classic merge only, because Orca already
+  # writes the same settings.json; the plugin module and the test that only drove it go
+  # with it, and the name-traversal test loses the plugin half that had no other caller.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_claude_plugin.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_skill_names.py",
 ]
