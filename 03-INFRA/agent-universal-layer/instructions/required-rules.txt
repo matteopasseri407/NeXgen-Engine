@@ -21,3 +21,5 @@ never hand-edit a derivative
 Concurrent-write protocol
 Probe first
 commit AND push
+Save without being asked
+Fix what it contradicts

@@ -66,6 +66,10 @@ Read the single most relevant note. Do not preload broad context.
 
 Before declaring non-trivial work complete, run the vault checkpoint: did this produce durable knowledge such as a final diagnosis, fixed root cause, canonical command, architecture decision, project state, reusable runbook, verified preference, or infrastructure change? If yes, update the relevant note using `knowledge-vault-hygiene`: persist the compressed outcome, not a debug diary. Do not store secrets, raw logs, temporary noise, or whole conversations. If the skill is not installed, the inline rule just given still applies.
 
+**Save without being asked.** When the person decides something, changes a direction, or paid-for work (a survey, a worker's report, a long piece of reasoning) yields a durable fact, write it to its canonical note in the same turn and say in one line what you saved. Never wait for "save this" or for the end of the session. A bot's own memory is working memory on one machine, never the only home of such a fact.
+
+**Fix what it contradicts.** In the same pass, search for the notes the new fact makes wrong, then correct them or mark them superseded with a pointer to the canonical note. Archive, never delete.
+
 **Check before you write (anti-duplication, no Rosetta-stone bricks).** Before creating a note or appending to one, FIRST search the vault for an existing note on the topic (`search_notes` or `rg`). Default to updating, compacting, or linking what already exists rather than spawning a new note or piling on a long append. One topic, one canonical home. Never let a note grow into a token-heavy brick: if persisting would bloat it, compress the existing content or split a stable procedure into its own note and link it with a one-line pointer.
 
 **Keep the garden.** When you touch a vault note, leave it better: compress what is superseded, close finished TODOs, replace stale details instead of appending contradictions. Notes only, never code. A dedicated pruning pass is the `vault-groom` command, never freehand (`03-INFRA/vault-grooming-playbook.md`).
