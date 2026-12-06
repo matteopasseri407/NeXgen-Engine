@@ -72,6 +72,7 @@ from nexgen_core.checks.reachability_checks import (  # noqa: E402 - sys.path sh
     check_cloud_connector_key,
     check_mcp_reachability,
 )
+from nexgen_core.checks.save_reminder_checks import check_save_reminders  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.security_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_engine_rules_newer,
     check_leak_patterns_twin,
@@ -248,6 +249,8 @@ def _environment_checks(run, doc: Doctor) -> None:
     # Codex runs no hook before a person accepts it in `/hooks`: a registration it skips looks
     # exactly like a working guardrail, so the doctor says which of the two this machine is in.
     run("guardrail.codex_trust", lambda: check_codex_guardrail_trust(home))
+    # One setting turns the save reminders off; the doctor says which way it is and who carries them.
+    run("save_reminders", lambda: check_save_reminders(home, vault))
     run("orca", lambda: __import__("nexgen_core.checks.orca_checks", fromlist=["check_orca"]).check_orca(home, vault))
     # A `posture:` block in the private manifest is no longer applied: one line says so
     # instead of failing, because the value left in the manifest is the owner's to remove.
