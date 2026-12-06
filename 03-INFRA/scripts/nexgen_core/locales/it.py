@@ -1633,4 +1633,10 @@ MESSAGES: dict[str, str] = {
         'Questa macchina non scrive nel Vault: {reason}',
     'The doctor got worse after the update ({checks}): every pin is back where it was.':
         "Dopo l'aggiornamento il doctor è peggiorato ({checks}): ogni versione è tornata dov'era.",
+    "No update of '{name}' is recorded on this machine, so there is nothing to undo.":
+        "Su questa macchina non risulta nessun aggiornamento di '{name}', quindi non c'è niente da annullare.",
+    'undone by a person':
+        'annullato da una persona',
+    'Take this item back to the version it had before its last update (repeatable)':
+        "Riporta questa voce alla versione che aveva prima dell'ultimo aggiornamento (ripetibile)",
 }

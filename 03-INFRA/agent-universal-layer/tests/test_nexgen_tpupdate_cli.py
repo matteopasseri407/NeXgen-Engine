@@ -116,3 +116,20 @@ def test_a_failed_run_exits_1_and_a_put_back_item_is_a_failure(monkeypatch, caps
     monkeypatch.setattr(thirdparty_update, "run_update", back)
     assert _run_cli(["mcp", "update"]) == 1
     assert "it did not start" in capsys.readouterr().out
+
+
+def test_undo_goes_to_its_own_core_and_prints_the_same_summary(monkeypatch, capsys):
+    from nexgen_core import thirdparty_undo
+
+    seen: list[dict] = []
+
+    def fake(**kwargs):
+        seen.append(kwargs)
+        run = summary.empty(1000.0)
+        run["updated"] = [{"name": "x", "kind": "mcp", "from": "1.0.1", "to": "1.0.0", "undo": True}]
+        return run
+
+    monkeypatch.setattr(thirdparty_undo, "run_undo", fake)
+    assert _run_cli(["mcp", "update", "--undo", "x", "--json"]) == 0
+    assert seen == [{"scope": "mcp", "names": ("x",)}]
+    assert json.loads(capsys.readouterr().out)["updated"][0]["undo"] is True

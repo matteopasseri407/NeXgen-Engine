@@ -279,14 +279,20 @@ def process(payload: dict, findings: list[PinFinding], machine: Machine, *, scop
     return run
 
 
+def machine_for(home: Path | None, vault_data: Path | None, state_dir: Path | None, *, sync: bool = True,
+                verify=None, snapshot=None) -> Machine:
+    """The machine a command works on: this one unless a test (or `--vault`-like override) says otherwise."""
+    resolved_home = resolve_home(home)
+    return Machine(resolved_home, resolve_vault_data(resolved_home, override=vault_data),
+                   resolve_state_dir(resolved_home, override=state_dir), sync=sync, verify=verify, snapshot=snapshot)
+
+
 def run_update(*, scope: str, names: tuple[str, ...] = (), approve: tuple[str, ...] = (), by: str | None = None,
                check: bool = False, home: Path | None = None, vault_data: Path | None = None,
                state_dir: Path | None = None, sync: bool = True, verify=None, watch=None, snapshot=None,
                now: float | None = None) -> dict:
     """The command: ask upstream now, then `process`. With `check` nothing is written anywhere."""
-    resolved_home = resolve_home(home)
-    machine = Machine(resolved_home, resolve_vault_data(resolved_home, override=vault_data),
-                      resolve_state_dir(resolved_home, override=state_dir), sync=sync, verify=verify, snapshot=snapshot)
+    machine = machine_for(home, vault_data, state_dir, sync=sync, verify=verify, snapshot=snapshot)
     reason = None if check else readonly_reason(machine.vault, home=machine.home)
     if reason:
         # A clone that may only read would commit the pins as work nobody can publish.

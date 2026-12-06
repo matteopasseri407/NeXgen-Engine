@@ -344,3 +344,42 @@ def test_a_put_back_also_regenerates_the_configurations_from_the_old_pins(tmp_pa
                snapshot=_photographs({"a": "ok"}, {"a": "broken"}))
     assert _mcp_text(vault) == before and run["rolled_back"][0]["name"] == "small"
     assert rendered == [(True, True)]
+
+
+def _undo(tmp_path: Path, vault: Path, *names: str, **kw) -> dict:
+    from nexgen_core.thirdparty_undo import run_undo
+
+    return run_undo(scope="mcp", names=names, home=tmp_path / "home", vault_data=vault,
+                    state_dir=tmp_path / "state", sync=False, **kw)
+
+
+def test_undo_brings_an_item_back_to_the_version_the_state_file_remembers(tmp_path: Path):
+    vault = _vault(tmp_path)
+    original = _mcp_text(vault)
+    _run(tmp_path, vault)
+    assert "small-pkg@1.0.1" in _mcp_text(vault)
+    run = _undo(tmp_path, vault, "small")
+    assert _mcp_text(vault) == original
+    entry = run["updated"][0]
+    assert (entry["name"], entry["from"], entry["to"], entry["undo"]) == ("small", "1.0.1", "1.0.0", True)
+    # The watch still says 1.0.1 is newest: it must not undo the undo at the next beat.
+    again = _run(tmp_path, vault)
+    assert again["updated"] == [] and "small-pkg@1.0.0" in _mcp_text(vault)
+    small = next(w for w in again["waiting"] if w["name"] == "small")
+    assert small["command"] == "nexgen mcp update --approve small"
+
+
+def test_undo_of_an_item_that_never_moved_says_so(tmp_path: Path):
+    vault = _vault(tmp_path)
+    with pytest.raises(ValueError, match="small"):
+        _undo(tmp_path, vault, "small")
+
+
+def test_undo_does_not_overwrite_a_pin_a_person_moved_since(tmp_path: Path):
+    vault = _vault(tmp_path)
+    _run(tmp_path, vault)
+    path = vault.joinpath(*MCP_DIR, "manifest.yaml")
+    path.write_text(path.read_text(encoding="utf-8").replace("small-pkg@1.0.1", "small-pkg@1.0.5"), encoding="utf-8")
+    run = _undo(tmp_path, vault, "small")
+    assert run["ok"] is False and run["updated"] == []
+    assert "small-pkg@1.0.5" in _mcp_text(vault)

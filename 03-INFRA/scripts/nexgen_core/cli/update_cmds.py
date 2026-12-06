@@ -28,6 +28,8 @@ def register_update(sub, scope: str) -> None:
         parser.add_argument("--json", action="store_true", help=t("Machine-readable summary"))
         parser.add_argument("--approve", action="append", default=[], metavar="NAME",
                             help=t("Also apply this held item, after a person said yes (repeatable)"))
+        parser.add_argument("--undo", action="append", default=[], metavar="NAME",
+                            help=t("Take this item back to the version it had before its last update (repeatable)"))
         parser.add_argument("--by", metavar="WHO", help=t("Who said yes (default: the account running this)"))
         parser.set_defaults(func=lambda args, scope=scope: run(args, scope))
 
@@ -45,6 +47,11 @@ def _execute(args, scope: str) -> tuple[dict, int]:
     from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError
 
     try:
+        if args.undo:
+            from nexgen_core import thirdparty_undo
+
+            run = thirdparty_undo.run_undo(scope=scope, names=tuple(args.undo))
+            return run, summary.exit_code(run)
         run = thirdparty_update.run_update(scope=scope, names=tuple(args.names), approve=tuple(args.approve),
                                            by=args.by, check=args.check)
         return run, summary.exit_code(run)
