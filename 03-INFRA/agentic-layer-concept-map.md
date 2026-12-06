@@ -125,8 +125,7 @@ Hand-patching per-CLI configs creates drift: one CLI behaves differently from an
 
 One mechanism per job, borrowed from the project that maintains it: the host lock is filelock's, Codex's
 `config.toml` round-trip is tomlkit's, the stdio MCP wire is the official SDK's
-(`nexgen_core/mcp_stdio.py`), the anti-leak scanner is gitleaks', live quota is
-tokscale's, spend is ccusage's, the Python environment is uv's when it is on
+(`nexgen_core/mcp_stdio.py`), the anti-leak scanner is gitleaks', the Python environment is uv's when it is on
 `PATH`. What stays in the engine is the policy around each of them: which process
 may be killed, what the lock protects, which lines of a file the engine owns,
 what a failure is phrased as. `CREDITS.md` names the project, its licence and

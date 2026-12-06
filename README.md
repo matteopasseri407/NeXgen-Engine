@@ -25,7 +25,6 @@ NeXgen Engine is one Git repository that configures Claude Code, Codex, OpenCode
 
 ## What you get
 
-- More out of the flat plans. `nexgen quota` reads what the harnesses on this machine already wrote about their own usage: what each plan has used, the percentage where the provider publishes one, the reset time when it is known, and how old the reading is. A window it cannot measure from here says so instead of showing a guess. If you install the optional [tokscale](https://github.com/junhoyeo/tokscale) binary, its live per-provider quotas are shown too, from one line of `quota.yaml` and off by a single word. See [quota.md](docs/quota.md).
 
 
 - Connectors and skills configured once. One MCP manifest and one skills manifest in the Vault are rendered into each CLI's own native format by `nexgen sync`. The merge is additive, so a server you added by hand survives. Claude Desktop is the exception: it gets only the connectors you opt into with `desktop_allow: true` (read-only servers) or `desktop_allow: write` (a writer you explicitly accept there). See [sync-contract.md](docs/sync-contract.md) and [what-gets-written.md](docs/what-gets-written.md).

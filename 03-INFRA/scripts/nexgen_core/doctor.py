@@ -68,7 +68,6 @@ from nexgen_core.checks.mcp_runtime_checks import (  # noqa: E402 - sys.path shi
 from nexgen_core.checks.maintainer_checks import check_maintainer_registration  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.module_checks import check_modules_catalog, check_modules_ready  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.opencode_checks import check_opencode_config_dialect  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks.quota_checks import check_quota  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.reachability_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_cloud_connector_key,
     check_mcp_reachability,
@@ -338,7 +337,6 @@ def _run_harness_checks(run, home: Path, engine_root: Path, vault: Path) -> None
     Split out of `_diagnose` so the coordinator does not grow with every plan reading.
     """
     # What is left of each plan, as far as a few kilobytes can say.
-    run("quota.known", lambda: check_quota(home, vault))
 
 
 def _run_instruction_checks(run, vault: Path, home: Path) -> None:

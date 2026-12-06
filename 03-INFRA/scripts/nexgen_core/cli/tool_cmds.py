@@ -132,8 +132,6 @@ def register(sub) -> None:
     _register_utilities(sub)
     _register_mcp_block(sub)
     _register_thirdparty(sub)
-    _register_quota(sub)
-    _register_usage(sub)
 
 
 def _register_thirdparty(sub) -> None:
@@ -150,29 +148,6 @@ def _register_thirdparty(sub) -> None:
     q.set_defaults(func=cmd_thirdparty_status)
 
     p.set_defaults(func=lambda a: _usage(p))
-
-
-def _register_quota(sub) -> None:
-    """What is left of each subscription, and how old the reading is.
-
-    Its own verb because it answers a question about the person's money and
-    plans, not about the engine's tools.
-    """
-    q = sub.add_parser("quota", help=t("What is left of each subscription, and how old the reading is"))
-    q.add_argument("--json", action="store_true", help=t("Output in JSON format"))
-    q.add_argument("--line", action="store_true", help=t("One compact line for the start of a session"))
-    q.set_defaults(func=cmd_quota)
-
-
-def _register_usage(sub) -> None:
-    """What was spent, and what is left, said provider by provider.
-
-    The same readings as `quota`, grouped the way a person asks for them: per
-    provider, with what each flat plan has left.
-    """
-    u = sub.add_parser("usage", help=t("What this machine spent, and what each plan has left, per provider"))
-    u.add_argument("--json", action="store_true", help=t("Output in JSON format"))
-    u.set_defaults(func=cmd_usage)
 
 
 def _usage(parser) -> int:
@@ -216,20 +191,6 @@ def cmd_chrome(args) -> int:
         argv.extend(args.args)
     argv.extend(_all(args))
     return chrome_main(argv)
-
-
-def cmd_quota(args) -> int:
-    from nexgen_core import quota, quota_line
-
-    if getattr(args, "line", False):
-        return quota_line.main()
-    return quota.main(as_json=getattr(args, "json", False))
-
-
-def cmd_usage(args) -> int:
-    from nexgen_core import usage
-
-    return usage.main(as_json=getattr(args, "json", False))
 
 
 def cmd_thirdparty_status(args) -> int:

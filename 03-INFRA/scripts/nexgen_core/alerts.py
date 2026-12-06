@@ -106,22 +106,6 @@ MACHINE_PROBLEMS = Alert(
     action="nexgen doctor",
 )
 
-#: One plan's allowance crossed a threshold that a person has to act on.
-QUOTA_AT = Alert(
-    title="Quota at {percent}%: {provider}",
-    message="{provider} has used {percent}% of the {window} allowance. It resets in {age}.",
-    action="nexgen quota",
-    sample={"percent": "86", "provider": "Codex (free)", "window": "5h", "age": "2h 10m"},
-)
-
-#: The same alert when the provider did not say when the allowance comes back.
-QUOTA_AT_NO_RESET = Alert(
-    title="Quota at {percent}%: {provider}",
-    message="{provider} has used {percent}% of the {window} allowance.",
-    action="nexgen quota",
-    sample={"percent": "86", "provider": "Codex (free)", "window": "5h"},
-)
-
 #: The notification a person asks for by hand, to see one arrive.
 TEST_NOTIFICATION = Alert(
     title="NeXgen: the notification works",

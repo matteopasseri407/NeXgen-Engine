@@ -25,7 +25,6 @@ NeXgen Engine è un unico repository Git che configura Claude Code, Codex, OpenC
 
 ## Cosa ottieni
 
-- Ricavi di più dai piani flat. `nexgen quota` legge quello che gli harness su questa macchina hanno già scritto sul proprio consumo: quanto ha consumato ogni piano, la percentuale dove il fornitore la pubblica, il momento del reset quando è noto, e quanto è vecchia la lettura. Una finestra che da qui non si può misurare lo dice, invece di mostrare un numero inventato. Se installi il binario opzionale [tokscale](https://github.com/junhoyeo/tokscale), vengono mostrate anche le sue quote live per provider, accese da una riga di `quota.yaml` e spente da una parola. Vedi [quota.md](docs/it/quota.md).
 
 
 - Connettori e skill configurati una volta sola. Un manifest MCP e un manifest delle skill nel Vault vengono resi nel formato nativo di ogni CLI da `nexgen sync`. L'unione è additiva, quindi un server che hai aggiunto a mano resta. Claude Desktop fa eccezione: riceve solo i connettori che abiliti con `desktop_allow: true` (server in sola lettura) o `desktop_allow: write` (un server che scrive, se lo accetti esplicitamente lì). Vedi [sync-contract.md](docs/it/sync-contract.md) e [what-gets-written.md](docs/it/what-gets-written.md).
