@@ -1579,4 +1579,56 @@ MESSAGES: dict[str, str] = {
         "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
     "Removed '{name}' from modules.state.yaml: the module catalog does not declare it.":
         "Tolto '{name}' da modules.state.yaml: il catalogo dei moduli non lo dichiara.",
+    'Third-party update, checked {when}':
+        'Aggiornamento di terze parti, controllato {when}',
+    'Updated ({count}):':
+        'Aggiornate ({count}):',
+    'Waiting for a person ({count}):':
+        'In attesa di una persona ({count}):',
+    'Withdrawn by the publisher ({count}):':
+        'Ritirate dal publisher ({count}):',
+    'Put back ({count}):':
+        "Rimesse com'erano ({count}):",
+    'Unchanged: {count}':
+        'Invariate: {count}',
+    'Published to the other machines: yes':
+        'Pubblicato per le altre macchine: sì',
+    'Published to the other machines: no':
+        'Pubblicato per le altre macchine: no',
+    'Nothing to update.':
+        'Niente da aggiornare.',
+    'It is replaced where it runs, not from a manifest: nothing here can apply it.':
+        'Si sostituisce dove gira, non da un manifest: da qui non si può applicare.',
+    'The guardian found something an approval cannot lift ({reason}): read it with --show and edit the manifest by hand if you still want it.':
+        'Il guardiano ha trovato qualcosa che un sì non può togliere ({reason}): leggilo con --show e, se lo vuoi lo stesso, modifica il manifest a mano.',
+    'no reason recorded':
+        'nessun motivo registrato',
+    'It was put back after the last try: approve it to try again.':
+        "È stato rimesso com'era dopo l'ultimo tentativo: approvalo per riprovare.",
+    'The publisher withdrew this version: pick another one and edit {manifest}.':
+        "Il publisher ha ritirato questa versione: scegline un'altra e modifica {manifest}.",
+    "No third-party item called '{name}' is declared on this machine.":
+        "Su questa macchina non c'è nessuna voce di terzi chiamata '{name}'.",
+    'It was not applied.':
+        'Non è stato applicato.',
+    'skills':
+        'skill',
+    'MCP servers':
+        'server MCP',
+    'Update the third-party {noun} that are safe to move, and say what happened':
+        'Aggiorna ({noun} di terze parti) ciò che si può muovere in sicurezza e dice cosa è successo',
+    'Only these items (default: all)':
+        'Solo queste voci (di default tutte)',
+    'Only look: write nothing, apply nothing':
+        'Guarda soltanto: non scrive e non applica niente',
+    'Machine-readable summary':
+        'Riepilogo leggibile da una macchina',
+    'Also apply this held item, after a person said yes (repeatable)':
+        'Applica anche questa voce ferma, dopo il sì di una persona (ripetibile)',
+    'Who said yes (default: the account running this)':
+        "Chi ha detto sì (di default l'account che lancia il comando)",
+    'Another third-party update is already running, retry in a minute.':
+        'Un altro aggiornamento di terze parti è già in corso, riprova fra un minuto.',
+    'This machine does not write the Vault: {reason}':
+        'Questa macchina non scrive nel Vault: {reason}',
 }

@@ -89,6 +89,10 @@ def _register_mcp_block(sub) -> None:
     _register_mcp_add(msub)
     _register_mcp_trials(msub)
     _register_mcp_inspection(msub)
+    # Third-party updates: `update`, and the older `bump` kept as a hidden alias of it.
+    from nexgen_core.cli.update_cmds import register_update
+
+    register_update(msub, "mcp")
 
 
 def _register_mcp_add(msub) -> None:
@@ -145,9 +149,6 @@ def _register_mcp_inspection(msub) -> None:
 
     a = msub.add_parser("list", help=t("Read-only: the servers per CLI as they would render now"))
     a.set_defaults(func=cmd_mcp_list)
-
-    a = msub.add_parser("bump", help=t("Raise guardian-vetted pins (the same command as `skills bump`), trying each server before keeping it"))
-    a.set_defaults(func=cmd_mcp_bump)
 
     a = msub.add_parser("plan", help=t("Read-only: which server is mounted directly, behind the gateway, or absent, per CLI, and why"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
@@ -281,12 +282,6 @@ def cmd_mcp_drop(args) -> int:
     code, message = cmd_drop(args.name)
     print(message)
     return code
-
-
-def cmd_mcp_bump(args) -> int:
-    from nexgen_core.thirdparty_bump import bump_batch
-
-    return bump_batch()
 
 
 def cmd_mcp_plan(args) -> int:

@@ -1,0 +1,251 @@
+"""`nexgen skills update` / `nexgen mcp update`: look at upstream, apply what is safe, say what happened.
+
+One job: take the guardian's verdicts and turn them into one run: apply what the guardian cleared (and
+what a person approved by name), leave the rest waiting with the exact command that would move it, and
+return the summary (`thirdparty_summary`). The guardian stays the only judge and `thirdparty_bump`
+stays the one place that rewrites pins; this module only decides which verdicts reach it, and records
+the outcome. It never reads a keyboard: a bot in a chat runs it and reads the JSON.
+
+The hourly beat calls `beat_update` here with the same machinery, limited by one setting.
+"""
+from __future__ import annotations
+
+import os
+import tempfile
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from nexgen_core import thirdparty_summary as summary
+from nexgen_core.action_notes import ERROR, is_error
+from nexgen_core.depwatch import PinFinding, run_depwatch
+from nexgen_core.i18n import t
+from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_state_dir, resolve_vault_data
+from nexgen_core.thirdparty_approve import approval_problem, approver
+from nexgen_core.thirdparty_bump import (
+    _commit_manifests,
+    _live_verifier,
+    _record_applied,
+    apply_plan,
+    read_guard_payload,
+)
+from nexgen_core.thirdparty_names import short_name
+from nexgen_core.vault_readonly import readonly_reason
+
+#: The one setting for the hourly beat: `all` (default) applies what is cleared, `auto` only what is
+#: byte-identical, `off` nothing. Same family as `NEXGEN_AUTO_UPDATE` for the engine itself.
+BEAT_MODE_ENV = "NEXGEN_THIRDPARTY_AUTO"
+_OFF = {"off", "0", "false", "no", "none"}
+
+#: What a held item's name gets in the command a person copies.
+_VERB = {"skill": "skills", "mcp": "mcp"}
+
+
+@dataclass(frozen=True)
+class Machine:
+    """Where one run works, and the seams a test (or a platform without a network) replaces."""
+
+    home: Path
+    vault: Path
+    state: Path
+    sync: bool = True
+    verify: Callable[[list[str]], list[str]] | None = None
+
+
+def beat_tiers(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """Which guardian tiers the hourly beat applies by itself, from the one setting."""
+    value = (os.environ if environ is None else environ).get(BEAT_MODE_ENV, "").strip().lower()
+    if value in _OFF:
+        return ()
+    return ("auto",) if value == "auto" else ("auto", "batch")
+
+
+def _kind(item: dict) -> str:
+    what = str(item.get("what") or "")
+    return "mcp" if what.startswith("MCP server") else "module" if what.startswith("module ") else "skill"
+
+
+def _command(kind: str, name: str, *, approve: bool) -> str:
+    return f"nexgen {_VERB[kind]} update " + (f"--approve {name}" if approve else name)
+
+
+def _waiting(item: dict, tier: str, *, refused: str | None = None, held_back: bool = False) -> dict:
+    """One item that did not move, with the reason in a sentence and the command that would move it."""
+    kind, name = _kind(item), short_name(item.get("what"))
+    approvable = tier != "hold" or approval_problem(item) is None
+    if refused:
+        reason = refused
+    elif held_back:
+        reason = t("It was put back after the last try: approve it to try again.")
+    else:
+        reason = str(item.get("plain") or "")
+    if held_back or (tier == "hold" and approvable):
+        command = _command(kind, name, approve=True)
+    elif tier == "hold":
+        command = f"nexgen {_VERB[kind]} update --show {name}"
+    else:
+        command = _command(kind, name, approve=False)
+    return {"name": name, "kind": kind, "from": item.get("pinned"), "to": item.get("upstream"), "tier": tier,
+            "reason": reason, "approvable": approvable, "refused": refused is not None, "command": command}
+
+
+def _retired(finding: PinFinding) -> dict:
+    kind = "mcp" if finding.what.startswith("MCP server") else "skill"
+    manifest = "mcp/manifest.yaml" if kind == "mcp" else "skills.manifest.yaml"
+    return {"name": short_name(finding.what), "kind": kind, "version": finding.pinned,
+            "publisher_says": finding.deprecated,
+            "todo": t("The publisher withdrew this version: pick another one and edit {manifest}.",
+                      manifest=manifest)}
+
+
+def inspect_upstream(home: Path, vault: Path, state: Path, *,
+                     watch: Callable[..., object] | None = None) -> tuple[dict, list[PinFinding]]:
+    """Asks upstream now and has the guardian judge it: the verdict payload and every finding.
+
+    Writes only into `state`; a caller that must write nothing passes a scratch folder.
+    """
+    from nexgen_core.beat import Heartbeat
+    from nexgen_core.thirdparty_guard import run_guardian
+
+    result = (watch or run_depwatch)(vault_data=vault, state_dir=state)
+    scopes = Heartbeat(state_dir=state, vault_data=vault, engine_root=resolve_engine_root(home), home=home)._skill_scopes()
+    run_guardian(result.findings, state, skill_scopes=scopes)
+    return read_guard_payload(state) or {}, list(result.findings)
+
+
+def _select(payload: dict, findings: list[PinFinding], scope: str | None, names: tuple[str, ...]) -> tuple[list, list]:
+    """The verdict items and findings this run is about: only skills and MCP servers, only the asked scope and names."""
+    def wanted(kind: str, name: str) -> bool:
+        return kind in ("skill", "mcp") and scope in (None, kind) and (not names or name in names)
+
+    items = [(tier, item) for tier in ("auto", "batch", "hold") for item in payload.get(tier) or []
+             if isinstance(item, dict) and wanted(_kind(item), short_name(item.get("what")))]
+    seen = [f for f in findings if wanted("mcp" if f.what.startswith("MCP server") else
+                                          "module" if f.what.startswith("module ") else "skill",
+                                          short_name(f.what))]
+    return items, seen
+
+
+def _check_names(names: tuple[str, ...], payload: dict, findings: list[PinFinding], scope: str | None) -> None:
+    """A name nobody declared is a mistake worth saying out loud, not an empty success."""
+    known = {short_name(i.get("what")) for tier in ("auto", "batch", "hold") for i in payload.get(tier) or []
+             if isinstance(i, dict)} | {short_name(f.what) for f in findings}
+    for name in names:
+        if name not in known:
+            raise ValueError(t("No third-party item called '{name}' is declared on this machine.", name=name))
+
+
+def _apply(machine: Machine, raisable: list[dict]) -> tuple[list[dict], list[str]]:
+    """Moves the pins under the same locks as every other bump; returns what moved and the notes."""
+    from nexgen_core.lock import HostLock, host_mutation
+
+    with HostLock(lock_path=machine.state / "third-party-bump.lock", timeout=30, command_name="third-party-bump"), \
+            host_mutation("third-party-bump", state_dir=machine.state, timeout=30):
+        verify = machine.verify
+        if verify is None and machine.sync:
+            verify = _live_verifier(machine.home, machine.vault)
+        _bumps, notes, moved = apply_plan(raisable, machine.vault, sync=machine.sync, home=machine.home,
+                                          verify=verify)
+        if moved:
+            _commit_manifests(machine.vault, moved, auto=False)
+            _record_applied(machine.state, moved)
+    return moved, notes
+
+
+def _updated_entry(item: dict, approved_by: str | None, now: float) -> dict:
+    entry = {"name": short_name(item.get("what")), "kind": _kind(item), "from": item.get("pinned"),
+             "to": item.get("upstream"), "target": item.get("target")}
+    if approved_by:
+        entry.update({"approved_by": approved_by, "approved_at": now})
+    return entry
+
+
+def _note_for(item: dict, notes: list[str]) -> str:
+    """The note that names this item, which is why it did not move."""
+    what = str(item.get("what"))
+    for note in notes:
+        if f"'{what}'" in note:
+            return note.split(f"'{what}': ", 1)[-1]
+    return t("It was not applied.")
+
+
+def _decide(tier: str, item: dict, asked: bool, held_back: bool, tiers: tuple[str, ...]) -> tuple[bool, str | None]:
+    """(moves, refusal): whether this item is applied now, and why an approval was turned down."""
+    if tier == "hold":
+        if not asked:
+            return False, None
+        problem = approval_problem(item)
+        return problem is None, problem
+    return (tier in tiers and not held_back) or asked, None
+
+
+def process(payload: dict, findings: list[PinFinding], machine: Machine, *, scope: str | None,
+            names: tuple[str, ...] = (), approve: tuple[str, ...] = (), by: str | None = None,
+            check: bool = False, tiers: tuple[str, ...] = ("auto", "batch"), now: float | None = None) -> dict:
+    """One run over the verdicts in `payload`; returns the summary, and saves it unless this is only a look."""
+    now = time.time() if now is None else now
+    run = summary.empty(now)
+    _check_names(tuple(names) + tuple(approve), payload, findings, scope)
+    state = summary.read_state(machine.state)
+    items, seen = _select(payload, findings, scope, tuple(names) + (tuple(approve) if names else ()))
+    raisable: list[dict] = []
+    tier_of: dict[str, str] = {}
+    approved_by: dict[str, str] = {}
+    for tier, item in items:
+        name, what = short_name(item.get("what")), str(item.get("what"))
+        tier = tier if isinstance(item.get("target"), dict) else "hold"
+        asked = name in approve
+        held_back = summary.is_held_back(state["held_back"], name, str(item.get("upstream")))
+        moves, refusal = _decide(tier, item, asked, held_back and not asked, tiers)
+        if moves and not check:
+            raisable.append(item)
+            tier_of[what] = tier
+            if tier == "hold" or asked:
+                approved_by[what] = approver(by)
+        else:
+            run["waiting"].append(_waiting(item, tier, refused=refusal, held_back=held_back and not asked))
+    run["retired"] = [_retired(f) for f in seen if f.deprecated]
+    run["unchanged"] = sum(1 for f in seen if f.upstream is not None and not f.stale and not f.deprecated)
+
+    held_back_now = list(state["held_back"])
+    if raisable:
+        moved, notes = _apply(machine, raisable)
+        moved_whats = {str(i.get("what")) for i in moved}
+        failed = [n for n in notes if is_error(n)]
+        run["updated"] = [_updated_entry(i, approved_by.get(str(i.get("what"))), now) for i in moved]
+        for item in raisable:
+            if str(item.get("what")) in moved_whats:
+                continue
+            if failed:
+                reason = failed[0].removeprefix(ERROR)
+                run["rolled_back"].append({"name": short_name(item.get("what")), "kind": _kind(item), "reason": reason})
+                held_back_now.append({"name": short_name(item.get("what")), "kind": _kind(item),
+                                      "version": item.get("upstream"), "reason": reason, "at": now})
+            else:
+                run["waiting"].append({**_waiting(item, tier_of[str(item.get("what"))]), "reason": _note_for(item, notes)})
+        run["ok"] = not failed
+    if not check:
+        summary.record(machine.state, run, held_back=held_back_now if held_back_now != state["held_back"] else None)
+    return run
+
+
+def run_update(*, scope: str, names: tuple[str, ...] = (), approve: tuple[str, ...] = (), by: str | None = None,
+               check: bool = False, home: Path | None = None, vault_data: Path | None = None,
+               state_dir: Path | None = None, sync: bool = True, verify=None, watch=None,
+               now: float | None = None) -> dict:
+    """The command: ask upstream now, then `process`. With `check` nothing is written anywhere."""
+    resolved_home = resolve_home(home)
+    machine = Machine(resolved_home, resolve_vault_data(resolved_home, override=vault_data),
+                      resolve_state_dir(resolved_home, override=state_dir), sync=sync, verify=verify)
+    reason = None if check else readonly_reason(machine.vault, home=machine.home)
+    if reason:
+        # A clone that may only read would commit the pins as work nobody can publish.
+        raise RuntimeError(t("This machine does not write the Vault: {reason}", reason=reason))
+    if check:
+        with tempfile.TemporaryDirectory(prefix="nexgen-tp-check-") as scratch:
+            payload, findings = inspect_upstream(machine.home, machine.vault, Path(scratch), watch=watch)
+    else:
+        payload, findings = inspect_upstream(machine.home, machine.vault, machine.state, watch=watch)
+    return process(payload, findings, machine, scope=scope, names=names, approve=approve, by=by, check=check,
+                   now=now)

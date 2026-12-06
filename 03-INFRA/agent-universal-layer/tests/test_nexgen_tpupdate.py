@@ -1,0 +1,280 @@
+"""`nexgen skills update` / `nexgen mcp update` at the core: what moves, what waits, what an approval may not lift.
+
+Offline: pins are fake, upstream answers come from a fake watch, and the guardian is the real one (npm
+verdicts are pure; the git ones read repositories built in a temporary folder).
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+pytestmark = pytest.mark.xdist_group("serial")
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from nexgen_core import i18n  # noqa: E402
+from nexgen_core import thirdparty_summary as summary  # noqa: E402
+from nexgen_core.depwatch import PinFinding  # noqa: E402
+from nexgen_core.thirdparty_update import run_update  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _english():
+    i18n.set_language("en")
+    yield
+    i18n.set_language(None)
+
+
+MCP_DIR = ("03-INFRA", "agent-universal-layer", "mcp")
+SKILLS_DIR = ("03-INFRA", "agent-universal-layer", "skills")
+
+
+def _vault(tmp_path: Path) -> Path:
+    vault = tmp_path / "vault"
+    mcp, skills = vault.joinpath(*MCP_DIR), vault.joinpath(*SKILLS_DIR)
+    mcp.mkdir(parents=True)
+    skills.mkdir(parents=True)
+    (mcp / "manifest.yaml").write_text(
+        "schema_version: 1\nservers:\n"
+        "  small:\n    command: npx\n    args: [\"-y\", \"small-pkg@1.0.0\"]\n    targets: [claude]\n"
+        "  big:\n    command: npx\n    args: [\"-y\", \"big-pkg@1.0.0\"]\n    targets: [claude]\n"
+        "  current:\n    command: npx\n    args: [\"-y\", \"cur-pkg@2.0.0\"]\n    targets: [claude]\n",
+        encoding="utf-8")
+    (skills / "skills.manifest.yaml").write_text("schema_version: 1\nskills: {}\n", encoding="utf-8")
+    return vault
+
+
+def _mcp_text(vault: Path) -> str:
+    return vault.joinpath(*MCP_DIR, "manifest.yaml").read_text(encoding="utf-8")
+
+
+def _finding(server: str, package: str, pinned: str, upstream: str, **extra) -> PinFinding:
+    return PinFinding(kind="npm-version", what=f"MCP server '{server}' (npm {package})", pinned=pinned,
+                      upstream=upstream, stale=pinned != upstream, **extra)
+
+
+def _watch(*findings: PinFinding):
+    return lambda **_kw: SimpleNamespace(findings=list(findings))
+
+
+NPM = (_finding("small", "small-pkg", "1.0.0", "1.0.1"),      # patch: batch
+       _finding("big", "big-pkg", "1.0.0", "1.1.0"),          # minor: hold
+       _finding("current", "cur-pkg", "2.0.0", "2.0.0"))      # nothing new
+
+
+def _run(tmp_path: Path, vault: Path, **kw) -> dict:
+    kw.setdefault("watch", _watch(*NPM))
+    return run_update(scope="mcp", home=tmp_path / "home", vault_data=vault, state_dir=tmp_path / "state",
+                      sync=False, **kw)
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_check_writes_nothing_anywhere_and_still_says_what_is_pending(tmp_path: Path):
+    vault = _vault(tmp_path)
+    (tmp_path / "state").mkdir()
+    before = _tree(tmp_path)
+    run = _run(tmp_path, vault, check=True)
+    assert _tree(tmp_path) == before
+    assert run["updated"] == []
+    assert {w["name"]: w["tier"] for w in run["waiting"]} == {"small": "batch", "big": "hold"}
+    small = next(w for w in run["waiting"] if w["name"] == "small")
+    assert small["command"] == "nexgen mcp update small"
+    assert run["unchanged"] == 1
+
+
+def test_update_applies_what_the_guardian_cleared_and_leaves_a_hold_alone(tmp_path: Path):
+    vault = _vault(tmp_path)
+    run = _run(tmp_path, vault)
+    assert [(u["name"], u["from"], u["to"]) for u in run["updated"]] == [("small", "1.0.0", "1.0.1")]
+    text = _mcp_text(vault)
+    assert "small-pkg@1.0.1" in text and "big-pkg@1.0.0" in text and "big-pkg@1.1.0" not in text
+    big = run["waiting"][0]
+    assert big["name"] == "big" and big["tier"] == "hold" and big["approvable"] is True
+    assert big["command"] == "nexgen mcp update --approve big"
+    assert run["ok"] is True
+    assert summary.read_state(tmp_path / "state")["last"]["updated"][0]["name"] == "small"
+
+
+def test_a_held_item_moves_with_an_approval_that_says_who_and_when(tmp_path: Path):
+    vault = _vault(tmp_path)
+    run = _run(tmp_path, vault, approve=("big",), by="Giulia", now=1234.0)
+    by_name = {u["name"]: u for u in run["updated"]}
+    assert set(by_name) == {"small", "big"}
+    assert by_name["big"]["approved_by"] == "Giulia" and by_name["big"]["approved_at"] == 1234.0
+    assert "approved_by" not in by_name["small"]
+    assert "big-pkg@1.1.0" in _mcp_text(vault)
+    assert run["waiting"] == []
+
+
+def test_names_limit_the_run(tmp_path: Path):
+    vault = _vault(tmp_path)
+    run = _run(tmp_path, vault, names=("big",))
+    assert run["updated"] == [] and [w["name"] for w in run["waiting"]] == ["big"]
+    assert "small-pkg@1.0.0" in _mcp_text(vault)
+
+
+def test_an_unknown_name_is_an_error_not_an_empty_success(tmp_path: Path):
+    vault = _vault(tmp_path)
+    with pytest.raises(ValueError, match="nope"):
+        _run(tmp_path, vault, approve=("nope",))
+    assert "small-pkg@1.0.0" in _mcp_text(vault)
+
+
+def test_what_the_publisher_withdrew_is_listed_with_what_to_do(tmp_path: Path):
+    vault = _vault(tmp_path)
+    withdrawn = _finding("current", "cur-pkg", "2.0.0", "2.0.0", deprecated="use the new name")
+    run = _run(tmp_path, vault, check=True, watch=_watch(withdrawn))
+    assert run["retired"][0]["name"] == "current" and run["retired"][0]["publisher_says"] == "use the new name"
+    assert "mcp/manifest.yaml" in run["retired"][0]["todo"]
+    assert run["unchanged"] == 0
+
+
+def test_a_run_that_changes_nothing_writes_no_state_after_the_first(tmp_path: Path):
+    vault = _vault(tmp_path)
+    _run(tmp_path, vault)
+    path = summary.state_path(tmp_path / "state")
+    before = path.read_bytes()
+    _run(tmp_path, vault, watch=_watch(_finding("small", "small-pkg", "1.0.1", "1.0.1"),
+                                        _finding("big", "big-pkg", "1.0.0", "1.1.0")))
+    assert path.read_bytes() == before
+
+
+def _git(cwd: Path, *args: str) -> str:
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@localhost",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@localhost"}
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env=env).stdout.strip()
+
+
+def _skill_vault(tmp_path: Path, pin: str) -> Path:
+    vault = _vault(tmp_path)
+    vault.joinpath(*SKILLS_DIR, "skills.manifest.yaml").write_text(
+        "schema_version: 1\nskills:\n  demo:\n    origin: github\n    repo: o/r\n"
+        f"    commit: {pin}\n    targets: [claude]\n", encoding="utf-8")
+    return vault
+
+
+def _skill_finding(repo: Path, pin: str, head: str) -> PinFinding:
+    return PinFinding(kind="git-commit", what=f"skill 'demo' (github {repo})", pinned=pin, upstream=head, stale=True)
+
+
+def _upstream(tmp_path: Path, change) -> tuple[Path, str, str]:
+    repo = tmp_path / "upstream"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    (repo / "SKILL.md").write_text("# demo\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "pinned")
+    pin = _git(repo, "rev-parse", "HEAD")
+    change(repo)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "update")
+    return repo, pin, _git(repo, "rev-parse", "HEAD")
+
+
+def _skills_run(tmp_path: Path, vault: Path, finding: PinFinding, **kw) -> dict:
+    return run_update(scope="skill", home=tmp_path / "home", vault_data=vault, state_dir=tmp_path / "state",
+                      sync=False, watch=_watch(finding), **kw)
+
+
+def _touch_existing_script_and_prose(repo: Path) -> None:
+    (repo / "SKILL.md").write_text("# demo\n\nmore\n", encoding="utf-8")
+
+
+def test_a_prose_change_is_applied_for_a_skill(tmp_path: Path):
+    repo, pin, head = _upstream(tmp_path, _touch_existing_script_and_prose)
+    vault = _skill_vault(tmp_path, pin)
+    run = _skills_run(tmp_path, vault, _skill_finding(repo, pin, head))
+    assert [u["name"] for u in run["updated"]] == ["demo"]
+    assert head in vault.joinpath(*SKILLS_DIR, "skills.manifest.yaml").read_text(encoding="utf-8")
+
+
+def _add_script(repo: Path) -> None:
+    (repo / "run.py").write_text("print('x')\n", encoding="utf-8")
+
+
+def test_a_new_script_stays_refused_even_with_an_approval(tmp_path: Path):
+    repo, pin, head = _upstream(tmp_path, _add_script)
+    vault = _skill_vault(tmp_path, pin)
+    before = vault.joinpath(*SKILLS_DIR, "skills.manifest.yaml").read_text(encoding="utf-8")
+    run = _skills_run(tmp_path, vault, _skill_finding(repo, pin, head), approve=("demo",))
+    assert run["updated"] == []
+    refused = run["waiting"][0]
+    assert refused["refused"] is True and refused["approvable"] is False
+    assert "approval cannot lift" in refused["reason"] and "new script added" in refused["reason"]
+    assert vault.joinpath(*SKILLS_DIR, "skills.manifest.yaml").read_text(encoding="utf-8") == before
+
+
+def test_rewritten_history_stays_refused_even_with_an_approval(tmp_path: Path):
+    repo, pin, _head = _upstream(tmp_path, _touch_existing_script_and_prose)
+    _git(repo, "checkout", "--orphan", "hijack")
+    (repo / "SKILL.md").write_text("# replaced\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "unrelated")
+    head = _git(repo, "rev-parse", "HEAD")
+    vault = _skill_vault(tmp_path, pin)
+    run = _skills_run(tmp_path, vault, _skill_finding(repo, pin, head), approve=("demo",))
+    assert run["updated"] == [] and run["waiting"][0]["refused"] is True
+    assert pin in vault.joinpath(*SKILLS_DIR, "skills.manifest.yaml").read_text(encoding="utf-8")
+
+
+def _touch_a_script_that_exists(repo: Path) -> None:
+    (repo / "tool.mjs").write_text("// v2\n", encoding="utf-8")
+
+
+def test_a_touched_non_prose_file_waits_and_moves_with_an_approval(tmp_path: Path):
+    repo = tmp_path / "upstream"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    (repo / "SKILL.md").write_text("# demo\n", encoding="utf-8")
+    (repo / "tool.mjs").write_text("// v1\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "pinned")
+    pin = _git(repo, "rev-parse", "HEAD")
+    _touch_a_script_that_exists(repo)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "update")
+    head = _git(repo, "rev-parse", "HEAD")
+    vault = _skill_vault(tmp_path, pin)
+    finding = _skill_finding(repo, pin, head)
+
+    waiting = _skills_run(tmp_path, vault, finding)
+    assert waiting["updated"] == [] and waiting["waiting"][0]["command"] == "nexgen skills update --approve demo"
+    approved = _skills_run(tmp_path, vault, finding, approve=("demo",), by="Marco")
+    assert approved["updated"][0]["approved_by"] == "Marco"
+    assert head in vault.joinpath(*SKILLS_DIR, "skills.manifest.yaml").read_text(encoding="utf-8")
+
+
+def test_nothing_in_the_run_reads_the_keyboard(tmp_path: Path, monkeypatch):
+    vault = _vault(tmp_path)
+
+    class _Closed:
+        def read(self, *_a):
+            raise AssertionError("stdin was read")
+
+        readline = read
+
+    monkeypatch.setattr(sys, "stdin", _Closed())
+    monkeypatch.setattr("builtins.input", lambda *_a: (_ for _ in ()).throw(AssertionError("input() was called")))
+    run = _run(tmp_path, vault, approve=("big",))
+    assert len(run["updated"]) == 2
+
+
+def test_a_clone_that_may_only_read_is_not_written(tmp_path: Path, monkeypatch):
+    import nexgen_core.thirdparty_update as update_mod
+
+    vault = _vault(tmp_path)
+    monkeypatch.setattr(update_mod, "readonly_reason", lambda *_a, **_k: "the server role owns this machine")
+    with pytest.raises(RuntimeError, match="server role"):
+        _run(tmp_path, vault)
+    assert "small-pkg@1.0.0" in _mcp_text(vault)
+    assert _run(tmp_path, vault, check=True)["updated"] == []  # looking is always allowed
