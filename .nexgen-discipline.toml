@@ -121,4 +121,5 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_cli_contract.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_contracts.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_local_seat.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_council_seat_verdict.py",
 ]
