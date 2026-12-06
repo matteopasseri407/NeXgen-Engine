@@ -18,7 +18,8 @@ def register(sub) -> None:
     ssub = p.add_subparsers(dest="skill_command", metavar="verb")
 
     q = ssub.add_parser("list", help=t("List the managed skills"))
-    q.set_defaults(func=lambda a: _forward(["list"]))
+    q.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    q.set_defaults(func=cmd_skill_list)
 
     q = ssub.add_parser("target", help=t("Turn one skill on or off for one CLI, in the skills manifest"))
     q.add_argument("name", help=t("Skill name in the manifest"))
@@ -66,6 +67,15 @@ def register(sub) -> None:
 
 def _usage(parser) -> int:
     parser.print_help()
+    return 0
+
+
+def cmd_skill_list(args) -> int:
+    if not getattr(args, "json", False):
+        return _forward(["list"])
+    from nexgen_core.skill_manifest import list_payload
+
+    print(json.dumps(list_payload(), indent=2, ensure_ascii=False))
     return 0
 
 

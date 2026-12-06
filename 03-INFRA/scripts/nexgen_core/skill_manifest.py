@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -172,6 +173,24 @@ def desired(entries: dict[str, SkillEntry]) -> dict[str, SkillEntry]:
     """
     return {name: entry for name, entry in entries.items()
             if is_safe_skill_name(name) and belongs_here(entry)}
+
+
+def list_payload(home=None, vault_data=None, engine_root=None) -> dict[str, Any]:
+    """The declared skills in the one shape a bot reads: origin, exposure, targets, library, pin.
+
+    The rows come from `extensions`, which already answers provenance and pin
+    for `nexgen info`, so the JSON list cannot drift from the dashboard. Sorted
+    by name, as the human list is.
+    """
+    from nexgen_core import extensions
+    from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_vault_data
+
+    resolved_home = resolve_home(home)
+    vault = resolve_vault_data(resolved_home, vault_data)
+    engine = resolve_engine_root(resolved_home, engine_root)
+    rows = extensions.collect(home=resolved_home, vault_data=vault, engine_root=engine)["skills"]
+    keys = ("name", "origin", "exposure", "targets", "in_library", "pin")
+    return {"skills": [{key: row[key] for key in keys} for row in sorted(rows, key=lambda row: row["name"])]}
 
 
 def validate_entries(entries: dict[str, SkillEntry], vault_data: Path) -> list[str]:

@@ -233,11 +233,14 @@ def _skill_row(name: str, entry: dict[str, Any], present: set[str], vault_data: 
     copy = _engine_copy(name, engine_root, vault_data) if origin == "vault" else None
     provenance = ENGINE if origin == "engine" or copy is not None else YOURS if origin == "vault" else THIRD_PARTY
     pin = _skill_pin(entry)
+    raw_targets = entry.get("targets")
+    targets = list(CLIS) if raw_targets is None else [str(target) for target in raw_targets]
     return {
         "name": name,
         "provenance": provenance,
         "origin": origin,
         "exposure": str(entry.get("exposure") or "lazy"),
+        "targets": targets,
         "pin": pin,
         "in_library": name in present,
         "engine_copy": copy,
