@@ -1108,6 +1108,18 @@ MESSAGES: dict[str, str] = {
         "Voci 'instructions' obsolete di opencode lasciate com'erano: backup di sicurezza fallito ({error})",
     "instruction pointer {path} not aligned ({error})":
         "Puntatore istruzioni {path} non allineato ({error})",
+    "instruction pointer {path} not aligned ({error}): {cli} reads the canonical rules only through a symlink, "
+    "and a copy would stop following them":
+        "Puntatore istruzioni {path} non allineato ({error}): {cli} legge le regole canoniche solo attraverso un "
+        "symlink, e una copia smetterebbe di seguirle",
+    "{cli_name}'s user-global instructions ({pointer_file}) are a real file, so {cli_name} reads those instead of "
+    "the canonical AGENTS.md. The engine leaves it alone.":
+        "Le istruzioni user-global di {cli_name} ({pointer_file}) sono un file vero, quindi {cli_name} legge quelle "
+        "invece degli AGENTS.md canonici. Il motore lo lascia com'è.",
+    "Move your own lines elsewhere and let 'agent-sync apply' link {canon}, or keep this file and accept that "
+    "{cli_name} does not load the canonical rules.":
+        "Sposta altrove le tue righe e lascia che 'agent-sync apply' colleghi {canon}, oppure tieni questo file e "
+        "accetta che {cli_name} non carichi le regole canoniche.",
     "Startup self-alignment reported no success and no error; verify with `nexgen doctor`":
         "L'auto-allineamento all'avvio non ha detto né sì né no; verifica con `nexgen doctor`",
     "local-model: adapter not relinked ({error})":

@@ -2,11 +2,11 @@
 
 nexgen: one-job reason="every runtime's instruction pointer and every OpenClaw workspace block is one wiring step, written once here so no CLI keeps a stale copy"
 One job: keep the compatibility pointers (`~/.claude/CLAUDE.md`,
-`~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md`, the OpenCode scope file)
-aimed at the canonical `AGENTS.md`, run the step that keeps the managed blocks
-of each OpenClaw agent workspace's own `AGENTS.md` current, drop the dead
-OpenCode `instructions` entries an older guard added, and relink the
-Windows-only private local-model adapter. Those blocks are written by
+`~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md`, the OpenCode scope file, the
+DeepSeek Harness harness-home file) aimed at the canonical `AGENTS.md`, run the
+step that keeps the managed blocks of each OpenClaw agent workspace's own
+`AGENTS.md` current, drop the dead OpenCode `instructions` entries an older guard
+added, and relink the Windows-only private local-model adapter. Those blocks are written by
 `openclaw/org_block.py`, their owner: this module only calls it, so one place
 decides what their bytes are.
 
@@ -109,6 +109,7 @@ def align_instructions(runner) -> list[str]:
             actions.append(warn)
 
     actions.extend(_align_opencode_steps(runner, canon))
+    actions.extend(_align_dsh_pointer(runner, canon))
     actions.extend(runner._align_openclaw_instructions())
 
     return actions
@@ -302,6 +303,48 @@ def _link_to_canonical(runner, target: Path, canon: Path) -> tuple[bool, str | N
     except OSError as exc:
         return False, WARN + t("instruction pointer {path} not aligned ({error})",
                                path=target, error=exc)
+
+
+def _align_dsh_pointer(runner, canon: Path) -> list[str]:
+    """Points DeepSeek Harness's user-global instructions at the canonical file, by link only.
+
+    The harness reads `$DSH_HOME/AGENTS.md` before anything else
+    (`@deepseek-ai/dsh-agent-instructions`), so a link makes every DSH session
+    start from the canonical rules instead of from no policy at all, and it follows
+    later edits to them with no second write. The step is gated on the harness
+    being on the machine: a machine without DSH gets no `~/.dsh`, the same promise
+    the MCP renderer makes for its own file.
+
+    A symlink is the only artifact this step creates. When the host cannot create
+    one it reports that and leaves nothing behind, instead of falling back to a
+    copy: a copy is a regular file, indistinguishable from the person's own
+    instructions, so the next cycle would have to treat it as theirs and the policy
+    would freeze at the first sync. A real file that is already there is left alone
+    and reported for the same reason -- at a user-global path it is the person's
+    lines, or the private identity layer's derivative, exactly like OpenCode's
+    scope file.
+    """
+    from nexgen_core.paths import dsh_agents_file
+    from nexgen_core.runtimes.dsh import DshRuntime
+
+    if not DshRuntime().is_installed(runner.home):
+        return []
+    target = dsh_agents_file(runner.home)
+    if target.exists() and not target.is_symlink():
+        return [t("{path} holds your own instructions: left untouched", path=target)]
+    if target.is_symlink() and _symlink_points_at(target, canon):
+        return []
+    try:
+        from nexgen_core.files import publish_symlink
+
+        publish_symlink(target, canon)
+    except OSError as exc:
+        return [WARN + t(
+            "instruction pointer {path} not aligned ({error}): {cli} reads the canonical rules only "
+            "through a symlink, and a copy would stop following them",
+            path=target, error=exc, cli="dsh",
+        )]
+    return [t("{label} instructions restored to canonical", label="dsh")]
 
 
 def _align_opencode_instructions(runner, canon: Path) -> str | None:

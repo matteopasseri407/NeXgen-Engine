@@ -46,7 +46,7 @@ script persists none of your answers. Nothing here needs admin or root.
 | OpenCode v2 | `~/.config/opencode/AGENTS.md`, a symlink to this repo's `AGENTS.md` (V2 accepts the `instructions` array but never resolves it, so it is no longer written; engine-added entries are removed once, user entries stay) | `mcp.servers` in `opencode.jsonc` or `opencode.json`, with the flat V1 layout migrated once, plus the native `plugins` and `permissions` keys (`plugin` and `permission` migrate once, user rules are never overridden) | `~/.config/opencode/skills/` native views and the shared `~/.agents/skills/` catalog, per skill with `opencode` in `targets` |
 | Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json`\* | three folders at once, see below |
 | OpenClaw | the managed block in each agent workspace's `AGENTS.md` (`agents.entries.<id>.workspace`, else `agents.defaults.workspace`, else `<state dir>/workspace`); OpenClaw has no pointer file of its own | `mcp.servers` in `~/.openclaw/openclaw.json`, or the file `OPENCLAW_CONFIG_PATH` names, or `OPENCLAW_STATE_DIR/openclaw.json` | the shared `~/.agents/skills/` catalog, which OpenClaw discovers itself, per skill with `openclaw` in `targets` |
-| DeepSeek Harness | none yet: its instructions handling is a later unit | `mcp-manager.config.servers` in `<dsh_home>/profiles/desktop/cordis.patch.yml`, where `dsh_home` is `$DSH_HOME` or `~/.dsh`; every other entry of that patch is preserved | the shared `~/.agents/skills/` catalog, which DSH discovers itself, per skill with `dsh` in `targets` |
+| DeepSeek Harness | `$DSH_HOME/AGENTS.md` (`~/.dsh/AGENTS.md`), a symlink to this repo's `AGENTS.md`: the harness reads it first in its user-global chain, before the shared `~/.agents/AGENTS.md` | `mcp-manager.config.servers` in `<dsh_home>/profiles/desktop/cordis.patch.yml`, where `dsh_home` is `$DSH_HOME` or `~/.dsh`; every other entry of that patch is preserved | the shared `~/.agents/skills/` catalog, which DSH discovers itself, per skill with `dsh` in `targets` |
 
 `exposure` does not decide whether a skill gets a view. A declared skill is linked into every runtime named in its
 `targets`, whatever its exposure; `lazy`, the default, `eager`, `manual` and `core` only change how the skill is
@@ -122,6 +122,25 @@ The three privacy switches are written on every render, and an existing hand-wri
 duplicated: `session-log-deepseek` with `enabled: false`, `session-telemetry-otel` with `mode: DISABLED`, and
 `plugin-package-inventory-deepseek` with `enabled: false`. A machine without the harness gets no file and no `~/.dsh`,
 and the desktop profile must already exist: the engine patches a profile the app materialized, never invents one.
+
+The same cycle, on the same installed-harness condition, links `$DSH_HOME/AGENTS.md` to the canonical `AGENTS.md`.
+The harness reads that file first, then the shared `~/.agents/AGENTS.md`, before the project's own `AGENTS.md`, so the
+link is what makes a DSH session start from the canonical rules instead of from no policy at all. It is a symlink and
+nothing else: the harness follows it, so a canonical edit needs no second write, and a host that cannot create one
+(Windows without the symlink privilege) is reported by the sync and by `nexgen doctor`, with nothing left in its place.
+A copy would be a regular file indistinguishable from the person's own instructions, and the next cycle would have to
+treat it as theirs. A real file at that path is the person's own user-global instructions, or the private identity
+layer's derivative, and is reported and left untouched.
+
+That behaviour, and the discovery it rests on, was checked on 2026-12-06 against the DeepSeek Harness app installed on
+Windows, whose own version is 44.7.0 (the app's version, not this engine's, which is in `VERSION`), and against the
+`@deepseek-ai/dsh-agent-instructions` package bundled with it: the user-global chain order, the 65,536-byte per-chain
+budget and the rule that a symlinked instruction file is resolved and loaded come from that package's own reference.
+What was tested here is this engine's side: the link is created when the harness is installed and no `~/.dsh` appears
+when it is not; a second sync after a canonical edit writes nothing, because the link already serves the new bytes; a
+host that refuses symlinks gets a warning and no file, on that sync and on the next; a real file survives a canonical
+edit untouched; and `nexgen doctor` distinguishes a missing pointer, a diverging one, a real file (a warning, never a
+fault) and a harness that is not installed (nothing is reported).
 
 ### How much of the bootstrap each CLI reads
 
