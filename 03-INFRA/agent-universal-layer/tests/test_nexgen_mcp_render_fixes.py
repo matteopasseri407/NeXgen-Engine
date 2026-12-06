@@ -494,6 +494,36 @@ def test_codex_keeps_every_line_the_engine_does_not_own(tmp_path):
     assert cfg.read_text(encoding="utf-8") == text
 
 
+def test_codex_drops_the_stale_copies_of_the_old_auto_generated_header(tmp_path):
+    """3.4.0 stamped one header line per render, and tomlkit kept every copy alive.
+
+    The line is the engine's own, so a render drops all the copies; a comment the
+    person wrote beside them is a different string and stays.
+    """
+    renderer = make_renderer(tmp_path)
+    cfg = tmp_path / "home/.codex/config.toml"
+    cfg.parent.mkdir(parents=True)
+    header = "# NeXgen Engine - Codex MCP configuration, auto-generated"
+    cfg.write_text(
+        'model = "private"\n'
+        '# kept by hand\n\n'
+        '[desktop.open-in-target-preferences.perPath]\n'
+        "'C:/somewhere' = \"antigravity\"\n"
+        + (header + "\n") * 5
+        + '\n[mcp_servers.alpha]\ncommand = "old"\nargs = []\n',
+        encoding="utf-8",
+    )
+
+    renderer.render_codex(write=True)
+
+    text = cfg.read_text(encoding="utf-8")
+    assert text.count(header) <= 1
+    assert "# kept by hand" in text
+    assert tomllib.loads(text)["mcp_servers"]["alpha"]["command"] == "python"
+    renderer.render_codex(write=True)
+    assert cfg.read_text(encoding="utf-8") == text
+
+
 def test_codex_refuses_any_edit_that_would_reach_the_app_state():
     """`_validate_unchanged` is the promise behind every render.
 

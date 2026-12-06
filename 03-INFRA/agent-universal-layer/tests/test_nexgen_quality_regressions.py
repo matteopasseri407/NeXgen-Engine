@@ -256,16 +256,20 @@ def test_lock_open_error_is_not_guard_contention(tmp_path):
     assert error.value.exit_code == 1
 
 
-def test_backup_rotation_preserves_other_files_and_tags(tmp_path):
+def test_backup_rotation_preserves_other_files_and_hand_named_copies(tmp_path):
     target = tmp_path / '[config].json'
     target.write_text('first')
     foreign = tmp_path / 'c.json.bak-foreign'
     foreign.write_text('user backup')
+    hand = tmp_path / '[config].json.local-edit.bak-20260101-000000'
+    hand.write_text('mine')
     first = files.backup_file(target, keep=1)
     other = files.backup_file(target, tag='other', keep=1)
     target.write_text('second')
     second = files.backup_file(target, keep=1)
     assert not first.exists()
     assert second.read_text() == 'second'
-    assert other.read_text() == 'first'
+    # The count is per file, across tags: keep=1 leaves only the newest engine copy.
+    assert not other.exists()
     assert foreign.read_text() == 'user backup'
+    assert hand.read_text() == 'mine'

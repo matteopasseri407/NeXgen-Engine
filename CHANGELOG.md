@@ -14,6 +14,8 @@ of any engine release.
 
 - `nexgen doctor` compares the engine with the Orca installation beside it, read-only: the Orca CLI and its version, whether a device is paired, whether Orca mounts an MCP server the manifest also declares, and whether an assembled `AGENTS.md` Orca keeps is past the tightest reader limit. Warnings at worst; no Orca on the machine is a silent pass.
 - The commands the guard timers launch (`nexgen sync`, `nexgen heartbeat`) load the Vault's secrets deposit themselves. systemd cannot read a file whose lines are `export NAME=value`, so the units no longer point at it and each command reads it at its entry point through the same reader as the rest of the engine; a value already in the environment still wins.
+- The commands the timers start load only the names the MCP manifest declares (plus `TELEGRAM_BOT_TOKEN`) from the secrets deposit, so a provider key such as `ANTHROPIC_API_KEY` no longer switches Claude from the subscription to the paid API.
+- A check warns on Linux when the unit that runs the Orca server does not load the secrets deposit; `--fix` writes a drop-in that passes only the token names the rendered MCP configs reference, and never restarts Orca.
 
 ### Removed
 
@@ -26,10 +28,15 @@ of any engine release.
 - The DeepSeek Harness (`dsh`) runtime: its renderer, instruction pointer, Council seat, supervision adapter, doctor checks and CLI helper.
 - Unsloth Studio: the runtime adapter, the database alignment (`nexgen_core/unsloth_studio.py`) and the local bootstrap preset text. The Windows `local-model-agent.ps1` relink stays.
 - A manifest that still lists `openclaw`, `dsh` or `unsloth` in `targets` loads without it and warns once.
+- The launchers of the verbs the engine dropped, and the engine skills a release no longer ships: an upgrade removes them from the machine.
+- The Windows task `NeXgen Engine Update Check` and its `nexgen-update-check-hidden.vbs` wrapper; installing the Windows tasks sweeps them.
 
 ### Fixed
 
-- Codex: the engine no longer stamps a header comment into `~/.codex/config.toml`; the check for an existing copy never matched, so every cycle added another.
+- Codex: the engine no longer stamps a header comment into `~/.codex/config.toml`; the check for an existing copy never matched, so every cycle added another. A render now also removes the stale copies already there.
+- A removed verb answers with a line saying where it went instead of "invalid choice".
+- `nexgen doctor --fix` drops the `modules.state.yaml` entries for modules the catalog no longer has.
+- Backups: the single backup point keeps the newest three per file and deletes only the timestamped names the engine writes; a hand-made `.bak` or local-edit copy is never touched.
 
 ### Upgrading from 3.4.0
 
