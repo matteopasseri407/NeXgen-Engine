@@ -28,14 +28,14 @@ function engineFailure(run: Extract<Run, { ok: false }>): ToggleResult {
   }
   return failed(
     run.message,
-    'Premi Aggiorna per rileggere l\'elenco. Se il problema resta, lancia nexgen doctor in un terminale.'
+    'Premi Rileggi per rileggere l\'elenco. Se il problema resta, lancia nexgen doctor in un terminale.'
   )
 }
 
 export async function runToggle(engine: Engine, raw: unknown, dry: boolean): Promise<ToggleResult> {
   const input = readToggleInput(raw)
   if (!input) {
-    return failed('Il nome della voce o della CLI non è valido, quindi non ho cambiato niente.', 'Premi Aggiorna e riprova dalla lista.')
+    return failed('Il nome della voce o della CLI non è valido, quindi non ho cambiato niente.', 'Premi Rileggi e riprova dalla lista.')
   }
   if (!engine.found) {
     return failed('Non trovo il comando nexgen.', 'Scrivi il percorso in Impostazioni, NeXgen, Percorso di nexgen.')

@@ -2,7 +2,8 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { findEngine, loadStato, loadStrumenti } from './nexgen'
 import { runToggle } from './toggles'
-import type { Stato, Strumenti, ToggleResult } from './types'
+import type { Aggiornamenti, Stato, Strumenti, ThirdResult, ToggleResult, UpdateStart } from './types'
+import { loadAggiornamenti, runEngineUpdate, runThird } from './updates'
 
 /** Il percorso scritto in Impostazioni, se c'è: è l'unica impostazione del plugin. */
 async function enginePath(orca: OrcaWorkerApi): Promise<string> {
@@ -31,5 +32,36 @@ export default function activate(orca: OrcaWorkerApi): void {
     const engine = findEngine(await enginePath(orca))
     orca.log(`interruttore: ${String(input?.kind)} ${String(input?.name)} ${String(input?.cli)}`)
     return runToggle(engine, input, false)
+  })
+
+  orca.panels.handle('aggiornamenti.get', async (): Promise<Aggiornamenti> => {
+    return loadAggiornamenti(findEngine(await enginePath(orca)))
+  })
+
+  // L'aggiornamento dura più di una richiesta: parte in secondo piano e racconta i passi con
+  // gli eventi. Uno alla volta: un secondo clic mentre è in corso non ne lancia un altro.
+  let updating = false
+  orca.panels.handle('aggiornamento.avvia', async (): Promise<UpdateStart> => {
+    if (updating) {
+      return { ok: false, sentence: "L'aggiornamento è già in corso.", remedy: 'Aspetta che finisca: i passi compaiono qui sotto.' }
+    }
+    const engine = findEngine(await enginePath(orca))
+    updating = true
+    orca.log('aggiornamento del motore: avviato')
+    void runEngineUpdate(engine, (step) => orca.panels.post('aggiornamento.passo', step)).then((run) => {
+      updating = false
+      orca.panels.post('aggiornamento.fine', run)
+    })
+    return { ok: true }
+  })
+
+  orca.panels.handle('terzi.vedi', async (input): Promise<ThirdResult> => {
+    return runThird(findEngine(await enginePath(orca)), input, 'show')
+  })
+
+  orca.panels.handle('terzi.approva', async (input): Promise<ThirdResult> => {
+    const engine = findEngine(await enginePath(orca))
+    orca.log(`approvazione: ${String(input?.kind)} ${String(input?.name)}`)
+    return runThird(engine, input, 'approve')
   })
 }

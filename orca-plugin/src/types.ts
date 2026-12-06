@@ -115,3 +115,58 @@ export type TargetPayload = {
   changed: boolean
   needsSync: boolean
 }
+
+// --- Aggiornamenti ---------------------------------------------------------------------
+// Le forme di `update --check --json`, `skills update --check --json` e `mcp update --check
+// --json` non sono ancora scritte da nessun ramo del motore. Il pannello conosce solo queste
+// tre, e le legge con i lettori tolleranti di readers.ts: se il motore le fissa in un altro
+// modo, si cambia quel file e questi tipi.
+
+/** Il motore: la versione che c'è e, se c'è, quella nuova. */
+export type EngineUpdate = {
+  current: string | null
+  latest: string | null
+  available: boolean
+  /** Le righe del registro delle modifiche, se il motore le manda (al massimo otto). */
+  notes: string[]
+}
+
+/** Aggiornata, in attesa di un sì, ritirata dal suo autore; `unknown` quando il motore dice altro. */
+export type ThirdState = 'current' | 'waiting' | 'retired' | 'unknown'
+
+/** Una skill o un server di terzi. */
+export type ThirdItem = {
+  kind: 'skill' | 'mcp'
+  name: string
+  state: ThirdState
+  /** Il motivo scritto dal motore, per esempio perché aspetta. */
+  reason: string | null
+}
+
+/** Il risultato di un controllo che può fallire da solo, senza fermare gli altri. */
+export type Checked<T> = { ok: true; value: T } | { ok: false; message: string; outdated: boolean }
+
+/** La risposta della sezione "Aggiornamenti". */
+export type Aggiornamenti = {
+  engine: Checked<EngineUpdate>
+  skills: Checked<ThirdItem[]>
+  mcp: Checked<ThirdItem[]>
+}
+
+/** Un passo dell'aggiornamento del motore, mentre avanza. */
+export type UpdateStep = { label: string; status: 'running' | 'ok' | 'failed' }
+
+/** La risposta al clic su "Aggiorna": l'aggiornamento parte in secondo piano e dura più di una richiesta. */
+export type UpdateStart = { ok: true } | { ok: false; sentence: string; remedy: string }
+
+export type UpdateRun =
+  | { ok: true; sentence: string; steps: UpdateStep[] }
+  | { ok: false; sentence: string; remedy: string; steps: UpdateStep[] }
+
+/** Cosa si chiede a proposito di una voce di terzi. */
+export type ThirdInput = { kind: 'skill' | 'mcp'; name: string }
+
+/** Il testo di "cosa cambia", oppure l'esito di "approva". */
+export type ThirdResult =
+  | { ok: true; text: string }
+  | { ok: false; sentence: string; remedy: string }

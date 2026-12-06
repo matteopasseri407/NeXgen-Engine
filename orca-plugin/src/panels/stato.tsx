@@ -16,7 +16,9 @@ import {
   Table,
   Text
 } from 'orca'
+import type { PanelContext } from 'orca'
 import type { Stato } from '../types'
+import { Aggiornamenti, listenAggiornamenti, loadAggiornamenti } from './aggiornamenti'
 import { EngineMissing } from './engine-missing'
 
 /** L'ultima risposta del worker; null finché non arriva. */
@@ -25,7 +27,7 @@ const data = atom<Stato | null>(null)
 const failure = atom<string | null>(null)
 const busy = atom(false)
 
-async function load(): Promise<void> {
+async function loadStato(): Promise<void> {
   set(busy, true)
   try {
     const answer = await plugin.request('stato.get', undefined, { timeoutMs: 60_000 })
@@ -38,8 +40,14 @@ async function load(): Promise<void> {
   }
 }
 
+/** Il pulsante rilegge tutto: lo stato subito, gli aggiornamenti dopo, perché sono più lenti. */
+async function load(): Promise<void> {
+  await Promise.all([loadStato(), loadAggiornamenti()])
+}
+
 /** Gira una volta prima del primo disegno. */
-export function setup(): void {
+export function setup(ctx: PanelContext): void {
+  listenAggiornamenti(ctx)
   void load()
 }
 
@@ -58,11 +66,11 @@ export default function StatoPanel() {
             size="xs"
             variant="ghost"
             icon="refresh"
-            tooltip="Rileggi il motore"
+            tooltip="Rileggi lo stato dal motore"
             disabled={loading}
             onPress={load}
           >
-            Aggiorna
+            Rileggi
           </Button>
         </Row>
       </Row>
@@ -80,6 +88,7 @@ export default function StatoPanel() {
       {stato && stato.engine.found ? (
         <Stack gap="md">
           {stato.alignment ? <Alignment stato={stato} /> : null}
+          <Aggiornamenti />
           {stato.doctor ? <Doctor stato={stato} /> : null}
           {stato.error ? (
             <Callout tone="warning" title="Il motore ha risposto a metà">

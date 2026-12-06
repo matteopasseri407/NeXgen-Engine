@@ -1,6 +1,6 @@
 // Dati di prova per i test e per `orca plugin check`: sono la forma di una risposta vera,
 // accorciata a poche voci. Non contengono percorsi personali.
-import type { Stato, Strumenti } from '../types'
+import type { Aggiornamenti, Stato, Strumenti } from '../types'
 
 export const statoOk: Stato = {
   engine: {
@@ -121,4 +121,31 @@ export const strumentiAssente: Strumenti = {
 export const strumentiVecchio: Strumenti = {
   ...strumentiOk,
   switches: { available: false, note: 'Gli interruttori servono NeXgen 4.0.' }
+}
+
+export const aggiornamentiNuovo: Aggiornamenti = {
+  engine: {
+    ok: true,
+    value: {
+      current: '4.0.0',
+      latest: '4.1.0',
+      available: true,
+      notes: ['Cambiato: il pannello ora governa gli interruttori.']
+    }
+  },
+  skills: {
+    ok: true,
+    value: [
+      { kind: 'skill', name: 'pdf-tools', state: 'current', reason: null },
+      { kind: 'skill', name: 'seo-helper', state: 'waiting', reason: 'Lo script è cambiato dopo l\'ultima approvazione.' },
+      { kind: 'skill', name: 'old-notes', state: 'retired', reason: null }
+    ]
+  },
+  mcp: { ok: true, value: [{ kind: 'mcp', name: 'maps', state: 'current', reason: null }] }
+}
+
+export const aggiornamentiVecchio: Aggiornamenti = {
+  engine: { ok: false, message: 'invalid choice', outdated: true },
+  skills: { ok: false, message: 'invalid choice', outdated: true },
+  mcp: { ok: false, message: 'invalid choice', outdated: true }
 }

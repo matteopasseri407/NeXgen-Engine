@@ -1,5 +1,16 @@
 // Il patto fra pannello e worker, scritto una volta sola: entrambi leggono questo file.
-import type { Stato, Strumenti, ToggleInput, ToggleResult } from './types'
+import type {
+  Aggiornamenti,
+  Stato,
+  Strumenti,
+  ThirdInput,
+  ThirdResult,
+  ToggleInput,
+  ToggleResult,
+  UpdateRun,
+  UpdateStart,
+  UpdateStep
+} from './types'
 
 export {}
 
@@ -13,6 +24,17 @@ declare module 'orca' {
     'interruttore.prova': { input: ToggleInput; output: ToggleResult }
     /** Lo fa davvero: parte solo dopo il sì della persona. */
     'interruttore.applica': { input: ToggleInput; output: ToggleResult }
+    /** Versione del motore e di quello che c'è di nuovo, skill e server di terzi. */
+    'aggiornamenti.get': { output: Aggiornamenti }
+    /** Fa partire l'aggiornamento del motore: i passi arrivano con `aggiornamento.passo`, la fine con `aggiornamento.fine`. */
+    'aggiornamento.avvia': { output: UpdateStart }
+    /** Il testo di cosa cambierebbe approvando una voce di terzi. */
+    'terzi.vedi': { input: ThirdInput; output: ThirdResult }
+    /** Approva l'aggiornamento di una voce di terzi. */
+    'terzi.approva': { input: ThirdInput; output: ThirdResult }
   }
-  interface PluginPanelEvents {}
+  interface PluginPanelEvents {
+    'aggiornamento.passo': UpdateStep
+    'aggiornamento.fine': UpdateRun
+  }
 }

@@ -148,13 +148,13 @@ export const COMMANDS = {
     on ? 'on' : 'off',
     '--json'
   ]),
-  skillsApprove: spec('nexgen skills update --approve NOME', true, 2 * MIN, (name: string) => [
+  skillsApprove: spec('nexgen skills update --approve NOME', true, 110_000, (name: string) => [
     'skills',
     'update',
     '--approve',
     named(name, 'nome')
   ]),
-  mcpApprove: spec('nexgen mcp update --approve NOME', true, 2 * MIN, (name: string) => [
+  mcpApprove: spec('nexgen mcp update --approve NOME', true, 110_000, (name: string) => [
     'mcp',
     'update',
     '--approve',

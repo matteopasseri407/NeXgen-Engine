@@ -8,6 +8,8 @@ import { join } from 'node:path'
 /** Una risposta: vale per la prima regola il cui `match` sta nella riga di comando. */
 export type FakeRule = {
   match: string
+  /** La riga intera deve coincidere, non solo contenerla: serve quando una riga è parte di un'altra. */
+  exact?: boolean
   out?: string
   err?: string
   code?: number
@@ -22,7 +24,7 @@ const fs = require('node:fs')
 const rules = JSON.parse(fs.readFileSync(__dirname + '/rules.json', 'utf8'))
 const line = process.argv.slice(2).join(' ')
 fs.appendFileSync(__dirname + '/calls.log', line + '\\n')
-const rule = rules.find((r) => line.includes(r.match))
+const rule = rules.find((r) => (r.exact ? line === r.match : line.includes(r.match)))
 if (!rule) {
   process.stderr.write('nexgen: error: argument command: invalid choice\\n')
   process.exit(2)

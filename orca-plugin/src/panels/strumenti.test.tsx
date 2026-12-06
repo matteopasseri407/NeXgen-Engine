@@ -77,14 +77,14 @@ test('quando il motore rifiuta, il pannello dice la sua frase e il rimedio', asy
       'interruttore.prova': {
         ok: false,
         sentence: "nessun server chiamato 'firecrawl' nel manifest",
-        remedy: 'Premi Aggiorna per rileggere l\'elenco.'
+        remedy: 'Premi Rileggi per rileggere l\'elenco.'
       }
     }
   })
   const view = await mount(panel, { host })
   await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
   assert.ok(view.find({ text: "nessun server chiamato 'firecrawl' nel manifest" }))
-  assert.ok(view.find({ text: /Premi Aggiorna per rileggere/ }))
+  assert.ok(view.find({ text: /Premi Rileggi per rileggere/ }))
   assert.equal(view.find({ text: 'Sì, spegni' }), null)
   await view.unmount()
 })
