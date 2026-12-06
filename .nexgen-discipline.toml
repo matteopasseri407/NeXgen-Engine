@@ -129,4 +129,6 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_skills_tool.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawl_cloud.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_vault_checkpoint_briefing.py",
+  # 2026-12-06: the review brief, the receipts and the complexity score existed for the Council's code review; the owner retired it.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_discipline_gate.py",
 ]
