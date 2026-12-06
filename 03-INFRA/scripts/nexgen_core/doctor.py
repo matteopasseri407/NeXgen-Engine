@@ -110,6 +110,7 @@ from nexgen_core.checks.takeover_checks import (  # noqa: E402 - sys.path shim f
 from nexgen_core.checks.thirdparty_checks import check_thirdparty_updates  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.lock import LockTimeoutError, host_mutation  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.modules import prune_undeclared_modules  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkout
     resolve_engine_root,
     resolve_home,
@@ -173,6 +174,18 @@ class Doctor:
         finally:
             lock.release()
 
+    def _prune_module_state(self) -> list[str]:
+        """`--fix`: the state file still names modules this engine dropped (`council`, `openclaw` before 4.0).
+
+        The declaration outlived the module: nothing reads it and the catalog check warns on every run. The file
+        is the Vault's, so this happens only when someone asked to fix the machine. A file that cannot be read or
+        written is left to the catalog check, which reports it: a repair must never end the run before it speaks.
+        """
+        try:
+            return prune_undeclared_modules(self.vault_data, self.engine_root)
+        except Exception:  # nexgen: allow reason="an unreadable or unwritable state file is reported by the modules catalog check; --fix must still print its report"
+            return []
+
     def _diagnose(self, apply_remedies: bool) -> Report:
         """The checks themselves (read-only unless ``apply_remedies``).
 
@@ -184,6 +197,14 @@ class Doctor:
         end it before it has said anything (a corrupt manifest used to stop it
         with no report, and the alert that depends on it with it).
         """
+        # Before the checks, so this same run already reads the file as it now is. A clone that may only read the
+        # Vault does not write it: there the declaration waits for the machine that owns the worktree.
+        pruned = (
+            self._prune_module_state()
+            if apply_remedies
+            and not readonly_reason(self.vault_data, home=self.home, engine_root=self.engine_root)
+            else []
+        )
         checks: list[schedule.Check] = []
 
         def run(check_id: str, produce, resource: str | None = None) -> None:
@@ -203,8 +224,13 @@ class Doctor:
         # `--fix` keeps its one-at-a-time run. Everything else is read-only and
         # independent, and the summary runs it all at once inside its deadline.
         if apply_remedies:
-            return schedule.run_in_order(checks, apply_remedies=True)
-        return schedule.run(checks, deadline_seconds=self.deadline_seconds)
+            report = schedule.run_in_order(checks, apply_remedies=True)
+        else:
+            report = schedule.run(checks, deadline_seconds=self.deadline_seconds)
+        for name in pruned:
+            report.note(t("Removed '{name}' from modules.state.yaml: the module catalog does not declare it.",
+                          name=name))
+        return report
 
 
 def _environment_checks(run, doc: Doctor) -> None:
@@ -407,6 +433,11 @@ def render_report(
     one path and not on the other. The signature is keyword-only on purpose, so
     a caller reads as what it asks for rather than as six booleans in a row.
     """
+    if not as_json:
+        # A repair that changed a file says so even without `-v`: the person asked for it and has to know which
+        # entries went. Check verdicts stay where they were.
+        for note in report.notes:
+            print(safe_text(note))
     if as_json:
         print(report.format_json())
     elif summary:

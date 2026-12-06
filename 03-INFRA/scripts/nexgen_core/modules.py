@@ -649,6 +649,41 @@ def _write_state_file(path: Path, raw: dict) -> Path:
     return path
 
 
+def prune_undeclared_modules(vault_data: Path, engine_root: Path) -> list[str]:
+    """Drops the entries of modules this engine's catalog does not declare, and returns their names.
+
+    A machine that declared `council`, `openclaw` or `firecrawl` before 4.0 keeps the declaration forever: nothing
+    reads it and the doctor warns on every run, so one report line outlives the module by years. Only the shared
+    map and this host's section are touched: another machine's `hosts.<name>` may name a module from a repository
+    only that machine lists. The file is the Vault's, so the caller decides — `doctor --fix` does, a reading run
+    never does.
+    """
+    catalog = load_catalog(engine_root, external=external_paths(vault_data))
+    unknown = sorted(mid for mid in load_state_file(vault_data) if mid not in catalog)
+    if not unknown:
+        return []
+
+    raw = _load_state_raw(vault_data)
+    shared = raw.get("modules")
+    if isinstance(shared, dict):
+        for mid in unknown:
+            shared.pop(mid, None)
+    hosts = raw.get("hosts") or {}
+    mine = hosts.get(current_host()) or {}
+    if isinstance(mine.get("modules"), dict):
+        for mid in unknown:
+            mine["modules"].pop(mid, None)
+        if not mine["modules"]:
+            mine.pop("modules", None)
+    # The same cleanup `write_state_file` does, so an emptied section does not stay behind as `{}`.
+    for name in [name for name, body in hosts.items() if not body]:
+        hosts.pop(name)
+    if not hosts:
+        raw.pop("hosts", None)
+    _write_state_file(_state_file_path(vault_data), raw)
+    return unknown
+
+
 def modules_state(vault_data: Path | None = None, engine_root: Path | None = None) -> list[ModuleState]:
     """One-call inventory: catalog from the engine, state from the data root."""
     from nexgen_core.paths import resolve_engine_root

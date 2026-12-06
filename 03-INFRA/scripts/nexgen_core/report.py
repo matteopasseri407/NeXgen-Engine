@@ -68,6 +68,14 @@ class Report:
     #: The doctor's duration is a promise to the hooks that run it, so it is measured
     #: rather than guessed.
     timings: list[tuple[str, float]] = field(default_factory=list)
+    #: What a repair did that a person has to read, in their language: `--fix` removed
+    #: something from a file, and a check outcome is not where that belongs. Printed
+    #: with the report, and in the JSON under "notes".
+    notes: list[str] = field(default_factory=list)
+
+    def note(self, message: str) -> None:
+        """Records what the run changed, outside the checks' verdicts."""
+        self.notes.append(message)
 
     def add(self, outcome: CheckOutcome, apply_remedy: bool = False) -> CheckOutcome:
         """Adds an outcome and, if applicable, applies its automatic remedy.
@@ -205,4 +213,5 @@ class Report:
             "undetermined": [o.to_dict() for o in self.undetermined],
             "all": [o.to_dict() for o in self.outcomes],
             "logs": self.log_entries,
+            "notes": self.notes,
         }, indent=2)
