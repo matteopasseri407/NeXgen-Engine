@@ -5,6 +5,10 @@ a capability exists but can't be searched, it might as well not exist.
 """
 from __future__ import annotations
 
+import json
+import sys
+
+from nexgen_core.config import SKILL_TARGETS
 from nexgen_core.i18n import t
 
 
@@ -15,6 +19,14 @@ def register(sub) -> None:
 
     q = ssub.add_parser("list", help=t("List the managed skills"))
     q.set_defaults(func=lambda a: _forward(["list"]))
+
+    q = ssub.add_parser("target", help=t("Turn one skill on or off for one CLI, in the skills manifest"))
+    q.add_argument("name", help=t("Skill name in the manifest"))
+    q.add_argument("--cli", required=True, choices=sorted(SKILL_TARGETS), help=t("The CLI to change"))
+    q.add_argument("state", choices=["on", "off"], help=t("on or off"))
+    q.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    q.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    q.set_defaults(func=cmd_skill_target)
 
     q = ssub.add_parser("find", help=t("Search for a skill by name or description"))
     q.add_argument("terms", nargs="+", help=t("One or more terms, ANDed together"))
@@ -55,6 +67,19 @@ def register(sub) -> None:
 def _usage(parser) -> int:
     parser.print_help()
     return 0
+
+
+def cmd_skill_target(args) -> int:
+    from nexgen_core.skill_targets import set_skill_target
+
+    code, message, payload = set_skill_target(
+        args.name, args.cli, args.state == "on", dry_run=getattr(args, "dry_run", False),
+    )
+    if getattr(args, "json", False) and payload is not None:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return code
+    print(message, file=sys.stderr if code else sys.stdout)
+    return code
 
 
 def _forward(argv: list[str]) -> int:
