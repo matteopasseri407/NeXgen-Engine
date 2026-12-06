@@ -44,6 +44,8 @@ ESSENTIAL_IMPORTS: Mapping[str, str] = {
     "mcp": "mcp",
     "filelock": "filelock",
     "tomlkit": "tomlkit",
+    "anyio": "anyio",
+    "pydantic": "pydantic",
 }
 
 #: Present only when the environment was provisioned and verified. The launchers
