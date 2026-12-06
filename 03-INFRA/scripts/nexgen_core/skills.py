@@ -34,6 +34,7 @@ from nexgen_core.skill_sources import (  # noqa: E402
     SkillEntry,
     SkillFetcher,
     github_skill_source,
+    is_foreign_skill,
     is_safe_skill_name,
     make_link_or_copy,
     same_tree_content,
@@ -159,6 +160,10 @@ class SkillMaterializer:
                     name = candidate.name
                     lib_source = self.library_dir / name
                 except OSError:
+                    continue
+                if is_foreign_skill(name):
+                    # Orca installed it into the same discovery folder: pruning it here
+                    # would take a skill away from the tool that owns it.
                     continue
                 try:
                     if candidate.is_symlink():

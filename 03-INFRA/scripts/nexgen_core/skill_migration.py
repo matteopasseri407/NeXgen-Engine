@@ -18,7 +18,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.skill_sources import SkillEntry  # noqa: E402
+from nexgen_core.skill_sources import SkillEntry, is_foreign_skill  # noqa: E402
 
 
 def migrate_legacy(
@@ -56,6 +56,10 @@ def migrate_legacy(
             targets = tuple(target for target, dirs in dirs_by_target.items() if root in dirs)
             for candidate in sorted(root.iterdir()):
                 if candidate.name.startswith(".") or candidate.name == "INDEX.md":
+                    continue
+                if is_foreign_skill(candidate.name):
+                    # Orca's skill lives in the same discovery root and is Orca's to update:
+                    # quarantining it here would silently uninstall it.
                     continue
                 body = candidate / "SKILL.md" if candidate.is_dir() else candidate
                 if not body.is_file():
