@@ -68,6 +68,24 @@ def _normalize_route(value: str) -> str:
     return "/" + stripped.strip("/")
 
 
+def _get_clients_file(vault_root: Path) -> Path | None:
+    """The clients file named by `VAULT_MCP_CLIENTS_FILE`, or None when the variable is unset.
+
+    A named file that is missing is an error, not a fall back to the shared token: an operator who
+    deleted or mistyped it would otherwise reopen the server to the one key everybody holds. The
+    file must live outside the vault repository, which any writer of the vault could otherwise edit.
+    """
+    raw = os.getenv("VAULT_MCP_CLIENTS_FILE", "").strip()
+    if not raw:
+        return None
+    path = Path(raw).expanduser().resolve()
+    if not path.is_file():
+        raise ValueError(f"VAULT_MCP_CLIENTS_FILE does not exist: {path}")
+    if path == vault_root or vault_root in path.parents:
+        raise ValueError(f"VAULT_MCP_CLIENTS_FILE must live outside the vault repository: {path}")
+    return path
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     vault_root: Path
@@ -96,6 +114,8 @@ class Settings:
     semantic_url: str | None
     semantic_enabled: bool
     semantic_max_limit: int
+    clients_file: Path | None
+    allow_legacy_token: bool
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -114,8 +134,10 @@ class Settings:
         raw_git_dir = os.getenv("VAULT_GIT_DIR", "").strip()
         git_dir = Path(raw_git_dir).expanduser().resolve() if raw_git_dir else None
 
+        clients_file = _get_clients_file(vault_root)
+
         if write_enabled:
-            if vault_token is None:
+            if vault_token is None and clients_file is None:
                 # The README has always said a write-enabled server never runs open; only the
                 # compose file enforced it. A bare-metal run with VAULT_WRITE_ENABLED=true and
                 # no VAULT_TOKEN served anyone who could reach the port a way to edit the vault.
@@ -180,4 +202,6 @@ class Settings:
             semantic_url=os.getenv("SEMANTIC_URL", "").strip() or None,
             semantic_enabled=_get_bool("SEMANTIC_ENABLED", False),
             semantic_max_limit=_get_int("SEMANTIC_MAX_LIMIT", 10),
+            clients_file=clients_file,
+            allow_legacy_token=_get_bool("VAULT_MCP_ALLOW_LEGACY_TOKEN", False),
         )

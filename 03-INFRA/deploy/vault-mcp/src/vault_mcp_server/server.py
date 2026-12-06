@@ -5,7 +5,6 @@ import json
 import sys
 import urllib.request
 from contextlib import asynccontextmanager
-from hmac import compare_digest
 from typing import Any
 from urllib.parse import urlencode, urlparse
 
@@ -22,9 +21,12 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
 from . import __version__
+from .access import AccessPolicy
 from .buildinfo import engine_commit
+from .clients import LEGACY_CLIENT, ClientRegistry, ClientsFileError, Identity, sanitize_agent_label, serving
 from .config import Settings
 from .note_ref import resolve_note_ref
+from .spaces import SpacesFileError
 from .vault import VaultService
 
 
@@ -67,9 +69,18 @@ def _build_transport_security(settings: Settings) -> TransportSecuritySettings:
 
 
 class McpSecurityMiddleware:
-    def __init__(self, app: Any, settings: Settings) -> None:
+    def __init__(self, app: Any, settings: Settings, registry: ClientRegistry | None = None) -> None:
         self.app = app
         self.settings = settings
+        if registry is None:
+            policy = AccessPolicy(settings.vault_root, enforcing=settings.clients_file is not None)
+            registry = ClientRegistry(
+                settings.clients_file,
+                known_spaces=lambda: policy.space_map().names,
+                legacy_token=settings.vault_token,
+                allow_legacy_token=settings.allow_legacy_token,
+            )
+        self.registry = registry
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -91,21 +102,39 @@ class McpSecurityMiddleware:
             await response(scope, receive, send)
             return
 
-        if self.settings.vault_token:
-            token = _extract_token(headers)
-            # Bytes, not str: compare_digest raises TypeError on a str with non-ASCII characters,
-            # which a client controls (a header can carry any latin-1 byte), turning a wrong
-            # token into a 500 instead of a 401.
-            if not token or not compare_digest(token.encode("utf-8"), self.settings.vault_token.encode("utf-8")):
-                response = JSONResponse(
-                    {"error": "unauthorized", "detail": "Missing or invalid bearer token."},
-                    status_code=401,
-                    headers={"WWW-Authenticate": "Bearer"},
-                )
-                await response(scope, receive, send)
+        client = LEGACY_CLIENT
+        if self.registry.enforcing or self.settings.vault_token:
+            rejection = self._authenticate(headers)
+            if isinstance(rejection, JSONResponse):
+                await rejection(scope, receive, send)
                 return
+            client = rejection
 
-        await self.app(scope, receive, send)
+        # The label is declared by the caller and verified by nobody: it is cleaned and cut, then it
+        # goes into the commit as a note for the reader. The client id is the identity.
+        identity = Identity(client, sanitize_agent_label(headers.get("x-vault-agent")))
+        with serving(identity):
+            await self.app(scope, receive, send)
+
+    def _authenticate(self, headers: Headers) -> Any:
+        """The client of the presented key, or the JSON response that refuses the request."""
+        token = _extract_token(headers)
+        try:
+            client = self.registry.authenticate(token)
+        except (ClientsFileError, SpacesFileError) as exc:
+            # The detail names server files, so it goes to the operator's log, not to the caller.
+            print(f"ERROR: cannot authenticate, the access files are unusable: {exc}", file=sys.stderr)
+            return JSONResponse(
+                {"error": "access_unavailable", "detail": "The server's access configuration is unusable; ask its operator."},
+                status_code=503,
+            )
+        if client is None:
+            return JSONResponse(
+                {"error": "unauthorized", "detail": "Missing or invalid bearer token."},
+                status_code=401,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        return client
 
     def _is_mcp_path(self, path: str) -> bool:
         mcp_path = self.settings.mcp_path.rstrip("/") or "/"
@@ -136,6 +165,27 @@ def _call_semantic(settings: Settings, query: str, limit: int) -> dict[str, Any]
     url = f"{base}/search?{urlencode({'q': query, 'k': limit})}"
     with urllib.request.urlopen(url, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+SEMANTIC_HIT_KEYS = ("path", "title", "score", "snippet")
+
+
+def _filter_semantic(data: Any, allowed: Any, limit: int) -> dict[str, Any]:
+    """The sidecar's answer reduced to the hits `allowed` accepts, and to nothing else of its own.
+
+    The sidecar indexes the whole vault and knows nothing of spaces. A hit counts only if it names a path
+    the client may read; the answer is rebuilt from the query and those hits, so a total, a count or a
+    field the sidecar adds cannot carry a note the client may not see. An answer of an unexpected shape
+    is refused rather than passed through.
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        return {"error": "semantic_unavailable", "detail": "unexpected answer from the semantic sidecar"}
+    hits = [
+        {key: hit[key] for key in SEMANTIC_HIT_KEYS if key in hit}
+        for hit in data["results"]
+        if isinstance(hit, dict) and isinstance(hit.get("path"), str) and allowed(hit["path"])
+    ]
+    return {"query": data.get("query"), "results": hits[:limit]}
 
 
 def _note_ref_for_tool(**given: str | None) -> str:
@@ -301,10 +351,16 @@ def create_server(settings: Settings) -> tuple[MCPServer, VaultService]:
         def semantic_search(query: str, limit: int = 5) -> dict[str, Any]:
             """Search the vault by meaning/concept (hybrid semantic + keyword), powered by the embedding sidecar. Use when search_notes misses or you do not know the exact words."""
             capped = max(1, min(limit, settings.semantic_max_limit))
+            allowed = vault.read_filter()
+            # A restricted client asks for more hits than it needs: some of the top ones may be
+            # notes it cannot see, and dropping them must not leave it short.
+            fetch = capped if allowed is None else min(capped * 4, 4 * settings.semantic_max_limit)
             try:
-                data = _call_semantic(settings, query, capped)
+                data = _call_semantic(settings, query, fetch)
             except Exception as exc:  # sidecar down -> never break the MCP itself
                 return {"error": "semantic_unavailable", "detail": repr(exc)}
+            if allowed is not None:
+                data = _filter_semantic(data, allowed, capped)
             # if this instance has a path whitelist, filter results through it
             prefixes = settings.include_path_prefixes
             if prefixes and isinstance(data, dict) and isinstance(data.get("results"), list):
@@ -441,6 +497,13 @@ def _health_body() -> dict[str, Any]:
 def create_app() -> Any:
     settings = Settings.from_env()
     mcp, vault = create_server(settings)
+    # Built here, not on the first request, so a bad clients file stops the server at start.
+    registry = ClientRegistry(
+        settings.clients_file,
+        known_spaces=lambda: vault.space_names(),
+        legacy_token=settings.vault_token,
+        allow_legacy_token=settings.allow_legacy_token,
+    )
 
     async def homepage(_: Request) -> JSONResponse:
         # Liveness only: never disclose the absolute vault path or index
@@ -454,7 +517,7 @@ def create_app() -> Any:
                 "health_path": settings.health_path,
                 "read_only": not settings.write_enabled,
                 "write_enabled": settings.write_enabled,
-                "authentication": "bearer" if settings.vault_token else "none",
+                "authentication": "bearer" if (settings.vault_token or settings.clients_file) else "none",
             }
         )
 
@@ -479,7 +542,7 @@ def create_app() -> Any:
 
     routes = [Route("/", endpoint=homepage), Route(settings.health_path, endpoint=health), Mount("/", app=mcp_app)]
     app: Any = Starlette(routes=routes, lifespan=lifespan)
-    app = McpSecurityMiddleware(app, settings)
+    app = McpSecurityMiddleware(app, settings, registry)
 
     if settings.allowed_origins:
         app = CORSMiddleware(
@@ -496,6 +559,7 @@ def create_app() -> Any:
                 "Content-Type",
                 "Accept",
                 "X-Vault-Token",
+                "X-Vault-Agent",
                 "MCP-Protocol-Version",
                 "Mcp-Method",
                 "Mcp-Name",
@@ -508,8 +572,18 @@ def create_app() -> Any:
 
 
 def main() -> None:
+    try:
+        _serve()
+    except (ValueError, ClientsFileError, SpacesFileError) as exc:
+        # A configuration the server cannot trust (a malformed spaces or clients file among them) stops
+        # it here with the reason, never opens it.
+        print(f"ERROR: the server did not start: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+
+
+def _serve() -> None:
     settings = Settings.from_env()
-    if not settings.vault_token:
+    if not settings.vault_token and settings.clients_file is None:
         # The bearer check is skipped entirely without a token: say so loudly
         # instead of serving an open vault quietly. Compose requires the
         # token; this path is bare-metal runs without one.

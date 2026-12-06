@@ -16,7 +16,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .access import AccessPolicy
 from .config import Settings
+from .spaces import SPACES_RELATIVE_PATH
 
 NOTE_EXTENSIONS = {".md", ".markdown", ".mdown", ".mdx"}
 WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
@@ -392,15 +394,52 @@ def _redact_snippet(text: str) -> str:
     return text
 
 
+def _assemble_index(records: list[NoteRecord]) -> VaultIndex:
+    """The lookup tables of a list of notes: the whole vault's, or one client's share of it."""
+    records = sorted(records, key=lambda item: item.rel_path.lower())
+    by_relative_lower = {record.rel_path.lower(): record for record in records}
+    by_absolute_lower = {record.abs_path.as_posix().lower(): record for record in records}
+
+    lookup: dict[str, list[NoteRecord]] = {}
+    for record in records:
+        keys = {
+            _normalize_lookup(record.rel_path),
+            _normalize_lookup(Path(record.rel_path).stem),
+            _normalize_lookup(record.title),
+        }
+        for key in keys:
+            if not key:
+                continue
+            lookup.setdefault(key, []).append(record)
+
+    return VaultIndex(
+        records=tuple(records),
+        by_relative_lower=by_relative_lower,
+        by_absolute_lower=by_absolute_lower,
+        by_lookup={key: tuple(value) for key, value in lookup.items()},
+    )
+
+
 class VaultService:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        self._policy = AccessPolicy(settings.vault_root, enforcing=settings.clients_file is not None)
         self._cached_index: VaultIndex | None = None
         self._cache_expires_at = 0.0
+        # Views of the one index, per client reach: (index, spaces map, {read spaces: view}).
+        self._views: tuple[VaultIndex, object, dict[frozenset[str], VaultIndex]] | None = None
 
     @property
     def root(self) -> Path:
         return self._settings.vault_root
+
+    def space_names(self) -> frozenset[str]:
+        """The spaces the vault's spaces file defines (plus `comune`): what a client may be granted."""
+        return self._policy.space_map().names
+
+    def read_filter(self):
+        """The test of which paths this request's client may read, or None when it may read all."""
+        return self._policy.read_filter()
 
     def get_start_here(self) -> dict[str, Any]:
         index = self._get_index()
@@ -752,9 +791,19 @@ class VaultService:
                 probe.relative_to(self.root)
             except ValueError:
                 continue
-            if probe.exists() or probe.with_suffix(".md").exists():
+            if (probe.exists() or probe.with_suffix(".md").exists()) and not self._hidden_by_space(probe):
                 return "excluded", None
         return "broken", None
+
+    def _hidden_by_space(self, probe: Path) -> bool:
+        """True when `probe` lies where this client may not read: it must then look like nothing is there.
+
+        Without this a link to a note of another space would be told apart from a link to nothing
+        (`excluded` against `broken`), which is how a caller could probe for names it may not see.
+        A folder counts through a path inside it, because a space claims `folder/**`, not `folder`.
+        """
+        rel = probe.relative_to(self.root).as_posix()
+        return not self._policy.can_read(f"{rel}/_" if probe.is_dir() else rel)
 
     def _moved_hint(self, target: str, index: VaultIndex) -> str | None:
         stem = _normalize_lookup(Path(target.replace("\\", "/")).stem)
@@ -864,33 +913,35 @@ class VaultService:
             ],
             check=True,
         )
-        items: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        commit_date = ""
-        commit_message = ""
+        commits: list[tuple[str, str, list[str]]] = []
         for line in raw.split("\n"):
             if line.startswith("\x01"):
                 parts = line[1:].split("\x1f")
-                commit_date = parts[1] if len(parts) > 1 else ""
-                commit_message = parts[2] if len(parts) > 2 else ""
-                continue
-            rel_path = line.strip()
-            if not rel_path or rel_path in seen:
-                continue
-            record = index.by_relative_lower.get(rel_path.lower())
-            if record is None:
-                continue
-            seen.add(rel_path)
-            items.append(
-                {
-                    "path": record.rel_path,
-                    "title": record.title,
-                    "modified_at": commit_date,
-                    "message": commit_message,
-                }
-            )
-            if len(items) >= limit:
-                break
+                commits.append((parts[1] if len(parts) > 1 else "", parts[2] if len(parts) > 2 else "", []))
+            elif line.strip() and commits:
+                commits[-1][2].append(line.strip())
+        allowed = self._policy.read_filter()
+        items: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for commit_date, commit_message, paths in commits:
+            # A commit message can name anything the commit touched: show it only when the client may
+            # read every path of the commit, or it would carry the title of a note it cannot see.
+            message_visible = allowed is None or all(allowed(path) for path in paths)
+            for rel_path in paths:
+                record = index.by_relative_lower.get(rel_path.lower())
+                if record is None or rel_path in seen:
+                    continue
+                seen.add(rel_path)
+                items.append(
+                    {
+                        "path": record.rel_path,
+                        "title": record.title,
+                        "modified_at": commit_date,
+                        "message": commit_message if message_visible else "",
+                    }
+                )
+                if len(items) >= limit:
+                    return {"source": "git", "limit": limit, "items": items}
         return {"source": "git", "limit": limit, "items": items}
 
     def _recent_activity_mtime(self, index: VaultIndex, limit: int) -> dict[str, Any]:
@@ -902,6 +953,26 @@ class VaultService:
         return {"source": "mtime", "limit": limit, "items": items}
 
     def _get_index(self) -> VaultIndex:
+        """The index as the caller of this request may see it: every tool reads through here.
+
+        The one cached index holds every note the server may ever show. Each request narrows it to the
+        notes its client may read, so a note of another space is absent from what any tool computes:
+        not a hit, a title, a count, a link target or a suggestion.
+        """
+        base = self._get_base_index()
+        allowed = self._policy.read_filter()
+        if allowed is None:
+            return base
+        spaces = self._policy.space_map()
+        reach = self._policy.client().read
+        if self._views is None or self._views[0] is not base or self._views[1] is not spaces:
+            self._views = (base, spaces, {})
+        views = self._views[2]
+        if reach not in views:
+            views[reach] = _assemble_index([record for record in base.records if allowed(record.rel_path)])
+        return views[reach]
+
+    def _get_base_index(self) -> VaultIndex:
         now = time.monotonic()
         if self._cached_index and now < self._cache_expires_at:
             return self._cached_index
@@ -948,28 +1019,7 @@ class VaultService:
                     )
                 )
 
-        records.sort(key=lambda item: item.rel_path.lower())
-        by_relative_lower = {record.rel_path.lower(): record for record in records}
-        by_absolute_lower = {record.abs_path.as_posix().lower(): record for record in records}
-
-        lookup: dict[str, list[NoteRecord]] = {}
-        for record in records:
-            keys = {
-                _normalize_lookup(record.rel_path),
-                _normalize_lookup(Path(record.rel_path).stem),
-                _normalize_lookup(record.title),
-            }
-            for key in keys:
-                if not key:
-                    continue
-                lookup.setdefault(key, []).append(record)
-
-        index = VaultIndex(
-            records=tuple(records),
-            by_relative_lower=by_relative_lower,
-            by_absolute_lower=by_absolute_lower,
-            by_lookup={key: tuple(value) for key, value in lookup.items()},
-        )
+        index = _assemble_index(records)
         self._cached_index = index
         self._cache_expires_at = now + self._settings.cache_ttl_seconds
         return index
@@ -1207,6 +1257,13 @@ class VaultService:
         candidate = Path(cleaned)
         if any(part in {"", ".", ".."} or part.startswith(".") for part in candidate.parts):
             raise ValueError("note_path cannot contain hidden, empty, current, or parent path segments")
+        if _prefix_matches(candidate.as_posix(), SPACES_RELATIVE_PATH):
+            # The spaces file is the access policy: an administrator changes it from git, never this server.
+            # Fixed here rather than in the operator's exclusion list, so no setting can reopen it.
+            raise PermissionError(
+                f"Writing to this vault path is blocked: {candidate.as_posix()} holds the access rules, which only the "
+                "administrator changes, from git. Nothing was written."
+            )
         if candidate.suffix:
             if candidate.suffix.lower() not in NOTE_EXTENSIONS:
                 raise ValueError("Only Markdown note files can be written")
@@ -1229,6 +1286,11 @@ class VaultService:
             raise PermissionError(
                 f"Writing to this vault path is not allowed by the server's path filters: {rel_path}. "
                 "Nothing was written: choose a path the include prefixes cover."
+            )
+        if not self._policy.can_write(rel_path):
+            raise PermissionError(
+                f"This client may not write {rel_path}: it lies outside the spaces the client may write. "
+                "Nothing was written: choose a path in a space you may write."
             )
 
         return resolved, rel_path
@@ -1339,7 +1401,8 @@ class VaultService:
         if diff.returncode != 1:
             raise RuntimeError(diff.stderr.strip() or "git diff --cached failed")
 
-        self._run_git(["commit", "-m", safe_message, "--", rel_path], check=True)
+        _, trailers = self._policy.commit_identity(self._settings.git_author_name)
+        self._run_git(["commit", "-m", safe_message, "-m", trailers, "--", rel_path], check=True)
         commit = self._run_git(["rev-parse", "HEAD"], check=True)
         current_text = (self.root / rel_path).read_text(encoding="utf-8")
         self._cached_index = None
@@ -1370,9 +1433,10 @@ class VaultService:
 
         env = os.environ.copy()
         env["HOME"] = env.get("HOME") or "/tmp"
-        env["GIT_AUTHOR_NAME"] = self._settings.git_author_name
+        author, _ = self._policy.commit_identity(self._settings.git_author_name)
+        env["GIT_AUTHOR_NAME"] = author
         env["GIT_AUTHOR_EMAIL"] = self._settings.git_author_email
-        env["GIT_COMMITTER_NAME"] = self._settings.git_author_name
+        env["GIT_COMMITTER_NAME"] = author
         env["GIT_COMMITTER_EMAIL"] = self._settings.git_author_email
 
         command = [
