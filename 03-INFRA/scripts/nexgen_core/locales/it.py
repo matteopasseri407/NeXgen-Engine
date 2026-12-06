@@ -1577,4 +1577,6 @@ MESSAGES: dict[str, str] = {
         "Il verbo 'models' è stato tolto nella 4.0 di NeXgen Engine: i modelli li elenca Orca.",
     "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: OpenClaw is no longer supported.":
         "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
+    "Removed '{name}' from modules.state.yaml: the module catalog does not declare it.":
+        "Tolto '{name}' da modules.state.yaml: il catalogo dei moduli non lo dichiara.",
 }
