@@ -124,7 +124,7 @@ def test_the_plan_declares_what_it_cannot_see(sandbox):
     assert plan.not_checked, "i limiti del piano vanno dichiarati, non taciuti"
 
 
-# --- Seguiti del council (Luna, 2026-08-28) ---------------------------------
+# --- Seguiti della revisione (2026-08-28) ---
 
 def test_a_never_launched_cli_with_expected_servers_is_drift(sandbox):
     """«Non lanciato mai» non significa «niente da fare»: l'apply creerebbe

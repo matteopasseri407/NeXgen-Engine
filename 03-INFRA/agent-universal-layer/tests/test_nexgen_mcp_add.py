@@ -198,7 +198,7 @@ def test_a_broken_write_is_rolled_back_to_the_original(sandbox, monkeypatch):
     assert _manifest_path(sandbox).read_text(encoding="utf-8") == original
 
 
-# --- Seguiti del council (Luna/Kimi, 2026-08-28) ----------------------------
+# --- Seguiti della revisione (2026-08-28) ---
 
 def test_a_sensitive_env_name_with_a_plain_value_is_refused(sandbox):
     """PASSWORD=hunter2 e' una credenziale in chiaro a prescindere dalla

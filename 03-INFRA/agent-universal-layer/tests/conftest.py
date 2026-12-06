@@ -438,7 +438,7 @@ def _leak_scan_paths() -> tuple[Path, Path, Path] | None:
 REAL_GITLEAKS = shutil.which("gitleaks")
 
 #: A stand-in used only where the real binary is absent: it applies the engine's own rules (the
-#: `--config` it is handed) to the text on stdin, which is what the Council gates scan, and
+#: `--config` it is handed) to the text on stdin, which is what the engine's gates scan, and
 #: answers "nothing found" for the git and directory lanes. `fixtures_carry_no_leaks` reads
 #: REAL_GITLEAKS and never sees this, so a machine without the binary still cannot claim its
 #: fixtures were scanned.
@@ -496,7 +496,7 @@ def a_scanner_for_the_in_process_gates(tmp_path_factory) -> None:
     """Keep the suite runnable on a machine where gitleaks is not installed.
 
     The engine's gates scan with gitleaks, an external binary, so without it every test that
-    goes through the Council egress and output gates would abort with the install message. The
+    goes through the engine's gates would abort with the install message. The
     double applies the shipped rules to the text those gates scan, which is the behaviour the
     tests are about; the repository tree and git lanes report nothing, and
     `fixtures_carry_no_leaks` refuses to use it.

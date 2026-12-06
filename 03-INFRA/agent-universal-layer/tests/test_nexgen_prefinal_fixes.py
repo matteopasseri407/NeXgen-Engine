@@ -1,4 +1,4 @@
-"""Pre-release regression: council challenge fixes must not break valid inputs."""
+"""Pre-release regression: review fixes must not break valid inputs."""
 from __future__ import annotations
 
 

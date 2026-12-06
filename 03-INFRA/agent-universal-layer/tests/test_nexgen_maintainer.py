@@ -3,8 +3,7 @@
 A machine is a maintainer when this installation's private config says `maintainer: true` AND the
 key its git would sign with is listed in `trust/release-signers.txt`. The tests below cover the
 four combinations, the commands that must refuse without it, and the commands that must keep
-working for a person who is not a maintainer: the discipline workflow in their own project, and
-the Council above all. No test reads this machine's real git config or real Vault: the flag and
+working for a person who is not a maintainer: the discipline workflow in their own project. No test reads this machine's real git config or real Vault: the flag and
 the key are injected, so a maintainer's own machine answers nothing here.
 """
 from __future__ import annotations

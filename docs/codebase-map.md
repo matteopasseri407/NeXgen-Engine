@@ -213,9 +213,9 @@ on 2026-12-05, and their rows went with them.
 - `03-INFRA/scripts/nexgen_local/__main__.py`: (no top-level definitions)
 - `03-INFRA/scripts/nexgen_local/cli.py`: `_version` (function, 18), `_utf8_console` (function, 28), `main` (function, 39)
 - `03-INFRA/scripts/nexgen_local/cmds/__init__.py`: (no top-level definitions)
-- `03-INFRA/scripts/nexgen_local/cmds/base.py`: `version_str` (function, 10), `get_config` (function, 16), `command_config` (function, 27)
+- `03-INFRA/scripts/nexgen_local/cmds/base.py`: `version_str` (function, 10), `get_config` (function, 16), `command_config` (function, 24)
 - `03-INFRA/scripts/nexgen_local/cmds/drive.py`: `cmd_drive_propose` (function, 14), `cmd_drive_upload` (function, 34), `cmd_drive_mcp` (function, 50)
-- `03-INFRA/scripts/nexgen_local/config.py`: `_lane_state_dir_impl` (function, 23), `lane_state_dir` (function, 27), `_default_engine_root_impl` (function, 37), `default_engine_root` (function, 43), `_lane_config_from_env_impl` (function, 55), `LaneConfig` (class, 92)
+- `03-INFRA/scripts/nexgen_local/config.py`: `_lane_state_dir_impl` (function, 20), `lane_state_dir` (function, 24), `_default_engine_root_impl` (function, 34), `default_engine_root` (function, 40), `_lane_config_from_env_impl` (function, 52), `LaneConfig` (class, 77)
 - `03-INFRA/scripts/nexgen_local/connectors/__init__.py`: (no top-level definitions)
 - `03-INFRA/scripts/nexgen_local/connectors/auth.py`: `ConnectorError` (class, 27), `AuthError` (class, 35), `NeedsLogin` (class, 39), `_default_http` (function, 49), `token_dir` (function, 53), `token_file` (function, 57), `status` (function, 61), `_machine_env` (function, 69), `client_id` (function, 73), `client_secret` (function, 81), `load_tokens` (function, 85), `save_tokens` (function, 89), `refresh_tokens` (function, 93), `access_token` (function, 125)
 - `03-INFRA/scripts/nexgen_local/connectors/drive.py`: `_get` (function, 34), `_raw` (function, 56), `search_files` (function, 70), `read_file` (function, 95), `download_bytes` (function, 147), `_stage_upload` (function, 163), `_confirm_upload` (function, 204), `_upload_file` (function, 213), `upload_file` (function, 249)
@@ -223,11 +223,6 @@ on 2026-12-05, and their rows went with them.
 - `03-INFRA/scripts/nexgen_local/drive_mcp.py`: `DriveGateError` (class, 37), `RunResult` (class, 45), `_run` (function, 57), `audit_event` (function, 65), `_record` (function, 86), `_refuse` (function, 94), `UploadProposal` (class, 100), `_meta_sha` (function, 115), `_sha` (function, 120), `_save` (function, 124), `_create` (function, 129), `load_proposal` (function, 138), `_confined_file` (function, 147), `_stage_upload` (function, 171), `stage_upload` (function, 217), `confirm_upload` (function, 222), `_confirm_upload` (function, 230), `tool_drive_search` (function, 276), `tool_drive_read` (function, 295), `_cap` (function, 319), `_drive_pdf_text` (function, 325), `_build_server` (function, 355), `build_server` (function, 411), `run_server` (function, 417)
 - `03-INFRA/scripts/nexgen_local/proposals.py`: `_valid_proposal_id_impl` (function, 25), `valid_proposal_id` (function, 29), `new_proposal_id` (function, 33), `AttemptedProposal` (class, 38), `migrate_attempt` (function, 43), `read_proposal_data` (function, 51), `_content_sha_impl` (function, 59), `content_sha` (function, 65), `_validate_content_impl` (function, 70), `validate_content` (function, 82), `refuse_prior_attempt` (function, 86), `proposal_status` (function, 91), `proposal_lock` (function, 98), `record_attempt` (function, 123)
 - `03-INFRA/scripts/nexgen_local/version.py`: `engine_version` (function, 9)
-
-## 03-INFRA/agent-universal-layer/council
-
-AI Council: seats, relay, consult, routing, sessions.
-
 
 ## 03-INFRA/agent-universal-layer/mcp
 
@@ -296,17 +291,14 @@ Top-level script shims.
 
 | callers | symbol | file:line |
 |---|---|---|
-| 248 | `resolve` | `03-INFRA/agent-universal-layer/council/routing.py:753` |
 | 229 | `t` | `03-INFRA/scripts/nexgen_core/i18n.py:118` |
 | 174 | `run` | `03-INFRA/agent-universal-layer/mcp/lazy-mcp.py:683` |
-| 84 | `main` | `03-INFRA/agent-universal-layer/council/council.py:432` |
 | 83 | `replace` | `03-INFRA/agent-universal-layer/tests/test_nexgen_update_command.py:126` |
 | 64 | `CheckOutcome` | `03-INFRA/scripts/nexgen_core/report.py:33` |
 | 59 | `resolve_home` | `03-INFRA/scripts/nexgen_core/paths.py:48` |
 | 54 | `atomic_write_text` | `03-INFRA/scripts/nexgen_core/files.py:52` |
 | 52 | `McpRenderer` | `03-INFRA/scripts/nexgen_core/renderer.py:40` |
 | 50 | `LaneConfig` | `03-INFRA/scripts/nexgen_local/config.py:92` |
-| 42 | `write` | `03-INFRA/agent-universal-layer/tests/test_nexgen_council_seat_registry.py:28` |
 | 41 | `add` | `03-INFRA/scripts/nexgen_core/report.py:68` |
 | 40 | `_load_updater` | `03-INFRA/agent-universal-layer/tests/test_nexgen_update_command.py:16` |
 | 40 | `load_mcp_manifest` | `03-INFRA/scripts/nexgen_core/config.py:187` |

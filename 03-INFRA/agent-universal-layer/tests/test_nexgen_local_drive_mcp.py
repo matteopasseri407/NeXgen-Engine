@@ -31,7 +31,6 @@ def _cfg(tmp_path: Path) -> LaneConfig:
     return LaneConfig(
         vault_root=vault,
         repo_roots=(repo,),
-        model="fake-model",
         audit_path=tmp_path / "audit.jsonl",
         uploads_dir=tmp_path / "uploads",
     )

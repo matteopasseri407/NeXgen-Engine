@@ -1374,12 +1374,7 @@ MESSAGES: dict[str, str] = {
     "on this machine":
         "su questa macchina",
     # Un gateway su una macchina accesa, raggiunta per nome MagicDNS
-    # --- Quota: quanto resta di ogni abbonamento --------------------------------
-    # --- quota_line.py: la riga che una sessione legge appena parte ---
 
-    # --- Ripiego: quando un piano finisce, il lavoro passa al successivo ------------
-    # La politica la scrive il proprietario in quota.yaml: il motore non ne ha una
-    # propria, e queste frasi servono a dire cosa ha letto e cosa non ha potuto usare.
     "the server role owns this machine, and its notes are written with the vault-library":
         "questa macchina ha il ruolo server, e le sue note si scrivono col vault-library",
     "the vault-library here serves {path}, which is another checkout":
