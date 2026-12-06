@@ -26,7 +26,7 @@ import hashlib
 import json
 import logging
 import re
-import subprocess
+import subprocess as subprocess  # re-export: the probes' tests patch depwatch.subprocess.run
 import time
 import urllib.error
 import urllib.parse
@@ -37,12 +37,12 @@ from pathlib import Path
 
 from nexgen_core.files import atomic_write_text
 from nexgen_core.config import ConfigError, load_mcp_manifest, load_skills_manifest
+from nexgen_core.depwatch_git import latest_tag as _git_latest_tag, remote_head as _git_ls_remote_head
 from nexgen_core.modules import ModuleUpstream, external_paths, load_catalog, load_state_file
 from nexgen_core.paths import mcp_manifest, resolve_engine_root, resolve_state_dir, resolve_vault_data, skills_manifest
 
 logger = logging.getLogger(__name__)
 
-GIT_LS_REMOTE_TIMEOUT_SECONDS = 8
 NPM_REGISTRY_TIMEOUT_SECONDS = 6
 REPORT_FILE_NAME = "third-party-upgrades.md"
 STATUS_FILE_NAME = "third-party-status.json"
@@ -101,34 +101,6 @@ def _is_stale(kind: str, pinned: str, upstream: str | None, compare: str = "patc
     return upstream.strip().lower() != pinned.strip().lower()
 
 
-def _git_ls_remote_head(repo: str) -> str | None:
-    """The remote HEAD commit of `repo`, or None if unreachable right now.
-
-    A manifest names a GitHub skill the way people write it
-    (``owner/name``); that shorthand is resolved to a clone URL first,
-    mirroring what the materializer clones, otherwise every shorthand
-    skill lands in "could not be checked" forever.
-    """
-    try:
-        from nexgen_core.skill_sources import clone_url
-
-        target = clone_url(repo)
-    except Exception as exc:  # noqa: BLE001 - clone_url is total; defensive fallback keeps the check offline-safe
-        logger.debug("clone_url failed (%s)", type(exc).__name__)
-        target = repo
-    try:
-        result = subprocess.run(
-            ["git", "ls-remote", target, "HEAD"],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-            timeout=GIT_LS_REMOTE_TIMEOUT_SECONDS,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0 or not result.stdout.strip():
-        return None
-    return result.stdout.split()[0].strip()
-
-
 def _npm_latest_version(package: str) -> str | None:
     """The latest published version of `package` on npm, or None if offline."""
     url = f"https://registry.npmjs.org/{urllib.parse.quote(package, safe='@')}/latest"
@@ -139,37 +111,6 @@ def _npm_latest_version(package: str) -> str | None:
         return None
     version = data.get("version") if isinstance(data, dict) else None
     return str(version) if version else None
-
-
-_STRICT_TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
-
-
-def _git_latest_tag(repo: str) -> str | None:
-    """The highest plain ``X.Y.Z`` tag of a GitHub repository, or None if unreachable right now."""
-    try:
-        from nexgen_core.skill_sources import clone_url
-
-        target = clone_url(repo)
-    except Exception as exc:  # noqa: BLE001 - clone_url is total; defensive fallback keeps the check offline-safe
-        logger.debug("clone_url failed (%s)", type(exc).__name__)
-        target = repo
-    try:
-        result = subprocess.run(
-            ["git", "ls-remote", "--tags", "--refs", target],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-            timeout=GIT_LS_REMOTE_TIMEOUT_SECONDS,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
-    best: tuple[int, int, int] | None = None
-    for line in result.stdout.splitlines():
-        match = _STRICT_TAG_RE.match(line.rpartition("refs/tags/")[2].strip())
-        if match:
-            version = tuple(int(g) for g in match.groups())
-            best = version if best is None or version > best else best
-    return ".".join(str(n) for n in best) if best else None
 
 
 def _npm_deprecation(package: str, version: str) -> str | None:
