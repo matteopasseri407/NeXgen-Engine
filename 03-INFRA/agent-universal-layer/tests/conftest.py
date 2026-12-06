@@ -370,7 +370,6 @@ def sandbox(tmp_path, monkeypatch) -> Sandbox:
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
     monkeypatch.delenv("AGENT_ENGINE_ROOT", raising=False)
     monkeypatch.delenv("AGENT_VAULT_DATA", raising=False)
-    monkeypatch.delenv("ROUTING_TIERS_PATH", raising=False)
     return sb
 
 
