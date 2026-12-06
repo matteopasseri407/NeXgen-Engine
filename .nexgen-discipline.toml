@@ -70,4 +70,12 @@ test_removal_ok = [
   # API they forwarded to is already exercised by the dry-run test above them,
   # so the wrapper test went with the wrappers.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_service.py",
+  # 2026-12-06: retiring the custom 9222 shared-Chrome wrapper/launchers in
+  # favour of @playwright/mcp --extension; the old wrapper/desktop-chrome tests
+  # retire with the code they guarded.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_chrome_desktop.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_selftest.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_pin.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_node_apply.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_no_window.py",
 ]
