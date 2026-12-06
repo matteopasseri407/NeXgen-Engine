@@ -109,7 +109,9 @@ def check_codex_guardrail_trust(home: Path) -> CheckOutcome | None:
     what makes the difference visible without faking the decision.
     """
     from nexgen_core.runtimes.base import GuardrailError
-    from nexgen_core.runtimes.codex import STALE, TRUSTED, CodexRuntime, guardrail_trust
+    from nexgen_core.runtimes.codex import (
+        STALE, TRUSTED, CodexRuntime, guardrail_group_index, guardrail_trust,
+    )
 
     runtime = CodexRuntime()
     if not runtime.is_installed(home):
@@ -119,6 +121,7 @@ def check_codex_guardrail_trust(home: Path) -> CheckOutcome | None:
         return None
     try:
         state = guardrail_trust(home)
+        index = guardrail_group_index(home)
     except GuardrailError as exc:
         return CheckOutcome(
             id="guardrail.codex_trust",
@@ -132,6 +135,20 @@ def check_codex_guardrail_trust(home: Path) -> CheckOutcome | None:
             severity=Severity.WARN,
             message=t("Codex: the guardrail is deployed but not registered in its own hooks.json."),
             action=t("Run 'nexgen sync' to register it. Until then Codex's shell commands are not checked."),
+        )
+    if index not in (None, 0):
+        return CheckOutcome(
+            id="guardrail.codex_trust",
+            severity=Severity.WARN,
+            message=t(
+                "Codex: the guardrail hook sits at position {index} in its hooks.json, not first. "
+                "Codex records consent by position, so the hash at that slot may belong to another hook.",
+                index=index,
+            ),
+            action=t(
+                "Run 'nexgen sync' to move it first, then open Codex, run /hooks and accept the "
+                "NeXgen guardrail hook."
+            ),
         )
     if state == TRUSTED:
         return CheckOutcome(

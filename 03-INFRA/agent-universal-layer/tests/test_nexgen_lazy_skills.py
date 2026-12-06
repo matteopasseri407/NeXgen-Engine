@@ -473,3 +473,68 @@ def test_migrate_legacy_covers_the_native_opencode_directory(tmp_path, monkeypat
 
     actions = mat.migrate_legacy(apply=False)
     assert any("demo" in a and ("kept" in a or "mantenuta" in a) for a in actions), actions
+
+
+# ------------------------------------------------------- the skills Orca installed
+# Orca writes its own skills into the same discovery folders (`~/.agents/skills`,
+# `~/.claude/skills`, ...) and refreshes them with `orca skills update`. The engine
+# must not rename, overwrite, quarantine or report them as its own orphans.
+
+
+def test_migrate_legacy_leaves_an_orca_skill_where_orca_put_it(tmp_path, monkeypatch):
+    mat = _materializer(tmp_path, _vault_with(tmp_path, "skills: {}\n"), monkeypatch)
+    orca = _real_dir_view(mat, mat.active_dir, name="orca-cli")
+    backups = mat.active_dir / ".orca-skill-backups"
+    backups.mkdir(parents=True, exist_ok=True)
+
+    actions = mat.migrate_legacy(apply=True)
+
+    assert orca.is_dir()
+    assert (orca / "SKILL.md").is_file()
+    assert backups.is_dir()
+    assert not any("orca" in action.lower() for action in actions), actions
+
+
+def test_pruning_keeps_a_view_orca_installed(tmp_path, monkeypatch):
+    mat = _materializer(tmp_path, _vault_with(tmp_path, "skills: {}\n"), monkeypatch)
+    library = mat.library_dir / "orchestration"
+    library.mkdir(parents=True)
+    (library / "SKILL.md").write_text("# Orca's\n", encoding="utf-8")
+    view = mat.active_dir / "orchestration"
+    view.mkdir(parents=True)
+    (view / "SKILL.md").write_text("# Orca's\n", encoding="utf-8")  # the copy a Windows machine makes
+
+    mat.materialize(apply=True)
+
+    assert view.is_dir()
+    assert (view / "SKILL.md").is_file()
+
+
+def test_a_foreign_view_is_never_overwritten(tmp_path):
+    from nexgen_core.skill_sources import make_link_or_copy
+
+    source = tmp_path / "engine" / "orca-cli"
+    source.mkdir(parents=True)
+    (source / "SKILL.md").write_text("# the engine's own\n", encoding="utf-8")
+    destination = tmp_path / "skills" / "orca-cli"
+    destination.mkdir(parents=True)
+    (destination / "SKILL.md").write_text("# Orca's\n", encoding="utf-8")
+
+    assert make_link_or_copy(source, destination) is False
+    assert (destination / "SKILL.md").read_text(encoding="utf-8") == "# Orca's\n"
+
+
+def test_an_orca_skill_in_the_library_is_not_reported_as_an_orphan(tmp_path, monkeypatch):
+    from nexgen_core.checks.skill_checks import check_skills_out_of_manifest
+    from nexgen_core.report import Severity
+
+    vault = _vault_with(tmp_path, "skills: {}\n")
+    mat = _materializer(tmp_path, vault, monkeypatch)
+    orca = mat.library_dir / "orca-cli"
+    orca.mkdir(parents=True)
+    (orca / "SKILL.md").write_text("# Orca's\n", encoding="utf-8")
+
+    outcome = check_skills_out_of_manifest(vault, mat.home)
+
+    assert outcome.severity == Severity.OK
+    assert "orca-cli" not in outcome.message

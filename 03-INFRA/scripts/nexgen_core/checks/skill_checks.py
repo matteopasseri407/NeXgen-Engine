@@ -9,6 +9,7 @@ from nexgen_core.i18n import t
 from nexgen_core.paths import skills_manifest
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.skill_manifest import belongs_here
+from nexgen_core.skill_sources import is_foreign_skill
 from nexgen_core.skills import SkillMaterializer, is_safe_skill_name
 
 
@@ -133,7 +134,7 @@ def check_skills_out_of_manifest(vault_data: Path, home: Path) -> CheckOutcome:
     materialized = {p.name for p in _library_skill_entries(library_dir)}
     declared = set(mat.load_manifest().keys())
 
-    stray = sorted(materialized - declared)
+    stray = sorted(name for name in materialized - declared if not is_foreign_skill(name))
     if stray:
         allowed = _skills_orphans_allowlist(vault_data)
         visible = [name for name in stray if name not in allowed]

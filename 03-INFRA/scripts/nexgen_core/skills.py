@@ -34,6 +34,7 @@ from nexgen_core.skill_sources import (  # noqa: E402
     SkillEntry,
     SkillFetcher,
     github_skill_source,
+    is_foreign_skill,
     is_safe_skill_name,
     make_link_or_copy,
     same_tree_content,
@@ -99,19 +100,11 @@ class SkillMaterializer:
             self.codex_dir, self.opencode_dir, self.opencode_native_dir,
         )
 
-        #: Claude Code reads its skills from the native plugin (`plugin_claude`) when this
-        #: installation opted in: a link here would load every skill twice, so the folder
-        #: stops being a Claude target and the pruning pass takes its links back.
-        from nexgen_core.plugin_claude import installed as claude_runs_as_a_plugin
-
-        self.claude_plugin = claude_runs_as_a_plugin(self.home, self.vault_data)
-        self.dirs_by_target["claude"] = () if self.claude_plugin else (self.claude_dir,)
-
     def load_manifest(self) -> dict[str, SkillEntry]:
         """The declared skills, read from the manifest and resolved to their sources.
 
         The reading itself belongs to `nexgen_core.skill_manifest`: this is the
-        class face that `plugin_claude`, the checks and the CLI already call.
+        class face that the checks and the CLI already call.
         """
         return _manifest.load_entries(self.vault_data, self.engine_root, self.library_dir)
 
@@ -158,6 +151,10 @@ class SkillMaterializer:
                     name = candidate.name
                     lib_source = self.library_dir / name
                 except OSError:
+                    continue
+                if is_foreign_skill(name):
+                    # Orca installed it into the same discovery folder: pruning it here
+                    # would take a skill away from the tool that owns it.
                     continue
                 try:
                     if candidate.is_symlink():
@@ -218,11 +215,8 @@ class SkillMaterializer:
                         shutil.rmtree(candidate)
                 except OSError:
                     continue
-                if directory == self.claude_dir and self.claude_plugin:
-                    actions.append(t("Skill '{name}': the Claude view moved into the plugin", name=name))
-                else:
-                    actions.append(t("Skill '{name}' is lazy again for {target}",
-                                     name=name, target=self._view_label(directory)))
+                actions.append(t("Skill '{name}' is lazy again for {target}",
+                                 name=name, target=self._view_label(directory)))
         return actions
 
     def desired(self) -> dict[str, SkillEntry]:

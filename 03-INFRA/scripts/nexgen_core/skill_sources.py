@@ -78,6 +78,18 @@ def is_safe_skill_name(name: str) -> bool:
     return bool(name) and name not in (".", "..") and bool(SKILL_NAME_RE.match(name))
 
 
+#: Skills Orca installs into the same folders every runtime discovers. They belong
+#: to Orca (`orca skills update` refreshes them), so this engine never renames,
+#: overwrites or quarantines one: the list is read wherever a view is written,
+#: pruned or reported.
+ORCA_SKILL_NAMES: frozenset[str] = frozenset({"orca-cli", "orchestration", "orca-computer-use"})
+
+
+def is_foreign_skill(name: str) -> bool:
+    """True for a skill Orca owns: its named skills, the `orca-` family, its private folders."""
+    return name in ORCA_SKILL_NAMES or name.startswith("orca-") or name.startswith(".orca-skill-")
+
+
 def unsafe_skill_notes(names: Iterable[str]) -> list[str]:
     """One error line per declared name that cannot become a folder.
 
@@ -121,6 +133,10 @@ def same_tree_content(src: Path, dst: Path) -> bool:
 
 
 def _link_or_copy_body(src: Path, dst: Path) -> bool:
+    if is_foreign_skill(dst.name):
+        # Orca's skill sits where Orca put it: a same-named manifest entry is the
+        # collision this list exists to refuse, not a reason to move someone's folder.
+        return False
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.is_symlink() or dst.is_file():
         try:
@@ -247,8 +263,10 @@ class SkillFetcher:
         opposite of what the manifest asked for. Remembering to move it by
         hand is not a mechanism, so the engine moves it: into the library,
         which no runtime scans, and from there only the declared views are
-        created.
+        created. A skill Orca installed is left where Orca keeps it.
         """
+        if is_foreign_skill(name):
+            return False
         for directory in discovery_dirs:
             candidate = directory / name
             if not candidate.is_dir() or candidate.is_symlink():

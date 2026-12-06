@@ -368,8 +368,26 @@ MESSAGES: dict[str, str] = {
     "Codex: the guardrail hook changed after it was accepted, so Codex skips it until it is reviewed again.": "Codex: l'hook del guardrail e' cambiato dopo essere stato accettato, quindi lo salta finche' non lo rivedi.",
     "Open Codex, run /hooks and accept the new version of the NeXgen guardrail hook.": "Apri Codex, lancia /hooks e accetta la nuova versione dell'hook del guardrail NeXgen.",
     "Codex: the guardrail hook is registered but not trusted, so Codex skips it.": "Codex: l'hook del guardrail e' registrato ma non accettato, quindi lo salta.",
+    "Codex: the guardrail hook sits at position {index} in its hooks.json, not first. Codex records consent by position, so the hash at that slot may belong to another hook.": "Codex: l'hook del guardrail sta in posizione {index} nel suo hooks.json, non per primo. Codex registra il consenso per posizione, quindi l'impronta in quello slot puo' appartenere a un altro hook.",
+    "Run 'nexgen sync' to move it first, then open Codex, run /hooks and accept the NeXgen guardrail hook.": "Lancia 'nexgen sync' per spostarlo per primo, poi apri Codex, lancia /hooks e accetta l'hook del guardrail NeXgen.",
     "Open Codex, run /hooks and accept the NeXgen guardrail hook.": "Apri Codex, lancia /hooks e accetta l'hook del guardrail NeXgen.",
     "posture is no longer applied: each app's own setting decides": "la postura non viene piu' applicata: decide l'impostazione di ogni app",
+    # --- checks/orca_checks.py: cosa dice Orca della macchina che lo affianca ---
+    "Orca is not installed here, so there is nothing to compare with it.": "Orca non e' installata qui, quindi non c'e' niente da confrontare.",
+    "Orca {version} answers its CLI.": "Orca {version} risponde sulla sua CLI.",
+    "Orca did not answer 'orca pair devices', so pairing is unknown.": "Orca non ha risposto a 'orca pair devices', quindi non so se la macchina e' appaiata.",
+    "Start Orca once, then run 'nexgen doctor' again.": "Avvia Orca una volta, poi rilancia 'nexgen doctor'.",
+    "Orca has {count} device(s) paired with this machine.": "Orca ha {count} dispositivi appaiati a questa macchina.",
+    "No device is paired with Orca on this machine, so the telephone cannot reach it.": "Nessun dispositivo e' appaiato a Orca su questa macchina, quindi il telefono non la raggiunge.",
+    "Run 'orca pair' and connect the device you want to use.": "Lancia 'orca pair' e collega il dispositivo che vuoi usare.",
+    "Orca did not answer 'orca mcp list', so duplicates are unknown.": "Orca non ha risposto a 'orca mcp list', quindi non so se ci sono doppioni.",
+    "Orca also mounts MCP server(s) the manifest declares: {names}.": "Orca monta anche server MCP dichiarati nel manifest: {names}.",
+    "Keep each server in one place: remove it from Orca or from the manifest.": "Tieni ogni server in un posto solo: toglilo da Orca o dal manifest.",
+    "Orca mounts no MCP server the manifest also declares.": "Orca non monta nessun server MCP che il manifest dichiari anche lui.",
+    "Orca keeps no assembled instruction copy on this machine.": "Orca non tiene copie assemblate delle istruzioni su questa macchina.",
+    "Every Orca instruction copy fits the tightest harness limit ({limit} bytes).": "Ogni copia delle istruzioni di Orca sta dentro il limite piu' stretto ({limit} byte).",
+    "An Orca instruction copy is past the tightest harness limit ({limit} bytes): {copies}. The harness drops the end of it without saying so.": "Una copia delle istruzioni di Orca supera il limite piu' stretto ({limit} byte): {copies}. La harness ne perde la coda senza dirlo.",
+    "Start a new Orca session so the copy is rebuilt, or move task-specific content out of the canonical file.": "Avvia una nuova sessione Orca perche' la copia venga ricostruita, oppure sposta fuori dal file canonico il contenuto che riguarda un solo compito.",
     'install Homebrew (https://brew.sh), then: brew install': 'installa Homebrew (https://brew.sh), poi: brew install',
     "your system's package manager": 'il gestore di pacchetti del tuo sistema',
     'needs Python {wanted} or later → {hint} python3': 'serve Python {wanted} o successivo → {hint} python3',
@@ -1536,28 +1554,6 @@ MESSAGES: dict[str, str] = {
         '\n{stack} è cambiato in questo aggiornamento: lo ridistribuisco qui.',
     "the update could not tell which stacks moved ({detail})":
         "l'aggiornamento non ha potuto dire quali stack si sono mossi ({detail})",
-
-    # --- plugin_claude.py: Claude Code come plugin nativo, spento di default ---
-    "Claude Code plugin rendered in {path} and installed through `claude plugin`":
-        "Plugin di Claude Code generato in {path} e installato con `claude plugin`",
-    "Claude plugin not installed: {detail}":
-        "Plugin di Claude non installato: {detail}",
-    "`claude plugin validate` refused {path}: {output}":
-        "`claude plugin validate` ha rifiutato {path}: {output}",
-    "`claude plugin marketplace add` failed: {output}":
-        "`claude plugin marketplace add` non è riuscito: {output}",
-    "`claude plugin install` failed: {output}":
-        "`claude plugin install` non è riuscito: {output}",
-    "`claude plugin {verb}` could not run ({error})":
-        "non ho potuto eseguire `claude plugin {verb}` ({error})",
-    "{server} needs this value to start. Claude Code keeps it in this system's credential store instead of a configuration file.":
-        "{server} ha bisogno di questo valore per partire. Claude Code lo tiene nel portachiavi di sistema invece che in un file di configurazione.",
-    "claude: guardrail hook moved into the plugin (removed from {path})":
-        "claude: l'hook del guardrail è passato nel plugin (rimosso da {path})",
-    "Claude configuration left to the plugin":
-        "Configurazione Claude lasciata al plugin",
-    "Skill '{name}': the Claude view moved into the plugin":
-        "Skill '{name}': la vista di Claude è passata nel plugin",
 
     "No Claude Desktop extensions installed here":
         "Qui Claude Desktop non ha estensioni installate",
