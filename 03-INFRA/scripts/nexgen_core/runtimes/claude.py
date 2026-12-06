@@ -36,7 +36,6 @@ _GUARDRAIL_MATCHERS_COVERING = (None, "", "*", _GUARDRAIL_MATCHER)
 #: The hook that re-grounds a reloaded or compacted session in the vault. This package ships the
 #: script and its briefing text but deploys neither (that wiring is a manual step), so its
 #: registration in Claude's own settings is the observable fact that Claude receives a briefing.
-#: OpenClaw's plugin follows the same fact, so the two hosts brief the same sessions.
 CHECKPOINT_HOOK_NAME = "claude-vault-checkpoint.mjs"
 
 
@@ -282,7 +281,7 @@ def checkpoint_registered(home: Path) -> bool:
 
     Read-only, and tolerant by design: an unreadable or malformed settings file means "no
     briefing", which is the same answer as a machine where nobody wired the hook. The engine
-    never writes this registration; it only lets OpenClaw's plugin follow the fact.
+    never writes this registration; it only reads the fact.
     """
     try:
         data = json.loads(claude_settings(home).read_text(encoding="utf-8"))

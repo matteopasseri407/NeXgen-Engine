@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from nexgen_core import i18n, quota, quota_state
+from nexgen_core import i18n, quota
 
 WHEN = "2026-10-23T11:21:43.532Z"
 READ_AT = datetime(2026, 10, 23, 11, 21, 43, tzinfo=timezone.utc).timestamp()
@@ -220,14 +220,14 @@ def test_antigravity_reading_of_three_weeks_is_shown_with_its_age_and_dropped(tm
     assert "too old to say what is left" in line
 
 
-def test_a_stale_antigravity_reading_never_reaches_the_handover(tmp_path):
-    """The plugin blocks a turn at 95%: a three-week-old 99% must not block it."""
+def test_a_stale_antigravity_reading_carries_no_percentage(tmp_path):
+    """A three-week-old 99% must not be judged as if it were current."""
     antigravity_reading(tmp_path, used=99.0)
     later = READ_AT + 21 * 86400
 
     rows, _notes = quota.percentage_rows(home=tmp_path, now=later)
 
-    assert quota_state.payload(rows, now=later)["providers"] == {}
+    assert [row for row in rows if row.percent is not None] == []
 
 
 def test_antigravity_reading_written_this_morning_still_counts(tmp_path):

@@ -36,9 +36,8 @@ baseline.
 
 ### Dove la suite mette i file temporanei
 
-Su Windows `%TEMP%` è `C:\Users\<tu>\AppData\Local\Temp`, dentro la tua home, e il gateway di OpenClaw osserva la home
-con un solo handle ricorsivo: le migliaia di file che una suite crea e cancella lì sono una tempesta di eventi che non
-riesce a piegare. `tests/conftest.py` imposta quindi `PYTEST_DEBUG_TEMPROOT` prima che esista il primo `tmp_path`, e
+Su Windows `%TEMP%` è `C:\Users\<tu>\AppData\Local\Temp`, dentro la tua home, e tutto ciò che osserva la home con un solo
+handle ricorsivo vede le migliaia di file che una suite crea e cancella lì come una tempesta di eventi che non riesce a piegare. `tests/conftest.py` imposta quindi `PYTEST_DEBUG_TEMPROOT` prima che esista il primo `tmp_path`, e
 pytest tiene i suoi alberi numerati in `%SystemDrive%\Temp\nexgen-<utente>`, oppure in `%PUBLIC%\nexgen-<utente>` quando
 il primo non è scrivibile. Imposta `NEXGEN_SCRATCH_ROOT` per scegliere tu la cartella; un `PYTEST_DEBUG_TEMPROOT` già
 impostato da chi chiama non viene mai sovrascritto, ed è ciò su cui conta un job CI puntato a un disco veloce. pytest
@@ -53,8 +52,7 @@ home e non cambia niente.
 | Aggiornamento e rollback dei pin di terze parti | `nexgen_core/thirdparty_bump.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
 | Ordine delle fasi di sync e stato dei guasti | `nexgen_core/guard.py` | `test_nexgen_phase3.py`, `test_nexgen_quality_regressions.py` |
 | Download, sostituzione e pin delle skill | `nexgen_core/skill_sources.py` | `test_nexgen_skill_fetch.py`, `test_nexgen_skill_versions.py`, `test_nexgen_lazy_skills.py`, `test_nexgen_quality_regressions.py` |
-| Pagina di catalogo delle skill (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py`, `test_nexgen_openclaw_sync_skills.py` |
-| Lavori automatici di OpenClaw e il suo osservatore di configurazione | `nexgen_core/openclaw/background.py`, `nexgen_core/openclaw/observation.py` | `test_nexgen_openclaw_background.py`, `test_nexgen_openclaw_observation.py` |
+| Pagina di catalogo delle skill (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py` |
 | Dove un processo mette i suoi file temporanei | `nexgen_core/scratch.py`; il chiamante è `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Lock dell'host | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Ripiego della versione in un checkout sorgente | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |

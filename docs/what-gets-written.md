@@ -45,8 +45,6 @@ script persists none of your answers. Nothing here needs admin or root.
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml` | `~/.codex/skills/` (the root `codex debug prompt-input` lists, verified on codex-cli 0.155.1) and the shared `~/.agents/skills/` catalog the Codex/ChatGPT app reads, per skill with `codex` in `targets`. Both views are written: one CLI version reading only the first would otherwise end up with no user skill at all |
 | OpenCode v2 | `~/.config/opencode/AGENTS.md`, a symlink to this repo's `AGENTS.md` (V2 accepts the `instructions` array but never resolves it, so it is no longer written; engine-added entries are removed once, user entries stay) | `mcp.servers` in `opencode.jsonc` or `opencode.json`, with the flat V1 layout migrated once, plus the native `plugins` and `permissions` keys (`plugin` and `permission` migrate once, user rules are never overridden) | `~/.config/opencode/skills/` native views and the shared `~/.agents/skills/` catalog, per skill with `opencode` in `targets` |
 | Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json`\* | three folders at once, see below |
-| OpenClaw | the managed block in each agent workspace's `AGENTS.md` (`agents.entries.<id>.workspace`, else `agents.defaults.workspace`, else `<state dir>/workspace`); OpenClaw has no pointer file of its own | `mcp.servers` in `~/.openclaw/openclaw.json`, or the file `OPENCLAW_CONFIG_PATH` names, or `OPENCLAW_STATE_DIR/openclaw.json` | the shared `~/.agents/skills/` catalog, which OpenClaw discovers itself, per skill with `openclaw` in `targets` |
-| DeepSeek Harness | `$DSH_HOME/AGENTS.md` (`~/.dsh/AGENTS.md`), a symlink to this repo's `AGENTS.md`: the harness reads it first in its user-global chain, before the shared `~/.agents/AGENTS.md` | `mcp-manager.config.servers` in `<dsh_home>/profiles/desktop/cordis.patch.yml`, where `dsh_home` is `$DSH_HOME` or `~/.dsh`; every other entry of that patch is preserved | the shared `~/.agents/skills/` catalog, which DSH discovers itself, per skill with `dsh` in `targets` |
 
 `exposure` does not decide whether a skill gets a view. A declared skill is linked into every runtime named in its
 `targets`, whatever its exposure; `lazy`, the default, `eager`, `manual` and `core` only change how the skill is
@@ -83,65 +81,6 @@ These are patches to files that must already exist, because each CLI creates its
 open it. Nothing here creates a CLI's config from scratch; if you never opened a chosen CLI, that step is skipped for
 it.
 
-### OpenClaw: three rules its schema does not let you guess
-
-OpenClaw is the harness with the interface (web panel, phone app) through which the other harnesses are used, so its
-file is its own: the engine writes only the `mcp.servers` table and leaves models, channels and gateway settings alone.
-Three rules of its schema silently cost you a connector, so the renderer enforces them:
-
-- The URL is validated before `${VAR}` is substituted. A `${VAR}` left in the `url` field is refused, so the URL is
-  written already resolved from the variable the manifest names. If that variable is unset, the server is skipped the
-  way `require_env` skips one.
-- An http server needs `"transport": "streamable-http"`. Without it the handshake times out and nothing explains why.
-- A Python MCP server dies with `UnicodeEncodeError` on Windows as soon as a value carries an accent or an emoji.
-  Every server whose command is a Python interpreter (`python`, `python3`, `py`, or a virtualenv's `.exe`) receives
-  `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` in its environment, on every platform.
-
-Timeouts are converted from the manifest's seconds to `connectionTimeoutMs` and `requestTimeoutMs`, and a `tools_deny`
-list becomes `"toolFilter": {"exclude": [...]}`. Secrets stay references (`"Authorization": "Bearer ${NAME}`), never
-values.
-
-### DeepSeek Harness: one patch entry, and an environment the harness scrubs
-
-The harness composes a profile from its bundle layers and then applies
-`<dsh_home>/profiles/desktop/cordis.patch.yml`, a YAML array of `- id:` entries that the app's Settings page also
-writes. The engine owns exactly the `mcp-manager` entry and the three privacy switches; every other entry, and every
-key of a server the person added in Settings, is carried over unchanged and in place. Two rules of that file decide
-what the renderer writes:
-
-- An `- id: mcp-manager` entry replaces the whole `servers` map. The renderer therefore reads the live table back,
-  drops only the names this engine owns (`retired_servers`, and a name the engine declared at an earlier render), and
-  mounts the manifest's servers beside everything the person added.
-- A stdio child starts with a scrubbed environment. Every inherited variable whose name contains `KEY`, `PASSWORD`,
-  `SECRET` or `TOKEN` (case-insensitive), and every `DSH_*`, is removed before the entry's own `env` is applied, and the
-  credential provider then resolves `${credential:NAME}` from the host environment. Every such name a server reads is
-  written explicitly as `NAME: ${credential:NAME}`; a server behind `lazy-mcp` brings the names of every lazy server
-  the gateway starts. No credential value is ever written to the patch.
-
-The three privacy switches are written on every render, and an existing hand-written copy is recognized instead of
-duplicated: `session-log-deepseek` with `enabled: false`, `session-telemetry-otel` with `mode: DISABLED`, and
-`plugin-package-inventory-deepseek` with `enabled: false`. A machine without the harness gets no file and no `~/.dsh`,
-and the desktop profile must already exist: the engine patches a profile the app materialized, never invents one.
-
-The same cycle, on the same installed-harness condition, links `$DSH_HOME/AGENTS.md` to the canonical `AGENTS.md`.
-The harness reads that file first, then the shared `~/.agents/AGENTS.md`, before the project's own `AGENTS.md`, so the
-link is what makes a DSH session start from the canonical rules instead of from no policy at all. It is a symlink and
-nothing else: the harness follows it, so a canonical edit needs no second write, and a host that cannot create one
-(Windows without the symlink privilege) is reported by the sync and by `nexgen doctor`, with nothing left in its place.
-A copy would be a regular file indistinguishable from the person's own instructions, and the next cycle would have to
-treat it as theirs. A real file at that path is the person's own user-global instructions, or the private identity
-layer's derivative, and is reported and left untouched.
-
-That behaviour, and the discovery it rests on, was checked on 2026-12-06 against the DeepSeek Harness app installed on
-Windows, whose own version is 44.7.0 (the app's version, not this engine's, which is in `VERSION`), and against the
-`@deepseek-ai/dsh-agent-instructions` package bundled with it: the user-global chain order, the 65,536-byte per-chain
-budget and the rule that a symlinked instruction file is resolved and loaded come from that package's own reference.
-What was tested here is this engine's side: the link is created when the harness is installed and no `~/.dsh` appears
-when it is not; a second sync after a canonical edit writes nothing, because the link already serves the new bytes; a
-host that refuses symlinks gets a warning and no file, on that sync and on the next; a real file survives a canonical
-edit untouched; and `nexgen doctor` distinguishes a missing pointer, a diverging one, a real file (a warning, never a
-fault) and a harness that is not installed (nothing is reported).
-
 ### How much of the bootstrap each CLI reads
 
 Every CLI that loads `AGENTS.md` at session start reads only the first part of the file and drops the rest without
@@ -151,7 +90,6 @@ saying so, so a rule written past that point stops existing for that runtime alo
 |---|---|---|---|
 | Antigravity | `~/.gemini/config/AGENTS.md` | 24,000 bytes, past which the file is truncated | https://antigravity.google/docs/rules/ |
 | Codex | `~/.codex/AGENTS.md` | 32 KiB by default (`project_doc_max_bytes`) | https://learn.chatgpt.com/docs/agent-configuration/agents-md |
-| DeepSeek harness | `~/.dsh/AGENTS.md` | 65,536 bytes per instruction chain | https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/context/agent-instructions/README.md |
 | Claude Code | `~/.claude/CLAUDE.md` | 4 MiB, past which the file is skipped whole | https://code.claude.com/docs/en/memory |
 
 OpenCode documents no byte limit for its `AGENTS.md` (https://opencode.ai/docs/instructions/), so none is enforced for
@@ -227,8 +165,8 @@ writers.
   `skipDangerousModePermissionPrompt` belong to Claude and to whoever picks the mode in its settings screen, and an
   earlier engine that re-asserted them on every cycle could revert that choice. A `posture` block left in the private
   manifest is ignored, and `nexgen doctor` says so once.
-- OpenCode, Antigravity and OpenClaw guardrail hooks, from the same manifest and the same step. A guardrail hook can
-  target `opencode`, `antigravity` or `openclaw` in addition to, or instead of, `claude`. Each CLI's native hook
+- OpenCode and Antigravity guardrail hooks, from the same manifest and the same step. A guardrail hook can
+  target `opencode` or `antigravity` in addition to, or instead of, `claude`. Each CLI's native hook
   contract differs from Claude's, so a thin engine-owned adapter translates it to and from the stdin and stdout JSON
   shape the guardrail body already speaks; the body stays the same private vault file for every CLI it targets. All
   four adapters share one core (`nexgen-guardrail-core.mjs`, deployed beside each) and record every consultation in
@@ -261,14 +199,6 @@ writers.
     `artifactReviewPolicy` are the app's own settings and are not written. This step runs when the `agy` CLI has run
     here **or** when the Antigravity App or IDE has: they all read that same global `hooks.json`, so a machine with
     the app and no CLI is guarded too.
-  - OpenClaw: a native plugin directory, `<openclaw state dir>/extensions/nexgen-guardrail/`, holding the adapter
-    (`index.mjs`), `package.json`, `openclaw.plugin.json`, the shared core, the declared body under `hooks/` and the
-    sidecar. The plugin answers `before_tool_call` for the tools that carry a shell command (`exec`, `process`,
-    `terminal`, `code_execution`): a denial blocks the call, a question becomes an approval request. `openclaw.json` is
-    never touched by this step, because editing `plugins.*` under a running gateway breaks it, so enabling the plugin
-    is `nexgen openclaw setup` with the gateway stopped, and `nexgen doctor` reports "deposited but not enabled" until
-    then. The hook covers only the calls OpenClaw executes itself; an agent on the `claude-cli` or `codex` runtime runs
-    its tools inside that CLI, where its own guardrail already applies.
   - Codex: `codex-guardrail-adapter.mjs` is copied to `~/.codex/codex-guardrail-adapter.mjs` and registered as a
     `PreToolUse` entry with the matcher `Bash` in `~/.codex/hooks.json`, next to the hooks you wrote yourself: the
     engine finds its own entry by its command and never touches another group, event or file. The declared body goes

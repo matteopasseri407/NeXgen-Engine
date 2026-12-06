@@ -36,7 +36,7 @@ In MINIMAL non saranno installati `nexgen sync`/`nexgen doctor` (nomi storici `a
 
 ### Step 1.4b: I moduli, con scelte multiple deterministiche
 
-L'engine è un insieme di **moduli** (memory, semantic-rag, ocr, n8n, browser, local-lane, openclaw, sync), ognuno con i suoi stati possibili: `absent` (rimosso), `local` (self-hostato su questa macchina), `remote` (su una VPS di proprietà, raggiunto via tunnel). L'intervista la fai tu, ma le risposte non sono libere: sono scelte multiple sugli stati che il catalogo dichiara per quel modulo, e le scrivi con comandi deterministici.
+L'engine è un insieme di **moduli** (memory, semantic-rag, ocr, n8n, browser, local-lane, sync), ognuno con i suoi stati possibili: `absent` (rimosso), `local` (self-hostato su questa macchina), `remote` (su una VPS di proprietà, raggiunto via tunnel). L'intervista la fai tu, ma le risposte non sono libere: sono scelte multiple sugli stati che il catalogo dichiara per quel modulo, e le scrivi con comandi deterministici.
 
 Procedura:
 1. Esegui `nexgen modules list` e mostra la tabella: cosa esiste e qual è lo stato dichiarato.
@@ -221,7 +221,7 @@ In MINIMAL, `nexgen sync`/`nexgen doctor` (historical names `agent-sync`, `agent
 
 ### Step 1.4b: The modules, with deterministic multiple-choice
 
-The engine is a set of **modules** (memory, semantic-rag, ocr, n8n, browser, local-lane, openclaw, sync), each with its own possible states: `absent` (off), `local` (self-hosted on this machine), `remote` (on a VPS you own, reached via tunnel). You conduct the interview, but the answers are not open-ended: they are multiple-choice selections among the states that the catalog declares for that module, and you write them with deterministic commands.
+The engine is a set of **modules** (memory, semantic-rag, ocr, n8n, browser, local-lane, sync), each with its own possible states: `absent` (off), `local` (self-hosted on this machine), `remote` (on a VPS you own, reached via tunnel). You conduct the interview, but the answers are not open-ended: they are multiple-choice selections among the states that the catalog declares for that module, and you write them with deterministic commands.
 
 Procedure:
 1. Run `nexgen modules list` and show the table: what exists and what is currently declared.

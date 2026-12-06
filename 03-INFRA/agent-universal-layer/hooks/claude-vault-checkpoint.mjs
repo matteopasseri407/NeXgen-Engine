@@ -10,9 +10,8 @@
 //     session re-grounds in the vault instead of guessing.
 //
 // The briefing TEXT is not written here: it is the data file `vault-briefing.txt` beside
-// this script, because OpenClaw's plugin injects the same briefing after a compaction.
-// One text, two hosts, so the two cannot drift apart. Deploy the .txt next to this file;
-// without it the hook falls back to the copy the installed engine carries.
+// this script. Deploy the .txt next to this file; without it the hook falls back to the
+// copy the installed engine carries.
 //
 // The quota line is the ENGINE's sentence, never formatted here: `nexgen quota --line` reads
 // the machine's cheap sources and prints it. The call is cut at QUOTA_TIMEOUT_MS, and a missing
@@ -30,8 +29,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BRIEFING_NAME = "vault-briefing.txt";
-const CHECKPOINT_FILENAME = "openclaw-checkpoint.json";
-const MAX_CHECKPOINT_AGE_MS = 12 * 60 * 60 * 1000; // 12 hours
 // Hard cap on the engine call: a session start may wait this long and no longer.
 const QUOTA_TIMEOUT_MS = 3000;
 
@@ -80,43 +77,6 @@ function quotaLine(timeoutMs = QUOTA_TIMEOUT_MS) {
   }
 }
 
-function checkpointPaths() {
-  const paths = [];
-  if (process.env.AGENT_STATE_DIR) {
-    paths.push(join(process.env.AGENT_STATE_DIR, "nexgen", CHECKPOINT_FILENAME));
-    paths.push(join(process.env.AGENT_STATE_DIR, CHECKPOINT_FILENAME));
-  }
-  if (process.env.XDG_STATE_HOME) {
-    paths.push(join(process.env.XDG_STATE_HOME, "nexgen", CHECKPOINT_FILENAME));
-    paths.push(join(process.env.XDG_STATE_HOME, CHECKPOINT_FILENAME));
-  }
-  const home = process.env.NEXGEN_HOME || homedir();
-  paths.push(join(home, ".local", "state", "nexgen", CHECKPOINT_FILENAME));
-  paths.push(join(home, ".local", "state", CHECKPOINT_FILENAME));
-  return paths;
-}
-
-function recentCheckpointNote(maxAgeMs = MAX_CHECKPOINT_AGE_MS) {
-  for (const path of checkpointPaths()) {
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8"));
-      if (!parsed || typeof parsed !== "object") continue;
-      const ts = parsed.timestamp ? new Date(parsed.timestamp).getTime() : 0;
-      if (!ts || isNaN(ts)) continue;
-      const age = Date.now() - ts;
-      if (age < 0 || age > maxAgeMs) continue;
-      const agent = parsed.agent || "default";
-      const sessionKey = parsed.session_key || parsed.session || "";
-      const timeStr = parsed.timestamp;
-      const sessionSuffix = sessionKey ? ` (session_key: ${sessionKey})` : "";
-      return `L'ultima sessione OpenClaw è dell'agente ${agent} alle ${timeStr}${sessionSuffix}; se la persona continua da lì, leggila con il server MCP openclaw.`;
-    } catch {
-      // try next
-    }
-  }
-  return "";
-}
-
 process.stdin.on("error", () => process.exit(0));
 process.stdout.on("error", () => process.exit(0));
 
@@ -140,8 +100,6 @@ process.stdin.on("end", () => {
     if (source === "resume" || source === "compact") {
       const briefing = briefingText();
       if (briefing) parts.push(briefing);
-      const note = recentCheckpointNote();
-      if (note) parts.push(note);
     }
     // The gauge is for every start: a fresh session is exactly when nobody looks at it.
     const quota = quotaLine();

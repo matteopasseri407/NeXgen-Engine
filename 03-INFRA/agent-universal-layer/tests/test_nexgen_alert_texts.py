@@ -64,7 +64,7 @@ def test_the_catalog_is_the_engine_s_own_and_is_not_empty():
     names = [name for name, _ in _alerts()]
     assert "SYNC_STALLED" in names
     assert "QUOTA_AT" in names
-    assert len(names) >= 12
+    assert len(names) >= 6
 
 
 @pytest.mark.parametrize("name,alert", _alerts(), ids=[name for name, _ in _alerts()])

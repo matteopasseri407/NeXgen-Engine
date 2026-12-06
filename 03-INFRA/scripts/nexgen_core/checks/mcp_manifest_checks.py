@@ -19,7 +19,6 @@ from nexgen_core.paths import (
     claude_config,
     claude_desktop_config,
     codex_config,
-    openclaw_config,
 )
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import CheckOutcome, Severity
@@ -173,7 +172,6 @@ def check_mcp_orphans(vault_data: Path, home: Path) -> CheckOutcome:
         ),
         "codex": codex_config(home),
         "opencode": renderer.opencode_config_path(),
-        "openclaw": openclaw_config(home),
     }
 
     orphan_parts, debris_parts, ignored_count = _orphan_groups(renderer, cli_paths, allowed)

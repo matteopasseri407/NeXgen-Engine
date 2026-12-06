@@ -105,7 +105,7 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     """No inherited override may redirect a fixture's writes to the host."""
     for key in (
         "XDG_CONFIG_HOME", "XDG_STATE_HOME", "CODEX_HOME", "NEXGEN_HOME",
-        "OPENCLAW_CONFIG_PATH", "OPENCLAW_STATE_DIR", "DSH_HOME", "ANTIGRAVITY_HOME",
+        "ANTIGRAVITY_HOME",
         "AGENT_STATE_DIR", "AGENT_VAULT_DATA", "AGENT_ENGINE_ROOT",
         "KNOWLEDGE_VAULT_PATH", "AGENT_SYNC_LOCK_FILE", "APPDATA", "LOCALAPPDATA",
         # A maintainer's own vault remote won over the remotes.yaml a fixture wrote.
@@ -204,7 +204,6 @@ class Sandbox:
         # Tests must never inherit that real host path into their sandbox.
         e.pop("AGENT_ENGINE_ROOT", None)
         e.pop("AGENT_VAULT_DATA", None)
-        e.pop("DSH_HOME", None)
         if os.name == "nt":
             e["APPDATA"] = str(self.home / "AppData" / "Roaming")
             e["LOCALAPPDATA"] = str(self.home / "AppData" / "Local")

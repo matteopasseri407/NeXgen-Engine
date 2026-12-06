@@ -40,7 +40,7 @@ class _Session:
     """One stdio MCP connection through the official SDK client, with a deadline on every call.
 
     The SDK is imported where it is used, not at the top of this module: `META_TOOLS` is
-    read by the OpenClaw tool surface, which the command line imports at startup, and an
+    read by the command line at startup, and an
     async server stack has no business in the path of `nexgen --help`.
     """
 

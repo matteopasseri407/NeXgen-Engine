@@ -8,7 +8,7 @@ two runs produce the same string.
 It also follows nvm's default Node. After `nvm install` plus `nvm alias default`,
 the old `~/.nvm/versions/node/<old>/bin` used to stay ahead forever, because
 every directory an earlier unit declared was kept in order and only new ones
-were added: the guard kept seeing the old Node and the old global OpenClaw. When
+were added: the guard kept seeing the old Node and the old global CLIs. When
 `~/.nvm/alias/default` resolves to an installed version directory, that version's
 `bin` is placed where node directories go and every other nvm version directory
 inherited from the old unit is dropped. An alias that cannot be resolved is left

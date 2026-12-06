@@ -113,8 +113,7 @@ def served_by_gateway(srv: dict[str, Any], cli: str, placement) -> bool:
 
     It used to serve every `lazy: true` server to every CLI, so a server mounted directly in a CLI was also in
     that CLI's gateway, and `targets` and `enabled` were ignored. It now asks `mcp_placement.gateway_serves`,
-    which routes behind it for the other CLIs and mirrors what OpenClaw mounts directly, where the gateway is
-    a `claude-cli` agent's only road to a connector. A gateway that was never told its CLI (a config written
+    which routes behind it what the plan says is lazy. A gateway that was never told its CLI (a config written
     before this) keeps the old behaviour until the next guard cycle rewrites it.
     """
     if cli and placement is not None:

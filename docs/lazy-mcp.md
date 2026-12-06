@@ -35,19 +35,6 @@ nexgen mcp check    # starts each CLI's gateway as that CLI would, lists what it
 `nexgen doctor` reports an incoherent plan statically (`mcp.placement`). `check` is the live half and starts the
 backends, so it is a command you run, not part of `doctor`.
 
-## OpenClaw: the gateway serves the CLI agents
-
-OpenClaw mounts the manifest's connectors directly in `mcp.servers` and, beside them, the engine's `lazy-mcp` gateway.
-There the gateway does not stand in front of the connectors: it serves exactly what the file mounts directly, so a
-connector is reachable both ways.
-
-It is mounted because of the agents on `claude-cli`. OpenClaw hands them an MCP server of its own marked
-`alwaysLoad: true` carrying every tool they have, connectors included, measured at 943k tokens for one request. The
-engine adds `<server>__*` to the `tools.deny` of those agents and to `tools.byProvider` for routed model providers, and the gateway is the road that remains. OpenClaw
-starts Claude Code with `--strict-mcp-config --mcp-config <its own file>`, so `~/.claude.json` is never read;
-`lazy-mcp` is a normal entry in `mcp.servers`, so OpenClaw's own Tool Search still defers it, and it is never added to
-the deny list.
-
 What stops the gateway's children: a CLI that goes away closes the gateway's input, and the gateway and its backends
 exit with it (tested). A gateway killed outright, by the OOM killer or `kill -9`, cannot clean up after itself and
 leaves its backends running until you stop them by hand.
@@ -183,7 +170,7 @@ Windows starts a batch file only by handing it to `cmd.exe`, and `npx` there is 
 path with a space, which the interpreter splits (`"C:\Program" is not recognized`). npm's shim wraps a JavaScript
 entry that sits beside it, so the engine starts `node node_modules/npm/bin/npx-cli.js` instead, with the same
 arguments and no interpreter in the middle. One rule, `nexgen_core.processes`, and every launcher uses it: the
-gateway, `mcp-trim`, `nexgen mcp check` and the alert path through OpenClaw. When the entry or node is missing, the
+gateway, `mcp-trim` and `nexgen mcp check`. When the entry or node is missing, the
 launch is refused with a sentence naming the shim and the entry it expected, and the gateway repeats that sentence
 instead of the exception's class name. On Linux and macOS the command is passed through exactly as written.
 

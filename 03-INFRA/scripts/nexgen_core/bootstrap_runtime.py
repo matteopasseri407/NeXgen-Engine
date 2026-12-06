@@ -104,19 +104,6 @@ def _reexec(python: Path, argv: list[str]) -> int | None:
     return None
 
 
-def role_plan_ready(check: bool) -> bool:
-    """Whether the role step can run here, or the one line that says why it waits.
-
-    The role code reads YAML. A `--check` on a clean machine has no environment
-    to borrow and may not build one: it says so instead of failing on an import.
-    """
-    if not check or yaml_available():
-        return True
-    print("\n" + t("The role's detailed plan needs the engine's Python environment, which the install "
-                   "creates first: run it once without --check, then --check shows the whole plan."))
-    return False
-
-
 def heal_running_environment(
     argv: Sequence[str],
     *,

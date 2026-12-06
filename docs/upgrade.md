@@ -9,9 +9,6 @@ One clone, such as `~/KnowledgeVault`, can hold both the engine code and your pr
 them in separate clones, selected by `AGENT_ENGINE_ROOT` and `AGENT_VAULT_DATA`. The updater handles both, and a split
 installation records its engine version in `99-INDEX/ENGINE-PIN.txt`.
 
-If you are adding an existing PC to a central gateway, see
-[Machine roles](roles.md#already-have-nexgen-on-this-pc).
-
 ## Why track your version at all
 
 Your data (manifests, instructions, skills) is written against a known engine behaviour. Pulling whatever is newest on

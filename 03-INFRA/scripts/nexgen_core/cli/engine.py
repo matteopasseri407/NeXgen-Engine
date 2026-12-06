@@ -71,7 +71,7 @@ def _register_sync(sub) -> None:
 
     p = sub.add_parser("import", help=t("Generate manifest stubs from a live CLI config (read-only, on stdout)"))
     p.add_argument("--from", dest="source", required=True,
-                   choices=["claude", "claudecode", "claude-desktop", "codex", "antigravity", "opencode", "openclaw"],
+                   choices=["claude", "claudecode", "claude-desktop", "codex", "antigravity", "opencode"],
                    help=t("The CLI whose live config to read"))
     p.add_argument("--dry-run", dest="dry_run", action="store_true",
                    help=t("Print to stdout only (the default; accepted for explicitness)"))
@@ -109,7 +109,6 @@ def _register_info(sub) -> None:
     """Stato e verbi interni invocati dai timer, non dalle persone."""
     p = sub.add_parser("info", aliases=["status"], help=t("Visual system status and architecture dashboard"))
     p.add_argument("--json", action="store_true", help=t("Output in JSON format"))
-    p.add_argument("-i", "--interactive", action="store_true", help=t("Launch interactive shell after info"))
     p.add_argument("--all", action="store_true", help=t("List every skill, not only the third-party and the changed ones"))
     p.set_defaults(func=cmd_info)
 
@@ -431,11 +430,8 @@ def cmd_inventory(args) -> int:
 
 
 def cmd_info(args) -> int:
-    """Renders the visual system dashboard and optional interactive shell."""
+    """Renders the visual system dashboard."""
     from nexgen_core.tools.info import render_info
     as_json = getattr(args, "json", False)
-    interactive = getattr(args, "interactive", False)
     print(safe_text(render_info(as_json=as_json, show_all=getattr(args, "all", False))))
-    if interactive:
-        print(t("The interactive shell has been retired: use 'openclaw tui' or the OpenClaw Dashboard instead."))
     return 0

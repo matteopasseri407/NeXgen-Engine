@@ -288,7 +288,6 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
 
 def _bootstrap_targets(home: Path) -> list[tuple[str, Path, str]]:
     from nexgen_core.guard_instructions import claude_pointer_path
-    from nexgen_core.paths import dsh_agents_file
 
     return [
         # Claude's user-scope file, where the guard writes the pointer now; `~/CLAUDE.md` is
@@ -297,9 +296,6 @@ def _bootstrap_targets(home: Path) -> list[tuple[str, Path, str]]:
         ("codex", home / ".codex" / "AGENTS.md", "mirror"),
         ("antigravity", home / ".gemini" / "config" / "AGENTS.md", "mirror"),
         ("opencode", home / ".config" / "opencode" / "AGENTS.md", "scope"),
-        # DSH loads this file as its user-global instructions, and the guard leaves a real
-        # one alone (it may be the identity layer's), so it is a scope file, not a mirror.
-        ("dsh", dsh_agents_file(home), "scope"),
     ]
 
 

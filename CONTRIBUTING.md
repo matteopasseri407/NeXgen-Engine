@@ -35,8 +35,8 @@ new lint findings rather than regenerating the baseline.
 
 ### Where the suite puts its temporary files
 
-On Windows `%TEMP%` is `C:\Users\<you>\AppData\Local\Temp`, inside your home, and OpenClaw's gateway watches the home
-with one recursive handle: the thousands of files a suite creates and deletes there are an event storm it cannot fold.
+On Windows `%TEMP%` is `C:\Users\<you>\AppData\Local\Temp`, inside your home, and anything that watches the home with one
+recursive handle sees the thousands of files a suite creates and deletes there as an event storm it cannot fold.
 `tests/conftest.py` therefore sets `PYTEST_DEBUG_TEMPROOT` before the first `tmp_path` exists, and pytest keeps its
 numbered trees in `%SystemDrive%\Temp\nexgen-<user>`, or in `%PUBLIC%\nexgen-<user>` when that one cannot be written.
 Set `NEXGEN_SCRATCH_ROOT` to choose the folder yourself; a `PYTEST_DEBUG_TEMPROOT` already set by the caller is never
@@ -51,8 +51,7 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Third-party pin updates and rollback | `nexgen_core/thirdparty_bump.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
 | Sync phase ordering and failure status | `nexgen_core/guard.py` | `test_nexgen_phase3.py`, `test_nexgen_quality_regressions.py` |
 | Skill fetch, replacement and pins | `nexgen_core/skill_sources.py` | `test_nexgen_skill_fetch.py`, `test_nexgen_skill_versions.py`, `test_nexgen_lazy_skills.py`, `test_nexgen_quality_regressions.py` |
-| Skill catalog page (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py`, `test_nexgen_openclaw_sync_skills.py` |
-| OpenClaw's unattended jobs and its configuration watcher | `nexgen_core/openclaw/background.py`, `nexgen_core/openclaw/observation.py` | `test_nexgen_openclaw_background.py`, `test_nexgen_openclaw_observation.py` |
+| Skill catalog page (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py` |
 | Where a process puts its scratch files | `nexgen_core/scratch.py`; caller is `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Host locking | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |

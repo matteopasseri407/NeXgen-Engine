@@ -303,39 +303,6 @@ def test_the_doctor_reports_a_token_that_is_nowhere(home):
     assert check_tokens_in_env(manifest_with(home, exposure="lazy")).severity is Severity.BROKEN
 
 
-def test_the_doctor_accepts_a_token_the_gateway_reads_from_its_own_environment(home):
-    """Il gateway parte dal suo file `.env`: una shell senza l'export non è un token mancante."""
-    state = home / "home" / ".openclaw"
-    state.mkdir(parents=True)
-    (state / ".env").write_text('SVC_API_TOKEN="from-the-gateway"\n', encoding="utf-8")
-
-    outcome = check_tokens_in_env(manifest_with(home, exposure="eager"), home / "home")
-
-    assert outcome.severity is Severity.OK
-    assert "from-the-gateway" not in outcome.message
-
-
-@pytest.mark.parametrize("filename", [".env", "gateway.systemd.env"])
-def test_the_gateway_environment_copy_the_unit_loads_is_read_too(home, filename):
-    state = home / "home" / ".openclaw"
-    state.mkdir(parents=True)
-    (state / filename).write_text("SVC_API_TOKEN=from-the-unit\n", encoding="utf-8")
-
-    assert check_tokens_in_env(manifest_with(home, exposure="eager"), home / "home").severity is Severity.OK
-
-
-def test_the_gateway_environment_cannot_satisfy_a_server_it_does_not_mount(home):
-    """Un server montato solo in un'altra CLI non riceve il token dal gateway."""
-    state = home / "home" / ".openclaw"
-    state.mkdir(parents=True)
-    (state / ".env").write_text("SVC_API_TOKEN=from-the-gateway\n", encoding="utf-8")
-
-    outcome = check_tokens_in_env(
-        manifest_with(home, exposure="eager", targets=["opencode"]), home / "home")
-
-    assert outcome.severity is Severity.BROKEN and "SVC_API_TOKEN" in outcome.message
-
-
 def test_a_server_switched_off_needs_no_token(home):
     """`enabled: false` vuol dire spento: il suo token mancante non è un difetto.
 
@@ -355,10 +322,9 @@ def test_the_doctor_still_wants_the_real_environment_when_direct_in_a_shell_cli(
     assert outcome_lazy_direct.severity is Severity.BROKEN and "SVC_API_TOKEN" in outcome_lazy_direct.message
 
 
-def test_the_doctor_accepts_a_deposit_token_when_direct_only_in_openclaw(home):
+def test_the_doctor_accepts_a_deposit_token_for_a_lazy_server(home):
     write_deposit(home, "export SVC_API_TOKEN='deposit-value-3'\n")
     assert check_tokens_in_env(manifest_with(home, exposure="lazy")).severity is Severity.OK
-    assert check_tokens_in_env(manifest_with(home, exposure="lazy", targets=["openclaw"])).severity is Severity.OK
 
 
 @posix_only
@@ -393,3 +359,14 @@ def test_a_token_the_machine_hands_out_satisfies_a_directly_mounted_server(home,
     """Il cablaggio: se la macchina lo da', il doctor non pretende una shell con l'export."""
     monkeypatch.setattr(security_checks, "_machine_gives", lambda name, home_: name == "SVC_API_TOKEN")
     assert check_tokens_in_env(manifest_with(home, exposure="eager")).severity is Severity.OK
+
+
+@posix_only
+def test_the_doctor_ignores_a_gateway_env_file_left_in_the_old_openclaw_folder(home, monkeypatch):
+    """A token written only in `~/.openclaw/.env` is not a token: the deposit is the one place it is read from."""
+    user_home = home / "machine"
+    (user_home / ".openclaw").mkdir(parents=True)
+    (user_home / ".openclaw" / ".env").write_text("SVC_API_TOKEN=old-place\n", encoding="utf-8")
+    assert check_tokens_in_env(manifest_with(home, exposure="lazy"), user_home).severity is Severity.BROKEN
+    write_deposit(home, "export SVC_API_TOKEN='deposit-value-4'\n")
+    assert check_tokens_in_env(manifest_with(home, exposure="lazy"), user_home).severity is Severity.OK

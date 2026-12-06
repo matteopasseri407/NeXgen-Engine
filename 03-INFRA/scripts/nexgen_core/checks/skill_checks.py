@@ -76,9 +76,6 @@ _TARGET_VIEW_ATTRS: dict[str, tuple[str, ...]] = {
     # both hold its view, so both are checked.
     "codex": ("active_dir", "codex_dir"),
     "opencode": ("active_dir", "opencode_dir", "opencode_native_dir"),
-    # OpenClaw discovers `~/.agents/skills` on its own ("agents-skills-personal"):
-    # the shared catalog is its native view, with no folder of its own.
-    "openclaw": ("active_dir",),
 }
 
 

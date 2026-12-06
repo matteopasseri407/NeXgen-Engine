@@ -23,8 +23,12 @@ logger = logging.getLogger("nexgen.config")
 #: command-line choices list them. This ordered tuple is the only copy of the
 #: list: the MCP connectors, the skill views and the placement rule all derive
 #: from it, because two hand-kept constants are how the lists drift apart.
-RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode", "openclaw", "dsh")
+RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode")
 RUNTIME_TARGETS = frozenset(RUNTIMES)
+#: Targets the engine no longer configures. A manifest written before the retirement may still name
+#: one in `targets`: it is dropped with one warning per manifest, never an error, so an update never
+#: blocks the sync of the runtimes that remain. A name that is neither here nor in `RUNTIMES` stays unknown.
+RETIRED_TARGETS = frozenset({"openclaw", "dsh", "unsloth"})
 #: The shape of an MCP server name the manifest accepts; `mcp_add` uses the same one.
 MCP_SERVER_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 SKILL_TARGETS = RUNTIME_TARGETS
@@ -215,6 +219,22 @@ def _manifest_launch_field_with_control_chars(srv: dict[str, Any]) -> str | None
     return None
 
 
+def drop_retired_targets(entries: Any, keys: tuple[str, ...], path: Path) -> None:
+    """Removes retired runtimes from every entry's target lists, and says so once for the whole manifest."""
+    found: set[str] = set()
+    for entry in entries:
+        for key in keys:
+            names = entry.get(key) if isinstance(entry, dict) else None
+            if isinstance(names, list):
+                found |= {name for name in names if name in RETIRED_TARGETS}
+                entry[key] = [name for name in names if name not in RETIRED_TARGETS]
+    if found:
+        logger.warning(
+            "%s names retired target(s) %s: they were skipped. The engine no longer configures them; "
+            "remove them from the manifest.", path, ", ".join(sorted(found)),
+        )
+
+
 def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
     """Loads and validates mcp/manifest.yaml tolerantly.
 
@@ -275,6 +295,7 @@ def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
 
         validated_servers[label] = srv
 
+    drop_retired_targets(validated_servers.values(), ("targets", "lazy_targets"), path)
     if problems:
         if strict:
             raise ConfigError(
@@ -318,6 +339,7 @@ def load_skills_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
 
         validated_skills[str(name).strip()] = skill
 
+    drop_retired_targets(validated_skills.values(), ("targets",), path)
     if problems:
         if strict:
             raise ConfigError(

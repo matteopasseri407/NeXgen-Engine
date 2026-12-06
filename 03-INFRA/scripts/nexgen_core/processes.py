@@ -16,11 +16,7 @@ from typing import Any, Callable, Iterator
 #: PowerShell reads all of these as a single quote, not just the ASCII apostrophe.
 _POWERSHELL_QUOTES = "'\u2018\u2019\u201a\u201b"
 
-#: Suffixes Windows starts only by handing the file to a command interpreter. A
-#: batch file is the only one of the three that can wrap something node runs.
-SHIM_SUFFIXES = (".cmd", ".bat", ".ps1")
-
-#: The suffixes among those that are batch files, which is what npm's shims are.
+#: The batch-file suffixes, which is what npm's shims are.
 BATCH_SUFFIXES = (".cmd", ".bat")
 
 #: npm's own shims, and the JavaScript entry each wraps, relative to the shim.
@@ -89,32 +85,6 @@ def command_line_text(argv: list[str]) -> str:
     """
     tokens = [str(token) for token in argv]
     return subprocess.list2cmdline(tokens) if os.name == "nt" else shlex.join(tokens)
-
-
-def spawn_detached(argv: list[str]) -> int | None:
-    """Start a long-lived child without waiting for it or keeping it a child.
-
-    OpenClaw's Windows launcher is a `.vbs` whose `shell.Run(..., 0, True)`
-    waits for `gateway.cmd` to exit. Waiting on it in `setup` meant the setup
-    never reached the next step, and closing the terminal took the gateway
-    with it. A detached process with its three streams on the null device is
-    the gateway as a service, not the gateway as this command's child.
-    """
-    command = windows_command_argv(list(argv))
-    kwargs: dict[str, Any] = {
-        "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
-        "close_fds": True,
-    }
-    if os.name == "nt":
-        kwargs["creationflags"] = (
-            getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
-            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
-        )
-    else:
-        kwargs["start_new_session"] = True
-    return subprocess.Popen(command, **kwargs).pid
 
 
 def shim_node_argv(executable: str, relative_entry: str, argv: list[str],

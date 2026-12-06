@@ -1,14 +1,10 @@
 """Instruction pointers: every CLI reads the canonical AGENTS.md, or a pointer to it.
 
-nexgen: one-job reason="every runtime's instruction pointer and every OpenClaw workspace block is one wiring step, written once here so no CLI keeps a stale copy"
+nexgen: one-job reason="every runtime's instruction pointer is one wiring step, written once here so no CLI keeps a stale copy"
 One job: keep the compatibility pointers (`~/.claude/CLAUDE.md`,
-`~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md`, the OpenCode scope file, the
-DeepSeek Harness harness-home file) aimed at the canonical `AGENTS.md`, run the
-step that keeps the managed blocks of each OpenClaw agent workspace's own
-`AGENTS.md` current, drop the dead OpenCode `instructions` entries an older guard
-added, and relink the Windows-only private local-model adapter. Those blocks are written by
-`openclaw/org_block.py`, their owner: this module only calls it, so one place
-decides what their bytes are.
+`~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md`, the OpenCode scope file) aimed at the canonical `AGENTS.md`, drop the
+dead OpenCode `instructions` entries an older guard added, and relink the
+Windows-only private local-model adapter.
 
 The canonical file is the one source; several runtimes reading their own stale
 copy is the opposite of the invariant this engine exists for. It used to be the
@@ -24,7 +20,6 @@ import shutil
 import sys
 from pathlib import Path
 
-from nexgen_core import unsloth_studio
 from nexgen_core.action_notes import WARN
 from nexgen_core.files import atomic_write_text, symlink_write_target
 from nexgen_core.i18n import t
@@ -109,8 +104,6 @@ def align_instructions(runner) -> list[str]:
             actions.append(warn)
 
     actions.extend(_align_opencode_steps(runner, canon))
-    actions.extend(_align_dsh_pointer(runner, canon))
-    actions.extend(runner._align_openclaw_instructions())
 
     return actions
 
@@ -305,48 +298,6 @@ def _link_to_canonical(runner, target: Path, canon: Path) -> tuple[bool, str | N
                                path=target, error=exc)
 
 
-def _align_dsh_pointer(runner, canon: Path) -> list[str]:
-    """Points DeepSeek Harness's user-global instructions at the canonical file, by link only.
-
-    The harness reads `$DSH_HOME/AGENTS.md` before anything else
-    (`@deepseek-ai/dsh-agent-instructions`), so a link makes every DSH session
-    start from the canonical rules instead of from no policy at all, and it follows
-    later edits to them with no second write. The step is gated on the harness
-    being on the machine: a machine without DSH gets no `~/.dsh`, the same promise
-    the MCP renderer makes for its own file.
-
-    A symlink is the only artifact this step creates. When the host cannot create
-    one it reports that and leaves nothing behind, instead of falling back to a
-    copy: a copy is a regular file, indistinguishable from the person's own
-    instructions, so the next cycle would have to treat it as theirs and the policy
-    would freeze at the first sync. A real file that is already there is left alone
-    and reported for the same reason -- at a user-global path it is the person's
-    lines, or the private identity layer's derivative, exactly like OpenCode's
-    scope file.
-    """
-    from nexgen_core.paths import dsh_agents_file
-    from nexgen_core.runtimes.dsh import DshRuntime
-
-    if not DshRuntime().is_installed(runner.home):
-        return []
-    target = dsh_agents_file(runner.home)
-    if target.exists() and not target.is_symlink():
-        return [t("{path} holds your own instructions: left untouched", path=target)]
-    if target.is_symlink() and _symlink_points_at(target, canon):
-        return []
-    try:
-        from nexgen_core.files import publish_symlink
-
-        publish_symlink(target, canon)
-    except OSError as exc:
-        return [WARN + t(
-            "instruction pointer {path} not aligned ({error}): {cli} reads the canonical rules only "
-            "through a symlink, and a copy would stop following them",
-            path=target, error=exc, cli="dsh",
-        )]
-    return [t("{label} instructions restored to canonical", label="dsh")]
-
-
 def _align_opencode_instructions(runner, canon: Path) -> str | None:
     """Points OpenCode V2 at the canonical file through the scope file it
     actually loads (`~/.config/opencode/AGENTS.md`).
@@ -436,31 +387,14 @@ def _drop_dead_opencode_instructions_array(runner, renderer_cls) -> str | None:
     return t("opencode dead 'instructions' entries removed")
 
 
-def align_openclaw_instructions(runner) -> list[str]:
-    """Puts the managed blocks in every OpenClaw workspace: their owner does the work.
-
-    The blocks, the squad's manual and the workspace resolution live in
-    `openclaw/org_block.py`, which the setup and the doctor read too. This stays
-    as the one name the sync cycle calls, so the step never depends on where the
-    bytes are actually written.
-    """
-    from nexgen_core.openclaw.org_block import align_openclaw_instructions as align_blocks
-
-    return align_blocks(runner)
-
-
 def align_local_model_runtime(runner) -> list[str]:
-    """Unsloth Studio's rows everywhere, then the Windows-only local-model adapter.
+    """The Windows-only relink of the private local-model-agent.ps1 (bring-your-own).
 
-    Studio is aligned first and on every platform: it is a desktop app whose
-    database exists wherever the person installed it, and a Linux host running
-    it needs the same preset and MCP rows. The adapter that follows is the
-    Windows-only relink of the private local-model-agent.ps1 (bring-your-own):
-    the vault can supply it (never in the public product), and if it's absent
+    The vault can supply it (never in the public product), and if it's absent
     that's the expected default, not an error. It also installs the stable
     local-worker/local-agent wrappers.
     """
-    actions = unsloth_studio.align_unsloth_studio(runner)
+    actions: list[str] = []
     if sys.platform != "win32":
         return actions
     src = runner.vault_data / "03-INFRA" / "scripts" / "local-model-agent.ps1"

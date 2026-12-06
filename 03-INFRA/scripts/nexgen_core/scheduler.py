@@ -148,15 +148,13 @@ def _heartbeat_shim(home: Path) -> str:
 
 
 def _environment_file_lines(home: Path) -> list[str]:
-    """The connector environment the guard must load, with the leading dash.
+    """The NeXgen secrets deposit the units load, with the leading dash.
 
-    The gateway `.env` holds the connector keys in systemd's own syntax, which is
-    what a headless server has. The shell deposit (`secrets.env`) is left out on
-    purpose: systemd skips its `export` lines and would load only part of it.
-    Optional: a machine without a gateway still runs the guard, with the keys
-    its `environment.d` gives the user manager.
+    The deposit (`~/.config/nexgen/secrets.env`) is the one place the engine keeps the
+    connector keys. The dash makes it optional: a machine that has not materialized one
+    still runs the guard, with the keys its `environment.d` gives the user manager.
     """
-    return [f"EnvironmentFile=-{home / '.openclaw' / '.env'}"]
+    return [f"EnvironmentFile=-{home / '.config' / 'nexgen' / 'secrets.env'}"]
 
 
 def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, vault: Path) -> str:
