@@ -31,7 +31,7 @@ def _english():
 # --- provenance ------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("entry, expected", [
-    ({"command": "node", "args": ["${AGENT_ENGINE_ROOT}/agent-universal-layer/mcp/playwright-human-safe.mjs"]}, "engine"),
+    ({"command": "npx", "args": ["-y", "@playwright/mcp@0.0.86", "--extension", "--background"]}, "third-party"),
     ({"command": "nexgen-local", "args": ["drive-mcp"]}, "engine"),
     ({"url": "${VAULT_LIBRARY_URL}"}, "engine"),
     ({"command": "python3", "args": ["${AGENT_VAULT_DATA}/03-INFRA/agent-universal-layer/mcp/workspace_mcp.py"]}, "yours"),
@@ -47,6 +47,9 @@ def test_where_a_server_came_from(entry, expected):
 
 @pytest.mark.parametrize("entry, expected", [
     ({"command": "npx", "args": ["-y", "firecrawl-mcp@3.25.3"]}, ("firecrawl-mcp@3.25.3", "pinned")),
+    # the browser server is upstream now: its pin is the npx spec written in the manifest
+    ({"command": "npx", "args": ["-y", "@playwright/mcp@0.0.86", "--extension", "--background"]},
+     ("@playwright/mcp@0.0.86", "pinned")),
     ({"command": "npx", "args": ["-y", "@supabase/mcp-server-supabase"]}, ("@supabase/mcp-server-supabase", "unpinned")),
     # a launcher that pins its own package carries no pin here: its module declares it (`upstream:`)
     ({"command": "node", "args": ["x.mjs"]}, ("", "none")),

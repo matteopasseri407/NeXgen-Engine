@@ -20,18 +20,37 @@ import lazy_env
 PURE_REFERENCE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-)?\}$")
 
 
-def with_trials(data: dict[str, Any]) -> dict[str, Any]:
-    """The manifest plus the servers on trial on this machine (never synced, they expire by themselves)."""
+def machine_manifest(data: dict[str, Any]) -> dict[str, Any]:
+    """The manifest this load must see: the servers on trial here, then this machine's own switches.
+
+    Both are machine state read through the same engine package, and this is the order the renderer applies
+    them in (`McpRenderer._manifest_servers`): trials first, then `mcp_state.apply_state_overrides`. The
+    gateway used to apply only the trials, so a connector switched off on this machine left every generated
+    CLI config and stayed in the index, where a call to it still reached the backend: one opt-out, two
+    answers. The state helper annotates an entry and never deletes a name, so a declared server stays
+    declared here too and a local choice is never read as a connector that no longer exists.
+
+    The two sources fail apart: a broken trial file leaves the declaration as it is, but the machine's own
+    switches are applied anyway. Returning early on a trials fault used to hand the gateway every connector
+    the generated configs had already dropped, which is the same one-opt-out-two-answers bug in a rarer
+    shape.
+    """
     scripts = str(Path(__file__).resolve().parents[2] / "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
+    servers = dict(data.get("servers") or {})
     try:
         from nexgen_core import mcp_trials
 
-        servers = mcp_trials.overlay(dict(data.get("servers") or {}))
+        servers = mcp_trials.overlay(servers)
     except Exception as exc:  # noqa: BLE001 - a broken trial file must never take the gateway down
         print(f"[lazy-mcp] trials ignored ({type(exc).__name__})", file=sys.stderr)
-        return data
+    try:
+        from nexgen_core.mcp_state import apply_state_overrides
+
+        servers = apply_state_overrides(servers)
+    except Exception as exc:  # noqa: BLE001 - the gateway must serve without the engine package
+        print(f"[lazy-mcp] machine-local MCP state ignored ({type(exc).__name__})", file=sys.stderr)
     return {**data, "servers": servers}
 
 

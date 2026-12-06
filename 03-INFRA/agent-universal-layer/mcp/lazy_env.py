@@ -33,10 +33,17 @@ INHERITED_EXACT = frozenset({
 })
 INHERITED_PREFIXES = (
     "LC_", "XDG_", "NEXGEN_", "AGENT_", "KNOWLEDGE_VAULT_", "NPM_CONFIG_", "NODE_", "NVM_", "VOLTA_", "UV_",
-    "PIPX_", "PYTHON", "LAZY_MCP_",
+    "PIPX_", "PYTHON", "LAZY_MCP_", "PLAYWRIGHT_MCP_",
 )
 #: Gateway-control variables under LAZY_MCP_ that must not leak into spawned child servers.
 GATEWAY_ONLY_VARS = frozenset({"LAZY_MCP_ONLY"})
+
+#: The browser-extension token and the package whose server needs it. A manifest entry cannot declare
+#: the token (an unset `${NAME}` there would make it a required variable for every install that pairs
+#: without one), and the secret-name rule keeps it out of the inherited set, so it is handed over here:
+#: to that one server, and only when the session or the deposit really holds a value.
+EXTENSION_TOKEN = "PLAYWRIGHT_MCP_EXTENSION_TOKEN"
+EXTENSION_PACKAGE = "@playwright/mcp"
 
 
 def machine_environment(config_home: str, cache: tuple[tuple, dict[str, str]]) -> tuple[tuple, dict[str, str]]:
@@ -149,6 +156,20 @@ def secret_shapes():
 def is_secret_name(name: str) -> bool:
     """A name that looks like a secret is never inherited, even under an allowed prefix."""
     return secret_shapes().is_secret_name(name)
+
+
+def extension_environment(command: list[str]) -> dict[str, str]:
+    """The extension token, for the one server that runs it, and only when a value exists.
+
+    Called by the gateway when it builds a child's environment: a server whose command line does not
+    mention the extension package gets nothing, a server that does gets the token only if the process
+    or the secrets deposit holds a non-empty one. Nothing is ever passed as an empty string, and an
+    install that never paired an extension starts exactly as before.
+    """
+    if not any(EXTENSION_PACKAGE in str(part) for part in command):
+        return {}
+    value = os.environ.get(EXTENSION_TOKEN, "") or deposit_env().read_deposit().get(EXTENSION_TOKEN, "")
+    return {EXTENSION_TOKEN: value} if value else {}
 
 
 def child_environment(declared: dict[str, str] | None = None) -> dict[str, str]:

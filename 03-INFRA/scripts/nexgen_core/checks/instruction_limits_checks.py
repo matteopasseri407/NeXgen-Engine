@@ -112,13 +112,28 @@ def _reader_paths(home: Path, canon: Path) -> list[tuple[InstructionReader, Path
     """
     found: list[tuple[InstructionReader, Path]] = []
     for reader in INSTRUCTION_READERS:
-        if shutil.which(reader.binary) is None:
+        if not _on_this_machine(reader.binary, home):
             continue
         path = home / reader.relative_path
         if not path.is_file():
             continue
         found.append((reader, _file_whose_bytes_are_read(reader, path, canon)))
     return found
+
+
+def _on_this_machine(binary: str, home: Path) -> bool:
+    """Whether the harness is present, by the same signal its own adapter uses.
+
+    DSH is why this exists: its Windows installer never puts `dsh` on the PATH, so
+    a PATH lookup alone skipped its row on every machine the app ships to, and the
+    bootstrap was never measured against the 65,536-byte chain budget it truncates
+    at. Every other harness keeps the PATH lookup it always had.
+    """
+    if binary != "dsh":
+        return shutil.which(binary) is not None
+    from nexgen_core.runtimes.dsh import DshRuntime
+
+    return DshRuntime().is_installed(home)
 
 
 def _file_whose_bytes_are_read(reader: InstructionReader, path: Path, canon: Path) -> Path:

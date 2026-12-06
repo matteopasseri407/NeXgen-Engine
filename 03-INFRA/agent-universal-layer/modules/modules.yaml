@@ -121,22 +121,16 @@ modules:
         latest: "npm:n8n"
 
   browser:
-    label: "Visible browser (Playwright MCP + shared Chrome)"
+    label: "Visible browser (Playwright MCP, attaches through the Playwright Extension)"
     kind: connector
     states: [absent, local]
     env_gates: []
     mcp_servers: [playwright]
     stack: null
     depends_on: []
-    # The launcher patches this exact upstream version in npm's cache, so it is never raised blind:
-    # a newer one needs its patches checked first (`node playwright-human-safe.mjs --self-test`).
-    upstream:
-      - name: playwright
-        kind: npm
-        package: "@playwright/mcp"
-        pinned_in: agent-universal-layer/mcp/playwright-human-safe.mjs
-        pattern: "const VERSION = '([^']+)';"
-        latest: "npm:@playwright/mcp"
+    # The package pin lives in the MCP manifest (`servers.playwright`, `npx -y @playwright/mcp@<version>`),
+    # where the dependency watch reads it directly. Declaring it here too would be a second copy to keep
+    # in step with the one that really runs.
 
   council:
     label: "AI Council (multi-model review, seats-driven)"

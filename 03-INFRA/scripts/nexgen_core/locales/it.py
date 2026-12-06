@@ -1108,6 +1108,18 @@ MESSAGES: dict[str, str] = {
         "Voci 'instructions' obsolete di opencode lasciate com'erano: backup di sicurezza fallito ({error})",
     "instruction pointer {path} not aligned ({error})":
         "Puntatore istruzioni {path} non allineato ({error})",
+    "instruction pointer {path} not aligned ({error}): {cli} reads the canonical rules only through a symlink, "
+    "and a copy would stop following them":
+        "Puntatore istruzioni {path} non allineato ({error}): {cli} legge le regole canoniche solo attraverso un "
+        "symlink, e una copia smetterebbe di seguirle",
+    "{cli_name}'s user-global instructions ({pointer_file}) are a real file, so {cli_name} reads those instead of "
+    "the canonical AGENTS.md. The engine leaves it alone.":
+        "Le istruzioni user-global di {cli_name} ({pointer_file}) sono un file vero, quindi {cli_name} legge quelle "
+        "invece degli AGENTS.md canonici. Il motore lo lascia com'è.",
+    "Move your own lines elsewhere and let 'agent-sync apply' link {canon}, or keep this file and accept that "
+    "{cli_name} does not load the canonical rules.":
+        "Sposta altrove le tue righe e lascia che 'agent-sync apply' colleghi {canon}, oppure tieni questo file e "
+        "accetta che {cli_name} non carichi le regole canoniche.",
     "Startup self-alignment reported no success and no error; verify with `nexgen doctor`":
         "L'auto-allineamento all'avvio non ha detto né sì né no; verifica con `nexgen doctor`",
     "local-model: adapter not relinked ({error})":
@@ -2984,24 +2996,18 @@ MESSAGES: dict[str, str] = {
         'canali spenti: {names}',
     'session hosting on':
         'session hosting acceso',
-    'browser profile added':
-        'profilo browser aggiunto',
+    'browser attachment retired':
+        'attacco del browser ritirato',
     '- gateway auth block: removed, the node uses its pairing token':
         '- blocco auth del gateway: rimosso, il nodo usa il token del pairing',
     '- channels switched off here: {names}':
         '- canali spenti qui: {names}',
     '- session hosting: switched on, so this node can run agent sessions':
         '- session hosting: acceso, così questo nodo può far girare sessioni degli agenti',
-    'Browser profile \'{name}\': OpenClaw attaches to this PC\'s shared Chrome on {url} and starts none of its own.':
-        'Profilo browser \'{name}\': OpenClaw si collega al Chrome condiviso di questo PC su {url} e non ne avvia uno suo.',
-    'browser.defaultProfile: \'{name}\', so an agent\'s browser tool uses that profile.':
-        'browser.defaultProfile: \'{name}\', così lo strumento browser degli agenti usa quel profilo.',
-    'browser.defaultProfile stays \'{current}\': the \'{name}\' profile is added beside it.':
-        'browser.defaultProfile resta \'{current}\': il profilo \'{name}\' viene aggiunto accanto.',
-    'The browser profile \'{name}\' is already in the file with other values: left as it is.':
-        'Il profilo browser \'{name}\' è già nel file con altri valori: lasciato com\'è.',
-    "Hint: this PC's shared Chrome is not set up, so no browser profile was added here. Run 'agent-chrome --ensure', then 'nexgen openclaw node --apply' again.":
-        "Nota: il Chrome condiviso di questo PC non è configurato, quindi qui non è stato aggiunto nessun profilo browser. Lancia 'agent-chrome --ensure' e poi di nuovo 'nexgen openclaw node --apply'.",
+    'Browser profile \'{name}\': it attached OpenClaw to the shared Chrome on {url}, and it is removed. OpenClaw drives no browser of its own here, and an agent that needs a page uses the \'playwright\' MCP.':
+        'Profilo browser \'{name}\': collegava OpenClaw al Chrome condiviso su {url}, ed è stato rimosso. Qui OpenClaw non pilota nessun browser suo, e un agente che ha bisogno di una pagina usa l\'MCP \'playwright\'.',
+    'browser.enabled: false, so the built-in browser plugin neither attaches to a browser on this PC nor takes the downloads of the Chrome the person uses.':
+        'browser.enabled: false, così il plugin browser integrato non si collega a nessun browser di questo PC e non prende i download del Chrome che la persona usa.',
     "No Chromium that a managed launch can use was found on this server: as the gateway's user run 'npx playwright@latest install chromium', then as root 'npx playwright@latest install-deps chromium', and run this setup again. Do not use the 'chromium' snap package: its AppArmor confinement breaks the managed launch.":
         "Su questo server non c'è un Chromium che un avvio gestito possa usare: come utente del gateway lancia 'npx playwright@latest install chromium', poi come root 'npx playwright@latest install-deps chromium', e rilancia questa configurazione. Non usare il pacchetto snap 'chromium': la sua confinazione AppArmor rompe l'avvio gestito.",
     "The browser path in the file was '{declared}', a snap package whose confinement breaks the managed launch: the Chromium at {found} is used instead.":

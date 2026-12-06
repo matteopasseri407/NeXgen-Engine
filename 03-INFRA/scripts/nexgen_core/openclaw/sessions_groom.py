@@ -70,6 +70,7 @@ from nexgen_core.openclaw.groom_policy import IDLE_MIN_TOKENS, IDLE_SECONDS, pla
 from nexgen_core.openclaw.node_cli import launch_argv
 from nexgen_core.openclaw.sessions_archived import UnreadableSessions, drop_archived, read_listing
 from nexgen_core.openclaw.sessions_blocked import askable, state_dir_of
+from nexgen_core.processes import no_window_kwargs
 
 if TYPE_CHECKING:
     from nexgen_core.megaphone import Megaphone
@@ -120,7 +121,8 @@ def _run(args: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
     if args[0].lower().endswith(".cmd"):
         args = launch_argv(args) or args
     return subprocess.run(
-        args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout
+        args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+        **no_window_kwargs(),
     )
 
 

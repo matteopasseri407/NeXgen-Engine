@@ -122,9 +122,11 @@ def check_browser_attach(config: dict[str, Any]) -> CheckOutcome | None:
 
     OpenClaw reads a loopback `cdpUrl` as a profile it manages, so without
     `attachOnly` it tries to own a port it did not open and reports port
-    ownership errors: on a node that port belongs to the engine's shared Chrome,
-    which starts browsers of its own on purpose. Nothing is said when no profile
-    names a loopback port, because then there is nothing to fix.
+    ownership errors: on a machine with a screen that port usually belongs to
+    the Chrome the person uses, which OpenClaw did not start. The engine writes
+    no such profile any more, so this is a line about one a person wrote by
+    hand. Nothing is said when no profile names a loopback port, because then
+    there is nothing to fix.
     """
     missing = attach_only_missing(config)
     if not missing:

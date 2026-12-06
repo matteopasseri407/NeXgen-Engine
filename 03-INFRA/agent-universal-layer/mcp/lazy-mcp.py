@@ -185,7 +185,8 @@ def _expand_templates(text: str) -> str:
 
 
 def _resolve_manifest() -> dict[str, Any]:
-    return lazy_manifest.with_trials(_read_manifest())
+    """The manifest this gateway serves: the file, the trials, then this machine's own switches."""
+    return lazy_manifest.machine_manifest(_read_manifest())
 
 
 def _read_manifest() -> dict[str, Any]:

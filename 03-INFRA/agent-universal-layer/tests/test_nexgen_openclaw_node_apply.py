@@ -6,6 +6,13 @@ over the pairing token and both poll the same chat channel. So the tests check
 that the retirement happens first, that it touches only the three keys it owns,
 and that the enrolment uses the documented commands.
 
+The browser contract is the other half: a node drives no browser through
+OpenClaw. The engine used to attach it to the shared Chrome on loopback 9222,
+and that profile is taken out, so the built-in browser plugin stops holding on
+to the person's Chrome and taking the downloads of their own sessions; an agent
+that needs a page uses the `playwright` MCP instead. Nothing is ever added to a
+fresh file, and a profile the person wrote is never touched.
+
 Every command is a recorder. No real service, no real OpenClaw, and nothing
 outside `tmp_path` is read or written.
 """
@@ -21,7 +28,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.openclaw import config_write, node_retire  # noqa: E402
+from nexgen_core.openclaw import config_write  # noqa: E402
 from nexgen_core.openclaw.node_apply import apply_node  # noqa: E402
 from nexgen_core.openclaw.node_retire import (  # noqa: E402
     RetireResult,
@@ -33,7 +40,7 @@ from nexgen_core.openclaw.node_retire import (  # noqa: E402
 from nexgen_core.openclaw_service import RunResult  # noqa: E402
 from openclaw_patch_fake import apply_patch  # noqa: E402 - the stand-in for `openclaw config patch`
 
-#: The profile the engine adds on a node: the shared Chrome keeps its port, OpenClaw only attaches.
+#: The profile the engine used to add on a node: the shared Chrome keeps its port, OpenClaw only attached.
 NEXGEN_PROFILE = {"cdpUrl": "http://127.0.0.1:9222", "attachOnly": True}
 
 #: Every patch the node role sent, in order, so a test can read what was asked for.
@@ -57,16 +64,6 @@ def _openclaw_applies_the_patch(monkeypatch):
         return config_write.Verdict(True)
 
     monkeypatch.setattr(config_write, "apply", apply)
-
-
-@pytest.fixture(autouse=True)
-def _shared_chrome_absent(monkeypatch):
-    """Whether this machine runs the shared Chrome is a fact about the host, not about the test.
-
-    Pinned to "not set up" for every case here, so the file's expectations do not
-    change with the machine the suite runs on; the browser cases set it themselves.
-    """
-    monkeypatch.setattr(node_retire, "shared_chrome_ready", lambda *_args, **_kwargs: False)
 
 
 STOPPED_NODE = {
@@ -224,27 +221,13 @@ def test_describe_config_change_reads_without_writing(tmp_path: Path) -> None:
     lines = describe_config_change(path)
 
     assert path.read_text(encoding="utf-8") == before
-    # The three changes of the document, and the hint that the shared Chrome is not here.
-    assert len(lines) == 4
+    # The three changes of the document: nothing is said about a browser, because none is touched.
+    assert len(lines) == 3
     assert all(line.startswith("- ") for line in lines)
 
 
-def test_prepare_config_adds_the_profile_of_the_shared_chrome(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(node_retire, "shared_chrome_ready", lambda *_args, **_kwargs: True)
-    path = _config(tmp_path, _gateway_document())
-    printed: list[str] = []
-
-    prepare_config(path, out=printed.append)
-
-    document = json.loads(path.read_text(encoding="utf-8"))
-    assert document["browser"] == {"profiles": {"nexgen": NEXGEN_PROFILE}, "defaultProfile": "nexgen"}
-    # The rest of the node state is written by the same pass: one write, not two.
-    assert "auth" not in document["gateway"]
-    assert document["nodeHost"]["workerRuns"]["enabled"] is True
-    assert len(printed) >= 1
-
-
-def test_prepare_config_changes_no_browser_without_the_shared_chrome(tmp_path: Path) -> None:
+def test_prepare_config_never_adds_a_browser_profile(tmp_path: Path) -> None:
+    """A node drives no browser through OpenClaw: a fresh file gains no section at all."""
     path = _config(tmp_path, _gateway_document())
     printed: list[str] = []
 
@@ -252,41 +235,82 @@ def test_prepare_config_changes_no_browser_without_the_shared_chrome(tmp_path: P
 
     document = json.loads(path.read_text(encoding="utf-8"))
     assert "browser" not in document
-    assert change.auth_removed is True
-    # The one hint line, and it is the only thing said about the browser.
-    assert len([line for line in printed if "agent-chrome" in line or "Chrome" in line]) == 1
+    assert change.browser_profile_retired is False
+    assert not [line for line in printed if "Chrome" in line or "agent-chrome" in line]
 
 
-def test_prepare_config_keeps_the_default_profile_the_person_set(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(node_retire, "shared_chrome_ready", lambda *_args, **_kwargs: True)
-    document = _gateway_document() | {"browser": {"defaultProfile": "work"}}
+def test_prepare_config_retires_the_old_attachment_to_the_shared_chrome(tmp_path: Path) -> None:
+    """The engine's own profile goes, and the plugin is switched off with it."""
+    document = _gateway_document() | {
+        "browser": {"defaultProfile": "nexgen", "profiles": {"nexgen": NEXGEN_PROFILE}},
+    }
     path = _config(tmp_path, document)
     printed: list[str] = []
 
-    prepare_config(path, out=printed.append)
+    change = prepare_config(path, out=printed.append)
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["browser"] == {"enabled": False}
+    assert change.browser_profile_retired is True
+    assert any("playwright" in line for line in printed)
+    # The rest of the node state is written by the same pass: one write, not two.
+    assert "auth" not in data["gateway"]
+    assert data["nodeHost"]["workerRuns"]["enabled"] is True
+
+
+def test_localhost_on_the_same_port_is_the_same_old_attachment(tmp_path: Path) -> None:
+    document = _gateway_document() | {
+        "browser": {"profiles": {"nexgen": {"cdpUrl": "http://localhost:9222", "attachOnly": True}}},
+    }
+    path = _config(tmp_path, document)
+
+    change = prepare_config(path, out=lambda _line: None)
+
+    assert json.loads(path.read_text(encoding="utf-8"))["browser"] == {"enabled": False}
+    assert change.browser_profile_retired is True
+
+
+def test_the_retirement_keeps_the_profiles_the_person_wrote(tmp_path: Path) -> None:
+    """A section that still has something to drive is never switched off."""
+    work = {"cdpUrl": "http://browser.example:9222", "attachOnly": True}
+    document = _gateway_document() | {
+        "browser": {"defaultProfile": "work", "profiles": {"nexgen": NEXGEN_PROFILE, "work": work}},
+    }
+    path = _config(tmp_path, document)
+
+    prepare_config(path, out=lambda _line: None)
 
     browser = json.loads(path.read_text(encoding="utf-8"))["browser"]
+    assert browser["profiles"] == {"work": work}
     assert browser["defaultProfile"] == "work"
-    assert browser["profiles"] == {"nexgen": NEXGEN_PROFILE}
-    assert any("defaultProfile" in line for line in printed)
+    assert "enabled" not in browser
 
 
-def test_prepare_config_leaves_a_nexgen_profile_with_other_values_alone(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(node_retire, "shared_chrome_ready", lambda *_args, **_kwargs: True)
+def test_a_browser_path_the_person_wrote_is_not_switched_off(tmp_path: Path) -> None:
+    document = _gateway_document() | {
+        "browser": {"executablePath": "/opt/chromium/chrome", "profiles": {"nexgen": NEXGEN_PROFILE}},
+    }
+    path = _config(tmp_path, document)
+
+    prepare_config(path, out=lambda _line: None)
+
+    assert json.loads(path.read_text(encoding="utf-8"))["browser"] == {"executablePath": "/opt/chromium/chrome"}
+
+
+def test_a_nexgen_profile_on_another_port_is_the_persons(tmp_path: Path) -> None:
+    """A port the person chose is not the engine's attachment, and is never taken away."""
     theirs = {"cdpUrl": "http://127.0.0.1:9555", "attachOnly": True}
     document = _gateway_document() | {"browser": {"profiles": {"nexgen": theirs}}}
     path = _config(tmp_path, document)
-    printed: list[str] = []
 
-    prepare_config(path, out=printed.append)
+    change = prepare_config(path, out=lambda _line: None)
 
     browser = json.loads(path.read_text(encoding="utf-8"))["browser"]
     assert browser["profiles"]["nexgen"] == theirs
-    assert any("nexgen" in line for line in printed)
+    assert change.browser_profile_retired is False
 
 
-def test_a_browser_already_in_place_is_not_written_again(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(node_retire, "shared_chrome_ready", lambda *_args, **_kwargs: True)
+def test_the_retirement_is_not_written_again(tmp_path: Path) -> None:
     document = _gateway_document() | {
         "browser": {"defaultProfile": "nexgen", "profiles": {"nexgen": NEXGEN_PROFILE}},
     }
@@ -296,40 +320,24 @@ def test_a_browser_already_in_place_is_not_written_again(tmp_path: Path, monkeyp
 
     again = prepare_config(path, out=lambda _line: None)
 
+    assert again.browser_profile_retired is False
     assert again.backup is None
     assert path.read_text(encoding="utf-8") == before
 
 
-def test_a_person_default_with_the_profile_in_place_is_not_rewritten(tmp_path: Path, monkeypatch) -> None:
-    """The line saying the default stays describes an addition: with nothing added, nothing is written."""
-    monkeypatch.setattr(node_retire, "shared_chrome_ready", lambda *_args, **_kwargs: True)
-    document = _gateway_document() | {
-        "browser": {"defaultProfile": "work", "profiles": {"nexgen": NEXGEN_PROFILE}},
-    }
-    path = _config(tmp_path, document)
-    prepare_config(path, out=lambda _line: None)
-    before = path.read_text(encoding="utf-8")
-
-    again = prepare_config(path, out=lambda _line: None)
-
-    assert again.browser_profile_added is False
-    assert again.backup is None
-    assert path.read_text(encoding="utf-8") == before
-
-
-def test_the_summary_names_the_browser_when_it_is_the_only_change(tmp_path: Path, monkeypatch) -> None:
-    """A node already in node state that only gained the profile must not read as untouched."""
-    monkeypatch.setattr(node_retire, "shared_chrome_ready", lambda *_args, **_kwargs: True)
+def test_the_summary_names_the_retirement_when_it_is_the_only_change(tmp_path: Path) -> None:
+    """A node already in node state that only lost the old attachment must not read as untouched."""
     document = {
         "gateway": {"bind": "loopback", "mode": "local", "port": 18789},
         "channels": {"telegram": {"enabled": False}},
         "nodeHost": {"workerRuns": {"enabled": True}},
+        "browser": {"defaultProfile": "nexgen", "profiles": {"nexgen": NEXGEN_PROFILE}},
     }
     path = _config(tmp_path, document)
 
     change = prepare_config(path, out=lambda _line: None)
 
-    assert change.browser_profile_added is True
+    assert change.browser_profile_retired is True
     assert "browser" in report(RetireResult(None, change))
 
 

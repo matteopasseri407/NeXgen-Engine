@@ -402,6 +402,19 @@ def dsh_home(home: Path | None = None, env: Mapping[str, str] | None = None) -> 
     return resolve_home(home) / ".dsh"
 
 
+def dsh_agents_file(home: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
+    """DSH's user-global instruction file: the first entry of its user-global chain.
+
+    The harness reads `$DSH_HOME/AGENTS.md`, then `$DSH_AGENTS_HOME/AGENTS.md`
+    (`~/.agents/AGENTS.md`), before the project's own chain, with one byte budget
+    for that chain (`@deepseek-ai/dsh-agent-instructions`, verified on the shipped
+    app 44.7.0). Linking this first file is enough: a shared-root file identical
+    after trimming renders once, so it collapses behind this one, and the project
+    chain is the repository's own and never touched from here.
+    """
+    return dsh_home(home, env) / "AGENTS.md"
+
+
 #: Where the Windows installer puts DSH's launcher, relative to `%LOCALAPPDATA%`.
 #: The app ships it inside `resources` and never puts it on the PATH, which is why
 #: the installed-footprint check looks here. The Council seat knows the same
