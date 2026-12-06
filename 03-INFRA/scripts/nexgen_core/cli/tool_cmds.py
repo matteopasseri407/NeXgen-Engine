@@ -6,6 +6,7 @@ stays its own module: this is just the hook into the dispatcher.
 from __future__ import annotations
 
 import argparse
+import sys
 
 from nexgen_core.i18n import t
 
@@ -45,6 +46,37 @@ def _register_update_notifier(tsub) -> None:
     """A retired verb that stays as a no-op: shell hooks and boot tasks written by older engines still call it."""
     q = tsub.add_parser("update-notifier", help=argparse.SUPPRESS)
     q.set_defaults(func=lambda args: 0)
+
+
+#: The verbs 4.0 removed, each with the one line that says what took its place. They stay registered so a habit,
+#: a script or a hook written before the removal gets a sentence and exit 2 instead of "invalid choice".
+RETIRED_VERBS: dict[str, str] = {
+    "council": "The 'council' verb was removed in NeXgen Engine 4.0: use Orca for a council of bots.",
+    "quota": "The 'quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.",
+    "models": "The 'models' verb was removed in NeXgen Engine 4.0: Orca lists the models.",
+    "openclaw": "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: OpenClaw is no longer supported.",
+}
+
+
+def _register_retired_verbs(sub) -> None:
+    """The verbs that are gone, each answering with its own line: same shape as the `update-notifier` stub.
+
+    No `help`, so argparse keeps them out of the verb listing: `release` uses the same door when the maintainer
+    tools are not registered. `help=argparse.SUPPRESS` would print `==SUPPRESS==` beside them instead.
+    """
+    for verb in RETIRED_VERBS:
+        parser = sub.add_parser(verb)
+        parser.add_argument("args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
+        parser.set_defaults(func=_retired_verb(verb))
+
+
+def _retired_verb(verb: str):
+    """A handler that says where the verb went, on stderr, and exits 2."""
+    def run(_args) -> int:
+        print(t(RETIRED_VERBS[verb]), file=sys.stderr)
+        return 2
+
+    return run
 
 
 def _register_mcp_block(sub) -> None:
@@ -132,6 +164,7 @@ def register(sub) -> None:
     _register_utilities(sub)
     _register_mcp_block(sub)
     _register_thirdparty(sub)
+    _register_retired_verbs(sub)
 
 
 def _register_thirdparty(sub) -> None:

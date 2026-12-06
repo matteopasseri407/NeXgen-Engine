@@ -1569,4 +1569,12 @@ MESSAGES: dict[str, str] = {
         "Ricostruiscilo dove gira: nexgen deploy vault-mcp --source <la cartella con il suo compose>",
     "Skill '{name}' retired: this engine no longer ships it":
         "Skill '{name}' ritirata: questo motore non la spedisce piu'",
+    "The 'council' verb was removed in NeXgen Engine 4.0: use Orca for a council of bots.":
+        "Il verbo 'council' è stato tolto nella 4.0 di NeXgen Engine: per un consiglio di bot usa Orca.",
+    "The 'quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.":
+        "Il verbo 'quota' è stato tolto nella 4.0 di NeXgen Engine: le quote dei provider le mostra Orca.",
+    "The 'models' verb was removed in NeXgen Engine 4.0: Orca lists the models.":
+        "Il verbo 'models' è stato tolto nella 4.0 di NeXgen Engine: i modelli li elenca Orca.",
+    "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: OpenClaw is no longer supported.":
+        "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
 }
