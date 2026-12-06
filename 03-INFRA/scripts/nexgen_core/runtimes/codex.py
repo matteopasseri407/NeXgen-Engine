@@ -99,18 +99,18 @@ def _load_hooks(path: Path) -> dict:
 
 
 def _register_guardrail_hook(entries: list[Any], command: str) -> str:
-    """Put our adapter's handler first under PreToolUse, leaving every other hook exactly as it was.
+    """Put our adapter's handler under PreToolUse, leaving every other hook exactly where it was.
 
-    Returns "added", "updated", "moved" or "" when the registration already matches the spec at
-    the head. The hook is found by its command, never by its position: hooks.json also holds
-    hand-written hooks (this machine has three), and a group index says nothing about who wrote
-    what. Only one group keeps our command, because Codex runs every matching hook and a second
-    copy would consult the body twice per command.
+    Returns "added", "updated" or "" when the registration already matches the spec. The hook is
+    found by its command, never by its position: hooks.json also holds hand-written hooks and
+    Orca's own, and a group index says nothing about who wrote what. Only one group keeps our
+    command, because Codex runs every matching hook and a second copy would consult the body
+    twice per command.
 
-    It sits first because Codex's consent is positional: the `[hooks.state]` key is
-    `<hooks.json>:<event>:<group index>:<handler index>`, so a group that slipped behind another
-    one would be read against a hash that belongs to the hook now in front of it. A group found
-    further down is moved to the head, which is a change Codex asks a person to review again.
+    A new group goes LAST, and a group already registered stays in its slot. Codex's consent is
+    positional: the `[hooks.state]` key is `<hooks.json>:<event>:<group index>:<handler index>`,
+    so putting ours first, or moving it, shifts every hook behind it onto a hash that was
+    accepted for another hook and asks each of their owners to accept again.
     """
     wanted = {"type": "command", "command": command, "timeout": _HOOK_TIMEOUT_SECONDS}
     kept: list[Any] = []
@@ -134,6 +134,7 @@ def _register_guardrail_hook(entries: list[Any], command: str) -> str:
             updated = True
             continue
         our_group = group
+        kept.append(group)
         if len(ours) > 1:
             hooks[:] = [handler for handler in hooks if handler is ours[0] or not any(handler is mine for mine in ours[1:])]
             updated = True
@@ -143,12 +144,9 @@ def _register_guardrail_hook(entries: list[Any], command: str) -> str:
             group["matcher"] = _GUARDRAIL_MATCHER
             updated = True
     if our_group is None:
-        entries.insert(0, {"matcher": _GUARDRAIL_MATCHER, "hooks": [wanted]})
+        entries.append({"matcher": _GUARDRAIL_MATCHER, "hooks": [wanted]})
         return "added"
-    moved = entries[0] is not our_group
-    entries[:] = [our_group] + kept
-    if moved:
-        return "moved"
+    entries[:] = kept
     return "updated" if updated else ""
 
 
@@ -199,13 +197,6 @@ def _trusted_hash(home: Path, group_index: int, handler_index: int) -> str | Non
     return None
 
 
-def guardrail_group_index(home: Path) -> int | None:
-    """The position of our guardrail group in Codex's hook list, or None when it is absent."""
-    entries = _load_hooks(_hooks_path(home))["hooks"][_HOOKS_EVENT]
-    slot = _our_slot(entries, _adapter_command(home))
-    return None if slot is None else slot[0]
-
-
 def guardrail_trust(home: Path) -> str | None:
     """What Codex's own record says about the guardrail hook registered for this home.
 
@@ -222,14 +213,14 @@ def guardrail_trust(home: Path) -> str | None:
     if slot is None:
         return None
     group_index, handler_index, group = slot
-    if group_index != 0:
-        # Consent is positional. The hash recorded for a later slot belongs to whichever hook
-        # was there before our group moved behind it, so reading it as an acceptance of this
-        # declaration is the false green this adapter exists to refuse.
-        return UNTRUSTED
     trusted = _trusted_hash(home, group_index, handler_index)
     record = _read_object(_trust_record_path(home))
     if trusted is None or not record:
+        return UNTRUSTED
+    if record.get("slot", group_index) != group_index:
+        # Consent is positional. Our group is not where the engine wrote it, so the hash at this
+        # slot belongs to whichever hook was here before: reading it as an acceptance of this
+        # declaration is the false green this adapter exists to refuse.
         return UNTRUSTED
     if record.get("definition") != _definition_fingerprint(group):
         return STALE
@@ -293,16 +284,8 @@ class CodexRuntime(Runtime):
         slot = _our_slot(entries, _adapter_command(home))
         if slot is not None:
             group_index, handler_index, group = slot
-            _remember_trust(
-                home, group, _trusted_hash(home, group_index, handler_index), group_index,
-                rebaseline=outcome == "moved",
-            )
+            _remember_trust(home, group, _trusted_hash(home, group_index, handler_index), group_index)
 
-        if outcome == "moved":
-            return (
-                f"codex: guardrail hook moved to the head of {hooks_path}; Codex records consent by "
-                "position, so it skips the hook until you accept it again: run /hooks inside Codex"
-            )
         if outcome == "added":
             return (
                 f"codex: guardrail hook registered in {hooks_path}; Codex skips it until you accept it: "
@@ -315,14 +298,12 @@ class CodexRuntime(Runtime):
         return None
 
 
-def _remember_trust(
-    home: Path, group: dict, trusted: str | None, group_index: int, *, rebaseline: bool = False
-) -> None:
+def _remember_trust(home: Path, group: dict, trusted: str | None, group_index: int) -> None:
     """Record the declaration the engine is asking Codex to accept, and where it started from.
 
-    Written only when the declaration changes, or when the group moved to another slot
-    (`rebaseline`): consent is positional, so a hash read before the move says nothing about
-    the slot the hook occupies now.
+    Written only when the declaration changes, or when the group sits at another slot than the
+    one recorded (another tool added a group in front): consent is positional, so a hash read
+    before the shift says nothing about the slot the hook occupies now.
 
     Refreshing the record on every cycle would adopt the hash of an acceptance as the baseline,
     and the next cycle would count the hook a person had just accepted as unaccepted again --
@@ -337,6 +318,7 @@ def _remember_trust(
     fingerprint = _definition_fingerprint(group)
     path = _trust_record_path(home)
     previous = _read_object(path)
+    rebaseline = previous.get("slot", group_index) != group_index
     if (
         not rebaseline
         and previous.get("definition") == fingerprint
