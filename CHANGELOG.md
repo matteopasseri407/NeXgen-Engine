@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-06
+
 ### Changed
 
 - `playwright` MCP: the connector is `@playwright/mcp@0.0.86` run with `--extension --background`, attaching to the browser the person already has open through the Playwright Extension instead of the engine's wrapper and `--cdp-endpoint http://localhost:9222`; `PLAYWRIGHT_MCP_EXTENSION_TOKEN` is handed only to that server and only when a non-empty value exists in the session or the secret deposit, and `modules.browser` no longer keeps a second copy of the version pin
