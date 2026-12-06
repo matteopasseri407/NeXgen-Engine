@@ -64,8 +64,12 @@ def test_a_name_that_was_never_a_runtime_stays_unknown(tmp_path):
     manifest = vault / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml"
     manifest.parent.mkdir(parents=True)
     manifest.write_text(
-        "skills:\n  one:\n    origin: engine\n    targets: [claude, bogus, openclaw]\n", encoding="utf-8",
+        "skills:\n  one:\n    origin: vault\n    targets: [claude, bogus, openclaw]\n", encoding="utf-8",
     )
+    # A Vault skill has its folder in the Vault: an `engine` entry whose folder the engine dropped would be
+    # retired before validation, and this test is about target names (see test_nexgen_update_from_3_4_0).
+    (manifest.parent / "one").mkdir()
+    (manifest.parent / "one" / "SKILL.md").write_text("# one\n", encoding="utf-8")
     entries = skill_manifest.load_entries(vault, tmp_path / "engine", tmp_path / "library")
 
     problems = skill_manifest.validate_entries(entries, vault)

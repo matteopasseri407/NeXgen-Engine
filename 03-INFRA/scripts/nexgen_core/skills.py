@@ -27,7 +27,7 @@ from nexgen_core import skill_migration as _migration  # noqa: E402 - the legacy
 from nexgen_core.action_notes import ERROR, WARN, is_error  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_mark as _safe_mark  # noqa: E402
-from nexgen_core.paths import opencode_skills_dir, resolve_engine_root, resolve_home, resolve_vault_data, skills_manifest  # noqa: E402
+from nexgen_core.paths import is_inside, opencode_skills_dir, resolve_engine_root, resolve_home, resolve_vault_data, skills_manifest  # noqa: E402
 from nexgen_core.skill_index import write_index  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.skill_sources import (  # noqa: E402
     COMMIT_SHA_RE,
@@ -42,6 +42,21 @@ from nexgen_core.skill_sources import (  # noqa: E402
 )
 
 IS_WINDOWS = platform.system() == "Windows"
+
+
+def _link_target(link: Path) -> Path | None:
+    """Where a link points, as written, without requiring the target to exist.
+
+    Windows answers `readlink` with the extended-length form (`\\\\?\\C:\\...`), which no path comparison here
+    would match; the plain form is what the caller needs.
+    """
+    try:
+        target = Path(os.readlink(link))
+    except (OSError, ValueError):  # nexgen: allow reason="a file that is not a link has no target: the caller treats it as not ours"
+        return None
+    target = target if target.is_absolute() else link.parent / target
+    text = str(target)
+    return Path(text[4:]) if text.startswith("\\\\?\\") else target
 
 
 class SkillMaterializer:
@@ -353,6 +368,45 @@ class SkillMaterializer:
                             actions.append(t("Created active view '{name}' for {target}", name=name, target=target))
         return changes, actions
 
+    def retire_engine_skills(self, skills: dict[str, SkillEntry]) -> list[str]:
+        """Takes back the leftovers of an engine skill this engine no longer ships.
+
+        A machine seeded by an older release still declares, links and shows `nexgen-council` or `vault-council`
+        after the release that dropped them: the link in the library dangles, the views keep telling the agent to
+        run a verb that is gone, and the doctor turns three checks BROKEN, which is what makes an update undo its
+        own merge. `skills` is the manifest as read, so the retired names are already left out of it; here their
+        views go first (the same rule the pruning uses, so a copy on Windows goes and a folder that is not ours
+        stays), then the library entry, and only when it is a link into this engine's own skills folder: a folder
+        or a link that points somewhere else may hold someone's work and is never touched.
+        """
+        engine_skills = _manifest.shipped_skills_root(self.engine_root)
+        if engine_skills is None:
+            return []
+        retired = _manifest.retired_engine_entries(self.vault_data, self.engine_root)
+        try:
+            entries = sorted(self.library_dir.iterdir())
+        except OSError:  # nexgen: allow reason="an unreadable library holds no leftover to take back: the doctor already reports it"
+            entries = []
+        retired |= {
+            entry.name for entry in entries
+            if entry.is_symlink() and not entry.exists() and is_inside(_link_target(entry), engine_skills)
+        }
+        if not retired:
+            return []
+
+        self._remove_stale_views({name: entry for name, entry in skills.items() if name not in retired})
+        actions: list[str] = []
+        for name in sorted(retired):
+            destination = self.library_dir / name
+            if not (destination.is_symlink() and is_inside(_link_target(destination), engine_skills)):
+                continue
+            try:
+                destination.unlink()
+            except OSError:  # nexgen: allow reason="one link that cannot go must not stop the sync of the others: the doctor still reports it"
+                continue
+            actions.append(t("Skill '{name}' retired: this engine no longer ships it", name=name))
+        return actions
+
     def materialize(self, apply: bool = True, allow_installer_exec: bool = True) -> tuple[int, list[str]]:
         """Materializes every skill into the library and creates the native views."""
         skills = self.load_manifest()
@@ -369,6 +423,7 @@ class SkillMaterializer:
         actions.extend(write_actions)
 
         if apply:
+            actions.extend(self.retire_engine_skills(skills))
             actions.extend(self._remove_stale_views(skills))
 
         # Regenerates INDEX.md

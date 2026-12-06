@@ -1567,4 +1567,6 @@ MESSAGES: dict[str, str] = {
         "{stack} non è installato da questo motore, quindi l'ho lasciato com'è: {reason}",
     "Redeploy it where it runs: nexgen deploy vault-mcp --source <the folder with its compose file>":
         "Ricostruiscilo dove gira: nexgen deploy vault-mcp --source <la cartella con il suo compose>",
+    "Skill '{name}' retired: this engine no longer ships it":
+        "Skill '{name}' ritirata: questo motore non la spedisce piu'",
 }
