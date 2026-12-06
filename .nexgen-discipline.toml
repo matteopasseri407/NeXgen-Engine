@@ -96,4 +96,20 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_realworld_parity.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_runtime.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_toolcmdssplit_pinning.py",
+  # 2026-12-06: the owner retired local supervision (`nexgen local sup`), model tiers and the gate that
+  # re-ran a unit's tests; Orca runs the workers and check_engine.py and CI keep the checks. Those tests go
+  # with the code they proved; the files after them only lose the assertions about spend per task.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_supervision*.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_routing_*.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_dsh_cli.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_usage.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_quota.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_tokscale.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_watch.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_governor.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_beatsplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_phase3.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_discipline_gitutil.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_command_surface.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_alert_texts.py",
 ]
