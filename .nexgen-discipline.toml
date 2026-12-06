@@ -112,4 +112,7 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_supervision_mcp.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_vault_one_way.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_session_bus.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_child_output_encoding.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_deploy_alignment.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_deploy_vault_mcp.py",
 ]
