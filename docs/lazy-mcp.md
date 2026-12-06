@@ -17,7 +17,10 @@ servers:
   github:        { exposure: lazy,  ... }   # behind the gateway in every CLI listed in targets
 ```
 
-`targets` is always the allow-list of CLIs, and `enabled: false` always switches a server off. A manifest without
+`targets` is always the allow-list of CLIs, and `enabled: false` always switches a server off. The switch counts
+wherever it was set: in the manifest, or in this machine's own `mcp-state.json` (see `what-gets-written.md`). The
+gateway applies the machine's switches before it chooses what to serve, so a connector switched off here leaves its
+index and its calls, and one the manifest declares is annotated, never deleted. A manifest without
 `exposure` keeps working through the older knobs (`tier`, `lazy`, `lazy_targets`). Each CLI's copy of the gateway is
 told which CLI it is (`LAZY_MCP_CLI`, written by the renderer) and serves only what the plan routes behind it there: a
 server mounted directly in a CLI is not in that CLI's gateway, and one restricted to two CLIs is not offered by the

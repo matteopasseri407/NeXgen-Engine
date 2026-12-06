@@ -18,7 +18,10 @@ servers:
   github:        { exposure: lazy,  ... }   # dietro il gateway in ogni CLI elencata in targets
 ```
 
-`targets` è sempre la lista consentita di CLI, e `enabled: false` spegne sempre un server. Un manifest senza `exposure`
+`targets` è sempre la lista consentita di CLI, e `enabled: false` spegne sempre un server. L'interruttore conta ovunque
+sia stato messo: nel manifest, o nell'`mcp-state.json` di questa macchina (vedi `what-gets-written.md`). Il gateway
+applica gli interruttori della macchina prima di scegliere cosa servire, quindi un connettore spento qui esce dal suo
+indice e dalle sue chiamate, e uno che il manifest dichiara viene annotato, mai cancellato. Un manifest senza `exposure`
 continua a funzionare con le manopole più vecchie (`tier`, `lazy`, `lazy_targets`). La copia del gateway di ogni CLI
 sa quale CLI è (`LAZY_MCP_CLI`, scritta dal renderer) e serve solo ciò che il piano le instrada dietro: un server
 montato direttamente in una CLI non sta anche nel gateway di quella CLI, e uno limitato a due CLI non viene offerto
