@@ -2,9 +2,10 @@
 // argomenti fissi, in un elenco: niente stringhe passate a una shell. I nomi che arrivano dal
 // motore (server, skill, CLI) passano da `safeName` e `safeCli` prima di finire in un argomento.
 // Il README del plugin riporta questo elenco riga per riga, e un test controlla che coincida.
+import { CLIS } from './clis'
 import type { CliKey } from './types'
 
-export const CLI_KEYS: readonly CliKey[] = ['claude', 'codex', 'opencode', 'antigravity']
+export const CLI_KEYS: readonly CliKey[] = CLIS.map((cli) => cli.key)
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 /** Ogni argomento che arriva a un processo: lettere, cifre, punto, trattino, trattino basso. */

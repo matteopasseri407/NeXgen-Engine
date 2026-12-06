@@ -4,7 +4,9 @@
 // l'ultimo giro.
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { CLIS } from './clis'
 import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
+import { switchesFor } from './readers'
 import type {
   Alignment,
   CliCounts,
@@ -19,13 +21,7 @@ import type {
   ToolRow
 } from './types'
 
-/** Le quattro CLI, nell'ordine in cui il proprietario le nomina. */
-export const CLIS: readonly { key: CliKey; label: string }[] = [
-  { key: 'claude', label: 'Claude' },
-  { key: 'codex', label: 'Codex' },
-  { key: 'opencode', label: 'OpenCode' },
-  { key: 'antigravity', label: 'Antigravity' }
-]
+export { CLIS }
 
 const IS_WIN = process.platform === 'win32'
 
@@ -207,6 +203,7 @@ type InfoJson = {
       provenance?: string
       exposure?: string
       in_library?: boolean
+      targets?: string[]
     }[]
     skills_outside_manifest?: string[]
   }
@@ -359,13 +356,14 @@ export function buildStrumenti(input: {
     .filter((skill) => Boolean(skill.name))
     .map((skill) => ({
       name: String(skill.name),
+      cells: skillCells(skill.targets),
       origin: originOf(skill.origin ?? skill.provenance),
       mode: skill.exposure === 'lazy' ? 'a richiesta' : 'sempre',
       state: skill.in_library === false ? 'non in libreria' : 'pronta'
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
   for (const name of outside) {
-    skills.push({ name, origin: 'fuori elenco', mode: '—', state: 'non dichiarata' })
+    skills.push({ name, origin: 'fuori elenco', mode: '—', state: 'non dichiarata', cells: null })
   }
 
   const failures = input.failures.filter((line): line is string => Boolean(line))
@@ -374,6 +372,7 @@ export function buildStrumenti(input: {
     engine,
     error: engine.found ? (failures[0] ?? null) : null,
     rows: servers,
+    switches: switchesFor(info?.version ?? null),
     waitingKey: servers.filter((row) => row.note?.startsWith('serve ')).map((row) => row.name),
     trials: servers
       .filter((row) => row.note?.startsWith('in prova, '))
@@ -382,6 +381,13 @@ export function buildStrumenti(input: {
     skills,
     skillsOutside: outside.length
   }
+}
+
+/** Le skill del motore dicono per quali CLI sono accese; se non lo dicono non si inventa. */
+function skillCells(targets: string[] | undefined): Record<CliKey, CliState> | null {
+  if (!Array.isArray(targets)) return null
+  const on = (key: CliKey): CliState => (targets.includes(key) ? 'on' : 'off')
+  return { claude: on('claude'), codex: on('codex'), opencode: on('opencode'), antigravity: on('antigravity') }
 }
 
 function stateOf(cell: string | undefined): CliState {

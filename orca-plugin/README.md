@@ -3,7 +3,7 @@
 Due pannelli nella barra laterale destra di Orca, e un worker che parla con il motore NeXgen installato su questa macchina.
 
 - `NeXgen: stato` mostra versione del motore, ultimo giro di allineamento, verdetto del doctor e quante voci vede ogni CLI.
-- `NeXgen: strumenti` mostra un solo elenco di server MCP e di skill, con dentro cosa vede ognuna delle quattro CLI: acceso, a richiesta, oppure non previsto.
+- `NeXgen: strumenti` mostra un solo elenco di strumenti (server MCP) e di skill, con un interruttore per ognuna delle quattro CLI. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
 
 L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una volta sola, con le CLI in colonna.
 

@@ -82,12 +82,25 @@ export const strumentiOk: Strumenti = {
       note: null
     }
   ],
+  switches: { available: true, note: null },
   waitingKey: ['firecrawl'],
   trials: [],
   problems: [],
   skills: [
-    { name: 'agent-layer-sync', origin: 'motore', mode: 'sempre', state: 'pronta' },
-    { name: 'vault-save', origin: 'vault', mode: 'a richiesta', state: 'pronta' }
+    {
+      name: 'agent-layer-sync',
+      origin: 'motore',
+      mode: 'sempre',
+      state: 'pronta',
+      cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on' }
+    },
+    {
+      name: 'vault-save',
+      origin: 'vault',
+      mode: 'a richiesta',
+      state: 'pronta',
+      cells: { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off' }
+    }
   ],
   skillsOutside: 0
 }
@@ -96,9 +109,16 @@ export const strumentiAssente: Strumenti = {
   engine: statoAssente.engine,
   error: null,
   rows: [],
+  switches: { available: false, note: null },
   waitingKey: [],
   trials: [],
   problems: [],
   skills: [],
   skillsOutside: 0
+}
+
+/** Un motore di una versione che non ha ancora gli interruttori. */
+export const strumentiVecchio: Strumenti = {
+  ...strumentiOk,
+  switches: { available: false, note: 'Gli interruttori servono NeXgen 4.0.' }
 }

@@ -69,13 +69,19 @@ export type SkillRow = {
   origin: string
   mode: string
   state: string
+  /** Cosa vede ogni CLI della skill; null quando il motore non lo dice. */
+  cells: Record<CliKey, CliState> | null
 }
+
+/** Se gli interruttori si possono usare con il motore che c'è su questa macchina. */
+export type Switches = { available: boolean; note: string | null }
 
 /** La risposta del pannello "Strumenti e skill". */
 export type Strumenti = {
   engine: Engine
   error: string | null
   rows: ToolRow[]
+  switches: Switches
   /** Le voci che aspettano una variabile d'ambiente per accendersi. */
   waitingKey: string[]
   /** Le voci in prova su questa macchina, con quanto resta. */
@@ -84,4 +90,28 @@ export type Strumenti = {
   problems: string[]
   skills: SkillRow[]
   skillsOutside: number
+}
+
+/** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */
+export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on: boolean }
+
+/**
+ * La risposta a una prova o a un'esecuzione. `sentence` è una frase già pronta da mostrare;
+ * quando va male c'è anche il rimedio.
+ */
+export type ToggleResult =
+  | { ok: true; changed: boolean; sentence: string; needsSync: boolean }
+  | { ok: false; sentence: string; remedy: string }
+
+/**
+ * Quello che `mcp target` e `skill target` stampano con --json (scritto dal motore, ramo
+ * interruttori). Il lettore in readers.ts accetta anche una risposta a cui manca qualcosa.
+ */
+export type TargetPayload = {
+  name: string
+  cli: string
+  before: boolean | null
+  after: boolean | null
+  changed: boolean
+  needsSync: boolean
 }

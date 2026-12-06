@@ -1,0 +1,114 @@
+// Il worker con un `nexgen` finto: ogni azione, nei quattro casi (va bene, il motore rifiuta,
+// il comando non esiste, la risposta è rotta). Il motore vero non viene mai toccato.
+import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import { fakeNexgen } from './fake-nexgen'
+import type { FakeRule } from './fake-nexgen'
+import * as worker from './worker'
+import type { ToggleInput, ToggleResult } from './types'
+
+async function withEngine(rules: FakeRule[], run: (ask: (name: string, input: unknown) => Promise<unknown>, calls: () => string[]) => Promise<void>) {
+  const fake = fakeNexgen(rules)
+  try {
+    const live = await mountWorker(worker, { host: mockHost({ settings: { nexgenPath: fake.path } }) })
+    await run((name, input) => live.request(name, input as never), fake.calls)
+  } finally {
+    fake.cleanup()
+  }
+}
+
+const target = (over: Partial<ToggleInput> = {}): ToggleInput => ({ kind: 'mcp', name: 'firecrawl', cli: 'codex', on: false, ...over })
+const answer = (value: unknown) => value as ToggleResult
+const payload = (changed: boolean, dry: boolean) =>
+  JSON.stringify({ name: 'firecrawl', cli: 'codex', before: true, after: false, changed, needs_sync: changed, dry_run: dry })
+
+test('interruttore: la prova chiede --dry-run e dice cosa cambierebbe', async () => {
+  await withEngine([{ match: '--dry-run', out: payload(true, true) }], async (ask, calls) => {
+    const result = answer(await ask('interruttore.prova', target()))
+    assert.deepEqual(result, { ok: true, changed: true, needsSync: true, sentence: 'Codex spegnerà il server firecrawl. Le altre CLI restano come sono.' })
+    assert.deepEqual(calls(), ['mcp target firecrawl --cli codex off --json --dry-run'])
+  })
+})
+
+test('interruttore: applicare scrive una volta, senza --dry-run, e vale anche per le skill', async () => {
+  await withEngine([{ match: 'skill target', out: payload(true, false) }], async (ask, calls) => {
+    const result = answer(await ask('interruttore.applica', target({ kind: 'skill', name: 'vault-save', on: true })))
+    assert.equal(result.ok, true)
+    if (result.ok) assert.equal(result.sentence, 'Fatto: la skill vault-save ora è accesa per Codex.')
+    assert.deepEqual(calls(), ['skill target vault-save --cli codex on --json'])
+  })
+})
+
+test('interruttore: già nello stato chiesto, lo dice', async () => {
+  await withEngine([{ match: 'mcp target', out: payload(false, true) }], async (ask) => {
+    const result = answer(await ask('interruttore.prova', target()))
+    assert.equal(result.ok && result.changed, false)
+    if (result.ok) assert.equal(result.sentence, 'Il server firecrawl è già spento per Codex: non cambia niente.')
+  })
+})
+
+test('interruttore: il rifiuto del motore arriva come la sua frase, con un rimedio', async () => {
+  await withEngine([{ match: 'mcp target', code: 2, err: "nessun server chiamato 'firecrawl' nel manifest\n" }], async (ask) => {
+    const result = answer(await ask('interruttore.applica', target()))
+    assert.equal(result.ok, false)
+    if (result.ok) return
+    assert.equal(result.sentence, "nessun server chiamato 'firecrawl' nel manifest")
+    assert.match(result.remedy, /nexgen doctor/)
+  })
+})
+
+test('interruttore: un motore che non conosce il comando dice che serve la 4.0', async () => {
+  await withEngine([], async (ask) => {
+    const result = answer(await ask('interruttore.prova', target()))
+    assert.equal(result.ok, false)
+    if (!result.ok) assert.equal(result.sentence, 'Gli interruttori servono NeXgen 4.0.')
+  })
+})
+
+test('interruttore: una risposta rotta non diventa un successo', async () => {
+  await withEngine([{ match: 'mcp target', out: '{"changed": tru' }], async (ask) => {
+    const result = answer(await ask('interruttore.applica', target()))
+    assert.equal(result.ok, false)
+    if (!result.ok) assert.match(result.sentence, /non capisce/)
+  })
+})
+
+test('interruttore: un nome o una CLI non validi non arrivano al motore', async () => {
+  await withEngine([{ match: 'target', out: payload(true, true) }], async (ask, calls) => {
+    for (const bad of [
+      target({ name: 'x; calc' }),
+      target({ name: '--yes' }),
+      target({ cli: 'bash' as never }),
+      target({ kind: 'altro' as never }),
+      { kind: 'mcp', name: 'firecrawl' },
+      'testo',
+      null
+    ]) {
+      const result = answer(await ask('interruttore.applica', bad))
+      assert.equal(result.ok, false, JSON.stringify(bad))
+    }
+    assert.deepEqual(calls(), [])
+  })
+})
+
+const INFO_NEW = JSON.stringify({
+  version: '4.0.0',
+  host: 'PC',
+  extensions: { mcp: [], skills: [{ name: 'vault-save', origin: 'vault', exposure: 'lazy', in_library: true, targets: ['claude', 'codex'] }] }
+})
+const MCP_PLAN = JSON.stringify({ rows: [{ server: 'firecrawl', cells: { claude: 'direct', codex: 'gateway', opencode: 'none', antigravity: 'none' } }], problems: [] })
+
+test('elenco: con la 4.0 gli interruttori sono accesi e le skill dicono le loro CLI', async () => {
+  await withEngine([{ match: 'info', out: INFO_NEW }, { match: 'mcp plan', out: MCP_PLAN }], async (ask) => {
+    const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+    assert.equal(result.switches.available, true)
+    assert.deepEqual(result.skills[0]?.cells, { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off' })
+    assert.equal(result.rows[0]?.cells.codex, 'request')
+  })
+})
+
+test('elenco: con un motore 3.x gli interruttori sono spenti con la riga "serve NeXgen 4.0"', async () => {
+  await withEngine([{ match: 'info', out: JSON.stringify({ version: '3.4.0', extensions: { skills: [{ name: 'a', targets: ['claude'] }] } }) }, { match: 'mcp plan', out: MCP_PLAN }], async (ask) => {
+    const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+    assert.deepEqual(result.switches, { available: false, note: 'Gli interruttori servono NeXgen 4.0.' })
+  })
+})
