@@ -102,4 +102,7 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_server_sudo.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_governor.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_add.py",
+  "03-INFRA/agent-universal-layer/tests/openclaw_patch_fake.py",
+  "03-INFRA/agent-universal-layer/tests/fixtures/agy-plugin/*",
+  "03-INFRA/agent-universal-layer/tests/fixtures/ccusage-openclaw-*.json",
 ]
