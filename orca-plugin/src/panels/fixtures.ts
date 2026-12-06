@@ -1,0 +1,102 @@
+// Dati di prova per i test e per `orca plugin check`: sono la forma di una risposta vera,
+// accorciata a poche voci. Non contengono percorsi personali.
+import type { Stato, Strumenti } from '../types'
+
+export const statoOk: Stato = {
+  engine: {
+    found: true,
+    path: 'C:\\Users\\esempio\\.local\\bin\\nexgen.cmd',
+    how: 'launcher',
+    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd']
+  },
+  error: null,
+  version: '3.4.0',
+  host: 'MatteoPC',
+  lastCycle: { at: Date.now() - 11 * 60_000, version: '3.4.0', warnings: 3 },
+  doctor: {
+    healthy: false,
+    ok: 53,
+    broken: 0,
+    warnings: 13,
+    undetermined: 4,
+    first: {
+      message: "Codex: l'hook del guardrail è registrato ma non accettato, quindi lo salta.",
+      action: 'Apri Codex, lancia /hooks e accetta l\'hook del guardrail NeXgen.'
+    }
+  },
+  alignment: {
+    aligned: false,
+    pending: [
+      "[mcp] Alcune configurazioni delle CLI non coincidono con quello che l'elenco scriverebbe: codex."
+    ],
+    attention: 1
+  },
+  perCli: [
+    { cli: 'claude', label: 'Claude', on: 2, onRequest: 24, off: 0 },
+    { cli: 'codex', label: 'Codex', on: 2, onRequest: 24, off: 0 },
+    { cli: 'opencode', label: 'OpenCode', on: 2, onRequest: 23, off: 1 },
+    { cli: 'antigravity', label: 'Antigravity', on: 2, onRequest: 22, off: 2 }
+  ]
+}
+
+export const statoAssente: Stato = {
+  engine: {
+    found: false,
+    path: null,
+    how: null,
+    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd', 'C:\\Users\\esempio\\.local\\bin\\nexgen.exe']
+  },
+  error: null,
+  version: null,
+  host: null,
+  lastCycle: null,
+  doctor: null,
+  alignment: null,
+  perCli: [
+    { cli: 'claude', label: 'Claude', on: 0, onRequest: 0, off: 0 },
+    { cli: 'codex', label: 'Codex', on: 0, onRequest: 0, off: 0 },
+    { cli: 'opencode', label: 'OpenCode', on: 0, onRequest: 0, off: 0 },
+    { cli: 'antigravity', label: 'Antigravity', on: 0, onRequest: 0, off: 0 }
+  ]
+}
+
+export const strumentiOk: Strumenti = {
+  engine: statoOk.engine,
+  error: null,
+  rows: [
+    {
+      name: 'firecrawl',
+      cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
+      note: 'serve FIRECRAWL_API_KEY'
+    },
+    {
+      name: 'playwright',
+      cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
+      note: null
+    },
+    {
+      name: 'vault-library',
+      cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on' },
+      note: null
+    }
+  ],
+  waitingKey: ['firecrawl'],
+  trials: [],
+  problems: [],
+  skills: [
+    { name: 'agent-layer-sync', origin: 'motore', mode: 'sempre', state: 'pronta' },
+    { name: 'vault-save', origin: 'vault', mode: 'a richiesta', state: 'pronta' }
+  ],
+  skillsOutside: 0
+}
+
+export const strumentiAssente: Strumenti = {
+  engine: statoAssente.engine,
+  error: null,
+  rows: [],
+  waitingKey: [],
+  trials: [],
+  problems: [],
+  skills: [],
+  skillsOutside: 0
+}

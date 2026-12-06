@@ -1,0 +1,85 @@
+// Le forme che il worker manda ai pannelli. Stanno qui, in un file solo, perché le leggono
+// protocol.ts (il patto), il worker, i lettori del motore e i due pannelli.
+
+/** Le quattro CLI che il proprietario usa. L'ordine è quello delle colonne. */
+export type CliKey = 'claude' | 'codex' | 'opencode' | 'antigravity'
+
+/** Cosa vede una CLI di una voce: la carica, la chiede quando serve, oppure non la prevede. */
+export type CliState = 'on' | 'request' | 'off'
+
+/** Dove il worker ha cercato `nexgen`, e quale ha preso. */
+export type Engine = {
+  found: boolean
+  path: string | null
+  /** Come è stato scelto: impostazione, launcher, PATH. */
+  how: string | null
+  /** Ogni percorso provato, in ordine. Serve a dire cosa fare quando non si trova. */
+  tried: string[]
+}
+
+/** Un giro di guardia completato: è l'ultimo momento in cui la macchina è stata allineata. */
+export type LastCycle = { at: number; version: string; warnings: number }
+
+export type DoctorLine = {
+  healthy: boolean
+  ok: number
+  broken: number
+  warnings: number
+  undetermined: number
+  /** Il primo guasto, o il primo avviso: cosa dice e cosa fare. */
+  first: { message: string; action: string } | null
+}
+
+export type Alignment = {
+  aligned: boolean
+  /** Le righe con cui il motore descrive cosa rifarebbe, nella sua lingua. */
+  pending: string[]
+  attention: number
+}
+
+/** Quanti connettori vede una CLI, secondo il motore. */
+export type CliCounts = { cli: CliKey; label: string; on: number; onRequest: number; off: number }
+
+/** La risposta del pannello "Stato". */
+export type Stato = {
+  engine: Engine
+  /** Una riga sola quando il motore c'è ma un comando non ha risposto. */
+  error: string | null
+  version: string | null
+  host: string | null
+  lastCycle: LastCycle | null
+  doctor: DoctorLine | null
+  alignment: Alignment | null
+  perCli: CliCounts[]
+}
+
+/** Una riga dell'elenco strumenti: un server, una volta sola, con le quattro CLI in colonna. */
+export type ToolRow = {
+  name: string
+  cells: Record<CliKey, CliState>
+  /** Per esempio "serve FIRECRAWL_API_KEY", oppure "in prova". */
+  note: string | null
+}
+
+/** Una riga dell'elenco skill. */
+export type SkillRow = {
+  name: string
+  origin: string
+  mode: string
+  state: string
+}
+
+/** La risposta del pannello "Strumenti e skill". */
+export type Strumenti = {
+  engine: Engine
+  error: string | null
+  rows: ToolRow[]
+  /** Le voci che aspettano una variabile d'ambiente per accendersi. */
+  waitingKey: string[]
+  /** Le voci in prova su questa macchina, con quanto resta. */
+  trials: string[]
+  /** Quello che il motore dice di non riuscire a incastrare. */
+  problems: string[]
+  skills: SkillRow[]
+  skillsOutside: number
+}
