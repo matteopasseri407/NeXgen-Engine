@@ -499,7 +499,9 @@ jobs:
             fi
             sleep 10
           done
-          pip install pytest pyyaml pytest-xdist 'filelock>=4.2,<5' 'tomlkit>=0.15,<1' 'mcp>=2.2.0,<3'
+          # uvicorn has no install of its own: the Vault MCP server tests skip
+          # without it, and this is the only job that runs the whole suite.
+          pip install pytest pyyaml pytest-xdist 'filelock>=4.2,<5' 'tomlkit>=0.15,<1' 'mcp>=2.2.0,<3' uvicorn
 
       - name: Engine regression suite
         working-directory: 03-INFRA/agent-universal-layer/tests
