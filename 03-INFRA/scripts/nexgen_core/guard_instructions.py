@@ -20,7 +20,6 @@ import shutil
 import sys
 from pathlib import Path
 
-from nexgen_core import unsloth_studio
 from nexgen_core.action_notes import WARN
 from nexgen_core.files import atomic_write_text, symlink_write_target
 from nexgen_core.i18n import t
@@ -389,17 +388,13 @@ def _drop_dead_opencode_instructions_array(runner, renderer_cls) -> str | None:
 
 
 def align_local_model_runtime(runner) -> list[str]:
-    """Unsloth Studio's rows everywhere, then the Windows-only local-model adapter.
+    """The Windows-only relink of the private local-model-agent.ps1 (bring-your-own).
 
-    Studio is aligned first and on every platform: it is a desktop app whose
-    database exists wherever the person installed it, and a Linux host running
-    it needs the same preset and MCP rows. The adapter that follows is the
-    Windows-only relink of the private local-model-agent.ps1 (bring-your-own):
-    the vault can supply it (never in the public product), and if it's absent
+    The vault can supply it (never in the public product), and if it's absent
     that's the expected default, not an error. It also installs the stable
     local-worker/local-agent wrappers.
     """
-    actions = unsloth_studio.align_unsloth_studio(runner)
+    actions: list[str] = []
     if sys.platform != "win32":
         return actions
     src = runner.vault_data / "03-INFRA" / "scripts" / "local-model-agent.ps1"

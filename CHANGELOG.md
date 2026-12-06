@@ -14,7 +14,8 @@ of any engine release.
 
 - OpenClaw: the `nexgen_core/openclaw` package, its commands (`nexgen openclaw ...`), the MCP renderer and the runtime adapter, the guardrail plugin and the pin, the OpenClaw doctor checks, the Python MCP bridge, the squad example, the CI contract job and the OpenClaw documentation. The engine configures Claude Code, Codex, OpenCode and Antigravity from the one manifest, and keeps the lazy-mcp gateway, the Vault and the release flow.
 - Machine roles are `server` and `workstation`: the installer no longer takes `--role`, `--target`, `--join`, `--node-name` or `--exec-policy`, and `nexgen role set` records the role that the Vault clone and `nexgen deploy` read.
-- The DeepSeek Harness (`dsh`) runtime: its renderer, instruction pointer, Council seat, supervision adapter, doctor checks and CLI helper. A manifest that still lists `openclaw` or `dsh` in `targets` loads without it and warns once.
+- The DeepSeek Harness (`dsh`) runtime: its renderer, instruction pointer, Council seat, supervision adapter, doctor checks and CLI helper. - Unsloth Studio: the runtime adapter, the database alignment (`nexgen_core/unsloth_studio.py`) and the local bootstrap preset text. The Windows `local-model-agent.ps1` relink stays.
+- A manifest that still lists `openclaw`, `dsh` or `unsloth` in `targets` loads without it and warns once.
 
 ## [3.4.0] - 2026-12-06
 

@@ -29,7 +29,7 @@ RUNTIME_TARGETS = frozenset(RUNTIMES)
 #: Targets the engine no longer configures. A manifest written before the retirement may still name
 #: one in `targets`: it is dropped with one warning per manifest, never an error, so an update never
 #: blocks the sync of the runtimes that remain. A name that is neither here nor in `RUNTIMES` stays unknown.
-RETIRED_TARGETS = frozenset({"openclaw", "dsh"})
+RETIRED_TARGETS = frozenset({"openclaw", "dsh", "unsloth"})
 #: The shape of an MCP server name the manifest accepts; `mcp_add` uses the same one.
 MCP_SERVER_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 SKILL_TARGETS = RUNTIME_TARGETS

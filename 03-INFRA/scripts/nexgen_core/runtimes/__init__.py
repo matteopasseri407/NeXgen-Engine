@@ -20,7 +20,6 @@ from nexgen_core.runtimes.base import GuardrailError, Runtime
 from nexgen_core.runtimes.claude import ClaudeRuntime
 from nexgen_core.runtimes.codex import CodexRuntime
 from nexgen_core.runtimes.opencode import OpenCodeRuntime
-from nexgen_core.runtimes.unsloth import UnslothRuntime
 
 #: name -> instance. Adding a CLI means adding a runtimes/<name>.py file
 #: with its class and one line here, never touching the others.
@@ -29,7 +28,6 @@ REGISTRY: dict[str, Runtime] = {
     "codex": CodexRuntime(),
     "opencode": OpenCodeRuntime(),
     "antigravity": AntigravityRuntime(),
-    "unsloth": UnslothRuntime(),
 }
 
 
