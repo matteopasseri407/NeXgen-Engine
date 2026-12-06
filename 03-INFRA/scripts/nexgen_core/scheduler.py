@@ -147,6 +147,16 @@ def _heartbeat_shim(home: Path) -> str:
     return "%h/.local/bin/agent-sync heartbeat"
 
 
+def _environment_file_lines(home: Path) -> list[str]:
+    """The NeXgen secrets deposit the units load, with the leading dash.
+
+    The deposit (`~/.config/nexgen/secrets.env`) is the one place the engine keeps the
+    connector keys. The dash makes it optional: a machine that has not materialized one
+    still runs the guard, with the keys its `environment.d` gives the user manager.
+    """
+    return [f"EnvironmentFile=-{home / '.config' / 'nexgen' / 'secrets.env'}"]
+
+
 def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, vault: Path) -> str:
     lines = [
         "[Unit]",
@@ -163,6 +173,7 @@ def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, va
     lines.append(_systemd_env_line("AGENT_ENGINE_ROOT", str(engine_root)))
     if vault_data.resolve() != vault.resolve():
         lines.append(_systemd_env_line("AGENT_VAULT_DATA", str(vault_data)))
+    lines.extend(_environment_file_lines(home))
     lines.append(_systemd_env_line("PATH", _scheduler_path(home)))
     lines.append(f"ExecStart={_guard_shim(home)}")
     return "\n".join(lines) + "\n"
@@ -180,6 +191,7 @@ def _systemd_heartbeat_content(home: Path, engine_root: Path, vault_data: Path, 
     lines.append(_systemd_env_line("AGENT_ENGINE_ROOT", str(engine_root)))
     if vault_data.resolve() != vault.resolve():
         lines.append(_systemd_env_line("AGENT_VAULT_DATA", str(vault_data)))
+    lines.extend(_environment_file_lines(home))
     lines.append(_systemd_env_line("PATH", _scheduler_path(home)))
     lines.append(f"ExecStart={_heartbeat_shim(home)}")
     return "\n".join(lines) + "\n"
