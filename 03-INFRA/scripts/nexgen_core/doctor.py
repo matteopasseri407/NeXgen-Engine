@@ -17,9 +17,6 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core.checks import schedule  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks.anthropic_catalog_checks import check_anthropic_catalog  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks.claude_loopback_checks import check_claude_loopback  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks.context_budget_checks import check_context_budget  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.deploy_checks import check_deploy_alignment  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.env_checks import check_state_dir, check_vault_path  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.git_checks import (  # noqa: E402 - sys.path shim for cloned checkout
@@ -49,7 +46,6 @@ from nexgen_core.checks.instructions_checks import (  # noqa: E402 - sys.path sh
     check_canonical_instructions_present,
     check_claude_pointer,
     check_cli_instruction_pointers,
-    check_openclaw_instructions,
     check_opencode_instructions,
 )
 from nexgen_core.checks.desktop_extensions import check_desktop_extensions  # noqa: E402 - sys.path shim for cloned checkout
@@ -72,8 +68,6 @@ from nexgen_core.checks.mcp_runtime_checks import (  # noqa: E402 - sys.path shi
 )
 from nexgen_core.checks.maintainer_checks import check_maintainer_registration  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.module_checks import check_modules_catalog, check_modules_ready  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks.openclaw_checks import check_openclaw, check_openclaw_flat  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks.openclaw_parity_checks import check_openclaw_parity  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.opencode_checks import check_opencode_config_dialect  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.quota_checks import check_quota  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.reachability_checks import (  # noqa: E402 - sys.path shim for cloned checkout
@@ -102,7 +96,6 @@ from nexgen_core.checks.skill_checks import (  # noqa: E402 - sys.path shim for 
 from nexgen_core.checks.guardrail_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_codex_guardrail_trust,
     check_guardrail_consulted,
-    check_openclaw_guardrail_plugin,
     check_permission_posture,
 )
 from nexgen_core.marks import safe_mark, safe_text  # noqa: E402 - sys.path shim for cloned checkout
@@ -116,7 +109,6 @@ from nexgen_core.checks.takeover_checks import (  # noqa: E402 - sys.path shim f
     check_engine_version_recorded,
     check_last_cycle_phases,
 )
-from nexgen_core.checks.turn_budget_checks import check_turn_budget  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.thirdparty_checks import check_thirdparty_updates  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.lock import LockTimeoutError, host_mutation  # noqa: E402 - sys.path shim for cloned checkout
@@ -228,7 +220,6 @@ def _environment_checks(run, doc: Doctor) -> None:
     # starting at all, and no guard phase asks this: only the doctor does.
     run("opencode.config_dialect", lambda: check_opencode_config_dialect(home))
     run("guardrail.consulted", lambda: check_guardrail_consulted(home))
-    run("guardrail.openclaw_plugin", lambda: check_openclaw_guardrail_plugin(home))
     # Codex runs no hook before a person accepts it in `/hooks`: a registration it skips looks
     # exactly like a working guardrail, so the doctor says which of the two this machine is in.
     run("guardrail.codex_trust", lambda: check_codex_guardrail_trust(home))
@@ -343,25 +334,10 @@ def _identity_and_secret_checks(run, doc: Doctor) -> None:
 
 
 def _run_harness_checks(run, home: Path, engine_root: Path, vault: Path) -> None:
-    """The harness with the interface, and what the plans this machine pays for say.
+    """What the plans this machine pays for say.
 
-    Split out of `_diagnose` because the group grows with every capability the
-    harness gains, and the coordinator is not where that belongs.
+    Split out of `_diagnose` so the coordinator does not grow with every plan reading.
     """
-    run("openclaw", lambda: check_openclaw(home, engine_root, vault))
-    # One plugin, two hosts: every layer OpenClaw must receive from Claude Code.
-    run("openclaw.parity", lambda: check_openclaw_parity(home, vault))
-    # The loopback server a `claude-cli` agent's connectors must not appear on.
-    run("openclaw.claude_loopback", lambda: check_claude_loopback(home, vault, engine_root))
-    # The owner's flat provider list: a model ref outside it is a bill the next turn
-    # has not made yet. `nexgen openclaw doctor` prints the same line, from one owner.
-    run("openclaw.flat_models", lambda: check_openclaw_flat(home, vault))
-    # Measured token cost of recent OpenClaw harness first prompts.
-    run("openclaw.context_budget", lambda: check_context_budget(home))
-    # What one turn of the same session spent: the seed is paid on every model call.
-    run("openclaw.turn_budget", lambda: check_turn_budget(home))
-    # The Anthropic key no `claude-cli` agent reads, which breaks the model catalogue.
-    run("openclaw.anthropic_catalog", lambda: check_anthropic_catalog(home))
     # What is left of each plan, as far as a few kilobytes can say.
     run("quota.known", lambda: check_quota(home, vault))
 
@@ -377,7 +353,6 @@ def _run_instruction_checks(run, vault: Path, home: Path) -> None:
     run("instructions.cli_pointers", lambda: check_cli_instruction_pointers(vault, home))
     run("instructions.dsh_pointer", lambda: check_dsh_instructions(vault, home))
     run("instructions.opencode", lambda: check_opencode_instructions(vault, home))
-    run("instructions.openclaw", lambda: check_openclaw_instructions(vault, home))
     run("instructions.bootstrap_size_budget", lambda: check_bootstrap_size_budget(vault))
     # What each installed harness will truncate the bootstrap at, so the rules
     # keep reaching all of them instead of stopping at a byte count.

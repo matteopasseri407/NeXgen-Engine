@@ -136,15 +136,3 @@ def test_the_doctor_passes_a_gateway_environment_without_the_key(tmp_path: Path)
 
     assert outcome is not None
     assert outcome.severity == Severity.OK
-
-
-def test_the_doctor_registers_the_check_beside_the_loopback_one(tmp_path: Path) -> None:
-    """A check nobody runs answers nothing: the registration is part of the behaviour."""
-    from nexgen_core import doctor
-
-    registered: dict[str, object] = {}
-    doctor._run_harness_checks(lambda name, thunk: registered.__setitem__(name, thunk),
-                               tmp_path, tmp_path, tmp_path)
-
-    assert "openclaw.anthropic_catalog" in registered
-    assert "openclaw.claude_loopback" in registered

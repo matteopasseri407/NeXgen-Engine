@@ -22,9 +22,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core import i18n  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.checks import schedule  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.openclaw_checks import check_openclaw_flat  # noqa: E402 - sys.path shim
-from nexgen_core.doctor import Doctor  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.openclaw.detect import (  # noqa: E402 - sys.path shim for cloned checkout
     Detection,
     Installation,
@@ -32,7 +30,7 @@ from nexgen_core.openclaw.detect import (  # noqa: E402 - sys.path shim for clon
     Login,
 )
 from nexgen_core.openclaw.profile import build_config  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.report import CheckOutcome, Report, Severity  # noqa: E402 - sys.path shim
+from nexgen_core.report import CheckOutcome, Severity  # noqa: E402 - sys.path shim
 
 #: The one provider this machine allows to spend: the list the owner would write.
 FLAT = "flat_providers:\n  - opencode-go\n"
@@ -150,23 +148,3 @@ def test_a_machine_without_an_openclaw_file_gets_no_line(tmp_path: Path) -> None
     write_quota(tmp_path / "vault", FLAT)
 
     assert check_openclaw_flat(tmp_path / "home", tmp_path / "vault") is None
-
-
-def test_the_scheduled_doctor_registers_the_flat_guard(tmp_path: Path, monkeypatch) -> None:
-    """The wiring itself: the id is a check `nexgen doctor` runs, and it judges the live file."""
-    home, vault = tmp_path / "home", tmp_path / "vault"
-    write_openclaw(home, metered_config())
-    write_quota(vault, FLAT)
-    registered: list[schedule.Check] = []
-
-    def record(checks, **_kwargs):
-        registered.extend(checks)
-        return Report()
-
-    monkeypatch.setattr(schedule, "run", record)
-    doctor = Doctor(home=home, vault_data=vault, state_dir=tmp_path / "state", engine_root=tmp_path / "engine")
-    doctor.run_diagnostics(apply_remedies=False)
-
-    guard = {check.id: check for check in registered}.get("openclaw.flat_models")
-    assert guard is not None, "the scheduled doctor must run the guard, not only the OpenClaw command"
-    assert guard.produce().severity == Severity.BROKEN
