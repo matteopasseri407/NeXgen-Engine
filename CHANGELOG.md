@@ -14,6 +14,11 @@ of any engine release.
 
 - The Council (`nexgen council`, the `council` script, the `nexgen-council` and `vault-council` skills, `seats.yaml`, the egress and output scan patterns) and local supervision (`nexgen local sup`, `nexgen models`, routing tiers, the adapters, gates, spend rows and the model discovery of the hourly beat). Orca is the one entry for bots, automations and workers; the engine keeps the manifest, lazy-mcp, the Vault and the release. `nexgen-local` stays only for `drive-mcp`.
 - The engine's own update notices: the shell-startup prompt, the boot-time check, their autostart entries, the update cache and `nexgen tool update-notifier`. `nexgen update`, `nexgen upgrades` and the hourly patch update with its megaphone alert stay. The verb remains as a silent no-op so a hook an older engine left in a shell profile or boot task does not print an error.
+- The discipline review brief, the receipts and the complexity score (`discipline.py score`, `review`, `receipt`, `approve`), which existed for the Council's code review, and the unused `httpx` dependency.
+
+### Fixed
+
+- Codex: the engine no longer stamps a header comment into `~/.codex/config.toml`; the check for an existing copy never matched, so every cycle added another.
 
 ## [3.4.0] - 2026-12-06
 
