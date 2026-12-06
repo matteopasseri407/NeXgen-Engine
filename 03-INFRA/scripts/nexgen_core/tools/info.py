@@ -10,6 +10,7 @@ import os
 import platform
 import shutil
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from nexgen_core.modules import modules_state
 from nexgen_core.paths import (
     resolve_engine_root,
     resolve_home,
+    resolve_state_dir,
     resolve_vault_data,
 )
 
@@ -59,6 +61,25 @@ LOGO_LINES = [
     r"     / /  /   \ \   ",
     r"    / /  /     \ \  ",
 ]
+
+
+def _last_sync_at(home: Path) -> str | None:
+    """When the guard last completed a cycle, as ISO 8601, or null.
+
+    The source is the `agent-guard-liveness` file the heartbeat already writes
+    at the end of a cycle (`beat.LIVENESS_FILE_NAME`): its first line is a Unix
+    timestamp, kept first so an older engine reading it still works. A cycle
+    that completed with failed phases is still a completed cycle, and the doctor
+    reports those phases separately. No file, or a first line that is not a
+    number, answers null instead of a guessed time.
+    """
+    from nexgen_core.beat import LIVENESS_FILE_NAME
+
+    try:
+        first = (resolve_state_dir(home) / LIVENESS_FILE_NAME).read_text(encoding="utf-8").splitlines()[0]
+        return datetime.fromtimestamp(float(first)).astimezone().isoformat()
+    except (OSError, ValueError, IndexError, OverflowError):  # nexgen: allow reason="no record means null: info invents no timestamp"
+        return None
 
 
 def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
@@ -143,6 +164,7 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
         "secrets": secrets_status,
         "doctor": doctor_status,
         "notes_count": notes_count,
+        "last_sync_at": _last_sync_at(home),
         "extensions": extensions,
     }
 
