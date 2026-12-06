@@ -383,3 +383,87 @@ def test_undo_does_not_overwrite_a_pin_a_person_moved_since(tmp_path: Path):
     run = _undo(tmp_path, vault, "small")
     assert run["ok"] is False and run["updated"] == []
     assert "small-pkg@1.0.5" in _mcp_text(vault)
+
+
+def _publisher(result: tuple[bool, str]):
+    calls: list[tuple] = []
+
+    def publish(vault: Path, files: list[Path], message: str) -> tuple[bool, str]:
+        calls.append((vault, [f.name for f in files], message))
+        return result
+
+    return publish, calls
+
+
+def test_a_successful_update_is_published_for_the_other_machines(tmp_path: Path):
+    vault = _vault(tmp_path)
+    publish, calls = _publisher((True, ""))
+    run = _run(tmp_path, vault, publish=publish)
+    assert run["published"] is True and run["notes"] == []
+    assert len(calls) == 1 and calls[0][1] == ["skills.manifest.yaml", "manifest.yaml"]
+    assert "small" in calls[0][2]
+
+
+def test_a_failed_publication_keeps_the_update_and_says_how_to_finish(tmp_path: Path):
+    vault = _vault(tmp_path)
+    publish, _calls = _publisher((False, "origin/main moved during publication"))
+    run = _run(tmp_path, vault, publish=publish)
+    assert [u["name"] for u in run["updated"]] == ["small"] and "small-pkg@1.0.1" in _mcp_text(vault)
+    assert run["published"] is False and run["ok"] is True
+    assert "nexgen vault push" in run["notes"][0] and "moved during publication" in run["notes"][0]
+
+
+def test_publication_can_be_switched_off_with_one_setting(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("NEXGEN_THIRDPARTY_PUBLISH", "0")
+    vault = _vault(tmp_path)
+    publish, calls = _publisher((True, ""))
+    run = _run(tmp_path, vault, publish=publish)
+    assert calls == [] and run["published"] is False and "NEXGEN_THIRDPARTY_PUBLISH" in run["notes"][0]
+
+
+def test_nothing_updated_means_nothing_to_publish(tmp_path: Path):
+    vault = _vault(tmp_path)
+    publish, calls = _publisher((True, ""))
+    run = _run(tmp_path, vault, publish=publish, check=True)
+    assert calls == [] and run["published"] is False and run["notes"] == []
+
+
+def _vault_with_remote(tmp_path: Path, remote: Path | None) -> Path:
+    vault = _vault(tmp_path)
+    _git(vault, "init", "-b", "main")
+    _git(vault, "config", "user.name", "Test")
+    _git(vault, "config", "user.email", "test@localhost")
+    _git(vault, "add", "-A")
+    _git(vault, "commit", "-m", "base")
+    if remote is not None:
+        _git(tmp_path, "init", "--bare", "-b", "main", str(remote))
+        _git(vault, "remote", "add", "origin", str(remote))
+        _git(vault, "push", "-u", "origin", "main")
+    return vault
+
+
+def _sandbox_env(monkeypatch, tmp_path: Path, vault: Path) -> None:
+    for name, value in (("AGENT_STATE_DIR", tmp_path / "state"), ("AGENT_VAULT_DATA", vault),
+                        ("KNOWLEDGE_VAULT_PATH", vault)):
+        monkeypatch.setenv(name, str(value))
+    for name in ("KNOWLEDGE_VAULT_REMOTE", "KNOWLEDGE_VAULT_MIRRORS", "KNOWLEDGE_VAULT_BRANCH"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_the_real_publication_reaches_a_remote(tmp_path: Path, monkeypatch):
+    remote = tmp_path / "remote.git"
+    vault = _vault_with_remote(tmp_path, remote)
+    _sandbox_env(monkeypatch, tmp_path, vault)
+    run = _run(tmp_path, vault)
+    assert run["published"] is True, run["notes"]
+    assert _git(remote, "rev-parse", "main") == _git(vault, "rev-parse", "HEAD")
+    assert "small-pkg@1.0.1" in _git(remote, "show", "main:03-INFRA/agent-universal-layer/mcp/manifest.yaml")
+
+
+def test_the_real_publication_without_a_reachable_remote_is_false_with_a_remedy(tmp_path: Path, monkeypatch):
+    vault = _vault_with_remote(tmp_path, None)
+    _git(vault, "remote", "add", "origin", str(tmp_path / "does-not-exist.git"))
+    _sandbox_env(monkeypatch, tmp_path, vault)
+    run = _run(tmp_path, vault)
+    assert run["published"] is False and [u["name"] for u in run["updated"]] == ["small"]
+    assert "nexgen vault push" in run["notes"][0]

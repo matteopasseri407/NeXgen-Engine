@@ -11,7 +11,7 @@ from pathlib import Path
 
 from nexgen_core import thirdparty_summary as summary
 from nexgen_core.i18n import t
-from nexgen_core.thirdparty_update import _apply, _note_for, machine_for
+from nexgen_core.thirdparty_update import _apply, _note_for, announce, machine_for
 
 
 def _remembered(runs: list, kind: str, name: str) -> dict | None:
@@ -24,11 +24,11 @@ def _remembered(runs: list, kind: str, name: str) -> dict | None:
 
 
 def run_undo(*, scope: str, names: tuple[str, ...], home: Path | None = None, vault_data: Path | None = None,
-             state_dir: Path | None = None, sync: bool = True, verify=None, snapshot=None,
+             state_dir: Path | None = None, sync: bool = True, verify=None, snapshot=None, publish=None,
              now: float | None = None) -> dict:
     """Moves each named item back; returns the usual summary with `undo: true` on what went back."""
     now = time.time() if now is None else now
-    machine = machine_for(home, vault_data, state_dir, sync=sync, verify=verify, snapshot=snapshot)
+    machine = machine_for(home, vault_data, state_dir, sync=sync, verify=verify, snapshot=snapshot, publish=publish)
     state = summary.read_state(machine.state)
     items = []
     for name in names:
@@ -52,5 +52,6 @@ def run_undo(*, scope: str, names: tuple[str, ...], home: Path | None = None, va
         else:
             run["notes"].append(f"{name}: {_note_for(item, notes)}")
     run["ok"] = len(run["updated"]) == len(items)
+    announce(machine, run)
     summary.record(machine.state, run, held_back=held)
     return run

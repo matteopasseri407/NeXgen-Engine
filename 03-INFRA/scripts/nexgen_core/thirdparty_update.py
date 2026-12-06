@@ -41,6 +41,7 @@ from nexgen_core.thirdparty_bump import (
     read_guard_payload,
 )
 from nexgen_core.thirdparty_names import short_name
+from nexgen_core.thirdparty_publish import publish_updates
 from nexgen_core.thirdparty_snapshot import worsened
 from nexgen_core.vault_readonly import readonly_reason
 
@@ -64,6 +65,8 @@ class Machine:
     verify: Callable[[list[str]], list[str]] | None = None
     #: Takes the doctor photograph; None means the real one when this machine materializes, none otherwise.
     snapshot: Callable[[], dict[str, str]] | None = None
+    #: Publishes the manifests (vault, files, message); None means the Vault's own publication.
+    publish: Callable[[Path, list[Path], str], tuple[bool, str]] | None = None
 
 
 def beat_tiers(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
@@ -274,25 +277,36 @@ def process(payload: dict, findings: list[PinFinding], machine: Machine, *, scop
             else:
                 run["waiting"].append({**_waiting(item, tier_of[str(item.get("what"))]), "reason": _note_for(item, notes)})
         run["ok"] = not failed
+    announce(machine, run)
     if not check:
         summary.record(machine.state, run, held_back=held_back_now if held_back_now != state["held_back"] else None)
     return run
 
 
+def announce(machine: Machine, run: dict) -> None:
+    """Publishes what moved and records whether that worked, in the summary."""
+    if not run["updated"]:
+        return
+    run["published"], note = publish_updates(machine.vault, [u["name"] for u in run["updated"]], machine.publish)
+    if note:
+        run["notes"].append(note)
+
+
 def machine_for(home: Path | None, vault_data: Path | None, state_dir: Path | None, *, sync: bool = True,
-                verify=None, snapshot=None) -> Machine:
+                verify=None, snapshot=None, publish=None) -> Machine:
     """The machine a command works on: this one unless a test (or `--vault`-like override) says otherwise."""
     resolved_home = resolve_home(home)
     return Machine(resolved_home, resolve_vault_data(resolved_home, override=vault_data),
-                   resolve_state_dir(resolved_home, override=state_dir), sync=sync, verify=verify, snapshot=snapshot)
+                   resolve_state_dir(resolved_home, override=state_dir), sync=sync, verify=verify, snapshot=snapshot,
+                   publish=publish)
 
 
 def run_update(*, scope: str, names: tuple[str, ...] = (), approve: tuple[str, ...] = (), by: str | None = None,
                check: bool = False, home: Path | None = None, vault_data: Path | None = None,
-               state_dir: Path | None = None, sync: bool = True, verify=None, watch=None, snapshot=None,
+               state_dir: Path | None = None, sync: bool = True, verify=None, watch=None, snapshot=None, publish=None,
                now: float | None = None) -> dict:
     """The command: ask upstream now, then `process`. With `check` nothing is written anywhere."""
-    machine = machine_for(home, vault_data, state_dir, sync=sync, verify=verify, snapshot=snapshot)
+    machine = machine_for(home, vault_data, state_dir, sync=sync, verify=verify, snapshot=snapshot, publish=publish)
     reason = None if check else readonly_reason(machine.vault, home=machine.home)
     if reason:
         # A clone that may only read would commit the pins as work nobody can publish.

@@ -1639,4 +1639,12 @@ MESSAGES: dict[str, str] = {
         'annullato da una persona',
     'Take this item back to the version it had before its last update (repeatable)':
         "Riporta questa voce alla versione che aveva prima dell'ultimo aggiornamento (ripetibile)",
+    'This Vault has no remote, so there is nothing to publish to.':
+        "Questo Vault non ha un remoto: non c'è dove pubblicare.",
+    "Publishing to the other machines is switched off ({setting}=0): run '{remedy}' when you want them to have it.":
+        "La pubblicazione per le altre macchine è spenta ({setting}=0): quando vuoi che la ricevano, lancia '{remedy}'.",
+    "Not published to the other machines ({why}). The update is valid on this machine; finish with '{remedy}'.":
+        "Non pubblicato per le altre macchine ({why}). L'aggiornamento resta valido su questa macchina; per finire lancia '{remedy}'.",
+    'it did not go through':
+        'non è andata a buon fine',
 }
