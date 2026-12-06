@@ -13,7 +13,6 @@ from .claude import ClaudeAdapter
 from .codex import CodexAdapter
 from .dsh import DshAdapter
 from .local import LocalAdapter
-from .openclaw import OpenClawAdapter
 from .opencode import OpenCodeAdapter
 
 #: Every adapter, by the name the journal and the lane's config use.
@@ -21,7 +20,7 @@ _ADAPTERS: dict[str, base.Adapter] = {
     adapter.name: adapter
     for adapter in (
         OpenCodeAdapter(), ClaudeAdapter(), CodexAdapter(), AntigravityAdapter(), LocalAdapter(),
-        OpenClawAdapter(), DshAdapter(),
+        DshAdapter(),
     )
 }
 #: The other spellings an owner may type, mapped to the canonical name.

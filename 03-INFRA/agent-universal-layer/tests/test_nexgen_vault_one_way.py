@@ -20,7 +20,6 @@ from nexgen_core.doctor import _git_checks
 from nexgen_core.git_ops import list_quarantine_branches
 from nexgen_core.guard_git import converge_git_phase
 from nexgen_core.guard_result import GuardMode
-from nexgen_core.openclaw.templates import render_workspace
 from nexgen_core.report import Severity
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -224,8 +223,8 @@ def test_the_server_role_is_read_back_from_the_machine_and_from_the_old_profile(
     assert roles.declared_role(home=home) is None
     _declare_server(home)
     assert roles.declared_role(home=home) == roles.SERVER_ROLE
-    assert roles.declare_role(roles.NODE_ROLE, home) is True
-    assert roles.declared_role(home=home) == roles.NODE_ROLE
+    assert roles.declare_role(roles.WORKSTATION_ROLE, home) is True
+    assert roles.declared_role(home=home) == roles.WORKSTATION_ROLE
 
     legacy_home, legacy_vault = tmp_path / "legacy-home", tmp_path / "legacy-vault"
     profile = legacy_vault / "99-INDEX" / "USER-PROFILE.md"
@@ -347,11 +346,3 @@ def test_the_heartbeat_does_not_bump_pins_in_a_reader_clone(tmp_path, monkeypatc
     assert "skipped" in answer["auto_applied"]
 
 
-@pytest.mark.parametrize("language", ["it", "en"])
-def test_every_agent_manual_carries_the_one_write_path(language):
-    for agent in ("main", "assistente", "capo", "automazioni", "sviluppo"):
-        text = render_workspace(agent, language)["AGENTS.md"]
-        for tool in ("create_note", "append_note", "update_section", "update_note"):
-            assert tool in text, (agent, language, tool)
-        assert "git commit" in text and "git push" in text, (agent, language)
-        assert "vault-library" in text

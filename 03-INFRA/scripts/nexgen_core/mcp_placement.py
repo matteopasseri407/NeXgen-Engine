@@ -16,9 +16,7 @@ The older knobs (`tier`, `lazy`, `lazy_targets`) are still honoured when `exposu
 that has not been migrated, and an older engine reading a migrated one, keep working. `targets` is always
 the allow-list of CLIs and `enabled: false` always switches a server off.
 
-OpenClaw is the one exception, and it is still one rule: everything mounted there is direct, and the gateway
-is mounted too because a `claude-cli` agent has its connectors denied on OpenClaw's `alwaysLoad` loopback
-server. `gateway_serves` answers what the gateway in each CLI serves, and both this module's listing and the
+`gateway_serves` answers what the gateway in each CLI serves, and both this module's listing and the
 gateway's own manifest module ask it.
 """
 from __future__ import annotations
@@ -86,29 +84,6 @@ def _is_gateway(srv: dict[str, Any], name: str | None = None) -> bool:
     return "lazy-mcp" in cmd or any("lazy-mcp" in a for a in args)
 
 
-def _place_openclaw(srv: dict[str, Any], name: str | None = None) -> Placement:
-    """Every enabled server targeting OpenClaw is mounted directly, the gateway included.
-
-    The gateway is mounted here because a `claude-cli` agent has its connectors denied
-    on OpenClaw's `alwaysLoad` loopback server, and `mcp.servers` is the only road left
-    to them (see `gateway_serves`).
-    """
-    if _is_gateway(srv, name):
-        return Placement(DIRECT, "openclaw: gateway for CLI agents")
-    exposure = srv.get("exposure")
-    if exposure == "eager":
-        return Placement(DIRECT, "exposure: eager")
-    if exposure == "lazy":
-        return Placement(DIRECT, "openclaw: direct")
-    if exposure is not None:
-        return Placement(ABSENT, f"unknown exposure {exposure!r}")
-    if srv.get("lazy"):
-        return Placement(DIRECT, "openclaw: direct")
-    if _is_active_legacy(srv):
-        return Placement(DIRECT, "legacy: core" if str(srv.get("tier", "")).strip().lower() == "core" else "legacy: enabled")
-    return Placement(ABSENT, "inert (not core, not enabled)")
-
-
 def _place_impl(srv: dict[str, Any], cli: str, name: str | None = None) -> Placement:
     """Where `srv` lives for `cli`. Environment gates (`require_env`) are the caller's: they depend on the shell."""
     targets = _targets(srv, "targets")
@@ -116,8 +91,6 @@ def _place_impl(srv: dict[str, Any], cli: str, name: str | None = None) -> Place
         return Placement(ABSENT, "not in targets")
     if srv.get("enabled") is False:
         return Placement(ABSENT, "disabled")
-    if cli == "openclaw":
-        return _place_openclaw(srv, name)
     exposure = srv.get("exposure")
     if exposure is not None:
         if exposure == "eager":
@@ -183,15 +156,12 @@ def problems(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = CLIS) -
 def gateway_serves(srv: dict[str, Any], cli: str, name: str | None = None) -> bool:
     """Whether the gateway mounted in `cli` serves `srv`.
 
-    Everywhere else it serves the servers the plan routes behind it (`GATEWAY_KIND`).
-    In OpenClaw it mirrors what the file mounts directly: a `claude-cli` agent keeps
-    `<server>__*` out of the `alwaysLoad` loopback server, so the gateway in
-    `mcp.servers` is the road that remains. The gateway itself is never served.
+    It serves the servers the plan routes behind it (`GATEWAY_KIND`); the gateway itself is never served.
     """
     if _is_gateway(srv, name):
         return False
     kind = _place_impl(srv, cli, name=name).kind
-    return kind == (DIRECT if cli == "openclaw" else GATEWAY_KIND)
+    return kind == GATEWAY_KIND
 
 
 def _gateway_servers_for_impl(servers: dict[str, dict[str, Any]], cli: str) -> set[str]:

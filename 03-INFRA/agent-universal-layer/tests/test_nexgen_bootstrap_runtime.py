@@ -161,18 +161,6 @@ def test_a_check_run_borrows_an_environment_an_earlier_install_built(tmp_path, m
     assert calls["exec"][0][1][2:] == ["--role", "server", "--check"]
 
 
-def test_a_role_check_without_the_environment_says_why_instead_of_a_traceback(tmp_path, monkeypatch, capsys):
-    """Seen on a clean Ubuntu 24.04: `--role server --check` died on `import yaml` inside the role code."""
-    monkeypatch.setattr(bootstrap_runtime, "yaml_available", lambda: False)
-    calls = _fake_provision(monkeypatch, tmp_path)
-    _quiet_install(monkeypatch)
-
-    code = bootstrap.main(["--role", "server", "--check", "--root", str(tmp_path)])
-    out = capsys.readouterr().out
-
-    assert code == 0
-    assert "run it once without --check" in out
-    assert calls["ensure"] == [] and calls["exec"] == []
 
 
 def test_a_python_with_yaml_but_without_a_declared_library_still_gets_the_environment(tmp_path, monkeypatch, capsys):

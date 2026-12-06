@@ -406,7 +406,7 @@ def test_an_update_that_moved_the_stack_names_it(tmp_path: Path):
 def test_a_workstation_never_redeploys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from nexgen_core import roles
 
-    monkeypatch.setattr(roles, "declared_role", lambda **_: roles.STANDALONE_ROLE)
+    monkeypatch.setattr(roles, "declared_role", lambda **_: roles.WORKSTATION_ROLE)
     deployed: list[str] = []
     monkeypatch.setattr(vault_mcp, "deploy", lambda *a, **k: deployed.append("called"))
 
@@ -459,7 +459,7 @@ def test_the_deploy_verb_refuses_a_machine_that_does_not_run_the_stack(tmp_path:
     from nexgen_core import roles
     from nexgen_core.cli import deploy_cmds
 
-    monkeypatch.setattr(roles, "declared_role", lambda **_: roles.STANDALONE_ROLE)
+    monkeypatch.setattr(roles, "declared_role", lambda **_: roles.WORKSTATION_ROLE)
     monkeypatch.setattr(deploy_cmds, "resolve_engine_root", lambda: tmp_path)
 
     assert deploy_cmds.cmd_vault_mcp(type("Args", (), {"source": None})()) == 2

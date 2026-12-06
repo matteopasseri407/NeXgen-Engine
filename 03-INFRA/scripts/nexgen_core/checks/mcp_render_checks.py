@@ -19,7 +19,6 @@ from nexgen_core.paths import (
     claude_config,
     claude_desktop_config,
     codex_config,
-    openclaw_config,
 )
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import CheckOutcome, Severity
@@ -59,7 +58,6 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
         ),
         "codex": codex_config(home),
         "opencode": renderer.opencode_config_path(),
-        "openclaw": openclaw_config(home),
     }
 
     broken_parts: list[str] = []
@@ -134,7 +132,6 @@ _SERVER_TABLE_PATH: dict[str, tuple[str, ...]] = {
     "antigravity": ("mcpServers",),
     "codex": ("mcp_servers",),
     "opencode": ("mcp", "servers"),
-    "openclaw": ("mcp", "servers"),
 }
 
 
@@ -242,7 +239,6 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
         "antigravity": antigravity_config(home),
         "codex": codex_config(home),
         "opencode": renderer.opencode_config_path(),
-        "openclaw": openclaw_config(home),
     }
     drifted: list[str] = []
     skipped: list[str] = []

@@ -353,34 +353,6 @@ def test_the_bridge_still_starts_its_child_unchanged(tmp_path):
 
 
 @windows_only
-def test_the_hourly_groom_job_stays_windowless(monkeypatch):
-    """The gateway runs `nexgen openclaw groom` from a job nobody is watching.
-
-    Every OpenClaw CLI call in that run goes through `sessions_groom._run`, the one call
-    site in the subsystem that did not pass the flags its siblings already pass
-    (`node_cli`, `automations`, `align_window`).
-    """
-    from types import SimpleNamespace
-
-    from nexgen_core import processes
-    from nexgen_core.openclaw import sessions_groom
-
-    captured: dict = {}
-
-    def fake_run(argv, **kwargs):
-        captured.update(kwargs)
-        return subprocess.CompletedProcess(argv, 0, "{}", "")
-
-    monkeypatch.setattr(processes, "os", SimpleNamespace(name="nt"))
-    monkeypatch.setattr(sessions_groom.subprocess, "run", fake_run)
-
-    sessions_groom._run(["openclaw", "sessions", "list"], 30)
-
-    assert captured.get("creationflags", 0) & 0x08000000
-    assert "startupinfo" in captured
-
-
-@windows_only
 def test_the_heartbeat_checkout_probe_stays_windowless(tmp_path, monkeypatch):
     """The beat is installed as a hidden scheduled task: a console here is nobody's window."""
     from types import SimpleNamespace

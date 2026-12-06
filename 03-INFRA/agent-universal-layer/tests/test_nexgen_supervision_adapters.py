@@ -45,7 +45,7 @@ def _git_repo(path: Path) -> Path:
 
 def test_the_registry_names_every_adapter_and_resolves_its_aliases():
     assert registry.names() == (
-        "opencode", "claude", "codex", "agy", "local", "openclaw", "dsh",
+        "opencode", "claude", "codex", "agy", "local", "dsh",
     )
     assert registry.get("claude-code") is registry.get("claude")
     assert registry.get("antigravity") is registry.get("agy")
@@ -672,6 +672,5 @@ def test_mcp_capability_declared_only_for_supported_adapters():
     assert registry.get("local").capabilities.has("mcp") is True
     assert registry.get("claude").capabilities.has("mcp") is True
     assert registry.get("codex").capabilities.has("mcp") is True
-    assert registry.get("openclaw").capabilities.has("mcp") is True
     assert registry.get("agy").capabilities.has("mcp") is True
     assert registry.get("dsh").capabilities.has("mcp") is True

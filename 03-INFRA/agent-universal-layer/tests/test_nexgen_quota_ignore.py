@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from nexgen_core import i18n, quota, quota_claude, quota_state, quota_tokscale, quota_watch
+from nexgen_core import i18n, quota, quota_claude, quota_tokscale, quota_watch
 from nexgen_core.checks.quota_checks import check_quota
 
 READ_AT = datetime(2026, 10, 23, 11, 21, 43, tzinfo=timezone.utc).timestamp()
@@ -167,13 +167,13 @@ def test_the_hourly_alert_is_silent_for_an_ignored_plan(tmp_path, monkeypatch):
     assert phone.sent == []
 
 
-def test_the_failover_state_carries_no_ignored_plan(tmp_path, monkeypatch):
+def test_the_readings_carry_no_ignored_plan(tmp_path, monkeypatch):
     copilot_plan(monkeypatch)
     quota_file(tmp_path, "ignore: [copilot]\n")
 
     rows, _notes = quota.percentage_rows(home=tmp_path, now=NOW)
 
-    assert quota_state.payload(rows, now=NOW)["providers"] == {}
+    assert [row for row in rows if row.percent is not None] == []
 
 
 def test_the_doctor_line_forgets_an_ignored_plan(tmp_path, monkeypatch):

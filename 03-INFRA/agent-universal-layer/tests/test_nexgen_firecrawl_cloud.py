@@ -20,12 +20,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.checks import reachability_checks  # noqa: E402
 from nexgen_core.config import RUNTIMES, load_mcp_manifest  # noqa: E402
-from nexgen_core.mcp_render import openclaw as openclaw_mod  # noqa: E402
 from nexgen_core.paths import (  # noqa: E402
     antigravity_configs,
     claude_config,
     codex_config,
-    openclaw_config,
     opencode_config_path,
 )
 from nexgen_core.renderer import McpRenderer  # noqa: E402
@@ -136,9 +134,6 @@ def test_no_rendered_harness_file_holds_the_key(machine, monkeypatch) -> None:
     """
     vault, home = machine
     monkeypatch.setenv("FIRECRAWL_API_KEY", FAKE_KEY)
-    openclaw_json = openclaw_config(home)
-    openclaw_json.parent.mkdir(parents=True)
-    openclaw_json.write_text('{"mcp": {"servers": {}}}', encoding="utf-8")
     renderer = McpRenderer(vault_data=vault, home=home)
 
     rendered = renderer.render_all(write=True)
@@ -146,7 +141,7 @@ def test_no_rendered_harness_file_holds_the_key(machine, monkeypatch) -> None:
     assert all(rendered.values()), rendered
     files = [
         claude_config(home), codex_config(home), opencode_config_path(home),
-        *antigravity_configs(home), openclaw_config(home),
+        *antigravity_configs(home),
     ]
     missing = [str(path) for path in files if not path.is_file()]
     assert missing == [], missing
@@ -161,39 +156,6 @@ def test_a_machine_without_the_key_mounts_nothing(machine, cli: str) -> None:
     vault, home = machine
     servers = McpRenderer(vault_data=vault, home=home).load_resolved_servers(cli)
     assert "firecrawl" not in servers
-
-
-def test_the_engine_keeps_the_reference_openclaw_would_substitute(machine, monkeypatch) -> None:
-    """OpenClaw substitutes `${VAR}` itself, so the engine keeps the reference as written.
-
-    This is the map `_apply_servers` consults for a server it mounts directly; the
-    connector is behind the launcher now, and an adopted server is what still walks
-    this path.
-    """
-    vault, home = machine
-    monkeypatch.setenv("FIRECRAWL_API_KEY", FAKE_KEY)
-    kept = openclaw_mod._env_references(McpRenderer(vault_data=vault, home=home))
-
-    assert kept["firecrawl"] == {"FIRECRAWL_API_KEY": "${FIRECRAWL_API_KEY}"}
-    assert FAKE_KEY not in str(kept)
-
-
-def test_openclaw_holds_no_key_for_the_connector(machine, monkeypatch) -> None:
-    """OpenClaw's own file starts the launcher too, and carries no credential."""
-    vault, home = machine
-    monkeypatch.setenv("FIRECRAWL_API_KEY", FAKE_KEY)
-    renderer = McpRenderer(vault_data=vault, home=home)
-    config = home / ".openclaw" / "openclaw.json"
-    config.parent.mkdir(parents=True)
-    config.write_text('{"mcp": {"servers": {}}}', encoding="utf-8")
-
-    openclaw_mod.render(renderer, write=True)
-
-    written = config.read_text(encoding="utf-8")
-    assert FAKE_KEY not in written
-    entry = json.loads(written)["mcp"]["servers"]["firecrawl"]
-    assert entry["args"][0].endswith("mcp-trim.py"), entry["args"]
-    assert entry["args"][-1] == "firecrawl"
 
 
 def test_the_reachability_probe_has_no_address_to_probe(machine, monkeypatch) -> None:

@@ -5,13 +5,13 @@ One job: build a throwaway Ubuntu 24.04 container with a real systemd, create a
 plain account without sudo, enter it with `sudo -iu` as the documented server
 install does, and run this checkout's `install.sh` there. Then check what a
 person would check: nothing written by `--check`, the engine runtime has pip,
-the guard units name an engine root that exists, OpenClaw is the pinned
-release, and the doctor reports no failure.
+the guard units name an engine root that exists, and the doctor reports no
+failure.
 
 Why it exists: on 2026-10-30 seven defects of the install path (a `--check`
 that wrote, sudo rules for the wrong account, an unreachable user bus, a venv
-without pip, a unit naming a missing engine root, a config OpenClaw refused,
-agents without connectors) were found only by installing on the live server.
+without pip, a unit naming a missing engine root, agents without
+connectors) were found only by installing on the live server.
 Every one of them is visible here, on a machine nobody has touched.
 
 Usage: python3 03-INFRA/scripts/e2e_install.py [--keep]
@@ -20,7 +20,6 @@ Needs Docker able to run a privileged container (systemd as PID 1).
 from __future__ import annotations
 
 import argparse
-import json
 import shlex
 import subprocess
 import sys
@@ -29,7 +28,6 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-PIN = REPO / "03-INFRA" / "agent-universal-layer" / "openclaw" / "pin.json"
 IMAGE = "nexgen-e2e-install:24.04"
 ACCOUNT = "nxclient"
 #: Where the README tells a person to clone: the clone is the vault.
@@ -145,11 +143,7 @@ def check_standalone(container: str) -> list[str]:
             problems.append(f"a unit names an engine root that does not exist: {path}")
     if not roots.stdout.strip():
         problems.append("no guard unit declares AGENT_ENGINE_ROOT")
-    pinned = json.loads(PIN.read_text(encoding="utf-8"))["version"]
-    version = as_client(container, "openclaw --version", check=False).stdout
-    if pinned not in version:
-        problems.append(f"OpenClaw is not the pinned {pinned}: {version.strip()}")
-    doctor = as_client(container, "nexgen openclaw doctor", check=False)
+    doctor = as_client(container, "nexgen doctor", check=False)
     print(doctor.stdout[-2500:])
     failures = [line for line in doctor.stdout.splitlines() if line.startswith("FAIL")]
     if failures:

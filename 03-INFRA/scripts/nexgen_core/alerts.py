@@ -122,21 +122,6 @@ QUOTA_AT_NO_RESET = Alert(
     sample={"percent": "86", "provider": "Codex (free)", "window": "5h"},
 )
 
-#: Chats that a recurring tidy-up should have closed are still open, and growing.
-CHATS_PILING_UP = Alert(
-    title="NeXgen: the chats are piling up",
-    message="The last tidy-up closed none of them. Chats still waiting: {count}.",
-    action="nexgen openclaw groom",
-    sample={"count": "14"},
-)
-
-#: The tidy-up could not read which chats exist, so it compacted none of them.
-CHATS_UNREADABLE = Alert(
-    title="NeXgen: the tidy-up cannot read the chats",
-    message="OpenClaw did not say which chats exist, so none of them was compacted.",
-    action="nexgen openclaw groom",
-)
-
 #: A model nobody has priced appeared in the inventory.
 MODEL_UNKNOWN_VOLUME = Alert(
     title="NeXgen: a new model has no known cost",

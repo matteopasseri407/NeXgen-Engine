@@ -50,7 +50,7 @@ def _unknown_server(server: str, servers: dict[str, Any]) -> dict[str, Any]:
 
     A model that put the tool's own arguments where the envelope goes sent no server name at all,
     and "unknown lazy server: " with nothing after the colon sent it looking for a server instead
-    of fixing the call (seen on OpenClaw, right after a /compact dropped the loaded schemas).
+    of fixing the call (seen right after a /compact dropped the loaded schemas).
     """
     known = ", ".join(sorted(servers)) or "none"
     if not str(server or "").strip():

@@ -672,14 +672,18 @@ def test_the_local_spend_of_a_plan_the_backend_answered_is_not_shown_twice(tmp_p
     assert [row.window for row in go] == ["Rolling", "Weekly", "Monthly"]
     assert [row.unit for row in go] == ["percent", "percent", "percent"]
     assert [row.used for row in go] == [1.0, 0.0, 0.0]
-    assert quota_state_payload(rows)["providers"]["opencode-go"] == {"percent": 1.0, "window": "Rolling"}
+    assert worst_windows(rows)["opencode-go"] == {"percent": 1.0, "window": "Rolling"}
 
 
-def quota_state_payload(rows: list[quota.QuotaRow]) -> dict:
-    """The state the plugin reads before a turn: the worst window of each provider."""
-    from nexgen_core import quota_state
-
-    return quota_state.payload(rows, now=NOW)
+def worst_windows(rows: list[quota.QuotaRow]) -> dict:
+    """The fullest window of each provider that has a real percentage."""
+    worst: dict[str, quota.QuotaRow] = {}
+    for row in rows:
+        if row.provider_id and row.percent is not None and (
+            row.provider_id not in worst or row.percent > worst[row.provider_id].percent
+        ):
+            worst[row.provider_id] = row
+    return {key: {"percent": round(float(row.percent), 1), "window": row.window} for key, row in worst.items()}
 
 
 def test_without_the_backend_the_local_spend_is_still_shown(tmp_path, monkeypatch):
@@ -695,14 +699,14 @@ def test_without_the_backend_the_local_spend_is_still_shown(tmp_path, monkeypatc
     assert go[0].used == 1.0
 
 
-def test_a_percentage_the_backend_reports_reaches_the_handover(tmp_path, monkeypatch):
+def test_a_percentage_the_backend_reports_reaches_the_judged_readings(tmp_path, monkeypatch):
     backend(monkeypatch, json.dumps([{"provider": "Codex", "metrics": [
         {"label": "30d", "used_percent": 96.0, "resets_at": None}]}]))
 
     rows, _notes = quota.percentage_rows(home=tmp_path, now=NOW)
 
     assert rows[0].state == "warn"
-    assert quota_state_payload(rows)["providers"]["openai"]["percent"] == 96.0
+    assert worst_windows(rows)["openai"]["percent"] == 96.0
 
 
 def test_the_off_switch_leaves_the_report_exactly_as_it_was(tmp_path, monkeypatch):
@@ -804,13 +808,13 @@ def test_each_kept_provider_is_dated_by_its_own_sample(tmp_path, monkeypatch):
     )
 
 
-def test_a_throttled_plan_never_reaches_the_state_a_turn_acts_on(tmp_path, monkeypatch):
+def test_a_throttled_plan_never_reaches_the_judged_readings(tmp_path, monkeypatch):
     backend(monkeypatch, throttled())
 
     rows, _notes = quota.percentage_rows(home=tmp_path, now=NOW)
 
-    assert "anthropic" not in quota_state_payload(rows)["providers"]
-    assert quota_state_payload(rows)["providers"]["openai"] == {"percent": 72.0, "window": "30d"}
+    assert "anthropic" not in worst_windows(rows)
+    assert worst_windows(rows)["openai"] == {"percent": 72.0, "window": "30d"}
 
 
 def test_the_local_tokens_are_not_printed_beside_the_throttled_reading(tmp_path, monkeypatch):

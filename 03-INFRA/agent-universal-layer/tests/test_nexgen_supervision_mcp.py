@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -26,7 +25,7 @@ from nexgen_local import supervision_permissions as permissions
 from nexgen_local import supervision_state as state
 from nexgen_local import supervision_turn_launch as launch
 from nexgen_local import supervision_windows as windows
-from nexgen_local.supervision_adapters import antigravity, base, claude, codex, dsh, openclaw, opencode
+from nexgen_local.supervision_adapters import antigravity, base, claude, codex, dsh, opencode
 
 MCP_ERROR = mcp_plan.McpAssignmentError
 VAULT = {"type": "stdio", "command": "node", "args": ["vault.js"]}
@@ -59,19 +58,19 @@ def vault_manifest(home):
         "servers": {
             "vault-library": {
                 "exposure": "eager", "transport": "stdio", "command": "node", "args": ["vault.js"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "openclaw", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
             },
             "playwright": {
                 "exposure": "lazy", "transport": "stdio", "command": "node", "args": ["pw.js"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "openclaw", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
             },
             "firecrawl": {
                 "exposure": "lazy", "transport": "stdio", "command": "npx", "args": ["-y", "fc"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "openclaw", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
             },
             "lazy-mcp": {
                 "exposure": "eager", "transport": "stdio", "command": "python", "args": ["lazy-mcp.py"],
-                "targets": ["claude", "codex", "antigravity", "opencode", "openclaw", "dsh"],
+                "targets": ["claude", "codex", "antigravity", "opencode", "dsh"],
             },
         },
     }
@@ -676,57 +675,6 @@ def test_opencode_refuses_an_undeclared_server_name_and_lists_available(folder, 
     msg = str(caught.value)
     assert "non-dichiarato" in msg
     assert "vault-library" in msg and "playwright" in msg
-
-
-# --- openclaw: Gateway always refuses when it mounts at least one server ----
-
-
-def _gateway(monkeypatch, *, servers=None, returncode: int = 0, stdout: str = "") -> list[list[str]]:
-    """Answer `openclaw config get mcp.servers --json` the way the documented CLI does."""
-    asked: list[list[str]] = []
-
-    def captured(argv, *, timeout):
-        asked.append(list(argv))
-        if servers is None:
-            return subprocess.CompletedProcess(list(argv), returncode, stdout, "")
-        return subprocess.CompletedProcess(list(argv), 0, json.dumps(servers), "")
-
-    monkeypatch.setattr(openclaw.processes, "captured", captured)
-    return asked
-
-
-@pytest.mark.parametrize("assignment", [[], ["vault-library"], ["playwright"], ["lazy-mcp"]])
-def test_openclaw_always_refuses_when_gateway_mounts_at_least_one_server(folder, monkeypatch, assignment):
-    """Gateway turns cannot isolate MCP per worker, so any non-empty `mcp.servers` refuses every run."""
-    _gateway(monkeypatch, servers={"vault-library": VAULT})
-
-    with pytest.raises(MCP_ERROR, match="altro harness"):
-        openclaw.OpenClawAdapter().prepare_mcp("", folder, assignment)
-
-
-def test_openclaw_starts_when_gateway_is_empty_or_unset_and_no_server_is_assigned(folder, monkeypatch):
-    """An empty or unset `mcp.servers` with no `--mcp` assignment lets OpenClaw start."""
-    _gateway(monkeypatch, servers={})
-    assert openclaw.OpenClawAdapter().prepare_mcp("", folder, []) is None
-
-    _gateway(monkeypatch, returncode=1, stdout="")
-    assert openclaw.OpenClawAdapter().prepare_mcp("", folder, []) is None
-
-
-def test_openclaw_refuses_an_assignment_when_gateway_has_no_servers(folder, monkeypatch):
-    """An empty Gateway cannot mount per-unit assigned servers."""
-    _gateway(monkeypatch, servers={})
-
-    with pytest.raises(MCP_ERROR, match="altro harness"):
-        openclaw.OpenClawAdapter().prepare_mcp("", folder, ["vault-library"])
-
-
-def test_openclaw_refuses_when_the_gateway_cannot_be_read(folder, monkeypatch):
-    """An unreadable configuration is not an empty one: the unit must not start on a guess."""
-    _gateway(monkeypatch, returncode=2, stdout="")
-
-    with pytest.raises(MCP_ERROR, match="non riesco a leggere"):
-        openclaw.OpenClawAdapter().prepare_mcp("", folder, [])
 
 
 # --- guardian relaunch finds the prepared plan --------------------------------

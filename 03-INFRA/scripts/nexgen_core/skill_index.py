@@ -6,7 +6,7 @@ used to be the last thirty lines of `SkillMaterializer`, which is how a
 materializer came to own a page that has nothing to do with materializing
 anything. The `Targets` column names the runtimes that get a native view, because
 `~/.agents/skills` is the view of more than one and "does this skill reach
-OpenClaw?" was otherwise unanswerable without reading the manifest.
+Codex?" was otherwise unanswerable without reading the manifest.
 """
 from __future__ import annotations
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generator and renderer for MCP configurations across the CLIs (Claude, Codex, OpenCode, Antigravity, OpenClaw, DeepSeek Harness) plus the Claude Desktop app.
+"""Generator and renderer for MCP configurations across the CLIs (Claude, Codex, OpenCode, Antigravity, DeepSeek Harness) plus the Claude Desktop app.
 
 Contract order and rules:
 1. Canonical manifest (mcp/manifest.yaml) as the single source of truth.
 2. Resolution of stdio commands (command + expanded args) and HTTP servers with env-ref tokens.
-3. Native support for the CLIs: Claude, Codex (TOML), OpenCode, Antigravity (bridge), OpenClaw (JSON `mcp.servers`), DeepSeek Harness (YAML profile patch); plus Claude Desktop (default-deny allowlist, see mcp_render/claude_desktop).
+3. Native support for the CLIs: Claude, Codex (TOML), OpenCode, Antigravity (bridge), DeepSeek Harness (YAML profile patch); plus Claude Desktop (default-deny allowlist, see mcp_render/claude_desktop).
 4. Additive preservation of live servers absent from the manifest, with two
    exceptions that always win over it: an exact name in `retired_servers` (a
    user-authorized tombstone), and a name this engine itself declared at an
@@ -71,11 +71,6 @@ class McpRenderer:
         #: Error text per target from the last :meth:`render_all`, for the
         #: callers that must say why a target failed (the guard does).
         self.last_errors: dict[str, str] = {}
-        #: OpenClaw only: connectors the caller wants reached over the local MCP
-        #: bridge instead of launched on this machine (`{name: {url, token_env}}`,
-        #: see `nexgen_core.mcp_bridge.bridged_http_servers`). None, the default,
-        #: renders every connector as before.
-        self.openclaw_http_servers: dict[str, Any] | None = None
         self.path_placeholders = {
             "AGENT_ENGINE_ROOT": str(self.engine_root),
             "AGENT_VAULT_DATA": str(self.vault_data),
@@ -170,16 +165,6 @@ class McpRenderer:
                 expanded_cmd = self._normalize_windows_shim(expanded_cmd)
             entry["command"] = expanded_cmd
             entry["args"] = [self._expand_value(str(a)) for a in args] if isinstance(args, list) else []
-
-        if self.is_windows and entry.get("command") == "openclaw":
-            from nexgen_core.megaphone import openclaw_launch
-
-            found = self.which("openclaw")
-            if found:
-                launch = openclaw_launch(found, self.which)
-                if launch:
-                    entry["command"] = launch[0]
-                    entry["args"] = launch[1:] + (entry.get("args") or [])
 
     def _resolve_entry(
         self,
@@ -348,11 +333,6 @@ class McpRenderer:
 
     def _drop_unmounted(self, mcp_servers: dict, mounted: dict, cli_target: str = "") -> None:
         for name in self.unmounted_server_names(mounted, cli_target):
-            if name == "lazy-mcp" and cli_target == "openclaw":
-                from nexgen_core.mcp_render.openclaw import is_engine_lazy_mcp
-
-                if not is_engine_lazy_mcp(mcp_servers.get("lazy-mcp")):
-                    continue
             mcp_servers.pop(name, None)
 
     def list_lazy_servers(self, cli_target: str) -> list[str]:
@@ -397,14 +377,6 @@ class McpRenderer:
         """Generates the Claude Desktop app's MCP configuration (default-deny allowlist)."""
         return self._render_dialect("claude_desktop", write)
 
-    def render_openclaw(
-        self,
-        write: bool = False,
-        http_servers: dict[str, Any] | None = None,
-    ) -> tuple[bool, str]:
-        """Writes the connectors into OpenClaw's own config (~/.openclaw/openclaw.json)."""
-        return self._render_dialect("openclaw", write, http_servers=http_servers)
-
     def render_dsh(self, write: bool = False) -> tuple[bool, str]:
         """Writes the connectors into DSH's desktop profile patch (cordis.patch.yml)."""
         return self._render_dialect("dsh", write)
@@ -426,7 +398,6 @@ class McpRenderer:
                 ("antigravity", self.render_antigravity),
                 ("opencode", self.render_opencode),
                 ("codex", self.render_codex),
-                ("openclaw", self.render_openclaw),
                 ("dsh", self.render_dsh),
             ):
                 try:

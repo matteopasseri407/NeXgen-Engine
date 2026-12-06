@@ -49,22 +49,6 @@ def test_render_info_all_flag():
     assert "MODULES" in text_all
 
 
-def test_info_interactive_prints_openclaw_guidance(capsys):
-    assert cmd_info(SimpleNamespace(json=False, interactive=True, all=False)) == 0
-    out = capsys.readouterr().out
-    assert "openclaw tui" in out or "OpenClaw" in out
-    assert "Dashboard" in out or "dashboard" in out
-    assert len(out.strip()) > 0
-
-
-def test_info_interactive_does_not_crash(capsys):
-    rc = cmd_info(SimpleNamespace(json=False, interactive=True, all=True))
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "neXgen Engine" in out
-    assert "openclaw" in out.lower()
-
-
 def test_cli_parser_has_info_and_not_the_retired_shell():
     parser = build_parser()
     actions = {a.dest: a for a in parser._subparsers._group_actions}

@@ -147,18 +147,6 @@ def _heartbeat_shim(home: Path) -> str:
     return "%h/.local/bin/agent-sync heartbeat"
 
 
-def _environment_file_lines(home: Path) -> list[str]:
-    """The connector environment the guard must load, with the leading dash.
-
-    The gateway `.env` holds the connector keys in systemd's own syntax, which is
-    what a headless server has. The shell deposit (`secrets.env`) is left out on
-    purpose: systemd skips its `export` lines and would load only part of it.
-    Optional: a machine without a gateway still runs the guard, with the keys
-    its `environment.d` gives the user manager.
-    """
-    return [f"EnvironmentFile=-{home / '.openclaw' / '.env'}"]
-
-
 def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, vault: Path) -> str:
     lines = [
         "[Unit]",
@@ -175,7 +163,6 @@ def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, va
     lines.append(_systemd_env_line("AGENT_ENGINE_ROOT", str(engine_root)))
     if vault_data.resolve() != vault.resolve():
         lines.append(_systemd_env_line("AGENT_VAULT_DATA", str(vault_data)))
-    lines.extend(_environment_file_lines(home))
     lines.append(_systemd_env_line("PATH", _scheduler_path(home)))
     lines.append(f"ExecStart={_guard_shim(home)}")
     return "\n".join(lines) + "\n"
@@ -193,7 +180,6 @@ def _systemd_heartbeat_content(home: Path, engine_root: Path, vault_data: Path, 
     lines.append(_systemd_env_line("AGENT_ENGINE_ROOT", str(engine_root)))
     if vault_data.resolve() != vault.resolve():
         lines.append(_systemd_env_line("AGENT_VAULT_DATA", str(vault_data)))
-    lines.extend(_environment_file_lines(home))
     lines.append(_systemd_env_line("PATH", _scheduler_path(home)))
     lines.append(f"ExecStart={_heartbeat_shim(home)}")
     return "\n".join(lines) + "\n"

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from nexgen_local import cli
+from nexgen_local.cmds import sup as sup_cmds
 from nexgen_local import supervision_costs as costs
 from nexgen_local import supervision_harness as harness
 from nexgen_local import supervision_policy as policy
@@ -110,7 +111,7 @@ def unit(lane, task):
         base="0" * 40, allow=["docs/*.md"], verify="", repo=str(lane),
     )
     state.append_event(
-        task, "attached", unit="prova", role="esecutore", harness="openclaw",
+        task, "attached", unit="prova", role="esecutore", harness="claude",
         session="agent:sviluppo:sup-prova", folder=str(folder),
     )
     return folder
@@ -181,7 +182,7 @@ def test_a_rework_sends_the_card_back_to_running(board, task, unit, capsys, monk
 
 def test_publishing_moves_the_card_to_done_and_closes_the_session(board, task, unit, capsys, monkeypatch):
     from nexgen_local import supervision_publish as publish
-    from nexgen_local.supervision_adapters import openclaw
+    from nexgen_local.supervision_adapters import claude
 
     state.append_event(task, "workboard_card", unit="prova", card=CARD, status="review")
     monkeypatch.setattr(publish, "publish", lambda *a, **k: {
@@ -189,7 +190,8 @@ def test_publishing_moves_the_card_to_done_and_closes_the_session(board, task, u
         "branch": "main", "repo": "checkout", "pushed": False, "command": "",
         "output": "", "remote": "origin", "retirement": None,
     })
-    monkeypatch.setattr(openclaw.OpenClawAdapter, "close_session", lambda self, session: "sessione archiviata")
+    monkeypatch.setattr(claude.ClaudeAdapter, "close_session", lambda self, session: "sessione archiviata")
+    monkeypatch.setattr(sup_cmds, "_window_less", lambda name: True)
     capsys.readouterr()
 
     assert cli.main(["sup", "publish", task, "prova", "--repo", "checkout", "--branch", "main"]) == 0

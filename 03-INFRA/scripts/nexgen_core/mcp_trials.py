@@ -1,10 +1,9 @@
-"""Trying an MCP server before committing to it: this machine only, behind the gateway (direct in OpenClaw), and it expires.
+"""Trying an MCP server before committing to it: this machine only, behind the gateway, and it expires.
 
 A server you only want to look at should not have to be added to the manifest (which every machine syncs) and
 then remembered and removed. A trial is the other thing: written to this machine's state directory, never to the
-Vault, served by the gateway like any lazy server (or mounted directly in OpenClaw, which has no gateway), and gone
-by itself after its time (24 hours unless told otherwise, a week at most). For the four gateway CLIs it lives in
-no config file; for OpenClaw it is unmounted at the next sync following expiration or drop.
+Vault, served by the gateway like any lazy server, and gone
+by itself after its time (24 hours unless told otherwise, a week at most). It lives in no config file.
 
 `promote` turns a trial into a real manifest entry (which then syncs); `drop` ends it now.
 """
@@ -108,7 +107,7 @@ def drop(name: str) -> bool:
 
 
 def purge_expired(now: float | None = None) -> list[str]:
-    """Forgets the trials whose time is up; remembers them as purged so OpenClaw unmounts them at next sync."""
+    """Forgets the trials whose time is up; remembers them as purged so the next sync drops them everywhere."""
     moment = time.time() if now is None else now
     trials = _load()
     gone = sorted(name for name, info in trials.items() if info["expires"] <= moment)
@@ -119,7 +118,7 @@ def purge_expired(now: float | None = None) -> list[str]:
 
 
 def retired_names(now: float | None = None) -> set[str]:
-    """Trial names that have expired or been purged, so OpenClaw unmounts them at next sync."""
+    """Trial names that have expired or been purged, so the next sync drops them everywhere."""
     data = _load_data()
     moment = time.time() if now is None else now
     trials = _load()

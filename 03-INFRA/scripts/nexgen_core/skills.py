@@ -81,7 +81,7 @@ class SkillMaterializer:
         #: Le cartelle da cui i runtime scoprono le skill da soli. Un
         #: installer di terze parti ci lascia la propria copia, e da lì viene
         #: caricata sempre: è il contrario di pigra. Il motore la sposta.
-        #: OpenCode, OpenClaw e Codex leggono la stessa `~/.agents/skills`: un
+        #: OpenCode e Codex leggono la stessa `~/.agents/skills`: un
         #: target può quindi condividere la cartella con un altro, e una skill
         #: resta in vita finché almeno uno dei due la nomina.
         self.dirs_by_target: dict[str, tuple[Path, ...]] = {
@@ -89,7 +89,6 @@ class SkillMaterializer:
             "antigravity": (self.gemini_dir, self.gemini_config_dir, self.gemini_legacy_dir),
             "codex": (self.active_dir, self.codex_dir),
             "opencode": (self.active_dir, self.opencode_dir, self.opencode_native_dir),
-            "openclaw": (self.active_dir,),
         }
 
         #: Every folder a runtime discovers on its own: the pruning pass looks at all

@@ -79,7 +79,7 @@ def check_mcp_commands(vault_data: Path, home: Path) -> CheckOutcome:
     """
     renderer = McpRenderer(vault_data=vault_data, home=home)
     missing: dict[str, set[str]] = {}
-    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode", "openclaw"):
+    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode"):
         try:
             servers = renderer.load_resolved_servers(cli)
         except Exception:  # noqa: BLE001  # nexgen: allow reason="the names check already reports an unresolvable manifest"

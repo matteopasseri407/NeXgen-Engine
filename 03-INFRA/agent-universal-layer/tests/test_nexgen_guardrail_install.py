@@ -493,10 +493,7 @@ def test_a_manifest_that_still_declares_a_posture_gets_one_info_line(tmp_path):
 
     assert outcome is not None
     assert outcome.id == "permissions.posture" and outcome.severity == Severity.OK
-    assert outcome.message == (
-        "posture is no longer applied: each app's own setting decides, except OpenClaw, whose "
-        "plugin reads 'posture' in its own nexgen.config.json and behaves as bypass without it"
-    )
+    assert outcome.message == "posture is no longer applied: each app's own setting decides"
     assert outcome.action is None
 
 

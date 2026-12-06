@@ -144,7 +144,7 @@ def profile_dir_for(home: Path | None = None) -> Path:
     """The debug profile directory under a named home.
 
     Chrome is started with the home it is started for, and a caller reasoning
-    about another machine's home (the OpenClaw node configuration of a copy, a
+    about another machine's home (a copy, a
     test) needs the same answer without asking this one. `get_profile_dir` is
     this function with no home named, so the two can never disagree.
     """

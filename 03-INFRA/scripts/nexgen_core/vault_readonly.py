@@ -2,7 +2,7 @@
 """The vault's one write path: which checkout may commit, and what a reader does.
 
 A server keeps more than one copy of the vault: the bare repository, the
-worktree the vault-library serves, and the clone the OpenClaw gateway reads.
+worktree the vault-library serves, and the clones other machines read.
 Only the served worktree has a person behind it, through the vault-library
 tools. The clone is a reader, and a reader that commits diverges: that is how
 four unpublished commits ended up on a server next to a history that could no

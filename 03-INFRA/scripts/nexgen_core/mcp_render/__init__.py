@@ -60,8 +60,7 @@ def http_bridge_entry(renderer, srv: dict[str, Any]) -> dict[str, Any]:
     `node mcp-http-bridge.mjs <url> <token variable name> <package>`: the bridge
     reads the bearer from that variable in the environment of the process that
     starts it, so no generated config ever holds the value. Antigravity and the
-    Desktop app both write exactly this shape; OpenClaw writes its own variant,
-    which adds its `${VAR}` references for it to substitute at spawn.
+    Desktop app both write exactly this shape.
     """
     bridge_script = renderer.engine_root / "agent-universal-layer" / "mcp" / "mcp-http-bridge.mjs"
     auth_env = srv.get("auth", {}).get("env") if isinstance(srv.get("auth"), dict) else ""
@@ -112,20 +111,6 @@ def merge_entry(previous: Any, fresh: dict[str, Any], owned: frozenset[str]) -> 
     merged = {key: value for key, value in previous.items() if key not in owned}
     merged.update(fresh)
     return merged
-
-
-def servers_written_for(renderer, cli: str) -> dict[str, Any]:
-    """The servers `cli`'s own file must carry on this machine, as its dialect writes them.
-
-    Asked by the doctor, so its verdict and the render cannot disagree. Antigravity's
-    list depends on whether OpenClaw drives the same `agy`; every other CLI writes the
-    resolved manifest as it is.
-    """
-    if cli == "antigravity":
-        from nexgen_core.mcp_render.antigravity import _expected_servers
-
-        return _expected_servers(renderer)
-    return renderer.load_resolved_servers(cli)
 
 
 def write_json_config(renderer, path: Path, before: dict[str, Any], after: dict[str, Any]) -> bool:

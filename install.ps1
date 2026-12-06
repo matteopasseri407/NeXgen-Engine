@@ -8,21 +8,10 @@
 #
 #   .\install.ps1                      preflight, questions, and next step
 #   .\install.ps1 -Check               checks only, no questions and no writes
-#   .\install.ps1 -Role server         headless Linux always-on gateway
-#   .\install.ps1 -Role node           connects as a node to an existing gateway
-#   .\install.ps1 -Role node -ExecPolicy full
-#                                      the same, and this PC never stops on an exec approval
-#   .\install.ps1 -Role standalone     local PC with its own gateway
 
 [CmdletBinding()]
 param(
     [switch]$Check,
-    [string]$Role,
-    [string]$Target,
-    [string]$ExecPolicy,
-    [string]$Join,
-    [string]$NodeName,
-    [switch]$Force,
     [Parameter(ValueFromRemainingArguments = $true)] [string[]]$Rest
 )
 
@@ -42,12 +31,6 @@ if (-not $env:AGENT_ENGINE_ROOT -and -not (Test-Path (Join-Path $HOME '.nexgen-e
 
 $forward = @()
 if ($Check)  { $forward += '--check' }
-if ($Role)   { $forward += @('--role', $Role) }
-if ($Target) { $forward += @('--target', $Target) }
-if ($ExecPolicy) { $forward += @('--exec-policy', $ExecPolicy) }
-if ($Join)     { $forward += @('--join', $Join) }
-if ($NodeName) { $forward += @('--node-name', $NodeName) }
-if ($Force)    { $forward += '--force' }
 if ($Rest)   { $forward += $Rest }
 
 $found = $null
