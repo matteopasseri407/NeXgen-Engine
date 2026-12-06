@@ -5,6 +5,7 @@ that change one field of one entry edit the text inside that entry's block and l
 """
 from __future__ import annotations
 
+import json
 import re
 
 
@@ -27,3 +28,45 @@ def entry_span(text: str, name: str) -> tuple[int, int] | None:
         else:
             break
     return match.start(), end
+
+
+def set_entry_list(text: str, name: str, key: str, values: list[str]) -> str | None:
+    """The manifest text with one list field of one entry set, or None if it cannot be done safely.
+
+    Only that line (and a block-style list beneath it) is replaced: the entry's
+    other fields, comments outside it and every other entry keep their bytes.
+    A field declared in a shape this writer does not own -- a scalar, a nested
+    map -- is refused instead of guessed at, and the caller sends the person to
+    edit it by hand. A missing field is inserted at the end of the entry.
+    """
+    span = entry_span(text, name)
+    if span is None:
+        return None
+    start, end = span
+    lines = text[start:end].splitlines(keepends=True)
+    key_re = re.compile(rf"^    {re.escape(key)}:(.*)$")
+    for index, line in enumerate(lines):
+        match = key_re.match(line.rstrip("\r\n"))
+        if not match:
+            continue
+        if match.group(1).strip() and not match.group(1).strip().startswith("["):
+            return None
+        stop = index + 1
+        while stop < len(lines) and lines[stop].startswith("      "):
+            stop += 1
+        ending = "\r\n" if line.endswith("\r\n") else "\n"
+        lines[index:stop] = [f"    {key}: {_flow_list(values)}{ending}"]
+        return text[:start] + "".join(lines) + text[end:]
+    insert_at = len(lines)
+    while insert_at > 1 and lines[insert_at - 1].strip() == "":
+        insert_at -= 1
+    if not lines[insert_at - 1].endswith(("\n", "\r")):
+        lines[insert_at - 1] += "\n"
+    lines.insert(insert_at, f"    {key}: {_flow_list(values)}\n")
+    return text[:start] + "".join(lines) + text[end:]
+
+
+def _flow_list(values: list[str]) -> str:
+    """A YAML flow list of plain strings, quoted the way json.dumps writes them."""
+    return "[" + ", ".join(json.dumps(value, ensure_ascii=False) for value in values) + "]"
+

@@ -6,6 +6,7 @@ stays its own module: this is just the hook into the dispatcher.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 from nexgen_core.i18n import t
@@ -153,6 +154,14 @@ def _register_mcp_inspection(msub) -> None:
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     a.set_defaults(func=cmd_mcp_plan)
 
+    a = msub.add_parser("target", help=t("Turn one server on or off for one CLI, in the manifest"))
+    a.add_argument("name", help=t("Server name in the manifest"))
+    a.add_argument("--cli", required=True, choices=CLIS, help=t("The CLI to change"))
+    a.add_argument("state", choices=["on", "off"], help=t("on or off"))
+    a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    a.set_defaults(func=cmd_mcp_target)
+
     a = msub.add_parser("check", help=t("Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)"))
     a.add_argument("--cli", choices=CLIS, help=t("Only this CLI"))
     a.add_argument("--timeout", type=float, default=90.0, help=t("Seconds to wait for the gateway's index (backends are started to build it)"))
@@ -293,6 +302,25 @@ def cmd_mcp_plan(args) -> int:
     from nexgen_core import mcp_plan
 
     return mcp_plan.main(as_json=getattr(args, "json", False))
+
+
+def _emit_result(code: int, message: str, payload: dict | None, as_json: bool) -> int:
+    """One answer shape for the bot-facing verbs: JSON on success, the sentence on failure."""
+    if as_json and payload is not None:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return code
+    print(message, file=sys.stderr if code else sys.stdout)
+    return code
+
+
+def cmd_mcp_target(args) -> int:
+    from nexgen_core.mcp_add import set_server_target
+
+    code, message, payload = set_server_target(
+        args.name, args.cli, args.state == "on",
+        dry_run=getattr(args, "dry_run", False),
+    )
+    return _emit_result(code, message, payload, getattr(args, "json", False))
 
 
 def cmd_mcp_check(args) -> int:

@@ -409,6 +409,32 @@ def _load_live(cli: str) -> dict | None:
     return {}
 
 
+def replace_manifest_text(manifest_path: Path, raw_text: str, new_text: str) -> tuple[bool, str, Path | None]:
+    """Backup, validate the candidate, swap it in: the one write-out every manifest edit shares.
+
+    `mcp add`, `mcp target` and `mcp remove` all reach the disk through here, so
+    "a manifest that never existed in an invalid state" is one rule, not three.
+    The candidate is validated from a tmpfile BEFORE the replacement; the `.bak`
+    covers the window a crash could otherwise leave open.
+    """
+    bak = _secure_backup(manifest_path, raw_text)
+    candidate = manifest_path.with_name(f"{manifest_path.name}.{os.getpid()}.candidate")
+    try:
+        _atomic_write_text(candidate, new_text)
+        load_mcp_manifest(candidate)
+    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
+        with contextlib.suppress(OSError):
+            candidate.unlink(missing_ok=True)
+        return False, t("the new entries would break the manifest ({error}); nothing was written.", error=exc), bak
+    try:
+        os.replace(candidate, manifest_path)
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            candidate.unlink(missing_ok=True)
+        return False, t("could not write the manifest ({error}); nothing changed.", error=exc), bak
+    return True, t("manifest updated"), bak
+
+
 def _insert_server_stubs_impl(manifest_path: Path, stubs: list[str]) -> tuple[bool, str, Path | None]:
     """Appends stubs under the top-level `servers:` block: locked,
     validate-before-replace, with backup.
@@ -462,25 +488,8 @@ def _insert_server_stubs_impl(manifest_path: Path, stubs: list[str]) -> tuple[bo
         new_lines = lines[:end] + [""] + stubs + lines[end:]
         new_text = "\n".join(new_lines) + ("\n" if raw_text.endswith("\n") else "")
 
-        bak = _secure_backup(manifest_path, raw_text)
-        # Validate the CANDIDATE, not the result: a tmpfile carrying the new
-        # text is loaded with the same loader the sync will use. Only after
-        # it proves valid does the atomic rename swap it in.
-        candidate = manifest_path.with_name(f"{manifest_path.name}.{os.getpid()}.candidate")
-        try:
-            _atomic_write_text(candidate, new_text)
-            load_mcp_manifest(candidate)
-        except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
-            with contextlib.suppress(OSError):
-                candidate.unlink(missing_ok=True)
-            return False, t("the new entries would break the manifest ({error}); nothing was written.", error=exc), bak
-        try:
-            os.replace(candidate, manifest_path)
-        except OSError as exc:
-            with contextlib.suppress(OSError):
-                candidate.unlink(missing_ok=True)
-            return False, t("could not write the manifest ({error}); nothing changed.", error=exc), bak
-        return True, t("manifest updated"), bak
+        ok, message, bak = replace_manifest_text(manifest_path, raw_text, new_text)
+        return ok, message, bak
     finally:
         lock.release()
 
