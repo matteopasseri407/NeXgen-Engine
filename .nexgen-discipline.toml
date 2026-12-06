@@ -82,4 +82,9 @@ test_removal_ok = [
   # entry below is a test of the OpenClaw wiring that goes with the wiring it proved.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_anthropic_catalog.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_flat_wiring.py",
+  # Every test file named for OpenClaw, and the roles, node and service tests of its gateway.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_*openclaw*.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_node_transition.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_role_node_install.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_bridge*.py",
 ]
