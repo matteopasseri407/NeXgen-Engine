@@ -145,3 +145,89 @@ def test_a_command_that_does_not_answer_is_a_warning_not_an_exception(tmp_path, 
 
     assert next(o for o in outcomes if o.id == "orca.paired").severity == Severity.WARN
     assert next(o for o in outcomes if o.id == "orca.mcp_duplicates").severity == Severity.WARN
+
+
+# ------------------------------- the Linux unit that runs the Orca server
+
+
+def _linux_home(tmp_path: Path, exec_start: str = "/usr/local/bin/orca serve") -> Path:
+    """A fake home with one user unit and the secrets deposit it should load."""
+    home = tmp_path / "home"
+    unit = home / ".config" / "systemd" / "user" / "orca-serve.service"
+    unit.parent.mkdir(parents=True)
+    unit.write_text(f"[Service]\nExecStart={exec_start}\n", encoding="utf-8")
+    deposit = home / ".config" / "nexgen" / "secrets.env"
+    deposit.parent.mkdir(parents=True)
+    deposit.write_text("export VAULT_LIBRARY_TOKEN=fake\n", encoding="utf-8")
+    return home
+
+
+def _dropin(home: Path) -> Path:
+    return home / ".config" / "systemd" / "user" / "orca-serve.service.d" / "10-nexgen-deposit.conf"
+
+
+def test_an_orca_unit_without_the_deposit_dropin_is_a_warning(tmp_path, monkeypatch):
+    monkeypatch.setattr(orca_checks, "_linux", lambda: True)
+
+    outcome = orca_checks.check_orca_secrets_deposit(_linux_home(tmp_path))
+
+    assert outcome.severity is Severity.WARN
+    assert "401" in outcome.message
+    assert "nexgen doctor --fix" in (outcome.action or "")
+    assert "daemon-reload" in (outcome.action or "")
+
+
+def test_the_fix_writes_the_dropin_and_leaves_the_restart_to_the_person(tmp_path, monkeypatch):
+    monkeypatch.setattr(orca_checks, "_linux", lambda: True)
+    home = _linux_home(tmp_path)
+
+    outcome = orca_checks.check_orca_secrets_deposit(home, fix=True)
+
+    text = _dropin(home).read_text(encoding="utf-8")
+    assert text.startswith("[Service]\n")
+    assert "ExecStartPre=/bin/sh -c 'umask 077; sed -E \"s/^export[[:space:]]+//\" " in text
+    assert f"{home / '.config' / 'nexgen' / 'secrets.env'} > %t/nexgen-secrets.env'" in text
+    assert "EnvironmentFile=-%t/nexgen-secrets.env" in text
+    assert "restart" in outcome.message.lower()
+    assert "systemctl --user restart orca-serve.service" in outcome.message
+
+
+def test_an_orca_unit_with_the_dropin_is_green(tmp_path, monkeypatch):
+    monkeypatch.setattr(orca_checks, "_linux", lambda: True)
+    home = _linux_home(tmp_path, exec_start="/usr/local/bin/orca-ide serve --port 8787")
+    _dropin(home).parent.mkdir(parents=True)
+    _dropin(home).write_text("[Service]\n", encoding="utf-8")
+
+    outcome = orca_checks.check_orca_secrets_deposit(home)
+
+    assert outcome.severity is Severity.OK
+
+
+def test_a_unit_that_does_not_serve_orca_is_not_the_one(tmp_path, monkeypatch):
+    monkeypatch.setattr(orca_checks, "_linux", lambda: True)
+    home = _linux_home(tmp_path, exec_start="/usr/local/bin/orca pair devices")
+
+    outcome = orca_checks.check_orca_secrets_deposit(home)
+
+    assert outcome.severity is Severity.OK
+    assert "No user unit" in outcome.message
+
+
+def test_a_machine_without_the_deposit_has_nothing_to_warn_about(tmp_path, monkeypatch):
+    monkeypatch.setattr(orca_checks, "_linux", lambda: True)
+    home = _linux_home(tmp_path)
+    (home / ".config" / "nexgen" / "secrets.env").unlink()
+
+    outcome = orca_checks.check_orca_secrets_deposit(home)
+
+    assert outcome.severity is Severity.OK
+    assert "nothing to load" in outcome.message
+
+
+def test_the_deposit_check_does_not_run_outside_linux(tmp_path, monkeypatch):
+    monkeypatch.setattr(orca_checks, "_linux", lambda: False)
+
+    outcome = orca_checks.check_orca_secrets_deposit(_linux_home(tmp_path))
+
+    assert outcome.severity is Severity.OK
+    assert "Linux" in outcome.message

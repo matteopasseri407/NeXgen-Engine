@@ -190,7 +190,7 @@ class Doctor:
             """Register one check. Nothing runs here: the schedule runs it."""
             checks.append(schedule.Check(check_id, produce, resource))
 
-        _environment_checks(run, self)
+        _environment_checks(run, self, apply_remedies)
         if self.vault_data.is_dir():
             _git_checks(run, self)
             _mcp_and_module_checks(run, self)
@@ -207,7 +207,7 @@ class Doctor:
         return schedule.run(checks, deadline_seconds=self.deadline_seconds)
 
 
-def _environment_checks(run, doc: Doctor) -> None:
+def _environment_checks(run, doc: Doctor, apply_remedies: bool = False) -> None:
     """The machine itself: its folders, its launchers, its last cycle, and the
     CLIs that read what a render wrote."""
     vault, home, state = doc.vault_data, doc.home, doc.state_dir
@@ -222,6 +222,12 @@ def _environment_checks(run, doc: Doctor) -> None:
     # exactly like a working guardrail, so the doctor says which of the two this machine is in.
     run("guardrail.codex_trust", lambda: check_codex_guardrail_trust(home))
     run("orca", lambda: __import__("nexgen_core.checks.orca_checks", fromlist=["check_orca"]).check_orca(home, vault))
+    # The unit Orca runs as never loads `~/.config/nexgen/secrets.env` by itself:
+    # the bots it starts then answer 401 from the Vault. Linux/systemd only.
+    run("orca.secrets_deposit",
+        lambda: __import__("nexgen_core.checks.orca_checks",
+                           fromlist=["check_orca_secrets_deposit"]).check_orca_secrets_deposit(
+            home, fix=apply_remedies))
     # A `posture:` block in the private manifest is no longer applied: one line says so
     # instead of failing, because the value left in the manifest is the owner's to remove.
     run("permissions.posture", lambda: check_permission_posture(vault))

@@ -2,6 +2,8 @@
 
 Four read-only facts: the CLI and its version, a paired device, an MCP server the
 manifest also mounts, and an instruction copy past the tightest harness limit.
+Plus, on Linux, whether the user unit that runs the Orca server loads the secrets
+deposit its bots read: that one is read-only too unless the doctor asks for the fix.
 WARN at worst; an absent Orca is a silent OK. Every command has a short timeout
 and no exception leaves this module.
 """
@@ -21,6 +23,13 @@ from nexgen_core.paths import mcp_manifest
 from nexgen_core.report import CheckOutcome, Severity
 
 COMMAND_TIMEOUT_SECONDS = 5  #: a reporting command; anything slower is a hang
+
+#: The drop-in the engine writes so the Orca unit's ExecStartPre can load the deposit.
+DEPOSIT_DROPIN = "10-nexgen-deposit.conf"
+
+#: The deposit as it is on disk: `export NAME=value` lines, which `EnvironmentFile=`
+#: refuses, so the drop-in strips the `export` into the runtime dir instead.
+DEPOSIT_ENV = Path(".config") / "nexgen" / "secrets.env"
 
 #: The IDE CLI prints three parts (`1.4.292`); GNOME Orca, the screen reader some Linux
 #: machines ship at `/usr/bin/orca`, prints `Orca 46.1` and must not match.
@@ -132,6 +141,90 @@ def _instruction_copies(home: Path) -> list[CheckOutcome]:
                   t("An Orca instruction copy is past the tightest harness limit ({limit} bytes): {copies}. "
                     "The harness drops the end of it without saying so.", limit=limit, copies=", ".join(over)),
                   t("Start a new Orca session so the copy is rebuilt, or move task-specific content out of the canonical file."))]
+
+
+def _linux() -> bool:
+    """Whether this is the platform whose user units this check reads."""
+    return sys.platform.startswith("linux")
+
+
+def _units_serving_orca(unit_dir: Path) -> list[Path]:
+    """The user units whose `ExecStart` runs the Orca server (`orca`/`orca-ide` + `serve`)."""
+    found: list[Path] = []
+    for unit in sorted(unit_dir.glob("*.service")):
+        try:
+            text = unit.read_text(encoding="utf-8", errors="replace")
+        except OSError:  # nexgen: allow reason="a unit that cannot be read is not evidence of a missing drop-in"
+            continue
+        for line in text.splitlines():
+            if not line.strip().startswith("ExecStart"):
+                continue
+            words = line.split("=", 1)[-1].replace('"', " ").split()
+            names = {Path(word).name for word in words}
+            if names & {"orca", "orca-ide"} and "serve" in names:
+                found.append(unit)
+                break
+    return found
+
+
+def _deposit_dropin(home: Path) -> str:
+    """The unit fragment: a private copy without `export` in tmpfs, then load it.
+
+    `%t` is the user manager's runtime dir, so no persistent copy of the secrets
+    is made, and `EnvironmentFile=-` keeps a missing copy from stopping the unit.
+    """
+    deposit = home / DEPOSIT_ENV
+    return (
+        "[Service]\n"
+        'ExecStartPre=/bin/sh -c \'umask 077; sed -E "s/^export[[:space:]]+//" '
+        f"{deposit} > %t/nexgen-secrets.env'\n"
+        "EnvironmentFile=-%t/nexgen-secrets.env\n"
+    )
+
+
+def check_orca_secrets_deposit(home: Path, *, fix: bool = False) -> CheckOutcome:
+    """Does the user unit that runs the Orca server load the secrets deposit?
+
+    Claude reads `${VAULT_LIBRARY_TOKEN}` from its environment, so a unit that
+    never loads `~/.config/nexgen/secrets.env` leaves every bot it starts without
+    the token, and the Vault answers 401. The drop-in copies the deposit without
+    its `export` words into the runtime dir, where `EnvironmentFile=` accepts it.
+    The engine writes the drop-in under `--fix` and never restarts the service: a
+    person does that, because a restart cuts the sessions running on it.
+    """
+    if not _linux():
+        return _line("orca.secrets_deposit", True,
+                     t("The Orca server's secrets deposit is checked on Linux/systemd only."))
+    unit_dir = home / ".config" / "systemd" / "user"
+    units = _units_serving_orca(unit_dir)
+    if not units:
+        return _line("orca.secrets_deposit", True, t("No user unit runs the Orca server here."))
+    if not (home / DEPOSIT_ENV).is_file():
+        return _line("orca.secrets_deposit", True,
+                     t("No secrets deposit exists here, so the Orca server has nothing to load."))
+    missing = [unit for unit in units if not (unit.parent / f"{unit.name}.d" / DEPOSIT_DROPIN).is_file()]
+    if not missing:
+        return _line("orca.secrets_deposit", True, t("The Orca server unit loads the secrets deposit."))
+    names = ", ".join(unit.name for unit in missing)
+    restart = t("restart the service yourself: systemctl --user daemon-reload and "
+                "systemctl --user restart {units}", units=names)
+    if fix:
+        from nexgen_core.files import write_text_if_changed
+
+        for unit in missing:
+            dropin = unit.parent / f"{unit.name}.d" / DEPOSIT_DROPIN
+            dropin.parent.mkdir(parents=True, exist_ok=True)
+            write_text_if_changed(dropin, _deposit_dropin(home))
+        return _line("orca.secrets_deposit", False,
+                     t("The secrets deposit drop-in is written for {units}; {restart}.", units=names, restart=restart),
+                     t("Run 'systemctl --user daemon-reload' and restart the Orca service yourself."))
+    return CheckOutcome(
+        id="orca.secrets_deposit",
+        severity=Severity.WARN,
+        message=t("The Orca server unit does not load the secrets deposit, so the bots it starts answer 401 "
+                  "from the Vault ({units}).", units=names),
+        action=t("Run 'nexgen doctor --fix' to write the drop-in, then {restart}.", restart=restart),
+    )
 
 
 def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
