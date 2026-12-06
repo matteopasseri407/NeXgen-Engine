@@ -8,6 +8,7 @@ export function EngineMissing({ engine }: { engine: Engine }) {
     <Callout tone="warning" title="Il motore non risponde">
       <Stack gap="xs">
         <Text size="sm">Non trovo il comando nexgen, quindi non c'è niente da leggere.</Text>
+        {engine.refused ? <Text size="xs">{engine.refused}</Text> : null}
         {tried ? (
           <Text size="xs" muted>
             Ho guardato qui: {tried}

@@ -1,8 +1,10 @@
 // Il ponte con il motore NeXgen: trova `nexgen`, lancia i comandi che già stampano JSON e
-// traduce la risposta nelle forme che i pannelli leggono. Nessuna scrittura, nessun file del
-// motore toccato: solo comandi in lettura, più il file che dice quando è finito l'ultimo giro.
-import { exec, execFile } from 'node:child_process'
+// traduce la risposta nelle forme che i pannelli leggono. I comandi che il plugin può lanciare
+// stanno tutti in commands.ts; qui si legge soltanto, più il file che dice quando è finito
+// l'ultimo giro.
+import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
 import type {
   Alignment,
   CliCounts,
@@ -26,13 +28,6 @@ export const CLIS: readonly { key: CliKey; label: string }[] = [
 ]
 
 const IS_WIN = process.platform === 'win32'
-
-// Quanto aspettare ogni comando. Il doctor è il più lento: sulla macchina del proprietario
-// `info` e `doctor` stanno sui 7 secondi, `plan` sui 3.
-const INFO_MS = 25_000
-const DOCTOR_MS = 25_000
-const PLAN_MS = 15_000
-const MCP_PLAN_MS = 20_000
 
 // --- Dove sta il motore ------------------------------------------------------
 
@@ -72,15 +67,22 @@ function inPath(name: string): string | null {
  */
 export function findEngine(override: string): Engine {
   const tried: string[] = []
+  let refused: string | null = null
   const consider = (path: string, how: string): Engine | null => {
     tried.push(path)
-    return existsSync(path) ? { found: true, path, how, tried } : null
+    if (!isEngineFile(path, IS_WIN)) return null
+    return existsSync(path) ? { found: true, path, how, tried, refused } : null
   }
 
   const clean = override.trim().replace(/^"(.*)"$/, '$1')
   if (clean) {
-    const hit = consider(clean, 'impostazione')
-    if (hit) return hit
+    if (!isEngineFile(clean, IS_WIN)) {
+      refused =
+        'Il file indicato in Impostazioni non si chiama nexgen, nexgen.cmd, nexgen.exe o nexgen.bat: non lo uso.'
+    } else {
+      const hit = consider(clean, 'impostazione')
+      if (hit) return hit
+    }
   }
 
   const h = home()
@@ -98,44 +100,85 @@ export function findEngine(override: string): Engine {
     if (hit) return hit
   }
 
-  return { found: false, path: null, how: null, tried }
+  return { found: false, path: null, how: null, tried, refused }
 }
 
 // --- Lanciare un comando -----------------------------------------------------
 
-type Run = { ok: true; text: string } | { ok: false; message: string }
+export type Run =
+  | { ok: true; text: string }
+  | { ok: false; message: string; outdated: boolean }
+
+/** Cosa scrive argparse quando il comando o un'opzione non esistono: è un motore vecchio. */
+const OUTDATED = /invalid choice|unrecognized arguments|no such option|unknown command/i
+const MAX_OUTPUT = 8 * 1024 * 1024
 
 /**
- * Lancia il motore e aspetta. Su Windows il launcher è un `.cmd`, che Node non esegue senza una
- * shell: in quel caso si passa da cmd.exe, con il percorso fra virgolette. Gli argomenti sono
- * costanti scritte qui sopra, quindi comporli in una riga non apre spazio a input altrui.
+ * Lancia il motore e aspetta. Gli argomenti arrivano da commands.ts e sono controllati ancora
+ * qui. Su Windows un launcher `.cmd` non parte senza cmd.exe: la riga che gli si passa è fatta
+ * solo dal percorso, già ripulito da ogni carattere speciale, e da argomenti di lettere e cifre.
+ * `onLine` riceve ogni riga man mano che il comando la scrive.
  */
-export function runEngine(engine: Engine, args: readonly string[], timeoutMs: number): Promise<Run> {
-  if (!engine.found || !engine.path) {
-    return Promise.resolve({ ok: false, message: 'il comando nexgen non è stato trovato' })
-  }
+export function runEngine(
+  engine: Engine,
+  args: readonly string[],
+  timeoutMs: number,
+  onLine?: (line: string) => void
+): Promise<Run> {
+  const refuse = (message: string): Promise<Run> => Promise.resolve({ ok: false, message, outdated: false })
+  if (!engine.found || !engine.path) return refuse('il comando nexgen non è stato trovato')
   const path = engine.path
+  if (!isEngineFile(path, IS_WIN) || !argumentsAreSafe(args)) {
+    return refuse('il comando non è sicuro da lanciare')
+  }
   return new Promise((resolve) => {
-    const done = (error: Error | null, stdout: string, stderr: string): void => {
-      if (error) {
-        const first = String(stderr || error.message || '')
-          .trim()
-          .split(/\r?\n/)[0]
-        resolve({ ok: false, message: first || 'il comando non ha risposto' })
+    const viaCmd = IS_WIN && /\.(cmd|bat)$/i.test(path)
+    const options = { windowsHide: true, windowsVerbatimArguments: viaCmd }
+    const child = viaCmd
+      ? spawn('cmd.exe', ['/d', '/s', '/c', `""${path}" ${args.join(' ')}"`], options)
+      : spawn(path, args, options)
+    let out = ''
+    let err = ''
+    let pending = ''
+    let settled = false
+    const finish = (run: Run): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(run)
+    }
+    const timer = setTimeout(() => {
+      child.kill()
+      finish({ ok: false, message: 'il comando ci mette troppo a rispondere', outdated: false })
+    }, timeoutMs)
+    child.stdout.on('data', (chunk) => {
+      const text = String(chunk)
+      if (out.length < MAX_OUTPUT) out += text
+      if (!onLine) return
+      pending += text
+      const lines = pending.split(/\r?\n/)
+      pending = lines.pop() ?? ''
+      for (const line of lines) if (line.trim()) onLine(line)
+    })
+    child.stderr.on('data', (chunk) => {
+      if (err.length < MAX_OUTPUT) err += String(chunk)
+    })
+    child.on('error', (error) => {
+      finish({ ok: false, message: error.message || 'il comando non è partito', outdated: false })
+    })
+    child.on('close', (code) => {
+      if (onLine && pending.trim()) onLine(pending)
+      if (code === 0) {
+        finish({ ok: true, text: out })
         return
       }
-      resolve({ ok: true, text: String(stdout) })
-    }
-    const options = { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, windowsHide: true }
-    if (IS_WIN && /\.(cmd|bat)$/i.test(path)) {
-      exec(`"${path}" ${args.join(' ')}`, options, done)
-      return
-    }
-    execFile(path, args, options, done)
+      const first = (err.trim() || out.trim()).split(/\r?\n/).find((line) => line.trim()) ?? ''
+      finish({ ok: false, message: first || 'il comando non ha risposto', outdated: OUTDATED.test(err) })
+    })
   })
 }
 
-function parse<T>(run: Run): T | null {
+export function parse<T>(run: Run): T | null {
   if (!run.ok) return null
   try {
     return JSON.parse(run.text) as T
@@ -374,9 +417,9 @@ export async function loadStato(engine: Engine): Promise<Stato> {
     return buildStato({ engine, info: null, doctor: null, plan: null, lastCycle: null, failures: [] })
   }
   const [infoRun, doctorRun, planRun] = await Promise.all([
-    runEngine(engine, ['info', '--json'], INFO_MS),
-    runEngine(engine, ['doctor', '--json', '--summary'], DOCTOR_MS),
-    runEngine(engine, ['plan', '--json'], PLAN_MS)
+    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs),
+    runEngine(engine, COMMANDS.doctor.build(), COMMANDS.doctor.timeoutMs),
+    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs)
   ])
   return buildStato({
     engine,
@@ -393,8 +436,8 @@ export async function loadStrumenti(engine: Engine): Promise<Strumenti> {
     return buildStrumenti({ engine, info: null, mcpPlan: null, failures: [] })
   }
   const [infoRun, mcpRun] = await Promise.all([
-    runEngine(engine, ['info', '--json'], INFO_MS),
-    runEngine(engine, ['mcp', 'plan', '--json'], MCP_PLAN_MS)
+    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs),
+    runEngine(engine, COMMANDS.mcpPlan.build(), COMMANDS.mcpPlan.timeoutMs)
   ])
   return buildStrumenti({
     engine,

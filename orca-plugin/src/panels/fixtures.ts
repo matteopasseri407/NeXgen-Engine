@@ -7,7 +7,8 @@ export const statoOk: Stato = {
     found: true,
     path: 'C:\\Users\\esempio\\.local\\bin\\nexgen.cmd',
     how: 'launcher',
-    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd']
+    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd'],
+    refused: null
   },
   error: null,
   version: '3.4.0',
@@ -44,7 +45,8 @@ export const statoAssente: Stato = {
     found: false,
     path: null,
     how: null,
-    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd', 'C:\\Users\\esempio\\.local\\bin\\nexgen.exe']
+    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd', 'C:\\Users\\esempio\\.local\\bin\\nexgen.exe'],
+    refused: null
   },
   error: null,
   version: null,

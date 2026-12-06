@@ -28,3 +28,34 @@ npx -p typescript tsc -p .
 ```
 
 Il percorso del motore si trova da solo. Se il pannello dice che non lo trova, compila **Percorso di nexgen** nelle impostazioni del plugin: serve `nexgen` installato su questa macchina.
+
+## Cosa può lanciare il plugin
+
+Il plugin non apre nessuna connessione di rete e non usa una shell per i suoi comandi. Lancia solo il programma `nexgen`, con argomenti fissi in un elenco, e solo i comandi qui sotto: sono scritti in `src/commands.ts`, e un test controlla che questo elenco e quel file coincidano.
+
+I nomi di server, skill e CLI che arrivano dal motore vengono controllati prima di diventare un argomento: lettere, cifre, punto, trattino e trattino basso, e per le CLI solo `claude`, `codex`, `opencode`, `antigravity`. L'impostazione **Percorso di nexgen** accetta solo un file che si chiama `nexgen`, `nexgen.cmd`, `nexgen.exe` o `nexgen.bat`.
+
+Comandi che leggono soltanto:
+
+    nexgen info --json
+    nexgen doctor --json --summary
+    nexgen plan --json
+    nexgen mcp plan --json
+    nexgen update --check --json
+    nexgen skills update --check --json
+    nexgen mcp update --check --json
+    nexgen orca plan --json
+    nexgen skills update --show NOME
+    nexgen mcp update --show NOME
+    nexgen mcp target NOME --cli CLI on|off --json --dry-run
+    nexgen skill target NOME --cli CLI on|off --json --dry-run
+
+Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato nel pannello:
+
+    nexgen mcp target NOME --cli CLI on|off --json
+    nexgen skill target NOME --cli CLI on|off --json
+    nexgen skills update --approve NOME
+    nexgen mcp update --approve NOME
+    nexgen update --yes --json
+
+Altro il plugin non lancia. L'unico file che legge fuori da `nexgen` è `agent-guard-liveness`, nella cartella di stato del motore, per sapere quando è finito l'ultimo giro.

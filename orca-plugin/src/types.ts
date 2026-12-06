@@ -15,6 +15,8 @@ export type Engine = {
   how: string | null
   /** Ogni percorso provato, in ordine. Serve a dire cosa fare quando non si trova. */
   tried: string[]
+  /** Perché il percorso scritto in Impostazioni non è stato usato, se non è un file `nexgen`. */
+  refused: string | null
 }
 
 /** Un giro di guardia completato: è l'ultimo momento in cui la macchina è stata allineata. */
