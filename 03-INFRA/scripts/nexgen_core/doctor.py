@@ -232,6 +232,7 @@ def _environment_checks(run, doc: Doctor) -> None:
     # Codex runs no hook before a person accepts it in `/hooks`: a registration it skips looks
     # exactly like a working guardrail, so the doctor says which of the two this machine is in.
     run("guardrail.codex_trust", lambda: check_codex_guardrail_trust(home))
+    run("orca", lambda: __import__("nexgen_core.checks.orca_checks", fromlist=["check_orca"]).check_orca(home, vault))
     # A `posture:` block in the private manifest is no longer applied: one line says so
     # instead of failing, because the value left in the manifest is the owner's to remove.
     run("permissions.posture", lambda: check_permission_posture(vault))
