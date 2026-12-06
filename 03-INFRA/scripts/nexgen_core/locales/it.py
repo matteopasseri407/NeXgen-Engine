@@ -1658,4 +1658,22 @@ MESSAGES: dict[str, str] = {
         "Proposto {role}: la persona preme Crea per accettare.",
     "missing {kind}: {names}":
         "mancano {kind}: {names}",
+    "Needs the {bot} bot to exist first.":
+        "Prima deve esistere il bot {bot}.",
+    "Needs Orca first.":
+        "Prima serve Orca.",
+    "Install Orca from https://orca.dev and open it once":
+        "Installa Orca da https://orca.dev e aprilo una volta",
+    "Orca {version}":
+        "Orca {version}",
+    "The doctor does not check yet that the Orca server has the secrets the bots need: confirm it by hand.":
+        "Il doctor non controlla ancora che il server Orca abbia i segreti che servono ai bot: verificalo a mano.",
+    "Orca asks the person to approve it.":
+        "Orca chiede alla persona di approvarlo.",
+    "No screen here.":
+        "Qui non c'è uno schermo.",
+    "Preparing Orca for this machine":
+        "Preparare Orca su questa macchina",
+    "List the steps that prepare Orca here, with their state and who runs each":
+        "Elenca i passi che preparano Orca qui, con lo stato e chi li lancia",
 }

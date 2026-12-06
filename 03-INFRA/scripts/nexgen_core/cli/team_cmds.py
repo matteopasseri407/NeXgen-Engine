@@ -38,7 +38,7 @@ def _load(args):
     return selected, team_plan.read_orca()
 
 
-def _orca_json(state: team_plan.OrcaState) -> dict:
+def orca_json(state: team_plan.OrcaState) -> dict:
     return {"present": state.binary is not None, **({"version": state.version} if state.binary else {})}
 
 
@@ -58,7 +58,7 @@ def cmd_team_plan(args) -> int:
     selected, state = loaded
     entries = team_plan.build_plan(selected, state, resolve_vault_data())
     if args.json:
-        print(json.dumps({"orca": _orca_json(state), "roles": entries}, indent=2, ensure_ascii=False))
+        print(json.dumps({"orca": orca_json(state), "roles": entries}, indent=2, ensure_ascii=False))
         return 0
     if state.binary is None:
         print(t("Orca is not installed on this machine, so the bots cannot be checked."))
@@ -136,7 +136,7 @@ def cmd_team_offer(args) -> int:
         if offer["status"] == "refused":
             break
     if args.json:
-        print(json.dumps({"orca": _orca_json(state), "offers": offers}, indent=2, ensure_ascii=False))
+        print(json.dumps({"orca": orca_json(state), "offers": offers}, indent=2, ensure_ascii=False))
         return code
     todo = [o for o in offers if o["status"] == "proposed"]
     if not any(o["status"] in ("proposed", "offered", "refused", "failed") for o in offers):
