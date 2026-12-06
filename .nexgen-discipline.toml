@@ -118,6 +118,7 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_node_role_flags.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_roles_launcher_home.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_*dsh*.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_unsloth_studio.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_cli_contract.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_contracts.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_local_seat.py",
