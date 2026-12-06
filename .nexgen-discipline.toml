@@ -105,4 +105,11 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/openclaw_patch_fake.py",
   "03-INFRA/agent-universal-layer/tests/fixtures/agy-plugin/*",
   "03-INFRA/agent-universal-layer/tests/fixtures/ccusage-openclaw-*.json",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_bootstrap_runtime.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_info_shell.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_scheduler_units.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_supervision_adapters.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_supervision_mcp.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_vault_one_way.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_session_bus.py",
 ]
