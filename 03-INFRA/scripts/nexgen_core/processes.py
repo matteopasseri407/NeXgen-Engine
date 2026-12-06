@@ -16,11 +16,7 @@ from typing import Any, Callable, Iterator
 #: PowerShell reads all of these as a single quote, not just the ASCII apostrophe.
 _POWERSHELL_QUOTES = "'\u2018\u2019\u201a\u201b"
 
-#: Suffixes Windows starts only by handing the file to a command interpreter. A
-#: batch file is the only one of the three that can wrap something node runs.
-SHIM_SUFFIXES = (".cmd", ".bat", ".ps1")
-
-#: The suffixes among those that are batch files, which is what npm's shims are.
+#: The batch-file suffixes, which is what npm's shims are.
 BATCH_SUFFIXES = (".cmd", ".bat")
 
 #: npm's own shims, and the JavaScript entry each wraps, relative to the shim.
