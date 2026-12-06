@@ -170,3 +170,18 @@ export type ThirdInput = { kind: 'skill' | 'mcp'; name: string }
 export type ThirdResult =
   | { ok: true; text: string }
   | { ok: false; sentence: string; remedy: string }
+
+// --- Preparazione di Orca ------------------------------------------------------------
+
+/** Un passo di `nexgen orca plan --json`. */
+export type OrcaStep = {
+  id: string
+  status: 'done' | 'todo' | 'not-applicable'
+  who: 'bot' | 'person'
+  command: string
+  note: string
+}
+
+export type OrcaPrep =
+  | { ok: true; steps: OrcaStep[] }
+  | { ok: false; message: string; outdated: boolean }

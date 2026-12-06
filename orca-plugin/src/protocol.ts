@@ -1,6 +1,7 @@
 // Il patto fra pannello e worker, scritto una volta sola: entrambi leggono questo file.
 import type {
   Aggiornamenti,
+  OrcaPrep,
   Stato,
   Strumenti,
   ThirdInput,
@@ -26,6 +27,8 @@ declare module 'orca' {
     'interruttore.applica': { input: ToggleInput; output: ToggleResult }
     /** Versione del motore e di quello che c'è di nuovo, skill e server di terzi. */
     'aggiornamenti.get': { output: Aggiornamenti }
+    /** I passi che preparano Orca su questa macchina, dal motore. */
+    'orca.get': { output: OrcaPrep }
     /** Fa partire l'aggiornamento del motore: i passi arrivano con `aggiornamento.passo`, la fine con `aggiornamento.fine`. */
     'aggiornamento.avvia': { output: UpdateStart }
     /** Il testo di cosa cambierebbe approvando una voce di terzi. */

@@ -4,6 +4,7 @@ Due pannelli nella barra laterale destra di Orca, e un worker che parla con il m
 
 - `NeXgen: stato` mostra versione del motore, ultimo giro di allineamento, verdetto del doctor e quante voci vede ogni CLI.
   Ha anche la sezione Aggiornamenti: se c'è una versione nuova del motore, il bottone Aggiorna la installa e mostra i passi mentre avanzano. Le skill e gli strumenti di terzi sono aggiornati, in attesa o ritirati; per quelli in attesa si guarda cosa cambia e poi si approva.
+  C'è anche la Preparazione di Orca: i passi di `nexgen orca plan`, ognuno fatto, da fare o non necessario qui, con la riga da copiare quando tocca alla persona. Nessun bottone crea bot: i bot nascono solo dalla scheda di Orca.
 - `NeXgen: strumenti` mostra un solo elenco di strumenti (server MCP) e di skill, con un interruttore per ognuna delle quattro CLI. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
 
 L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una volta sola, con le CLI in colonna.

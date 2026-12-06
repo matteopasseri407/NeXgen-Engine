@@ -1,7 +1,7 @@
 // I lettori delle risposte del motore che nessun ramo ha ancora fissato del tutto. Tutta la
 // tolleranza sta qui: se il motore cambia un nome di campo, si cambia questo file e le forme
 // in types.ts, e nient'altro.
-import type { EngineUpdate, Switches, TargetPayload, ThirdItem, ThirdState, UpdateStep } from './types'
+import type { EngineUpdate, OrcaStep, Switches, TargetPayload, ThirdItem, ThirdState, UpdateStep } from './types'
 
 type Obj = Record<string, unknown>
 
@@ -154,4 +154,28 @@ export function readUpdateSummary(text: string): { steps: UpdateStep[]; version:
     }
   }
   return { steps, version: firstString(obj, ['version', 'current', 'to', 'installed', 'new_version']) }
+}
+
+// --- Preparazione di Orca -----------------------------------------------------------
+
+/** I passi di `nexgen orca plan --json` (forma scritta nel ramo squadra). */
+export function readOrcaPlan(json: unknown): OrcaStep[] | null {
+  const obj = asObject(json)
+  const list = obj?.steps
+  if (!Array.isArray(list)) return null
+  const steps: OrcaStep[] = []
+  for (const entry of list) {
+    const item = asObject(entry)
+    const id = item ? firstString(item, ['id']) : null
+    if (!item || !id) continue
+    const status = firstString(item, ['status'])
+    steps.push({
+      id,
+      status: status === 'done' ? 'done' : status === 'not-applicable' ? 'not-applicable' : 'todo',
+      who: firstString(item, ['who']) === 'person' ? 'person' : 'bot',
+      command: typeof item.command === 'string' ? item.command : '',
+      note: typeof item.note === 'string' ? item.note : ''
+    })
+  }
+  return steps
 }

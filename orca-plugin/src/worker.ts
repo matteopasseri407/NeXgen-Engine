@@ -2,7 +2,8 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { findEngine, loadStato, loadStrumenti } from './nexgen'
 import { runToggle } from './toggles'
-import type { Aggiornamenti, Stato, Strumenti, ThirdResult, ToggleResult, UpdateStart } from './types'
+import { loadOrcaPrep } from './orca-prep'
+import type { Aggiornamenti, OrcaPrep, Stato, Strumenti, ThirdResult, ToggleResult, UpdateStart } from './types'
 import { loadAggiornamenti, runEngineUpdate, runThird } from './updates'
 
 /** Il percorso scritto in Impostazioni, se c'è: è l'unica impostazione del plugin. */
@@ -53,6 +54,10 @@ export default function activate(orca: OrcaWorkerApi): void {
       orca.panels.post('aggiornamento.fine', run)
     })
     return { ok: true }
+  })
+
+  orca.panels.handle('orca.get', async (): Promise<OrcaPrep> => {
+    return loadOrcaPrep(findEngine(await enginePath(orca)))
   })
 
   orca.panels.handle('terzi.vedi', async (input): Promise<ThirdResult> => {

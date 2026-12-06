@@ -1,6 +1,6 @@
 // Dati di prova per i test e per `orca plugin check`: sono la forma di una risposta vera,
 // accorciata a poche voci. Non contengono percorsi personali.
-import type { Aggiornamenti, Stato, Strumenti } from '../types'
+import type { Aggiornamenti, OrcaPrep, Stato, Strumenti } from '../types'
 
 export const statoOk: Stato = {
   engine: {
@@ -148,4 +148,14 @@ export const aggiornamentiVecchio: Aggiornamenti = {
   engine: { ok: false, message: 'invalid choice', outdated: true },
   skills: { ok: false, message: 'invalid choice', outdated: true },
   mcp: { ok: false, message: 'invalid choice', outdated: true }
+}
+
+export const orcaPiano: OrcaPrep = {
+  ok: true,
+  steps: [
+    { id: 'orca', status: 'done', who: 'person', command: 'Install Orca from https://orca.dev and open it once', note: 'Orca 1.4.248' },
+    { id: 'server-secrets', status: 'not-applicable', who: 'person', command: 'nexgen doctor --json --summary', note: '' },
+    { id: 'panel', status: 'todo', who: 'person', command: 'orca plugin install nexgen.panel', note: 'Orca chiede alla persona di approvarlo.' },
+    { id: 'team', status: 'todo', who: 'bot', command: 'nexgen team offer', note: '' }
+  ]
 }

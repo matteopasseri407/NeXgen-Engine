@@ -20,6 +20,7 @@ import type { PanelContext } from 'orca'
 import type { Stato } from '../types'
 import { Aggiornamenti, listenAggiornamenti, loadAggiornamenti } from './aggiornamenti'
 import { EngineMissing } from './engine-missing'
+import { loadOrca, PreparazioneOrca } from './orca-prep'
 
 /** L'ultima risposta del worker; null finché non arriva. */
 const data = atom<Stato | null>(null)
@@ -42,7 +43,7 @@ async function loadStato(): Promise<void> {
 
 /** Il pulsante rilegge tutto: lo stato subito, gli aggiornamenti dopo, perché sono più lenti. */
 async function load(): Promise<void> {
-  await Promise.all([loadStato(), loadAggiornamenti()])
+  await Promise.all([loadStato(), loadAggiornamenti(), loadOrca()])
 }
 
 /** Gira una volta prima del primo disegno. */
@@ -96,6 +97,7 @@ export default function StatoPanel() {
             </Callout>
           ) : null}
           <Connettori stato={stato} />
+          <PreparazioneOrca />
           <Details stato={stato} />
         </Stack>
       ) : null}
