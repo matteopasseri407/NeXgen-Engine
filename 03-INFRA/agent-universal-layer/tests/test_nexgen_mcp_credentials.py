@@ -63,7 +63,8 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     monkeypatch.setenv("AGENT_VAULT_DATA", str(tmp_path / "vault"))
     monkeypatch.setenv("NEXGEN_SECRETS_ENV", str(tmp_path / "secrets.env"))
-    for name in ("SVC_API_TOKEN", "SVC_COMPOSED", "FIRST_TOKEN", "PLAYWRIGHT_MCP_EXTENSION_TOKEN"):
+    for name in ("SVC_API_TOKEN", "SVC_COMPOSED", "FIRST_TOKEN", "PLAYWRIGHT_MCP_EXTENSION_TOKEN",
+                 "ANTHROPIC_API_KEY", "VAULT_LIBRARY_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     deposit_env._CACHE = ((), {})
     return tmp_path
@@ -377,16 +378,50 @@ def test_the_doctor_ignores_a_gateway_env_file_left_in_the_old_openclaw_folder(h
 # --- the deposit reaches the commands the systemd units launch -----------------------------------------
 
 
+def manifest_declaring(home, *names):
+    """A minimal manifest that names these environment variables, as a server's token or gate would."""
+    path = home / "vault" / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    servers = {
+        f"server{index}": {
+            "transport": "http",
+            "url": "http://127.0.0.1:9/mcp",
+            "auth": {"type": "bearer", "env": name},
+            "require_env": name,
+        }
+        for index, name in enumerate(names)
+    }
+    path.write_text(yaml.safe_dump({"servers": servers}), encoding="utf-8")
+    return home / "vault"
+
+
 def test_the_loader_understands_both_quote_styles(home, monkeypatch):
     """The materializer writes `export NAME='value'` and `export NAME="value"`; both must arrive."""
     for name in ("ONE", "TWO"):
         monkeypatch.delenv(name, raising=False)
     write_deposit(home, "export ONE='single value'\nexport TWO=\"double value\"\n")
+    manifest_declaring(home, "ONE", "TWO")
 
     deposit_env.load_deposit_into_environment()
 
     assert os.environ["ONE"] == "single value"
     assert os.environ["TWO"] == "double value"
+
+
+def test_the_loader_passes_only_the_names_the_manifest_declares(home, monkeypatch):
+    """A vendor key in the deposit must never reach a command the engine starts.
+
+    Passing `ANTHROPIC_API_KEY` to the environment is what switched Claude from the
+    subscription to the paid API and broke it with a 400; the manifest is the list.
+    """
+    write_deposit(home, "export ANTHROPIC_API_KEY='sk-ant-not-for-the-engine'\n"
+                        "export VAULT_LIBRARY_TOKEN='vault-from-deposit'\n")
+    manifest_declaring(home, "VAULT_LIBRARY_TOKEN")
+
+    deposit_env.load_deposit_into_environment()
+
+    assert "ANTHROPIC_API_KEY" not in os.environ
+    assert os.environ["VAULT_LIBRARY_TOKEN"] == "vault-from-deposit"
 
 
 def test_an_explicit_environment_value_is_not_replaced(home, monkeypatch):
@@ -405,6 +440,7 @@ def test_a_scheduled_command_sees_a_token_that_only_the_deposit_has(home, monkey
     from types import SimpleNamespace
 
     write_deposit(home)
+    manifest_declaring(home, "FIRST_TOKEN")
     seen = {}
     if command == "heartbeat":
         import nexgen_core.beat as beat

@@ -17,12 +17,99 @@ from __future__ import annotations
 import os
 import re
 import shlex
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
-from nexgen_core.paths import resolve_home
+from nexgen_core.paths import resolve_home, resolve_vault_data
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_PLACEHOLDER = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)")
 _CACHE: tuple[tuple, dict[str, str]] = ((), {})
+
+#: The manifest the active MCP configs are rendered from, under the Vault's data root.
+MANIFEST_RELATIVE = Path("03-INFRA") / "agent-universal-layer" / "mcp" / "manifest.yaml"
+
+#: Variables the engine itself reads from its environment and that can live in the deposit.
+#: `megaphone` sends a Telegram message with this token; nothing else in the engine reads a
+#: credential from `os.environ` (the MCP servers get theirs through the manifest).
+_ENGINE_ENV_NAMES = frozenset({"TELEGRAM_BOT_TOKEN"})
+
+
+def _strings(value: Any) -> Iterator[str]:
+    """Every string inside a manifest entry, at any depth."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _strings(item)
+
+
+def _valid_name(value: Any) -> set[str]:
+    """The value when it is a plain environment name, nothing otherwise."""
+    return {value} if isinstance(value, str) and _NAME.fullmatch(value) else set()
+
+
+def _manifest_servers(vault_data: Path | None) -> dict[str, Any]:
+    """The manifest's servers after the machine's own state, or {} when it cannot be read."""
+    from nexgen_core.config import load_mcp_manifest
+    from nexgen_core.mcp_state import apply_state_overrides
+
+    root = Path(vault_data) if vault_data is not None else resolve_vault_data()
+    manifest = root / MANIFEST_RELATIVE
+    if not manifest.is_file():
+        return {}
+    try:
+        servers = load_mcp_manifest(manifest).get("servers", {})
+        servers = apply_state_overrides(servers)
+    except (OSError, ValueError, TypeError):  # nexgen: allow reason="a missing or unreadable manifest loads no name, and must not stop the command the timers launch"
+        return {}
+    return servers if isinstance(servers, dict) else {}
+
+
+def _active(servers: dict[str, Any]):
+    """The entries the manifest still declares and the machine has not switched off."""
+    for srv in servers.values():
+        if isinstance(srv, dict) and srv.get("enabled") is not False:
+            yield srv
+
+
+def rendered_env_names(vault_data: Path | None = None) -> set[str]:
+    """The names a rendered MCP config references: its `auth.env`, the bearer token field.
+
+    These are the variables a bot's CLI resolves from its own environment (Claude's
+    `${NAME}` header, Codex's `bearer_token_env_var`, OpenCode's `{env:NAME}`). A name
+    that is not a plain variable name is never accepted, and a missing or unreadable
+    manifest yields no names: the deposit then loads nothing rather than everything.
+    """
+    names: set[str] = set()
+    for srv in _active(_manifest_servers(vault_data)):
+        auth = srv.get("auth")
+        if isinstance(auth, dict):
+            names.update(_valid_name(auth.get("env")))
+    return names
+
+
+def needed_env_names(vault_data: Path | None = None) -> set[str]:
+    """Every name the manifest declares necessary, plus the ones the engine reads itself.
+
+    Wider than :func:`rendered_env_names` by the `require_env` gates, the `url_env`
+    names and every `${NAME}` placeholder: the commands the timers launch render the
+    configs and need those to decide which server mounts and how it is addressed.
+    """
+    names = set(_ENGINE_ENV_NAMES)
+    for srv in _active(_manifest_servers(vault_data)):
+        auth = srv.get("auth")
+        if isinstance(auth, dict):
+            names.update(_valid_name(auth.get("env")))
+        for field in ("require_env", "url_env"):
+            names.update(_valid_name(srv.get(field)))
+        for text in _strings(srv):
+            names.update(_PLACEHOLDER.findall(text))
+    return names
 
 
 def deposit_path() -> Path:
@@ -62,13 +149,18 @@ def read_deposit() -> dict[str, str]:
 
 
 def load_deposit_into_environment() -> None:
-    """Put the deposit's keys into this process, without replacing what it already has.
+    """Put the deposit's declared keys into this process, without replacing what it already has.
 
     systemd's `EnvironmentFile=` cannot read this file: its lines are `export NAME=value`,
     which systemd rejects as an invalid assignment, so a unit that named it gave the
     scheduled command nothing. The commands the timers launch therefore load it here, at
-    their entry point, through the same reader every other consumer uses. A value already
-    in the environment wins: the unit and the person's shell are explicit.
+    their entry point, through the same reader every other consumer uses. Only the names
+    the manifest declares (plus the engine's own) are loaded: the deposit also holds
+    provider keys such as `ANTHROPIC_API_KEY`, and putting those in the environment
+    switches a CLI from its subscription to the paid API without anyone deciding it.
+    A value already in the environment wins: the unit and the person's shell are explicit.
     """
+    wanted = needed_env_names()
     for key, value in read_deposit().items():
-        os.environ.setdefault(key, value)
+        if key in wanted:
+            os.environ.setdefault(key, value)
