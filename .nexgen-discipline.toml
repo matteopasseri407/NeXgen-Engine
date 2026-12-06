@@ -78,4 +78,22 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_pin.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_node_apply.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_no_window.py",
+  # 2026-12-06: the owner retired the Council (Orca runs the workers). The council tests go with the
+  # code they proved; the files below only lose the assertions about it.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_council_*.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_seatsplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_seattelemetry_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_relaygraph_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_proposalsplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_council_command.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_alert_texts.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_configsplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawlunifysplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_foundations.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_module_install.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_process_tree.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_real_home.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_realworld_parity.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_runtime.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_toolcmdssplit_pinning.py",
 ]
