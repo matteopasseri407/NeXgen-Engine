@@ -41,4 +41,4 @@ Questa pagina esiste perché tu possa decidere se NeXgen Engine va bene per un t
 Fa solo questo: instrada le skill, dicendo chi possiede quale host e quali skill.
 Non è un confine di sicurezza, e tutti i vincoli qui sopra valgono ancora.
 Resta un solo file di profilo in cui vince l'ultima modifica, un solo archivio dei segreti con una chiave per macchina iscritta, nessun controllo di accesso indipendente dal sistema operativo e nessuna traccia di audit per persona.
-Dichiarare i membri del team rende più comodo il routing di sedute e skill; non aggiunge identità, isolamento o permessi.
+Dichiarare i membri del team rende più comodo il routing delle skill; non aggiunge identità, isolamento o permessi.

@@ -158,6 +158,8 @@ MESSAGES: dict[str, str] = {
     "Show me what's moved upstream": 'Mostrami cosa si è mosso a monte',
     "What's installed on this machine, without touching anything": "Cosa c'è installato su questa macchina, senza toccare niente",
     'Show the resolved remote configuration': 'Mostra la configurazione dei remoti risolta',
+    "The engine's own Python environment (libraries the lane needs)":
+        "L'ambiente Python del motore (le librerie che servono alla lane)",
     'Liveness beat and maintenance tasks (internal use)': 'Battito di liveness e manutenzioni (uso interno)',
     'Alert for a guard unit that failed to start (internal use)': "Allarme per un'unità di guardia non partita (uso interno)",
     'a guard unit': "un'unità di guardia",
@@ -433,13 +435,6 @@ MESSAGES: dict[str, str] = {
     ): (
         "All'ambiente del motore manca {names}: installo in {dir} le dipendenze del motore, "
         'poi rilancio il comando.'
-    ),
-    (
-        "The role's detailed plan needs the engine's Python environment, which the install "
-        "creates first: run it once without --check, then --check shows the whole plan."
-    ): (
-        "Il piano dettagliato del ruolo richiede l'ambiente Python del motore, che l'installazione "
-        "crea per primo: lanciala una volta senza --check, poi --check mostra il piano completo."
     ),
     'Profile:': 'Profilo:',
     'Services:': 'Servizi:',
@@ -1368,29 +1363,12 @@ MESSAGES: dict[str, str] = {
     # Quando l'aggiornamento deve aspettare: chi legge deve capire perché e che non serve fare niente.
     "no output":
         "nessun output",
-    # --- Due PC: i nodi che il gateway conosce -----------------------------------
-    "connected":
-        "connesso",
     # --- Come il gateway è raggiungibile -----------------------------------------
     # Il comando
     # L'installazione con un comando (unità B2)
-    "Module":
-        "Modulo",
-    (
-        "npm installs global packages under {prefix}, which this user cannot write: this account's go to "
-        "{moved} from now on (npm config set prefix)."
-    ): (
-        "npm installa i pacchetti globali in {prefix}, dove questo utente non può scrivere: da ora quelli di "
-        "questo account vanno in {moved} (npm config set prefix)."
-    ),
     # --- Un gateway su una macchina accesa, senza schermo ------------------------
-    "done":
-        "fatto",
     "failed":
         "fallito",
-    # --- Due PC: un gateway e un nodo -------------------------------------------
-    "on this machine":
-        "su questa macchina",
     # Un gateway su una macchina accesa, raggiunta per nome MagicDNS
 
     "the server role owns this machine, and its notes are written with the vault-library":
@@ -1445,6 +1423,8 @@ MESSAGES: dict[str, str] = {
         "Non sono riuscito a registrare il ruolo in {path}",
     "Recorded the role: {role}":
         "Ruolo registrato: {role}",
+    "If this is the always-on server, record it with 'nexgen role set server'.":
+        "Se questa è la macchina server sempre accesa, registralo con 'nexgen role set server'.",
     # --- I ruoli della macchina: il piano di --check ------------------------
     # --- l'esecuzione oraria del contesto: cosa compatta e cosa no -------------
     # --- Strumenti da maintainer: nascosti dove non possono girare -----------------

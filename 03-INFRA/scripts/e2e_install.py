@@ -116,23 +116,23 @@ def home_listing(container: str) -> str:
 
 def check_writes_nothing(container: str) -> list[str]:
     before = home_listing(container)
-    result = as_client(container, "cd ~/KnowledgeVault && sh install.sh --role server --check", check=False)
+    result = as_client(container, "cd ~/KnowledgeVault && sh install.sh --check", check=False)
     after = home_listing(container)
     problems = []
     if result.returncode != 0:
-        problems.append(f"--role server --check exited {result.returncode}: {result.stdout[-400:]}{result.stderr[-400:]}")
+        problems.append(f"--check exited {result.returncode}: {result.stdout[-400:]}{result.stderr[-400:]}")
     if before != after:
         added = sorted(set(after.splitlines()) - set(before.splitlines()))
-        problems.append("--role server --check wrote: " + ", ".join(added[:10]))
+        problems.append("--check wrote: " + ", ".join(added[:10]))
     return problems
 
 
 def check_standalone(container: str) -> list[str]:
     problems = []
-    result = as_client(container, "cd ~/KnowledgeVault && sh install.sh --role standalone", check=False, timeout=2400)
+    result = as_client(container, "cd ~/KnowledgeVault && sh install.sh --local", check=False, timeout=2400)
     print(result.stdout[-3000:], result.stderr[-2000:], sep="\n")
     if result.returncode != 0:
-        problems.append(f"--role standalone exited {result.returncode}")
+        problems.append(f"--local exited {result.returncode}")
     pip = as_client(container, "~/.local/share/nexgen-engine/runtime/bin/python -m pip --version", check=False)
     if pip.returncode != 0:
         problems.append("the engine runtime has no pip")
