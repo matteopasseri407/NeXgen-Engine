@@ -14,9 +14,15 @@ import pytest
 ENGINE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ENGINE / "scripts"))
 
-from nexgen_core import team_roles  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import i18n, team_roles  # noqa: E402 - sys.path shim for cloned checkout
 
 SHIPPED = ENGINE / "agent-universal-layer" / "team"
+
+
+@pytest.fixture(autouse=True)
+def _english():
+    """The messages under test are the engine's own: a machine set to Italian must not turn them red."""
+    i18n.set_language("en")
 
 VALID = """\
 id: scout
