@@ -352,6 +352,7 @@ def test_the_bridge_still_starts_its_child_unchanged(tmp_path):
     assert "--package=mcp-remote@0.1.38" in reached.read_text(encoding="utf-8")
 
 
+@windows_only
 def test_the_hourly_groom_job_stays_windowless(monkeypatch):
     """The gateway runs `nexgen openclaw groom` from a job nobody is watching.
 
@@ -379,6 +380,7 @@ def test_the_hourly_groom_job_stays_windowless(monkeypatch):
     assert "startupinfo" in captured
 
 
+@windows_only
 def test_the_heartbeat_checkout_probe_stays_windowless(tmp_path, monkeypatch):
     """The beat is installed as a hidden scheduled task: a console here is nobody's window."""
     from types import SimpleNamespace
