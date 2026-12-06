@@ -332,7 +332,7 @@ function npmCliPath() {
 }
 
 function runNpm(args) {
-  const options = { encoding: 'utf8', env: withNodeOnPath() };
+  const options = { encoding: 'utf8', env: withNodeOnPath(), windowsHide: true };
   if (process.platform === 'win32') {
     const npmCli = npmCliPath();
     if (!npmCli)
