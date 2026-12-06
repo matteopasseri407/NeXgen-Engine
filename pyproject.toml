@@ -25,7 +25,7 @@ keywords = ["agents", "mcp", "automation", "knowledge-vault", "ai-agents", "clau
 # Manifest parsing and orchestration dependencies are declared here.
 # The MCP client and the file lock are core: every machine provisions them.
 # tomlkit edits Codex's own config.toml without rewriting the lines it does not own.
-dependencies = ["PyYAML>=6.0,<7.0", "httpx>=0.28,<1", "mcp>=2.2.0,<3", "filelock>=4.2,<5", "tomlkit>=0.15,<1"]
+dependencies = ["PyYAML>=6.0,<7.0", "mcp>=2.2.0,<3", "filelock>=4.2,<5", "tomlkit>=0.15,<1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-xdist>=3.6", "ruff>=0.6"]

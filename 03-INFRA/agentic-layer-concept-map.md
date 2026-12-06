@@ -137,8 +137,7 @@ Hand-patching per-CLI configs creates drift: one CLI behaves differently from an
 - **Windows notification identity (`nexgen_core/windows_toast.py`)** — the engine's own AppUserModelID, a Start-menu entry carrying it and the registration that names it, created by the install lane and removed with the other autostart entries. A toast raised for an application Windows does not know is dropped without a trace, so this identity is what makes a desktop alert appear at all; `notify.py` keeps the tray balloon as the fallback where the notification API is missing.
 - **`vault-lifecycle-audit.py`** — read-only heat-map for vault grooming candidates.
 
-One mechanism per job, borrowed from the project that maintains it: the process
-table and the stop are psutil's, the host lock is filelock's, Codex's
+One mechanism per job, borrowed from the project that maintains it: the host lock is filelock's, Codex's
 `config.toml` round-trip is tomlkit's, the stdio MCP wire is the official SDK's
 (`nexgen_core/mcp_stdio.py`), the anti-leak scanner is gitleaks', live quota is
 tokscale's, spend is ccusage's, the Python environment is uv's when it is on

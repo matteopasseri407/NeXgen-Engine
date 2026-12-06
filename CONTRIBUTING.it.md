@@ -75,7 +75,7 @@ home e non cambia niente.
 | Da dove viene la credenziale di un server (processo, `environment.d`, deposito dei segreti) | `_declared_value` in `agent-universal-layer/mcp/lazy-mcp.py`; `nexgen_core/deposit_env.py` | `test_nexgen_mcp_credentials.py`, `test_nexgen_mcp_trim.py` |
 | Alzare i pin di terze parti, provando ogni server MCP prima di tenere il cambiamento | `nexgen_core/thirdparty_bump.py`; `verify_servers` in `nexgen_core/mcp_check.py` | `test_nexgen_bump.py`, `test_nexgen_mcp_check.py` |
 | Corsie dei contributori | `nexgen_core/lanes.py` | `test_nexgen_lanes.py` |
-| Allarme sulle dimensioni (coda di split), cancello shell e PowerShell, integrità dei test, prove di test per commit; brief di revisione facoltativo e decisione del proprietario | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
+| Allarme sulle dimensioni (coda di split), cancello shell e PowerShell, integrità dei test, prove di test per commit | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
 
 Controlla i nomi reali dei file prima di scegliere un test. I moduli a grafo guidano le funzioni decisionali esistenti;
 non tengono una seconda implementazione. Importa gli helper dal loro proprietario.

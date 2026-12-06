@@ -1,4 +1,4 @@
-"""Command line: check, score, gate, review, receipt, audit, report, smoke, init, ci."""
+"""Command line: check, gate, audit, report, smoke, init, ci."""
 from __future__ import annotations
 
 import argparse
@@ -6,11 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import gates, review
+from . import gates
 from .config import COMMAND, Config, ConfigError, load, load_gate
 from .health import report, run_smoke
 from .gitutil import STAGED, Change, GitError, files_at, fork_point, git, own_changes, parents, repo_root, resolve_base
-from .score import is_complex
 from .shellgate import check_shell
 from .sizes import split_queue
 from .scaffold import init_project
@@ -59,58 +58,6 @@ def cmd_gate(args: argparse.Namespace) -> int:
     if (refused := _engine_repo_refusal(repo_root(Path.cwd()))):
         return refused
     return cmd_check(args, per_commit=True)
-
-
-def cmd_score(args: argparse.Namespace) -> int:
-    """Kept so old runbooks do not break: the score decides nothing any more."""
-    print("score: switched off. Nothing asks for it: no change needs a review and no gate checks a receipt. "
-          f"The gates that still refuse work are `{COMMAND} check`'s (shell, tests, swallowed errors); "
-          f"what is over the size ceiling is listed by `{COMMAND} report`.")
-    return 0
-
-
-def cmd_review(args: argparse.Namespace) -> int:
-    root, cfg, base, head = _scope(args)
-    _, total, reasons = is_complex(own_changes(root, base, head), cfg)
-    diff_path, brief_path, digest = review.write_brief(root, base, head, total, reasons)
-    print(f"Wrote {diff_path.relative_to(root)} and {brief_path.relative_to(root)} (review id {digest}).\n"
-          "Do NOT pick the reviewer yourself: ask the owner who reviews it and wait for their go-ahead. "
-          "The reviewer's answer must end in a `VERDICT: APPROVE|REVISE|REJECT` line; pipe it into the receipt:\n"
-          f"  <reviewer output> | {COMMAND} receipt --reviewer <name>\n"
-          "Any change to the code after this point invalidates the review: run `review` again.")
-    strays = git(root, "ls-files", "--others", "--exclude-standard", "--", ".", ":(exclude).nexgen-discipline").split()
-    if strays:
-        print(f"Untracked files included in this review: {', '.join(strays)}. Commit them or delete them before pushing.")
-    return 0
-
-
-def cmd_receipt(args: argparse.Namespace) -> int:
-    root, _, base, head = _scope(args)
-    text = Path(args.from_file).read_text(encoding="utf-8") if args.from_file else sys.stdin.read()
-    verdict = review.parse_verdict(text)
-    if verdict is None:
-        print("FAIL the reviewer output must end with a `VERDICT: APPROVE|REVISE|REJECT` line", file=sys.stderr)
-        return 1
-    digest = review.diff_hash(root, base, head)
-    if (refusal := review.receipt_refusal(root, digest, text)):
-        print(f"FAIL {refusal}", file=sys.stderr)
-        return 1
-    review.record_receipt(root, digest, verdict, args.reviewer, text)
-    print(f"Verdict for the owner: {review.OWNER_WORDS[verdict]} ({verdict}). Commit .nexgen-discipline/receipts/.")
-    print(text)
-    return 0 if verdict == "APPROVE" else 2
-
-
-def cmd_approve(args: argparse.Namespace) -> int:
-    """The owner's own decision, recorded against the exact work. Agents must never run this by themselves."""
-    root, _, base, head = _scope(args)
-    if len(args.reason.strip()) < 10:
-        print("FAIL give the owner's reason in words: --reason \"...\"", file=sys.stderr)
-        return 1
-    digest = review.diff_hash(root, base, head)
-    review.record_receipt(root, digest, "APPROVE", "owner", review.owner_output(args.reason.strip()))
-    print(f"Owner approval recorded for {digest}. Commit .nexgen-discipline/receipts/.")
-    return 0
 
 
 def cmd_audit(args: argparse.Namespace) -> int:
@@ -175,14 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
         return p
 
     scoped("check", cmd_check, "shell/PowerShell gate, test integrity and the size alarm")
-    scoped("score", cmd_score, "switched off: kept so old runbooks do not break")
     scoped("gate", cmd_gate, "check plus the per-commit proofs")
-    scoped("review", cmd_review, "prepare the brief for an independent reviewer")
-    receipt = scoped("receipt", cmd_receipt, "record the reviewer's verdict for this exact work (manual: no gate asks for it)")
-    receipt.add_argument("--reviewer", default="unknown")
-    receipt.add_argument("--from-file", help="reviewer output file (default: stdin)")
-    approve = scoped("approve", cmd_approve, "record the OWNER's decision to accept this work without a paid review")
-    approve.add_argument("--reason", required=True, help="why the owner accepts it, in the owner's words")
     sub.add_parser("audit", help="list the split queue and the shell debt across the repo").set_defaults(func=cmd_audit)
     sub.add_parser("report", help="plain-Italian health report").set_defaults(func=cmd_report)
     sub.add_parser("smoke", help="run the project's real-flow command").set_defaults(func=cmd_smoke)

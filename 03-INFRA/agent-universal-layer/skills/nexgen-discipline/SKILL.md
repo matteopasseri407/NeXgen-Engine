@@ -18,6 +18,6 @@ The rules are in `03-INFRA/engineering-rules.md`. This is the order to apply the
    (the gate checks that the test fails on the old code). A behavior test for a feature. Critical code never ships without a test.
 5. **Implement** small. Logic in Python, shell only as a thin launcher.
 6. **Check:** `python 03-INFRA/scripts/discipline.py check` and the project's tests. Show the output.
-7. **Score:** `python 03-INFRA/scripts/discipline.py score` is switched off and says so: no change needs a review and no gate checks a receipt. A review is the owner's call, not a step: if they ask for one, `review` writes the brief, the reviewer they name runs it, and `approve --reason` records the owner's own decision, which you never run on your own.
+7. **Gate:** `python 03-INFRA/scripts/discipline.py gate` before you push; nothing else asks for a review.
 8. **Self-critique:** what could break, what could you delete, what did you not verify.
 9. **Report** in the owner's language, plain words: what changed, files, commands run, risks, next step.

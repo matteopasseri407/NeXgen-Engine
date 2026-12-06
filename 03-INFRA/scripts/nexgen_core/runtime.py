@@ -41,7 +41,6 @@ from nexgen_core.files import atomic_write_text
 #: what is checked, the second what a person is told to install.
 ESSENTIAL_IMPORTS: Mapping[str, str] = {
     "yaml": "PyYAML",
-    "httpx": "httpx",
     "mcp": "mcp",
     "filelock": "filelock",
     "tomlkit": "tomlkit",

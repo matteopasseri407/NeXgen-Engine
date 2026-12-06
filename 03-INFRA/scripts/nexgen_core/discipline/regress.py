@@ -14,13 +14,13 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from fnmatch import fnmatch
 from pathlib import Path
 
 from ..files import atomic_write_text
 from .config import Config
 from .essence import differs_in_code
 from .gitutil import git, show
-from .score import is_critical
 from .violations import CODE_EXT, SHELL_EXT, TEST_PATH, Violation
 
 FIX = re.compile(r"^fix(\([^)]*\))?!?:", re.IGNORECASE)
@@ -35,6 +35,12 @@ GIT_CONTEXT_KEYS = (
     "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
     "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
 )
+
+
+def is_critical(cfg: Config, path: str, old_path: str | None = None) -> bool:
+    """A declared production path, by its new name or its old one (a moved file stays covered)."""
+    return (any(fnmatch(name, g) for name in (path, old_path) if name for g in cfg.review_paths)
+            and not any(fnmatch(path, g) for g in cfg.review_exempt))
 
 
 def _child_env() -> dict[str, str]:
