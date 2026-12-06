@@ -6,8 +6,9 @@ caller's job, guard_permissions.py, which is also the only place that knows
 where the Vault is) and returns a list of text actions. It prints nothing:
 formatting is the caller's job.
 
-It writes one thing per CLI: the guardrail hook. The permission mode is the
-app's own setting and is never touched here.
+It writes two things per CLI: the guardrail hook, and the save reminders (which a
+single setting turns off). The permission mode is the app's own setting and is never
+touched here.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from nexgen_core.runtimes.base import GuardrailError, Runtime
 from nexgen_core.runtimes.claude import ClaudeRuntime
 from nexgen_core.runtimes.codex import CodexRuntime
 from nexgen_core.runtimes.opencode import OpenCodeRuntime
+from nexgen_core.save_reminders import ReminderSettings
 
 #: name -> instance. Adding a CLI means adding a runtimes/<name>.py file
 #: with its class and one line here, never touching the others.
@@ -36,8 +38,9 @@ def apply_all(
     home: Path,
     engine_hooks_dir: Path,
     guardrail_source: Path | None = None,
+    reminders: ReminderSettings | None = None,
 ) -> list[str]:
-    """Installs the guardrail hook in every installed CLI.
+    """Installs the guardrail hook, and the save reminders when `reminders` is given, in every installed CLI.
 
     A CLI that isn't installed is not a failure: it's silently skipped. A REAL
     failure during guardrail installation (corrupted config, unsafe path) is
@@ -62,6 +65,16 @@ def apply_all(
                     # is not a reliable way to recognise one ("plugin deposited", "guardrail
                     # registered"), and a missing runtime therefore went unreported.
                     node_spawned_hook = True
+
+        if reminders is not None:
+            try:
+                result = runtime.install_save_reminders(home, engine_hooks_dir, reminders)
+            except GuardrailError as exc:
+                actions.append(f"{WARN}{runtime.name}: save reminders refused ({exc})")
+            else:
+                if result:
+                    actions.append(result)
+                    node_spawned_hook = node_spawned_hook or reminders.enabled
 
     if node_spawned_hook and not shutil.which("node"):
         # Every registered hook above spawns `node`: without it on the

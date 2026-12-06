@@ -17,6 +17,15 @@ from typing import Any
 
 from nexgen_core.paths import claude_settings
 from nexgen_core.runtimes.base import GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
+from nexgen_core.save_reminders import (
+    BRIEFING_NAME,
+    CHECKPOINT_NAME,
+    SCRIPT_NAME,
+    ReminderSettings,
+    append_handler,
+    drop_handlers,
+    handler_registered,
+)
 
 _ADAPTER_NAME = "claude-guardrail-adapter.mjs"
 #: The body gets 5 s; the hook gets 10, so the adapter answers (and says why) before Claude kills it.
@@ -32,10 +41,13 @@ _GUARDRAIL_MATCHER = "Bash|PowerShell"
 #: Matchers that already reach the PowerShell tool: every tool, or both tools by name.
 _GUARDRAIL_MATCHERS_COVERING = (None, "", "*", _GUARDRAIL_MATCHER)
 
-#: The hook that re-grounds a reloaded or compacted session in the vault. This package ships the
-#: script and its briefing text but deploys neither (that wiring is a manual step), so its
-#: registration in Claude's own settings is the observable fact that Claude receives a briefing.
-CHECKPOINT_HOOK_NAME = "claude-vault-checkpoint.mjs"
+#: The hook that re-grounds a reloaded or compacted session in the vault. The save-reminder step
+#: deploys it with its briefing text and registers it on `SessionStart`, so its registration in
+#: Claude's own settings is the observable fact that Claude receives a briefing.
+CHECKPOINT_HOOK_NAME = CHECKPOINT_NAME
+
+#: The events the save reminders use: the briefing, the line before compaction, the end of a turn.
+_REMINDER_EVENTS = ("SessionStart", "PreCompact", "Stop")
 
 
 def adapter_name() -> str:
@@ -196,6 +208,61 @@ class ClaudeRuntime(Runtime):
         if body_changed or adapter_changed or sidecar_changed:
             return f"claude: guardrail body/adapter updated in {claude_dir}"
         return None
+
+
+    def _reminder_commands(self, claude_dir: Path) -> dict[str, str]:
+        script = claude_dir / SCRIPT_NAME
+        return {
+            "SessionStart": f'node "{claude_dir / CHECKPOINT_NAME}"',
+            "PreCompact": f'node "{script}" claude precompact',
+            "Stop": f'node "{script}" claude stop',
+        }
+
+    def install_save_reminders(self, home: Path, engine_hooks_dir: Path, settings: ReminderSettings) -> str | None:
+        """The vault briefing on `SessionStart`, a line on `PreCompact`, a reminder on `Stop`; or none of them.
+
+        Each handler is appended to its event's list, so another tool's hooks keep their positions;
+        switched off, only the handlers that name our two scripts are taken back.
+        """
+        data = self._load_settings(home)
+        if data is None:
+            return None
+        claude_dir = home / ".claude"
+        files_changed = self.sync_reminder_files(
+            claude_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME, CHECKPOINT_NAME, BRIEFING_NAME),
+        )
+        registered = False
+        for event, command in self._reminder_commands(claude_dir).items():
+            if settings.enabled:
+                groups = data.setdefault("hooks", {}).setdefault(event, [])
+                registered |= append_handler(groups, command)
+                continue
+            groups = (data.get("hooks") or {}).get(event)
+            if isinstance(groups, list) and drop_handlers(groups, (SCRIPT_NAME, CHECKPOINT_NAME)):
+                registered = True
+                if not groups:
+                    del data["hooks"][event]
+        path = self._settings_path(home)
+        if registered:
+            self.backup(path)
+            self.atomic_write(path, json.dumps(data, indent=2) + "\n")
+        verb = "registered in" if settings.enabled else "removed from"
+        if registered:
+            return f"claude: save reminders {verb} {path}"
+        if files_changed:
+            return f"claude: save reminders {'updated' if settings.enabled else 'removed'} in {claude_dir}"
+        return None
+
+    def save_reminder_events(self, home: Path) -> tuple[str, ...]:
+        """The reminder events Claude's own settings really carry (read-only, tolerant of a bad file)."""
+        try:
+            hooks = json.loads(self._settings_path(home).read_text(encoding="utf-8")).get("hooks")
+        except (OSError, ValueError, AttributeError):  # nexgen: allow reason="an unreadable settings file carries no reminders, the same answer as a machine that never had them"
+            return ()
+        if not isinstance(hooks, dict):
+            return ()
+        needles = {"SessionStart": CHECKPOINT_NAME, "PreCompact": SCRIPT_NAME, "Stop": SCRIPT_NAME}
+        return tuple(event for event in _REMINDER_EVENTS if handler_registered(hooks.get(event), needles[event]))
 
 
 def checkpoint_registered(home: Path) -> bool:
