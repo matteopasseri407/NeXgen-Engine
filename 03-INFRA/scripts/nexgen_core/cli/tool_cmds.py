@@ -162,6 +162,12 @@ def _register_mcp_inspection(msub) -> None:
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
     a.set_defaults(func=cmd_mcp_target)
 
+    a = msub.add_parser("remove", help=t("Remove one server from the manifest, with a backup"))
+    a.add_argument("name", help=t("Server name in the manifest"))
+    a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    a.set_defaults(func=cmd_mcp_remove)
+
     a = msub.add_parser("check", help=t("Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)"))
     a.add_argument("--cli", choices=CLIS, help=t("Only this CLI"))
     a.add_argument("--timeout", type=float, default=90.0, help=t("Seconds to wait for the gateway's index (backends are started to build it)"))
@@ -320,6 +326,13 @@ def cmd_mcp_target(args) -> int:
         args.name, args.cli, args.state == "on",
         dry_run=getattr(args, "dry_run", False),
     )
+    return _emit_result(code, message, payload, getattr(args, "json", False))
+
+
+def cmd_mcp_remove(args) -> int:
+    from nexgen_core.mcp_add import remove_server
+
+    code, message, payload = remove_server(args.name, dry_run=getattr(args, "dry_run", False))
     return _emit_result(code, message, payload, getattr(args, "json", False))
 
 

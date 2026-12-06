@@ -70,3 +70,52 @@ def _flow_list(values: list[str]) -> str:
     """A YAML flow list of plain strings, quoted the way json.dumps writes them."""
     return "[" + ", ".join(json.dumps(value, ensure_ascii=False) for value in values) + "]"
 
+
+def _delete_span(text: str, name: str) -> tuple[int, int] | None:
+    """The entry's bytes to remove, without the blank line or 2-space comment that may introduce the next one."""
+    span = entry_span(text, name)
+    if span is None:
+        return None
+    start, end = span
+    lines = text[start:end].splitlines(keepends=True)
+    while len(lines) > 1 and (lines[-1].strip() == "" or re.match(r"^  #", lines[-1])):
+        end -= len(lines.pop())
+    return start, end
+
+
+def delete_entry(text: str, name: str) -> str | None:
+    """The manifest text without the `  name:` block, or None if the block is not there.
+
+    The parent block is left loadable when the entry was its last child: a
+    `servers:` header with nothing under it is not a map, so it becomes
+    `servers: {}` and a trailing comment stays beside it.
+    """
+    span = _delete_span(text, name)
+    if span is None:
+        return None
+    start, end = span
+    parent = _enclosing_block(text[:start])
+    if parent is None:
+        return None
+    new_text = text[:start] + text[end:]
+    header = re.search(rf"^({re.escape(parent)}:)([ \t]*(?:#[^\n]*)?)$", new_text, re.MULTILINE)
+    if header is None:
+        return new_text
+    tail = new_text[header.end():]
+    next_top = re.search(r"^\S", tail, re.MULTILINE)
+    body = tail[: next_top.start()] if next_top else tail
+    if any(line.strip() and not line.lstrip().startswith("#") for line in body.splitlines()):
+        return new_text
+    return new_text[: header.start()] + f"{header.group(1)} {{}}{header.group(2)}" + new_text[header.end():]
+
+
+def _enclosing_block(head: str) -> str | None:
+    """The top-level key whose block contains the next line, or None when it cannot be known."""
+    for line in reversed(head.splitlines()):
+        match = re.match(r"^([A-Za-z_][\w-]*):[ \t]*(?:#[^\n]*)?$", line)
+        if match:
+            return match.group(1)
+        if line.strip() and not line[0].isspace() and not line.startswith("#"):
+            return None
+    return None
+

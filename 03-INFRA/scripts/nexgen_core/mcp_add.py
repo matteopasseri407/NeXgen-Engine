@@ -415,3 +415,49 @@ def set_server_target(
         name=name, state=state, cli=cli, targets=", ".join(updated) or t("(none)"), backup=backup,
     )
     return 0, done, payload
+
+
+def remove_server(
+    name: str,
+    *,
+    dry_run: bool = False,
+    home=None,
+    vault_data=None,
+) -> tuple[int, str, dict | None]:
+    """Removes one server declaration from the manifest: locked, backed up, validated.
+
+    Only the entry's own bytes leave the file; every other entry and comment
+    stays. A bot can call it: an unknown name is an error with a non-zero code,
+    and `--dry-run` answers without writing.
+    """
+    from nexgen_core.manifest_text import delete_entry
+
+    home_dir = resolve_home(home)
+    vault = resolve_vault_data(home_dir, vault_data)
+    path = _manifest_path(vault)
+    try:
+        data = load_mcp_manifest(path)  # type: ignore[arg-type]
+    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
+        return 2, t("cannot read the manifest ({error}); fix it first", error=exc), None
+    if name not in (data.get("servers") or {}):
+        if name in (data.get("retired_servers") or []):
+            return 2, t("'{name}' is retired: it is not in the manifest", name=name), None
+        return 2, t("no server named '{name}' in the manifest", name=name), None
+    payload = {"name": name, "removed": True, "changed": True, "needs_sync": True, "dry_run": dry_run}
+    if dry_run:
+        return 0, t("dry run (nothing written): '{name}' would be removed from the manifest.", name=name), payload
+
+    def edit(raw_text: str):
+        new_text = delete_entry(raw_text, name)
+        if new_text is None:
+            return None, t("cannot find the block of '{name}' in the manifest; remove it by hand.", name=name)
+        return new_text, ""
+
+    ok, message, backup = _edit_manifest(path, home_dir, edit)
+    if not ok:
+        return 2, message, None
+    done = t(
+        "'{name}' removed from the manifest. Backup: {backup}. Run 'nexgen sync' to stop rendering it.",
+        name=name, backup=backup,
+    )
+    return 0, done, payload
