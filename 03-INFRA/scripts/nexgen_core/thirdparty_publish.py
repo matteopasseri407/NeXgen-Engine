@@ -25,13 +25,21 @@ def publishing_enabled(environ: Mapping[str, str] | None = None) -> bool:
     return (os.environ if environ is None else environ).get(PUBLISH_ENV, "").strip().lower() not in _OFF
 
 
+def _has_remote(vault: Path, remote: str) -> bool:
+    """True when the Vault is a repository that names this remote: without one, publishing has nowhere to go."""
+    from nexgen_core.git_ops import run_git
+
+    listed = run_git(vault, "remote")
+    return listed.returncode == 0 and remote in listed.stdout.split()
+
+
 def publish_manifests(vault: Path, files: list[Path], message: str) -> tuple[bool, str]:
     """(published, why not): the real publication of these files from this Vault."""
     from nexgen_core.git_ops import resolve_remotes
     from nexgen_core.publisher import Publisher
 
     remote, _mirrors = resolve_remotes(vault)
-    if remote in ("local", "none"):
+    if remote in ("local", "none") or not _has_remote(vault, remote):
         return False, t("This Vault has no remote, so there is nothing to publish to.")
     code, text = Publisher(vault).publish(message=message, files=[str(f) for f in files])
     first_line = (text or "").strip().splitlines()[0] if (text or "").strip() else ""

@@ -19,7 +19,7 @@ from pathlib import Path
 
 from nexgen_core import thirdparty_summary as summary
 from nexgen_core.action_notes import ERROR, is_error
-from nexgen_core.depwatch import PinFinding, run_depwatch
+from nexgen_core.depwatch import STATUS_FILE_NAME, PinFinding, run_depwatch
 from nexgen_core.i18n import t
 from nexgen_core.paths import (
     mcp_manifest,
@@ -171,7 +171,7 @@ def _put_back(machine: Machine, backups: dict[str, Path]) -> list[str]:
     return failures
 
 
-def _apply(machine: Machine, raisable: list[dict]) -> tuple[list[dict], list[str]]:
+def _apply(machine: Machine, raisable: list[dict], *, auto: bool = False) -> tuple[list[dict], list[str]]:
     """Moves the pins under the same locks as every other bump; returns what moved and the notes.
 
     The doctor is photographed before and after. If a check got worse, the manifests come back from the
@@ -197,7 +197,7 @@ def _apply(machine: Machine, raisable: list[dict]) -> tuple[list[dict], list[str
                 return [], notes + [ERROR + t("The doctor got worse after the update ({checks}): every pin is back where it was.",
                                                checks=", ".join(worse))] + [ERROR + f for f in failures]
             if moved:
-                _commit_manifests(machine.vault, moved, auto=False)
+                _commit_manifests(machine.vault, moved, auto=auto)
                 _record_applied(machine.state, moved)
         finally:
             for copy in copies.values():
@@ -262,7 +262,7 @@ def process(payload: dict, findings: list[PinFinding], machine: Machine, *, scop
 
     held_back_now = list(state["held_back"])
     if raisable:
-        moved, notes = _apply(machine, raisable)
+        moved, notes = _apply(machine, raisable, auto=all(tier_of[str(i.get('what'))] == 'auto' for i in raisable))
         moved_whats = {str(i.get("what")) for i in moved}
         failed = [n for n in notes if is_error(n)]
         run["updated"] = [_updated_entry(i, approved_by.get(str(i.get("what"))), now) for i in moved]
@@ -318,3 +318,39 @@ def run_update(*, scope: str, names: tuple[str, ...] = (), approve: tuple[str, .
         payload, findings = inspect_upstream(machine.home, machine.vault, machine.state, watch=watch)
     return process(payload, findings, machine, scope=scope, names=names, approve=approve, by=by, check=check,
                    now=now)
+
+
+def _findings_from_watch(state: Path) -> list[PinFinding]:
+    """What the watch just left in the state folder, as findings: the beat judged them an instant ago."""
+    import json
+
+    try:
+        data = json.loads((state / "nexgen" / STATUS_FILE_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # nexgen: allow reason="no readable watch file means no withdrawn versions to list; the update itself does not depend on it"
+        return []
+    pins = data.get("pins") if isinstance(data, dict) else None
+    return [PinFinding(kind=str(p.get("kind")), what=str(p.get("what")), pinned=str(p.get("pinned")),
+                       upstream=p.get("upstream"), stale=bool(p.get("stale")), deprecated=p.get("deprecated"))
+            for p in pins or [] if isinstance(p, dict)]
+
+
+def beat_update(payload: dict, vault_data: Path | None, home: Path | None, state_dir: Path | None, *,
+                sync: bool = True) -> dict:
+    """The hourly beat's run: the same machinery, limited by `NEXGEN_THIRDPARTY_AUTO`, never raising, never notifying.
+
+    Returns the small dict the beat has always put in its answer, now with what waits and what was put back.
+    """
+    from nexgen_core.lock import LockTimeoutError
+
+    try:
+        if not any(payload.get(tier) for tier in ("auto", "batch", "hold")):
+            return {"ok": True, "applied": 0}
+        machine = machine_for(home, vault_data, state_dir, sync=sync)
+        run = process(payload, _findings_from_watch(machine.state), machine, scope=None, tiers=beat_tiers())
+        failed = [r["reason"] for r in run["rolled_back"]]
+        return {"ok": run["ok"], "applied": len(run["updated"]), "error": "; ".join(failed) if failed else None,
+                "waiting": len(run["waiting"]), "rolled_back": len(run["rolled_back"]), "published": run["published"]}
+    except LockTimeoutError:
+        return {"ok": True, "applied": 0, "busy": True}
+    except Exception as exc:  # noqa: BLE001 - the beat reports a failed update in its answer, never raises
+        return {"ok": False, "error": str(exc)}

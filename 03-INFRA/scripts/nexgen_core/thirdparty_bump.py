@@ -745,34 +745,11 @@ def auto_apply(
     state_dir: Path | None,
     sync: bool = True,
 ) -> dict:
-    """Silent path for the hourly beat: provably-identical pins move alone.
+    """The hourly beat's path: the guardian's cleared pins move on their own, and the summary is written.
 
-    Only AUTO verdicts (vendored bytes identical, zero behavior change)
-    move here; BATCH still wants its one human yes, HOLD is never touched.
-    Never raises, never notifies, never pushes.
+    The work lives in `thirdparty_update.beat_update` (which tiers move is one setting there); this entry
+    point stays because the beat and its tests have always called it. Never raises, never notifies.
     """
-    try:
-        auto, _, _ = collect_plan(payload)
-        if not auto:
-            return {"ok": True, "applied": 0}
-        resolved_home = resolve_home(home)
-        resolved_vault = resolve_vault_data(resolved_home, override=vault_data)
-        resolved_state = resolve_state_dir(resolved_home, override=state_dir)
-        from nexgen_core.lock import HostLock, LockTimeoutError, host_mutation  # noqa: E402
+    from nexgen_core.thirdparty_update import beat_update
 
-        try:
-            with HostLock(lock_path=resolved_state / "third-party-bump.lock",
-                          timeout=30, command_name="third-party-bump"), \
-                    host_mutation("third-party-bump", state_dir=resolved_state, timeout=30):
-                bumps, notes, moved = apply_plan(auto, resolved_vault, sync=sync,
-                                                 home=resolved_home)
-                errors = [n for n in notes if is_error(n)]
-                if moved:
-                    _commit_manifests(resolved_vault, moved)
-                    _record_applied(resolved_state, moved)
-        except LockTimeoutError:
-            return {"ok": True, "applied": 0, "busy": True}
-        return {"ok": not errors, "applied": bumps,
-                "error": "; ".join(errors) if errors else None}
-    except Exception as exc:  # noqa: BLE001 - bump failure is reported, never raises
-        return {"ok": False, "error": str(exc)}
+    return beat_update(payload, vault_data, home, state_dir, sync=sync)
