@@ -132,6 +132,26 @@ def test_a_hook_registered_the_old_way_is_migrated_to_the_adapter_without_duplic
     assert rt.install_guardrail(home, _body(tmp_path), HOOKS) is None  # and it settles
 
 
+def test_the_old_plugin_switch_no_longer_moves_the_hook_out_of_settings(tmp_path):
+    """Claude Code is written by one merge now: Orca writes the same settings.json and calls it normal."""
+    home, settings = _claude_home(tmp_path)
+    remotes = home / "KnowledgeVault" / "03-INFRA" / "agent-universal-layer" / "sync" / "remotes.yaml"
+    remotes.parent.mkdir(parents=True)
+    remotes.write_text(
+        "schema_version: 1\nplugins:\n  claude:\n    enabled: true\n", encoding="utf-8"
+    )
+    # What the removed plugin writer left behind when Claude Code had accepted its tree.
+    marker = home / ".local" / "state" / "plugins" / "claude" / ".nexgen-install.json"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("{}", encoding="utf-8")
+
+    action = ClaudeRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
+
+    entries = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    assert entries[0]["hooks"][0]["command"] == _registered_command(home)
+    assert "registered" in action
+
+
 def test_a_hook_registered_twice_is_merged_into_one_group(tmp_path):
     """Two groups carrying our command run the adapter twice per Bash command.
 

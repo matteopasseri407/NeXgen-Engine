@@ -3418,28 +3418,6 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen openclaw setup' with the gateway stopped: it writes the same switches to plugins.entries.{plugin}.config.":
         "Lancia 'nexgen openclaw setup' con il gateway fermo: scrive gli stessi interruttori in plugins.entries.{plugin}.config.",
 
-    # --- plugin_claude.py: Claude Code come plugin nativo, spento di default ---
-    "Claude Code plugin rendered in {path} and installed through `claude plugin`":
-        "Plugin di Claude Code generato in {path} e installato con `claude plugin`",
-    "Claude plugin not installed: {detail}":
-        "Plugin di Claude non installato: {detail}",
-    "`claude plugin validate` refused {path}: {output}":
-        "`claude plugin validate` ha rifiutato {path}: {output}",
-    "`claude plugin marketplace add` failed: {output}":
-        "`claude plugin marketplace add` non è riuscito: {output}",
-    "`claude plugin install` failed: {output}":
-        "`claude plugin install` non è riuscito: {output}",
-    "`claude plugin {verb}` could not run ({error})":
-        "non ho potuto eseguire `claude plugin {verb}` ({error})",
-    "{server} needs this value to start. Claude Code keeps it in this system's credential store instead of a configuration file.":
-        "{server} ha bisogno di questo valore per partire. Claude Code lo tiene nel portachiavi di sistema invece che in un file di configurazione.",
-    "claude: guardrail hook moved into the plugin (removed from {path})":
-        "claude: l'hook del guardrail è passato nel plugin (rimosso da {path})",
-    "Claude configuration left to the plugin":
-        "Configurazione Claude lasciata al plugin",
-    "Skill '{name}': the Claude view moved into the plugin":
-        "Skill '{name}': la vista di Claude è passata nel plugin",
-
     # --- openclaw/parity.py e parity_probe.py: quanto costa una harness dentro OpenClaw ---
     "The {lane} command is not installed here.":
         "Il comando {lane} non è installato qui.",
