@@ -8,7 +8,7 @@ test('racconta versione, allineamento e doctor', async () => {
   const view = await mount(panel, { host })
 
   assert.ok(view.find({ text: '3.4.0' }), 'la versione del motore')
-  assert.ok(view.find({ text: /Alcune configurazioni/ }), 'le cose da rifare')
+  assert.ok(view.find({ text: /rifarebbe una cosa/ }), 'le cose da rifare')
   assert.ok(view.find({ text: /53 passati, 13 avvisi/ }), 'il verdetto del doctor')
   assert.equal(view.find({ type: 'Callout' })?.props.title, "C'è qualcosa da rifare")
 

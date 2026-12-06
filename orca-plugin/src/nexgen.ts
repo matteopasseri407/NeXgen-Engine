@@ -334,7 +334,7 @@ export function buildStrumenti(input: {
     waitingKey: servers.filter((row) => row.note?.startsWith('serve ')).map((row) => row.name),
     trials: servers
       .filter((row) => row.note?.startsWith('in prova, '))
-      .map((row) => `${row.name}: ${row.note?.replace(/^in prova, /, '')}`),
+      .map((row) => `${row.name} (${row.note?.replace(/^in prova, /, '')})`),
     problems: (mcpPlan?.problems ?? []).filter((problem) => Boolean(problem)),
     skills,
     skillsOutside: outside.length

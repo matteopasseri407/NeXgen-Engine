@@ -17,6 +17,7 @@ import {
   Text
 } from 'orca'
 import type { Stato } from '../types'
+import { EngineMissing } from './engine-missing'
 
 /** L'ultima risposta del worker; null finché non arriva. */
 const data = atom<Stato | null>(null)
@@ -74,7 +75,7 @@ export default function StatoPanel() {
         </Callout>
       ) : null}
 
-      {stato && !stato.engine.found ? <EngineMissing stato={stato} /> : null}
+      {stato && !stato.engine.found ? <EngineMissing engine={stato.engine} /> : null}
 
       {stato && stato.engine.found ? (
         <Stack gap="md">
@@ -93,52 +94,36 @@ export default function StatoPanel() {
   )
 }
 
-function EngineMissing({ stato }: { stato: Stato }) {
-  const tried = stato.engine.tried.slice(0, 2).join(' oppure ')
-  return (
-    <Callout tone="warning" title="Il motore non risponde">
-      <Stack gap="xs">
-        <Text size="sm">
-          Non trovo il comando nexgen, quindi non c'è niente da leggere.
-        </Text>
-        {tried ? (
-          <Text size="xs" muted>
-            Ho guardato qui: {tried}
-          </Text>
-        ) : null}
-        <Text size="xs">
-          Se il motore è installato, scrivi il percorso del comando in Impostazioni, NeXgen, Percorso di
-          nexgen. Se non lo è, installalo con install.ps1 e riapri questo pannello.
-        </Text>
-      </Stack>
-    </Callout>
-  )
-}
-
 function Alignment({ stato }: { stato: Stato }) {
   const alignment = stato.alignment
   if (!alignment) return null
   if (alignment.aligned) {
     return <Callout tone="success" title="La macchina è allineata" />
   }
-  const pending = alignment.pending.slice(0, 3)
+  const count = alignment.pending.length
   return (
     <Callout tone="warning" title="C'è qualcosa da rifare">
       <Stack gap="xs">
-        {pending.length === 0 ? (
-          <Text size="xs">Il motore vede una differenza ma non ne scrive il motivo.</Text>
-        ) : (
-          pending.map((line) => (
-            <Text key={line} size="xs">
-              {line}
-            </Text>
-          ))
-        )}
-        {alignment.pending.length > pending.length ? (
+        <Text size="xs">
+          {count === 1
+            ? 'Il motore rifarebbe una cosa al prossimo giro di allineamento.'
+            : `Il motore rifarebbe ${count} cose al prossimo giro di allineamento.`}
+        </Text>
+        {count === 0 ? (
           <Text size="xs" muted>
-            e altre {alignment.pending.length - pending.length}
+            Il motore vede una differenza ma non ne scrive il motivo.
           </Text>
         ) : null}
+        {alignment.attention > 0 ? (
+          <Text size="xs" muted>
+            {alignment.attention === 1
+              ? 'Una cosa da guardare.'
+              : `${alignment.attention} cose da guardare.`}
+          </Text>
+        ) : null}
+        <Text size="xs" muted>
+          Per vederle adesso, lancia nexgen plan in un terminale.
+        </Text>
       </Stack>
     </Callout>
   )

@@ -89,3 +89,14 @@ export const strumentiOk: Strumenti = {
   ],
   skillsOutside: 0
 }
+
+export const strumentiAssente: Strumenti = {
+  engine: statoAssente.engine,
+  error: null,
+  rows: [],
+  waitingKey: [],
+  trials: [],
+  problems: [],
+  skills: [],
+  skillsOutside: 0
+}
