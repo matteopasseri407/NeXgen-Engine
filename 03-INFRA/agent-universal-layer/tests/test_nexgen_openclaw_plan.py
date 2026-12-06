@@ -321,6 +321,32 @@ def test_a_desktop_is_never_given_the_browser_of_a_server(tmp_path, monkeypatch)
     assert not any("playwright" in note for note in plan.notes)
 
 
+def test_a_desktop_retires_the_engine_old_attachment_to_the_shared_chrome(tmp_path):
+    """The plan cleans what an old node apply wrote: OpenClaw no longer attaches to the shared Chrome."""
+    home = tmp_path / "home"
+    legacy = {"cdpUrl": "http://127.0.0.1:9222", "attachOnly": True}
+    path = put_config(home, {"browser": {"defaultProfile": "nexgen", "profiles": {"nexgen": legacy}}})
+
+    plan = build_plan(detected=detected(path), home=home, env={})
+
+    assert plan.config["browser"] == {"enabled": False}
+    assert "browser.enabled" in plan.added
+    assert any("playwright" in note for note in plan.notes)
+
+
+def test_a_desktop_keeps_the_browser_profiles_the_person_wrote(tmp_path):
+    """Only the engine's own profile is retired: a browser on another machine stays as written."""
+    home = tmp_path / "home"
+    legacy = {"cdpUrl": "http://127.0.0.1:9222", "attachOnly": True}
+    work = {"cdpUrl": "http://browser.example:9222", "attachOnly": True}
+    path = put_config(home, {"browser": {"defaultProfile": "work",
+                                        "profiles": {"nexgen": legacy, "work": work}}})
+
+    plan = build_plan(detected=detected(path), home=home, env={})
+
+    assert plan.config["browser"] == {"defaultProfile": "work", "profiles": {"work": work}}
+
+
 def test_the_plan_command_passes_the_server_flag_to_the_same_choice(monkeypatch):
     """`plan --server` is the read-only preview of what `setup --server` writes."""
     import argparse

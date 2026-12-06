@@ -56,21 +56,21 @@ servers:
 
   # ---- interactive browser (always available) ------------------------
 
-  # The shared-Chrome wrapper resolves the reviewed exact package pin and
-  # applies the same human-safety patches on every host before MCP startup.
+  # The upstream server attaches to the browser the user already has open, through the Playwright
+  # Extension: one running browser serves both the person and the agent, and no debug port is kept
+  # on loopback. `--extension` also means the engine no longer patches the npx cache, so the pin
+  # below is the version that really runs and is watched from here.
 
   playwright:
     transport: stdio
     tier: core
-    command: node
-    args: ["${AGENT_ENGINE_ROOT}/agent-universal-layer/mcp/playwright-human-safe.mjs", "--cdp-endpoint", "http://localhost:9222"]
-    # The wrapper pins and patches this exact upstream version itself (VERSION in the .mjs), so the
-    # command line carries no `npx pkg@version`. That pin is declared once, by the `browser` module
-    # (`upstream:` in modules/modules.yaml), which reads it from the script: a number in this
-    # manifest could be rewritten by the bump without ever changing the one the wrapper uses.
+    command: npx
+    args: ["-y", "@playwright/mcp@0.0.86", "--extension", "--background"]
+    # The extension token is deliberately NOT declared here: an unset `${PLAYWRIGHT_MCP_EXTENSION_TOKEN}`
+    # would turn into a required variable for every install that pairs the extension without one.
+    # A session that exported it hands it to the direct mount; when the server is routed behind the
+    # gateway, `lazy_env.extension_environment` forwards it only if a non-empty value really exists.
     targets: [claude, codex, antigravity, opencode, openclaw, dsh]
-    windows:
-      args: ["${AGENT_ENGINE_ROOT}\\agent-universal-layer\\mcp\\playwright-human-safe.mjs", "--cdp-endpoint", "http://localhost:9222"]
 
   # ---- cloud connector: the vendor's API, the user's own key -----------
   # The connector is Firecrawl's own MCP server against the official cloud

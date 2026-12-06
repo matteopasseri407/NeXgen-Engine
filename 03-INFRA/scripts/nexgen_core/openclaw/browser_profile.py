@@ -1,17 +1,24 @@
-"""The browser OpenClaw drives: one it manages on a server, one already here on a node.
+"""The browser OpenClaw drives: one it manages on a server, and none on a desktop.
 
-One job: decide the `browser` section each role needs, as a merge over the file
-already in force, and say the words that justify it. A gateway with no screen
-drives a Chromium it started itself, in OpenClaw's own empty profile, because an
+One job: decide the `browser` section each role needs from the file already in
+force, and say the words that justify it. A gateway with no screen drives a
+Chromium it started itself, in OpenClaw's own empty profile, because an
 always-on browser must never carry a person's logins: the engine finds that
-binary and never installs it. A machine with a screen already runs the shared
-Chrome the engine keeps on loopback port 9222, and OpenClaw attaches to that one
-instead of starting a second.
+binary and never installs it.
+
+A machine with a screen drives no browser through OpenClaw at all. The engine
+used to point it at the shared Chrome it keeps on loopback port 9222, and that
+attachment is what this module now retires: OpenClaw's built-in `browser` plugin
+held on to the person's own Chrome and took the downloads of their sessions, and
+an agent that needs a page reaches it through the `playwright` MCP instead.
+Nothing is ever added to a desktop's browser section.
 
 `attachOnly: true` is not a preference. Without it OpenClaw reads a loopback
 `cdpUrl` as a profile of its own, tries to manage a browser it did not start and
-reports port ownership errors. OpenClaw's validator also refuses any key it does
-not know, so the sections written here carry exactly the keys its schema names.
+reports port ownership errors. A loopback profile a person writes by hand still
+needs it, which is what `attach_only_missing` tells the doctor. OpenClaw's
+validator also refuses any key it does not know, so the sections written here
+carry exactly the keys its schema names.
 
 Nothing here writes a file, starts a browser or opens a socket: the paths are
 read, and the rest is one decision the plan and the node setup share.
@@ -19,44 +26,35 @@ read, and the rest is one decision the plan and the node setup share.
 from __future__ import annotations
 
 import re
-import shutil
 import urllib.parse
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
-from nexgen_core.tools.chrome import profile_dir_for
 
 __all__ = [
-    "LOOPBACK_CDP",
     "PROFILE_NAME",
     "SERVER_PROFILE",
     "NodeBrowser",
     "attach_only_missing",
     "host_chrome",
-    "is_shared_chrome",
     "is_snap",
     "newest_playwright_chrome",
     "plan_node_browser",
     "playwright_cache",
     "server_section",
-    "shared_chrome_ready",
 ]
 
-#: The profile the engine adds on a machine that has the shared Chrome.
+#: The profile the engine used to add on a node: the one this module retires.
 PROFILE_NAME = "nexgen"
 
 #: OpenClaw's own managed profile: empty, and never the person's.
 SERVER_PROFILE = "openclaw"
 
-#: The shared Chrome of this machine, exactly as `nexgen_core/tools/chrome.py` starts it.
-LOOPBACK_CDP = "http://127.0.0.1:9222"
-
-#: The command that starts that Chrome: the launcher, or its profile, is what "set up" means.
-LAUNCHER = "agent-chrome"
+#: The port the engine's shared Chrome holds, and the one a legacy profile named.
+LEGACY_CDP_PORT = 9222
 
 #: The cache `npx playwright install chromium` writes into, under the user that ran it.
 PLAYWRIGHT_CACHE = (".cache", "ms-playwright")
@@ -85,23 +83,6 @@ def _section(document: dict[str, Any], name: str) -> dict[str, Any]:
 def is_snap(path: Path) -> bool:
     """Whether a binary lives in the snap tree, whose confinement breaks a managed launch."""
     return SNAP_NAME in Path(path).parts[:-1]
-
-
-def is_shared_chrome(profile_dir: Path, launcher: str | None) -> bool:
-    """Whether the shared Chrome is set up: a profile and a way to start it, not a running browser."""
-    return profile_dir.is_dir() or bool(launcher)
-
-
-def shared_chrome_ready(
-    home: Path | None = None, *, which: Callable[[str], str | None] = shutil.which,
-) -> bool:
-    """Whether this machine has the shared Chrome the engine keeps, asked without starting it.
-
-    The launcher counts because a person who installed the engine has it, and the
-    profile directory counts because Chrome creates it the first time it runs.
-    Chrome itself may be closed: OpenClaw attaches when it opens.
-    """
-    return is_shared_chrome(profile_dir_for(home), which(LAUNCHER))
 
 
 def playwright_cache(home: Path | None = None) -> Path:
@@ -199,64 +180,79 @@ class NodeBrowser:
     notes: tuple[str, ...] = ()
 
 
-def _hint_without_shared_chrome() -> str:
-    """The one line a machine without the shared Chrome gets, and the command that fixes it."""
-    return t("Hint: this PC's shared Chrome is not set up, so no browser profile was added here. Run "
-             "'agent-chrome --ensure', then 'nexgen openclaw node --apply' again.")
+def _is_legacy_attachment(entry: Any) -> bool:
+    """Whether a profile is the engine's own old attachment to the shared Chrome on 9222.
 
-
-def _want_default(browser: dict[str, Any], section: dict[str, Any]) -> str | None:
-    """Point `defaultProfile` at the profile when the person named none, and say what happens.
-
-    A default somebody typed is theirs: the profile is added beside it and the line
-    says so. Returns None when the default already names this profile.
+    Any other value under the same name is the person's: a port they chose, or a
+    profile they wrote themselves, is never the engine's to take away.
     """
-    current = _text(browser.get("defaultProfile"))
-    if not current:
-        section["defaultProfile"] = PROFILE_NAME
-        return t("browser.defaultProfile: '{name}', so an agent's browser tool uses that profile.",
-                 name=PROFILE_NAME)
-    if current != PROFILE_NAME:
-        return t("browser.defaultProfile stays '{current}': the '{name}' profile is added beside it.",
-                 current=current, name=PROFILE_NAME)
-    return None
+    if not isinstance(entry, dict):
+        return False
+    url = _text(entry.get("cdpUrl"))
+    if not url:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(url)
+        port = parsed.port
+    except ValueError:  # nexgen: allow reason="a cdpUrl the parser cannot read is not the engine's attachment, and a malformed value a person typed must not abort the apply"
+        return False
+    host = (parsed.hostname or "").strip().lower()
+    return (host in LOOPBACK_HOSTS or host.startswith("127.")) and port == LEGACY_CDP_PORT
 
 
-def plan_node_browser(
-    document: dict[str, Any], *, ready: bool, cdp_url: str = LOOPBACK_CDP,
-) -> NodeBrowser:
-    """The `browser` section a node needs, merged over what the person already wrote.
+def _without_legacy_attachment(browser: dict[str, Any]) -> dict[str, Any]:
+    """The section with the engine's old attachment taken out, and the person's keys kept.
 
-    Only two things are ever added: the profile that attaches to this machine's
-    shared Chrome, and the default that points the agents at it. An existing
-    `defaultProfile` is the person's and stays, and a profile named `nexgen` that
-    already holds other values is left alone with a line saying so: a value
-    somebody typed is never overwritten to match the engine's. A file that already
-    holds both is not rewritten, so a second apply changes nothing.
+    `defaultProfile` is cleared only when it named that profile. The section is
+    switched off only when nothing is left to drive: another profile, or a path
+    the person wrote, still says something about this machine.
     """
-    if not ready:
-        return NodeBrowser(None, (_hint_without_shared_chrome(),))
-    browser = _section(document, "browser")
     profiles = _section(browser, "profiles")
-    wanted = {"cdpUrl": cdp_url, "attachOnly": True}
-    declared = profiles.get(PROFILE_NAME)
-    if declared is not None and declared != wanted:
-        return NodeBrowser(None, (
-            t("The browser profile '{name}' is already in the file with other values: left as it is.",
-              name=PROFILE_NAME),
-        ))
-    section = dict(browser)
-    notes: list[str] = []
-    if declared is None:
-        section["profiles"] = {**profiles, PROFILE_NAME: dict(wanted)}
-        notes.append(t("Browser profile '{name}': OpenClaw attaches to this PC's shared Chrome on {url} and "
-                       "starts none of its own.", name=PROFILE_NAME, url=cdp_url))
-    default_note = _want_default(browser, section)
-    if default_note is not None:
-        notes.append(default_note)
-    if section == browser:
+    remaining = {name: entry for name, entry in profiles.items() if name != PROFILE_NAME}
+    section = {key: value for key, value in browser.items() if key != "profiles"}
+    if remaining:
+        section["profiles"] = remaining
+    if _text(browser.get("defaultProfile")) == PROFILE_NAME:
+        section.pop("defaultProfile", None)
+    if not remaining and not _text(browser.get("executablePath")):
+        section["enabled"] = False
+    return section
+
+
+def _retirement_notes(legacy: dict[str, Any], section: dict[str, Any]) -> list[str]:
+    """The lines that say what was retired, and what OpenClaw does instead."""
+    url = _text(legacy.get("cdpUrl"))
+    notes = [
+        t("Browser profile '{name}': it attached OpenClaw to the shared Chrome on {url}, and it is removed. "
+          "OpenClaw drives no browser of its own here, and an agent that needs a page uses the 'playwright' "
+          "MCP.", name=PROFILE_NAME, url=url),
+    ]
+    if section.get("enabled") is False:
+        notes.append(t("browser.enabled: false, so the built-in browser plugin neither attaches to a browser "
+                       "on this PC nor takes the downloads of the Chrome the person uses."))
+    return notes
+
+
+def plan_node_browser(document: dict[str, Any]) -> NodeBrowser:
+    """The `browser` section a node needs: its own file with the engine's old attachment taken out.
+
+    Nothing is ever added. The engine used to add a `nexgen` profile pointing at
+    the shared Chrome on loopback 9222, and that block is retired here, so
+    OpenClaw's built-in browser plugin stops attaching to the person's Chrome,
+    stops taking the downloads of their own sessions, and an agent that needs a
+    page goes through the `playwright` MCP.
+
+    Every other profile the person wrote stays exactly as it is, and the section
+    is switched off only where no profile and no custom `executablePath` remain.
+    A file that carries none of this is not rewritten, so a second apply changes
+    nothing.
+    """
+    browser = _section(document, "browser")
+    declared = _section(browser, "profiles").get(PROFILE_NAME)
+    if not _is_legacy_attachment(declared):
         return NodeBrowser(None, ())
-    return NodeBrowser(section, tuple(notes))
+    section = _without_legacy_attachment(browser)
+    return NodeBrowser(section, tuple(_retirement_notes(declared, section)))
 
 
 def _is_loopback(url: str) -> bool:

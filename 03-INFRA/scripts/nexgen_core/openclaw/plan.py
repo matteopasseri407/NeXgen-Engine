@@ -17,7 +17,7 @@ from nexgen_core import quota_policy
 from nexgen_core.i18n import detect_language, t
 from nexgen_core.openclaw import companion as app_gateway
 from nexgen_core.openclaw import agy_prereqs, harness_lanes, hierarchy, observation
-from nexgen_core.openclaw.browser_profile import server_section
+from nexgen_core.openclaw.browser_profile import plan_node_browser, server_section
 from nexgen_core.openclaw.config_file import read_config
 from nexgen_core.openclaw.conversation_grant import with_engine_plugin
 from nexgen_core.openclaw.detect import Detection, detect
@@ -310,23 +310,28 @@ def _with_loopback(
     return apply_loopback_guard(config, connectors, home=home, current=current)
 
 
-def _with_server_browser(
+def _with_browser(
     config: dict[str, Any], current: dict[str, Any] | None, *, serve: bool, home: Path | None,
-) -> tuple[dict[str, Any], str | None]:
-    """The browser a gateway with no screen drives, proposed on the server role only.
+) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """The browser section this machine keeps: one it drives on a server, none on a desktop.
 
-    A desktop and a node drive a browser that is already there: the shared one on
-    this machine, or the gateway's own, and a path the engine guessed for a server
-    would name a file that does not exist there. The decision itself, including
-    the note a person reads when there is nothing to drive, belongs to
+    A gateway with no screen drives a Chromium it started itself, and a path the
+    engine guessed would name a file that does not exist on a machine with a
+    screen: that machine drives no browser through OpenClaw, reaches the
+    person's own Chrome through the `playwright` MCP, and only loses the old
+    attachment to loopback 9222 here, so a setup cleans what an old node apply
+    wrote. Both decisions, and the lines a person reads, belong to
     `browser_profile`.
     """
-    if not serve:
-        return config, None
-    section, note = server_section(current or {}, home)
+    if serve:
+        section, note = server_section(current or {}, home)
+        notes: tuple[str, ...] = (note,) if note else ()
+    else:
+        retired = plan_node_browser(current or {})
+        section, notes = retired.section, retired.notes
     if section is None:
-        return config, note
-    return {**config, "browser": section}, note
+        return config, notes
+    return {**config, "browser": section}, notes
 
 
 def build_plan(
@@ -370,7 +375,7 @@ def build_plan(
     # Last, and on purpose: the deny is decided on the document the write will leave,
     # so it sees what every pass above proposed and what the merge will keep.
     config = _with_loopback(config, current, home=home_dir, vault_data=vault_data, engine_root=engine_root)
-    config, browser_note = _with_server_browser(config, current, serve=chosen.serve, home=home_dir)
+    config, browser_notes = _with_browser(config, current, serve=chosen.serve, home=home_dir)
     changes = _diff(config, current)
     lane_notes = [harness_lanes.problem(lane) for lane in unrouted]
     notes = [
@@ -379,7 +384,7 @@ def build_plan(
         # reads before the setup writes anything, so a typo in the policy must not be silent.
         *failover_notes,
         *[note for note in lane_notes if note],
-        *([browser_note] if browser_note else []),
+        *browser_notes,
         *_change_notes(config, changes, current),
     ]
     return Plan(

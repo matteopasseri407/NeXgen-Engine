@@ -14,10 +14,13 @@ they kill each other's poller every thirty seconds.
 The one thing this module adds is the opposite direction: `nodeHost.workerRuns`
 switched on, because a node that cannot host sessions is half a node.
 
-The browser is the second: a node runs the shared Chrome the engine keeps, so the
-`nexgen` profile is added to point OpenClaw at it instead of at a browser of its
-own. That block comes from `browser_profile`, and `prepare_config` only publishes
-what it returns.
+The browser is the second, and it goes the other way too: a node drives no
+browser through OpenClaw. The engine used to add a `nexgen` profile pointing at
+the shared Chrome on loopback 9222, and that attachment is retired here, because
+OpenClaw's built-in browser plugin held on to the person's own Chrome and took
+the downloads of their sessions; an agent that needs a page reaches it through
+the `playwright` MCP instead. What to take out comes from `browser_profile`, and
+`prepare_config` only publishes what it returns.
 
 Nothing here deletes state. Sessions, memory and every other key stay; the
 configuration is copied aside before it is touched, and the drop-in is moved
@@ -37,7 +40,7 @@ from typing import Any
 from nexgen_core.i18n import t
 from nexgen_core.megaphone import OPENCLAW_COMMAND
 from nexgen_core.openclaw import config_write, node_cli, setup_write
-from nexgen_core.openclaw.browser_profile import plan_node_browser, shared_chrome_ready
+from nexgen_core.openclaw.browser_profile import plan_node_browser
 from nexgen_core.openclaw.config_file import read_config
 from nexgen_core.openclaw.node_cli import Run
 from nexgen_core.openclaw.node_transition import stop_local_gateway_safe
@@ -62,7 +65,7 @@ class ConfigChange:
     channels_disabled: tuple[str, ...]
     session_hosting_enabled: bool
     backup: Path | None
-    browser_profile_added: bool = False
+    browser_profile_retired: bool = False
 
 
 @dataclass(frozen=True)
@@ -150,11 +153,6 @@ def _session_hosting(document: dict[str, Any]) -> dict[str, Any] | None:
     return {"workerRuns": {"enabled": True}}
 
 
-def _home_of(path: Path, home: Path | None) -> Path:
-    """The home this configuration belongs to: the caller's, or the one the file sits under."""
-    return Path(home) if home is not None else path.parent.parent
-
-
 def _say(notes: tuple[str, ...], out: Callable[[str], None]) -> None:
     """One line per note, in the order the nodes were decided."""
     for note in notes:
@@ -170,7 +168,6 @@ def prepare_config(
     path: Path,
     out: Callable[[str], None] = print,
     *,
-    home: Path | None = None,
     run: PatchRun | None = None,
 ) -> ConfigChange:
     """Put the configuration in node state with one read and one validated patch.
@@ -179,8 +176,8 @@ def prepare_config(
     it merges the change into the file, validates the result, keeps the previous
     file as `openclaw.json.bak` beside it and refuses without touching anything
     when it does not like the result. Deleting `gateway.auth` is `null` at that
-    path; `browser` is replaced whole, because the profile this node needs is the
-    section the engine decided, not a merge into one it does not own.
+    path; `browser` is replaced whole, because the section this node keeps is the
+    one the engine decided, not a merge into one it does not own.
     """
     document, reason = read_config(path)
     if document is None:
@@ -191,7 +188,7 @@ def prepare_config(
     auth = _without_gateway_auth(document)
     channels, disabled = _channels_off(document)
     hosting = _session_hosting(document)
-    browser = plan_node_browser(document, ready=shared_chrome_ready(_home_of(path, home)))
+    browser = plan_node_browser(document)
     patch: dict[str, Any] = {}
     if auth is not None:
         patch["gateway"] = auth
@@ -257,7 +254,7 @@ def retire_local_gateway(
         out=out,
     )
     archive = None if plat == "win32" else archive_drop_in(resolved_home, systemd_user_dir, out)
-    change = prepare_config(config_path or openclaw_config(resolved_home), out, home=resolved_home)
+    change = prepare_config(config_path or openclaw_config(resolved_home), out)
     return RetireResult(drop_in_archive=archive, config=change)
 
 
@@ -272,14 +269,14 @@ def report(result: RetireResult) -> str:
         parts.append(t("channels off: {names}", names=", ".join(result.config.channels_disabled)))
     if result.config.session_hosting_enabled:
         parts.append(t("session hosting on"))
-    if result.config.browser_profile_added:
-        parts.append(t("browser profile added"))
+    if result.config.browser_profile_retired:
+        parts.append(t("browser attachment retired"))
     if not parts:
         return t("Nothing left behind by a local gateway.")
     return t("Local gateway retired: {parts}.", parts=", ".join(parts))
 
 
-def describe_config_change(path: Path, home: Path | None = None) -> list[str]:
+def describe_config_change(path: Path) -> list[str]:
     """What `prepare_config` would change, for a dry run: read only, no write."""
     document, _reason = read_config(path)
     if document is None:
@@ -287,7 +284,7 @@ def describe_config_change(path: Path, home: Path | None = None) -> list[str]:
     auth = _without_gateway_auth(document)
     _channels, disabled = _channels_off(document)
     hosting = _session_hosting(document)
-    browser = plan_node_browser(document, ready=shared_chrome_ready(_home_of(path, home)))
+    browser = plan_node_browser(document)
     lines: list[str] = []
     if auth is not None:
         lines.append(t("- gateway auth block: removed, the node uses its pairing token"))

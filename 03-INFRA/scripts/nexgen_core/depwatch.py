@@ -6,7 +6,7 @@ pinned to a version (read from the ``install`` command), ``origin:
 upstream`` skills pinned via their ``deps:`` block (``npx`` spec or ``git``
 repo+rev), MCP servers invoked via ``npx package@version``, and the third-party
 components a module declares it carries (``upstream:`` in the module catalog:
-the n8n and Firecrawl images, the Playwright version inside its launcher). It
+the n8n and Firecrawl images). It
 also reports a pinned version its publisher has withdrawn support for:
 "nothing newer exists" is not the same as "all good". It produces a
 list and stops there: applying an upstream update changes a behavior
@@ -202,9 +202,9 @@ def _collect_skill_pins(skills_raw: dict[str, dict]) -> list[tuple[str, str, str
 def _collect_mcp_pins(mcp_raw: dict[str, dict]) -> list[tuple[str, str, str, str]]:
     """(label, kind, pin, key) for every MCP server invoked via npx.
 
-    A launcher script that pins its own package (the Playwright wrapper) is not read from here:
-    its version is declared once, by the module that ships it. Rewriting a number in a manifest
-    cannot change the one inside the script, so a second declaration could only drift.
+    A launcher script that pins its own package is not read from here: its version is declared
+    once, by the module that ships it. Rewriting a number in a manifest cannot change the one
+    inside the script, so a second declaration could only drift.
     """
     pins: list[tuple[str, str, str, str]] = []
     for name, srv in mcp_raw.items():

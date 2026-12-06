@@ -104,6 +104,8 @@ class ServerHandle:
             raise RuntimeError(ctx["error"])
         cmd = [self.spec["command"]] + list(self.spec.get("args", []))
         declared = {str(k): str(v) for k, v in (self.spec.get("env") or {}).items()}
+        for name, value in lazy_env.extension_environment(cmd).items():
+            declared.setdefault(name, value)  # what the entry declares wins; this only fills a gap
         if ctx:
             cmd = [self._credentials.expand(c, ctx) for c in cmd]
             declared = {k: self._credentials.expand(v, ctx) for k, v in declared.items()}

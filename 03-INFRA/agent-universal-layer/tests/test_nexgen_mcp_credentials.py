@@ -40,7 +40,7 @@ export WITH_QUOTE='it'"'"'s fine'
 #: A tiny server that records the credential it was started with, so the test can see what reached it.
 ECHO_ENV = r"""
 import json, os, sys
-open(os.environ["SEEN_FILE"], "w").write(os.environ.get("SVC_API_TOKEN", "<absent>") + "|" + os.environ.get("SVC_COMPOSED", "<absent>"))
+open(os.environ["SEEN_FILE"], "w").write(os.environ.get("SVC_API_TOKEN", "<absent>") + "|" + os.environ.get("SVC_COMPOSED", "<absent>") + "|" + os.environ.get("PLAYWRIGHT_MCP_EXTENSION_TOKEN", "<absent>"))
 TOOLS = [{"name": "ping_tool", "description": "pong", "inputSchema": {"type": "object", "properties": {}}}]
 for line in sys.stdin:
     if not line.strip():
@@ -61,7 +61,7 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
     monkeypatch.setenv("AGENT_VAULT_DATA", str(tmp_path / "vault"))
     monkeypatch.setenv("NEXGEN_SECRETS_ENV", str(tmp_path / "secrets.env"))
-    for name in ("SVC_API_TOKEN", "SVC_COMPOSED", "FIRST_TOKEN"):
+    for name in ("SVC_API_TOKEN", "SVC_COMPOSED", "FIRST_TOKEN", "PLAYWRIGHT_MCP_EXTENSION_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     deposit_env._CACHE = ((), {})
     return tmp_path
@@ -181,6 +181,58 @@ def test_a_credential_in_neither_place_is_named_as_missing(home, monkeypatch):
                                   "env": {"SEEN_FILE": str(home / "seen"), "SVC_API_TOKEN": "${SVC_API_TOKEN}"}}})
     entry = gateway(monkeypatch)._lazy_servers()["svc"]
     assert "SVC_API_TOKEN" in entry["_unavailable"]
+
+
+# --- the browser extension token -----------------------------------------------------------------------
+
+def _browser_server(home) -> None:
+    """A lazy server whose command line carries the extension package, the way the manifest's does."""
+    write_manifest(home, {"browser": {"exposure": "lazy", "command": sys.executable,
+                                      "args": ["-c", ECHO_ENV, "@playwright/mcp@0.0.86"],
+                                      "env": {"SEEN_FILE": str(home / "seen")}}})
+
+
+def _what_the_child_saw(home, module) -> list[str]:
+    waiter = module.Waiter()
+    try:
+        waiter.index()
+    finally:
+        waiter.shutdown()
+    return (home / "seen").read_text(encoding="utf-8").split("|")
+
+
+@posix_only
+def test_the_extension_token_from_the_environment_reaches_the_browser_server(home, monkeypatch):
+    monkeypatch.setenv("PLAYWRIGHT_MCP_EXTENSION_TOKEN", "extension-from-the-process")
+    _browser_server(home)
+    assert _what_the_child_saw(home, gateway(monkeypatch))[2] == "extension-from-the-process"
+
+
+@posix_only
+def test_the_extension_token_can_come_from_the_secret_deposit(home, monkeypatch):
+    write_deposit(home, "export PLAYWRIGHT_MCP_EXTENSION_TOKEN='extension-from-deposit'\n")
+    _browser_server(home)
+    assert _what_the_child_saw(home, gateway(monkeypatch))[2] == "extension-from-deposit"
+
+
+@posix_only
+def test_a_server_that_does_not_run_the_extension_never_receives_the_token(home, monkeypatch):
+    """The token is not declared in the manifest, so it must not become a variable every child inherits."""
+    monkeypatch.setenv("PLAYWRIGHT_MCP_EXTENSION_TOKEN", "extension-from-the-process")
+    write_manifest(home, {"svc": {"exposure": "lazy", "command": sys.executable, "args": ["-c", ECHO_ENV],
+                                  "env": {"SEEN_FILE": str(home / "seen")}}})
+    assert _what_the_child_saw(home, gateway(monkeypatch))[2] == "<absent>"
+
+
+def test_the_extension_token_is_only_passed_when_a_value_really_exists(home, monkeypatch):
+    """Nothing set, an empty export, or a deposit with no token: the child starts with no such variable."""
+    module = gateway(monkeypatch)
+    browser = ["npx", "-y", "@playwright/mcp@0.0.86", "--extension", "--background"]
+    assert module.lazy_env.extension_environment(browser) == {}
+    monkeypatch.setenv("PLAYWRIGHT_MCP_EXTENSION_TOKEN", "")
+    assert module.lazy_env.extension_environment(browser) == {}
+    write_deposit(home, "export PLAYWRIGHT_MCP_EXTENSION_TOKEN='from-the-deposit'\n")
+    assert module.lazy_env.extension_environment(browser) == {"PLAYWRIGHT_MCP_EXTENSION_TOKEN": "from-the-deposit"}
 
 
 class _Recorder(http.server.BaseHTTPRequestHandler):
