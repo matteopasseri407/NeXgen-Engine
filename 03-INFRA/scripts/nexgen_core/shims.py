@@ -38,6 +38,10 @@ LEGACY_ALIASES: dict[str, list[str]] = {
     "nexgen-local": ["local"],
 }
 
+#: What every launcher this module writes says in its header, on both platforms.
+#: A retired launcher is recognised by this and by nothing else.
+GENERATED_HEADER = "auto-generated, do not edit by hand"
+
 _POSIX_TEMPLATE = """#!/usr/bin/env sh
 # NeXgen Engine — auto-generated, do not edit by hand.
 # {note}
@@ -163,6 +167,46 @@ def _repair_launcher(launcher: Path, content: str, changed: list[str] | None) ->
         changed.append(str(launcher))
 
 
+def _is_engine_launcher(path: Path) -> bool:
+    """True when this file carries the header this module writes, read from its first lines only.
+
+    The folder also holds launchers of other tools (the Vault's secrets tool, a browser's), so the header is the
+    whole test: a file without it is never deleted, whatever its name.
+    """
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            head = "".join(handle.readline() for _ in range(3))
+    except OSError:  # nexgen: allow reason="a file that cannot be read is not one this module wrote: it stays"
+        return False
+    return "NeXgen Engine" in head and GENERATED_HEADER in head
+
+
+def _remove_retired_launchers(target_bin: Path, suffix: str, changed: list[str] | None) -> None:
+    """Deletes the launchers this module wrote for names it no longer generates.
+
+    A dropped verb kept its launcher forever: it still ran, and it answered "invalid choice". Only the files this
+    module wrote go, recognised by the header; anything else in the folder belongs to someone else and stays.
+    """
+    current = {f"{name}{suffix}" for name in (PRIMARY, *LEGACY_ALIASES)}
+    try:
+        candidates = sorted(target_bin.iterdir())
+    except OSError:  # nexgen: allow reason="a folder that cannot be listed has no retired launcher to remove here"
+        return
+    for candidate in candidates:
+        if candidate.name in current or candidate.name.startswith("."):
+            continue
+        if suffix and not candidate.name.endswith(suffix):
+            continue
+        if not _is_engine_launcher(candidate):
+            continue
+        try:
+            candidate.unlink()
+        except OSError:  # nexgen: allow reason="a launcher that cannot go must not fail the whole sync: the next cycle tries again"
+            continue
+        if changed is not None:
+            changed.append(str(candidate))
+
+
 def install_shims(
     scripts_dir: Path | None = None,
     bin_dir: Path | None = None,
@@ -191,6 +235,10 @@ def install_shims(
     the `.cmd` with the same stem, so every managed command breaks. Those
     stale stubs are removed when their content matches the old forwarding
     pattern. Anything else named `.ps1` is left alone.
+
+    A launcher of a verb this engine dropped is removed too: it is recognised by
+    the header `_render` writes, so a file that does not carry it — the Vault's
+    own tools live in the same folder — is never deleted, whatever its name.
     """
     if bin_dir is None and installed_as_package():
         return []
@@ -211,6 +259,11 @@ def install_shims(
         _repair_launcher(launcher, content, changed)
         ensure_executable(launcher)
         installed.append(str(launcher))
+
+    # A verb the engine dropped keeps its launcher forever otherwise: it still runs, and it answers "invalid
+    # choice". Only the files this module wrote are taken back, recognised by the header; anything else in the
+    # folder belongs to someone else and stays.
+    _remove_retired_launchers(target_bin, suffix, changed)
 
     for name in [PRIMARY, *sorted(LEGACY_ALIASES)]:
         stale = target_bin / f"{name}.ps1"
