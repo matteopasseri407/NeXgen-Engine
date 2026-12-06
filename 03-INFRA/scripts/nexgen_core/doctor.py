@@ -227,7 +227,7 @@ def _environment_checks(run, doc: Doctor, apply_remedies: bool = False) -> None:
     run("orca.secrets_deposit",
         lambda: __import__("nexgen_core.checks.orca_checks",
                            fromlist=["check_orca_secrets_deposit"]).check_orca_secrets_deposit(
-            home, fix=apply_remedies))
+            home, vault, fix=apply_remedies))
     # A `posture:` block in the private manifest is no longer applied: one line says so
     # instead of failing, because the value left in the manifest is the owner's to remove.
     run("permissions.posture", lambda: check_permission_posture(vault))
