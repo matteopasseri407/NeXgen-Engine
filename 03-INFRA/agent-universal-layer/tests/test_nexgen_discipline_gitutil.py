@@ -40,14 +40,3 @@ def test_every_command_of_the_layer_asks_for_long_paths(seen, tmp_path):
 
     assert len(seen) == 3, seen
     assert all(_asks_for_long_paths(argv) for argv in seen), seen
-
-
-def test_the_supervision_modules_import_the_same_constant():
-    """Una copia sola: i quattro moduli che scrivono l'albero non tengono la loro."""
-    from nexgen_local import supervision_publish, supervision_rebase
-    from nexgen_local import supervision_retire, supervision_worktree
-
-    shared = gitutil.LONG_PATHS
-    assert shared == ("-c", "core.longpaths=true")
-    for module in (supervision_publish, supervision_rebase, supervision_retire, supervision_worktree):
-        assert module.LONG_PATHS is shared, module.__name__

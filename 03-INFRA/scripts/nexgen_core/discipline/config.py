@@ -69,8 +69,7 @@ def load_gate(root: Path, base: str, head: str | None) -> Config:
 
     `test_removal_ok` is not a limit but the owner's explicit authorization, and it travels in
     the same change that removes the test: reading it at the base would make every such pull
-    request fail against `main`, which cannot contain the authorization yet. The supervision
-    gates keep `load`, because a unit must not grant itself that authorization.
+    request fail against `main`, which cannot contain the authorization yet.
     """
     cfg = load(root, base)
     head_text = _head_text(root, head)

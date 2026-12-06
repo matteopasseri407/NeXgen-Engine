@@ -10,7 +10,7 @@ dispatcher:
     `server/discover` for capabilities. Every result carries the required
     `resultType`, plus `ttlMs`/`cacheScope` on the cacheable ones.
   - 2025-11-25 and earlier: the `initialize` / `notifications/initialized`
-    handshake still works, because every CLI in the council still speaks it.
+    handshake still works, because every CLI still speaks it.
 
 There is no handshake state either way: no method is gated on `initialize`
 having arrived first, which is exactly what the newer revision requires.
@@ -419,7 +419,7 @@ def handle(req: dict[str, Any]) -> None:
         )
         return
     if method == "initialize":
-        # Retired by 2026-07-28, kept because every CLI in the council still
+        # Retired by 2026-07-28, kept because every CLI still
         # opens with it. Answer a version we actually support rather than
         # echoing whatever was asked for.
         protocol = (req.get("params") or {}).get("protocolVersion")

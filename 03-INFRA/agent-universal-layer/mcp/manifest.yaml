@@ -155,7 +155,7 @@ servers:
   # filesystem: EXPLICIT roots only, never the whole home. The default here
   # is limited to the two canonical product roots — the installed engine
   # (AGENT_ENGINE_ROOT) and the private data root (AGENT_VAULT_DATA), the
-  # same variables agent_sync.py/council.py/vault-push.sh already resolve
+  # same variables agent_sync.py/vault-push.sh already resolve
   # (falling back to ~/.nexgen-engine/03-INFRA and ~/KnowledgeVault). This
   # keeps the agent's filesystem trust plane scoped to what the product
   # actually needs instead of every personal file under the user's home.

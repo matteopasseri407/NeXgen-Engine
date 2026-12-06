@@ -90,11 +90,6 @@ skills:
     targets: [claude, codex, antigravity, opencode]
     exposure: core
 
-  nexgen-council:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: core
-
   nexgen-discipline:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
@@ -116,11 +111,6 @@ skills:
     exposure: core
 
   vault-doctor:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: manual
-
-  vault-council:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
     exposure: manual

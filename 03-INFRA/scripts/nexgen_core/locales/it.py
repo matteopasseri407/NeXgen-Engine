@@ -66,29 +66,6 @@ MESSAGES: dict[str, str] = {
     "NeXgen: the tidy-up cannot read the chats": "NeXgen: la pulizia non riesce a leggere le chat",
     "OpenClaw did not say which chats exist, so none of them was compacted.":
         "OpenClaw non ha detto quali chat esistono, quindi nessuna è stata compattata.",
-    "NeXgen: a new model has no known cost": "NeXgen: un modello nuovo non ha un costo noto",
-    "The model {model} turned up, but nobody wrote down how much work it gets.":
-        "Il modello {model} è comparso, ma nessuno ha scritto quanto lavoro riceve.",
-    "channels_volume in routing-tiers.yaml":
-        "compila channels_volume in routing-tiers.yaml",
-    "NeXgen: a new model passed its test": "NeXgen: un modello nuovo ha superato la prova",
-    "The model {model} answered correctly and is ready to be adopted.":
-        "Il modello {model} ha risposto bene ed è pronto per essere adottato.",
-    "NeXgen: a new model failed its test": "NeXgen: un modello nuovo non ha superato la prova",
-    "The model {model} did not answer correctly: {reason}.":
-        "Il modello {model} non ha risposto bene: {reason}.",
-    "NeXgen: a blocked task was restarted": "NeXgen: un compito bloccato è ripartito",
-    "One task hit its limit and is running again on another model.":
-        "Un compito ha finito la sua quota ed è ripartito su un altro modello.",
-    "NeXgen: a task is stuck": "NeXgen: un compito è fermo",
-    "One task hit its limit and no other model was free, so it stays stopped.":
-        "Un compito ha finito la sua quota e non c'era un altro modello libero, quindi resta fermo.",
-    "NeXgen: a task stopped answering": "NeXgen: un compito non risponde più",
-    "{minutes} minutes without a sign of life, even after a restart, so the engine stopped it.":
-        "{minutes} minuti senza segni di vita, anche dopo un riavvio, quindi il motore lo ha fermato.",
-    "NeXgen: a model ran out of quota": "NeXgen: un modello ha esaurito la quota",
-    "The model {model} has no allowance left ({reason}). The next one takes over.":
-        "Il modello {model} non ha più quota ({reason}). Subentra il successivo.",
     "NeXgen: the notification works": "NeXgen: la notifica funziona",
     "This is how an alert from the engine looks on this screen.":
         "Ecco come appare un avviso del motore su questo schermo.",
@@ -266,7 +243,6 @@ MESSAGES: dict[str, str] = {
     "Open a folder in the system's file manager": 'Apri una cartella nel gestore file del sistema',
     'Start or revive Chrome on the debug port': 'Avvia o rianima Chrome sulla porta di debug',
     'Search and scraping via the local instance': "Ricerca e scraping tramite l'istanza locale",
-    'Convene a review across models from different vendors': 'Convoca una revisione fra modelli di vendor diversi',
     'Commands on memory (the Vault)': 'Comandi sulla memoria (il Vault)',
     'Publish the durable work': 'Pubblica il lavoro durevole',
     'Commit message': 'Messaggio di commit',
@@ -1003,22 +979,6 @@ MESSAGES: dict[str, str] = {
         "Nessun branch di quarantena nel Vault.",
     "Quarantine branches ({count}):":
         "Branch di quarantena ({count}):",
-    "AI Council orchestrator not found at {path}. Reinstall the engine.":
-        "Orchestratore AI Council non trovato in {path}. Reinstalla il motore.",
-    "Council {mode} finished":
-        "Council {mode} concluso",
-    "Council {mode} stopped":
-        "Council {mode} interrotto",
-    "Request: {tag}.":
-        "Richiesta: {tag}.",
-    "It stopped before the end: {reason}":
-        "Si è fermato prima della fine: {reason}",
-    "Outcome: {summary}.":
-        "Esito: {summary}.",
-    "It ended without a verdict to quote.":
-        "È finito senza un verdetto da citare.",
-    "Full outcome: {path}":
-        "Esito completo: {path}",
 
     # --- Secondo giro: sync/guard production grade ---------------------------
     "Refusing to quarantine: HEAD is on '{found}', not '{expected}'":
@@ -2658,20 +2618,12 @@ MESSAGES: dict[str, str] = {
         "{provider}: {amount} di {ceiling} nelle ultime {window} ({percent}, {age})",
     "{provider}: {tokens} tokens in the last {window} ({age}), the limit is not readable on this machine":
         "{provider}: {tokens} token nelle ultime {window} ({age}), il limite non è leggibile in locale",
-    "The declared limits in {path} cannot be read: {error}":
-        "I limiti dichiarati in {path} non si leggono: {error}",
-    "The declared limit for {entry} is not a positive number: ignored.":
-        "Il limite dichiarato per {entry} non è un numero positivo: lo ignoro.",
     "Ignored providers: {providers}.":
         "Fornitori ignorati: {providers}.",
     "The 'ignore' key in {path} is not a list of providers: nothing is ignored.":
         "La chiave 'ignore' in {path} non è una lista di fornitori: non ignoro niente.",
     "The entry at position {position} of 'ignore' is not a provider name: ignored.":
         "La voce {position} di 'ignore' non è il nome di un fornitore: la ignoro.",
-    "OpenCode: spend is unknown, the harness archive could not be read.":
-        "OpenCode: la spesa non si sa, l'archivio del harness non si è potuto leggere.",
-    "OpenCode: the harness lane is not installed in this engine.":
-        "OpenCode: la corsia del harness non è installata in questo motore.",
     "What is left of each subscription, and how old the reading is":
         "Quanto resta di ogni abbonamento, e quanto è vecchia la lettura",
     "Quota at {percent}%: {provider}":

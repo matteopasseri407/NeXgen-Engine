@@ -12,7 +12,6 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.cli import main as cli_main
 from nexgen_core.doctor import Doctor
 from nexgen_core.git_ops import GitState, GitStatusResult
 from nexgen_core.guard import GuardMode, GuardRunner

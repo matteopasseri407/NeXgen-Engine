@@ -1,7 +1,7 @@
 """Command line for the optional local lane: dispatcher only.
 
 One domain survives the retirement of the lane's own model loop and of local
-supervision: `drive` (stage, upload, MCP server), in nexgen_local.cmds. This
+supervision (which Orca now runs): `drive` (stage, upload, MCP server), in nexgen_local.cmds. This
 module keeps argument wiring (main) and re-exports every cmd_* so
 `from nexgen_local import cli` and `cli.cmd_drive_propose` keep working.
 """

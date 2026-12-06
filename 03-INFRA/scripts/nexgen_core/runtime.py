@@ -41,12 +41,9 @@ from nexgen_core.files import atomic_write_text
 #: what is checked, the second what a person is told to install.
 ESSENTIAL_IMPORTS: Mapping[str, str] = {
     "yaml": "PyYAML",
-    "langgraph": "langgraph",
-    "langgraph.checkpoint.sqlite": "langgraph-checkpoint-sqlite",
     "httpx": "httpx",
     "mcp": "mcp",
     "filelock": "filelock",
-    "psutil": "psutil",
     "tomlkit": "tomlkit",
 }
 

@@ -43,7 +43,7 @@ RUNTIME_SUBPATH = (".local", "share", "nexgen-engine", "runtime")
 ENGINE_SUBDIR = "03-INFRA"
 
 #: Where an installed wheel keeps the same content as `03-INFRA` (the layer:
-#: Council, lazy-mcp, hooks, manifests, skills, templates), inside `nexgen_core`.
+#: lazy-mcp, hooks, manifests, skills, templates), inside `nexgen_core`.
 BUNDLED_ENGINE_DIRNAME = "_engine"
 
 

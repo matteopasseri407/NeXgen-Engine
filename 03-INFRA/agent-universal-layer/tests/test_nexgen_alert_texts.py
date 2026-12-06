@@ -135,7 +135,4 @@ def test_the_fields_a_translation_uses_are_the_ones_the_source_has():
 def test_every_alert_says_the_one_thing_to_do_about_it():
     """Un avviso senza azione deve dirlo: o c'è un comando, o il motore ha già agito."""
     no_action = {name for name, alert in _alerts() if not alert.action}
-    # Questi raccontano qualcosa che il motore ha già fatto da solo: niente da digitare.
-    assert no_action == {
-        "MODEL_FAILED", "MODEL_OUT_OF_QUOTA", "WORKER_RELAUNCHED", "WORKER_STUCK",
-    }, no_action
+    assert no_action == set(), no_action

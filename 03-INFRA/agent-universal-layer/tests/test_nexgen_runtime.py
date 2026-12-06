@@ -27,8 +27,8 @@ needs_setuptools = pytest.mark.skipif(importlib.util.find_spec("setuptools") is 
 
 def test_the_dependency_list_is_the_one_in_pyproject():
     deps = runtime.declared_dependencies(REAL_VAULT)
-    assert any(d.lower().startswith("langgraph") for d in deps)
     assert any(d.lower().startswith("mcp") for d in deps)
+    assert any(d.lower().startswith("filelock") for d in deps)
 
 
 def test_an_unreadable_dependency_list_is_a_provisioning_error_not_a_crash(tmp_path):
@@ -57,12 +57,12 @@ def test_a_missing_parent_package_counts_as_missing_not_as_a_crash(monkeypatch):
     real = runtime.importlib.util.find_spec
 
     def find_spec(name, *a, **k):
-        if name == "langgraph.checkpoint.sqlite":
-            raise ModuleNotFoundError("No module named 'langgraph'")
+        if name == "mcp.client.stdio":
+            raise ModuleNotFoundError("No module named 'mcp'")
         return real(name, *a, **k)
 
     monkeypatch.setattr(runtime.importlib.util, "find_spec", find_spec)
-    assert runtime.missing_imports(["langgraph.checkpoint.sqlite", "os"]) == ["langgraph.checkpoint.sqlite"]
+    assert runtime.missing_imports(["mcp.client.stdio", "os"]) == ["mcp.client.stdio"]
 
 
 # ---------------------------------------------------------------- provisioning
@@ -332,7 +332,7 @@ def test_a_package_install_is_recognised_by_where_the_code_lives(monkeypatch):
 
 
 def test_the_doctor_names_what_is_missing_and_the_command_that_fixes_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(runtime, "missing_imports", lambda *_a: ["langgraph", "mcp"])
+    monkeypatch.setattr(runtime, "missing_imports", lambda *_a: ["filelock", "mcp"])
     monkeypatch.setattr("nexgen_core.checks.runtime_checks.installed_as_package", lambda: False)
     engine_root = tmp_path / "clone" / "03-INFRA"
     engine_root.mkdir(parents=True)
@@ -340,7 +340,7 @@ def test_the_doctor_names_what_is_missing_and_the_command_that_fixes_it(tmp_path
     outcome = check_engine_runtime(tmp_path / "home", engine_root)
 
     assert outcome.severity == Severity.BROKEN
-    assert "langgraph" in outcome.message and "mcp" in outcome.message
+    assert "filelock" in outcome.message and "mcp" in outcome.message
     assert "nexgen runtime ensure" in outcome.action
     assert outcome.remedy is None  # no pyproject beside it, so nothing to provision from
     (tmp_path / "clone" / "pyproject.toml").write_text("[project]\nname='x'\ndependencies=[]\n", encoding="utf-8")

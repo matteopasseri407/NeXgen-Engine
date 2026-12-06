@@ -63,28 +63,6 @@ def pretend_os(monkeypatch):
 
 
 @pytest.fixture
-def harness_cli(tmp_path, monkeypatch):
-    """`opencode` and `agy` in a temporary folder at the head of PATH: the machine decides nothing.
-
-    The supervision tests act on a page, a session and an argv, not on what is
-    installed where they run: with the real CLIs they passed on a developer's
-    machine and failed on every Linux runner, where neither exists. The stubs
-    only have to be found; the tests replace `open_window`, `Popen` and the
-    runners, so nothing here is ever executed.
-    """
-    bin_dir = tmp_path / "harness-cli"
-    bin_dir.mkdir()
-    for name in ("opencode", "agy"):
-        # POSIX runs the file by its own name; Windows finds it through the `.cmd` shim in PATHEXT.
-        script = bin_dir / name
-        script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        script.chmod(0o755)
-        (bin_dir / f"{name}.cmd").write_text("@echo off\r\n", encoding="utf-8")
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
-    return bin_dir
-
-
-@pytest.fixture
 def opencode_dialect(monkeypatch):
     """`opencode_dialect("2.2.0")`: make the engine see a CLI that speaks that dialect.
 
@@ -153,7 +131,6 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     # instance) reached the real `systemctl --user` of whoever ran the suite. A test
     # that really wants host mutations has to ask for them.
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
-    monkeypatch.setenv("ROUTING_TIERS_PATH", str(tmp_path_factory.getbasetemp() / "no-routing-tiers.yaml"))
     # The optional quota backend asks each provider's endpoint about whoever is
     # logged in on this machine and leaves a `.tokscale/` folder behind it. No
     # test may spawn it or touch the network: a test that is about that backend
@@ -162,23 +139,6 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     # The same for Antigravity's own client: `agy -p /usage` asks Google's quota
     # service with the login of whoever runs the suite.
     monkeypatch.setenv("NEXGEN_QUOTA_AGY", "off")
-
-
-@pytest.fixture(autouse=True)
-def no_owner_global_mcp_config(monkeypatch, tmp_path_factory):
-    """The executor's profile reads the owner's global OpenCode config: in a test that file does not exist.
-
-    Writing a unit's profile switches off every MCP server the global file
-    declares, so an unguarded test would read the machine it runs on and its
-    result would change with that machine's connectors. A test that needs a
-    global file patches `opencode_config_path` itself, after this fixture.
-    """
-    try:
-        import nexgen_local.supervision_permissions as profiles
-    except ImportError:
-        return
-    absent = tmp_path_factory.getbasetemp() / "nessuna-configurazione-opencode.json"
-    monkeypatch.setattr(profiles, "opencode_config_path", lambda home=None: absent)
 
 
 @dataclass
@@ -348,7 +308,7 @@ def _copy_engine_scripts(sandbox: Sandbox) -> None:
 
     shutil.copy2(REAL_UL / "mcp" / "render.py", sandbox.mcp_dir / "render.py")
     for name in (
-        "agent-sync.sh", "agent-sync.ps1", "agent_sync.py", "agent-skill.py", "skills-sync.py", "config_schema.py",
+        "agent-sync.sh", "agent-sync.ps1", "agent_sync.py", "agent-skill.py", "skills-sync.py",
         "check_required_rules.py",
         "agent-doctor.sh", "agent-doctor.ps1",
         "agent-chrome.sh", "agent-chrome.ps1",

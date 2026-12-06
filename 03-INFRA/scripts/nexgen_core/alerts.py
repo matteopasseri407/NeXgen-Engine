@@ -137,56 +137,6 @@ CHATS_UNREADABLE = Alert(
     action="nexgen openclaw groom",
 )
 
-#: A model nobody has priced appeared in the inventory.
-MODEL_UNKNOWN_VOLUME = Alert(
-    title="NeXgen: a new model has no known cost",
-    message="The model {model} turned up, but nobody wrote down how much work it gets.",
-    action="channels_volume in routing-tiers.yaml",
-    sample={"model": "deepseek-v4.1-flash"},
-)
-
-#: A model nobody had tried answered well enough to be adopted.
-MODEL_PASSED = Alert(
-    title="NeXgen: a new model passed its test",
-    message="The model {model} answered correctly and is ready to be adopted.",
-    action="nexgen models promote {model}",
-    sample={"model": "deepseek-v4.1-flash"},
-)
-
-#: A model nobody had tried answered badly.
-MODEL_FAILED = Alert(
-    title="NeXgen: a new model failed its test",
-    message="The model {model} did not answer correctly: {reason}.",
-    sample={"model": "deepseek-v4.1-flash", "reason": "no usable answer"},
-)
-
-#: A task that hit its limit was moved to another model, and the person is told.
-WORKER_RELAUNCHED = Alert(
-    title="NeXgen: a blocked task was restarted",
-    message="One task hit its limit and is running again on another model.",
-)
-
-#: A task hit its limit and nowhere else to go, so it stays stopped.
-WORKER_STUCK = Alert(
-    title="NeXgen: a task is stuck",
-    message="One task hit its limit and no other model was free, so it stays stopped.",
-)
-
-#: A task produced nothing even after its turn was restarted, so it stays stopped.
-TASK_STALLED = Alert(
-    title="NeXgen: a task stopped answering",
-    message="{minutes} minutes without a sign of life, even after a restart, so the engine stopped it.",
-    action="sup status",
-    sample={"minutes": "15"},
-)
-
-#: A model used up its allowance in the middle of a job.
-MODEL_OUT_OF_QUOTA = Alert(
-    title="NeXgen: a model ran out of quota",
-    message="The model {model} has no allowance left ({reason}). The next one takes over.",
-    sample={"model": "deepseek-v4.1-flash", "reason": "rate limit reached"},
-)
-
 #: The notification a person asks for by hand, to see one arrive.
 TEST_NOTIFICATION = Alert(
     title="NeXgen: the notification works",

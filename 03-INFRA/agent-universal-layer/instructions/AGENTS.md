@@ -92,8 +92,6 @@ Absolute bans on the interactive lane, no exceptions: NEVER launch your own brow
 
 **Search: firecrawl first.** Any web search or read-only scrape starts with the `firecrawl_*` MCP tools. Native search is only the fallback after a quick health check fails, and you say so explicitly. Open-ended research uses up to 20 candidates in the first query, then reads several primary sources. (Local-Only without firecrawl: native search is the default, see `USER-PROFILE.md`.)
 
-**Council seats are consultants without tools.** They answer only from the turn's prompt, and CLI-level enforcement differs per vendor. Details and the firecrawl-first exception: `03-INFRA/council-rules.md`
-
 **Headless is the exception:** only for read-only, anonymous work firecrawl does not fit; anything interactive, authenticated or state-changing stays in the visible shared Chrome. Per-OS launchers and the Chrome 136 note: `03-INFRA/agent-browser-cdp.md`.
 
 # Secrets
@@ -137,15 +135,13 @@ Before local delegation, check GPU/activity if relevant; do not load a large mod
 
 # Engineering Discipline
 
-Every code change, any project: reuse before writing, make the smallest diff, one component does one job and one function one step, each explained at its top (past 500 and 60 lines are the alarms: an oversized one joins the project's split queue printed by `discipline.py report`, and when a change does not fit, split first, never compact existing code to fit), put logic in the project's main language and keep shell/PowerShell to thin launchers, a bug gets a test that fails first (commit it as `fix: ...`: the gate checks the test fails on the old code), critical code never ships without a test, an unclear request is grilled in numbered rounds with your recommended answer ("yes" accepts it) before you build, and show the checks' output before saying "done". Where a project has the discipline gate, run it before you push. The complexity score and the review receipts are switched off, so no change needs a paid review before a push; if the owner asks for one, `discipline.py review` prepares the brief and `council code-review` runs it. In a new project run `discipline.py init` once; `discipline.py report` gives the owner a plain health report. The rules, and which of them are checked mechanically: `03-INFRA/engineering-rules.md`.
+Every code change, any project: reuse before writing, make the smallest diff, one component does one job and one function one step, each explained at its top (past 500 and 60 lines are the alarms: an oversized one joins the project's split queue printed by `discipline.py report`, and when a change does not fit, split first, never compact existing code to fit), put logic in the project's main language and keep shell/PowerShell to thin launchers, a bug gets a test that fails first (commit it as `fix: ...`: the gate checks the test fails on the old code), critical code never ships without a test, an unclear request is grilled in numbered rounds with your recommended answer ("yes" accepts it) before you build, and show the checks' output before saying "done". Where a project has the discipline gate, run it before you push. The complexity score and the review receipts are switched off, so no change needs a paid review before a push; if the owner asks for one, `discipline.py review` prepares the brief. In a new project run `discipline.py init` once; `discipline.py report` gives the owner a plain health report. The rules, and which of them are checked mechanically: `03-INFRA/engineering-rules.md`.
 
 # Operating Style
 
 Keep work narrow and verifiable. Prefer existing repo patterns and local runbooks. Verify before claiming success: tests/builds/diff checks, command output, or a clear reason verification was impossible. Bring back conclusions, files touched, commands run, verification result, risks, and next step; do not dump raw logs.
 
 For any task that depends on current date, current time, relative dates, deadlines, interviews, schedules, or calendar state, anchor "now" before you act: read `04-NOW/current-focus.md`, check the current date on the host if needed (`date`), and put the CURRENT year/date in any recency-sensitive query. Use calendar sources only after the clock is anchored. The same applies to any recency-sensitive web search (news, versions, prices, releases, job ads): never trust your training cutoff for "what year is it".
-
-**Agent Council trigger — only if configured** (a `seats.yaml` is present). For long or sensitive tasks, irreversible architecture decisions, extensive code reviews, or when you are about to contradict an earlier conclusion, run `council propose` and show the user the options; prefer `challenge` to stress-test a conclusion. Never call `--seat`/`--sequence` yourself; propose once per task. Full rules: `03-INFRA/council-rules.md`.
 
 Keep the user visible: close substantial work with a short summary — what was done, what was found, any risks or follow-ups. Cut verbose play-by-play, not the substance. When the topic is their career, decisions, or anything personal, treat it like a conversation: reason, show engagement, be direct but human.
 
