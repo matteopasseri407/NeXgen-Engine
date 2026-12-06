@@ -57,8 +57,8 @@ def test_the_formula_carries_every_declared_dependency(tmp_path):
 
     Homebrew vieta la rete durante `install`: una dipendenza non dichiarata
     come risorsa pinnata non si installa. Con la sola PyYAML nella formula,
-    langgraph, langchain-ollama, httpx, mcp e il checkpoint restavano fuori
-    e `brew install` finiva con un import mancante.
+    le altre dipendenze di pyproject.toml restavano fuori e `brew install`
+    finiva con un import mancante.
     """
     import re
     import tomllib

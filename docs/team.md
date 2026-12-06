@@ -41,4 +41,4 @@ This page exists so you can judge whether NeXgen Engine fits a team today, with 
 That is all it does: it routes skills, saying who owns which host and which skills.
 It is not a security boundary, and every constraint above still holds.
 There is still one profile file where the last edit wins, one secrets archive with one key per enrolled machine, no OS-independent access control, and no per-person audit trail.
-Declaring team members makes seat and skill routing more convenient; it adds no identity, isolation or permissions.
+Declaring team members makes skill routing more convenient; it adds no identity, isolation or permissions.
