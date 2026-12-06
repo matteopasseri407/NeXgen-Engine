@@ -23,7 +23,7 @@
 
 NeXgen Engine is one Git repository that configures Claude Code, Codex, OpenCode and Antigravity from a single source, and keeps them aligned on every PC you use.
 
-Orca is the way in: bots, chats, workers and plan quotes live there. NeXgen is the kit underneath it. It carries the same skills, MCP servers, instructions and secrets to every CLI and every machine, with the Vault as shared memory. The engine core also runs where the Orca app is not installed, on a server or in the tests.
+Orca is the way in: bots, chats, workers and plan usage limits live there. NeXgen is the kit underneath it. It carries the same skills, MCP servers, instructions and secrets to every CLI and every machine, with the Vault as shared memory. The engine core also runs where the Orca app is not installed, on a server or in the tests.
 
 ## What you get
 
