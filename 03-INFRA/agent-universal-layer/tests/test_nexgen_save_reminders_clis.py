@@ -1,0 +1,222 @@
+"""Codex, Antigravity and OpenCode carry the save reminders the way their own files allow.
+
+A fake home per CLI. Codex consents by the position of a hook, so Orca's hooks in the same file must not
+move: appended last, positions unchanged, a second render identical. Antigravity has no compaction event.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import REAL_VAULT
+from nexgen_core.runtimes.antigravity import AntigravityRuntime
+from nexgen_core.runtimes.codex import CodexRuntime
+from nexgen_core.runtimes.opencode import OpenCodeRuntime
+from nexgen_core.save_reminders import ReminderSettings
+
+HOOKS = REAL_VAULT / "03-INFRA" / "agent-universal-layer" / "hooks"
+ON = ReminderSettings(enabled=True, threshold=15)
+OFF = ReminderSettings(enabled=False, threshold=15)
+NODE = shutil.which("node") or "node"
+
+#: Two hooks of another program (Orca) already in the file, on events we also use.
+ORCA = {"hooks": {
+    "PreToolUse": [
+        {"hooks": [{"type": "command", "command": "node orca-hook.mjs pre", "timeout": 5}]},
+        {"matcher": "Bash", "hooks": [{"type": "command", "command": "node orca-hook.mjs pre2"}]},
+    ],
+    "Stop": [{"hooks": [{"type": "command", "command": "node orca-hook.mjs stop"}]},
+             {"hooks": [{"type": "command", "command": "node orca-hook.mjs stop2"}]}],
+    "PreCompact": [{"hooks": [{"type": "command", "command": "node orca-hook.mjs compact"}]}],
+}}
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_binaries(monkeypatch):
+    for module in ("claude", "codex", "opencode", "antigravity"):
+        monkeypatch.setattr(f"nexgen_core.runtimes.{module}.shutil.which", lambda *_a, **_k: None)
+
+
+def _codex_home(tmp_path: Path, hooks: dict | None = ORCA) -> tuple[Path, Path]:
+    home = tmp_path / "home"
+    (home / ".codex").mkdir(parents=True)
+    path = home / ".codex" / "hooks.json"
+    if hooks is not None:
+        path.write_text(json.dumps(hooks, indent=2), encoding="utf-8")
+    return home, path
+
+
+def test_codex_appends_after_orca_and_a_second_render_changes_nothing(tmp_path):
+    home, path = _codex_home(tmp_path)
+    rt = CodexRuntime()
+
+    action = rt.install_save_reminders(home, HOOKS, ON)
+
+    hooks = json.loads(path.read_text(encoding="utf-8"))["hooks"]
+    for event, theirs in ORCA["hooks"].items():
+        assert hooks[event][: len(theirs)] == theirs  # same bytes, same positions
+    script = home / ".codex" / "nexgen-save-reminder.mjs"
+    assert hooks["Stop"][2]["hooks"][0]["command"] == f'node "{script}" codex stop'
+    assert hooks["PreCompact"][1]["hooks"][0]["command"] == f'node "{script}" codex precompact'
+    assert "/hooks" in action
+    assert set(rt.save_reminder_events(home)) == {"PreCompact", "Stop"}
+    first = path.read_bytes()
+    assert rt.install_save_reminders(home, HOOKS, ON) is None
+    assert path.read_bytes() == first
+
+
+def test_the_whole_codex_render_leaves_orcas_slots_alone_and_settles(tmp_path):
+    """Guardrail first, reminders second, twice: the two Orca hooks never leave slots 0 and 1."""
+    home, path = _codex_home(tmp_path)
+    body = tmp_path / "guardrail-catastrophic.mjs"
+    body.write_text("// policy\n", encoding="utf-8")
+    rt = CodexRuntime()
+
+    def render():
+        return [rt.install_guardrail(home, body, HOOKS), rt.install_save_reminders(home, HOOKS, ON)]
+
+    assert all(render())
+    first = path.read_bytes()
+    hooks = json.loads(first)["hooks"]
+    assert hooks["PreToolUse"][:2] == ORCA["hooks"]["PreToolUse"]
+    assert render() == [None, None]
+    assert path.read_bytes() == first
+
+
+def test_codex_without_a_hook_file_gets_one_and_without_other_events_stays_clean(tmp_path):
+    home, path = _codex_home(tmp_path, hooks=None)
+    CodexRuntime().install_save_reminders(home, HOOKS, ON)
+    assert set(json.loads(path.read_text(encoding="utf-8"))["hooks"]) == {"PreCompact", "Stop"}
+
+
+def test_the_codex_switch_takes_back_only_our_handlers(tmp_path):
+    home, path = _codex_home(tmp_path)
+    rt = CodexRuntime()
+    rt.install_save_reminders(home, HOOKS, ON)
+
+    action = rt.install_save_reminders(home, HOOKS, OFF)
+
+    assert json.loads(path.read_text(encoding="utf-8")) == ORCA
+    assert not (home / ".codex" / "nexgen-save-reminder.mjs").exists() and "removed" in action
+    assert rt.install_save_reminders(home, HOOKS, OFF) is None
+
+
+def test_a_codex_hook_file_that_is_not_json_is_refused_not_replaced(tmp_path):
+    from nexgen_core.runtimes.base import GuardrailError
+
+    home, path = _codex_home(tmp_path, hooks=None)
+    path.write_text("{not json", encoding="utf-8")
+    with pytest.raises(GuardrailError):
+        CodexRuntime().install_save_reminders(home, HOOKS, ON)
+    assert path.read_text(encoding="utf-8") == "{not json"
+
+
+# ------------------------------------------------------------------ Antigravity
+
+
+def _agy_home(tmp_path: Path, hooks: dict | None) -> tuple[Path, Path]:
+    home = tmp_path / "home"
+    config = home / ".gemini" / "config"
+    config.mkdir(parents=True)
+    (home / ".gemini" / "antigravity-cli").mkdir(parents=True)
+    (home / ".gemini" / "antigravity-cli" / "settings.json").write_text("{}", encoding="utf-8")
+    path = config / "hooks.json"
+    if hooks is not None:
+        path.write_text(json.dumps(hooks, indent=2), encoding="utf-8")
+    return home, path
+
+
+def test_antigravity_gets_a_stop_hook_under_its_own_key_and_nothing_for_compaction(tmp_path):
+    theirs = {"someone-else": {"enabled": True, "Stop": [{"hooks": [{"type": "command", "command": "node x.mjs"}]}]}}
+    home, path = _agy_home(tmp_path, theirs)
+    rt = AntigravityRuntime()
+
+    action = rt.install_save_reminders(home, HOOKS, ON)
+
+    written = json.loads(path.read_text(encoding="utf-8"))
+    assert written["someone-else"] == theirs["someone-else"] and list(written)[0] == "someone-else"
+    entry = written["nexgen-save-reminder"]
+    assert set(entry) == {"enabled", "Stop"}  # no PreCompact: Antigravity has no such event
+    assert entry["Stop"][0]["hooks"][0]["command"] == "node nexgen-save-reminder.mjs antigravity stop"
+    assert (path.parent / "nexgen-save-reminder.mjs").is_file() and "registered" in action
+    assert rt.save_reminder_events(home) == ("Stop",)
+    first = path.read_bytes()
+    assert rt.install_save_reminders(home, HOOKS, ON) is None and path.read_bytes() == first
+
+    assert "removed" in rt.install_save_reminders(home, HOOKS, OFF)
+    assert json.loads(path.read_text(encoding="utf-8")) == theirs
+    assert not (path.parent / "nexgen-save-reminder.mjs").exists()
+
+
+def test_antigravity_that_never_ran_here_gets_nothing(tmp_path):
+    home = tmp_path / "home"
+    (home / ".gemini" / "config").mkdir(parents=True)
+    assert AntigravityRuntime().install_save_reminders(home, HOOKS, ON) is None
+    assert not (home / ".gemini" / "config" / "hooks.json").exists()
+
+
+# ------------------------------------------------------------------ OpenCode
+
+
+def _opencode_home(tmp_path: Path) -> tuple[Path, Path]:
+    home = tmp_path / "home"
+    config = home / ".config" / "opencode" / "opencode.json"
+    config.parent.mkdir(parents=True)
+    config.write_text("{}", encoding="utf-8")
+    return home, config.parent / "plugins" / "nexgen-save-reminder"
+
+
+def test_opencode_gets_a_plugin_directory_for_compaction_and_the_switch_removes_it(tmp_path):
+    home, plugin = _opencode_home(tmp_path)
+    rt = OpenCodeRuntime()
+
+    action = rt.install_save_reminders(home, HOOKS, ON)
+
+    assert (plugin / "index.mjs").read_bytes() == (HOOKS / "opencode-save-reminder-plugin.mjs").read_bytes()
+    assert json.loads((plugin / "nexgen-save-reminder.config.json").read_text(encoding="utf-8"))["enabled"] is True
+    assert "plugin" in action and rt.save_reminder_events(home) == ("compaction",)
+    assert rt.install_save_reminders(home, HOOKS, ON) is None
+
+    assert "removed" in rt.install_save_reminders(home, HOOKS, OFF)
+    assert not plugin.exists() and rt.save_reminder_events(home) == ()
+    assert rt.install_save_reminders(home, HOOKS, OFF) is None
+
+
+def test_opencode_never_launched_gets_no_plugin(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    assert OpenCodeRuntime().install_save_reminders(home, HOOKS, ON) is None
+
+
+def _compact(plugin: Path, payload: str, enabled: bool = True) -> str:
+    """Run the deployed plugin's compaction hook against a fake `ctx`; return the payload afterwards."""
+    (plugin / "nexgen-save-reminder.config.json").write_text(json.dumps({"enabled": enabled}), encoding="utf-8")
+    script = (
+        "const mod = await import(process.argv[1]);\n"
+        "let hook;\n"
+        "await mod.default.setup({ session: { hook: async (name, fn) => { hook = [name, fn]; } } });\n"
+        "const payload = JSON.parse(process.argv[2]);\n"
+        "await hook[1](payload, payload);\n"
+        "console.log(JSON.stringify({ name: hook[0], payload }));\n"
+    )
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script, (plugin / "index.mjs").as_uri(), payload],
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    result = json.loads(done.stdout)
+    assert result["name"] == "compaction"
+    return json.dumps(result["payload"])
+
+
+def test_the_opencode_plugin_adds_one_line_to_the_compaction_and_nothing_when_off(tmp_path):
+    home, plugin = _opencode_home(tmp_path)
+    OpenCodeRuntime().install_save_reminders(home, HOOKS, ON)
+
+    assert "save to the Vault" in _compact(plugin, '{"context": []}')
+    assert "save to the Vault" in _compact(plugin, '{"prompt": "summarize"}')
+    assert _compact(plugin, '{"context": []}', enabled=False) == '{"context": []}'
+    assert _compact(plugin, '{"other": 1}') == '{"other": 1}'  # a payload it cannot take stays as it was
