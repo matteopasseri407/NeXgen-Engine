@@ -153,15 +153,6 @@ class Sandbox:
     def bin_stubs(self) -> Path:
         return self.home / "bin-stubs"
 
-    def live_config_path(self, cli: str) -> Path:
-        opencode = self.home / ".config" / "opencode" / "opencode.json"
-        return {
-            "claude": self.home / ".claude.json",
-            "codex": self.home / ".codex" / "config.toml",
-            "opencode": opencode,
-            "antigravity": self.home / ".gemini" / "antigravity" / "mcp_config.json",
-        }[cli]
-
     def assert_is_sandbox(self) -> None:
         sentinel = self.home / SENTINEL_NAME
         if not sentinel.is_file():
@@ -306,19 +297,6 @@ def _copy_engine_scripts(sandbox: Sandbox) -> None:
             shutil.copytree(skill_dir, sandbox.skills_dir / skill_dir.name)
 
 
-def _install_live_configs(sandbox: Sandbox) -> None:
-    dests = {
-        "claude": FIXTURES / "live-configs" / "claude.json",
-        "codex": FIXTURES / "live-configs" / "codex-config.toml",
-        "opencode": FIXTURES / "live-configs" / "opencode.json",
-        "antigravity": FIXTURES / "live-configs" / "antigravity-mcp_config.json",
-    }
-    for cli, src in dests.items():
-        dst = sandbox.live_config_path(cli)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-
-
 @pytest.fixture
 def sandbox(tmp_path, monkeypatch) -> Sandbox:
     """'Bare' sandbox: engine + fixtures copied, NO live-config, NO
@@ -341,16 +319,6 @@ def sandbox(tmp_path, monkeypatch) -> Sandbox:
     monkeypatch.delenv("AGENT_ENGINE_ROOT", raising=False)
     monkeypatch.delenv("AGENT_VAULT_DATA", raising=False)
     return sb
-
-
-@pytest.fixture
-def sandbox_with_live_configs(sandbox) -> Sandbox:
-    """Sandbox + the 4 synthetic live configs in the 4 real styles, with
-    deliberate drift (missing server, different arg, extra env, extra server
-    outside the manifest) — used by render.py's tests and the agent-sync
-    integration tests."""
-    _install_live_configs(sandbox)
-    return sandbox
 
 
 def load_render_module(sandbox: Sandbox):

@@ -102,19 +102,6 @@ def set_language(language: str | None) -> None:
     _language = language.strip().lower() if language else None
 
 
-def available_languages() -> list[str]:
-    """The languages a translation ships for, English included."""
-    from pathlib import Path
-
-    locales_dir = Path(__file__).resolve().parent / "locales"
-    found = {SOURCE_LANGUAGE}
-    if locales_dir.is_dir():
-        found.update(
-            path.stem for path in locales_dir.glob("*.py") if not path.stem.startswith("_")
-        )
-    return sorted(found)
-
-
 def t(message: str, /, **fields: Any) -> str:
     """The message, in the reader's language, with its fields filled in.
 

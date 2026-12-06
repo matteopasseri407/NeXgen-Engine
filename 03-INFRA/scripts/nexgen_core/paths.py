@@ -366,23 +366,6 @@ def antigravity_configs(home: Path | None = None) -> list[Path]:
     ]
 
 
-def is_machine_home(home: Path | None = None) -> bool:
-    """Whether this is the home the machine really uses, not a copy beside it.
-
-    `NEXGEN_HOME` exists to run a checkout beside a working installation, and
-    some facts are about the machine rather than about a folder: a gateway on a
-    loopback port is one per machine, and it belongs to the installation that is
-    running. Asked from a copy, such a check would answer about someone else's
-    process and take credit for it, or blame the copy for a port it does not own.
-    """
-    real = Path.home()
-    candidate = real if home is None else Path(home).expanduser()
-    try:
-        return candidate.resolve() == real.resolve()
-    except OSError:  # nexgen: allow reason="a path that cannot be resolved cannot be the machine's own home"
-        return False
-
-
 def antigravity_settings(home: Path | None = None) -> Path:
     """Antigravity's posture/hook settings."""
     return resolve_home(home) / ".gemini" / "antigravity-cli" / "settings.json"

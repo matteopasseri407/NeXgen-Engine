@@ -76,17 +76,6 @@ def split_command_line(command: str) -> list[str]:
     ]
 
 
-def command_line_text(argv: list[str]) -> str:
-    """An argv as a person would type it back: quoted where the shell needs it.
-
-    `" ".join` printed `C:\\Program Files\\nodejs\\npm.cmd install ...`, which
-    fails the moment it is pasted: the shell reads `C:\\Program` as the
-    executable. Windows gets its own quoting, POSIX gets shlex's.
-    """
-    tokens = [str(token) for token in argv]
-    return subprocess.list2cmdline(tokens) if os.name == "nt" else shlex.join(tokens)
-
-
 def shim_node_argv(executable: str, relative_entry: str, argv: list[str],
                    which: Callable[[str], "str | None"] | None = None) -> list[str] | None:
     """`node <entry beside the shim>` plus `argv`, or None when that cannot start.
