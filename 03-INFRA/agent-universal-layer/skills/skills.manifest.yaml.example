@@ -107,6 +107,13 @@ skills:
     targets: [claude, codex, antigravity, opencode]
     exposure: core
 
+  # Governs this machine from a chat on a phone: the commands that answer in JSON
+  # without prompting, and the rule that every write is shown, confirmed and checked.
+  nexgen-machine-manager:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: core
+
   vault-doctor:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
