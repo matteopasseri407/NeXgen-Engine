@@ -56,7 +56,7 @@ def test_a_translation_naming_a_field_that_vanished_does_not_crash(monkeypatch):
     monkeypatch.setitem(i18n._CATALOGS, "it", {"Hello {name}": "Ciao {nome_sbagliato}"})
     i18n.set_language("it")
     # Ripiega sulla sorgente, che è sempre in pari con il codice.
-    assert i18n.t("Hello {name}", name="Matteo") == "Hello Matteo"
+    assert i18n.t("Hello {name}", name="Alice") == "Hello Alice"
 
 
 @pytest.mark.parametrize(

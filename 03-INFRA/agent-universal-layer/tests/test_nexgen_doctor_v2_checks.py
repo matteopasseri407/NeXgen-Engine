@@ -698,7 +698,7 @@ def test_a_personal_skill_of_another_member_is_not_reported_missing(tmp_path: Pa
     """
     vault, home, engine_root = _setup_skills_vault(tmp_path)
     monkeypatch.setenv("AGENT_ENGINE_ROOT", str(engine_root))
-    monkeypatch.setenv("AGENT_TEAM_MEMBER", "matteo")
+    monkeypatch.setenv("AGENT_TEAM_MEMBER", "alice")
     manifest = vault / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml"
     manifest.write_text(_SKILLS_MANIFEST + (
         "  personal-of-someone-else:\n    origin: vault\n    scope: personal\n    owner: giulia\n"
