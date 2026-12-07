@@ -57,6 +57,8 @@ Comandi che leggono soltanto:
     nexgen skill target NOME --cli CLI on|off --json --dry-run
     nexgen mcp remove NOME --json --dry-run
     nexgen mcp add NOME ... --json --dry-run
+    nexgen skill add NOME ... --json --dry-run
+    nexgen skill remove NOME --json --dry-run
 
 Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato nel pannello:
 
@@ -64,6 +66,8 @@ Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato 
     nexgen skill target NOME --cli CLI on|off --json
     nexgen mcp remove NOME --json
     nexgen mcp add NOME ... --json
+    nexgen skill add NOME ... --json
+    nexgen skill remove NOME --json
     nexgen skills update --approve NOME --json
     nexgen mcp update --approve NOME --json
     nexgen update --yes --json

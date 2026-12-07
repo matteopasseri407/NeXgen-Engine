@@ -73,6 +73,7 @@ export type ToolRow = {
 export type SkillRow = {
   name: string
   origin: string
+  engineOwned?: boolean
   mode: string
   state: string
   /** Cosa vede ogni CLI della skill; null quando il motore non lo dice. */
@@ -131,6 +132,9 @@ export type ToggleResult =
   | { ok: false; sentence: string; remedy: string }
 
 export type RemoveResult = ToggleResult
+
+export type SkillAddInput = { name: string; source: string; targets: CliKey[]; path?: string; approve?: boolean }
+export type SkillResult = RemoveResult & { waiting?: boolean; entry?: string; verdict?: string; reasons?: string[]; plain?: string }
 
 /**
  * Quello che `mcp target` e `skill target` stampano con --json (scritto dal motore, ramo
