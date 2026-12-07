@@ -165,3 +165,12 @@ def test_cli_apply_validate_and_show(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.strip() == "hello"
     assert skills.main(["path", "demo"]) == 0
     assert capsys.readouterr().out.strip() == str(folder / "SKILL.md")
+
+
+def test_cli_dispatch_uses_replaced_facade_function(monkeypatch):
+    """The moved CLI still resolves dispatch targets on the original skills module."""
+    from nexgen_core import skills
+
+    monkeypatch.setattr(skills, "SkillMaterializer", lambda: object())
+    monkeypatch.setattr(skills, "_cli_find", lambda mat, args: 37)
+    assert skills.main(["find", "demo"]) == 37

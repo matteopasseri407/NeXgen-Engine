@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# nexgen: one-job reason="the skill materializer, the views it writes and the CLI that drives it: one object owns the library and its native views"
 """Skill materialization and sync for NeXgen Engine v2.
 
 Handles the 4 skill origins:
@@ -24,10 +23,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import skill_manifest as _manifest  # noqa: E402 - reading the manifest is its own job
 from nexgen_core import skill_migration as _migration  # noqa: E402 - the legacy quarantine is its own job
-from nexgen_core.action_notes import ERROR, WARN, is_error  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.action_notes import ERROR, WARN, is_error  # noqa: E402, F401 - facade for CLI and cloned checkout
 from nexgen_core.i18n import t  # noqa: E402
-from nexgen_core.marks import safe_mark as _safe_mark  # noqa: E402
-from nexgen_core.paths import is_inside, opencode_skills_dir, resolve_engine_root, resolve_home, resolve_vault_data, skills_manifest  # noqa: E402
+from nexgen_core.marks import safe_mark as _safe_mark  # noqa: E402, F401 - facade for CLI
+from nexgen_core.paths import is_inside, opencode_skills_dir, resolve_engine_root, resolve_home, resolve_vault_data, skills_manifest  # noqa: E402, F401 - facade for CLI
 from nexgen_core.skill_index import write_index  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.skill_sources import (  # noqa: E402
     COMMIT_SHA_RE,
@@ -35,7 +34,7 @@ from nexgen_core.skill_sources import (  # noqa: E402
     SkillFetcher,
     github_skill_source,
     is_foreign_skill,
-    is_safe_skill_name,
+    is_safe_skill_name,  # noqa: F401 - facade for CLI
     make_link_or_copy,
     same_tree_content,
     unsafe_skill_notes,
@@ -436,174 +435,60 @@ class SkillMaterializer:
         )
 
 
+def _cli_facade():
+    """Return this module so CLI calls honor its replaceable names."""
+    import sys as module_sys
+
+    return module_sys.modules[__name__]
+
+
 def _cli_apply(mat: SkillMaterializer, flag_migrate: bool, ok_mark: str, err_mark: str) -> int:
-    """Handle this skill command."""
-    changes, actions = mat.materialize(apply=True)
-    failed = [a for a in actions if is_error(a)]
-    for act in actions:
-        print(f"  {err_mark if is_error(act) else ok_mark} {act}")
-    if flag_migrate:
-        for act in mat.migrate_legacy(apply=True):
-            print(f"  {ok_mark} {act}")
-    if failed:
-        print(
-            t("{failed} of {total} skills were not synced.", failed=len(failed), total=changes + len(failed)),
-            file=sys.stderr,
-        )
-        return 1
-    print(t("Skills synced successfully ({count} changes applied).", count=changes))
-    return 0
+    """Apply skill views through the CLI."""
+    from nexgen_core import skills_cli
 
-
+    return skills_cli.cli_apply(mat, flag_migrate, ok_mark, err_mark, _cli_facade())
 
 
 def _cli_validate(mat: SkillMaterializer) -> int:
-    """Handle this skill command."""
-    problems = mat.validate_manifest()
-    for problem in problems:
-        print(f"  {_safe_mark('✗', sys.stderr)} {problem}", file=sys.stderr)
-    if problems:
-        print(t("Skills manifest: {count} problems.", count=len(problems)), file=sys.stderr)
-        return 1
-    print(t("Skills manifest: no problems."))
-    return 0
+    """Validate the skills manifest through the CLI."""
+    from nexgen_core import skills_cli
 
-
+    return skills_cli.cli_validate(mat, _cli_facade())
 
 
 def _cli_find(mat: SkillMaterializer, positional: list[str]) -> int:
-    """Handle this skill command."""
-    terms = [term.lower() for term in positional[1:] if term.strip()]
-    if not terms:
-        print(t("Usage: nexgen skill find <term> [term...]"), file=sys.stderr)
-        return 2
-    found = False
-    for name, s in sorted(mat.load_manifest().items()):
-        haystack = f"{name} {s.description or ''}".lower()
-        if all(term in haystack for term in terms):
-            print(f"{name}\t{s.description or '-'}")
-            found = True
-    if not found:
-        print(t("No managed skill matches: {terms}", terms=" ".join(terms)), file=sys.stderr)
-        return 1
-    return 0
+    """Find a skill through the CLI."""
+    from nexgen_core import skills_cli
 
-
+    return skills_cli.cli_find(mat, positional, _cli_facade())
 
 
 def _cli_show(mat: SkillMaterializer, cmd: str, positional: list[str]) -> int:
-    """Handle this skill command."""
-    if len(positional) < 2:
-        print(t("Usage: nexgen skill {cmd} <skill-name>", cmd=cmd), file=sys.stderr)
-        return 2
-    name = positional[1]
-    if not is_safe_skill_name(name):
-        print(
-            t(
-                "'{name}' is not a valid skill name: letters, digits, "
-                "dots, hyphens and underscores are allowed.",
-                name=name,
-            ),
-            file=sys.stderr,
-        )
-        return 2
-    body_file = mat.library_dir / name / "SKILL.md"
-    if not body_file.is_file():
-        body_file = mat.library_dir / f"{name}.md"
-    if body_file.is_file():
-        print(body_file.read_text(encoding="utf-8") if cmd == "show" else body_file)
-        return 0
-    print(_missing_skill_hint(mat, name), file=sys.stderr)
-    return 1
+    """Show a skill through the CLI."""
+    from nexgen_core import skills_cli
 
-
+    return skills_cli.cli_show(mat, cmd, positional, _cli_facade())
 
 
 def _cli_list(mat: SkillMaterializer) -> int:
-    """List the managed skills."""
-    for name, s in sorted(mat.load_manifest().items()):
-        print(f"{name}\t{s.description or '-'}")
-    return 0
+    """List managed skills through the CLI."""
+    from nexgen_core import skills_cli
+
+    return skills_cli.cli_list(mat)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Entrypoint for `skills-sync` and `agent-skill`."""
-    if argv is None:
-        argv = sys.argv[1:]
+    """Entrypoint for skills-sync and agent-skill."""
+    from nexgen_core import skills_cli
 
-    mat = SkillMaterializer()
-
-    if not argv or argv[0] in ("-h", "--help"):
-        print(t(
-            "Usage: nexgen skill [list|find|show|path] <arguments>\n"
-            "       nexgen skill [sync|index|validate] [--migrate-legacy]"
-        ))
-        return 0
-
-    # Normalizes the release-style flags (--apply, --index, --migrate-legacy)
-    # at any position, while also accepting the v2 positional form.
-    argv_l = [a.lower() for a in argv]
-    flag_apply = any(a in ("--apply", "--sync") for a in argv_l)
-    flag_index = "--index" in argv_l
-    flag_migrate = "--migrate-legacy" in argv_l
-    positional = [a for a in argv if not a.startswith("-")]
-
-    cmd = positional[0].lower() if positional else ""
-    ok_mark = _safe_mark("✓")
-    err_mark = _safe_mark("✗")
-
-    if cmd in ("apply", "sync") or flag_apply:
-        return _cli_apply(mat, flag_migrate, ok_mark, err_mark)
-
-    elif cmd == "validate":
-        return _cli_validate(mat)
-
-    elif cmd == "index" or flag_index:
-        idx = mat.generate_index()
-        print(t("Index generated at {path}", path=idx))
-        return 0
-
-    elif cmd == "bump":
-        from nexgen_core.thirdparty_bump import bump_batch
-
-        return bump_batch()
-
-    elif cmd == "list":
-        return _cli_list(mat)
-
-    elif cmd == "find":
-        return _cli_find(mat, positional)
-
-    elif cmd in ("show", "path"):
-        return _cli_show(mat, cmd, positional)
-
-    print(
-        t(
-            "Unrecognized command: {cmd}\n"
-            "Usage: nexgen skill [list|find|show|path|sync|index|validate] [--migrate-legacy]",
-            cmd=cmd,
-        ),
-        file=sys.stderr,
-    )
-    return 1
+    return skills_cli.main(argv, _cli_facade())
 
 
 def _missing_skill_hint(mat: SkillMaterializer, name: str) -> str:
-    """Says why the skill is missing, distinguishing the two cases that matter."""
-    manifest = skills_manifest(mat.vault_data)
-    if not manifest.is_file():
-        return t(
-            "Skill '{name}' not available: the skills manifest doesn't exist yet "
-            "({path}). Align this machine first.",
-            name=name, path=manifest,
-        )
-    if name in mat.load_manifest():
-        return t(
-            "Skill '{name}' is declared in the manifest but hasn't been materialized yet. "
-            "Run 'nexgen sync'.",
-            name=name,
-        )
-    return t("Skill '{name}' is not declared in the skills manifest.", name=name)
+    """Explain why a named skill is unavailable."""
+    from nexgen_core import skills_cli
+
+    return skills_cli.missing_skill_hint(mat, name, _cli_facade())
 
 
 if __name__ == "__main__":
