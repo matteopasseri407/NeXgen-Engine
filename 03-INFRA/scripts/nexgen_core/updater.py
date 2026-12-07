@@ -571,7 +571,10 @@ def _confirm(input_fn: Callable[[str], str], *, current: str, target: str) -> bo
     try:
         answer = input_fn(f"Upgrade NeXgen Engine from v{current} to {target}? [y/N] ")
     except EOFError:
-        raise UpdateError("confirmation required; review the plan, then rerun with --yes") from None
+        # The end of the input is the same answer as no keyboard: Windows calls the NUL device a terminal.
+        raise ConfirmationNeeded(
+            "no keyboard to ask for a yes: review the plan above, then run 'nexgen update --yes' to install it"
+        ) from None
     return answer.strip().lower() in {"y", "yes"}
 
 

@@ -7,6 +7,7 @@ waits forever. Measured on a throwaway clone of the engine, with the real comman
 from __future__ import annotations
 
 import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -45,6 +46,26 @@ def test_without_a_keyboard_and_without_yes_the_update_stops_at_once_and_says_wh
     error = capsys.readouterr().err
     assert "nexgen update --yes" in error
     assert "no keyboard" in error
+
+
+class _ClosedButCalledATerminal(io.StringIO):
+    """Windows reports the NUL device as a terminal: the check passes and the read finds the end of the input."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def test_a_closed_stdin_that_claims_to_be_a_terminal_ends_like_no_keyboard(tmp_path, monkeypatch, capsys):
+    updater = _load_updater()
+    _origin, engine = _upgrade_fixture(tmp_path)
+    before = _git(engine, "rev-parse", "HEAD").stdout.strip()
+    monkeypatch.setattr(sys, "stdin", _ClosedButCalledATerminal(""))
+
+    result = updater.main(["--allow-unverified"], environ=_env(engine))
+
+    assert result == 2
+    assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
+    assert "nexgen update --yes" in capsys.readouterr().err
 
 
 def test_a_command_the_updater_starts_never_inherits_the_keyboard(tmp_path):

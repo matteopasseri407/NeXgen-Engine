@@ -336,9 +336,9 @@ def test_missing_noninteractive_confirmation_fails_without_moving(tmp_path, caps
 
     result = updater.main(["--allow-unverified"], environ=_env(engine), input_fn=eof)
 
-    assert result == 1
+    assert result == 2
     assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
-    assert "confirmation required" in capsys.readouterr().err
+    assert "nexgen update --yes" in capsys.readouterr().err
 
 
 def test_unknown_target_fails_closed(tmp_path, capsys):
