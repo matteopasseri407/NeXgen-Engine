@@ -85,6 +85,16 @@ MESSAGES: dict[str, str] = {
         'OpenClaw ha ancora pezzi di un NeXgen vecchio: {items}.',
     'OpenClaw carries nothing from an older NeXgen':
         'OpenClaw non ha niente di un NeXgen vecchio',
+    'Alerts have a webhook to go to':
+        'Gli avvisi hanno un webhook a cui andare',
+    'Set {name} to your webhook address as an environment variable of this user (Linux: a line in ~/.config/environment.d/nexgen.conf; Windows: setx), then sign in again.':
+        "Metti in {name} l'indirizzo del tuo webhook, come variabile d'ambiente di questo utente (Linux: una riga in ~/.config/environment.d/nexgen.conf; Windows: setx), poi rientra nella sessione.",
+    '{names} still set, but the engine no longer sends to Telegram and there is no webhook.':
+        "{names} ancora impostate, ma il motore non manda più a Telegram e non c'è un webhook.",
+    'Alerts from this machine reach nobody: it has no webhook and no desktop.':
+        'Gli avvisi di questa macchina non arrivano a nessuno: non ha né webhook né desktop.',
+    'Alerts show on this desktop':
+        'Gli avvisi compaiono su questo desktop',
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":

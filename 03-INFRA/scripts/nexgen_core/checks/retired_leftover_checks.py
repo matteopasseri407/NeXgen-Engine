@@ -5,19 +5,27 @@ A machine with nothing of the kind gets no line.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
-from nexgen_core import retired_openclaw
+from nexgen_core import notify, retired_openclaw
+from nexgen_core.checks import security_checks
+from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_render import load_json_object
 from nexgen_core.paths import openclaw_config
 from nexgen_core.report import CheckOutcome, Severity
+
+#: The only remote channel the megaphone has, and the names 3.x read for the one it no longer has.
+WEBHOOK_NAME = "AGENT_ALERT_WEBHOOK_URL"
+TELEGRAM_NAMES = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
 
 
 def register(run, doc) -> None:
     """The one line `doctor_registry` needs for all of them."""
     home, state = doc.home, doc.state_dir
     run("retired.openclaw", lambda: check_openclaw_leftovers(home, state))
+    run("alerts.channel", lambda: check_alert_channel(home))
 
 
 def check_openclaw_leftovers(home: Path, state_dir: Path) -> CheckOutcome | None:
@@ -53,7 +61,33 @@ def check_openclaw_leftovers(home: Path, state_dir: Path) -> CheckOutcome | None
         return CheckOutcome(
             id="retired.openclaw", severity=Severity.WARN,
             message=t("OpenClaw still carries pieces of an older NeXgen: {items}.", items="; ".join(problems)),
-            action=" ".join(actions),
+            action=" ".join(actions), shown=True,
         )
     return CheckOutcome(id="retired.openclaw", severity=Severity.OK,
                         message=t("OpenClaw carries nothing from an older NeXgen"))
+
+
+def check_alert_channel(home: Path) -> CheckOutcome:
+    """Can an alert still reach anyone? Names are read, values never."""
+    # The deposit is not a place for the webhook: the commands the timers start load only the manifest's names.
+    if os.environ.get(WEBHOOK_NAME) or security_checks._machine_gives(WEBHOOK_NAME, home):
+        return CheckOutcome(id="alerts.channel", severity=Severity.OK, message=t("Alerts have a webhook to go to"))
+    deposit = read_deposit()
+    old = [name for name in TELEGRAM_NAMES
+           if name in os.environ or name in deposit or security_checks._machine_gives(name, home)]
+    desktop = notify.desktop_is_available()
+    action = t("Set {name} to your webhook address as an environment variable of this user "
+               "(Linux: a line in ~/.config/environment.d/nexgen.conf; Windows: setx), then sign in again.",
+               name=WEBHOOK_NAME)
+    if old:
+        return CheckOutcome(
+            id="alerts.channel", severity=Severity.WARN, shown=True, action=action,
+            message=t("{names} still set, but the engine no longer sends to Telegram and there is no webhook.",
+                      names=", ".join(old)),
+        )
+    if not desktop:
+        return CheckOutcome(
+            id="alerts.channel", severity=Severity.WARN, shown=True, action=action,
+            message=t("Alerts from this machine reach nobody: it has no webhook and no desktop."),
+        )
+    return CheckOutcome(id="alerts.channel", severity=Severity.OK, message=t("Alerts show on this desktop"))

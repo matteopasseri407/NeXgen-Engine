@@ -13,6 +13,7 @@ of any engine release.
 ### Fixed
 
 - A machine that ran OpenClaw under 3.x loses the engine's hourly `nexgen-context-guard` job (through `openclaw cron rm`), its `nexgen` entries in `plugins.allow` and `plugins.entries`, and the `extensions/nexgen` folder when its manifest says it is the engine's. `nexgen doctor` names what could not be removed.
+- `nexgen doctor` warns when no alert can reach anyone (no webhook and no desktop), and when the old `TELEGRAM_BOT_TOKEN` or `TELEGRAM_CHAT_ID` are still set with no `AGENT_ALERT_WEBHOOK_URL`. Only the names are read.
 
 ## [4.0.1] - 2026-12-07
 
