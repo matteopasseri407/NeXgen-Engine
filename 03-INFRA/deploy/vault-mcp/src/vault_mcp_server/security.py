@@ -13,6 +13,21 @@ from .clients import LEGACY_CLIENT, ClientRegistry, ClientsFileError, Identity, 
 from .config import Settings
 from .spaces import SpacesFileError
 
+#: How much of a refused request's body is read before the refusal: past it the connection just closes.
+_REFUSED_BODY_LIMIT = 1024 * 1024
+
+
+async def _refuse(response: JSONResponse, scope: dict[str, Any], receive: Any, send: Any) -> None:
+    """Read the body, then answer: a connection closed with the body still coming is reset, and the
+    caller sees a network error where the refusal should be."""
+    read = 0
+    while read <= _REFUSED_BODY_LIMIT:
+        message = await receive()
+        read += len(message.get("body", b""))
+        if message["type"] != "http.request" or not message.get("more_body", False):
+            break
+    await response(scope, receive, send)
+
 
 def _extract_token(headers: Headers) -> str:
     authorization = headers.get("authorization", "")
@@ -83,14 +98,14 @@ class McpSecurityMiddleware:
                 {"error": "origin_not_allowed", "detail": "Origin header is not allowed for this MCP endpoint."},
                 status_code=403,
             )
-            await response(scope, receive, send)
+            await _refuse(response, scope, receive, send)
             return
 
         client = LEGACY_CLIENT
         if self.registry.enforcing or self.settings.vault_token:
             rejection = self._authenticate(headers)
             if isinstance(rejection, JSONResponse):
-                await rejection(scope, receive, send)
+                await _refuse(rejection, scope, receive, send)
                 return
             client = rejection
 
