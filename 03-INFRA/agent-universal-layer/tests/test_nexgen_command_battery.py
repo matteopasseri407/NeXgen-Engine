@@ -162,8 +162,7 @@ def test_a_second_sync_on_an_aligned_machine_changes_nothing(sandbox, monkeypatc
     monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "local")
     _json_of(["sync", "--json"], "en")
     _code, second = _json_of(["sync", "--json"], "en")
-    narration = ("MCP configurations regenerated", "Startup self-alignment configured", "Liveness recorded",
-                 "Engine environment not provisioned (host")
+    narration = ("MCP configurations regenerated", "Startup self-alignment configured", "Liveness recorded")
     assert [a for a in second["actions"] if a.startswith(narration)] == []
     assert second["changed"] is False
 

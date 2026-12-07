@@ -440,6 +440,8 @@ class GuardRunner:
                 )
             return
         if host_mutations_disabled():
+            # Nothing was done here: a notice about a degraded state, not a change.
+            actions.append(WARN + t("Engine environment not provisioned (host mutations are disabled)"))
             return
         checkout = self.engine_root.parent
         if not (checkout / "pyproject.toml").is_file():
