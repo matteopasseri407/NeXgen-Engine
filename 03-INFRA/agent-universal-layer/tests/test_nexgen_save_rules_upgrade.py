@@ -66,7 +66,8 @@ def _run_the_remedy(action: str, cwd: Path) -> None:
     import re
     import subprocess
 
-    command = re.search(r'((?:cp|Copy-Item) ".+?required-rules\.txt")', action).group(1)
+    # Greedy on purpose: the last copy's source is also a required-rules.txt, its destination comes after.
+    command = re.search(r'((?:cp|Copy-Item) ".+required-rules\.txt")', action).group(1)
     shell = ["powershell", "-NoProfile", "-Command", command] if sys.platform == "win32" else ["sh", "-c", command]
     done = subprocess.run(shell, cwd=cwd, capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr
@@ -89,6 +90,7 @@ def test_a_3_4_0_vault_is_told_the_command_that_takes_the_new_core_and_keeps_its
     own = vault / "03-INFRA" / _INSTR
     assert "My own line: invoices in euro." in (own / "AGENTS.before-core.md").read_text(encoding="utf-8")
     assert (own / "AGENTS.md").read_text(encoding="utf-8") == (DEFAULT_RULES.with_name("AGENTS.md")).read_text(encoding="utf-8")
+    assert (own / "required-rules.txt").read_text(encoding="utf-8") == DEFAULT_RULES.read_text(encoding="utf-8")
     assert check_engine_rules_newer(vault, engine).severity is Severity.OK
 
 
@@ -99,5 +101,5 @@ def test_the_remedy_also_names_the_skills_an_old_manifest_does_not_declare(tmp_p
     _write(vault / "03-INFRA" / _INSTR / "required-rules.txt", _OLD_SIGNATURES)
     _write(vault / "03-INFRA" / _INSTR.parent / "skills" / "skills.manifest.yaml", "skills:\n  vault-save:\n    origin: engine\n")
     action = check_engine_rules_newer(vault, engine).action
-    assert "skills.manifest.yaml.example" in action
-    assert "nexgen-working-style" in action
+    assert "skills.manifest.yaml does not declare" in action
+    assert "'nexgen doctor --fix' to add them, then 'nexgen sync'" in action

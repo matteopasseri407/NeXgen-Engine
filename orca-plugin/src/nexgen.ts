@@ -2,13 +2,14 @@
 // traduce la risposta nelle forme che i pannelli leggono. I comandi che il plugin può lanciare
 // stanno tutti in commands.ts; qui si legge soltanto, più il file che dice quando è finito
 // l'ultimo giro.
-import { spawn } from 'node:child_process'
 import { CLIS, clisFromPlan } from './clis'
 import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
 import { findEngine, readLastCycle, stateDir } from './engine-locate'
+import { oneAtATime, remembered } from './engine-queue'
 import { pick } from './i18n'
+import { planLaunch, start, stopTree } from './launch'
 import type { Lang } from './i18n'
-import { asObject, readSecretStatus, switchesFor } from './readers'
+import { asObject, readDoctor, readSecretStatus, switchesFor } from './readers'
 import type {
   Alignment,
   CliCounts,
@@ -41,8 +42,7 @@ const MAX_OUTPUT = 8 * 1024 * 1024
 
 /**
  * Lancia il motore e aspetta. Gli argomenti arrivano da commands.ts e sono controllati ancora
- * qui. Su Windows un launcher `.cmd` non parte senza cmd.exe: la riga che gli si passa è fatta
- * solo dal percorso, già ripulito da ogni carattere speciale, e da argomenti di lettere e cifre.
+ * qui; come si avvia il programma, senza finestre, lo decide launch.ts.
  * `onLine` riceve ogni riga che il comando scrive su stderr man mano che la scrive: con `--json`
  * è lì che il motore racconta l'avanzamento, mentre stdout resta l'unico oggetto finale.
  */
@@ -62,16 +62,10 @@ export function runEngine(
   if (!isEngineFile(path, IS_WIN) || !argumentsAreSafe(args)) {
     return refuse(pick(l, 'il comando non è sicuro da lanciare', 'the command is not safe to run'))
   }
-  return new Promise((resolve) => {
-    const viaCmd = IS_WIN && /\.(cmd|bat)$/i.test(path)
-    const options = {
-      windowsHide: true,
-      windowsVerbatimArguments: viaCmd,
-      ...(lang ? { env: { ...process.env, NEXGEN_LANG: lang } } : {})
-    }
-    const child = viaCmd
-      ? spawn('cmd.exe', ['/d', '/s', '/c', `""${path}" ${args.join(' ')}"`], options)
-      : spawn(path, args, options)
+  // Uno alla volta: il tetto di tempo parte quando il comando parte, non quando si mette in coda.
+  return oneAtATime(() => new Promise<Run>((resolve) => {
+    const env = lang ? { ...process.env, NEXGEN_LANG: lang } : { ...process.env }
+    const child = start(planLaunch(path, args, IS_WIN, env))
     let out = ''
     let err = ''
     let pending = ''
@@ -83,7 +77,7 @@ export function runEngine(
       resolve(run)
     }
     const timer = setTimeout(() => {
-      child.kill()
+      stopTree(child, IS_WIN)
       finish({ ok: false, message: pick(l, 'il comando ci mette troppo a rispondere', 'the command took too long to respond'), outdated: false })
     }, timeoutMs)
     child.stdout.on('data', (chunk) => {
@@ -110,14 +104,20 @@ export function runEngine(
       const first = (err.trim() || out.trim()).split(/\r?\n/).find((line) => line.trim()) ?? ''
       finish({ ok: false, message: reasonIn(out) ?? (first || pick(l, 'il comando non ha risposto', 'the command returned no output')), outdated: OUTDATED.test(err), text: out })
     })
-  })
+  }))
+}
+
+/** Una lettura: dalla memoria se è recente, altrimenti dal motore. `fresh` la rifà. */
+export function readEngine(engine: Engine, command: { build: () => string[]; timeoutMs: number }, lang?: Lang, fresh = false): Promise<Run> {
+  const args = command.build()
+  return remembered(`${engine.path}|${lang ?? ''}|${args.join(' ')}`, fresh, () => runEngine(engine, args, command.timeoutMs, undefined, lang))
 }
 
 /** Con `--json` il perché di un errore sta nell'oggetto su stdout: `error.message` oppure la prima nota. */
 function reasonIn(out: string): string | null {
   try {
     const obj = asObject(JSON.parse(out))
-    const error = asObject(obj?.error)
+    const error = typeof obj?.error === 'string' ? { message: obj.error } : asObject(obj?.error)
     const note = Array.isArray(obj?.notes) ? obj.notes.find((line): line is string => typeof line === 'string' && line.trim() !== '') : null
     const message = typeof error?.message === 'string' && error.message.trim() ? error.message.trim() : (note ?? '').trim()
     return message || null
@@ -148,6 +148,7 @@ type InfoJson = {
     mcp?: {
       name?: string
       provenance?: string
+      state?: string
       placement?: Record<string, string>
     }[]
     skills?: {
@@ -159,17 +160,8 @@ type InfoJson = {
       targets?: string[]
     }[]
     skills_outside_manifest?: string[]
+    errors?: string[]
   }
-}
-
-type DoctorJson = {
-  healthy?: boolean
-  ok_count?: number
-  broken_count?: number
-  warning_count?: number
-  undetermined_count?: number
-  broken?: { message?: string; action?: string }[]
-  warnings?: { message?: string; action?: string }[]
 }
 
 type PlanJson = {
@@ -191,10 +183,25 @@ type McpPlanJson = {
 
 // --- Tradurre per i pannelli -------------------------------------------------
 
+/** Le CLI che `info` nomina per i suoi server; senza server non se ne inventa nessuna. */
+function placements(info: InfoJson | null): Record<string, string> | undefined {
+  const named = Object.assign({}, ...(info?.extensions?.mcp ?? []).map((server) => server.placement ?? {})) as Record<string, string>
+  return Object.keys(named).length > 0 ? named : undefined
+}
+
+/** Senza `mcp plan` le righe vengono da `info`: stesse CLI, senza le chiavi mancanti. */
+function rowsFromInfo(info: InfoJson | null, lang: Lang): NonNullable<McpPlanJson['rows']> {
+  return (info?.extensions?.mcp ?? []).map((server) => ({
+    server: server.name,
+    cells: server.placement,
+    trial: server.state === 'trial' ? pick(lang, 'su questa macchina', 'on this machine') : null
+  }))
+}
+
 export function buildStato(input: {
   engine: Engine
   info: InfoJson | null
-  doctor: DoctorJson | null
+  doctor: DoctorLine | null
   plan: PlanJson | null
   lastCycle: LastCycle | null
   failures: (string | null)[]
@@ -202,7 +209,7 @@ export function buildStato(input: {
   const { engine, info, doctor, plan, lastCycle } = input
   const servers = info?.extensions?.mcp ?? []
 
-  const clis = clisFromPlan(plan?.per_cli)
+  const clis = clisFromPlan(plan?.per_cli ?? placements(info))
   const perCli: CliCounts[] = clis.map(({ key, label }) => {
     let on = 0
     let onRequest = 0
@@ -215,17 +222,6 @@ export function buildStato(input: {
     }
     return { cli: key, label, on, onRequest, off }
   })
-
-  const doctorLine: DoctorLine | null = doctor
-    ? {
-        healthy: doctor.healthy === true,
-        ok: doctor.ok_count ?? 0,
-        broken: doctor.broken_count ?? 0,
-        warnings: doctor.warning_count ?? 0,
-        undetermined: doctor.undetermined_count ?? 0,
-        first: firstFinding(doctor)
-      }
-    : null
 
   const alignment: Alignment | null = plan
     ? {
@@ -243,18 +239,9 @@ export function buildStato(input: {
     version: info?.version ?? null,
     host: info?.host ?? null,
     lastCycle,
-    doctor: doctorLine,
+    doctor,
     alignment,
     perCli
-  }
-}
-
-function firstFinding(doctor: DoctorJson): DoctorLine['first'] {
-  const finding = doctor.broken?.[0] ?? doctor.warnings?.[0]
-  if (!finding) return null
-  return {
-    message: finding.message ?? '',
-    action: finding.action ?? ''
   }
 }
 
@@ -269,12 +256,12 @@ export function buildStrumenti(input: {
 }): Strumenti {
   const { engine, info, mcpPlan, plan, secretStatus } = input
   const lang: Lang = input.lang ?? 'it'
-  const clis = clisFromPlan(plan?.per_cli)
+  const clis = clisFromPlan(plan?.per_cli ?? placements(info))
   const provenanceByServer = new Map<string, string>()
   for (const item of info?.extensions?.mcp ?? []) {
     if (item.name && item.provenance) provenanceByServer.set(item.name, item.provenance)
   }
-  const servers = [...(mcpPlan?.rows ?? [])]
+  const servers = [...(mcpPlan?.rows ?? rowsFromInfo(info, lang))]
     .map((row): ToolRow | null => {
       const name = row.server?.trim()
       if (!name) return null
@@ -327,7 +314,8 @@ export function buildStrumenti(input: {
     trials: servers
       .filter((row) => row.note?.startsWith('in prova, '))
       .map((row) => `${row.name} (${row.note?.replace(/^in prova, /, '')})`),
-    problems: (mcpPlan?.problems ?? []).filter((problem) => Boolean(problem)),
+    checked: mcpPlan !== null,
+    problems: (mcpPlan?.problems ?? info?.extensions?.errors ?? []).filter((problem) => Boolean(problem)),
     skills,
     skillsOutside: outside.length
   }
@@ -385,44 +373,50 @@ function originOf(origin: string | undefined): string {
 }
 
 // --- Le due letture ----------------------------------------------------------
+// All'apertura ognuna lancia un comando solo e leggero, lo stesso per i due pannelli. Il resto
+// parte quando la persona lo chiede: `check` (controllo della macchina) e `details` (chiavi).
 
-export async function loadStato(engine: Engine, lang?: Lang): Promise<Stato> {
+export type ReadOptions = { fresh?: boolean; check?: boolean; details?: boolean }
+
+/** Cosa ha detto la lettura di apertura: se è mancata, e se è perché il motore è vecchio. */
+function opening(info: Run): { loaded: boolean; outdated: boolean } {
+  return { loaded: parse<InfoJson>(info) !== null, outdated: !info.ok && info.outdated }
+}
+
+export async function loadStato(engine: Engine, lang?: Lang, options: ReadOptions = {}): Promise<Stato> {
   if (!engine.found) {
     return buildStato({ engine, info: null, doctor: null, plan: null, lastCycle: null, failures: [] })
   }
-  const [infoRun, doctorRun, planRun] = await Promise.all([
-    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.doctor.build(), COMMANDS.doctor.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs, undefined, lang)
-  ])
-  return buildStato({
+  const infoRun = await readEngine(engine, COMMANDS.info, lang, options.fresh)
+  const doctorRun = options.check ? await readEngine(engine, COMMANDS.doctor, lang, true) : null
+  const planRun = options.check ? await readEngine(engine, COMMANDS.plan, lang, true) : null
+  // Il doctor esce con 1 quando trova qualcosa di rotto: la risposta si legge lo stesso.
+  const doctor = doctorRun ? readDoctor(doctorRun.text ?? '') : null
+  const stato = buildStato({
     engine,
     info: parse<InfoJson>(infoRun),
-    doctor: parse<DoctorJson>(doctorRun),
-    plan: parse<PlanJson>(planRun),
+    doctor,
+    plan: planRun ? parse<PlanJson>(planRun) : null,
     lastCycle: readLastCycle(),
-    failures: [failure(infoRun, 'info'), failure(doctorRun, 'doctor'), failure(planRun, 'plan')]
+    failures: [failure(infoRun, 'info'), doctorRun && !doctor ? failure(doctorRun, 'doctor') : null, planRun && failure(planRun, 'plan')]
   })
+  return { ...stato, ...opening(infoRun) }
 }
 
-export async function loadStrumenti(engine: Engine, lang?: Lang): Promise<Strumenti> {
+export async function loadStrumenti(engine: Engine, lang?: Lang, options: ReadOptions = {}): Promise<Strumenti> {
   if (!engine.found) {
     return buildStrumenti({ engine, info: null, mcpPlan: null, plan: null, secretStatus: null, failures: [], lang })
   }
-  const [infoRun, mcpRun, planRun, secretRun] = await Promise.all([
-    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.mcpPlan.build(), COMMANDS.mcpPlan.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.secretStatus.build(), COMMANDS.secretStatus.timeoutMs, undefined, lang)
-  ])
-  return buildStrumenti({
+  const infoRun = await readEngine(engine, COMMANDS.info, lang, options.fresh)
+  const mcpRun = options.details ? await readEngine(engine, COMMANDS.mcpPlan, lang, options.fresh) : null
+  const secretRun = options.details ? await readEngine(engine, COMMANDS.secretStatus, lang, options.fresh) : null
+  const strumenti = buildStrumenti({
     engine,
     info: parse<InfoJson>(infoRun),
-    mcpPlan: parse<McpPlanJson>(mcpRun),
-    plan: parse<PlanJson>(planRun),
-    secretStatus: parse<unknown>(secretRun),
-    failures: [failure(infoRun, 'info'), failure(mcpRun, pick(lang ?? 'it', 'elenco connettori', 'connector list'))],
+    mcpPlan: mcpRun ? parse<McpPlanJson>(mcpRun) : null,
+    secretStatus: secretRun ? parse<unknown>(secretRun) : null,
+    failures: [failure(infoRun, 'info'), mcpRun && failure(mcpRun, pick(lang ?? 'it', 'elenco connettori', 'connector list'))],
     lang
   })
+  return { ...strumenti, ...opening(infoRun) }
 }
-

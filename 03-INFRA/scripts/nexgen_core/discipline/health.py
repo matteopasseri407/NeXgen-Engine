@@ -14,6 +14,8 @@ from .shellgate import check_shell
 from .sizes import split_queue
 from .violations import CODE_EXT, SHELL_EXT, Violation
 
+from nexgen_core.processes import no_window_kwargs
+
 WINDOW_DAYS = 7
 GROWTH_RED = 5
 QUEUE_SHOWN = 10
@@ -105,7 +107,7 @@ def run_smoke(root: Path) -> int:
         print("smoke: nessun test del percorso reale definito (smoke_command in .nexgen-discipline.toml)")
         return 0
     try:  # the owner's own command, run as typed so `npm test` and `a && b` work on every OS
-        return subprocess.run(command, cwd=root, shell=True, check=False).returncode  # noqa: S602
+        return subprocess.run(command, cwd=root, shell=True, check=False, **no_window_kwargs()).returncode  # noqa: S602
     except OSError as err:
         print(f"smoke: il comando non è partito: {err}")
         return 1

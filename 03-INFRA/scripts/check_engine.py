@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 
 def _resolve_python(root: Path) -> str:
     """The repo's own .venv when it exists, else the interpreter running this script.
@@ -42,7 +44,7 @@ def main() -> int:
         ([python_bin, "-m", "pytest", *sys.argv[1:]], env),
     ]
     for command, command_env in commands:
-        result = subprocess.run(command, cwd=root, env=command_env, check=False)
+        result = subprocess.run(command, cwd=root, env=command_env, check=False, **no_window_kwargs())
         if result.returncode:
             return result.returncode
     return 0

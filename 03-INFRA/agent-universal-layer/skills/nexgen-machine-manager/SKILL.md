@@ -20,11 +20,11 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | status, health, what is out of line | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`); `nexgen plan --json`; to repair what it can: `nexgen doctor --fix --dry-run --json`, then `nexgen doctor --fix --json` after a yes |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
 | is there an engine update | `nexgen update --check --json`, then `nexgen update --yes --json` after a yes |
-| are third-party skills or servers out of date | `nexgen skills update --check --json`, `nexgen mcp update --check --json` |
-| what a held third-party update changes | `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
+| are third-party skills or servers out of date, and what a held update changes | `nexgen skills update --check --json`, `nexgen mcp update --check --json`; the changes: `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
 | update third-party skills or servers | `nexgen skills update --json` (or `nexgen mcp update --json`); a held one only after a yes: `--approve <name>` |
 | which MCP servers or skills, and where | `nexgen mcp plan --json`, `nexgen skills list --json`, `nexgen info --json` |
 | turn an MCP server or a skill on or off for a CLI | `nexgen mcp target <name> --cli <cli> on\|off --json`, `nexgen skills target <name> --cli <cli> on\|off --json` |
+| which browser this computer drives (a server with no screen: `headless`) | `nexgen browser mode --json`; `nexgen browser mode headless --dry-run --json` (or `extension`, `off`), then without `--dry-run` after a yes; `--persistent` keeps sign-ins: say the risk first |
 | add or remove an MCP server | `nexgen mcp add ... --dry-run --json` first, then without `--dry-run`; `nexgen mcp remove <name> --json` |
 | try a server first, then keep or end it | `nexgen mcp try ... --dry-run --json`, then without; `nexgen mcp promote <name> --json` or `nexgen mcp drop <name> --json` |
 | add or remove a skill | `nexgen skill add <name> --source vault` (or `--source <owner/repo>`) `--dry-run --json` first, then without it; if it answers `waiting`, only after a yes add `--approve`; `nexgen skill remove <name> --json` (an engine skill: `skill target` instead) |
@@ -37,7 +37,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | tidy or map the notes | `nexgen vault map --json`; `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
 | the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer`; `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine; check it before every local job: `safe` false means a model runs outside the lock or two answer together (read `problems` for the fix) | `nexgen local status --json` |
-| use or free a local model; declare, list or take out a local model (llama.cpp or Strata) | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own; to declare: `nexgen local list --json`; `nexgen local add <name> --model <file> --dry-run --json` and `nexgen local remove <name> --dry-run --json` first, then after a yes without it, then `nexgen sync` |
+| use or free a local model; declare, list or take out a local model (llama.cpp, Strata or Unsloth) | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own; to declare: `nexgen local list --json`; `nexgen local add <name> --model <file> --dry-run --json` and `nexgen local remove <name> --dry-run --json` first, then after a yes without it, then `nexgen sync` |
 | machine upkeep, only when asked by name (each: `--dry-run --json` first, then after a yes) | `nexgen pull`, `nexgen vault publish`, `nexgen runtime ensure`, `nexgen role set`, `nexgen modules add`, `nexgen modules set`, `nexgen modules remove`, `nexgen stack up`, `nexgen stack down`, `nexgen deploy vault-mcp` |
 
 Turning on or off, adding or removing aligns at once: read `applied`; if false,

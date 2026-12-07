@@ -1126,3 +1126,26 @@ def test_the_unresolved_links_advice_cannot_tell_a_hidden_note_from_a_missing_on
         "02-DIREZIONE/Mai esistita",
     }
     assert all(set(entry) == {"target"} for entry in result["unresolved_links"])
+
+
+@pytest.mark.parametrize("headers", [[(b"authorization", b"Bearer wrong")], [(b"origin", b"http://elsewhere.invalid")]])
+def test_a_refusal_is_sent_after_the_whole_body_was_read(tmp_path, monkeypatch, headers):
+    """Answering first lost the 401: the body arrived on a closed connection, which resets it."""
+    from vault_mcp_server.server import McpSecurityMiddleware
+
+    path = _clients_file(tmp_path, _entry("pc-staff", "key-staff", ["comune"], ["comune"]))
+    settings = _settings(_company_vault(tmp_path), monkeypatch, VAULT_MCP_CLIENTS_FILE=str(path))
+    pending = [{"type": "http.request", "body": b"{", "more_body": True}, {"type": "http.request", "body": b"}"}]
+    unread_at_answer: list[int] = []
+
+    async def receive():
+        return pending.pop(0)
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            unread_at_answer.append(len(pending))
+
+    scope = {"type": "http", "path": "/mcp", "headers": headers, "method": "POST"}
+    asyncio.run(McpSecurityMiddleware(None, settings)(scope, receive, send))
+
+    assert unread_at_answer == [0]

@@ -25,9 +25,9 @@ export type LocaleInput = { locale?: string }
 declare module 'orca' {
   interface PluginRequests {
     /** Versione, ultimo giro, doctor e connettori visti da ogni CLI. */
-    'stato.get': { input: LocaleInput | undefined; output: Stato }
+    'stato.get': { input: (LocaleInput & { fresh?: boolean; check?: boolean }) | undefined; output: Stato }
     /** Un solo elenco di server e skill, con le CLI in colonna. */
-    'strumenti.get': { input: LocaleInput | undefined; output: Strumenti }
+    'strumenti.get': { input: (LocaleInput & { fresh?: boolean; details?: boolean }) | undefined; output: Strumenti }
     /** Chiede al motore, a vuoto, cosa cambierebbe: non scrive niente. */
     'interruttore.prova': { input: ToggleInput & LocaleInput; output: ToggleResult }
     /** Lo fa davvero: parte solo dopo il sì della persona. */

@@ -77,6 +77,10 @@ mechanical pin through `nexgen vault push` (historical name `vault-push`) before
 the `agent-sync` launcher (`agent-sync apply`, the historical name `nexgen sync` also answers to), compares the doctor
 before and after, and never stashes, resets or rolls back user work on its own.
 
+In a separate data clone it first fast-forwards the Vault to what other computers published. A Vault that cannot reach
+its remote, or that has commits of its own while the remote has others, stops the update before anything is installed
+and says what to run. A pin the remote refuses is reported with git's own reason and taken back, commit and file.
+
 Before merging, it verifies the release tag's signature against the signers pinned in the copy you already have
 installed (see [SECURITY.md](../SECURITY.md)). A wrong signature, or one by a key that copy does not pin, stops the
 update in every mode with exit `70`. A release it cannot verify at all, because there is no signature or no verification
@@ -143,7 +147,21 @@ version that predates the command.
    before the update. `nexgen update` prints that command at the end (`To go back to the commit before this update`)
    and `nexgen update --json` carries it as `rollback_command`, with the commit as `previous_commit`. By hand it is
    `git -C <engine folder> reset --hard <commit before the update>`. Do not use a release tag there: the tag does not
-   contain the commits you made yourself, and the reset would drop them. Then report what broke.
+   contain the commits you made yourself, and the reset would drop them. The reset also drops any commit made after the
+   update, so copy aside what you wrote since. Then run `nexgen sync`: the reset puts the files back, and only the sync
+   puts the machine back (skill links, assistant files). Then report what broke.
+
+   **Going back after the jump from 3.4.0 to 4.0.** The 3.4.0 updater runs that jump and prints no way back, so find the
+   commit yourself:
+   ```bash
+   git -C <engine folder> reflog -20
+   ```
+   Take the commit on the line right under `merge v4.0.0`, then:
+   ```bash
+   git -C <engine folder> reset --hard <that commit>
+   nexgen sync
+   nexgen doctor --summary
+   ```
 
 ## If you run a Cloud-Server install, the server follows the engine by itself
 

@@ -83,8 +83,11 @@ compose_file_for() {
 
 
 # One file per command, loaded here: they only define functions, which run from the dispatch below.
+# shellcheck source=./03-INFRA/deploy/backup-restore-backup.sh
 source "$DEPLOY_DIR/backup-restore-backup.sh"
+# shellcheck source=./03-INFRA/deploy/backup-restore-restore.sh
 source "$DEPLOY_DIR/backup-restore-restore.sh"
+# shellcheck source=./03-INFRA/deploy/backup-restore-rollback.sh
 source "$DEPLOY_DIR/backup-restore-rollback.sh"
 
 cmd="${1:-}"

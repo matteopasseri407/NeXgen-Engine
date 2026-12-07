@@ -86,7 +86,7 @@ Li lancia il tuo bot. Puoi lanciarli anche tu.
 | OpenCode | **completo** | istruzioni nei file di scope, connettori MCP, plugin e permessi nativi, skill |
 | Antigravity | **completo** | istruzioni, connettori MCP, skill |
 | OpenClaw | **completo** | istruzioni, connettori MCP, skill; nessun promemoria di salvataggio e nessun guardrail, il suo plugin è stato tolto |
-| DeepSeek Harness | **completo** | istruzioni, connettori MCP, skill; nessun promemoria di salvataggio, l'harness non ha un gancio proprio |
+| DeepSeek Harness | **completo** | istruzioni, connettori MCP, skill; promemoria di salvataggio dove il profilo ha il ponte opzionale dei ganci |
 
 ## Licenza
 

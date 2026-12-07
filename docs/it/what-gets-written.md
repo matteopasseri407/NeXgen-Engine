@@ -74,6 +74,9 @@ autenticate di Antigravity usano `mcp-http-bridge.mjs`, di proprietà del motore
 della variabile d'ambiente del bearer, mai il suo valore. Un server HTTP autorizzato sull'app Claude Desktop passa dallo
 stesso bridge, quindi anche `claude_desktop_config.json` contiene solo il nome di quella variabile.
 
+Lo stesso file conserva il modo del browser di questo computer (vedi [il browser](browser.md)); il profilo headless
+persistente, se richiesto, è la cartella `browser-profile` accanto.
+
 \* `~/.gemini/config/mcp_config.json` è il file canonico che il renderer genera: è il percorso che la documentazione
 MCP di Google indica sia per l'app Antigravity sia per la CLI `agy`. Lo stesso passo lo moltiplica, con symlink o con una
 copia reale su Windows quando il privilegio di symlink manca, verso altri tre percorsi:
@@ -123,11 +126,12 @@ e `skill-filesystem` che porta la base e i tre interruttori di privacy spenti, s
 Electron"), quindi quel profilo si legge dalla riga `mcp-manager` condivisa con `web`, non si stampa; se un server poi
 parta dentro l'app non è provato senza aprirla.
 
-DeepSeek Harness non porta promemoria di salvataggio. La sua superficie di ganci è un ponte,
-`@deepseek-ai/dsh-hooks-claude-code` (e `dsh-hooks-codex`), che rilancia per tutto il processo un file di ganci di Claude
-Code, non per sessione; l'app 0.2.2 non lo installa (è un pacchetto opzionale, aggiunto con `dsh plugin add` a un solo
-profilo), quindi non c'è nulla che il motore possa registrare. `nexgen plan` lo dice in una riga
-(`[save reminders] dsh: ...`) finché l'harness è installato. A fine sessione, salva a mano.
+DeepSeek Harness porta i promemoria di salvataggio solo in un profilo a cui hai aggiunto il ponte opzionale dei ganci e
+la libreria che il ponte importa (vedi [clis.md](clis.md)); il motore non installa né l'uno né l'altra. Lì scrive una
+riga `insert`, `nexgen-save-reminder`, nel `cordis.patch.yml` del profilo (con copia di sicurezza prima) e, in
+`$DSH_HOME/nexgen-hooks/`, `hooks.json`, i due script del promemoria, il testo del briefing e il loro file di
+impostazioni. `save_reminders: false`, o la rimozione dei pacchetti, toglie riga e file alla sync successiva. Senza i
+pacchetti non si scrive nulla, e `nexgen plan` lo dice (`[save reminders] dsh: ...`).
 
 ### Quanto del bootstrap legge ogni CLI
 

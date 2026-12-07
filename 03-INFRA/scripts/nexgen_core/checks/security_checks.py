@@ -6,13 +6,15 @@ from pathlib import Path
 from typing import Any
 
 from nexgen_core.config import load_mcp_manifest
-from nexgen_core.checks.rules_remedy import take_the_core
+from nexgen_core.checks.rules_remedy import add_the_lines, take_the_core
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
 from nexgen_core.paths import resolve_home
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
-from nexgen_core.tools.required_rules import DEFAULT_RULES, missing_signatures
+from nexgen_core.secrets_store.opencode_auth import OPENCODE_PROVIDER_ENV
+from nexgen_core.tools.required_rules import DEFAULT_RULES, load_first_signatures, missing_signatures
 
 
 def check_engine_rules_newer(vault_data: Path, engine_root: Path | None = None) -> CheckOutcome:
@@ -57,16 +59,19 @@ def check_engine_rules_newer(vault_data: Path, engine_root: Path | None = None) 
         id="bootstrap.rules_newer",
         severity=Severity.WARN,
         message=t(
-            "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.",
-            count=len(new),
+            "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md, which keeps its own copy: {rules}",
+            count=len(new), rules="; ".join(new),
         ),
-        action=take_the_core(canon, shipped, vault_data),
+        action=add_the_lines(canon, shipped.with_name("AGENTS.md"), new) + " " + take_the_core(canon, shipped, vault_data),
         detail=", ".join(new),
     )
 
 
 def check_required_rules(vault_data: Path, engine_root: Path | None = None) -> CheckOutcome:
     """The AGENTS.md bootstrap must not lose the mandatory invariant rules.
+
+    With a `required-rules.txt` of its own the Vault is held to all of it; without one it is held to the first
+    list the engine shipped, and a rule added since is `bootstrap.rules_newer`'s warning, not drift.
 
     Ported from the release's check_required_rules.py guard: a
     non-negotiable security rule disappearing from the bootstrap is drift,
@@ -103,22 +108,29 @@ def check_required_rules(vault_data: Path, engine_root: Path | None = None) -> C
             action=t("Restore required-rules.txt next to AGENTS.md."),
         )
 
-    return _check_missing_rules(canon, rules_file)
+    own = rules_file.parent == canon.parent
+    return _check_missing_rules(canon, rules_file, own=own, engine_root=engine_root)
 
 
-def _check_missing_rules(canon: Path, rules_file: Path) -> CheckOutcome:
+def _check_missing_rules(canon: Path, rules_file: Path, *, own: bool, engine_root: Path | None) -> CheckOutcome:
+    from nexgen_core.paths import resolve_engine_root
+
     try:
         missing = missing_signatures(canon, rules_file)
+        if not own:
+            first = load_first_signatures(rules_file)
+            missing = [sig for sig in missing if sig in first]
         if missing:
+            shipped = (engine_root or resolve_engine_root()) / "agent-universal-layer" / "instructions" / "AGENTS.md"
             return CheckOutcome(
                 id="bootstrap.rules_guard",
                 severity=Severity.BROKEN,
                 message=t(
                     "{count} required invariant rule(s) missing from the AGENTS.md "
-                    "bootstrap (unintended drift).",
-                    count=len(missing),
+                    "bootstrap (unintended drift): {rules}",
+                    count=len(missing), rules="; ".join(missing),
                 ),
-                action=t("Restore the missing rules in AGENTS.md: {rules}", rules="; ".join(missing[:5])),
+                action=add_the_lines(canon, shipped, missing),
                 detail=", ".join(missing),
             )
         return CheckOutcome(
@@ -307,7 +319,7 @@ def _opencode_store_keys() -> dict[str, set[str]] | None:
         return None
     try:
         proc = subprocess.run([binary, "auth", "export", "--standalone"], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False)
+                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
         creds = json.loads(proc.stdout) if proc.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):  # nexgen: allow reason="an unreadable store is not compared: the auth.json check still runs"
         return None
@@ -319,15 +331,6 @@ def _opencode_store_keys() -> dict[str, set[str]] | None:
         if isinstance(value, dict) and value.get("type") == "key" and isinstance(value.get("key"), str):
             keys.setdefault(str(cred.get("integrationID")), set()).add(value["key"])
     return keys
-
-
-#: secrets.env name -> OpenCode provider whose key must match it.
-OPENCODE_PROVIDER_ENV = {
-    "DEEPSEEK_API_KEY": "deepseek",
-    "NVIDIA_API_KEY": "nvidia",
-    "OPENCODE_GO_API_KEY": "opencode-go",
-    "OPENCODE_ZEN_API_KEY": "opencode",
-}
 
 
 def _opencode_store_issues(env_vars: dict[str, str]) -> list[str]:

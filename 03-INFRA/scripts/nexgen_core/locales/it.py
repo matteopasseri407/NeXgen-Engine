@@ -149,6 +149,7 @@ MESSAGES: dict[str, str] = {
     'List everything that was checked': 'Elenca tutto ciò che è stato controllato',
     'Also treat undetermined results as failures': 'Tratta come guasto anche ciò che non si può verificare',
     'Output in JSON format': 'Output in formato JSON',
+    'With --json: skip the machine check, for a quick read': 'Con --json: salta il controllo della macchina, per una lettura veloce',
     'A one-line summary': 'Una riga di riepilogo',
     'Apply the available automatic remedies': 'Applica i rimedi automatici disponibili',
     'Update the engine, with confirmation': 'Aggiorna il motore, con conferma',
@@ -354,6 +355,7 @@ MESSAGES: dict[str, str] = {
     "cannot read the manifest ({error}); fix it first": "non riesco a leggere il manifest ({error}); sistemalo prima",
     "'{name}' is retired: it is not in the manifest": "'{name}' e' ritirato: non sta nel manifest",
     "no server named '{name}' in the manifest": "nessun server chiamato '{name}' nel manifest",
+    "'{name}' would stay off even when enabled; fix its entry in the manifest by hand": "'{name}' resterebbe spento anche abilitato; correggi la sua voce nel manifest a mano",
     "'{name}' is not a server entry; fix the manifest by hand": "'{name}' non e' una voce di server; correggi il manifest a mano",
     "'{name}' is already {state} for {cli}: nothing written.": "'{name}' e' gia' {state} per {cli}: non ho scritto niente.",
     "dry run (nothing written): '{name}' would be {state} for {cli} (targets: {targets}).": "prova a vuoto (non ho scritto niente): '{name}' sarebbe {state} per {cli} (destinazioni: {targets}).",
@@ -608,8 +610,8 @@ MESSAGES: dict[str, str] = {
     "Check the vault structure (03-INFRA/agent-universal-layer/instructions/).": "Controlla la struttura del vault (03-INFRA/agent-universal-layer/instructions/).",
     "The mandatory rules file required-rules.txt is not present.": "Il file delle regole obbligatorie required-rules.txt non è presente.",
     "Restore required-rules.txt next to AGENTS.md.": "Ripristina required-rules.txt accanto ad AGENTS.md.",
-    "{count} required invariant rule(s) missing from the AGENTS.md bootstrap (unintended drift).": "{count} regola/e invariante/i richiesta/e assente/i dal bootstrap AGENTS.md (drift non voluto).",
-    "Restore the missing rules in AGENTS.md: {rules}": "Riporta le regole mancanti in AGENTS.md: {rules}",
+    "{count} required invariant rule(s) missing from the AGENTS.md bootstrap (unintended drift): {rules}": "{count} regola/e invariante/i richiesta/e assente/i dal bootstrap AGENTS.md (drift non voluto): {rules}",
+    "Add to {path}: {lines}": "Aggiungi a {path}: {lines}",
     "All mandatory invariant rules are present in AGENTS.md": "Tutte le regole invarianti obbligatorie sono presenti in AGENTS.md",
     "Could not read the bootstrap or the rules: {error}": "Non riesco a leggere il bootstrap o le regole: {error}",
     "Save reminders are off (save_reminders: false in the permission manifest).": "I promemoria di salvataggio sono spenti (save_reminders: false nel manifest dei permessi).",
@@ -620,10 +622,18 @@ MESSAGES: dict[str, str] = {
     "{cli}: the save reminder is registered for {events}.": "{cli}: il promemoria di salvataggio è registrato per {events}.",
     "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.": "codex: nessun gancio SessionStart per il riepilogo in questa CLI; sono agganciati PreCompact e Stop per i promemoria.",
     "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save reminders.": "antigravity: SessionStart gira solo sulle sessioni nuove (non su --resume), e questa CLI non ha l'evento PreCompact (compattazione); sono agganciati SessionStart e Stop per i promemoria.",
+    "dsh: its hook bridge has no PreCompact (compaction) event; SessionStart and Stop are wired in the "
+    "profiles that have the bridge, and SessionStart may miss the first request.":
+        "dsh: il suo ponte per i ganci non ha l'evento PreCompact (compattazione); SessionStart e Stop sono "
+        "collegati nei profili che hanno il ponte, e SessionStart può non arrivare alla prima richiesta.",
     "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.": "opencode: nessun gancio SessionStart o Stop in questa CLI; è agganciata solo la compattazione per i promemoria.",
     "Could not compare the Vault's AGENTS.md with the rules this engine ships.": "Non riesco a confrontare l'AGENTS.md del Vault con le regole che il motore spedisce.",
     "The Vault's AGENTS.md has every rule this engine ships.": "L'AGENTS.md del Vault ha tutte le regole che il motore spedisce.",
-    "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.": "{count} regole che il motore spedisce mancano nell'AGENTS.md del tuo Vault: tiene una copia propria.",
+    "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md, which keeps its own copy: {rules}": "{count} regole che il motore spedisce mancano nell'AGENTS.md del tuo Vault, che tiene una copia propria: {rules}",
+    "the Vault cannot reach {remote}: {error}": "il Vault non raggiunge {remote}: {error}",
+    "the Vault cannot be compared with {remote}: {error}": "il Vault non si può confrontare con {remote}: {error}",
+    "the Vault has {ahead} commit(s) of its own and {remote} has {behind} it lacks: run 'nexgen vault push' first": "il Vault ha {ahead} commit propri e {remote} ne ha {behind} che mancano: lancia prima 'nexgen vault push'",
+    "Nothing was installed: {problem}. Then run 'nexgen update' again.": "Non è stato installato niente: {problem}. Poi rilancia 'nexgen update'.",
     "Take the engine's new core and keep your own file beside it: {command}  Then put your own lines from AGENTS.before-core.md back into AGENTS.md and run nexgen doctor. The engine never rewrites your file.": "Prendi il nuovo nucleo del motore e tieni il tuo file accanto: {command}  Poi rimetti in AGENTS.md le tue righe da AGENTS.before-core.md e lancia nexgen doctor. Il motore non riscrive mai il tuo file.",
     "MCP manifest missing, could not check the tokens.": "Manifest MCP assente, non è stato possibile verificare i token.",
     "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}": "Token richiesti dai server HTTP MCP attivi assenti dall'ambiente: {tokens}",
@@ -1140,6 +1150,13 @@ MESSAGES: dict[str, str] = {
         "Alcuni comandi dell'engine puntano a un engine che non c'è più: {commands}",
     "Run 'nexgen init' from the engine you want to use: it rewrites every launcher.":
         "Esegui 'nexgen init' dall'engine che vuoi usare: riscrive tutti i launcher.",
+    "Windows tasks and launchers are checked on Windows only.":
+        "Attività e launcher di Windows si controllano solo su Windows.",
+    "Old-form engine tasks or launchers, which can open a console window: {names}":
+        "Attività o launcher dell'engine nella forma vecchia, che possono aprire una finestra di console: {names}",
+    "Run 'nexgen sync': it rewrites them.": "Esegui 'nexgen sync': li riscrive.",
+    "{name} (a second start at sign-in)": "{name} (un secondo avvio all'accesso)",
+    "Engine tasks and launchers are in the current form.": "Attività e launcher dell'engine sono nella forma attuale.",
     'Every engine command points at an engine that exists ({count} checked)':
         "Ogni comando dell'engine punta a un engine che esiste ({count} controllati)",
     "The units' engine folder is checked on Linux/systemd only; not checked here.":
@@ -1710,6 +1727,12 @@ MESSAGES: dict[str, str] = {
     "Aligning this machine with {target} (nexgen sync)": "Allineo questa macchina a {target} (nexgen sync)",
     "Rebuilding the server stacks this release moved": "Ricostruisco i servizi del server che questa versione ha toccato",
     "Checking the machine after the update": "Controllo la macchina dopo l'aggiornamento",
+    "{target} is installed, with no record that this machine finished aligning with it: running that once now.":
+        "{target} è installata, ma non risulta che questa macchina abbia finito di allinearsi: lo faccio adesso, una volta sola.",
+    "This machine is aligned with {target}; the doctor still reports {count} failures: run 'nexgen doctor'.":
+        "Questa macchina è allineata a {target}; il doctor segnala ancora {count} guasti: lancia 'nexgen doctor'.",
+    "This machine is aligned with {target}: the doctor reports no failures.":
+        "Questa macchina è allineata a {target}: il doctor non segnala guasti.",
     "A step ran out of time. If this machine is only slow, run it again with {env}=3 (every limit three times longer); otherwise find what '{step}' was waiting for.":
         "Un passo ha superato il tempo concesso. Se questa macchina è solo lenta, rilancia con {env}=3 (ogni limite tre volte più lungo); altrimenti scopri che cosa aspettava il passo '{step}'.",
     "Run 'nexgen doctor' to see what is wrong, then run 'nexgen update --yes' again.":
@@ -2419,6 +2442,8 @@ MESSAGES: dict[str, str] = {
     "dry run (nothing written): skill '{name}' would be removed from the skills manifest.": "prova a vuoto (non ho scritto niente): la skill '{name}' sarebbe tolta dal manifest delle skill.",
     "cannot find the block of '{name}' in the skills manifest; remove it by hand.": "non trovo il blocco di '{name}' nel manifest delle skill: toglilo a mano.",
     "skill '{name}' removed from the skills manifest. Backup: {backup}.": "skill '{name}' tolta dal manifest delle skill. Backup: {backup}.",
+    "The folder stays ({path}): delete it yourself if you do not need it.":
+        "La cartella resta ({path}): cancellala tu se non ti serve.",
     'I could not check it properly: it stays where it is and I will try again by myself.':
         'Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola.',
     'Nothing new: it stays where it is.':
@@ -2510,10 +2535,20 @@ MESSAGES: dict[str, str] = {
     "{cli_name} does not load the canonical rules.":
         "Sposta altrove le tue righe e lascia che 'nexgen sync' colleghi {canon}, oppure tieni questo file e "
         "accetta che {cli_name} non carichi le regole canoniche.",
-    "DeepSeek Harness 0.2.2 ships no hook the engine can register: its Claude Code hook bridge is an optional "
-    "package that the app does not install, so the engine registers none: save by hand at the end of a session":
-        "DeepSeek Harness 0.2.2 non ha un gancio che il motore possa registrare: il suo ponte per i ganci di Claude "
-        "Code è un pacchetto opzionale che l'app non installa, quindi il motore non ne registra: salva a mano a fine sessione",
+    "linked in {profiles}": "collegati in {profiles}",
+    "not linked yet in {profiles} ('nexgen sync' links them)":
+        "non ancora collegati in {profiles} (li collega 'nexgen sync')",
+    "no hook bridge in {profiles}, so save by hand there: it is an optional package, add it with "
+    "'dsh plugin --profile <name> add {package}@<v> {protocol}@<v>' (<v> is what 'dsh --version' prints), "
+    "then 'nexgen sync'":
+        "nessun ponte per i ganci in {profiles}, quindi lì salva a mano: è un pacchetto opzionale, aggiungilo con "
+        "'dsh plugin --profile <nome> add {package}@<v> {protocol}@<v>' (<v> è quello che stampa 'dsh --version'), "
+        "poi 'nexgen sync'",
+    "any profile": "nessun profilo",
+    "[save reminders] dsh: would link them in profiles {profiles}":
+        "[save reminders] dsh: li collegherebbe nei profili {profiles}",
+    "[save reminders] dsh: would remove them from profiles {profiles}":
+        "[save reminders] dsh: li toglierebbe dai profili {profiles}",
     "served: {served}": "serviti: {served}",
     "not created yet: {missing} (served at the first sync after the harness creates them)":
         "non ancora creati: {missing} (serviti alla prima sync dopo che la harness li crea)",
@@ -2801,6 +2836,8 @@ MESSAGES: dict[str, str] = {
         'la configurazione privata non dice maintainer: true ({path})',
     "no git signing key is configured on this machine (git config user.signingkey, or the keyring's default secret key)":
         'su questa macchina non è configurata nessuna chiave di firma git (git config user.signingkey, o la chiave segreta predefinita del portachiavi)',
+    '{tool} did not answer within {seconds} seconds, so the signing key was not checked: try again':
+        '{tool} non ha risposto entro {seconds} secondi, quindi la chiave di firma non è stata controllata: riprova',
     'the signing key {key} is a listed release signer':
         'la chiave di firma {key} è tra i firmatari delle versioni',
     'the signing key {key} is not in {file} of the installed engine':
@@ -3006,6 +3043,21 @@ MESSAGES: dict[str, str] = {
     'Developer realigned to main: {sha}.': 'Developer riallineato a main: {sha}.',
     '{label} path does not exist: {path}': "il percorso '{label}' non esiste: {path}",
     '{label} is not inside a Git repository: {path}': "'{label}': la cartella non è dentro un repository Git: {path}",
+    "No screen here: the browser now runs headless on this computer ('nexgen browser mode' changes it). Download it once: {command}": "Qui non c'è uno schermo: su questo computer il browser ora gira headless (si cambia con 'nexgen browser mode'). Scaricalo una volta: {command}",
+    'Browser mode on this computer: {mode}': 'Modo del browser su questo computer: {mode}',
+    'It keeps its sign-ins in {path}': 'Gli accessi restano in {path}',
+    "'--persistent' only applies to the headless browser.": "'--persistent' vale solo per il browser headless.",
+    "The MCP manifest has no 'playwright' server with '--extension' to turn headless.": "Il manifest MCP non ha un server 'playwright' con '--extension' da rendere headless.",
+    "Restore the engine's 'playwright' entry in the MCP manifest, then run the command again.": "Ripristina nel manifest MCP la voce 'playwright' del motore, poi rilancia il comando.",
+    'Would set the browser mode to {mode}.': 'Imposterei il modo del browser su {mode}.',
+    'Download the browser once: {command}': 'Scarica il browser una volta: {command}',
+    'Whoever can use the agent or read {path} can act with the sign-ins kept there.': "Chi può usare l'agente o leggere {path} può agire con gli accessi conservati lì.",
+    'Which browser the agent drives on this computer': "Quale browser guida l'agente su questo computer",
+    'Say or change the browser mode of this computer': 'Dice o cambia il modo del browser di questo computer',
+    'extension (your Chrome), headless (no screen, no accounts of yours) or off': 'extension (il tuo Chrome), headless (senza schermo, senza i tuoi account) o off',
+    'With headless: keep the sign-ins in a profile folder on this computer': 'Con headless: conserva gli accessi in una cartella di profilo su questo computer',
+    'The browser is set to your own Chrome through the Playwright Extension, and this computer has no screen.': 'Il browser è impostato sul tuo Chrome tramite la Playwright Extension, e questo computer non ha uno schermo.',
+    "Run 'nexgen browser mode headless' (or 'nexgen browser mode off').": "Lancia 'nexgen browser mode headless' (oppure 'nexgen browser mode off').",
     # Local models served by llama.cpp.
     '{count} local models declared, {running} answer and fit the card together':
         '{count} modelli locali dichiarati, {running} rispondono e stanno insieme sulla scheda',

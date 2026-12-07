@@ -151,6 +151,16 @@ def _collect_extensions(home: Path, vault: Path, engine_root: Path) -> dict[str,
 
 def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
     """Gathers structured system and engine state."""
+    return _gather(vault_data, with_doctor=True)
+
+
+def quick_info_json() -> str:
+    """The same object without the machine check, which is most of the wait: `doctor` is null."""
+    return json.dumps(_gather(None, with_doctor=False), indent=2)
+
+
+def _gather(vault_data: Path | None, *, with_doctor: bool) -> dict[str, Any]:
+    """Reads each part of the state; the machine check only when asked."""
     home = resolve_home()
     vault = resolve_vault_data(home, vault_data)
     engine_root = resolve_engine_root(home)
@@ -165,7 +175,7 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
         pass
 
     secrets_status = _secrets_status(vault, home)
-    doctor_status = _doctor_summary(vault, home, engine_root)
+    doctor_status = _doctor_summary(vault, home, engine_root) if with_doctor else None
     notes_count = _count_notes(vault)
     extensions = _collect_extensions(home, vault, engine_root)
 

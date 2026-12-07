@@ -42,6 +42,7 @@ from nexgen_core.paths import (
     resolve_home,
     resolve_vault_data,
 )
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import Severity
 
 
@@ -274,6 +275,7 @@ def _plan_revision(plan: SyncPlan, vault: Path) -> None:
         head = subprocess.run(
             ["git", "-C", str(vault), "rev-parse", "--short", "HEAD"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
+            **no_window_kwargs(),
         )
         if head.returncode == 0:
             plan.commit = head.stdout.strip()
@@ -310,8 +312,9 @@ def _build_sync_plan_impl(
         return plan
 
     _apply_plan_probes(plan, _plan_probes(vault, home_dir, engine))
-    from nexgen_core.checks.save_reminder_checks import reminder_gaps
+    from nexgen_core.checks.save_reminder_checks import reminder_actions, reminder_gaps
 
+    plan.planned_actions.extend(reminder_actions(home_dir, vault))
     plan.not_checked.extend(f"[save reminders] {line}" for line in reminder_gaps(home_dir, vault))
     from nexgen_core.mcp_render.dsh_profiles import profile_note
 

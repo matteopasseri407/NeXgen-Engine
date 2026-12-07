@@ -39,6 +39,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.paths import resolve_engine_root  # noqa: E402
+from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release import bump_version_files, compute_next_version, is_semver, newer_version  # noqa: E402
 from nexgen_core.release_checks import by_name as checks_by_name, commit_checks, pr_head_visible, pr_required_checks, required_annotation, required_checks, verdict  # noqa: E402
 from nexgen_core.release_gpg import MsysGpgError, check_windows_msys_gpg as _gpg_check  # noqa: E402
@@ -453,6 +454,7 @@ def _checkout_of_cwd() -> Path | None:
     top = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
         encoding="utf-8", errors="replace", check=False, timeout=30,
+        **no_window_kwargs(),
     )
     return Path(top.stdout.strip()).resolve() if top.returncode == 0 and top.stdout.strip() else None
 

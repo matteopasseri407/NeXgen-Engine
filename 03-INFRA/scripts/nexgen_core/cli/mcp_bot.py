@@ -18,7 +18,8 @@ def _answer(args, code: int, message: str, *, remedy: str, **fields) -> int:
         print(message)
         return code
     dry = bool(getattr(args, "dry_run", False))
-    payload = {"name": args.name, "changed": code == 0 and not dry, "dry_run": dry, "message": message, **fields}
+    # In a preview `changed` means "would change", as it does for every command that edits the manifest.
+    payload = {"name": args.name, "changed": code == 0, "dry_run": dry, "message": message, **fields}
     return machine_out.finish(code, payload, error=message, remedy=remedy)
 
 

@@ -277,7 +277,8 @@ def cmd_mcp_add(args) -> int:
     )
     listed = [name.strip() for name in str(args.targets or "all").split(",") if name.strip()]
     only = listed[0] if len(listed) == 1 and listed[0] != "all" else None
-    payload = {"name": args.name, "changed": code == 0 and not dry, "dry_run": dry, "message": message} if code == 0 else None
+    # In a preview `changed` means "would change", as it does for `mcp remove` and the skill commands.
+    payload = {"name": args.name, "changed": True, "dry_run": dry, "message": message} if code == 0 else None
     return switch.settle(
         args, code, message, payload, lambda: apply_change.align_mcp(only),
         what=t("the connectors of {who}", who=only or t("every assistant")),

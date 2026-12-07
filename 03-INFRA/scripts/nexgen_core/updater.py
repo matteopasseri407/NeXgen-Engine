@@ -52,6 +52,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import keyboard  # noqa: E402
 from nexgen_core.files import atomic_write_text  # noqa: E402
 from nexgen_core.updater_errors import (  # noqa: E402,F401
     EXIT_NEEDS_CONFIRMATION, EXIT_REFUSED, EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, ConfirmationNeeded, LockBusy, PostMergeError,
@@ -60,7 +61,7 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, updater_checks, updater_cli, updater_exec, updater_memory, updater_merge, updater_plan, updater_repo, updater_rollback, updater_run, updater_steps  # noqa: E402
+from nexgen_core import update_channel, updater_checks, updater_cli, updater_exec, updater_memory, updater_merge, updater_pin, updater_plan, updater_repo, updater_rollback, updater_run, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -137,7 +138,7 @@ def _assert_merge_identity(engine_repo: Path) -> None:
 
 
 def _commit_split_pin(*, pin_file: Path, target_head: str, target: str, data_repo: Path, entry: list[str]) -> None:
-    return updater_repo.commit_split_pin(_host, pin_file=pin_file, target_head=target_head, target=target, data_repo=data_repo, entry=entry)
+    return updater_pin.commit_split_pin(_host, pin_file=pin_file, target_head=target_head, target=target, data_repo=data_repo, entry=entry)
 
 
 def _release_verdict(engine_repo: Path, target: str) -> TagVerdict:
@@ -281,7 +282,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     environ: Mapping[str, str] | None = None,
-    input_fn: Callable[[str], str] = input,
+    input_fn: Callable[[str], str] = keyboard.ask,
 ) -> int:
     args = build_parser().parse_args(argv)
     env = dict(os.environ if environ is None else environ)

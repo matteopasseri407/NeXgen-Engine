@@ -182,7 +182,7 @@ def test_non_required_finding_never_blocks_the_install():
 def test_secret_reader_keeps_bytes_and_never_asks(monkeypatch, capsys):
     from nexgen_core import bootstrap_secrets as bootstrap
 
-    monkeypatch.setattr(bootstrap.getpass, "getpass", lambda prompt="": "Sk-AbC_-.+/=è")
+    monkeypatch.setattr(bootstrap.keyboard, "ask_hidden", lambda prompt="": "Sk-AbC_-.+/=è")
     monkeypatch.setattr(bootstrap, "_ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no _ask")))
     assert bootstrap._read_secret_value("value") == "Sk-AbC_-.+/=è"
     assert capsys.readouterr().out == "" and capsys.readouterr().err == ""
@@ -194,9 +194,9 @@ def test_secret_reader_eof_and_empty_mean_skip(monkeypatch):
     def boom(prompt=""):
         raise EOFError
 
-    monkeypatch.setattr(bootstrap.getpass, "getpass", boom)
+    monkeypatch.setattr(bootstrap.keyboard, "ask_hidden", boom)
     assert bootstrap._read_secret_value("value") is None
-    monkeypatch.setattr(bootstrap.getpass, "getpass", lambda prompt="": "")
+    monkeypatch.setattr(bootstrap.keyboard, "ask_hidden", lambda prompt="": "")
     assert bootstrap._read_secret_value("value") is None
 
 
@@ -305,7 +305,7 @@ def test_wire_creates_only_and_summarizes(monkeypatch, capsys):
     state = _wire_script_stub(monkeypatch, stored={"OLD": ("v", True)})
     answers = iter(["", "s"])
     monkeypatch.setattr(bootstrap_secrets, "_ask", lambda prompt, options="": next(answers))
-    monkeypatch.setattr(bootstrap_secrets.getpass, "getpass", lambda prompt="": "N3w-V4lue")
+    monkeypatch.setattr(bootstrap_secrets.keyboard, "ask_hidden", lambda prompt="": "N3w-V4lue")
     monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {"NEW": ["srv"], "OLD": ["srv"], "SKIPME": ["srv"]})
     assert state["stored"]["NEW"] == ("N3w-V4lue", True)

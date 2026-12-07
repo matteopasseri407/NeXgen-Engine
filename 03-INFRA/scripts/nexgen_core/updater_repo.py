@@ -12,7 +12,6 @@ from pathlib import Path
 
 from nexgen_core import update_channel
 from nexgen_core.i18n import t
-from nexgen_core.files import atomic_write_text
 from nexgen_core.paths import resolve_home
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict
 from nexgen_core.updater_errors import UpdateError, UpdateRefused
@@ -155,54 +154,6 @@ def release_verdict(u, engine_repo: Path, target: str) -> TagVerdict:
             "it with a key the installed copies pin (see SECURITY.md, 'Release signatures')"
         )
     return verdict
-
-
-def commit_split_pin(
-    u,
-    *,
-    pin_file: Path,
-    target_head: str,
-    target: str,
-    data_repo: Path,
-    entry: list[str],
-) -> None:
-    from nexgen_core.vault_readonly import readonly_reason
-
-    if readonly_reason(data_repo):
-        # The pin lives in the Vault, and this machine reads the Vault rather than
-        # writing it: publishing from here is the one thing the role forbids. The
-        # clone that owns the worktree publishes it; this machine still runs the
-        # release it just installed.
-        print("The engine pin is not published from this machine: it reads the Vault, and its notes are written with the vault-library.")
-        return
-    try:
-        atomic_write_text(pin_file, f"{target_head}\n")
-    except OSError as exc:
-        raise UpdateError(f"cannot update engine pin {pin_file}: {exc}") from exc
-    relative_pin = pin_file.relative_to(data_repo).as_posix()
-    result = u._run(
-        [
-            *entry,
-            "vault",
-            "push",
-            "-m",
-            f"Pin NeXgen Engine to {target}",
-            "--",
-            relative_pin,
-        ],
-        cwd=data_repo,
-        check=False,
-        capture=False,
-    )
-    if result.returncode != 0:
-        raise UpdateError("nexgen vault push could not commit and publish the updated engine pin")
-    try:
-        published_pin = pin_file.read_text(encoding="utf-8").strip()
-    except OSError as exc:
-        raise UpdateError(f"cannot verify engine pin {pin_file}: {exc}") from exc
-    if published_pin != target_head:
-        raise UpdateError("engine pin does not match the installed release after nexgen vault push")
-    u._assert_clean(data_repo, label="data")
 
 
 def current_version(engine_repo: Path) -> str:

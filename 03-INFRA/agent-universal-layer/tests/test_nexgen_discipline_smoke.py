@@ -123,3 +123,17 @@ def test_a_command_that_times_out_twice_is_a_failure(monkeypatch):
     with pytest.raises(subprocess.TimeoutExpired):
         smoke.run(["nexgen", "preflight"])
     assert len(calls) == 2
+
+
+def test_without_a_vault_plan_and_preflight_still_run_to_the_end(tmp_path, monkeypatch):
+    """CI and a fresh clone have no Vault: both commands refuse that, so the smoke hands them the checkout."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("smoke_script", SMOKE)
+    smoke = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(smoke)
+    monkeypatch.setenv("KNOWLEDGE_VAULT_PATH", str(tmp_path / "no-vault"))
+
+    for command in ("plan", "preflight"):
+        _name, good, detail, problem = smoke._one_command(((command,), frozenset({0})))
+        assert good, f"{detail} {problem}"

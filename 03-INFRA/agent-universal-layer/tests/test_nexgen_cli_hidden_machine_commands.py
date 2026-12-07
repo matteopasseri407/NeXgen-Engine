@@ -50,6 +50,7 @@ def test_role_json_reports_first_change_and_repeated_noop(monkeypatch, tmp_path,
 
 def test_module_preview_validates_without_writing(monkeypatch, tmp_path, capsys):
     """An existing module is validated but its state file is left untouched."""
+    monkeypatch.setenv("AGENT_ENGINE_ROOT", str(SCRIPTS.parent))  # this checkout's catalog, not an installed one
     monkeypatch.setattr(module_cmds, "_vault", lambda args: tmp_path)
     monkeypatch.setattr(module_cmds, "write_state_file", lambda *a, **k: pytest.fail("wrote module state"))
     args = build_parser().parse_args(["modules", "set", "browser", "local", "--dry-run", "--json"])

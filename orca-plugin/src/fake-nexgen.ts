@@ -15,9 +15,11 @@ export type FakeRule = {
   code?: number
   /** Righe scritte su stderr una alla volta, come l'avanzamento di `update --json`. */
   errLines?: string[]
+  /** Resta in piedi questo tempo, e scrive il proprio pid in `pidFile`. */
+  sleepMs?: number
 }
 
-export type FakeEngine = { path: string; calls(): string[]; cleanup(): void }
+export type FakeEngine = { path: string; pidFile: string; calls(): string[]; cleanup(): void }
 
 const SCRIPT = `
 const fs = require('node:fs')
@@ -32,7 +34,13 @@ if (!rule) {
 for (const l of rule.errLines || []) process.stderr.write(l + '\\n')
 if (rule.out) process.stdout.write(rule.out)
 if (rule.err) process.stderr.write(rule.err)
-process.exit(rule.code || 0)
+if (rule.sleepMs) {
+  fs.writeFileSync(__dirname + '/pid', String(process.pid))
+  setTimeout(() => {
+    fs.appendFileSync(__dirname + '/calls.log', 'fine ' + line + '\\n')
+    process.exit(rule.code || 0)
+  }, rule.sleepMs)
+} else process.exit(rule.code || 0)
 `
 
 export function fakeNexgen(rules: FakeRule[]): FakeEngine {
@@ -51,6 +59,7 @@ export function fakeNexgen(rules: FakeRule[]): FakeEngine {
   )
   return {
     path,
+    pidFile: join(dir, 'pid'),
     calls: () =>
       readFileSync(join(dir, 'calls.log'), 'utf8')
         .split(/\r?\n/)
