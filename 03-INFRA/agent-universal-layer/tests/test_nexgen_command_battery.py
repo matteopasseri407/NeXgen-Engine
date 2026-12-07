@@ -22,9 +22,9 @@ REAL_UL = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import i18n
-from nexgen_core.cli import build_parser
-from nexgen_core.cli import main as nexgen_main
+from nexgen_core import i18n  # noqa: E402 - after the path shim
+from nexgen_core.cli import build_parser  # noqa: E402 - after the path shim
+from nexgen_core.cli import main as nexgen_main  # noqa: E402 - after the path shim
 
 #: A word that only one language has. A page in one language holding any of the other's is a mix.
 ITALIAN_TELLS = frozenset("il la di che non una della dei nel sono prepara carica cartella aggiorna mostra sola lettura".split())
