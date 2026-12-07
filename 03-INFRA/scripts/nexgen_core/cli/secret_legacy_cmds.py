@@ -18,7 +18,6 @@ from nexgen_core.secrets_store.age_cli import SecretsError
 
 def cmd_set_host(args) -> int:
     args.this_host = True
-    args.dry_run = False
     return cmd_secret_set(args)
 
 
@@ -67,6 +66,7 @@ def register(ssub) -> None:
     """Parsers with no `help`: they answer, and `nexgen secret --help` does not list them."""
     q = ssub.add_parser("set-host")
     q.add_argument("name", metavar="NAME")
+    q.add_argument("--dry-run", action="store_true")
     q.add_argument("--json", action="store_true")
     q.set_defaults(func=cmd_set_host)
     q = ssub.add_parser("rename")

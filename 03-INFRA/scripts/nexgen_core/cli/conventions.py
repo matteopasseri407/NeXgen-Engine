@@ -33,6 +33,7 @@ HIDDEN_WRITES = frozenset({
     ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
     ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
     ("import",), ("stack", "down"), ("vault", "quarantine"), ("config",),
+    ("secret", "set-host"), ("secret", "rename"),
 })
 HIDDEN_READS = frozenset({
     ("runtime", "check"), ("tool", "now"), ("maintainer", "status"), ("preflight",),
@@ -42,10 +43,12 @@ HIDDEN_READS = frozenset({
     ("council",), ("quota",), ("models",), ("openclaw",),
     ("vault",), ("skills",), ("stack",), ("deploy",), ("modules",), ("tool",),
     ("thirdparty",), ("role",), ("team",), ("orca",), ("secret",),
+    ("secret", "get"), ("secret", "set-oauth"),  # always refused, nothing changes
 })
 
 #: The dispatcher hands these complete argument vectors to a different parser.
 EXCEPTIONS = {
+    ("secret", "doctor"): "Old verb of a Vault's own manager: runs 'doctor' and 'secret status' in turn.",
     ("local",): "The local parser's status, use and stop are checked by their own tests.",
     ("release",): "Maintainer keyboard flow publishes externally and has its own resumable steps.",
     ("tool", "open"): "Launches an interactive application.",
