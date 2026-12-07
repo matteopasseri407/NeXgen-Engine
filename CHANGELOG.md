@@ -65,7 +65,7 @@ A removed verb answers with one line saying where it went, and an upgrade remove
 1. Run `nexgen update` (from a chat: `nexgen update --check`, then `nexgen update --yes`). It installs the release, aligns the machine and compares the doctor before and after.
 2. Run `nexgen doctor --fix --dry-run` to see what it would change in your manifests, then `nexgen doctor --fix` and `nexgen sync`. This drops the retired rows and adds the new engine skills. Keep `dsh` and `openclaw`: they are served again. `unsloth` is the one name that goes.
 3. If `nexgen doctor` says your `AGENTS.md` is older than the new core, run the command it prints: your file is saved as `AGENTS.before-core.md` first, and you put your own lines back by hand.
-4. Once on each computer with a screen, install the Playwright Extension in Chrome and approve the connection the first time (`docs/browser.md`).
+4. Once on each computer with a screen, install the Playwright Extension in Chrome and approve the connection the first time (`docs/browser.md`). On a server with no screen, download the browser once instead: `npx -y @playwright/mcp@0.0.86 install-browser chromium` (`--with-deps`, as administrator, if libraries are missing).
 5. If your manifest's `playwright` server points to the old CDP wrapper, replace it with `npx -y @playwright/mcp@0.0.86 --extension --background --no-webmcp`.
 6. If you use the Orca panel, approve the new version in Orca.
 7. If your Vault has its own credential manager (`03-INFRA/scripts/nexgen-secrets.py`), keep using it: `nexgen-secrets` still launches yours, and `nexgen secret` reads the same store.
