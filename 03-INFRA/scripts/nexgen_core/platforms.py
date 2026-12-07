@@ -77,6 +77,11 @@ RUNTIMES: tuple[Support, ...] = (
         "instructions, MCP connectors, skills",
     ),
     Support(
+        "OpenClaw",
+        "complete",
+        "instructions, MCP connectors, skills; no save reminder and no guardrail, its plugin was removed",
+    ),
+    Support(
         "DeepSeek Harness",
         "complete",
         "instructions, MCP connectors, skills; no save reminder, the harness has no native hook for it",

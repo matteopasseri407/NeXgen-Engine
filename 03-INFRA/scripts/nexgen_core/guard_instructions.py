@@ -25,6 +25,7 @@ from nexgen_core.action_notes import WARN
 from nexgen_core.files import atomic_write_text, symlink_write_target
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc, set_jsonc_top_level_value
+from nexgen_core.openclaw_instructions import align_instructions as align_openclaw_instructions
 
 
 def _same_file(a: str, b: Path) -> bool:
@@ -106,6 +107,7 @@ def align_instructions(runner) -> list[str]:
 
     actions.extend(_align_opencode_steps(runner, canon))
     actions.extend(_align_dsh_pointer(runner, canon))
+    actions.extend(align_openclaw_instructions(runner))
 
     return actions
 

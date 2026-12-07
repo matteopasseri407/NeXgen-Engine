@@ -98,10 +98,10 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
         runtimes.append("OpenCode")
     if shutil.which("agy") or (home / ".gemini" / "antigravity-ide").exists():
         runtimes.append("Antigravity")
-    from nexgen_core.runtimes.dsh import DshRuntime
+    from nexgen_core.runtimes import REGISTRY
 
-    if DshRuntime().is_installed(home):
-        runtimes.append("DeepSeek Harness")
+    runtimes.extend(label for name, label in (("openclaw", "OpenClaw"), ("dsh", "DeepSeek Harness"))
+                    if REGISTRY[name].is_installed(home))
     if not runtimes:
         runtimes = ["Standard CLI"]
 

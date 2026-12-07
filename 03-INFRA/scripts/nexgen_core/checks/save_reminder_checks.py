@@ -27,6 +27,10 @@ EXPECTED_EVENTS = {
 def _no_reminder_reasons() -> dict[str, str]:
     """The served CLIs that carry no reminder, and why: `plan` says so in one line instead of staying silent."""
     return {
+        "openclaw": t(
+            "OpenClaw has no hook the engine registers: its guardrail plugin was removed, and the reminder went "
+            "with it. Save by hand at the end of a session"
+        ),
         "dsh": t(
             "DeepSeek Harness has no native hook for it (only an experimental bridge that replays a Claude Code "
             "hook file for the whole process), so the engine registers none: save by hand at the end of a session"

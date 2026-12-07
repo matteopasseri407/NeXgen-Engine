@@ -199,11 +199,10 @@ def detect_clis(home: Path | None = None) -> list[str]:
     found = [name for name in ("claude", "codex", "opencode") if shutil.which(name)]
     if shutil.which("agy") or (home_dir / ".gemini" / "settings.json").is_file():
         found.append("antigravity")
-    # The harness the Windows installer leaves off the PATH: its own adapter says whether it is here.
-    from nexgen_core.runtimes.dsh import DshRuntime
+    # OpenClaw and the harness the Windows installer leaves off the PATH: each adapter says whether it is here.
+    from nexgen_core.runtimes import REGISTRY
 
-    if DshRuntime().is_installed(home_dir):
-        found.append("dsh")
+    found.extend(name for name in ("openclaw", "dsh") if REGISTRY[name].is_installed(home_dir))
     # A desktop app shares its config with a CLI target: ChatGPT with Codex
     # (~/.codex), Antigravity IDE with Antigravity (~/.gemini). Its presence
     # alone is enough to configure that target, so an app-only machine is not
