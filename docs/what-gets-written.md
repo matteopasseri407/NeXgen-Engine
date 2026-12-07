@@ -83,13 +83,18 @@ These are patches to files that must already exist, because each CLI creates its
 open it. Nothing here creates a CLI's config from scratch; if you never opened a chosen CLI, that step is skipped for
 it.
 
-### DeepSeek Harness: one patch entry, and an environment the harness scrubs
+### DeepSeek Harness: one patch per profile, and an environment the harness scrubs
 
 The harness composes a profile from its bundle layers and then applies
-`<dsh_home>/profiles/desktop/cordis.patch.yml`, a YAML array of `- id:` entries that the app's Settings page also
-writes. The engine owns exactly the `mcp-manager` entry and the three privacy switches; every other entry, and every
-key of a server the person added in Settings, is carried over unchanged and in place. Two rules of that file decide
-what the renderer writes:
+`<dsh_home>/profiles/<profile>/cordis.patch.yml`, a YAML array of patch entries that the app's Settings page also
+writes. The engine patches every served profile that exists (`desktop`, `web`, `acp`, `sdk`, `headless`; the table in
+[the six assistants](clis.md) says who uses each). It owns the three privacy switches in all of them, and one more
+thing that depends on the profile: `desktop` and `web` mount `mcp-manager`, whose entry the engine owns; `acp`, `sdk`
+and `headless` mount none, so it owns the `nexgen-mcp-*` rows of one `insert` entry, one `dsh-mcp-client` row per
+server (`headless` has no credential store, so a secret is the expression `!!js process.env.NAME ?? ""`, which the
+harness evaluates from its launch environment). Every other entry, and every key of a server the person added in
+Settings, is carried over unchanged and in place, a `!!js` expression the person wrote included. Two rules of that
+file decide what the renderer writes:
 
 - An `- id: mcp-manager` entry replaces the whole `servers` map. The renderer therefore reads the live table back,
   drops only the names this engine owns (`retired_servers`, and a name the engine declared at an earlier render), and
@@ -103,7 +108,8 @@ what the renderer writes:
 The three privacy switches are written on every render, and an existing hand-written copy is recognized instead of
 duplicated: `session-log-deepseek` with `enabled: false`, `session-telemetry-otel` with `mode: DISABLED`, and
 `plugin-package-inventory-deepseek` with `enabled: false`. A machine without the harness gets no file and no `~/.dsh`,
-and the desktop profile must already exist: the engine patches a profile the app materialized, never invents one.
+and a profile must already exist: the engine patches one the harness created, never invents one, and serves a new one at
+the first sync after it appears.
 
 The same cycle, on the same installed-harness condition, links `$DSH_HOME/AGENTS.md` to the canonical `AGENTS.md`.
 The harness reads that file first, then the shared `~/.agents/AGENTS.md`, before the project's own `AGENTS.md`, so the
@@ -128,11 +134,19 @@ OpenClaw carries no save reminder and no guardrail: its guard plugin and everyth
 one line (`[save reminders] openclaw: ...`) while OpenClaw is installed. A machine without it gets no file and no
 `~/.openclaw`.
 
-DeepSeek Harness carries no save reminder. Its only hook surface is an experimental bridge plugin
-(`@deepseek-ai/dsh-hooks-claude-code`, `dsh-hooks-codex`) that replays a Claude Code or Codex hook file for the whole
-process, not per session, and nothing proves it on a running build. The engine therefore registers no hook there, and
-`nexgen plan` says so in one line (`[save reminders] dsh: ...`) while the harness is installed. At the end of a session,
-save by hand.
+The profiles were checked on 2026-12-07 against DeepSeek Harness 0.2.2-rc.5 (the `dsh` launcher the app ships), on a
+made-up home and without a single model call: `dsh --profile web|headless|acp|sdk --dump-config` shows, after a render,
+the manifest's servers (`mcp-manager` in `web`, the `nexgen-mcp-*` rows in the others), the `agent-instructions` and
+`skill-filesystem` rows the base brings, and the three privacy switches off, with no patch warning;
+`--dump-config-schema` lists the fields the rows use. The launcher refuses `desktop` ("managed exclusively by the
+Electron application"), so that profile is read from the shared `mcp-manager` row of `web`, not dumped; whether a
+server then starts inside the app is not proven without opening it.
+
+DeepSeek Harness carries no save reminder. Its hook surface is a bridge, `@deepseek-ai/dsh-hooks-claude-code` (and
+`dsh-hooks-codex`), that replays a Claude Code hook file for the whole process, not per session; the 0.2.2 app does not
+install it (it is an optional package, added with `dsh plugin add` to one profile), so there is nothing for the engine to
+register. `nexgen plan` says so in one line (`[save reminders] dsh: ...`) while the harness is installed. At the end of
+a session, save by hand.
 
 ### How much of the bootstrap each CLI reads
 

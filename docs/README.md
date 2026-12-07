@@ -17,6 +17,7 @@ Start at the top. Each page is short and written for a person, not for a develop
 
 - [Architecture contract](architecture-contract.md): what must always be true, component by component.
 - [Sync contract](sync-contract.md): pull, lock, exit codes, and what a sync writes.
+- [The six assistants](clis.md): what the engine carries to each, the DeepSeek Harness profiles, and DeepSeek Harness next to OpenCode.
 - [What gets written, and what is installed](what-gets-written.md): every file the installers and the sync create, and who owns each server and skill.
 - [Update details](upgrade.md): channels, the engine's own Python, servers on a server, and the release packages.
 - [Lazy servers](lazy-mcp.md) and [lazy skills](lazy-skills.md): how the gateway and the skill library work.

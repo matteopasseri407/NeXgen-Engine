@@ -49,7 +49,7 @@ PAGES = sorted(
 RETIRED = {
     "OpenClaw's own tooling": (
         r"nexgen openclaw|openclaw[ -](?:setup|adopt|doctor|gateway|squad|plugin|guardrail|acp|bridge|companion|node)"
-        r"|hooks/openclaw|\bacpx?\b|grokbot"
+        r"|hooks/openclaw|\bacpx\b|acp bridge|grokbot"
     ),
     "Telegram as a channel": r"telegram",
     "sup": r"\bsup\b",
