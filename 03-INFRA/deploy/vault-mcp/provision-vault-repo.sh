@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# nexgen: allow reason="provisions Git and the checkout hook during VPS bootstrap before Python is assured"
 # provision-vault-repo.sh — create the Git plumbing the vault-mcp container
 # mounts: a bare repo (the vault's authoritative remote on this VPS) plus a
 # checked-out worktree, kept in sync by a post-receive hook.
