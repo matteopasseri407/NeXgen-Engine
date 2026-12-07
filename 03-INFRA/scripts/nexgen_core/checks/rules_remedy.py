@@ -44,8 +44,7 @@ def take_the_core(canon: Path, shipped: Path, vault_data: Path) -> str:
         missing = False
     if missing:
         action += " " + t(
-            "The core names skills your skills.manifest.yaml does not declare yet: copy the nexgen-working-style, "
-            "nexgen-orchestrate, nexgen-browser-and-web, nexgen-layer-sync, vault-write-rules and nexgen-secrets "
-            "entries from skills.manifest.yaml.example, then run nexgen sync."
+            "The core names skills your skills.manifest.yaml does not declare yet: run 'nexgen doctor --fix' to add "
+            "them, then 'nexgen sync'."
         )
     return action

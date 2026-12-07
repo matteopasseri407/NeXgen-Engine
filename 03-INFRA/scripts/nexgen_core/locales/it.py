@@ -630,7 +630,6 @@ MESSAGES: dict[str, str] = {
     "The Vault's AGENTS.md has every rule this engine ships.": "L'AGENTS.md del Vault ha tutte le regole che il motore spedisce.",
     "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.": "{count} regole che il motore spedisce mancano nell'AGENTS.md del tuo Vault: tiene una copia propria.",
     "Take the engine's new core and keep your own file beside it: {command}  Then put your own lines from AGENTS.before-core.md back into AGENTS.md and run nexgen doctor. The engine never rewrites your file.": "Prendi il nuovo nucleo del motore e tieni il tuo file accanto: {command}  Poi rimetti in AGENTS.md le tue righe da AGENTS.before-core.md e lancia nexgen doctor. Il motore non riscrive mai il tuo file.",
-    "The core names skills your skills.manifest.yaml does not declare yet: copy the nexgen-working-style, nexgen-orchestrate, nexgen-browser-and-web, nexgen-layer-sync, vault-write-rules and nexgen-secrets entries from skills.manifest.yaml.example, then run nexgen sync.": "Il nucleo nomina skill che il tuo skills.manifest.yaml non dichiara ancora: copia le voci nexgen-working-style, nexgen-orchestrate, nexgen-browser-and-web, nexgen-layer-sync, vault-write-rules e nexgen-secrets da skills.manifest.yaml.example, poi lancia nexgen sync.",
     "MCP manifest missing, could not check the tokens.": "Manifest MCP assente, non è stato possibile verificare i token.",
     "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}": "Token richiesti dai server HTTP MCP attivi assenti dall'ambiente: {tokens}",
     "Set the missing env vars (see 99-SECRETS / environment.d) and rerun nexgen sync.": "Imposta le variabili d'ambiente mancanti (vedi 99-SECRETS / environment.d) e riesegui nexgen sync.",
@@ -2980,4 +2979,9 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen config authoritative_remote <name>' with the name of a Git remote of the Vault.": "Lancia 'nexgen config authoritative_remote <nome>' con il nome di un remoto Git del Vault.",
     'The remote name is empty.': 'Il nome del remoto è vuoto.',
     "The authoritative remote would be '{remote}' (now: {previous}). Nothing was written.": "Il remoto autorevole diventerebbe '{remote}' (ora: {previous}). Non è stato scritto niente.",
+    "The core names skills your skills.manifest.yaml does not declare yet: run 'nexgen doctor --fix' to add them, then 'nexgen sync'.": "Il nucleo nomina skill che il tuo skills.manifest.yaml non dichiara ancora: lancia 'nexgen doctor --fix' per aggiungerle, poi 'nexgen sync'.",
+    'The skills manifest declares every skill this engine ships.': 'Il manifest delle skill dichiara tutte le skill di questo motore.',
+    'The skills manifest does not declare these engine skills: {names}.': 'Il manifest delle skill non dichiara queste skill del motore: {names}.',
+    "Run 'nexgen doctor --fix --dry-run' to see the change, then 'nexgen doctor --fix' and 'nexgen sync'.": "Lancia 'nexgen doctor --fix --dry-run' per vedere cosa cambia, poi 'nexgen doctor --fix' e 'nexgen sync'.",
+    "Added the engine skill '{name}' to {file}, with the targets of the example.": "Aggiunta la skill del motore '{name}' a {file}, con i bersagli dell'esempio.",
 }

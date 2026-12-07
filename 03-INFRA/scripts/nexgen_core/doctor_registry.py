@@ -113,6 +113,8 @@ def skill_checks(u, run, doc: Doctor) -> None:
     vault, home, state, engine_root = doc.vault_data, doc.home, doc.state_dir, doc.engine_root
     manifest_skills = vault / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml"
     run("skills.manifest", lambda: u.check_skills_manifest(manifest_skills))
+    run("skills.engine_undeclared", lambda: __import__("nexgen_core.checks.engine_skill_declarations",
+                                                       fromlist=["x"]).check_engine_skills_declared(vault, engine_root))
     run("skills.deps", lambda: u.check_skill_deps(manifest_skills, state))
     run("skills.library_and_index", lambda: u.check_skill_library_and_index(vault, home))
     run("skills.library_symlinks", lambda: u.check_skill_library_symlinks(home))

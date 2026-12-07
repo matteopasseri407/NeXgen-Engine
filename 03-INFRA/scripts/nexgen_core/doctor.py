@@ -193,7 +193,7 @@ class Doctor:
             return []
 
     def manifest_repairs(self, *, dry_run: bool) -> list[dict]:
-        """`--fix`: the retired assistants and the retired engine skill rows in the person's manifests.
+        """`--fix`: what retired leaves the person's manifests, and the engine skills they lack are added.
 
         Returns one record per line or row (`file`, `line` or `name`, and what went). With `dry_run` nothing is
         written. A manifest that cannot be read is left to the checks that report it.
@@ -204,6 +204,7 @@ class Doctor:
             return [
                 *manifest_repairs.repair_retired_targets(self.vault_data, dry_run=dry_run),
                 *manifest_repairs.repair_retired_skill_rows(self.vault_data, self.engine_root, dry_run=dry_run),
+                *manifest_repairs.add_missing_engine_skills(self.vault_data, self.engine_root, dry_run=dry_run),
             ]
         except Exception:  # nexgen: allow reason="an unreadable manifest is reported by its own check; --fix must still print its report"
             return []
@@ -300,7 +301,10 @@ def _run_instruction_checks(run, vault: Path, home: Path) -> None:
 
 
 def describe_repair(item: dict) -> str:
-    """One line for a manifest repair: what left which file, in the language of the person."""
+    """One line for a manifest repair: what changed in which file, in the language of the person."""
+    if "added" in item:
+        return t("Added the engine skill '{name}' to {file}, with the targets of the example.",
+                 name=item["added"], file=item["file"])
     if "removed" in item:
         return t("Removed {names} from '{key}' in {file}, line {line}: the engine no longer supports them.",
                  names=", ".join(item["removed"]), key=item["key"], file=item["file"], line=item["line"])

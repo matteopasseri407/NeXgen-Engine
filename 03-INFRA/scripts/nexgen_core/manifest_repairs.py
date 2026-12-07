@@ -1,6 +1,7 @@
-"""What `nexgen doctor --fix` repairs in the person's two manifests after a release retired something.
+"""What `nexgen doctor --fix` repairs in the person's two manifests after a release retired or added something.
 
-One job: text edits that remove what the engine no longer reads, nothing else. The retired assistants are taken
+One job: text edits that make the manifests match the installed engine, nothing else. Engine skills the manifest
+does not declare are added with the block of the example. The retired assistants are taken
 out of `targets` and `lazy_targets` lines, and the rows of `origin: engine` skills the installed engine no longer
 ships are taken out of the skills manifest. A line keeps its comments, its order and its spelling; a file that would
 not load after the edit is left as it was. `dry_run` returns the same list and writes nothing.
@@ -121,3 +122,41 @@ def repair_retired_skill_rows(vault_data: Path, engine_root: Path, *, dry_run: b
         except Exception:  # noqa: BLE001  # nexgen: allow reason="the manifest stays as it was and the doctor goes on describing it"
             return []
     return done
+
+
+def _with_rows(text: str, rows: str) -> str:
+    """The manifest text with `rows` at the end of its `skills:` map; every existing byte stays."""
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines(keepends=True)
+    if lines and not lines[-1].endswith(("\n", "\r")):
+        lines[-1] += newline
+    start = next((i for i, line in enumerate(lines) if re.match(r"^skills:\s*(\{\s*\})?\s*(#.*)?$", line.rstrip("\r\n"))), None)
+    if start is None:
+        lines.append(f"skills:{newline}")
+        start = len(lines) - 1
+    lines[start] = re.sub(r"^skills:\s*\{\s*\}", "skills:", lines[start])
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^[^\s#]", lines[i])), len(lines))
+    while end > start + 1 and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
+        end -= 1
+    return "".join(lines[:end]) + newline + rows.replace("\n", newline) + "".join(lines[end:])
+
+
+def add_missing_engine_skills(vault_data: Path, engine_root: Path, *, dry_run: bool) -> list[dict[str, Any]]:
+    """Adds the engine skills the manifest does not declare, with the targets the example gives them."""
+    from nexgen_core.checks.engine_skill_declarations import missing_engine_skills
+
+    path = skills_manifest(vault_data)
+    missing = missing_engine_skills(vault_data, engine_root)
+    if not missing:
+        return []
+    if not dry_run:
+        def declares_them(candidate: Path) -> None:
+            lacking = set(missing) - set(load_skills_manifest(candidate).get("skills") or {})
+            if lacking:
+                raise ValueError(f"rows not read back: {sorted(lacking)}")
+
+        try:
+            _write_checked(path, _with_rows(path.read_bytes().decode("utf-8"), "\n".join(missing.values())), declares_them)
+        except Exception:  # noqa: BLE001  # nexgen: allow reason="the manifest stays as it was and the doctor goes on naming the missing skills"
+            return []
+    return [{"file": "skills/skills.manifest.yaml", "added": name} for name in missing]
