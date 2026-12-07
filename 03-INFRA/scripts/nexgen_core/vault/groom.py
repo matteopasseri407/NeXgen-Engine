@@ -92,6 +92,18 @@ def _preview_phase(
     return (result.text, resolved, result.exit_code)
 
 
+def _validate_apply(plan_record: Path, tranche_hash: str, vault: Path, output) -> bool:
+    """Verify the confirmed plan and clean vault before preparing a clone."""
+    try:
+        gate.verify_hash_unchanged(plan_record, tranche_hash)
+        gate.require_clean_tree(vault)
+    except (gate.GateError, OSError) as exc:
+        # No clone exists yet, so nothing needs to be cleaned up here.
+        output(str(exc))
+        return False
+    return True
+
+
 def _apply_phase(
     *,
     vault: Path,
@@ -113,15 +125,7 @@ def _apply_phase(
         output(t("vault-groom: cancelled, no changes to the vault."))
         return (None, 0)
 
-    try:
-        gate.verify_hash_unchanged(plan_record, tranche_hash)
-        gate.require_clean_tree(vault)
-    except (gate.GateError, OSError) as exc:
-        # No clone exists yet at this point (prepare_clone runs below with a
-        # mkdtemp-unique directory), so there is nothing to clean up here.
-        # Never rmtree a timestamp-shared path: two parallel applies in the
-        # same second must not delete each other's work.
-        output(str(exc))
+    if not _validate_apply(plan_record, tranche_hash, vault, output):
         return (None, 1)
 
     base = git(vault, "rev-parse", "HEAD").strip()
