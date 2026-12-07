@@ -28,6 +28,57 @@ const answer = (value: unknown) => value as ToggleResult
 const payload = (changed: boolean, dry: boolean) =>
   JSON.stringify({ name: 'firecrawl', cli: 'codex', before: true, after: false, changed, needs_sync: changed, dry_run: dry })
 
+test('skill add e remove: anteprima, attesa, approvazione esplicita e errore del motore', async () => {
+  const waiting = { ok: true, name: 'demo', changed: false, waiting: true, entry: 'demo: vault', verdict: 'hold', reasons: ['data.json'], plain: 'Revisione necessaria', applied: false }
+  await withEngine([
+    { match: 'skill add demo --source o/r --cli codex --json --dry-run', exact: true, out: JSON.stringify(waiting) },
+    { match: 'skill add demo --source o/r --cli codex --approve --json', exact: true, code: 2, out: JSON.stringify({ ok: false, changed: false, error: 'Rifiutata', remedy: 'Controlla' }) },
+    { match: 'skill remove demo --json --dry-run', exact: true, out: JSON.stringify({ ok: true, name: 'demo', changed: true, applied: false, needs_sync: true }) },
+    { match: 'skill remove demo --json', exact: true, out: JSON.stringify({ ok: true, name: 'demo', changed: true, applied: true, needs_sync: false }) }
+  ], async (ask, calls) => {
+    const input = { name: 'demo', source: 'o/r', targets: ['codex'], locale: 'it' }
+    const dry = await ask('skill.add.dry', input) as any
+    assert.equal(dry.waiting, true)
+    assert.equal(dry.entry, 'demo: vault')
+    assert.deepEqual(dry.reasons, ['data.json'])
+    const rejected = await ask('skill.add.apply', { ...input, approve: true }) as any
+    assert.equal(rejected.ok, false)
+    assert.equal(rejected.sentence, 'Rifiutata')
+    assert.equal(rejected.remedy, 'Controlla')
+    assert.equal((await ask('skill.remove.dry', { name: 'demo' }) as any).ok, true)
+    assert.equal((await ask('skill.remove.apply', { name: 'demo' }) as any).ok, true)
+    assert.equal(calls().length, 4)
+  })
+})
+
+test('skill locale: anteprima e aggiunta, allineamento mancato e input non sicuri', async () => {
+  const entry = '  my-notes:\n    origin: vault\n    targets: ["claude"]'
+  const reply = (dry_run: boolean) => JSON.stringify({ ok: true, name: 'my-notes', before: false, after: true, changed: true, needs_sync: !dry_run, dry_run, origin: 'vault', waiting: false, entry, applied: false, reason: 'sync failed', remedy: "Run 'nexgen sync'" })
+  await withEngine([
+    { match: 'skill add my-notes --source vault --cli claude --path skills/notes --json --dry-run', exact: true, out: reply(true) },
+    { match: 'skill add my-notes --source vault --cli claude --path skills/notes --json', exact: true, out: reply(false) }
+  ], async (ask, calls) => {
+    const input = { name: 'my-notes', source: 'vault', targets: ['claude'], path: 'skills/notes' }
+    const dry = await ask('skill.add.dry', input) as any
+    assert.equal(dry.entry, entry)
+    const applied = await ask('skill.add.apply', input) as any
+    assert.equal(applied.needsSync, true)
+    assert.match(applied.reason, /Run 'nexgen sync'/)
+    assert.equal((await ask('skill.add.dry', { ...input, source: 'https://evil.example/x' }) as any).ok, false)
+    assert.equal((await ask('skill.add.dry', { ...input, path: 'x;calc' }) as any).ok, false)
+    assert.equal((await ask('skill.add.dry', { ...input, targets: [] }) as any).ok, false)
+    assert.equal(calls().length, 2)
+  })
+})
+
+test('skill di provenienza motore: la protezione resta anche quando la copia è nel vault', async () => {
+  const info = JSON.stringify({ version: '4.0.0', extensions: { mcp: [], skills: [{ name: 'engine-copy', origin: 'vault', provenance: 'engine', targets: ['claude'] }] } })
+  await withEngine([{ match: 'info --json', out: info }, { match: 'mcp plan', out: JSON.stringify({ rows: [] }) }, { match: 'plan --json', out: JSON.stringify({ per_cli: { claude: {} } }) }], async (ask) => {
+    const result = await ask('strumenti.get', {}) as any
+    assert.equal(result.skills[0].engineOwned, true)
+  })
+})
+
 test('interruttore: la prova chiede --dry-run e dice cosa cambierebbe', async () => {
   await withEngine([{ match: '--dry-run', out: payload(true, true) }], async (ask, calls) => {
     const result = answer(await ask('interruttore.prova', target()))
@@ -191,6 +242,27 @@ test('elenco: legge le CLI dinamiche da plan --json (per_cli) oltre le quattro b
       assert.equal(strumenti.skills[0]?.cells?.dsh, 'off')
     }
   )
+})
+
+test('un piano con per_cli vuoto non produce le quattro CLI di ripiego', async () => {
+  await withEngine([{ match: 'info --json', out: INFO_NEW }, { match: 'mcp plan', out: MCP_PLAN }, { match: 'plan --json', out: JSON.stringify({ per_cli: {} }) }], async (ask) => {
+    const result = await ask('strumenti.get', {}) as import('./types').Strumenti
+    assert.deepEqual(result.clis, [])
+  })
+})
+
+test('interruttori dsh e openclaw: prova e conferma arrivano al motore', async () => {
+  const plan = JSON.stringify({ per_cli: { dsh: {}, openclaw: {} } })
+  await withEngine([
+    { match: 'info --json', out: INFO_NEW }, { match: 'mcp plan', out: MCP_PLAN }, { match: 'plan --json', out: plan },
+    { match: 'mcp target firecrawl --cli dsh on --json --dry-run', exact: true, out: payload(true, true) },
+    { match: 'skill target vault-save --cli openclaw on --json', exact: true, out: payload(true, false) }
+  ], async (ask, calls) => {
+    await ask('strumenti.get', {})
+    assert.equal((await ask('interruttore.prova', target({ cli: 'dsh', on: true })) as any).ok, true)
+    assert.equal((await ask('interruttore.applica', target({ kind: 'skill', name: 'vault-save', cli: 'openclaw', on: true })) as any).ok, true)
+    assert.ok(calls().includes('skill target vault-save --cli openclaw on --json'))
+  })
 })
 
 test('elenco: con un motore 3.x gli interruttori sono spenti con la riga "serve NeXgen 4.0"', async () => {

@@ -6,6 +6,7 @@ import type { CliInfo, RemoveResult, SkillRow, Strumenti, ToolRow } from '../typ
 import { EngineMissing } from './engine-missing'
 import { clearActionNotice, Interruttori, showActionNotice, ToggleNotice } from './interruttori'
 import { AddMcpSection, MissingKeysBanner } from './mcp-manage'
+import { AddSkillSection, RemoveSkill } from './skill-manage'
 
 const data = atom<Strumenti | null>(null)
 const failure = atom<string | null>(null)
@@ -215,20 +216,14 @@ export default function StrumentiPanel() {
             <Text size="sm" weight="semibold">
               {pick(lang, 'Skill', 'Skills')}
             </Text>
-            <Text size="xs" muted>
-              {pick(
-                lang,
-                'Aggiungere o togliere skill dal pannello non è ancora disponibile: il motore gestisce solo gli interruttori per CLI (le dichiarazioni stanno in skills.manifest.yaml).',
-                'Adding or removing skills from the panel is not available yet: the engine CLI only exposes per-CLI switches (declarations live in skills.manifest.yaml).'
-              )}
-            </Text>
+            <AddSkillSection clis={strumenti.clis} available={strumenti.switches.available} reload={load} />
             {skills.length === 0 ? (
               <EmptyState
                 title={pick(lang, 'Nessuna skill', 'No skills')}
                 description={pick(
                   lang,
-                  'Il motore non ne ha dichiarate. Dichiarale in skills.manifest.yaml, poi lancia nexgen sync.',
-                  'None declared. Declare them in skills.manifest.yaml, then run nexgen sync.'
+                  'Aggiungi una skill per iniziare.',
+                  'Add a skill to get started.'
                 )}
                 icon="puzzle"
               />
@@ -325,6 +320,7 @@ function SkillCard({ skill, clis, available, lang }: { skill: SkillRow; clis: re
         <Row justify="between" align="center" gap="xs" wrap>
           <Text weight="semibold">{skill.name}</Text>
           {skill.state !== 'pronta' ? <Badge tone="warning">{stateText(skill.state, lang)}</Badge> : null}
+          <RemoveSkill name={skill.name} engineOwned={skill.engineOwned === true || skill.origin === 'motore'} available={available} reload={load} />
         </Row>
         <Text size="xs" muted>
           {`${pick(lang, 'Viene da:', 'Origin:')} ${originText(skill.origin, lang)}. ${modeDesc}`}

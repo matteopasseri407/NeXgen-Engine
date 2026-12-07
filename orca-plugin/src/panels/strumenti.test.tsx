@@ -178,6 +178,13 @@ test('mostra tante CLI quante ne arrivano dal motore', async () => {
   await view.unmount()
 })
 
+test('un elenco CLI vuoto non inventa interruttori', async () => {
+  const host = mockHost({ requests: { 'strumenti.get': { ...strumentiOk, clis: [] } } })
+  const view = await mount(panel, { host, locale: 'it-IT' })
+  assert.equal(view.findAll({ type: 'Switch' }).length, 0)
+  await view.unmount()
+})
+
 test('togli server MCP: prova a vuoto, chiede conferma e poi rimuove; server del motore spento con motivo', async () => {
   const seen: string[] = []
   const host = mockHost({
@@ -258,13 +265,32 @@ test('aggiungi server MCP: modulo corto con anteprima --dry-run e conferma', asy
   await view.unmount()
 })
 
-test('skill: nessun bottone inventato per aggiungere o togliere, solo interruttori per CLI e nota chiara', async () => {
-  const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
+test('skill: anteprima, conferma separata per approvazione e rimozione protetta', async () => {
+  const seen: string[] = []
+  const host = mockHost({ requests: {
+    'strumenti.get': strumentiOk,
+    'skill.add.dry': () => ({ ok: true, changed: false, needsSync: false, applied: false, reason: null, sentence: 'In attesa', waiting: true, entry: 'demo: vault', verdict: 'hold', reasons: ['data.json'], plain: 'Revisione necessaria' }),
+    'skill.add.apply': (input: { approve?: boolean }) => { seen.push(`add ${input.approve}`); return { ok: true, changed: true, needsSync: false, applied: true, reason: null, sentence: 'Aggiunta', waiting: false } },
+    'skill.remove.dry': () => ({ ok: true, changed: true, needsSync: false, applied: false, reason: null, sentence: 'Verrà tolta' }),
+    'skill.remove.apply': () => { seen.push('remove'); return { ok: true, changed: true, needsSync: false, applied: true, reason: null, sentence: 'Tol­ta' } }
+  } })
   const view = await mount(panel, { host, locale: 'it-IT' })
-
-  assert.equal(view.find({ testId: 'remove:vault-save' }), null)
-  assert.equal(view.find({ testId: 'add-skill:open' }), null)
-  assert.ok(view.find({ text: /Aggiungere o togliere skill dal pannello non è ancora disponibile/ }))
+  assert.equal(view.find({ testId: 'remove-skill:agent-layer-sync' })?.disabled, true)
+  await view.press({ testId: 'add-skill:open' })
+  await view.type({ testId: 'add-skill:name' }, 'demo')
+  await view.type({ testId: 'add-skill:source' }, 'o/r', { replace: true })
+  await view.press({ testId: 'add-skill:preview' })
+  assert.ok(view.find({ text: /demo: vault/ }))
+  assert.ok(view.find({ text: /data.json/ }))
+  assert.ok(view.find({ text: /Revisione necessaria/ }))
+  await view.press({ testId: 'add-skill:approve' })
+  assert.deepEqual(seen, [])
+  await view.press({ testId: 'add-skill:confirm-approve' })
+  assert.deepEqual(seen, ['add true'])
+  await view.press({ testId: 'remove-skill:vault-save' })
+  assert.deepEqual(seen, ['add true'])
+  await view.press({ testId: 'remove-skill:confirm' })
+  assert.deepEqual(seen, ['add true', 'remove'])
   await view.unmount()
 })
 
@@ -276,6 +302,8 @@ test('inglese: strumenti, rimozione e modulo aggiunta mostrano testi in inglese 
   assert.ok(view.find({ text: /Missing keys/ }))
   assert.ok(view.find({ text: /Engine server: cannot be removed here/ }))
   assert.ok(view.find({ type: 'Button', text: 'Add MCP server' }))
+  assert.ok(view.find({ type: 'Button', text: 'Add skill' }))
+  assert.ok(view.find({ text: /Engine skill: use the switches/ }))
   assert.ok(view.find({ type: 'Button', text: 'Remove' }))
   await view.unmount()
 })

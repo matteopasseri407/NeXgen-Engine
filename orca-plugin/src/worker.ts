@@ -2,6 +2,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { langFromInput, pick } from './i18n'
 import { runMcpAdd, runMcpRemove } from './mcp-manage'
+import { manageSkill } from './skill-manage'
 import { findEngine, loadStato, loadStrumenti } from './nexgen'
 import { loadOrcaPrep } from './orca-prep'
 import { runToggle } from './toggles'
@@ -22,7 +23,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const engine = findEngine(await enginePath(orca), lang)
     orca.log(`stato: motore ${engine.found ? engine.path : 'non trovato'}`)
     const stato = await loadStato(engine, lang)
-    if (stato.perCli.length > 0) allowedClis = stato.perCli.map((item) => item.cli)
+    allowedClis = stato.perCli.map((item) => item.cli)
     return stato
   })
 
@@ -30,7 +31,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const lang = langFromInput(input)
     const engine = findEngine(await enginePath(orca), lang)
     const strumenti = await loadStrumenti(engine, lang)
-    if (strumenti.clis.length > 0) allowedClis = strumenti.clis.map((item) => item.key)
+    allowedClis = strumenti.clis.map((item) => item.key)
     return strumenti
   })
 
@@ -70,6 +71,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     orca.log(`mcp add: ${String(input?.name)}`)
     return runMcpAdd(engine, input, false, allowedClis)
   })
+
+  orca.panels.handle('skill.add.dry', async (input) => manageSkill(findEngine(await enginePath(orca), langFromInput(input)), input, 'add', true, allowedClis))
+  orca.panels.handle('skill.add.apply', async (input) => manageSkill(findEngine(await enginePath(orca), langFromInput(input)), input, 'add', false, allowedClis))
+  orca.panels.handle('skill.remove.dry', async (input) => manageSkill(findEngine(await enginePath(orca), langFromInput(input)), input, 'remove', true))
+  orca.panels.handle('skill.remove.apply', async (input) => manageSkill(findEngine(await enginePath(orca), langFromInput(input)), input, 'remove', false))
 
   orca.panels.handle('aggiornamenti.get', async (input): Promise<Aggiornamenti> => {
     const lang = langFromInput(input)

@@ -111,3 +111,16 @@ test('il README elenca ogni comando che il plugin può lanciare, e solo quelli',
     COMMAND_LINES
   )
 })
+
+test('la versione e la guida dal telefono includono la gestione skill', () => {
+  const manifest = JSON.parse(readFileSync(`${process.cwd()}/orca-plugin.json`, 'utf8'))
+  const pkg = JSON.parse(readFileSync(`${process.cwd()}/package.json`, 'utf8'))
+  const readme = readFileSync(`${process.cwd()}/README.md`, 'utf8')
+  assert.equal(manifest.version, '0.3.0')
+  assert.equal(pkg.version, manifest.version)
+  assert.match(readme, /Aggiungi una skill/)
+  assert.match(readme, /Togli una skill/)
+  assert.match(readme, /Add a skill/)
+  assert.match(readme, /Remove a skill/)
+  assert.match(readme, /nuova approvazione/)
+})

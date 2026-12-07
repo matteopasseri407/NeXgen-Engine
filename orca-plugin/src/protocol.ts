@@ -5,6 +5,8 @@ import type {
   OrcaPrep,
   RemoveInput,
   RemoveResult,
+  SkillAddInput,
+  SkillResult,
   Stato,
   Strumenti,
   ThirdInput,
@@ -38,6 +40,10 @@ declare module 'orca' {
     'mcp.add.dry': { input: McpAddInput & LocaleInput; output: RemoveResult }
     /** Aggiunge un server MCP all'elenco del motore. */
     'mcp.add.apply': { input: McpAddInput & LocaleInput; output: RemoveResult }
+    'skill.add.dry': { input: SkillAddInput & LocaleInput; output: SkillResult }
+    'skill.add.apply': { input: SkillAddInput & LocaleInput; output: SkillResult }
+    'skill.remove.dry': { input: RemoveInput & LocaleInput; output: SkillResult }
+    'skill.remove.apply': { input: RemoveInput & LocaleInput; output: SkillResult }
     /** Versione del motore e di quello che c'è di nuovo, skill e server di terzi. */
     'aggiornamenti.get': { input: LocaleInput | undefined; output: Aggiornamenti }
     /** I passi che preparano Orca su questa macchina, dal motore. */

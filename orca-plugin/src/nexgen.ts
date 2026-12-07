@@ -303,6 +303,7 @@ export function buildStrumenti(input: {
       name: String(skill.name),
       cells: skillCells(skill.targets, clis),
       origin: originOf(skill.origin ?? skill.provenance),
+      engineOwned: skill.origin === 'engine' || skill.provenance === 'engine',
       mode: skill.exposure === 'lazy' ? 'a richiesta' : 'sempre',
       state: skill.in_library === false ? 'non in libreria' : 'pronta'
     }))

@@ -7,6 +7,8 @@ Due pannelli nella barra laterale destra di Orca, e un worker che parla con il m
   C'è anche la Preparazione di Orca: i passi di `nexgen orca plan`, ognuno fatto, da fare o non necessario qui, con la riga da copiare quando tocca alla persona. Nessun bottone crea bot: i bot nascono solo dalla scheda di Orca.
 - `NeXgen: strumenti` mostra un elenco di server MCP e skill, con un interruttore per ogni CLI restituita dal motore. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
 
+La versione 0.3.0 richiede una nuova approvazione in Orca. Version 0.3.0 requires a new approval in Orca.
+
 L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una volta sola, con le CLI in colonna.
 
 ## Come è fatto
@@ -57,6 +59,8 @@ Comandi che leggono soltanto:
     nexgen skill target NOME --cli CLI on|off --json --dry-run
     nexgen mcp remove NOME --json --dry-run
     nexgen mcp add NOME ... --json --dry-run
+    nexgen skill add NOME ... --json --dry-run
+    nexgen skill remove NOME --json --dry-run
 
 Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato nel pannello:
 
@@ -64,6 +68,8 @@ Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato 
     nexgen skill target NOME --cli CLI on|off --json
     nexgen mcp remove NOME --json
     nexgen mcp add NOME ... --json
+    nexgen skill add NOME ... --json
+    nexgen skill remove NOME --json
     nexgen skills update --approve NOME --json
     nexgen mcp update --approve NOME --json
     nexgen update --yes --json
@@ -84,6 +90,8 @@ Sostituisci i segnaposto con i dati reali, senza scrivere valori segreti in chat
 | Accendi o spegni una skill | Anteprima, poi chiedimi conferma per accendere o spegnere la skill NOME su CLI. | `nexgen skill target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
 | Aggiungi un server MCP | Prepara il server NOME con comando o indirizzo e CLI indicate, mostrami l'anteprima e chiedimi conferma. | `nexgen mcp add NOME --targets CLI --command COMANDO --json --dry-run`, poi senza `--dry-run`; per HTTP usa `--url INDIRIZZO` |
 | Togli un server MCP | Mostrami cosa cambia togliendo NOME e chiedimi conferma. | `nexgen mcp remove NOME --dry-run --json`, poi `nexgen mcp remove NOME --json` |
+| Aggiungi una skill / Add a skill | Mostrami l'anteprima per aggiungere NOME da ORIGINE sulle CLI scelte, poi chiedimi conferma. / Preview adding NAME from SOURCE for the selected CLIs, then ask for confirmation. | `nexgen skill add NOME --source ORIGINE --cli CLI --dry-run --json`, poi senza `--dry-run`; se è in attesa, mostra il giudizio e chiedi conferma distinta prima di aggiungere `--approve`. |
+| Togli una skill / Remove a skill | Mostrami cosa cambia togliendo la skill NOME e chiedimi conferma. / Preview removing skill NAME and ask for confirmation. | `nexgen skill remove NOME --dry-run --json`, poi `nexgen skill remove NOME --json`. |
 | Controlla aggiornamenti | Controlla aggiornamenti del motore, delle skill e dei server. | `nexgen update --check --json`, `nexgen skills update --check --json`, `nexgen mcp update --check --json` |
 | Vedi aggiornamento di una voce | Mostrami cosa cambia per la skill o il server NOME. | `nexgen skills update --show NOME --json` oppure `nexgen mcp update --show NOME --json` |
 | Approva aggiornamento di una voce | Dopo avermi mostrato le modifiche, chiedimi conferma per aggiornare NOME. | `nexgen skills update --approve NOME --json` oppure `nexgen mcp update --approve NOME --json` |

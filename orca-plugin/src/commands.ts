@@ -113,6 +113,23 @@ export type McpAddSpecInput = {
   eager?: boolean
 }
 
+export type SkillAddSpecInput = { name: string; source: string; targets: readonly string[]; path?: string; approve?: boolean }
+
+function buildSkillAddArgs(input: SkillAddSpecInput, dry: boolean): string[] {
+  const source = input.source
+  if (!/^(?:vault|(?:github:|https:\/\/github\.com\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/.test(source)) throw new Error('origine non valida')
+  const out = ['skill', 'add', named(input.name, 'nome'), '--source', source]
+  for (const cli of input.targets) out.push('--cli', cliOf(cli))
+  if (input.path) {
+    if (!safeToken(input.path) || input.path.startsWith('-')) throw new Error('percorso non valido')
+    out.push('--path', input.path)
+  }
+  if (input.approve) out.push('--approve')
+  out.push('--json')
+  if (dry) out.push('--dry-run')
+  return out
+}
+
 function buildMcpAddArgs(input: McpAddSpecInput, dry: boolean): string[] {
   const targets = input.targets.map(cliOf)
   if (targets.length === 0) throw new Error('CLI mancanti')
@@ -209,6 +226,8 @@ export const COMMANDS = {
   mcpAddDry: spec('nexgen mcp add NOME ... --json --dry-run', false, 30_000, (input: McpAddSpecInput) =>
     buildMcpAddArgs(input, true)
   ),
+  skillAddDry: spec('nexgen skill add NOME ... --json --dry-run', false, 120_000, (input: SkillAddSpecInput) => buildSkillAddArgs(input, true)),
+  skillRemoveDry: spec('nexgen skill remove NOME --json --dry-run', false, 30_000, (name: string) => ['skill', 'remove', named(name, 'nome'), '--json', '--dry-run']),
   // Scritture: partono solo dopo il sì della persona.
   mcpTarget: spec('nexgen mcp target NOME --cli CLI on|off --json', true, 30_000, (name: string, cli: string, on: boolean) => [
     'mcp',
@@ -237,6 +256,8 @@ export const COMMANDS = {
   mcpAdd: spec('nexgen mcp add NOME ... --json', true, 30_000, (input: McpAddSpecInput) =>
     buildMcpAddArgs(input, false)
   ),
+  skillAdd: spec('nexgen skill add NOME ... --json', true, 120_000, (input: SkillAddSpecInput) => buildSkillAddArgs(input, false)),
+  skillRemove: spec('nexgen skill remove NOME --json', true, 30_000, (name: string) => ['skill', 'remove', named(name, 'nome'), '--json']),
   skillsApprove: spec('nexgen skills update --approve NOME --json', true, 110_000, (name: string) => [
     'skills',
     'update',
