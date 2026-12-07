@@ -1,0 +1,22 @@
+# Memory spaces of a company. Copy to spaces.yaml, beside manifest.yaml, in the company's own Vault.
+# No spaces.yaml means one instance of the notes server, as always.
+#
+# One space is one instance of the server: its own container, repository, port and tokens. The unit of
+# access is the computer. The `common` space keeps today's variable names (VAULT_LIBRARY_URL and
+# VAULT_LIBRARY_TOKEN); every other space uses VAULT_<SPACE>_URL and VAULT_<SPACE>_TOKEN, upper case
+# with '-' written '_'. Moving a server that already runs: keep for `common` the port it answers on
+# today (8081 for the stack this engine ships).
+spaces:
+  common:                      # the company's shared brain
+    title: Company knowledge
+    connector: vault-library   # name of the MCP connector on the computers
+    repo: knowledge-vault      # repository on the server
+    port: 8787
+    nodes: all                 # every computer, or a list
+  administration:
+    title: Administration
+    connector: vault-administration
+    repo: vault-administration
+    port: 8788
+    nodes: [office-1, server]  # these computers only
+    read_only_nodes: [office-2]
