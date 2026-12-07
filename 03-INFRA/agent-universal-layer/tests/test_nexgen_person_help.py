@@ -17,7 +17,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import i18n  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import i18n, maintainer  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import build_parser, main  # noqa: E402 - sys.path shim for cloned checkout
 
 #: The verbs a person never types: timers, installers and maintainers do.
@@ -70,11 +70,19 @@ def test_the_internal_verbs_are_not_in_the_default_help(capsys, verb):
     assert verb not in lines
 
 
-def test_help_all_lists_the_internal_verbs_too(capsys):
+def test_help_all_lists_the_internal_verbs_too(capsys, monkeypatch):
+    monkeypatch.setattr(maintainer, "tools_available", lambda: True)  # a registered maintainer, whatever this machine is
     text = _help(capsys, "help", "--all")
     for verb in ("heartbeat", "notify-failure", "bootstrap-alerts", "runtime", "guard", "maintainer", "deploy", "stack"):
         assert verb in text
     assert _help(capsys, "--help", "--all") == text
+
+
+def test_help_all_hides_the_maintainer_verb_on_a_machine_that_is_not_registered(capsys, monkeypatch):
+    monkeypatch.setattr(maintainer, "tools_available", lambda: False)
+    lines = [line.split()[0] for line in _help(capsys, "help", "--all").splitlines() if line.startswith("  ") and line.split()]
+    assert "maintainer" not in lines
+    assert "heartbeat" in lines
 
 
 def test_the_default_help_says_where_the_full_list_is(capsys):
