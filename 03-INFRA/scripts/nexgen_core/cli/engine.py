@@ -6,6 +6,7 @@ made exactly once, at the edge, in `__init__.py`.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -13,6 +14,9 @@ from pathlib import Path
 import yaml
 
 from nexgen_core.cli.remotes_file import RemotesFileError, read_remotes_file
+from nexgen_core.cli.runtime_cmds import cmd_runtime
+from nexgen_core.cli.machine_out import add_write_options
+from nexgen_core.cli.sync_registration import register_plan_and_init, register_runtime
 from nexgen_core.files import atomic_write_text
 from nexgen_core.action_notes import is_error, is_warning  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t
@@ -49,32 +53,13 @@ def _register_sync(sub) -> None:
     p.add_argument("--check", action="store_true",
                    help=t("Like --dry-run, but exits non-zero when drift is found (for CI)"))
     p.add_argument("--json", action="store_true", help=t("Output in JSON format: one object saying what changed"))
+    # `nexgen sync apply` is how the first-run installer and older launchers have always called it.
+    p.add_argument("legacy_word", nargs="?", choices=["apply"], help=argparse.SUPPRESS)
     p.set_defaults(func=cmd_sync, mode="apply")
 
-    p = sub.add_parser("plan", help=t("Show what an apply would change, without changing anything"))
-    p.add_argument("--check", action="store_true",
-                   help=t("Exit non-zero when drift is found"))
-    p.add_argument("--json", action="store_true", help=t("Output in JSON format, with provenance"))
-    p.set_defaults(func=cmd_plan)
+    register_plan_and_init(sub, cmd_plan, cmd_init)
 
-    p = sub.add_parser("init", help=t("First-run installer: prepares the vault and aligns this machine"))
-    p.add_argument("--yes", action="store_true", help=t("Ask nothing: use the default answer to every question"))
-    p.add_argument("--json", action="store_true",
-                   help=t("Print what was done and what is left as one JSON object (asks nothing)"))
-    p.add_argument("--advanced", action="store_true",
-                   help=t("Ask the detailed questions: how many assistants, machines, where the services live"))
-    p.add_argument("--local", action="store_true",
-                   help=t("Single machine: no questions, no secrets, no remote required"))
-    p.add_argument("--check", "--dry-run", dest="check", action="store_true",
-                   help=t("Checks only: no questions and no writes"))
-    p.add_argument("--root", default=None, help=t("Vault root (default: the repository folder)"))
-    p.set_defaults(func=cmd_init)
-
-    p = sub.add_parser("runtime", help=t("The engine's own Python environment (libraries the lane needs)"))
-    runtime_sub = p.add_subparsers(dest="runtime_action", required=True)
-    runtime_sub.add_parser("check", help=t("Exit non-zero when an essential library cannot be imported"))
-    runtime_sub.add_parser("ensure", help=t("Create or repair the environment from the engine's dependency list"))
-    p.set_defaults(func=cmd_runtime)
+    register_runtime(sub, cmd_runtime)
 
     p = sub.add_parser("import", help=t("Generate manifest stubs from a live CLI config (read-only, on stdout)"))
     p.add_argument("--from", dest="source", required=True,
@@ -86,11 +71,13 @@ def _register_sync(sub) -> None:
                    help=t("Write the stubs into the manifest (backup + validation + rollback)"))
     p.set_defaults(func=cmd_import)
     p = sub.add_parser("guard", help=t("The recurring alignment cycle (never publishes)"))
+    add_write_options(p)
     p.add_argument("--offline", "--allow-offline", dest="allow_offline", action="store_true")
     p.add_argument("--skip-mcp", action="store_true")
     p.set_defaults(func=cmd_sync, mode="guard")
 
     p = sub.add_parser("pull", help=t("Download the data without regenerating derived files"))
+    add_write_options(p)
     p.add_argument("--offline", "--allow-offline", dest="allow_offline", action="store_true")
     p.set_defaults(func=cmd_sync, mode="pull", skip_mcp=False)
 
@@ -109,6 +96,8 @@ def _register_doctor(sub) -> None:
                    help=t("Apply the available automatic remedies"))
     p.add_argument("--timings", action="store_true",
                    help=t("Print how long each check took, slowest first"))
+    p.add_argument("--dry-run", dest="dry_run", action="store_true",
+                   help=t("With --fix: list the manifest lines it would change and write nothing"))
     p.set_defaults(func=cmd_doctor)
 
 
@@ -166,12 +155,53 @@ def _action_mark(act: str) -> tuple[str, str]:
     return _safe_mark("✓"), act
 
 
+def _unusable_machine(args) -> int | None:
+    """Exit code 1, after saying why, when the Vault is not there or a manifest does not load; None when sound.
+
+    Both are answered before the plan or the alignment reaches Git: a missing Vault otherwise surfaces as
+    a branch complaint, and a broken manifest as a plan that reports no drift.
+    """
+    from nexgen_core.cli import machine_out
+    from nexgen_core.config import ConfigError, load_mcp_manifest, load_skills_manifest
+    from nexgen_core.paths import mcp_manifest, skills_manifest
+
+    vault = resolve_vault_data()
+    error = remedy = ""
+    if not vault.is_dir():
+        error = t("The Vault folder {path} does not exist.", path=vault)
+        remedy = t("Run 'nexgen init' to set this machine up, or point KNOWLEDGE_VAULT_PATH at the right folder.")
+    else:
+        for path, load in ((mcp_manifest(vault), load_mcp_manifest), (skills_manifest(vault), load_skills_manifest)):
+            if not path.is_file():
+                continue
+            try:
+                load(path)
+            except ConfigError as exc:
+                error, remedy = str(exc), t("Fix the manifest named above (its backup sits beside it), then run the command again.")
+                break
+    if not error:
+        return None
+    if getattr(args, "json", False):
+        machine_out.emit(machine_out.failure(error, remedy))
+    else:
+        print(error, file=sys.stderr)
+        print(remedy, file=sys.stderr)
+    return 1
+
+
 def cmd_sync(args) -> int:
     from nexgen_core.deposit_env import load_deposit_into_environment
 
     load_deposit_into_environment()
     if getattr(args, "dry_run", False) or getattr(args, "check", False):
+        if getattr(args, "mode", "apply") in ("guard", "pull"):
+            from nexgen_core.cli.sync_preview import preview
+
+            return preview(args, cmd_plan, _unusable_machine)
         return cmd_plan(args)
+    refused = _unusable_machine(args)
+    if refused is not None:
+        return refused
     from nexgen_core.guard import GuardMode, GuardRunner
 
     runner = GuardRunner()
@@ -203,7 +233,9 @@ def _sync_json(run) -> int:
     code, _out, err = machine_out.run_quietly(go)
     res = holder["res"]
     actions = [_action_mark(act)[1] for act in res.actions_taken]
-    payload = {"changed": bool(actions), "actions": actions, "message": res.message}
+    # A warning or an error is something the cycle reported, not something it changed.
+    changed = any(not (is_error(act) or is_warning(act)) for act in res.actions_taken)
+    payload = {"changed": changed, "actions": actions, "message": res.message}
     return machine_out.finish(
         code, payload, error=res.message or machine_out.first_line(err),
         remedy=t("Run 'nexgen doctor' to see what is wrong, fix it, then run 'nexgen sync' again."),
@@ -214,6 +246,9 @@ def cmd_plan(args) -> int:
     """The single plan object, in its human or machine view."""
     from nexgen_core.plan import build_sync_plan
 
+    refused = _unusable_machine(args)
+    if refused is not None:
+        return refused
     plan = build_sync_plan()
     if getattr(args, "json", False):
         print(json.dumps(plan.to_dict(), indent=2, ensure_ascii=False))
@@ -255,32 +290,6 @@ def cmd_init(args) -> int:
     return bootstrap.main(argv)
 
 
-def cmd_runtime(args) -> int:
-    from nexgen_core import runtime
-    from nexgen_core.paths import installed_as_package, resolve_engine_root, resolve_runtime_dir
-
-    def check() -> int:
-        missing = runtime.missing_imports()
-        if missing:
-            print(t("Missing: {names}", names=", ".join(runtime.ESSENTIAL_IMPORTS[m] for m in missing)))
-            return 1
-        print(t("Every essential library can be imported."))
-        return 0
-
-    if args.runtime_action == "check":
-        return check()
-    if installed_as_package():
-        print(t("This engine is installed as a package: its own environment is the runtime."))
-        return check()
-    try:
-        result = runtime.ensure_runtime(resolve_runtime_dir(), resolve_engine_root().parent)
-    except runtime.RuntimeProvisionError as exc:
-        print(f"nexgen runtime: {exc}", file=sys.stderr)
-        return 1
-    print(t("Engine environment: {detail}.", detail=result.detail))
-    return 0
-
-
 def cmd_import(args) -> int:
     from nexgen_core import renderer_cli
 
@@ -297,8 +306,10 @@ def cmd_import(args) -> int:
 
 
 def cmd_doctor(args) -> int:
-    from nexgen_core.doctor import diagnose, render_report
+    from nexgen_core.doctor import Doctor, diagnose, render_report
 
+    if getattr(args, "dry_run", False):
+        return _doctor_dry_run(Doctor().manifest_repairs(dry_run=True), as_json=args.json)
     report = diagnose(summary=args.summary, fix=args.fix)
     return render_report(
         report,
@@ -308,6 +319,22 @@ def cmd_doctor(args) -> int:
         timings=getattr(args, "timings", False),
         strict=args.strict,
     )
+
+
+def _doctor_dry_run(repairs: list[dict], *, as_json: bool) -> int:
+    """`nexgen doctor --dry-run`: the manifest lines `--fix` would change, listed and not written."""
+    from nexgen_core.doctor import describe_repair
+
+    if as_json:
+        print(json.dumps({"dry_run": True, "repairs": repairs}, ensure_ascii=False, indent=2))
+        return 0
+    if not repairs:
+        print(t("Nothing in the manifests needs repair."))
+        return 0
+    for item in repairs:
+        print(describe_repair(item))
+    print(t("Nothing was written. Run 'nexgen doctor --fix' to make these changes."))
+    return 0
 
 
 def cmd_update(args) -> int:

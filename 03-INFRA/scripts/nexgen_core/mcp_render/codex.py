@@ -12,7 +12,7 @@ import tomllib
 from typing import Any
 
 import tomlkit
-from tomlkit.items import Comment, Table, Whitespace
+from tomlkit.items import Table, Whitespace
 from tomlkit.toml_document import TOMLDocument
 
 from nexgen_core.i18n import t
@@ -68,6 +68,9 @@ def _load_document(cfg_file) -> tuple[TOMLDocument, dict]:
         return tomlkit.document(), {}
     try:
         raw = cfg_file.read_text(encoding="utf-8")
+        # The engine's own line, dropped from the text so tomlkit parses the file already clean:
+        # editing the parsed body in place leaves its key index pointing past the end of the list.
+        raw = "".join(line for line in raw.splitlines(keepends=True) if line.strip() != _LEGACY_HEADER)
         return tomlkit.parse(raw), tomllib.loads(raw)
     except (OSError, ValueError) as exc:
         raise ValueError("Cannot read or parse the Codex configuration; original preserved.") from exc
@@ -160,27 +163,6 @@ def _separate(document: TOMLDocument, table: Table) -> None:
     last.value.append(None, tomlkit.ws("\n"))
 
 
-def _drop_legacy_header_copies(container) -> int:
-    """Removes the copies of the old auto-generated header from every table in the file.
-
-    The old `_stamp_header` appended the line to the body of the last table it
-    touched, which tomlkit keeps as a `Comment` item wherever that table sits, not
-    as trivia. The exact line is the engine's own, so all copies go; a comment the
-    person wrote is a different string and is left untouched. Returns how many went.
-    """
-    restored = [
-        (key, item) for key, item in container.body
-        if not (isinstance(item, Comment) and item.trivia.comment.strip() == _LEGACY_HEADER)
-    ]
-    removed = len(container.body) - len(restored)
-    if removed:
-        container.body[:] = restored
-    for _, item in restored:
-        if isinstance(item, Table):
-            removed += _drop_legacy_header_copies(item.value)
-    return removed
-
-
 def _apply(document: TOMLDocument, servers: dict, managed: set, unmounted: set) -> None:
     """Point one parsed file at the manifest: remove what left, write what is declared."""
     table = _servers_table(document)
@@ -220,7 +202,6 @@ def _validate_unchanged(generated, previous, managed, unmounted) -> None:
 def _render_text(cfg_file, servers, managed, unmounted) -> str:
     """One full pass over the file as it is on disk right now: read, rebuild, verify."""
     document, previous = _load_document(cfg_file)
-    _drop_legacy_header_copies(document)
     _apply(document, servers, managed, unmounted)
     content = tomlkit.dumps(document)
     _validate_unchanged(tomllib.loads(content), previous, managed, unmounted)

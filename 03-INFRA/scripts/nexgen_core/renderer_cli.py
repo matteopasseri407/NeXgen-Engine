@@ -117,6 +117,8 @@ def cmd_write(cli: str) -> int:
         "codex": r.render_codex,
         "antigravity": r.render_antigravity,
         "opencode": r.render_opencode,
+        "openclaw": r.render_openclaw,
+        "dsh": r.render_dsh,
     }
     try:
         ok, msg = funcs[cli](write=True)
@@ -250,118 +252,17 @@ def _bearer_var(auth_header: Any) -> str | None:
 
 
 def _adopt_entry(cli: str, spec: dict) -> dict:
-    """Best-effort inverse of r_<cli>: from the live structure to a manifest stub."""
-    entry: dict[str, Any] = {}
-    args = spec.get("args")
-    if cli in ("claude", "claude-desktop", "opencode"):
-        if spec.get("type") == "http" or "url" in spec:
-            entry["transport"] = "http"
-            entry["url"] = spec.get("url")
-            var = _bearer_var((spec.get("headers") or {}).get("Authorization"))
-            if var:
-                entry["auth"] = {"env": var}
-        else:
-            entry["transport"] = "stdio"
-            command = spec.get("command")
-            if isinstance(command, list) and command:
-                entry["command"] = command[0]
-                if command[1:]:
-                    entry["args"] = command[1:]
-            else:
-                entry["command"] = command
-            if args:
-                # The Desktop app keeps args separate from the command;
-                # the CLI's array form above stays the fallback.
-                entry["args"] = args
-            env = spec.get("env") if cli in ("claude", "claude-desktop") else spec.get("environment")
-            if env:
-                entry["env"] = env
-    elif cli == "codex":
-        if "url" in spec:
-            entry["transport"] = "http"
-            entry["url"] = spec.get("url")
-            token_ref = spec.get("bearer_token_env_var")
-            if token_ref:
-                entry["auth"] = {"env": token_ref}
-            elif spec.get("bearer_token"):
-                entry["auth"] = {"env": LITERAL_SECRET}
-        else:
-            entry["transport"] = "stdio"
-            entry["command"] = spec.get("command")
-            if args:
-                entry["args"] = args
-            if spec.get("env"):
-                entry["env"] = spec["env"]
-    elif cli == "antigravity":
-        args = args or []
-        bridged = spec.get("command") in ("node", "node.exe") and any(
-            "mcp-http-bridge" in str(a) for a in args
-        )
-        if bridged:
-            entry["transport"] = "http"
-            if len(args) >= 3:
-                entry["url"] = args[1]
-                entry["auth"] = {"env": args[2]}
-        else:
-            entry["transport"] = "stdio"
-            entry["command"] = spec.get("command")
-            if args:
-                entry["args"] = args
-            if spec.get("env"):
-                entry["env"] = spec["env"]
-    # Scrubbed for every CLI: this entry feeds the printed stub and `--apply`.
-    entry = _scrub_desktop_entry(entry)
-    if cli == "claude-desktop":
-        # The Desktop app never mounts by `targets` (default-deny allowlist);
-        # resolution reuses the CLI's, so an adopted entry starts there and
-        # the reviewer opts it in with `desktop_allow: true` plus
-        # `readonly: true`, or with `desktop_allow: write` for a writer.
-        entry["targets"] = ["claude"]
-    else:
-        entry["targets"] = [cli]
-    return entry
+    """Translate one live entry using the original module callbacks."""
+    from nexgen_core import renderer_adopt_entry
+
+    return renderer_adopt_entry.adopt_entry(cli, spec, _bearer_var, _scrub_desktop_entry, LITERAL_SECRET)
 
 
 def _validate_stub_entry(name: str, entry: dict) -> str | None:
-    """Semantic validation of an adopted stub: reason if hostile, None if sane.
+    """Validate one stub before it is shown or written."""
+    from nexgen_core import renderer_adopt_entry
 
-    The stub is generated from a live config someone (or something) else
-    wrote, and it is about to be shown as YAML to paste, or written into
-    the canonical manifest. Structural validity beyond "it parsed" is what
-    keeps an injection out: a server name that means something else in
-    YAML, a command that is not a single plain string, a URL whose scheme
-    is not http(s), arguments or env values carrying newlines are all
-    refused here, on both the stdout path and the --apply path.
-    """
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
-        return f"server name {name!r} is not a safe manifest key"
-    transport = entry.get("transport")
-    if transport not in ("stdio", "http"):
-        return f"{name}: unknown transport {transport!r}"
-    url = entry.get("url")
-    if transport == "http":
-        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
-            return f"{name}: http transport requires an http(s) URL, got {url!r}"
-    command = entry.get("command")
-    if transport == "stdio":
-        if not isinstance(command, str) or not command.strip():
-            return f"{name}: stdio transport requires a non-empty command string"
-        if "\n" in command:
-            return f"{name}: command carries a newline"
-    for arg in entry.get("args") or []:
-        if not isinstance(arg, str) or "\n" in arg:
-            return f"{name}: args must be single-line strings"
-    env = entry.get("env")
-    if env is not None:
-        if not isinstance(env, dict):
-            return f"{name}: env must be a map"
-        for key, value in env.items():
-            if not isinstance(key, str) or not isinstance(value, str) or "\n" in value:
-                return f"{name}: env must map names to single-line strings"
-    auth = entry.get("auth")
-    if auth is not None and not (isinstance(auth, dict) and isinstance(auth.get("env"), str)):
-        return f"{name}: auth must reference an environment variable name"
-    return None
+    return renderer_adopt_entry.validate_stub_entry(name, entry, re)
 
 
 def _emit_manifest_stub(name: str, entry: dict) -> str:
@@ -558,7 +459,7 @@ def cmd_adopt(cli: str, apply: bool = False) -> int:
 def cmd_inventory() -> int:
     """Read-only scan of the MCP servers per CLI (used by agent-sync inventory)."""
     r = _renderer()
-    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode"):
+    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode", "openclaw", "dsh"):
         servers = r.load_resolved_servers(cli)
         names = ", ".join(sorted(servers)) if servers else t("(none)")
         print(f"  {cli}: {len(servers)} server -- {names}")

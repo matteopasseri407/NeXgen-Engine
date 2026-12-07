@@ -122,9 +122,10 @@ def cmd_groom(args) -> int:
         return groom_main(argv)
     before = _head()
     code, out, err = machine_out.run_quietly(lambda: groom_main(argv))
+    error_line = machine_out.first_line(err, out)
     payload = {"mode": mode or "preview", "changed": _head() != before, "output": out.splitlines()}
     return machine_out.finish(
-        code, payload, error=machine_out.first_line(err, out),
+        code, payload, error=error_line,
         remedy=t("Run 'nexgen vault groom' to preview what it would do, and 'nexgen doctor' if it still fails."),
     )
 

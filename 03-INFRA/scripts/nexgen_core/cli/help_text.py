@@ -18,7 +18,7 @@ _ARGPARSE_WORDS = (
     "usage: ", "positional arguments", "options", "show this help message and exit",
     "the following arguments are required: %s", "unrecognized arguments: %s",
     "invalid choice: %(value)r (choose from %(choices)s)", "expected one argument",
-    "ambiguous option: %(option)s could match %(matches)s",
+    "ambiguous option: %(option)s could match %(matches)s", "show program's version number and exit",
 )
 
 

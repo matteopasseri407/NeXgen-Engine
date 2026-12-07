@@ -136,7 +136,7 @@ def test_a_shell_hook_written_by_an_older_engine_still_exits_quietly(capsys: pyt
     """The update notice is gone, but its hook may still sit in a shell profile or a boot task."""
     from nexgen_core.cli import main
 
-    for flags in (["--shell-check"], ["--boot"], ["--force"]):
+    for flags in ([], ["--shell-check"], ["--boot"], ["--force"], ["--boot", "--force"]):
         assert main(["tool", "update-notifier", *flags]) == 0
     captured = capsys.readouterr()
     assert captured.out == "" and captured.err == ""

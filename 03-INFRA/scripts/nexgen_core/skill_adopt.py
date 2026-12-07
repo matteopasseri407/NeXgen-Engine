@@ -62,6 +62,8 @@ def candidates(vault_data: Path, engine_root: Path) -> list[Candidate]:
     for name, entry in SkillMaterializer(vault_data=vault_data, engine_root=engine_root).load_manifest().items():
         if entry.origin != "vault" or name not in shipped or entry.source_path is None or not entry.source_path.is_dir():
             continue
+        if entry.source_path.resolve() == shipped[name].resolve():
+            continue  # one clone is engine and Vault: the folder the engine ships is this one, nothing is a copy
         status = SAME if same_tree_content(shipped[name], entry.source_path) else DIFFERS
         found.append(Candidate(name, status, shipped[name], entry.source_path))
     return found
@@ -202,6 +204,12 @@ def main(names: list[str], *, all_: bool, force: bool, dry_run: bool) -> int:
     vault = resolve_vault_data(resolved_home)
     engine = resolve_engine_root(resolved_home)
     found = candidates(vault, engine)
+    unknown = [name for name in names if name not in shipped_skills(engine)]
+    if unknown:
+        # A name the engine does not ship is a typo, not "already followed": it must not look like success.
+        print(t("No skill named {names} is shipped by the engine: see the list with 'nexgen skills adopt'.",
+                names=", ".join(f"'{name}'" for name in unknown)), file=sys.stderr)
+        return 1
     if not found:
         print(t("Nothing to do: no skill in your Vault is a copy of one the engine ships."))
         return 0

@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 from nexgen_core import __version__
-from nexgen_core.config import RUNTIMES
 from nexgen_core.i18n import t
 from nexgen_core.modules import modules_state
 from nexgen_core.paths import (
@@ -82,13 +81,7 @@ def _last_sync_at(home: Path) -> str | None:
         return None
 
 
-def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
-    """Gathers structured system and engine state."""
-    home = resolve_home()
-    vault = resolve_vault_data(home, vault_data)
-    engine_root = resolve_engine_root(home)
-
-    # Runtimes detected
+def _detect_runtimes(home: Path) -> list[str]:
     runtimes = []
     if (home / ".claude").exists() or (home / ".claude.json").exists():
         runtimes.append("Claude Code")
@@ -98,17 +91,14 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
         runtimes.append("OpenCode")
     if shutil.which("agy") or (home / ".gemini" / "antigravity-ide").exists():
         runtimes.append("Antigravity")
-    if not runtimes:
-        runtimes = ["Standard CLI"]
+    from nexgen_core.runtimes import REGISTRY
 
-    # Modules
-    m_states = []
-    try:
-        m_states = modules_state(vault, engine_root)
-    except Exception:  # noqa: BLE001 - info tolerates unreadable state
-        pass
+    runtimes.extend(label for name, label in (("openclaw", "OpenClaw"), ("dsh", "DeepSeek Harness"))
+                    if REGISTRY[name].is_installed(home))
+    return runtimes or ["Standard CLI"]
 
-    # Secrets store check
+
+def _secrets_status(vault: Path, home: Path) -> str:
     secrets_age = vault / "99-SECRETS" / "secrets.yaml.age"
     secrets_env = home / ".config" / "nexgen" / "secrets.env"
     secrets_key = home / ".config" / "nexgen" / "secrets" / "identity.agekey"
@@ -121,8 +111,10 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
             secrets_status = "age (enrolled, needs materialize)"
         else:
             secrets_status = "age (encrypted, unenrolled host)"
+    return secrets_status
 
-    # Doctor quick summary
+
+def _doctor_summary(vault: Path, home: Path, engine_root: Path) -> str:
     doctor_status = "operational"
     try:
         from nexgen_core.doctor import Doctor
@@ -135,22 +127,47 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
             doctor_status += f", {len(report.warnings)} warnings"
     except Exception:  # noqa: BLE001 - info tolerates unreadable state
         doctor_status = "not evaluated"
+    return doctor_status
 
-    # Notes count
+
+def _count_notes(vault: Path) -> int:
     notes_count = 0
     if vault.is_dir():
         try:
             notes_count = len(list(vault.rglob("*.md")))
         except OSError:
             pass
+    return notes_count
 
-    extensions: dict[str, Any] = {}
+
+def _collect_extensions(home: Path, vault: Path, engine_root: Path) -> dict[str, Any]:
     try:
         from nexgen_core import extensions as ext
 
-        extensions = ext.collect(home=home, vault_data=vault, engine_root=engine_root)
+        return ext.collect(home=home, vault_data=vault, engine_root=engine_root)
     except Exception:  # noqa: BLE001 - info tolerates unreadable state
-        extensions = {"errors": [t("could not read the installed connectors and skills")]}
+        return {"errors": [t("could not read the installed connectors and skills")]}
+
+
+def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
+    """Gathers structured system and engine state."""
+    home = resolve_home()
+    vault = resolve_vault_data(home, vault_data)
+    engine_root = resolve_engine_root(home)
+
+    runtimes = _detect_runtimes(home)
+
+    # Modules
+    m_states = []
+    try:
+        m_states = modules_state(vault, engine_root)
+    except Exception:  # noqa: BLE001 - info tolerates unreadable state
+        pass
+
+    secrets_status = _secrets_status(vault, home)
+    doctor_status = _doctor_summary(vault, home, engine_root)
+    notes_count = _count_notes(vault)
+    extensions = _collect_extensions(home, vault, engine_root)
 
     return {
         "version": __version__,
@@ -243,23 +260,28 @@ def _extension_lines(ext: dict[str, Any], show_all: bool) -> list[str]:
     return out
 
 
-def render_info(as_json: bool = False, vault_data: Path | None = None, show_all: bool = False) -> str:
-    info = get_engine_info(vault_data)
-    if as_json:
-        return json.dumps(info, indent=2)
+_CELL_LABELS = ("Behavior", "Configuration", "Memory", "Active", "Standby/Off", "State", "Secrets Store", "Health/Doctor")
 
-    out = []
-    out.append("")
+
+def _cell(label: str) -> str:
+    """A bullet and its translated label, padded so every value starts in one column whatever the language."""
+    width = max(15, 1 + max(len(t(name)) + 1 for name in _CELL_LABELS))
+    text = f"{t(label)}:"
+    return f"{C_SLATE}• {text}{C_RESET}" + " " * (width - len(text))
+
+
+def _banner(info: dict[str, Any]) -> list[str]:
+    out = [""]
 
     header_right = [
         f"{C_BOLD}{C_WHITE}neXgen Engine{C_RESET}  {C_EMERALD}v{info['version']}{C_RESET}",
-        f"{C_SLATE}AI OPERATING LAYER{C_RESET}",
+        f"{C_SLATE}{t('AI OPERATING LAYER')}{C_RESET}",
         "",
-        f"{C_WHITE}One Canonical Source. Any Agent. Always in Sync.{C_RESET}",
-        f"{C_EMERALD}[{C_RESET} {C_BOLD}BEHAVIOR{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}CONFIGURATION{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}MEMORY{C_RESET} {C_EMERALD}]{C_RESET}",
+        f"{C_WHITE}{t('One Canonical Source. Any Agent. Always in Sync.')}{C_RESET}",
+        f"{C_EMERALD}[{C_RESET} {C_BOLD}{t('BEHAVIOR')}{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}{t('CONFIGURATION')}{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}{t('MEMORY')}{C_RESET} {C_EMERALD}]{C_RESET}",
         "",
-        f"{C_SLATE}Host:{C_RESET} {info['host']} ({info['os']}) · Python {info['python']}",
-        f"{C_SLATE}Vault:{C_RESET} {info['vault_path']} ({info['notes_count']} notes)",
+        f"{C_SLATE}{t('Host:')}{C_RESET} {info['host']} ({info['os']}) · Python {info['python']}",
+        f"{C_SLATE}Vault:{C_RESET} {info['vault_path']} ({t('{count} notes', count=info['notes_count'])})",
     ]
 
     for i in range(max(len(LOGO_LINES), len(header_right))):
@@ -270,201 +292,73 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
     out.append("")
     out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
     out.append("")
+    return out
 
+
+def _planes(info: dict[str, Any]) -> list[str]:
+    out = []
     # Section 1: The Three Planes
-    out.append(f"  {C_EMERALD}{C_BOLD}PLANES & RUNTIMES{C_RESET}")
+    out.append(f"  {C_EMERALD}{C_BOLD}{t('PLANES & RUNTIMES')}{C_RESET}")
     runtimes_str = ", ".join(info["runtimes"])
-    out.append(f"  {C_SLATE}• Behavior:{C_RESET}      AGENTS.md canonical bootstrap (universal rules)")
-    out.append(f"  {C_SLATE}• Configuration:{C_RESET} 4 Target Runtimes ({C_WHITE}{runtimes_str}{C_RESET})")
-    out.append(f"  {C_SLATE}• Memory:{C_RESET}        KnowledgeVault (CAS per-section lock, Git versioned)")
+    configured = t("4 Target Runtimes ({runtimes})", runtimes=f"{C_WHITE}{runtimes_str}{C_RESET}")
+    out.append(f"  {_cell('Behavior')}{t('AGENTS.md canonical bootstrap (universal rules)')}")
+    out.append(f"  {_cell('Configuration')}{configured}")
+    out.append(f"  {_cell('Memory')}{t('KnowledgeVault (CAS per-section lock, Git versioned)')}")
     out.append("")
+    return out
 
+
+def _modules_overview(info: dict[str, Any]) -> list[str]:
+    out = []
     # Section 2: Modules Overview
-    out.append(f"  {C_EMERALD}{C_BOLD}MODULES (CATALOG & PER-MACHINE STATE){C_RESET}")
+    out.append(f"  {C_EMERALD}{C_BOLD}{t('MODULES (CATALOG & PER-MACHINE STATE)')}{C_RESET}")
     if info["modules"]:
         active = [f"{m[0]} ({m[1]})" for m in info["modules"] if m[1] != "absent"]
         absent = [m[0] for m in info["modules"] if m[1] == "absent"]
 
-        active_str = f"{C_GREEN}{', '.join(active)}{C_RESET}" if active else f"{C_SLATE}none{C_RESET}"
-        absent_str = f"{C_SLATE}{', '.join(absent)}{C_RESET}" if absent else f"{C_SLATE}none{C_RESET}"
+        active_str = f"{C_GREEN}{', '.join(active)}{C_RESET}" if active else f"{C_SLATE}{t('none')}{C_RESET}"
+        absent_str = f"{C_SLATE}{', '.join(absent)}{C_RESET}" if absent else f"{C_SLATE}{t('none')}{C_RESET}"
 
-        out.append(f"  {C_SLATE}• Active:{C_RESET}        {active_str}")
-        out.append(f"  {C_SLATE}• Standby/Off:{C_RESET}   {absent_str}")
+        out.append(f"  {_cell('Active')}{active_str}")
+        out.append(f"  {_cell('Standby/Off')}{absent_str}")
     else:
-        out.append(f"  {C_SLATE}• State:{C_RESET}         {C_SLATE}No modules declared yet (run 'nexgen modules list'){C_RESET}")
+        empty = t("No modules declared yet (run 'nexgen modules list')")
+        out.append(f"  {_cell('State')}{C_SLATE}{empty}{C_RESET}")
     out.append("")
-
-    out.extend(_extension_lines(info.get("extensions", {}), show_all))
-
-    # Section 3: Security & Health
-    out.append(f"  {C_EMERALD}{C_BOLD}SECURITY & DIAGNOSTICS{C_RESET}")
-    out.append(f"  {C_SLATE}• Secrets Store:{C_RESET} {info['secrets']}")
-    out.append(f"  {C_SLATE}• Health/Doctor:{C_RESET} {C_GREEN}● {info['doctor']}{C_RESET}")
-    out.append("")
-    out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
-    out.append(f"  {C_DIM}Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix{C_RESET}")
-    out.append("")
-
-    return "\n".join(out)
-
-
-def _bootstrap_targets(home: Path) -> list[tuple[str, Path, str]]:
-    from nexgen_core.guard_instructions import claude_pointer_path
-
-    return [
-        # Claude's user-scope file, where the guard writes the pointer now; `~/CLAUDE.md` is
-        # the old home file the guard removes, so reporting it showed "absent" for ever.
-        ("claude", claude_pointer_path(home), "pointer"),
-        ("codex", home / ".codex" / "AGENTS.md", "mirror"),
-        ("antigravity", home / ".gemini" / "config" / "AGENTS.md", "mirror"),
-        ("opencode", home / ".config" / "opencode" / "AGENTS.md", "scope"),
-    ]
-
-
-def _instruction_state(path: Path, kind: str, vault_data: Path) -> str:
-    """Says not just whether the file is there, but whether it still tells the truth.
-
-    "Present" isn't enough: a real copy that has stopped matching the
-    canonical file is exactly the case this inventory needs to catch.
-    """
-    import hashlib
-
-    from nexgen_core.paths import canonical_instructions
-
-    canon = canonical_instructions(vault_data)
-    if not path.exists() and not path.is_symlink():
-        return "absent"
-    if path.is_symlink():
-        try:
-            target = path.resolve()
-        except OSError as exc:
-            return f"unreadable ({exc})"
-        if not target.exists():
-            return f"broken link -> {target}"
-        if kind == "scope":
-            canon_file = canon.is_file()
-            same = canon_file and target == canon.resolve()
-            return f"link -> {target}" + ("" if same else " (not the canonical bootstrap)")
-        return f"link -> {target}"
-    try:
-        body = path.read_bytes()
-    except OSError as exc:
-        return f"unreadable ({exc})"
-    if kind == "scope":
-        # V2 loads this file's content as instructions. A real file here is
-        # the private identity layer's derivative until proven otherwise:
-        # census, not diagnosis -- the doctor owns the verdict.
-        if str(canon) in body.decode("utf-8", "replace"):
-            return "real file referencing the canonical bootstrap"
-        return "real file (verify it references the canonical bootstrap)"
-    if kind == "pointer":
-        return "pointer" if str(canon) in body.decode("utf-8", "replace") else "diverged: does not name the canonical file"
-    if not canon.is_file():
-        return "real copy (canonical file doesn't exist, can't compare)"
-    same = hashlib.sha256(body).hexdigest() == hashlib.sha256(canon.read_bytes()).hexdigest()
-    return "copy aligned" if same else "diverged: real copy differs from the canonical file"
-
-
-def _native_memory_report(home: Path) -> list[tuple[str, str]]:
-    """The memories each runtime keeps on its own, alongside the Vault.
-
-    This isn't a diagnosis: it's a census, because onboarding needs to be
-    able to tell the user what already exists before proposing to adopt or
-    reset it.
-    """
-    out: list[tuple[str, str]] = []
-
-    claude_memory = home / ".claude" / "memory"
-    if claude_memory.is_dir():
-        facts = sum(1 for _ in claude_memory.rglob("*.md"))
-        out.append(("claude", t("{count} durable facts in {path}", count=facts, path=claude_memory)))
-    else:
-        out.append(("claude", t("no native memory")))
-
-    for label, path in (
-        ("codex", home / ".codex" / "sessions"),
-        ("antigravity", home / ".gemini" / "tmp"),
-    ):
-        if path.is_dir():
-            count = sum(len(files) for _, _, files in os.walk(path))
-            out.append((label, t(
-                "{count} transcript files in {path} (to be distilled, not structured memory)",
-                count=count, path=path,
-            )))
-        else:
-            out.append((label, t("no transcripts")))
-
-    # OpenCode V2 keeps sessions under the XDG data dir (sqlite + sidecars);
-    # the pre-V2 `~/.opencode/storage` is only a fallback for machines that
-    # never migrated. Reporting the wrong root would census an empty room.
-    for candidate in (
-        home / ".local" / "share" / "opencode",
-        home / ".opencode" / "storage",
-    ):
-        if candidate.is_dir():
-            count = sum(len(files) for _, _, files in os.walk(candidate))
-            out.append(("opencode", t(
-                "{count} transcript files in {path} (to be distilled, not structured memory)",
-                count=count, path=candidate,
-            )))
-            break
-    else:
-        out.append(("opencode", t("no transcripts")))
-
     return out
 
 
-def inventory_lines(
-    home: Path | None = None,
-    vault_data: Path | None = None,
-    engine_root: Path | None = None,
-) -> tuple[list[str], int]:
-    """The inventory rows: what is on this machine, against what should be there.
+def _security_and_footer(info: dict[str, Any]) -> list[str]:
+    out = []
+    # Section 3: Security & Health
+    out.append(f"  {C_EMERALD}{C_BOLD}{t('SECURITY & DIAGNOSTICS')}{C_RESET}")
+    out.append(f"  {_cell('Secrets Store')}{info['secrets']}")
+    out.append(f"  {_cell('Health/Doctor')}{C_GREEN}● {info['doctor']}{C_RESET}")
+    out.append("")
+    out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
+    footer = t("Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix")
+    out.append(f"  {C_DIM}{footer}{C_RESET}")
+    out.append("")
+    return out
 
-    Single owner of every inventory line: `cli/engine.py` only prints what
-    this returns, without duplicating texts or formats.
-    """
-    from nexgen_core.renderer import McpRenderer
-    from nexgen_core.skills import SkillMaterializer
 
-    effective_home = resolve_home(home)
-    effective_vault = resolve_vault_data(effective_home, vault_data)
-    effective_engine = resolve_engine_root(effective_home, engine_root)
-    problems = 0
-    lines: list[str] = []
+def render_info(as_json: bool = False, vault_data: Path | None = None, show_all: bool = False) -> str:
+    info = get_engine_info(vault_data)
+    if as_json:
+        return json.dumps(info, indent=2)
 
-    lines.append(t(">>> MCP connectors per runtime"))
-    renderer = McpRenderer(vault_data=effective_vault, engine_root=effective_engine, home=effective_home)
-    for cli_name in RUNTIMES:
-        servers = renderer.load_resolved_servers(cli_name)
-        names = ", ".join(sorted(servers)) if servers else t("none")
-        lazy = renderer.list_lazy_servers(cli_name)
-        lazy_part = t(" — optional, not mounted: {names}", names=", ".join(lazy)) if lazy else ""
-        lines.append(f"  {cli_name}: {len(servers)} — {names}{lazy_part}")
+    out = _banner(info)
+    out.extend(_planes(info))
+    out.extend(_modules_overview(info))
+    out.extend(_extension_lines(info.get("extensions", {}), show_all))
+    out.extend(_security_and_footer(info))
+    return "\n".join(out)
 
-    lines.append("\n" + t(">>> Skills: manifest compared against the materialized library"))
-    mat = SkillMaterializer(vault_data=effective_vault, engine_root=effective_engine, home=effective_home)
-    declared = mat.load_manifest()
-    materialized = [p.name for p in mat.library_dir.iterdir() if p.is_dir()] if mat.library_dir.is_dir() else []
-    extras = sorted(m for m in materialized if m not in declared)
-    missing = sorted(s for s in declared if s not in materialized)
-    lines.append(t("  {materialized} materialized, {declared} declared", materialized=len(materialized), declared=len(declared)))
-    if extras:
-        lines.append(t("  outside the manifest (kept, never deleted): {names}", names=", ".join(extras)))
-    if missing:
-        lines.append(t("  declared but not materialized yet: {names}", names=", ".join(missing)))
-        problems += 1
 
-    lines.append("\n" + t(">>> Instructions per runtime"))
-    for label, path, kind in _bootstrap_targets(effective_home):
-        state = _instruction_state(path, kind, effective_vault)
-        lines.append(f"  {label}: {state}")
-        if state.startswith("diverged"):
-            problems += 1
-
-    lines.append("\n" + t(">>> Runtimes' native memories"))
-    for label, note in _native_memory_report(effective_home):
-        lines.append(f"  {label}: {note}")
-
-    lines.append("\n" + t("Read-only: nothing was modified."))
-    return lines, (2 if problems else 0)
+# The inventory half of this screen lives in info_inventory.py; the names stay here for the callers and tests.
+from nexgen_core.tools.info_inventory import (  # noqa: E402,F401
+    _bootstrap_targets,
+    _instruction_state,
+    _native_memory_report,
+    inventory_lines,
+)

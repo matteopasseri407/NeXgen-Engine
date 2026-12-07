@@ -14,6 +14,7 @@ per reader in `INSTRUCTION_READERS` together with the URL it came from:
 
 - Antigravity truncates a rule file over 24,000 bytes.
 - Codex reads `project_doc_max_bytes`, 32 KiB by default.
+- The DeepSeek harness budgets 65,536 bytes per instruction chain.
 - Claude Code loads a CLAUDE.md of up to 4 MiB and skips a larger one whole.
 
 OpenCode documents no byte limit for its AGENTS.md, so it has no row: an
@@ -69,6 +70,14 @@ INSTRUCTION_READERS: tuple[InstructionReader, ...] = (
         "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
     ),
     InstructionReader(
+        "DeepSeek harness",
+        "dsh",
+        Path(".dsh") / "AGENTS.md",
+        65536,
+        "https://github.com/deepseek-ai/deepseek-harness/blob/master/"
+        "packages/context/agent-instructions/README.md",
+    ),
+    InstructionReader(
         "Claude Code",
         "claude",
         Path(".claude") / "CLAUDE.md",
@@ -103,13 +112,28 @@ def _reader_paths(home: Path, canon: Path) -> list[tuple[InstructionReader, Path
     """
     found: list[tuple[InstructionReader, Path]] = []
     for reader in INSTRUCTION_READERS:
-        if shutil.which(reader.binary) is None:
+        if not _on_this_machine(reader.binary, home):
             continue
         path = home / reader.relative_path
         if not path.is_file():
             continue
         found.append((reader, _file_whose_bytes_are_read(reader, path, canon)))
     return found
+
+
+def _on_this_machine(binary: str, home: Path) -> bool:
+    """Whether the harness is present, by the same signal its own adapter uses.
+
+    DSH is why this exists: its Windows installer never puts `dsh` on the PATH, so
+    a PATH lookup alone skipped its row on every machine the app ships to, and the
+    bootstrap was never measured against the 65,536-byte chain budget it truncates
+    at. Every other harness keeps the PATH lookup it always had.
+    """
+    if binary != "dsh":
+        return shutil.which(binary) is not None
+    from nexgen_core.runtimes.dsh import DshRuntime
+
+    return DshRuntime().is_installed(home)
 
 
 def _file_whose_bytes_are_read(reader: InstructionReader, path: Path, canon: Path) -> Path:

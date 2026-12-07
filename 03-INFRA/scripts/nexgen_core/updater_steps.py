@@ -79,6 +79,9 @@ class Report:
     notes: list[str] = field(default_factory=list)
     #: True when a release newer than the installed one was found.
     available: bool = False
+    #: The engine commit the update started from, and the command that puts the engine back on it.
+    previous_commit: str | None = None
+    rollback_command: str | None = None
     started: float = field(default_factory=time.monotonic)
 
     def as_json(self) -> dict[str, Any]:
@@ -86,7 +89,8 @@ class Report:
         return {
             "from": self.from_version, "to": self.to_version, "updated": self.updated, "available": self.available,
             "steps": self.steps, "rolled_back": self.rolled_back, "doctor": self.doctor, "error": self.error,
-            "notes": self.notes, "seconds": round(time.monotonic() - self.started, 1),
+            "notes": self.notes, "previous_commit": self.previous_commit, "rollback_command": self.rollback_command,
+            "seconds": round(time.monotonic() - self.started, 1),
         }
 
 

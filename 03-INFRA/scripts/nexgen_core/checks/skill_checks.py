@@ -77,6 +77,8 @@ _TARGET_VIEW_ATTRS: dict[str, tuple[str, ...]] = {
     # both hold its view, so both are checked.
     "codex": ("active_dir", "codex_dir"),
     "opencode": ("active_dir", "opencode_dir", "opencode_native_dir"),
+    "openclaw": ("active_dir",),
+    "dsh": ("active_dir",),
 }
 
 

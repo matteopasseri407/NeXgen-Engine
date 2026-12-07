@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import io
 import json
 import os
 import platform
@@ -199,6 +200,10 @@ def detect_clis(home: Path | None = None) -> list[str]:
     found = [name for name in ("claude", "codex", "opencode") if shutil.which(name)]
     if shutil.which("agy") or (home_dir / ".gemini" / "settings.json").is_file():
         found.append("antigravity")
+    # OpenClaw and the harness the Windows installer leaves off the PATH: each adapter says whether it is here.
+    from nexgen_core.runtimes import REGISTRY
+
+    found.extend(name for name in ("openclaw", "dsh") if REGISTRY[name].is_installed(home_dir))
     # A desktop app shares its config with a CLI target: ChatGPT with Codex
     # (~/.codex), Antigravity IDE with Antigravity (~/.gemini). Its presence
     # alone is enough to configure that target, so an app-only machine is not
@@ -518,16 +523,18 @@ def _main_impl(argv: list[str] | None, report: Report) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Checks prerequisites, prepares the vault, and says what the next step is.
 
-    With `--json` the human text goes to stderr and stdout carries exactly one
-    object: what was done and what is left, in order, with each step's command.
+    With `--json` nothing is printed for a person: stdout carries exactly one
+    object, what was done and what is left, in order, with each step's command,
+    and the text a person would have read is in it as `text`.
     """
     report = Report()
     if "--json" not in (sys.argv if argv is None else argv):
         return _main_impl(argv, report)
-    with contextlib.redirect_stdout(sys.stderr):
+    spoken = io.StringIO()
+    with contextlib.redirect_stdout(spoken):
         code = _main_impl(argv, report)
     if not report.delegated:  # a re-executed run prints its own object
-        print(json.dumps(report.as_dict(), indent=2, ensure_ascii=False))
+        print(json.dumps({**report.as_dict(), "text": spoken.getvalue().splitlines()}, indent=2, ensure_ascii=False))
     return code
 
 

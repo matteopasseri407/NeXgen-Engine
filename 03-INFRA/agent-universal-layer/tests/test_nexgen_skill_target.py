@@ -84,7 +84,7 @@ def test_target_off_when_the_entry_has_no_targets_writes_the_explicit_others(san
     )
 
     assert code == 0, message
-    assert _entry(sandbox, "fake-no-targets")["targets"] == ["claude", "antigravity", "opencode"]
+    assert _entry(sandbox, "fake-no-targets")["targets"] == ["claude", "antigravity", "opencode", "openclaw", "dsh"]
     assert payload["before"] is True, "no targets list means every CLI"
 
 

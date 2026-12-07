@@ -50,6 +50,15 @@ def test_load_mcp_manifest_fake_returns_expected(tmp_path: Path) -> None:
     assert data["schema_version"] == 1
 
 
+def test_manifest_validation_uses_the_config_facade(tmp_path: Path, monkeypatch) -> None:
+    """A patch on config's launch-field validator remains effective."""
+    from nexgen_core import config
+
+    manifest = _write(tmp_path / "manifest.yaml", "servers:\n  fake:\n    command: run\n")
+    monkeypatch.setattr(config, "_manifest_launch_field_with_control_chars", lambda srv: "command")
+    assert config.load_mcp_manifest(manifest)["servers"] == {}
+
+
 def test_load_mcp_manifest_strict_names_bad_entries(tmp_path: Path) -> None:
     manifest = _write(
         tmp_path / "manifest.yaml",

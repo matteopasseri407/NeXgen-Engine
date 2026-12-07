@@ -220,3 +220,21 @@ def test_the_verb_exists():
 
     args = build_parser().parse_args(["skill", "adopt", "--all", "--dry-run"])
     assert args.all is True and args.dry_run is True and args.force is False
+
+
+def test_one_clone_for_engine_and_vault_has_no_copies_because_the_folder_is_the_same(tmp_path, monkeypatch):
+    """A single-clone install keeps the person's skills in the engine's own skills folder: nothing is a copy there."""
+    vault = tmp_path / "clone"
+    engine = vault / "03-INFRA"
+    layer = engine / "agent-universal-layer" / "skills"
+    for name in ("shipped-skill", "my-own"):
+        (layer / name).mkdir(parents=True)
+        (layer / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: d\n---\nbody\n", encoding="utf-8")
+    (layer / "skills.manifest.yaml").write_text(
+        "schema_version: 1\nskills:\n  shipped-skill:\n    origin: vault\n    exposure: core\n    targets: [claude]\n"
+        "  my-own:\n    origin: vault\n    exposure: manual\n    targets: [claude]\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "home"))
+    assert skill_adopt.candidates(vault, engine) == []
+    assert check_skill_engine_copies(vault, tmp_path / "home", engine).severity is Severity.OK

@@ -23,7 +23,7 @@ NeXgen Engine is the kit under Orca. Orca is the front door: bots, chats, worker
 puts the same skills, MCP servers, instructions, secrets and memory (the Vault) on every CLI and every computer you use.
 
 It is for people who pay for several AI subscriptions, and for small companies that want the same setup on every
-computer without doing it by hand. Orca does not do this part: it keeps Claude Code, Codex, OpenCode and Antigravity
+computer without doing it by hand. Orca does not do this part: it keeps Claude Code, Codex, OpenCode, Antigravity, OpenClaw and DeepSeek Harness
 configured the same way, checks that they still are, keeps the secrets in one place, and remembers in plain files you
 can read.
 
@@ -87,6 +87,8 @@ Your bot runs these. You can run them too.
 | Codex | **complete** | instructions, MCP connectors, skills |
 | OpenCode | **complete** | scope-file instructions, MCP connectors, native plugins/permissions, skills |
 | Antigravity | **complete** | instructions, MCP connectors, skills |
+| OpenClaw | **complete** | instructions, MCP connectors, skills; no save reminder and no guardrail, its plugin was removed |
+| DeepSeek Harness | **complete** | instructions, MCP connectors, skills; no save reminder, the harness has no native hook for it |
 
 <!-- platform-status:end -->
 

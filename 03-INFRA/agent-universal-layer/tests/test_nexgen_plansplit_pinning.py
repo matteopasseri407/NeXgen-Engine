@@ -98,6 +98,19 @@ def test_git_probe_stabile(
     assert actions == []
 
 
+def test_plan_probes_use_original_module_facade(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The probe phase keeps consulting a patch on the plan module."""
+    import nexgen_core.plan as plan_mod
+
+    _isolate(monkeypatch, tmp_path)
+    home, vault, engine = _make_fake_layout(tmp_path)
+    monkeypatch.setattr(plan_mod, "_probe", lambda outcome: ("in_sync", "patched probe"))
+    monkeypatch.setattr(plan_mod, "_per_cli_alignment", lambda *args: {})
+    monkeypatch.setattr(plan_mod, "_missing_config_actions", lambda *args: [])
+    result = plan_mod.build_sync_plan(home=home, vault_data=vault, engine_root=engine)
+    assert any("patched probe" in line for line in result.in_sync)
+
+
 def test_firme_pubbliche_invariate() -> None:
     import nexgen_core.plan as plan_mod
 

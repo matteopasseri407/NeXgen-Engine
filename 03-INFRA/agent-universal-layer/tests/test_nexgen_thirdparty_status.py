@@ -276,11 +276,11 @@ def test_the_doctor_is_green_when_nothing_is_waiting(machine):
     assert outcome.message == "No third-party update is waiting (5 items watched)."
 
 
-def test_the_doctor_says_undetermined_when_the_watch_never_ran(machine):
+def test_the_doctor_skips_the_check_when_the_watch_never_ran(machine):
     for name in ("third-party-status.json", "third-party-guard.json"):
         (machine["state"] / "nexgen" / name).unlink()
     outcome = _check(machine)
-    assert outcome.severity == Severity.UNDETERMINED
+    assert outcome.severity == Severity.SKIPPED
     assert outcome.message == "Upstream versions have not been checked on this machine yet."
 
 

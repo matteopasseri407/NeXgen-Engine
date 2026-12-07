@@ -342,7 +342,7 @@ def test_missing_noninteractive_confirmation_fails_without_moving(tmp_path, caps
     finally:
         i18n.set_language(None)
 
-    assert result == 1
+    assert result == 2  # the updater never waits and never calls it a failure: exit 2 means "a yes is needed"
     assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
     err = capsys.readouterr().err
     assert "A confirmation is needed" in err

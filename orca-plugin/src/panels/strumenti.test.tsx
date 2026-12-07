@@ -10,7 +10,7 @@ test('una scheda per strumento e per skill, con un interruttore per CLI', async 
   const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
   const view = await mount(panel, { host, locale: 'it-IT' })
 
-  assert.equal(view.findAll({ type: 'Switch' }).length, (3 + 2) * 4)
+  assert.equal(view.findAll({ type: 'Switch' }).length, (3 + 2) * 6)
   assert.equal(view.findAll({ type: 'Table' }).length, 0, 'niente tabelle larghe')
   assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'claude')), true)
   assert.equal(view.valueOf(switchOf('skill', 'vault-save', 'opencode')), false)
@@ -141,7 +141,7 @@ test('con un motore vecchio gli interruttori restano spenti e la riga dice perch
   const view = await mount(panel, { host, locale: 'it-IT' })
   assert.ok(view.find({ text: 'Gli interruttori servono NeXgen 4.0.' }))
   const switches = view.findAll({ type: 'Switch' })
-  assert.equal(switches.length, 20)
+  assert.equal(switches.length, 30)
   assert.ok(switches.every((item) => item.disabled))
   await view.unmount()
 })
@@ -156,25 +156,24 @@ test('dice cosa fare quando il motore non c è', async () => {
 })
 
 test('mostra tante CLI quante ne arrivano dal motore', async () => {
-  const sixClis = [
+  const sevenClis = [
     ...strumentiOk.clis,
-    { key: 'openclaw', label: 'OpenClaw' },
-    { key: 'dsh', label: 'DSH' }
+    { key: 'claude-desktop', label: 'Claude Desktop' }
   ]
-  const sixOk = {
+  const sevenOk = {
     ...strumentiOk,
-    clis: sixClis,
+    clis: sevenClis,
     rows: strumentiOk.rows.slice(0, 1).map((row) => ({
       ...row,
-      cells: { ...row.cells, openclaw: 'request' as const, dsh: 'on' as const }
+      cells: { ...row.cells, 'claude-desktop': 'on' as const }
     })),
     skills: []
   }
-  const host = mockHost({ requests: { 'strumenti.get': sixOk } })
+  const host = mockHost({ requests: { 'strumenti.get': sevenOk } })
   const view = await mount(panel, { host, locale: 'it-IT' })
-  assert.equal(view.findAll({ type: 'Switch' }).length, 6)
-  assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'openclaw')), true)
-  assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'dsh')), true)
+  assert.equal(view.findAll({ type: 'Switch' }).length, 7)
+  assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'claude-desktop')), true)
+  assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'openclaw')), false)
   await view.unmount()
 })
 
@@ -256,11 +255,11 @@ test('aggiungi server MCP: modulo corto con anteprima --dry-run e conferma', asy
   await view.type({ testId: 'add-mcp:args' }, '-y @playwright/mcp@latest')
   await view.press({ testId: 'add-mcp:preview' })
 
-  assert.deepEqual(seen, ['dry playwright npx claude,codex,opencode,antigravity'])
+  assert.deepEqual(seen, ['dry playwright npx claude,codex,opencode,antigravity,dsh,openclaw'])
   assert.ok(view.find({ text: /Il server playwright verrà aggiunto/ }))
 
   await view.press({ testId: 'add-mcp:confirm' })
-  assert.deepEqual(seen, ['dry playwright npx claude,codex,opencode,antigravity', 'apply playwright'])
+  assert.deepEqual(seen, ['dry playwright npx claude,codex,opencode,antigravity,dsh,openclaw', 'apply playwright'])
   assert.ok(view.find({ text: /Fatto: il server playwright è stato aggiunto/ }))
   await view.unmount()
 })

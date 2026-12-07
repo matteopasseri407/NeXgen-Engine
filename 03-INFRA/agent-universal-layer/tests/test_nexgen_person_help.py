@@ -250,6 +250,6 @@ def test_only_the_known_commands_read_the_keyboard():
         str(path.relative_to(engine)).replace("\\", "/") for path in engine.rglob("*.py")
         if "locales" not in path.parts and any(word in path.read_text(encoding="utf-8") for word in (" input(", "sys.stdin.read", "input_fn("))
     )
-    # init's questions are guarded by a terminal check; the updater has --yes and exits when there is no keyboard;
+    # init's questions are guarded by a terminal check; the updater (its confirmation, in updater_plan.py) has --yes and exits when there is no keyboard;
     # thirdparty_bump's prompt is only reached by the old `skills-sync` entry and returns on end of input.
-    assert readers == ["bootstrap_secrets.py", "thirdparty_bump.py", "updater.py"], readers
+    assert readers == ["bootstrap_secrets.py", "thirdparty_bump.py", "updater_plan.py"], readers

@@ -37,7 +37,9 @@ export const statoOk: Stato = {
     { cli: 'claude', label: 'Claude', on: 2, onRequest: 24, off: 0 },
     { cli: 'codex', label: 'Codex', on: 2, onRequest: 24, off: 0 },
     { cli: 'opencode', label: 'OpenCode', on: 2, onRequest: 23, off: 1 },
-    { cli: 'antigravity', label: 'Antigravity', on: 2, onRequest: 22, off: 2 }
+    { cli: 'antigravity', label: 'Antigravity', on: 2, onRequest: 22, off: 2 },
+    { cli: 'dsh', label: 'DeepSeek Harness', on: 2, onRequest: 20, off: 4 },
+    { cli: 'openclaw', label: 'OpenClaw', on: 0, onRequest: 0, off: 26 }
   ]
 }
 
@@ -59,7 +61,9 @@ export const statoAssente: Stato = {
     { cli: 'claude', label: 'Claude', on: 0, onRequest: 0, off: 0 },
     { cli: 'codex', label: 'Codex', on: 0, onRequest: 0, off: 0 },
     { cli: 'opencode', label: 'OpenCode', on: 0, onRequest: 0, off: 0 },
-    { cli: 'antigravity', label: 'Antigravity', on: 0, onRequest: 0, off: 0 }
+    { cli: 'antigravity', label: 'Antigravity', on: 0, onRequest: 0, off: 0 },
+    { cli: 'dsh', label: 'DeepSeek Harness', on: 0, onRequest: 0, off: 0 },
+    { cli: 'openclaw', label: 'OpenClaw', on: 0, onRequest: 0, off: 0 }
   ]
 }
 
@@ -70,21 +74,21 @@ export const strumentiOk: Strumenti = {
   rows: [
     {
       name: 'firecrawl',
-      cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
+      cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request', dsh: 'off', openclaw: 'off' },
       note: 'serve FIRECRAWL_API_KEY',
       removable: true,
       removeReason: null
     },
     {
       name: 'playwright',
-      cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
+      cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request', dsh: 'off', openclaw: 'off' },
       note: null,
       removable: true,
       removeReason: null
     },
     {
       name: 'vault-library',
-      cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on' },
+      cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on', dsh: 'on', openclaw: 'off' },
       note: null,
       removable: false,
       removeReason: 'Server del motore: non si toglie da qui.'
@@ -101,14 +105,14 @@ export const strumentiOk: Strumenti = {
       origin: 'motore',
       mode: 'sempre',
       state: 'pronta',
-      cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on' }
+      cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on', dsh: 'on', openclaw: 'off' }
     },
     {
       name: 'vault-save',
       origin: 'vault',
       mode: 'a richiesta',
       state: 'pronta',
-      cells: { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off' }
+      cells: { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off', dsh: 'off', openclaw: 'off' }
     }
   ],
   skillsOutside: 0

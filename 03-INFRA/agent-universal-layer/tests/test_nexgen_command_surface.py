@@ -267,3 +267,41 @@ def test_inventory_survives_a_cp850_console(sandbox, monkeypatch):
     rendered = buf.getvalue().decode("cp850")
     assert "claude:" in rendered
     assert " - " in rendered
+
+
+@pytest.mark.parametrize("argv", [
+    ["doctor", "--fix", "--bogus"],
+    ["doctor", "--verboose"],
+    ["plan", "--bogus"],
+    ["sync", "--unknown-flag"],
+    ["mcp", "plan", "--bogus"],
+    ["doctor", "stray"],
+])
+def test_unknown_options_are_rejected_with_exit_2(capsys, monkeypatch, argv: list[str]):
+    """Commands without sub-parser delegation must reject unknown options instead of swallowing them."""
+    from nexgen_core import i18n
+
+    i18n.set_language("en")
+    monkeypatch.setenv("NEXGEN_LANG", "en")
+    try:
+        rc = nexgen_main(argv)
+    finally:
+        i18n.set_language(None)
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert argv[-1] in err
+
+
+def test_unknown_option_suggests_closest_flag(capsys, monkeypatch):
+    from nexgen_core import i18n
+
+    i18n.set_language("en")
+    monkeypatch.setenv("NEXGEN_LANG", "en")
+    try:
+        rc = nexgen_main(["doctor", "--sumary"])
+    finally:
+        i18n.set_language(None)
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "--sumary" in err
+    assert "--summary" in err

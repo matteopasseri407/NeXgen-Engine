@@ -58,7 +58,7 @@ def check_thirdparty_updates(vault: Path, home: Path, engine_root: Path, state_d
     if data.get("upstream_checked_at") is None:
         return CheckOutcome(
             id="thirdparty.updates",
-            severity=Severity.UNDETERMINED,
+            severity=Severity.SKIPPED,
             message=t("Upstream versions have not been checked on this machine yet."),
             action=t("The hourly watch does it, or run '{command}' now.", command=thirdparty_status.CHECK),
         )

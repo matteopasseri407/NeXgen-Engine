@@ -10,6 +10,7 @@ import sys
 
 from nexgen_core import apply_change
 from nexgen_core.cli import switch
+from nexgen_core.config import RUNTIMES
 from nexgen_core.i18n import t
 
 
@@ -45,6 +46,9 @@ def _register_utilities(sub) -> None:
 def _register_update_notifier(tsub) -> None:
     """A retired verb that stays as a no-op: shell hooks and boot tasks written by older engines still call it."""
     q = tsub.add_parser("update-notifier")
+    # The flags those hooks pass: refusing them as typos would print an error at every shell start.
+    for flag in ("--shell-check", "--boot", "--force"):
+        q.add_argument(flag, action="store_true", help=argparse.SUPPRESS)
     q.set_defaults(func=lambda args: 0)
 
 
@@ -54,7 +58,7 @@ RETIRED_VERBS: dict[str, str] = {
     "council": "The 'council' verb was removed in NeXgen Engine 4.0: use Orca for a council of bots.",
     "quota": "The 'quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.",
     "models": "The 'models' verb was removed in NeXgen Engine 4.0: Orca lists the models.",
-    "openclaw": "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: OpenClaw is no longer supported.",
+    "openclaw": "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: the engine no longer sets OpenClaw up, and still serves its MCP servers, skills and instructions on every sync.",
 }
 
 
@@ -106,7 +110,7 @@ def _register_mcp_add(msub) -> None:
     a = msub.add_parser("add", help=t("Add one server to the manifest: validated, atomic, with backup"))
     a.add_argument("name", help=t("Server name in the manifest"))
     a.add_argument("--targets", default="all",
-                   help=t("Comma-separated CLIs (claude,codex,antigravity,opencode) or 'all' (the default)"))
+                   help=t("Comma-separated CLIs ({names}) or 'all' (the default)", names=",".join(RUNTIMES)))
     a.add_argument("--command", dest="server_command",
                    help=t("Stdio command (e.g. npx); mutually exclusive with --url"))
     a.add_argument("--args", action="append", help=t("One argument per flag; repeatable. Use --args=-value for values starting with a dash"))

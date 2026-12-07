@@ -197,47 +197,13 @@ def _per_cli_alignment(vault: Path, home: Path, engine: Path) -> dict[str, dict[
     return rows
 
 
-def _build_sync_plan_impl(
-    home: Path | None = None,
-    vault_data: Path | None = None,
-    engine_root: Path | None = None,
-) -> SyncPlan:
-    """Computes the plan. Read-only and network-free by construction."""
-    home_dir = resolve_home(home)
-    vault = resolve_vault_data(home_dir, vault_data)
-    engine = resolve_engine_root(home_dir, engine_root)
-
-    plan = SyncPlan(
-        engine_version=__version__,
-        vault=str(vault),
-        branch=None,
-        commit=None,
-    )
-
-    if (vault / ".git").exists():
-        plan.branch = get_current_branch(vault)
-        head = subprocess.run(
-            ["git", "-C", str(vault), "rev-parse", "--short", "HEAD"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
-        )
-        if head.returncode == 0:
-            plan.commit = head.stdout.strip()
-
-    plan.git_notes, git_actions = _git_probe(vault)
-    plan.planned_actions.extend(git_actions)
-
-    if not vault.is_dir():
-        plan.not_checked.append(t("The vault directory does not exist; nothing else was probed."))
-        plan.per_cli = {
-            cli: {"aligned": False, "diff": [t("not checked: the vault directory does not exist")]}
-            for cli in CLIS
-        }
-        return plan
-
+def _plan_probes(vault: Path, home_dir: Path, engine: Path) -> list[tuple[str, object]]:
+    """Build the ordered read-only checks used by the sync plan."""
     # The probes are a subset of the doctor's read-only checks, reused
     # rather than reimplemented. Subset, not all: reachability and anything
     # needing the network stay doctor-only, and the plan says so below
     # instead of printing a "no drift" that nobody verified.
+    from nexgen_core.checks.dsh_instructions import check_dsh_instructions
     from nexgen_core.checks.instructions_checks import (
         check_claude_pointer,
         check_cli_instruction_pointers,
@@ -254,7 +220,7 @@ def _build_sync_plan_impl(
         check_skills_pin_freshness,
     )
 
-    probes: list[tuple[str, object]] = [
+    return [
         ("mcp", lambda: check_mcp_configs_rendered(vault, home_dir)),
         ("mcp", lambda: check_mcp_content_drift(vault, home_dir, engine)),
         ("mcp", lambda: check_mcp_orphans(vault, home_dir)),
@@ -268,8 +234,13 @@ def _build_sync_plan_impl(
         ("instructions", lambda: check_claude_pointer(vault, home_dir)),
         ("instructions", lambda: check_cli_instruction_pointers(vault, home_dir)),
         ("instructions", lambda: check_opencode_instructions(vault, home_dir)),
+        ("instructions", lambda: check_dsh_instructions(vault, home_dir)),
     ]
 
+
+
+def _apply_plan_probes(plan: SyncPlan, probes: list[tuple[str, object]]) -> None:
+    """Run each probe and place its findings in the plan in order."""
     for domain, probe in probes:
         try:
             result = probe()
@@ -291,6 +262,58 @@ def _build_sync_plan_impl(
             if probed:
                 bucket, line = probed
                 buckets[bucket].append(f"[{domain}] {line}")
+
+
+def _plan_revision(plan: SyncPlan, vault: Path) -> None:
+    """Record the local branch and commit without contacting the network."""
+    if (vault / ".git").exists():
+        plan.branch = get_current_branch(vault)
+        head = subprocess.run(
+            ["git", "-C", str(vault), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
+        )
+        if head.returncode == 0:
+            plan.commit = head.stdout.strip()
+
+
+def _build_sync_plan_impl(
+    home: Path | None = None,
+    vault_data: Path | None = None,
+    engine_root: Path | None = None,
+) -> SyncPlan:
+    """Computes the plan. Read-only and network-free by construction."""
+    home_dir = resolve_home(home)
+    vault = resolve_vault_data(home_dir, vault_data)
+    engine = resolve_engine_root(home_dir, engine_root)
+
+    plan = SyncPlan(
+        engine_version=__version__,
+        vault=str(vault),
+        branch=None,
+        commit=None,
+    )
+
+    _plan_revision(plan, vault)
+
+    plan.git_notes, git_actions = _git_probe(vault)
+    plan.planned_actions.extend(git_actions)
+
+    if not vault.is_dir():
+        plan.not_checked.append(t("The vault directory does not exist; nothing else was probed."))
+        plan.per_cli = {
+            cli: {"aligned": False, "diff": [t("not checked: the vault directory does not exist")]}
+            for cli in CLIS
+        }
+        return plan
+
+    _apply_plan_probes(plan, _plan_probes(vault, home_dir, engine))
+    from nexgen_core.checks.save_reminder_checks import reminder_gaps
+
+    plan.not_checked.extend(f"[save reminders] {line}" for line in reminder_gaps(home_dir, vault))
+    from nexgen_core.mcp_render.dsh_profiles import profile_note
+
+    if note := profile_note(home_dir):
+        plan.not_checked.append(f"[profiles] dsh: {note}")
 
     # A config file that does not exist yet, for a CLI the manifest expects
     # to configure, is the clearest planned action there is: the renderer

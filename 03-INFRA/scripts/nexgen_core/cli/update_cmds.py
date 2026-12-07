@@ -18,8 +18,10 @@ EXIT_USAGE = 2
 
 def register_update(sub, scope: str) -> None:
     """Adds `update` (and the older `bump`, hidden: it is the same command) to `skill` or `mcp`."""
-    noun = t("skills") if scope == "skill" else t("MCP servers")
-    for verb, help_text in (("update", t("Update the third-party {noun} that are safe to move, and say what happened", noun=noun)),
+    # One whole sentence per scope: a noun slotted into one sentence reads wrong in languages that inflect it.
+    update_help = (t("Update the third-party skills that are safe to move, and say what happened") if scope == "skill"
+                   else t("Update the third-party MCP servers that are safe to move, and say what happened"))
+    for verb, help_text in (("update", update_help),
                             ("bump", None)):
         kwargs = {"help": help_text} if help_text else {}
         parser = sub.add_parser(verb, **kwargs)

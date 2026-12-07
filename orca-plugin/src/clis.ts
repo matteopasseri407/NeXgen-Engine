@@ -1,11 +1,13 @@
 import type { CliInfo } from './types'
 
-/** Le quattro CLI di partenza, usate solo se il motore non manda `per_cli`. */
+/** Le CLI che il motore serve, usate solo se il motore non manda `per_cli`. */
 export const DEFAULT_CLIS: readonly CliInfo[] = [
   { key: 'claude', label: 'Claude' },
   { key: 'codex', label: 'Codex' },
   { key: 'opencode', label: 'OpenCode' },
-  { key: 'antigravity', label: 'Antigravity' }
+  { key: 'antigravity', label: 'Antigravity' },
+  { key: 'dsh', label: 'DeepSeek Harness' },
+  { key: 'openclaw', label: 'OpenClaw' }
 ]
 
 /** Compatibilità per i moduli che leggono ancora `CLIS`. */
@@ -17,7 +19,7 @@ const KNOWN_LABELS: Record<string, string> = {
   opencode: 'OpenCode',
   antigravity: 'Antigravity',
   openclaw: 'OpenClaw',
-  dsh: 'DSH',
+  dsh: 'DeepSeek Harness',
   'claude-desktop': 'Claude Desktop'
 }
 

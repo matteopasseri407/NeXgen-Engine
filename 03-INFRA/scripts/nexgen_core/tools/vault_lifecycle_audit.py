@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
+from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_vault_data
 
 ROOT = resolve_vault_data().resolve()
@@ -200,19 +201,19 @@ def is_relaxed(note: Note, prefixes: tuple[str, ...]) -> bool:
 def print_section(title: str, rows: list[str], limit: int) -> None:
     print(f"\n## {title}")
     if not rows:
-        print("OK")
+        print(t("OK"))
         return
     for row in rows[:limit]:
         print(row)
     remaining = len(rows) - limit
     if remaining > 0:
-        print(f"... +{remaining} more")
+        print(t("... +{remaining} more", remaining=remaining))
 
 
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
     """Parse the read-only audit options."""
-    parser = argparse.ArgumentParser(prog="nexgen vault lifecycle", description="Read-only KnowledgeVault lifecycle audit.")
-    parser.add_argument("--today", default=date.today().isoformat(), help="YYYY-MM-DD, defaults to today.")
+    parser = argparse.ArgumentParser(prog="nexgen vault lifecycle", description=t("Read-only KnowledgeVault lifecycle audit."))
+    parser.add_argument("--today", default=date.today().isoformat(), help=t("YYYY-MM-DD, defaults to today."))
     parser.add_argument("--stale-days", type=int, default=60)
     parser.add_argument("--large-lines", type=int, default=300)
     parser.add_argument("--limit", type=int, default=40)
@@ -300,30 +301,30 @@ def _print_report(today, notes, relaxed_prefixes, generated_dirs, status_counts,
                   no_frontmatter, missing_status, missing_type, missing_date,
                   status_other, stale, large, historical, handoff, limit) -> None:
     """Print the collected audit findings in their existing order."""
-    print("KnowledgeVault lifecycle audit")
-    print(f"Date: {today.isoformat()}")
-    print(f"Markdown notes: {len(notes)}")
+    print(t("KnowledgeVault lifecycle audit"))
+    print(t("Date: {date}", date=today.isoformat()))
+    print(t("Markdown notes: {count}", count=len(notes)))
     if relaxed_prefixes:
-        print("Relaxed prefixes: " + ", ".join(relaxed_prefixes))
+        print(t("Relaxed prefixes: {names}", names=", ".join(relaxed_prefixes)))
     if generated_dirs:
-        print("Generated dirs: " + ", ".join(generated_dirs))
-    print("Status counts: " + ", ".join(f"{k}={v}" for k, v in sorted(status_counts.items())) if status_counts else "Status counts: none")
+        print(t("Generated dirs: {names}", names=", ".join(generated_dirs)))
+    print(t("Status counts: {counts}", counts=", ".join(f"{k}={v}" for k, v in sorted(status_counts.items())) if status_counts else t("none")))
 
     payload_rows = []
     for rel in generated_dirs:
         payload_rows.append(f"{human_size(dir_size(ROOT / rel))}\t{rel}")
-    print_section("Generated or bulky payloads", payload_rows, limit)
-    print_section("No frontmatter outside accepted generated paths", no_frontmatter, limit)
-    print_section("Missing status", missing_status, limit)
-    print_section("Missing type outside relaxed prefixes", missing_type, limit)
-    print_section("Missing review/update date outside relaxed prefixes", missing_date, limit)
-    print_section("Non-standard status outside relaxed prefixes", status_other, limit)
-    print_section("Stale by review date", [row for _, row in sorted(stale, reverse=True)], limit)
-    print_section("Large notes", [f"{lines} lines\t{rel}" for lines, rel in sorted(large, reverse=True)], limit)
-    print_section("Historical or superseded hints near top", historical, limit)
-    print_section("Handoff notes still in the vault (delete once the task is done, per AGENTS.md)", handoff, limit)
+    print_section(t("Generated or bulky payloads"), payload_rows, limit)
+    print_section(t("No frontmatter outside accepted generated paths"), no_frontmatter, limit)
+    print_section(t("Missing status"), missing_status, limit)
+    print_section(t("Missing type outside relaxed prefixes"), missing_type, limit)
+    print_section(t("Missing review/update date outside relaxed prefixes"), missing_date, limit)
+    print_section(t("Non-standard status outside relaxed prefixes"), status_other, limit)
+    print_section(t("Stale by review date"), [row for _, row in sorted(stale, reverse=True)], limit)
+    print_section(t("Large notes"), [t("{lines} lines", lines=lines) + "\t" + rel for lines, rel in sorted(large, reverse=True)], limit)
+    print_section(t("Historical or superseded hints near top"), historical, limit)
+    print_section(t("Handoff notes still in the vault (delete once the task is done, per AGENTS.md)"), handoff, limit)
 
-    print("\nThis is an audit list, not an automatic deletion list.")
+    print("\n" + t("This is an audit list, not an automatic deletion list."))
 
 
 if __name__ == "__main__":

@@ -139,6 +139,8 @@ def test_a_refusal_outside_a_bots_chat_is_one_clear_line(world, capsys):
     assert code == 1
     assert "It has to be run from a bot, in chat" in out
     assert len(world.creates()) == 1  # it stops at the first refusal instead of repeating it
+    # What it did not send is not printed as if it had gone: the commands come under a line that says so.
+    assert "orca bot create" in out and out.index("Not offered") < out.index("orca bot create")
 
 
 def test_offer_leaves_a_server_role_alone_on_a_workstation_unless_asked_by_name(world, capsys):

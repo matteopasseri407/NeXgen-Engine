@@ -21,6 +21,13 @@ def add_no_sync(parser) -> None:
                         help=t("Change the manifest only; align later with 'nexgen sync'"))
 
 
+def _repeated_keys() -> list[str]:
+    from nexgen_core.checks.manifest_duplicates import duplicate_notes
+    from nexgen_core.paths import resolve_vault_data
+
+    return duplicate_notes(resolve_vault_data())
+
+
 def settle(args, code: int, message: str, payload: dict | None, align: Callable[[], dict], *,
            what: str, error_remedy: str) -> int:
     """Print the result of one manifest edit, aligning it first when that is due."""
@@ -41,10 +48,16 @@ def settle(args, code: int, message: str, payload: dict | None, align: Callable[
     else:
         outcome = align()
     payload.update(outcome)
+    # A manifest written by hand can repeat a key (the last one wins): the edit keeps it, and says so.
+    notes = _repeated_keys()
+    if notes:
+        payload["warnings"] = notes
     if as_json:
         machine_out.emit({"ok": True, **payload})
         return 0
     print(message)
+    for note in notes:
+        print(f"  ! {note}")
     extra = apply_change.sentence(outcome, what=what) or (
         t("Run 'nexgen sync' when you are done to align it.") if outcome.get("needs_sync") else "")
     if extra:
