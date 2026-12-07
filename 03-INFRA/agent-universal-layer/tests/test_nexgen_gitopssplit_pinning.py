@@ -213,3 +213,58 @@ def test_inspect_git_state_stops_at_the_first_failing_step(tmp_path: Path) -> No
     (repo / ".git" / "MERGE_HEAD").write_text(_run_git(repo, "rev-parse", "HEAD") + "\n", encoding="utf-8")
     conflicted = git_ops.inspect_git_state(repo)
     assert conflicted.state is GitState.CONFLICTED and "merge" in conflicted.message
+
+
+def _bare(path: Path) -> Path:
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(path)], check=True, capture_output=True, timeout=30)
+    return path
+
+
+def test_publish_pushes_ahead_work_and_never_overwrites_a_mirror_with_its_own_commits(tmp_path: Path) -> None:
+    from nexgen_core import git_ops_publish
+
+    assert git_ops.publish_changes is git_ops_publish.publish_changes
+    assert git_ops.fast_forward_merge is git_ops_publish.fast_forward_merge
+    origin, mirror = _bare(tmp_path / "origin.git"), _bare(tmp_path / "mirror.git")
+    repo = _init_repo(tmp_path / "work")
+    _commit_file(repo, "note.md", "one", "seed")
+    _run_git(repo, "remote", "add", "origin", str(origin))
+    _run_git(repo, "remote", "add", "backup", str(mirror))
+    _run_git(repo, "push", "-q", "origin", "main")
+    other = _init_repo(tmp_path / "other")
+    _run_git(other, "remote", "add", "backup", str(mirror))
+    _commit_file(other, "extra.md", "mirror only", "mirror-only commit")
+    _run_git(other, "push", "-q", "backup", "main")
+
+    (repo / "note.md").write_text("two", encoding="utf-8")
+    ok, message = git_ops.publish_changes(
+        repo, "main", "origin", mirrors=["backup"], commit_msg="edit note", files_to_commit=["note.md"],
+    )
+
+    assert ok is True and "backup" in message and "1" in message  # primary published, mirror left alone
+    assert _run_git(origin, "log", "-1", "--format=%s", "main") == "edit note"
+    assert _run_git(mirror, "log", "-1", "--format=%s", "main") == "mirror-only commit"
+    again_ok, again = git_ops.publish_changes(repo, "main", "origin")
+    assert again_ok is True and again  # nothing new to publish is still a success, with a message
+
+
+def test_publish_stops_when_the_remote_moved_under_an_explicit_file_commit(tmp_path: Path) -> None:
+    origin = _bare(tmp_path / "origin.git")
+    repo = _init_repo(tmp_path / "work")
+    _commit_file(repo, "note.md", "one", "seed")
+    _run_git(repo, "remote", "add", "origin", str(origin))
+    _run_git(repo, "push", "-q", "origin", "main")
+    rival = tmp_path / "rival"
+    subprocess.run(["git", "clone", "-q", str(origin), str(rival)], check=True, capture_output=True, timeout=30)
+    _run_git(rival, "config", "user.email", "t@example.com")
+    _run_git(rival, "config", "user.name", "T")
+    _commit_file(rival, "rival.md", "theirs", "rival commit")
+    _run_git(rival, "push", "-q", "origin", "main")
+
+    (repo / "note.md").write_text("mine", encoding="utf-8")
+    ok, message = git_ops.publish_changes(repo, "main", "origin", commit_msg="mine", files_to_commit=["note.md"])
+
+    assert ok is False and "origin/main" in message
+    assert _run_git(repo, "log", "-1", "--format=%s") == "mine"  # the selected commit stays local
+    assert _run_git(origin, "log", "-1", "--format=%s", "main") == "rival commit"
+    assert git_ops.list_quarantine_branches(repo) == []
