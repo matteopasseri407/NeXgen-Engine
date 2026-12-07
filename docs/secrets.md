@@ -24,7 +24,11 @@ them to the assistants and servers that need them. You type a key once; nobody e
 - `nexgen secret list`: the names stored, never a value.
 
 `--json` gives one JSON object; `--dry-run` shows what `set` and `remove` would do and changes nothing.
-The old name `nexgen-secrets` still works and means the same.
+
+**If you already had a manager in your Vault** (`03-INFRA/scripts/nexgen-secrets.py`):
+- The old name `nexgen-secrets` keeps launching that one, untouched, so your scripts keep working; `nexgen secret` is always the engine's.
+- Without a manager of your own, `nexgen-secrets` goes to the engine's, and `set-host`, `rename` and `doctor` still answer; `get` and `set-oauth` do not (a stored value is never printed), and say what to use.
+- The deposit is the same file under the same machine key: the engine reads what your manager wrote, with no conversion.
 
 ## What a bot can and cannot do
 

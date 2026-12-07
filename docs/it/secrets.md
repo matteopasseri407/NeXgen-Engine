@@ -24,7 +24,11 @@ e le dà agli assistenti e ai server che le usano. La scrivi una volta; nessun a
 - `nexgen secret list`: i nomi salvati, mai un valore.
 
 `--json` dà un solo oggetto JSON; `--dry-run` mostra cosa farebbero `set` e `remove` senza cambiare niente.
-Il vecchio nome `nexgen-secrets` funziona ancora e vale lo stesso.
+
+**Se avevi già un gestore nel tuo Vault** (`03-INFRA/scripts/nexgen-secrets.py`):
+- Il vecchio nome `nexgen-secrets` continua a lanciare quello, intatto, così i tuoi script funzionano; `nexgen secret` è sempre quello del motore.
+- Senza un gestore tuo, `nexgen-secrets` va a quello del motore, e `set-host`, `rename` e `doctor` rispondono ancora; `get` e `set-oauth` no (un valore salvato non si stampa mai) e dicono cosa usare.
+- Il deposito è lo stesso file con la stessa chiave di macchina: il motore legge ciò che ha scritto il tuo gestore, senza conversione.
 
 ## Cosa può e non può fare un bot
 
