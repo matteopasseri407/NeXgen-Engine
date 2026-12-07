@@ -65,7 +65,8 @@ def check_scheduled_run(home: Path, state_dir: Path) -> CheckOutcome:
                 id=_CHECK, severity=Severity.BROKEN,
                 message=t("The last scheduled sync failed ({result}, exit code {code}).",
                           result=result["Result"], code=result.get("ExecMainStatus", "?")),
-                action=t("Run 'nexgen sync', and if the next run fails too read 'journalctl --user -u agent-sync.service'."))
+                action=t("Run 'nexgen sync', and if the next run fails too read 'journalctl --user -u {unit}'.",
+                         unit=_SYNC_UNIT))
     hours = _hours_since_completed(state_dir)
     if hours is None:
         return CheckOutcome(id=_CHECK, severity=Severity.UNDETERMINED,

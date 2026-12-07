@@ -3062,7 +3062,7 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen browser mode headless' (or 'nexgen browser mode off').": "Lancia 'nexgen browser mode headless' (oppure 'nexgen browser mode off').",
     'No recurring sync is installed here: its last run was not checked.': 'Qui non è installato nessun sync ricorrente: la sua ultima corsa non è stata controllata.',
     'The last scheduled sync failed ({result}, exit code {code}).': "L'ultimo sync pianificato è fallito ({result}, codice di uscita {code}).",
-    "Run 'nexgen sync', and if the next run fails too read 'journalctl --user -u agent-sync.service'.": "Lancia 'nexgen sync' e, se anche la prossima corsa fallisce, leggi 'journalctl --user -u agent-sync.service'.",
+    "Run 'nexgen sync', and if the next run fails too read 'journalctl --user -u {unit}'.": "Lancia 'nexgen sync' e, se anche la prossima corsa fallisce, leggi 'journalctl --user -u {unit}'.",
     'No completed sync is recorded here yet.': 'Qui non risulta ancora nessun sync completato.',
     "Run 'nexgen sync' once, then 'nexgen doctor' again.": "Lancia 'nexgen sync' una volta, poi di nuovo 'nexgen doctor'.",
     'No sync has completed for {hours} hours: the scheduled one is not working.': 'Nessun sync è arrivato in fondo da {hours} ore: quello pianificato non sta funzionando.',

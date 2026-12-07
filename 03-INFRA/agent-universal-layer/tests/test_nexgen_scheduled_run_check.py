@@ -50,6 +50,16 @@ def test_a_unit_whose_last_run_failed_is_a_failure_even_with_a_recent_cycle(mach
     assert "nexgen sync" in outcome.action and "journalctl" in outcome.action
 
 
+def test_the_remedy_names_the_unit_that_was_judged(machine, monkeypatch):
+    """Written into the sentence, `agent-sync.service` read as the retired `agent-sync` command."""
+    monkeypatch.setattr(scheduled_run, "_SYNC_UNIT", "other.service")
+    monkeypatch.setattr(scheduled_run, "_schedule_file", lambda home: Path(__file__))
+
+    outcome = machine("linux", show="Result=exit-code\nExecMainStatus=2")
+
+    assert "journalctl --user -u other.service" in outcome.action
+
+
 @pytest.mark.parametrize("platform", ["linux", "win32"])
 def test_a_schedule_that_has_not_completed_for_hours_is_a_failure(machine, platform):
     outcome = machine(platform, hours_ago=6)
