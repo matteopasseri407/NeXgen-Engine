@@ -143,10 +143,13 @@ export default function StrumentiPanel() {
             <Text size="sm" weight="semibold">
               Skill
             </Text>
+            <Text size="xs" muted>
+              Aggiungere o togliere skill dal pannello non è ancora disponibile: il motore gestisce solo gli interruttori per CLI (le dichiarazioni stanno in skills.manifest.yaml).
+            </Text>
             {skills.length === 0 ? (
               <EmptyState
                 title="Nessuna skill"
-                description="Il motore non ne ha dichiarate. Le aggiungi con nexgen skill, dal terminale."
+                description="Il motore non ne ha dichiarate. Dichiarale in skills.manifest.yaml, poi lancia nexgen sync."
                 icon="puzzle"
               />
             ) : (

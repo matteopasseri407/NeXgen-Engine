@@ -257,3 +257,13 @@ test('aggiungi server MCP: modulo corto con anteprima --dry-run e conferma', asy
   assert.ok(view.find({ text: /Fatto: il server playwright è stato aggiunto/ }))
   await view.unmount()
 })
+
+test('skill: nessun bottone inventato per aggiungere o togliere, solo interruttori per CLI e nota chiara', async () => {
+  const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
+  const view = await mount(panel, { host })
+
+  assert.equal(view.find({ testId: 'remove:vault-save' }), null)
+  assert.equal(view.find({ testId: 'add-skill:open' }), null)
+  assert.ok(view.find({ text: /Aggiungere o togliere skill dal pannello non è ancora disponibile/ }))
+  await view.unmount()
+})
