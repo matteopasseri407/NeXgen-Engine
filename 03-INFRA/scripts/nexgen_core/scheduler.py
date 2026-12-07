@@ -29,8 +29,10 @@ from nexgen_core.files import prune_backups
 from nexgen_core.i18n import t
 from nexgen_core.retired_update_check import remove_update_check_files
 from nexgen_core.scheduler_startup import _install_startup_fallback, remove_startup_fallback
+from nexgen_core.scheduler_launcher import _render_wrapper, _scheduled_task_shim
 from nexgen_core.scheduler_templates import (
-    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE, task_is_hidden,
+    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, task_is_hidden,
+    _VBS_TEMPLATE,  # noqa: F401 - still importable from here
 )
 
 IS_WINDOWS = sys.platform == "win32"
@@ -304,30 +306,6 @@ def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
         log(f"scheduled-task: removed the retired '{LEGACY_UPDATE_CHECK_TASK}' task")
 
 
-def _render_wrapper(
-    *,
-    script_path: Path,
-    engine_root: Path,
-    vault_data: Path,
-    vault: Path,
-    branch: str,
-    mode: str,
-) -> str:
-    """Renders the hidden VBS wrapper without touching the filesystem."""
-
-    def vbs_string(value: Path | str) -> str:
-        return str(value).replace('"', '""')
-
-    return _VBS_TEMPLATE.format(
-        script=vbs_string(script_path),
-        engine_root=vbs_string(engine_root),
-        vault_data=vbs_string(vault_data),
-        vault=vbs_string(vault),
-        branch=vbs_string(branch),
-        mode=mode,
-    )
-
-
 def _install_wrapper(
     path: Path,
     content: str,
@@ -345,26 +323,6 @@ def _install_wrapper(
     if changed:
         log(f"scheduled-task: {label}")
     return changed
-
-
-def _scheduled_task_shim(home: Path, log: Callable[[str], None]) -> Path | None:
-    """Find the existing launcher or report why no task can be installed."""
-    # The shim `install_shims` wrote earlier in the cycle: current launcher
-    # name first, the historical alias as fallback.
-    script_path = home / ".local" / "bin" / "nexgen.cmd"
-    if not script_path.is_file():
-        script_path = home / ".local" / "bin" / "agent-sync.cmd"
-    if not script_path.is_file():
-        warning = t(
-            "The scheduled task was not installed: {path} does not exist yet. "
-            "Run 'nexgen init' to create it; the next run tries again.",
-            path=script_path,
-        )
-        log(warning)
-        print(warning, file=sys.stderr)
-        return None
-
-    return script_path
 
 
 def _install_heartbeat_task(
