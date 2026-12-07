@@ -27,7 +27,10 @@ COMMANDS = [
     "nexgen update --yes", "nexgen mcp plan --json", "nexgen mcp target <name> --cli <cli> on|off --json",
     "nexgen mcp add", "nexgen mcp remove <name> --json", "nexgen skill list --json",
     "nexgen skill target <name> --cli <cli> on|off --json", "nexgen team plan --json", "nexgen team offer",
-    "nexgen orca plan --json",
+    "nexgen orca plan --json", "nexgen update --check --json", "nexgen update --yes --json",
+    "nexgen skills update --check --json", "nexgen mcp update --check --json", "nexgen skills update --show <name>",
+    "nexgen skills update --json", "--approve <name>", "nexgen local status --json", "nexgen local use <name> --json",
+    "nexgen local stop --json",
 ]
 
 
@@ -51,6 +54,57 @@ def test_the_body_maps_every_request_to_its_command():
 
     for command in COMMANDS:
         assert command in body, command
+
+
+def _leaf_options(tokens: list[str]) -> set[str] | None:
+    """The flags the real parser accepts for the verbs at the start of `tokens`, or None if a verb is unknown."""
+    import argparse
+    import contextlib
+    import io
+
+    from nexgen_core.cli import build_parser, main
+
+    if tokens[0] == "update":  # the verb forwards its flags to the updater's own parser
+        from nexgen_core.updater import build_parser as updater_parser
+
+        return {o for a in updater_parser()._actions for o in a.option_strings}
+    if tokens[0] == "local":  # the lane has its own parser: ask it
+        if len(tokens) < 2:
+            return set()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            try:
+                main(["local", tokens[1], "--help"])
+            except SystemExit as stop:
+                if stop.code not in (0, None):
+                    return None
+        return set(re.findall(r"--[a-z][a-z-]*", out.getvalue()))
+    parser = build_parser()
+    for token in tokens:
+        subs = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
+        if not subs or token not in subs[0].choices:
+            break
+        parser = subs[0].choices[token]
+    if parser.prog == "nexgen":
+        return None
+    return {o for a in parser._actions for o in a.option_strings}
+
+
+def test_every_command_the_skill_cites_exists_in_the_merged_parser():
+    _, body = _frontmatter()
+    body = body.replace("\|", "|")
+    cited = re.findall(r"`(nexgen [^`]+)`", body)
+    assert len(cited) >= 20
+
+    for command in cited:
+        command = re.sub(r"\(.*?\)", "", command)
+        tokens = [t for t in command.split()[1:] if not t.startswith("<") and t != "..." and "|" not in t]
+        verbs = [t for t in tokens if not t.startswith("-")]
+        flags = [t for t in tokens if t.startswith("--")]
+        options = _leaf_options(verbs)
+        assert options is not None, f"the skill cites '{command}' but the parser has no such verb"
+        for flag in flags:
+            assert flag in options, f"the skill cites '{command}' but the verb has no {flag}"
 
 
 def test_the_body_states_the_rules_a_phone_chat_needs():
