@@ -25,7 +25,8 @@ def test_orca_plan_on_a_fresh_orca_lists_what_is_left(world, capsys, monkeypatch
     assert steps["orca"]["status"] == "done" and "1.4.292" in steps["orca"]["note"]
     assert steps["server-secrets"]["status"] == "not-applicable"
     assert steps["panel"]["status"] == "todo" and steps["panel"]["who"] == "person"
-    assert steps["panel"]["command"].startswith("orca plugin install ")
+    folder = (Path(__file__).resolve().parents[3] / "orca-plugin").as_posix()
+    assert steps["panel"]["command"] == f"orca plugin install {folder}"
     assert steps["team"] == {**steps["team"], "status": "todo", "who": "bot", "command": "nexgen team offer"}
     assert steps["machine-bot"]["command"] == "nexgen team offer --role machine"
     assert steps["automation:machine:weekly-health-check"]["command"].startswith("orca automations create --name ")
@@ -35,7 +36,7 @@ def test_orca_plan_on_a_fresh_orca_lists_what_is_left(world, capsys, monkeypatch
 def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     world.set(bots=[_bot("coordinator"), _bot("developer"), _bot("machine@pc-1")],
-              plugins=[{"pluginKey": "nexgen.panel", "name": "NeXgen"}],
+              plugins=[{"pluginKey": "local.nexgen", "name": "NeXgen"}],
               automations=[{"name": "Machine pc-1: Weekly health check"}])
 
     _, out = _run(capsys, "orca", "plan", "--json")
@@ -78,6 +79,24 @@ def test_orca_plan_on_linux_asks_for_the_fix_when_the_server_unit_misses_the_dep
 
     step = _steps(out)["server-secrets"]
     assert step["status"] == "todo" and step["command"] == "nexgen doctor --fix" and "secrets deposit" in step["note"]
+
+
+def test_orca_plan_recognises_the_panel_by_the_id_in_its_manifest(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    world.set(plugins=[{"pluginKey": "local.nexgen-lookalike"}, {"pluginKey": "other.panel"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert _steps(out)["panel"]["status"] == "todo"  # a name that merely contains "nexgen" is not the panel
+
+
+def test_orca_plan_has_no_panel_step_to_run_when_the_install_carries_no_plugin_folder(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("nexgen_core.orca_plan.PLUGIN_DIRNAME", "no-such-folder")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert _steps(out)["panel"]["status"] == "not-applicable"
 
 
 def test_orca_plan_without_orca_says_so_and_does_not_fail(world, capsys, monkeypatch, tmp_path):

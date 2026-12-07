@@ -10,6 +10,7 @@ approval or the keyboard is theirs).
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -24,8 +25,9 @@ from nexgen_core.paths import resolve_home
 from nexgen_core.report import Severity
 from nexgen_core.team_roles import Role
 
-#: The catalog id of the NeXgen panel plugin; Orca asks the person to approve it.
-PANEL_PLUGIN = "nexgen.panel"
+#: Where the plugin folder sits next to the engine's `03-INFRA`, and the manifest that names it.
+PLUGIN_DIRNAME = "orca-plugin"
+PLUGIN_MANIFEST = "orca-plugin.json"
 
 
 def _step(step_id: str, status: str, who: str, command: str, note: str = "") -> dict:
@@ -43,6 +45,36 @@ def _listed(state: team_plan.OrcaState, group: str, key: str) -> list[dict]:
     result = _json(state.binary, group, "list", "--json") if state.binary else None
     items = result.get(key) if result else None
     return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+
+
+def _plugin_id(plugin_dir: Path | None) -> str | None:
+    """The `id` the plugin's own manifest declares, or None when the folder or the manifest is not there."""
+    if plugin_dir is None:
+        return None
+    try:
+        manifest = json.loads((plugin_dir / PLUGIN_MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # nexgen: allow reason="a missing or broken manifest means there is no plugin to install from here"
+        return None
+    plugin_id = manifest.get("id") if isinstance(manifest, dict) else None
+    return plugin_id if isinstance(plugin_id, str) and plugin_id else None
+
+
+def _panel_step(state: team_plan.OrcaState, plugin_dir: Path | None) -> dict:
+    """Installed when Orca lists a plugin whose id is the manifest's, whoever published it.
+
+    Orca keys a plugin `<publisher>.<id>`: one installed from a folder is `local.<id>`. The command is the
+    folder install with this machine's own path, so it is the one the person can run as printed.
+    """
+    plugin_id = _plugin_id(plugin_dir)
+    if plugin_id is None:
+        return _step("panel", "not-applicable", "person", "", t("This install carries no Orca plugin folder."))
+    command = shlex.join(["orca", "plugin", "install", plugin_dir.as_posix()])
+    if not _has_screen():
+        return _step("panel", "not-applicable", "person", command, t("No screen here."))
+    keys = {str(p.get("pluginKey", "")) for p in _listed(state, "plugin", "plugins")}
+    installed = any(key == plugin_id or key.partition(".")[2] == plugin_id for key in keys)
+    return _step("panel", "done" if installed else "todo", "person", command,
+                 "" if installed else t("Orca asks the person to approve it."))
 
 
 def _secrets_step(vault_data: Path, home: Path | None) -> dict:
@@ -77,7 +109,7 @@ def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.Or
 
 
 def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, host: str | None = None, *,
-                home: Path | None = None) -> list[dict]:
+                plugin_dir: Path | None = None, home: Path | None = None) -> list[dict]:
     """The checklist, in the order a person would do it."""
     host = host or socket.gethostname()
     present = state.binary is not None
@@ -85,13 +117,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
     steps = [_step("orca", "done" if present else "todo", "person",
                    t("Install Orca from https://orca.dev and open it once"),
                    t("Orca {version}", version=state.version) if present else "")]
-    steps.append(_secrets_step(vault_data, home))
-    if _has_screen():
-        installed = any("nexgen" in str(p.get("pluginKey", "")).lower() for p in _listed(state, "plugin", "plugins"))
-        steps.append(_step("panel", "done" if installed else "todo", "person", f"orca plugin install {PANEL_PLUGIN}",
-                           t("Orca asks the person to approve it.") if not installed else ""))
-    else:
-        steps.append(_step("panel", "not-applicable", "person", f"orca plugin install {PANEL_PLUGIN}", t("No screen here.")))
+    steps += [_secrets_step(vault_data, home), _panel_step(state, plugin_dir)]
     entries = team_plan.build_plan(core, state, vault_data, host)
     here = [e for e in entries if e["placement"] == "here"]
     base = [e for e in here if e["id"] != "machine"]

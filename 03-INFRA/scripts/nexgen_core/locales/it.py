@@ -1665,6 +1665,8 @@ MESSAGES: dict[str, str] = {
         "Installa Orca da https://orca.dev e aprilo una volta",
     "Orca {version}":
         "Orca {version}",
+    "This install carries no Orca plugin folder.":
+        "Questa installazione non ha la cartella del plugin di Orca.",
     "Orca asks the person to approve it.":
         "Orca chiede alla persona di approvarlo.",
     "No screen here.":

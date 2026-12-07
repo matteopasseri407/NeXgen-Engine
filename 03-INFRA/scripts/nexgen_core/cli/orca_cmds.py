@@ -18,15 +18,17 @@ from nexgen_core.team_roles import TeamError, load_team, team_dir
 
 def cmd_orca_plan(args) -> int:
     """Each step with its state, its command and who runs it."""
+    engine_root = resolve_engine_root()
     try:
-        core = [r for r in load_team(team_dir(resolve_engine_root())) if r.pack == "core"]
+        core = [r for r in load_team(team_dir(engine_root)) if r.pack == "core"]
     except TeamError as exc:
         print(t("The role files are not valid:"))
         for problem in exc.problems:
             print(f"  - {problem}")
         return 2
     state = team_plan.read_orca()
-    steps = orca_plan.build_steps(core, state, resolve_vault_data())
+    steps = orca_plan.build_steps(core, state, resolve_vault_data(),
+                                  plugin_dir=engine_root.parent / orca_plan.PLUGIN_DIRNAME)
     if args.json:
         print(json.dumps({"orca": orca_json(state), "steps": steps}, indent=2, ensure_ascii=False))
         return 0
