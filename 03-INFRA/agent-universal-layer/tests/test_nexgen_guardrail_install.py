@@ -593,15 +593,15 @@ def test_codex_registers_our_hook_and_leaves_every_hook_a_person_wrote_alone(tmp
     action = rt.install_guardrail(home, _body(tmp_path), HOOKS)
 
     entries = _codex_entries(hooks_path)
-    # First, because Codex records consent by position: the person's group keeps its bytes
-    # and moves one slot down.
-    assert entries[0] == {
+    # Last, because Codex records consent by position: the person's group keeps its bytes
+    # and its slot, and ours takes the next one.
+    assert entries[0] == PERSONS_CODEX_HOOKS["hooks"]["PreToolUse"][0]
+    assert entries[1] == {
         "matcher": "Bash",
         "hooks": [{"type": "command",
                    "command": f'node "{home / ".codex" / "codex-guardrail-adapter.mjs"}"',
                    "timeout": 10}],
     }
-    assert entries[1] == PERSONS_CODEX_HOOKS["hooks"]["PreToolUse"][0]
     written = json.loads(hooks_path.read_text(encoding="utf-8"))["hooks"]
     assert written["UserPromptSubmit"] == PERSONS_CODEX_HOOKS["hooks"]["UserPromptSubmit"]
     assert written["Stop"] == PERSONS_CODEX_HOOKS["hooks"]["Stop"]
@@ -631,8 +631,8 @@ def test_the_codex_hook_is_found_by_its_command_not_by_its_position(tmp_path):
     action = CodexRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
 
     entries = _codex_entries(hooks_path)
-    assert len(entries) == 2 and entries[0]["hooks"][0]["timeout"] == 10
-    assert entries[1] == PERSONS_CODEX_HOOKS["hooks"]["PreToolUse"][0]
+    assert len(entries) == 2 and entries[1]["hooks"][0]["timeout"] == 10
+    assert entries[0] == PERSONS_CODEX_HOOKS["hooks"]["PreToolUse"][0]
     assert "updated" in action
 
 
@@ -644,7 +644,7 @@ def _a_foreign_hook_lands_in_front_of_ours(hooks_path: Path) -> None:
 
 
 def test_a_foreign_group_in_front_of_ours_lends_us_no_trust(tmp_path):
-    """Codex consents by position: the hash at :1:0 is the hook that used to sit there.
+    """Codex consents by position: the hash at the slot we moved to is another hook's.
 
     Reading it as an acceptance of the declaration now at that slot is a false green: the
     guardrail would be reported trusted while Codex has never reviewed the hook it runs.
@@ -652,43 +652,50 @@ def test_a_foreign_group_in_front_of_ours_lends_us_no_trust(tmp_path):
     home, hooks_path, config_path = _codex_home(tmp_path, PERSONS_CODEX_HOOKS)
     CodexRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
     _a_foreign_hook_lands_in_front_of_ours(hooks_path)
-    assert _our_codex_index(hooks_path) == 1
-    # The hash Codex recorded for the group now at our old slot, as if it had accepted it.
-    _codex_trusts(config_path, hooks_path, 1, "sha256:belongs-to-the-group-in-front")
+    assert _our_codex_index(hooks_path) == 2
+    # The hash Codex recorded for the group now at our new slot, as if it had accepted it.
+    _codex_trusts(config_path, hooks_path, 2, "sha256:belongs-to-the-group-in-front")
 
     assert guardrail_trust(home) == UNTRUSTED
 
 
-def test_a_later_install_moves_our_hook_back_to_the_head(tmp_path):
-    home, hooks_path, _config = _codex_home(tmp_path, PERSONS_CODEX_HOOKS)
+def test_a_later_install_never_moves_a_hook_and_forgets_the_old_consent(tmp_path):
+    home, hooks_path, config_path = _codex_home(tmp_path, PERSONS_CODEX_HOOKS)
     rt = CodexRuntime()
     rt.install_guardrail(home, _body(tmp_path), HOOKS)
-    foreign = {"matcher": "Bash", "hooks": [{"type": "command", "command": "node another-tool.mjs", "timeout": 5}]}
     _a_foreign_hook_lands_in_front_of_ours(hooks_path)
+    _codex_trusts(config_path, hooks_path, 2, "sha256:belongs-to-the-group-in-front")
+    before = hooks_path.read_text(encoding="utf-8")
 
     action = rt.install_guardrail(home, _body(tmp_path), HOOKS)
 
-    entries = _codex_entries(hooks_path)
-    assert _our_codex_index(hooks_path) == 0
-    assert entries[1] == foreign
-    assert "moved" in action and "/hooks" in action
+    assert action is None
+    assert hooks_path.read_text(encoding="utf-8") == before
+    assert _our_codex_index(hooks_path) == 2
+    assert guardrail_trust(home) == UNTRUSTED  # the hash at the new slot was never an acceptance of ours
 
 
-def test_the_doctor_names_the_position_the_hook_slipped_to(tmp_path, codex_installed):
-    import nexgen_core.i18n as i18n
+def test_the_engine_hooks_go_last_and_nothing_that_is_not_ours_changes_position(tmp_path):
+    """Orca keeps two hooks of its own in this file; Codex's consent is by position, so they must not move."""
+    orca = {"hooks": {
+        "PreToolUse": [
+            {"hooks": [{"type": "command", "command": "node orca-hook.mjs pre", "timeout": 5}]},
+            {"hooks": [{"type": "command", "command": "node orca-hook.mjs pre2", "timeout": 5}]},
+        ],
+        "Stop": [{"hooks": [{"type": "command", "command": "node orca-hook.mjs stop"}]}],
+    }}
+    home, hooks_path, _config = _codex_home(tmp_path, orca)
+    rt = CodexRuntime()
 
-    home, hooks_path, config_path = _codex_home(tmp_path, PERSONS_CODEX_HOOKS)
-    CodexRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
-    _a_foreign_hook_lands_in_front_of_ours(hooks_path)
-    _codex_trusts(config_path, hooks_path, 1, "sha256:belongs-to-the-group-in-front")
-    i18n.set_language("en")
-    try:
-        outcome = check_codex_guardrail_trust(home)
-    finally:
-        i18n.set_language(None)
+    rt.install_guardrail(home, _body(tmp_path), HOOKS)
+    first = hooks_path.read_text(encoding="utf-8")
+    written = json.loads(first)["hooks"]
 
-    assert outcome.severity == Severity.WARN
-    assert "position 1" in outcome.message
+    assert written["PreToolUse"][:2] == orca["hooks"]["PreToolUse"]
+    assert len(written["PreToolUse"]) == 3 and "codex-guardrail-adapter" in written["PreToolUse"][2]["hooks"][0]["command"]
+    assert written["Stop"] == orca["hooks"]["Stop"]
+    assert rt.install_guardrail(home, _body(tmp_path), HOOKS) is None
+    assert hooks_path.read_text(encoding="utf-8") == first
 
 
 def test_the_codex_sidecar_is_strict_and_its_body_answers_before_codex_gives_up(tmp_path):

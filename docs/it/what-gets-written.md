@@ -215,6 +215,16 @@ riportare l'interruttore a `false` fa tornare i writer classici.
     l'accettazione, quindi il primo ciclo stampa cosa devi confermare, e `nexgen doctor` segnala "registrato ma non
     accettato" (e "cambiato dopo l'accettazione") finché non lo fai. `approval_policy` e `sandbox_mode` sono
     impostazioni di Codex e non vengono scritte.
+  - Promemoria di salvataggio (con o senza un corpo del guardrail): `nexgen-save-reminder.mjs` e il suo sidecar vanno nella
+    cartella di configurazione di ogni CLI, e il motore aggiunge i suoi handler **dopo** ogni hook che non è suo, così il
+    consenso posizionale di Codex per gli altri hook non viene disturbato. Claude riceve `claude-vault-checkpoint.mjs` su
+    `SessionStart`, una riga su `PreCompact` e un promemoria una volta per sessione su `Stop`; Codex gli ultimi due;
+    Antigravity solo `Stop` (non ha un evento di compattazione), sotto la chiave `nexgen-save-reminder` in
+    `~/.gemini/config/hooks.json`; OpenCode una cartella plugin `nexgen-save-reminder/` che aggiunge la riga alla
+    compattazione. `Stop` parla solo se la sessione ha fatto almeno 15 chiamate a strumenti
+    (`save_reminder_tool_calls` nel manifest dei permessi) e non ha scritto nulla tramite `vault-library`. Una riga,
+    `save_reminders: false` in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, li toglie tutti, e
+    `nexgen doctor` dice come sta.
 - Solo Windows, e solo se il tuo Vault privato contiene `03-INFRA/scripts/local-model-agent.ps1` (un adapter
   bring-your-own, mai parte del motore pubblico): quello script viene ricollegato, o copiato quando i privilegi di
   symlink mancano, in `~/.local/bin/local-model-agent.ps1`, accanto a due wrapper stabili,

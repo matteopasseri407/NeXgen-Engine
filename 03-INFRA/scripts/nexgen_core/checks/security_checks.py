@@ -14,6 +14,60 @@ from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.tools.required_rules import DEFAULT_RULES, missing_signatures
 
 
+def check_engine_rules_newer(vault_data: Path, engine_root: Path | None = None) -> CheckOutcome:
+    """Names the rules this engine ships that the Vault's own AGENTS.md does not have yet.
+
+    The Vault's AGENTS.md is the person's file: the engine never rewrites it, and the check above
+    reads the Vault's copy of `required-rules.txt` first, so a Vault cloned before a rule existed
+    stays green. A signature the engine ships, the Vault's own list lacks and the Vault's
+    AGENTS.md does not contain is a rule this machine has never received. Read-only; a WARN, not
+    drift, because nothing was lost.
+    """
+    from nexgen_core.paths import resolve_engine_root
+    from nexgen_core.tools.required_rules import load_signatures
+
+    instructions = Path("agent-universal-layer") / "instructions"
+    canon = vault_data / "03-INFRA" / instructions / "AGENTS.md"
+    own_rules = vault_data / "03-INFRA" / instructions / "required-rules.txt"
+    shipped = (engine_root or resolve_engine_root()) / instructions / "required-rules.txt"
+    if not (canon.is_file() and shipped.is_file()):
+        return CheckOutcome(
+            id="bootstrap.rules_newer",
+            severity=Severity.UNDETERMINED,
+            message=t("Could not compare the Vault's AGENTS.md with the rules this engine ships."),
+        )
+    try:
+        text = canon.read_text(encoding="utf-8")
+        known = set(load_signatures(own_rules)) if own_rules.is_file() else set()
+        new = [sig for sig in load_signatures(shipped) if sig not in known and sig not in text]
+    except OSError as exc:
+        return CheckOutcome(
+            id="bootstrap.rules_newer",
+            severity=Severity.UNDETERMINED,
+            message=t("Could not read the bootstrap or the rules: {error}", error=exc),
+        )
+    if not new:
+        return CheckOutcome(
+            id="bootstrap.rules_newer",
+            severity=Severity.OK,
+            message=t("The Vault's AGENTS.md has every rule this engine ships."),
+        )
+    return CheckOutcome(
+        id="bootstrap.rules_newer",
+        severity=Severity.WARN,
+        message=t(
+            "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.",
+            count=len(new),
+        ),
+        action=t(
+            "Copy those rules from the engine's AGENTS.md ({shipped}) into yours, and add their lines to "
+            "your required-rules.txt. The engine never rewrites your file.",
+            shipped=shipped.with_name("AGENTS.md"),
+        ),
+        detail=", ".join(new),
+    )
+
+
 def check_required_rules(vault_data: Path, engine_root: Path | None = None) -> CheckOutcome:
     """The AGENTS.md bootstrap must not lose the mandatory invariant rules.
 

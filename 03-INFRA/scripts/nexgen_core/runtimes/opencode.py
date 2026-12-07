@@ -33,6 +33,8 @@ from nexgen_core.jsonc import parse_jsonc, set_jsonc_top_level_value
 from nexgen_core.opencode_compat import supports_v2
 from nexgen_core.paths import opencode_config_path
 from nexgen_core.runtimes.base import GUARDRAIL_CORE_NAME, GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
+from nexgen_core.save_reminders import CONFIG_NAME as REMINDER_CONFIG_NAME
+from nexgen_core.save_reminders import ReminderSettings
 
 _IS_WINDOWS = sys.platform == "win32"
 
@@ -72,6 +74,8 @@ _LEGACY_PERMISSION_ACTIONS = {
 
 _ADAPTER_NAME = "opencode-guardrail-plugin.mjs"  # the engine's source file; deployed as `index.mjs` of the plugin directory
 _PLUGIN_DIRNAME = "nexgen-guardrail"
+_REMINDER_DIRNAME = "nexgen-save-reminder"
+_REMINDER_PLUGIN = "opencode-save-reminder-plugin.mjs"  # deployed as `index.mjs` of its own plugin directory
 #: What earlier engines deployed into the config directory and registered by path. OpenCode 2.0.24 refuses a file
 #: registration, so these were never loaded; they are taken back (and only these, by these names).
 _LEGACY_ADAPTERS = ("opencode-guardrail-plugin.mjs", "nexgen-guardrail-plugin.mjs")
@@ -243,6 +247,40 @@ class OpenCodeRuntime(Runtime):
 
     def guardrail_sidecar(self, home: Path) -> Path | None:
         return self._plugin_dir(home) / GUARDRAIL_SIDECAR_NAME
+
+    def _reminder_dir(self, home: Path) -> Path:
+        """The plugin directory of the save reminder, beside the guardrail's and loaded by OpenCode the same way."""
+        return self._config_path(home).parent / "plugins" / _REMINDER_DIRNAME
+
+    def install_save_reminders(self, home: Path, engine_hooks_dir: Path, settings: ReminderSettings) -> str | None:
+        """A plugin directory that adds the reminder to OpenCode's compaction; switched off, the directory goes.
+
+        OpenCode has no end-of-turn hook, so compaction is the one event this CLI carries. Nothing is
+        registered in `opencode.jsonc`, and the directory is wholly ours.
+        """
+        if not self._config_path(home).is_file():
+            return None  # OpenCode never launched here
+        plugin_dir = self._reminder_dir(home)
+        if not settings.enabled:
+            if not plugin_dir.is_dir():
+                return None
+            shutil.rmtree(plugin_dir, ignore_errors=True)
+            return f"opencode: save reminder removed from {plugin_dir}"
+        source = engine_hooks_dir / _REMINDER_PLUGIN
+        if not source.is_file():
+            raise GuardrailError(f"opencode: missing engine save reminder plugin ({source})")
+        existed = (plugin_dir / "index.mjs").is_file()
+        changed = self.deploy_bytes(plugin_dir / "index.mjs", source.read_bytes())
+        changed |= self.sync_reminder_files(plugin_dir, home, engine_hooks_dir, settings, ())
+        if not changed:
+            return None
+        return f"opencode: save reminder {'updated' if existed else 'deposited'} in the plugin directory {plugin_dir}"
+
+    def save_reminder_events(self, home: Path) -> tuple[str, ...]:
+        """`compaction` when the plugin directory is there and its sidecar says on (read-only)."""
+        plugin_dir = self._reminder_dir(home)
+        config = self.read_guardrail_sidecar(plugin_dir / REMINDER_CONFIG_NAME)
+        return ("compaction",) if (plugin_dir / "index.mjs").is_file() and config.get("enabled") is True else ()
 
     def install_guardrail(self, home: Path, hook_source: Path, engine_hooks_dir: Path) -> str | None:
         return self._install_guardrail_impl(home, hook_source, engine_hooks_dir)

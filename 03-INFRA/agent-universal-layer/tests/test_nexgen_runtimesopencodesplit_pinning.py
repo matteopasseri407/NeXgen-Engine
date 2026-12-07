@@ -123,4 +123,6 @@ def test_firme_pubbliche_invariate() -> None:
         "is_installed",
         "guardrail_sidecar",
         "install_guardrail",
+        "install_save_reminders",
+        "save_reminder_events",
     }

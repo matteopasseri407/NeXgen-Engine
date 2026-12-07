@@ -18,6 +18,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 
 from nexgen_core.errors import NexgenError
+from nexgen_core.save_reminders import ReminderSettings
 
 #: The shared JavaScript core every guardrail adapter imports, and the sidecar that
 #: tells an adapter which body to run. Both live next to the adapter in the CLI's config
@@ -106,6 +107,48 @@ class Runtime(ABC):
 
         Returns an action line if it changed something, None if already in
         order or if this CLI has no verified guardrail hookup."""
+
+    def install_save_reminders(self, home: Path, engine_hooks_dir: Path, settings: ReminderSettings) -> str | None:
+        """Registers the save reminders this CLI can carry, or takes them back when `settings` is off.
+
+        Only ever adds ours at the end of a hook list, never moves or edits a hook that is not ours.
+        Returns an action line if it changed something, None if already in order or if this CLI was
+        never launched here.
+        """
+        del home, engine_hooks_dir, settings
+        return None
+
+    def save_reminder_events(self, home: Path) -> tuple[str, ...]:
+        """The events this CLI really runs a save reminder on, read from its own files (empty if none)."""
+        del home
+        return ()
+
+    def sync_reminder_files(
+        self, directory: Path, home: Path, engine_hooks_dir: Path, settings: ReminderSettings, sources: tuple[str, ...],
+    ) -> bool:
+        """Puts the engine's `sources` and the reminders' sidecar in `directory`, or removes them when off.
+
+        True when a file was written or removed. A missing source is refused before anything is
+        written, like the guardrail's: a registration must never point at a file that is not there.
+        """
+        from nexgen_core.paths import resolve_state_dir
+        from nexgen_core.save_reminders import CONFIG_NAME, config_text
+
+        if not settings.enabled:
+            return any([self.remove_deployed(directory / name) for name in (*sources, CONFIG_NAME)])
+        bodies = {}
+        for name in sources:
+            source = engine_hooks_dir / name
+            if not source.is_file():
+                raise GuardrailError(f"{self.name}: missing engine hook file ({source})")
+            bodies[name] = source.read_bytes()
+        changed = any([self.deploy_bytes(directory / name, body) for name, body in bodies.items()])
+        config = directory / CONFIG_NAME
+        text = config_text(settings, resolve_state_dir(home))
+        if not (config.is_file() and config.read_text(encoding="utf-8") == text):
+            self.atomic_write(config, text)
+            changed = True
+        return changed
 
     # ---- shared helpers, available to every adapter -------------------
     # Disk mechanics live in exactly one place (`nexgen_core.files`): every
