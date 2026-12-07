@@ -20,8 +20,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | status, health, what is out of line | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`); `nexgen plan --json`; to repair what it can: `nexgen doctor --fix --dry-run --json`, then `nexgen doctor --fix --json` after a yes |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
 | is there an engine update | `nexgen update --check --json`, then `nexgen update --yes --json` after a yes |
-| are third-party skills or servers out of date | `nexgen skills update --check --json`, `nexgen mcp update --check --json` |
-| what a held third-party update changes | `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
+| are third-party skills or servers out of date, what a held one changes | `nexgen skills update --check --json`, `nexgen mcp update --check --json`; `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
 | update third-party skills or servers | `nexgen skills update --json` (or `nexgen mcp update --json`); a held one only after a yes: `--approve <name>` |
 | which MCP servers or skills, and where | `nexgen mcp plan --json`, `nexgen skills list --json`, `nexgen info --json` |
 | turn an MCP server or a skill on or off for a CLI | `nexgen mcp target <name> --cli <cli> on\|off --json`, `nexgen skills target <name> --cli <cli> on\|off --json` |
@@ -35,6 +34,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | which keys are missing or stored, do the servers answer | `nexgen secret status --json`, `nexgen secret list --json`, `nexgen mcp check --json`; `nexgen secret set <NAME> --dry-run --json` and `nexgen secret remove <NAME> --dry-run --json` only preview (a value is typed at the keyboard) |
 | publish the Vault | `nexgen vault push --dry-run --json`, then `nexgen vault push --json` after a yes |
 | tidy or map the notes | `nexgen vault map --json`; `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
+| memory spaces: who gets which, add or remove one, give or take a computer's access or role | `nexgen space list --json`, `nexgen space show <name> --json`; `nexgen space add <name> --title <title>`, `nexgen space remove <name>`, `nexgen space grant <space> <computer>` (`--read-only`), `nexgen space revoke <space> <computer>`, `nexgen role assign <computer> <role>`, `nexgen role unassign <computer>`: each `--dry-run --json` first, then `--json` after a yes; tell the person the `next_steps`: tokens are theirs |
 | the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer`; `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine; check it before every local job: `safe` false means a model runs outside the lock or two answer together (read `problems` for the fix) | `nexgen local status --json` |
 | use or free a local model | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
