@@ -21,6 +21,14 @@ of any engine release.
 - The commands the guard timers launch (`nexgen sync`, `nexgen heartbeat`) load the Vault's secrets deposit themselves. systemd cannot read a file whose lines are `export NAME=value`, so the units no longer point at it and each command reads it at its entry point through the same reader as the rest of the engine; a value already in the environment still wins.
 - The commands the timers start load only the names the MCP manifest declares (plus `TELEGRAM_BOT_TOKEN`) from the secrets deposit, so a provider key such as `ANTHROPIC_API_KEY` no longer switches Claude from the subscription to the paid API.
 - A check warns on Linux when the unit that runs the Orca server does not load the secrets deposit; `--fix` writes a drop-in that passes only the token names the rendered MCP configs reference, and never restarts Orca.
+- `nexgen mcp target <name> --cli <cli> on|off` and `nexgen skill target ...` turn one server or skill on or off for one CLI without a question (`--json`, `--dry-run`, a backup of the manifest first); `nexgen mcp remove <name>` deletes a server from the manifest. `nexgen skill list --json` says per skill its origin, exposure, targets, library presence and pin; `nexgen plan --json` adds `per_cli` (aligned or not, and why, for each of the four CLIs); `nexgen info --json` adds `last_sync_at`.
+- `nexgen skills update` and `nexgen mcp update` move the third-party items the guardian judged safe and say what happened, never asking a question: `--check` only looks, `--show NAME` prints what would change, `--approve NAME` moves a held item after a person said yes, `--undo NAME` takes it back, `--json` prints one summary. The hourly beat applies the safe ones too, a failed doctor puts the manifests back, and the doctor flags a duplicated manifest entry. A change is published to the other machines only when the branch is ahead of the remote by commits that touch the two manifests.
+- The Vault MCP server for a company: one key per machine (`VAULT_MCP_CLIENTS_FILE`, managed with `python -m vault_mcp_server.admin add|list|revoke`), spaces that decide what each key reads and writes, and an author on every commit a write makes. Without the clients file the server behaves as before (`docs/vault-company-access.md`).
+- `nexgen local status|use|stop` runs one local model at a time from `~/.config/nexgen/local-models.yaml`: `use` starts the model, refuses with the holder and the time when another one is in use (exit 3), and `stop` frees the machine. `nexgen doctor` checks the declaration only when the file exists (`docs/local-models.md`).
+- The optional Local role (pack `local`, tier `local`) for the team of bots: it works on sensitive data or light jobs with the local model, and asks `nexgen local use` before anything else.
+- `nexgen orca plan` adds a `local-models` step on a machine that declares local models.
+- The `nexgen-machine-manager` skill answers third-party updates, the engine update (`--check --json`, then `--yes --json`) and local models, and a test fails when a command the skill cites does not exist in the parser.
+- The Orca panel plugin reads the engine's real JSON for the update checks, `--show` and `--approve` (all with `--json`), and shows the engine's own progress lines while it updates.
 
 ### Removed
 
@@ -42,6 +50,11 @@ of any engine release.
 - A removed verb answers with a line saying where it went instead of "invalid choice".
 - `nexgen doctor --fix` drops the `modules.state.yaml` entries for modules the catalog no longer has.
 - Backups: the single backup point keeps the newest three per file and deletes only the timestamped names the engine writes; a hand-made `.bak` or local-edit copy is never touched.
+- `nexgen update` never waits for a keyboard nobody has (it exits 2 and says to run `--yes`), names and times every step, runs one update at a time, repairs an update that was cut off the next time it runs, retries a merge when another program holds a file open, and with `--json` answers with one object and a five-line summary.
+
+### Changed
+
+- Eight files that grew too large were split along their steps, moving code only (the lazy MCP frontend, the Claude Desktop entries, the legacy skill-root migration, the Vault coverage, groom and map tools, the secrets bootstrap and the lifecycle audit); the split queue went from 72 to 61 entries.
 
 ### Upgrading from 3.4.0
 
