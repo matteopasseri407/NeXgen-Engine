@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import os
 import shutil
+import site
 import stat
 import subprocess
 import sys
@@ -35,6 +36,11 @@ from nexgen_core import scratch  # noqa: E402 - the engine has to be importable 
 #: `tmp_path` exists. The gateway watches the home with one recursive handle, and
 #: the thousands of files a suite creates there are the storm it cannot fold.
 scratch.apply_to_pytest()
+
+#: A child started under a fake home must still import what the suite imports. With packages
+#: installed by `pip --user` the interpreter finds them through the home, so name the base here.
+#: A test that builds a child's environment from nothing has to pass this variable on.
+os.environ.setdefault("PYTHONUSERBASE", site.getuserbase())
 
 SENTINEL_NAME = ".b1-sandbox-sentinel"
 

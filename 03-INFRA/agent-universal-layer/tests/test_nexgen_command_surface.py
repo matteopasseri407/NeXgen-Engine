@@ -11,6 +11,7 @@ invoca. Nessun test in questo file controlla che un file esista.
 """
 from __future__ import annotations
 
+import site
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,8 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
         check=False, timeout=HELP_TIMEOUT_SECONDS,
         env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent-home-for-tests",
               "USERPROFILE": fake_home,
+              # Same packages as the suite, wherever they are installed.
+              "PYTHONUSERBASE": site.getuserbase(),
               # The child must speak UTF-8 whatever the host code page is,
               # or its accented help text is undecodable bytes here.
               "PYTHONUTF8": "1",
