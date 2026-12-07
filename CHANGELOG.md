@@ -59,6 +59,7 @@ A removed verb answers with one line saying where it went, and an upgrade remove
 - Backups keep the newest three per file and never touch a hand-made copy.
 - Antigravity's end-of-session reminder now runs and sees the saves already made.
 - A removed or mistyped option is named instead of being swallowed.
+- `nexgen mcp target ... on` turns on a server that was listed but disabled or inert, for that CLI only.
 - The installer starts on a Python that has none of the engine's libraries.
 - `nexgen secret set` and every other question no longer hang when there is no keyboard.
 - An interrupted update is finished by the next one, and a tree with your own commits on top of a release is no longer told it follows a branch. After the update from 3.4.0, the next `nexgen update` aligns the machine once and says so.

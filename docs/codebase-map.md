@@ -200,7 +200,7 @@ Engine core: single Python package, native Linux+Windows.
 - `03-INFRA/scripts/nexgen_core/runtimes/base.py`: `sidecar_content` (function, 30), `GuardrailError` (class, 58), `Runtime` (class, 70)
 - `03-INFRA/scripts/nexgen_core/runtimes/claude.py`: `adapter_name` (function, 53), `_register_guardrail_hook` (function, 58), `ClaudeRuntime` (class, 112), `checkpoint_registered` (function, 268)
 - `03-INFRA/scripts/nexgen_core/runtimes/codex.py`: `_hooks_path` (function, 62), `_trust_record_path` (function, 67), `_read_object` (function, 74), `_load_hooks` (function, 83), `_register_guardrail_hook` (function, 111), `_our_slot` (function, 163), `_definition_fingerprint` (function, 173), `_trusted_hash` (function, 179), `guardrail_trust` (function, 210), `_adapter_command` (function, 245), `CodexRuntime` (class, 250), `_remember_trust` (function, 356)
-- `03-INFRA/scripts/nexgen_core/runtimes/dsh.py`: `_installer_launcher` (function, 25), `DshRuntime` (class, 36)
+- `03-INFRA/scripts/nexgen_core/runtimes/dsh.py`: `_installer_launcher` (function, 23), `DshRuntime` (class, 34)
 - `03-INFRA/scripts/nexgen_core/runtimes/dsh_hooks.py`: `hooks_dir` (function, 30), `bridge_installed` (function, 34), `hooks_text` (function, 40), `_row` (function, 52), `_is_ours` (function, 56), `_entries` (function, 60), `linked_row` (function, 67), `_without_ours` (function, 79), `relinked_text` (function, 90), `_has_row` (function, 107), `profile_states` (function, 114), `pending` (function, 122), `linked_events` (function, 130)
 - `03-INFRA/scripts/nexgen_core/runtimes/openclaw.py`: `OpenClawRuntime` (class, 18)
 - `03-INFRA/scripts/nexgen_core/runtimes/opencode.py`: `_person_asks_to_be_prompted` (function, 50), `OpenCodeRuntime` (class, 85)
