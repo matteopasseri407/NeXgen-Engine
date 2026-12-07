@@ -96,11 +96,11 @@ def test_renderer_skips_empty_command(tmp_path, monkeypatch):
 def test_updater_refuses_unverified_without_flag():
     import inspect
 
-    from nexgen_core import updater as _updater
+    from nexgen_core import updater_cli, updater_plan
 
-    assert "--allow-unverified" in inspect.getsource(_updater.build_parser)
-    # The policy itself lives in its own function since the channel refactor
-    # (main calls it); the invariant is unchanged: the flag is read, and an
+    assert "--allow-unverified" in inspect.getsource(updater_cli.build_parser)
+    # The policy itself lives in its own function (updater_plan.gate_on_signature;
+    # the updater calls it); the invariant is unchanged: the flag is read, and an
     # unverified release refuses when it is absent.
-    src = inspect.getsource(_updater._gate_on_signature)
+    src = inspect.getsource(updater_plan.gate_on_signature)
     assert "allow_unverified" in src and "could not be verified" in src
