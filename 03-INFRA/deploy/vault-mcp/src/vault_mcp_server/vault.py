@@ -18,6 +18,7 @@ from typing import Any
 
 from .access import AccessPolicy
 from .config import Settings
+from .related import _add_related_tags
 from .spaces import SPACES_RELATIVE_PATH
 
 NOTE_EXTENSIONS = {".md", ".markdown", ".mdown", ".mdx"}
@@ -600,27 +601,7 @@ class VaultService:
             if len(related) >= search_limit:
                 return {"note": record.rel_path, "related": related[:search_limit]}
 
-        if record.tags:
-            for candidate in index.records:
-                if candidate.rel_path == record.rel_path:
-                    continue
-                lowered = candidate.rel_path.lower()
-                if lowered in seen_paths:
-                    continue
-                shared_tags = sorted(set(record.tags).intersection(candidate.tags))
-                if not shared_tags:
-                    continue
-                seen_paths.add(lowered)
-                related.append(
-                    {
-                        "path": candidate.rel_path,
-                        "title": candidate.title,
-                        "relationship": "shared_tag",
-                        "reason": f"Shared tags: {', '.join(shared_tags[:3])}",
-                    }
-                )
-                if len(related) >= search_limit:
-                    break
+        _add_related_tags(record, index, seen_paths, related, search_limit)
 
         return {"note": record.rel_path, "related": related[:search_limit]}
 
