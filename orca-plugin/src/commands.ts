@@ -96,17 +96,19 @@ export const COMMANDS = {
     '--json'
   ]),
   orcaPlan: spec('nexgen orca plan --json', false, 20_000, () => ['orca', 'plan', '--json']),
-  skillsShow: spec('nexgen skills update --show NOME', false, 30_000, (name: string) => [
+  skillsShow: spec('nexgen skills update --show NOME --json', false, 30_000, (name: string) => [
     'skills',
     'update',
     '--show',
-    named(name, 'nome')
+    named(name, 'nome'),
+    '--json'
   ]),
-  mcpShow: spec('nexgen mcp update --show NOME', false, 30_000, (name: string) => [
+  mcpShow: spec('nexgen mcp update --show NOME --json', false, 30_000, (name: string) => [
     'mcp',
     'update',
     '--show',
-    named(name, 'nome')
+    named(name, 'nome'),
+    '--json'
   ]),
   // Prova a vuoto: il motore dice cosa cambierebbe e non scrive.
   mcpTargetDry: spec('nexgen mcp target NOME --cli CLI on|off --json --dry-run', false, 30_000, (name: string, cli: string, on: boolean) => [
@@ -148,17 +150,19 @@ export const COMMANDS = {
     on ? 'on' : 'off',
     '--json'
   ]),
-  skillsApprove: spec('nexgen skills update --approve NOME', true, 110_000, (name: string) => [
+  skillsApprove: spec('nexgen skills update --approve NOME --json', true, 110_000, (name: string) => [
     'skills',
     'update',
     '--approve',
-    named(name, 'nome')
+    named(name, 'nome'),
+    '--json'
   ]),
-  mcpApprove: spec('nexgen mcp update --approve NOME', true, 110_000, (name: string) => [
+  mcpApprove: spec('nexgen mcp update --approve NOME --json', true, 110_000, (name: string) => [
     'mcp',
     'update',
     '--approve',
-    named(name, 'nome')
+    named(name, 'nome'),
+    '--json'
   ]),
   updateRun: spec('nexgen update --yes --json', true, 15 * MIN, () => ['update', '--yes', '--json'])
 } as const

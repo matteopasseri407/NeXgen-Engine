@@ -1,7 +1,7 @@
 // I lettori delle risposte del motore che nessun ramo ha ancora fissato del tutto. Tutta la
 // tolleranza sta qui: se il motore cambia un nome di campo, si cambia questo file e le forme
 // in types.ts, e nient'altro.
-import type { EngineUpdate, OrcaStep, Switches, TargetPayload, ThirdItem, ThirdState, UpdateStep } from './types'
+import type { EngineUpdate, OrcaStep, Switches, TargetPayload, ThirdCheck, ThirdItem, UpdateStep } from './types'
 
 type Obj = Record<string, unknown>
 
@@ -64,96 +64,150 @@ function stringList(value: unknown, max: number): string[] {
   if (!Array.isArray(value)) return []
   const lines: string[] = []
   for (const entry of value) {
-    const text = typeof entry === 'string' ? entry : asObject(entry) ? firstString(asObject(entry) as Obj, ['text', 'title', 'summary', 'message']) : null
-    if (text?.trim()) lines.push(text.trim())
+    if (typeof entry === 'string' && entry.trim()) lines.push(entry.trim())
     if (lines.length >= max) break
   }
   return lines
 }
 
-/** La risposta di `update --check --json`: la versione che c'è, quella nuova, le note. */
-export function readUpdateCheck(json: unknown): EngineUpdate | null {
-  const obj = asObject(json)
-  if (!obj) return null
-  const current = firstString(obj, ['current', 'installed', 'installed_version', 'version'])
-  const latest = firstString(obj, ['latest', 'newest', 'latest_version', 'newest_tag', 'target'])
-  const flag = firstBool(obj, ['update_available', 'available', 'newer', 'has_update', 'upgrade_available'])
-  if (current === null && latest === null && flag === null) return null
-  const plain = (version: string | null): string | null => (version ? version.replace(/^v/, '') : null)
-  const available = flag ?? (latest !== null && plain(latest) !== plain(current))
-  const notes = stringList(obj.changelog ?? obj.notes ?? obj.changes ?? obj.entries, 8)
-  return { current, latest, available, notes }
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
-function thirdState(raw: string | null, obj: Obj): ThirdState {
-  if (firstBool(obj, ['retired', 'removed']) === true) return 'retired'
-  if (firstBool(obj, ['pending', 'waiting', 'needs_approval']) === true) return 'waiting'
-  const word = (raw ?? '').toLowerCase()
-  if (/retir|remov|gone|drop/.test(word)) return 'retired'
-  if (/pend|wait|held|hold|review|approv|changed|new/.test(word)) return 'waiting'
-  if (/current|up.?to.?date|updated|fresh|aligned|^ok$/.test(word)) return 'current'
-  return 'unknown'
+/** Una voce `error` di `update --json`: il passo, la frase e il rimedio, oppure null. */
+function readError(value: unknown): { step: string; message: string; remedy: string } | null {
+  const obj = asObject(value)
+  const message = obj ? text(obj.message) : null
+  if (!obj || !message) return null
+  return { step: text(obj.step) ?? '', message, remedy: text(obj.remedy) ?? '' }
+}
+
+/** La risposta di `update --check --json`: da dove parte, dove arriva, le note. */
+export function readUpdateCheck(json: unknown): EngineUpdate | null {
+  const obj = asObject(json)
+  if (!obj || typeof obj.available !== 'boolean') return null
+  return { current: text(obj.from), latest: text(obj.to), available: obj.available, notes: stringList(obj.notes, 8) }
+}
+
+/** Dal motore `error` nel riepilogo di un controllo che non è riuscito, se c'è. */
+export function readUpdateError(json: unknown): string | null {
+  const obj = asObject(json)
+  return obj ? (readError(obj.error)?.message ?? null) : null
 }
 
 /** Le voci di `skills update --check --json` o `mcp update --check --json`. */
-export function readThirdParty(json: unknown, kind: 'skill' | 'mcp'): ThirdItem[] | null {
+export function readThirdParty(json: unknown, kind: 'skill' | 'mcp'): ThirdCheck | null {
   const root = asObject(json)
-  const list = Array.isArray(json)
-    ? json
-    : root
-      ? ['items', 'skills', 'servers', 'entries', 'rows', 'results', 'updates'].map((key) => root[key]).find(Array.isArray)
-      : null
-  if (!Array.isArray(list)) return null
+  if (!root || !Array.isArray(root.waiting) || !Array.isArray(root.retired)) return null
   const items: ThirdItem[] = []
-  for (const entry of list) {
+  for (const entry of root.waiting) {
     const obj = asObject(entry)
-    const name = obj ? firstString(obj, ['name', 'server', 'skill', 'id']) : null
+    const name = obj ? text(obj.name) : null
     if (!obj || !name) continue
     items.push({
       kind,
       name,
-      state: thirdState(firstString(obj, ['state', 'status', 'result']), obj),
-      reason: firstString(obj, ['reason', 'why', 'note', 'message', 'detail'])
+      state: obj.tier === 'hold' ? 'waiting' : 'ready',
+      reason: text(obj.reason),
+      from: text(obj.from),
+      to: text(obj.to),
+      approvable: obj.approvable === true && obj.refused !== true
     })
   }
-  return items
+  for (const entry of root.retired) {
+    const obj = asObject(entry)
+    const name = obj ? text(obj.name) : null
+    if (!obj || !name) continue
+    items.push({ kind, name, state: 'retired', reason: text(obj.todo), from: text(obj.version), to: null, approvable: false })
+  }
+  return { items, unchanged: typeof root.unchanged === 'number' ? root.unchanged : 0 }
 }
 
-/** Una riga che `update --yes --json` scrive mentre lavora; una riga di testo vale come passo. */
+/** `--show NOME --json`: quello che cambierebbe, in righe che una persona legge. */
+export function readThirdShow(json: unknown): string | null {
+  const obj = asObject(json)
+  if (!obj || obj.ok !== true || !text(obj.name)) return null
+  const lines = [`${text(obj.name)}: ${text(obj.from) ?? '?'} -> ${text(obj.to) ?? '?'}`]
+  const reason = text(obj.reason)
+  if (reason) lines.push(reason)
+  lines.push(...stringList(obj.reasons, 20).map((line) => `  ${line}`))
+  const files = Array.isArray(obj.files) ? obj.files.map(asObject).filter((file): file is Obj => file !== null) : []
+  if (files.length > 0) {
+    lines.push(`${files.length} file, +${obj.lines_added ?? 0} -${obj.lines_removed ?? 0} righe:`)
+    for (const file of files) lines.push(`  ${text(file.path) ?? '?'}  +${file.added ?? 0} -${file.removed ?? 0}`)
+  }
+  lines.push(...stringList(obj.notes, 10))
+  const diff = typeof obj.diff === 'string' ? obj.diff.trimEnd() : ''
+  if (diff) lines.push('', diff)
+  if (obj.truncated === true) lines.push('', '(il resto della modifica non è mostrato)')
+  return lines.join('\n')
+}
+
+/** `--approve NOME --json`: la voce è stata spostata, oppure la frase del motore sul perché no. */
+export function readThirdApproval(json: unknown, name: string): { ok: true } | { ok: false; message: string } | null {
+  const obj = asObject(json)
+  if (!obj || !Array.isArray(obj.updated)) return null
+  const moved = obj.updated.some((entry) => asObject(entry)?.name === name)
+  if (moved && obj.ok === true) return { ok: true }
+  const find = (key: string): string | null => {
+    const list = Array.isArray(obj[key]) ? (obj[key] as unknown[]) : []
+    const entry = list.map(asObject).find((item) => item?.name === name)
+    return entry ? text(entry.reason) : null
+  }
+  const note = stringList(obj.notes, 1)[0]
+  return { ok: false, message: find('rolled_back') ?? find('waiting') ?? note ?? `'${name}' non è stata spostata.` }
+}
+
+/** Il nome leggibile di un passo dell'aggiornamento del motore. */
+const STEP_LABEL: Record<string, string> = {
+  fetch: 'Cerco la versione nuova',
+  'doctor-before': 'Controllo la macchina prima',
+  merge: 'Porto il codice nuovo',
+  pin: 'Fisso la versione',
+  apply: 'Riallineo le CLI',
+  deploy: 'Distribuisco',
+  'doctor-after': 'Controllo la macchina dopo'
+}
+
+/** Una riga di avanzamento del motore ("3/6 Installo v4.0.0..."), che va su stderr con --json. */
 export function readUpdateStep(line: string): UpdateStep | null {
-  const text = line.trim()
-  if (!text) return null
-  let obj: Obj | null = null
-  try {
-    obj = asObject(JSON.parse(text))
-  } catch {
-    obj = null
-  }
-  if (!obj) return text.startsWith('{') || text.startsWith('[') ? null : { label: text, status: 'running' }
-  const label = firstString(obj, ['step', 'message', 'title', 'label', 'action', 'name'])
-  if (!label) return null
-  const state = (firstString(obj, ['status', 'state', 'result']) ?? '').toLowerCase()
-  const status = /fail|error|refus/.test(state) ? 'failed' : /ok|done|success|complete|pass/.test(state) ? 'ok' : 'running'
-  return { label, status }
+  const match = /^\s*\d+\/\d+\s+(.+?)\s*$/.exec(line)
+  return match?.[1] ? { label: match[1], status: 'running' } : null
 }
 
-/** Se `update --yes --json` ha scritto un solo documento JSON alla fine, il suo elenco di passi. */
-export function readUpdateSummary(text: string): { steps: UpdateStep[]; version: string | null } {
-  let obj: Obj | null = null
+/** L'oggetto che `update --yes --json` stampa alla fine. */
+export type UpdateReport = {
+  from: string | null
+  to: string | null
+  updated: boolean
+  rolledBack: boolean
+  steps: UpdateStep[]
+  error: { step: string; message: string; remedy: string } | null
+}
+
+export function readUpdateReport(raw: string): UpdateReport | null {
+  let obj: Obj | null
   try {
-    obj = asObject(JSON.parse(text))
+    obj = asObject(JSON.parse(raw))
   } catch {
-    obj = null
+    return null
   }
-  if (!obj) return { steps: [], version: null }
+  if (!obj || typeof obj.updated !== 'boolean') return null
   const steps: UpdateStep[] = []
-  if (Array.isArray(obj.steps)) {
-    for (const entry of obj.steps) {
-      const step = typeof entry === 'string' ? { label: entry, status: 'ok' as const } : readUpdateStep(JSON.stringify(entry))
-      if (step) steps.push(step)
-    }
+  for (const entry of Array.isArray(obj.steps) ? obj.steps : []) {
+    const row = asObject(entry)
+    const name = row ? text(row.name) : null
+    if (!row || !name) continue
+    steps.push({ label: STEP_LABEL[name] ?? name, status: row.outcome === 'ok' ? 'ok' : row.outcome === 'running' ? 'running' : 'failed' })
   }
-  return { steps, version: firstString(obj, ['version', 'current', 'to', 'installed', 'new_version']) }
+  return {
+    from: text(obj.from),
+    to: text(obj.to),
+    updated: obj.updated,
+    rolledBack: obj.rolled_back === true,
+    steps,
+    error: readError(obj.error)
+  }
 }
 
 // --- Preparazione di Orca -----------------------------------------------------------

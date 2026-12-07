@@ -135,13 +135,23 @@ export const aggiornamentiNuovo: Aggiornamenti = {
   },
   skills: {
     ok: true,
-    value: [
-      { kind: 'skill', name: 'pdf-tools', state: 'current', reason: null },
-      { kind: 'skill', name: 'seo-helper', state: 'waiting', reason: 'Lo script è cambiato dopo l\'ultima approvazione.' },
-      { kind: 'skill', name: 'old-notes', state: 'retired', reason: null }
-    ]
+    value: {
+      items: [
+        {
+          kind: 'skill',
+          name: 'seo-helper',
+          state: 'waiting',
+          reason: "Lo script è cambiato dopo l'ultima approvazione.",
+          from: 'a1b2c3d',
+          to: 'e4f5a6b',
+          approvable: true
+        },
+        { kind: 'skill', name: 'old-notes', state: 'retired', reason: null, from: '1.0.0', to: null, approvable: false }
+      ],
+      unchanged: 1
+    }
   },
-  mcp: { ok: true, value: [{ kind: 'mcp', name: 'maps', state: 'current', reason: null }] }
+  mcp: { ok: true, value: { items: [], unchanged: 1 } }
 }
 
 export const aggiornamentiVecchio: Aggiornamenti = {

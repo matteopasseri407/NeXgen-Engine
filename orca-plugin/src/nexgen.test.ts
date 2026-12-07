@@ -58,7 +58,7 @@ test('un JSON rotto non diventa un dato', async () => {
 })
 
 test('un comando che non risponde in tempo viene fermato', async () => {
-  const fake = fakeNexgen([{ match: 'info', out: '{}', lines: [] }])
+  const fake = fakeNexgen([{ match: 'info', out: '{}' }])
   try {
     const engine = findEngine(fake.path)
     const run = await runEngine(engine, COMMANDS.info.build(), 1)

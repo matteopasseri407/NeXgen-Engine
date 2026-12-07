@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { CLIS } from './clis'
 import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
-import { switchesFor } from './readers'
+import { asObject, switchesFor } from './readers'
 import type {
   Alignment,
   CliCounts,
@@ -103,7 +103,7 @@ export function findEngine(override: string): Engine {
 
 export type Run =
   | { ok: true; text: string }
-  | { ok: false; message: string; outdated: boolean }
+  | { ok: false; message: string; outdated: boolean; /** Quello che il comando ha scritto su stdout, anche quando è fallito: con --json c'è dentro il perché. */ text?: string }
 
 /** Cosa scrive argparse quando il comando o un'opzione non esistono: è un motore vecchio. */
 const OUTDATED = /invalid choice|unrecognized arguments|no such option|unknown command/i
@@ -113,7 +113,8 @@ const MAX_OUTPUT = 8 * 1024 * 1024
  * Lancia il motore e aspetta. Gli argomenti arrivano da commands.ts e sono controllati ancora
  * qui. Su Windows un launcher `.cmd` non parte senza cmd.exe: la riga che gli si passa è fatta
  * solo dal percorso, già ripulito da ogni carattere speciale, e da argomenti di lettere e cifre.
- * `onLine` riceve ogni riga man mano che il comando la scrive.
+ * `onLine` riceve ogni riga che il comando scrive su stderr man mano che la scrive: con `--json`
+ * è lì che il motore racconta l'avanzamento, mentre stdout resta l'unico oggetto finale.
  */
 export function runEngine(
   engine: Engine,
@@ -148,16 +149,16 @@ export function runEngine(
       finish({ ok: false, message: 'il comando ci mette troppo a rispondere', outdated: false })
     }, timeoutMs)
     child.stdout.on('data', (chunk) => {
+      if (out.length < MAX_OUTPUT) out += String(chunk)
+    })
+    child.stderr.on('data', (chunk) => {
       const text = String(chunk)
-      if (out.length < MAX_OUTPUT) out += text
+      if (err.length < MAX_OUTPUT) err += text
       if (!onLine) return
       pending += text
       const lines = pending.split(/\r?\n/)
       pending = lines.pop() ?? ''
       for (const line of lines) if (line.trim()) onLine(line)
-    })
-    child.stderr.on('data', (chunk) => {
-      if (err.length < MAX_OUTPUT) err += String(chunk)
     })
     child.on('error', (error) => {
       finish({ ok: false, message: error.message || 'il comando non è partito', outdated: false })
@@ -169,9 +170,22 @@ export function runEngine(
         return
       }
       const first = (err.trim() || out.trim()).split(/\r?\n/).find((line) => line.trim()) ?? ''
-      finish({ ok: false, message: first || 'il comando non ha risposto', outdated: OUTDATED.test(err) })
+      finish({ ok: false, message: reasonIn(out) ?? (first || 'il comando non ha risposto'), outdated: OUTDATED.test(err), text: out })
     })
   })
+}
+
+/** Con `--json` il perché di un errore sta nell'oggetto su stdout: `error.message` oppure la prima nota. */
+function reasonIn(out: string): string | null {
+  try {
+    const obj = asObject(JSON.parse(out))
+    const error = asObject(obj?.error)
+    const note = Array.isArray(obj?.notes) ? obj.notes.find((line): line is string => typeof line === 'string' && line.trim() !== '') : null
+    const message = typeof error?.message === 'string' && error.message.trim() ? error.message.trim() : (note ?? '').trim()
+    return message || null
+  } catch {
+    return null
+  }
 }
 
 export function parse<T>(run: Run): T | null {

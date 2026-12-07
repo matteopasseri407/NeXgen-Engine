@@ -117,31 +117,42 @@ export type TargetPayload = {
 }
 
 // --- Aggiornamenti ---------------------------------------------------------------------
-// Le forme di `update --check --json`, `skills update --check --json` e `mcp update --check
-// --json` non sono ancora scritte da nessun ramo del motore. Il pannello conosce solo queste
-// tre, e le legge con i lettori tolleranti di readers.ts: se il motore le fissa in un altro
-// modo, si cambia quel file e questi tipi.
+// Le forme vere, scritte dal motore: `update --check --json` e `update --yes --json` (un solo
+// oggetto, test_nexgen_update_json.py), `skills|mcp update --check --json` (il riepilogo di
+// thirdparty_summary.py), `--show --json` (thirdparty_show.py) e `--approve --json` (lo stesso
+// riepilogo). I lettori in readers.ts le leggono come sono: se il motore le cambia, si cambia
+// quel file e questi tipi.
 
 /** Il motore: la versione che c'è e, se c'è, quella nuova. */
 export type EngineUpdate = {
   current: string | null
   latest: string | null
   available: boolean
-  /** Le righe del registro delle modifiche, se il motore le manda (al massimo otto). */
+  /** Le righe del registro delle modifiche che il motore manda con il controllo (al massimo otto). */
   notes: string[]
 }
 
-/** Aggiornata, in attesa di un sì, ritirata dal suo autore; `unknown` quando il motore dice altro. */
-export type ThirdState = 'current' | 'waiting' | 'retired' | 'unknown'
+/**
+ * `ready`: il motore la sposta da solo (o con `update`). `waiting`: aspetta il sì di una persona.
+ * `retired`: l'autore ha ritirato questa versione.
+ */
+export type ThirdState = 'ready' | 'waiting' | 'retired'
 
-/** Una skill o un server di terzi. */
+/** Una skill o un server di terzi che richiede attenzione o che si sposterà. */
 export type ThirdItem = {
   kind: 'skill' | 'mcp'
   name: string
   state: ThirdState
   /** Il motivo scritto dal motore, per esempio perché aspetta. */
   reason: string | null
+  from: string | null
+  to: string | null
+  /** Se un sì della persona basta a spostarla (`--approve`). */
+  approvable: boolean
 }
+
+/** Il controllo di una famiglia: le voci da guardare e quante sono già all'ultima versione. */
+export type ThirdCheck = { items: ThirdItem[]; unchanged: number }
 
 /** Il risultato di un controllo che può fallire da solo, senza fermare gli altri. */
 export type Checked<T> = { ok: true; value: T } | { ok: false; message: string; outdated: boolean }
@@ -149,8 +160,8 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; message: string; 
 /** La risposta della sezione "Aggiornamenti". */
 export type Aggiornamenti = {
   engine: Checked<EngineUpdate>
-  skills: Checked<ThirdItem[]>
-  mcp: Checked<ThirdItem[]>
+  skills: Checked<ThirdCheck>
+  mcp: Checked<ThirdCheck>
 }
 
 /** Un passo dell'aggiornamento del motore, mentre avanza. */

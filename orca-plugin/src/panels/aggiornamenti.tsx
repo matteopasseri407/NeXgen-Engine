@@ -17,7 +17,7 @@ import {
   update
 } from 'orca'
 import type { PanelContext } from 'orca'
-import type { Aggiornamenti as Data, Checked, ThirdItem, ThirdResult, UpdateRun, UpdateStart, UpdateStep } from '../types'
+import type { Aggiornamenti as Data, Checked, ThirdCheck, ThirdItem, ThirdResult, UpdateRun, UpdateStart, UpdateStep } from '../types'
 
 const data = atom<Data | null>(null)
 const loading = atom(false)
@@ -187,20 +187,19 @@ function Motore({ check }: { check: Data['engine'] }) {
 }
 
 const STATE_WORD: Record<ThirdItem['state'], string> = {
-  current: 'Aggiornata',
+  ready: 'Pronta',
   waiting: 'In attesa',
-  retired: 'Ritirata',
-  unknown: 'Da guardare'
+  retired: 'Ritirata'
 }
 
 function Terzi({ skills, mcp }: { skills: Data['skills']; mcp: Data['mcp'] }) {
-  const items = [...(skills.ok ? skills.value : []), ...(mcp.ok ? mcp.value : [])]
-  const open = items.filter((item) => item.state !== 'current')
-  const upToDate = items.length - open.length
+  const open = [...(skills.ok ? skills.value.items : []), ...(mcp.ok ? mcp.value.items : [])]
+  const upToDate = (skills.ok ? skills.value.unchanged : 0) + (mcp.ok ? mcp.value.unchanged : 0)
+  const total = open.length + upToDate
   const down = [
     !skills.ok ? { what: 'le skill', check: skills } : null,
     !mcp.ok ? { what: 'gli strumenti', check: mcp } : null
-  ].filter((entry): entry is { what: string; check: Extract<Checked<ThirdItem[]>, { ok: false }> } => entry !== null)
+  ].filter((entry): entry is { what: string; check: Extract<Checked<ThirdCheck>, { ok: false }> } => entry !== null)
   return (
     <Stack gap="xs">
       <Text size="sm" weight="medium">
@@ -213,12 +212,12 @@ function Terzi({ skills, mcp }: { skills: Data['skills']; mcp: Data['mcp'] }) {
           </Text>
         </Callout>
       ))}
-      {down.length < 2 && items.length === 0 ? (
+      {down.length < 2 && total === 0 ? (
         <Text size="xs" muted>
           Non ci sono skill o strumenti di terzi su questa macchina.
         </Text>
       ) : null}
-      {items.length > 0 ? (
+      {total > 0 ? (
         <Text size="xs" muted>
           {open.length === 0
             ? `Tutto aggiornato: ${upToDate} ${upToDate === 1 ? 'voce' : 'voci'}.`
@@ -253,13 +252,18 @@ function ThirdCard({ item }: { item: ThirdItem }) {
           Il suo autore l'ha ritirata, quindi non riceve più aggiornamenti.
         </Text>
       ) : null}
+      {item.state === 'ready' ? (
+        <Text size="xs" muted>
+          Si aggiorna da sola al prossimo giro, oppure subito con nexgen {item.kind === 'skill' ? 'skills' : 'mcp'} update.
+        </Text>
+      ) : null}
       {item.state === 'waiting' ? (
         <Stack gap="xs">
           <Row gap="xs">
             <Button size="xs" variant="outline" disabled={busy !== null} onPress={() => look(item)}>
               Vedi cosa cambia
             </Button>
-            {look_ && look_.ok ? (
+            {look_ && look_.ok && item.approvable ? (
               <Button size="xs" tone="accent" disabled={busy !== null} onPress={() => approve(item)}>
                 Approva
               </Button>

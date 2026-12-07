@@ -4,7 +4,15 @@
 import { COMMANDS, safeName } from './commands'
 import { parse, runEngine } from './nexgen'
 import type { Run } from './nexgen'
-import { asObject, readThirdParty, readUpdateCheck, readUpdateStep, readUpdateSummary } from './readers'
+import {
+  asObject,
+  readThirdApproval,
+  readThirdParty,
+  readThirdShow,
+  readUpdateCheck,
+  readUpdateReport,
+  readUpdateStep
+} from './readers'
 import type {
   Aggiornamenti,
   Checked,
@@ -46,30 +54,29 @@ function failed(run: Extract<Run, { ok: false }>, fallback: string): { sentence:
 }
 
 /**
- * `update --yes --json`: ogni riga che il motore scrive diventa un passo, mostrato subito
- * attraverso `onStep`. Alla fine, se il motore ha scritto un solo documento, si leggono i suoi.
+ * `update --yes --json`: le righe di avanzamento del motore ("3/6 ...", su stderr) diventano passi
+ * mostrati subito attraverso `onStep`. Alla fine stdout porta un solo oggetto: da lì la frase.
  */
 export async function runEngineUpdate(engine: Engine, onStep: (step: UpdateStep) => void): Promise<UpdateRun> {
-  const steps: UpdateStep[] = []
   const command = COMMANDS.updateRun
   const run = await runEngine(engine, command.build(), command.timeoutMs, (line) => {
     const step = readUpdateStep(line)
-    if (step) {
-      steps.push(step)
-      onStep(step)
-    }
+    if (step) onStep(step)
   })
+  const report = readUpdateReport(run.text ?? '')
   if (!run.ok) {
+    const error = report?.error
+    const sentence = error ? error.message : failed(run, '').sentence
     return {
       ok: false,
-      ...failed(run, 'Aggiornalo a mano: lancia nexgen update in un terminale.'),
-      steps
+      sentence: report?.rolledBack ? `${sentence} Il motore è tornato com'era.` : sentence,
+      remedy: error?.remedy || failed(run, 'Aggiornalo a mano: lancia nexgen update in un terminale.').remedy,
+      steps: report?.steps ?? []
     }
   }
-  const summary = readUpdateSummary(run.text)
-  const all = steps.length > 0 ? steps : summary.steps
-  const sentence = summary.version ? `Il motore è aggiornato alla versione ${summary.version}.` : 'Il motore è aggiornato.'
-  return { ok: true, sentence, steps: all }
+  const steps = report?.steps ?? []
+  if (report?.updated) return { ok: true, sentence: `Il motore è aggiornato alla versione ${report.to ?? 'nuova'}.`, steps }
+  return { ok: true, sentence: "Il motore era già all'ultima versione.", steps }
 }
 
 /** Legge l'input di una voce di terzi: il pannello non è fidato. */
@@ -80,7 +87,7 @@ export function readThirdInput(raw: unknown): ThirdInput | null {
   return { kind: obj.kind, name }
 }
 
-/** "Vedi cosa cambia" e "Approva": lo stesso schema, due comandi. */
+/** "Vedi cosa cambia" e "Approva": lo stesso schema, due comandi, tutti e due con --json. */
 export async function runThird(engine: Engine, raw: unknown, action: 'show' | 'approve'): Promise<ThirdResult> {
   const input = readThirdInput(raw)
   if (!input) {
@@ -94,5 +101,14 @@ export async function runThird(engine: Engine, raw: unknown, action: 'show' | 'a
   if (!run.ok) {
     return { ok: false, ...failed(run, 'Aggiorna il motore dal pannello Stato, poi riprova.') }
   }
-  return { ok: true, text: run.text.trim() }
+  const json = parse<unknown>(run)
+  if (action === 'show') {
+    const shown = readThirdShow(json)
+    return shown === null ? { ok: false, sentence: NOT_UNDERSTOOD, remedy: 'Premi Rileggi e riprova.' } : { ok: true, text: shown }
+  }
+  const done = readThirdApproval(json, input.name)
+  if (done === null) return { ok: false, sentence: NOT_UNDERSTOOD, remedy: 'Premi Rileggi e controlla lo stato della voce.' }
+  return done.ok
+    ? { ok: true, text: '' }
+    : { ok: false, sentence: done.message, remedy: 'Premi Rileggi: se la voce è ancora in attesa, guarda cosa cambia e riprova.' }
 }

@@ -47,8 +47,8 @@ Comandi che leggono soltanto:
     nexgen skills update --check --json
     nexgen mcp update --check --json
     nexgen orca plan --json
-    nexgen skills update --show NOME
-    nexgen mcp update --show NOME
+    nexgen skills update --show NOME --json
+    nexgen mcp update --show NOME --json
     nexgen mcp target NOME --cli CLI on|off --json --dry-run
     nexgen skill target NOME --cli CLI on|off --json --dry-run
 
@@ -56,8 +56,8 @@ Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato 
 
     nexgen mcp target NOME --cli CLI on|off --json
     nexgen skill target NOME --cli CLI on|off --json
-    nexgen skills update --approve NOME
-    nexgen mcp update --approve NOME
+    nexgen skills update --approve NOME --json
+    nexgen mcp update --approve NOME --json
     nexgen update --yes --json
 
 Altro il plugin non lancia. L'unico file che legge fuori da `nexgen` è `agent-guard-liveness`, nella cartella di stato del motore, per sapere quando è finito l'ultimo giro.

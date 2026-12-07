@@ -13,8 +13,8 @@ export type FakeRule = {
   out?: string
   err?: string
   code?: number
-  /** Righe stampate una alla volta, per provare l'avanzamento. */
-  lines?: string[]
+  /** Righe scritte su stderr una alla volta, come l'avanzamento di `update --json`. */
+  errLines?: string[]
 }
 
 export type FakeEngine = { path: string; calls(): string[]; cleanup(): void }
@@ -29,7 +29,7 @@ if (!rule) {
   process.stderr.write('nexgen: error: argument command: invalid choice\\n')
   process.exit(2)
 }
-for (const l of rule.lines || []) process.stdout.write(l + '\\n')
+for (const l of rule.errLines || []) process.stderr.write(l + '\\n')
 if (rule.out) process.stdout.write(rule.out)
 if (rule.err) process.stderr.write(rule.err)
 process.exit(rule.code || 0)
