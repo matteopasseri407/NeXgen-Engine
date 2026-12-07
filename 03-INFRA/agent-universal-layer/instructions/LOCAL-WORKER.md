@@ -2,7 +2,7 @@
 
 This file is not a standalone policy. Whatever runs a local model injects the canonical `AGENTS.md` first and this file
 second. If they conflict, `AGENTS.md` wins. Which model runs, and how it starts, is the person's choice: see
-`docs/local-models.md` (`nexgen local status|use|stop`). Nothing here names a model.
+`docs/local-models.md` (`nexgen local status`, `nexgen local use`, `nexgen local stop`). Nothing here names a model.
 
 ## Role
 
