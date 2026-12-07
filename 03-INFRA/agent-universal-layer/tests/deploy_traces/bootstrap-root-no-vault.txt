@@ -41,3 +41,5 @@ VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababab
 N8N_ENCRYPTION_KEY=abababababababababababababababababababababababababababababababab
 VAULT_OCR_TOKEN=keep
 TZ=UTC
+VAULT_MCP_UID=
+VAULT_MCP_GID=

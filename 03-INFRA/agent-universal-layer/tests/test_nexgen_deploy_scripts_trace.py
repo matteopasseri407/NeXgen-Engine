@@ -120,6 +120,11 @@ def _dotenv(root: Path, _tmp: Path) -> None:
     (root / ".env").write_text(text, encoding="utf-8", newline="\n")
 
 
+def _fresh_copy(root: Path, _tmp: Path) -> None:
+    # What a new customer does first: copy the template and change nothing.
+    shutil.copyfile(root / ".env.example", root / ".env")
+
+
 def _dotenv_with_uid(root: Path, tmp: Path) -> None:
     # The template has no VAULT_MCP_UID/GID line and the script's grep for it fails under `set -e` (recorded in
     # bootstrap-no-ufw as it is today); the lines are added here so the later part of the script is traced.
@@ -148,6 +153,7 @@ SCENARIOS = {
                                     extra_env={"FAKE_UID": "0", "VAULT_MCP_ENABLED": "0"}),
     "bootstrap-no-ufw": dict(script=BOOT, prepare=_dotenv, without=("ufw",), extra_env={"FAKE_GIT_HAS_BRANCH": "1"}),
     "bootstrap-no-env": dict(script=BOOT),
+    "bootstrap-fresh-template": dict(script=BOOT, prepare=_fresh_copy),
     "backup-all": dict(script=BACKUP, args=["backup", "all"], prepare=_old_archives,
                        extra_env={"FAKE_RUNNING": "abc123\n", "RETENTION_COUNT": "2"}),
     "backup-hot": dict(script=BACKUP, args=["backup", "n8n"],
@@ -168,4 +174,7 @@ def test_the_commands_a_script_issues_stay_the_same(name, tmp_path):
     scenario["args"] = [a.replace("<TMP>", tmp_path.as_posix()) for a in scenario.get("args", [])]
     script = scenario.pop("script")
     args = scenario.pop("args")
-    _check(name, _trace(script, args, tmp_path, **scenario))
+    text = _trace(script, args, tmp_path, **scenario)
+    if name == "bootstrap-fresh-template":
+        assert text.startswith("exit: 0\n"), text[:600]
+    _check(name, text)

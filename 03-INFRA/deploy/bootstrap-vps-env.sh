@@ -24,7 +24,9 @@ fi
 ensure_env_secret() {
   local var="$1"
   local current
-  current="$(grep -E "^${var}=" .env | tail -1 | cut -d '=' -f2-)"
+  # A variable the template does not carry yet is not an error: it is appended below. grep exits 1 when
+  # it finds nothing, which under `set -e -o pipefail` used to stop the whole bootstrap right here.
+  current="$({ grep -E "^${var}=" .env || true; } | tail -1 | cut -d '=' -f2-)"
   if [ -n "$current" ]; then
     return 0
   fi
@@ -71,7 +73,9 @@ ensure_env_value() {
   local var="$1"
   local value="$2"
   local current
-  current="$(grep -E "^${var}=" .env | tail -1 | cut -d '=' -f2-)"
+  # A variable the template does not carry yet is not an error: it is appended below. grep exits 1 when
+  # it finds nothing, which under `set -e -o pipefail` used to stop the whole bootstrap right here.
+  current="$({ grep -E "^${var}=" .env || true; } | tail -1 | cut -d '=' -f2-)"
   if [ -n "$current" ]; then
     return 0
   fi

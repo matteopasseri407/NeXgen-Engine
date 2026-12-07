@@ -1,0 +1,70 @@
+exit: 0
+--- calls
+docker [compose] [version]
+id [-u]
+sudo [ufw] [allow] [OpenSSH]
+sudo [sshd] [-T]
+sudo [ufw] [default] [deny] [incoming]
+sudo [ufw] [default] [allow] [outgoing]
+sudo [ufw] [--force] [enable]
+openssl [rand] [-hex] [32]
+openssl [rand] [-hex] [32]
+openssl [rand] [-hex] [32]
+docker [compose] [-f] [n8n/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
+docker [compose] [-f] [ocr/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
+id [-u]
+id [-g]
+id [-u]
+git [init] [--bare] [--initial-branch=main] [<TMP>/vault.git]
+git [--git-dir=<TMP>/vault.git] [rev-parse] [--verify] [--quiet] [main]
+find [<TMP>/vault.git] [!] [-user] [1000] [-print] [-quit]
+sudo [chown] [-R] [1000:1000] [<TMP>/vault.git]
+sudo [chmod] [-R] [u+rwX,g+rX] [<TMP>/vault.git]
+find [<TMP>/vault] [!] [-user] [1000] [-print] [-quit]
+sudo [chown] [-R] [1000:1000] [<TMP>/vault]
+sudo [chmod] [-R] [u+rwX,g+rX] [<TMP>/vault]
+id [-u]
+id [-g]
+docker [compose] [-f] [vault-mcp/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
+--- stdout
+==> Host firewall (ufw baseline)
+  ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
+  This is a minimum baseline, not a substitute for per-service hardening.
+  generated N8N_ENCRYPTION_KEY in .env (auto, first run)
+  generated VAULT_OCR_TOKEN in .env (auto, first run)
+  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
+==> n8n
+==> Vault OCR
+==> vault-mcp
+  initialized bare repo: <TMP>/vault.git (branch main)
+  post-receive hook installed (<TMP>/vault.git/hooks/post-receive)
+  bare repo has no commits yet -- push the vault from the workstation
+  (git remote add <name> <this-vps>:<TMP>/vault.git && git push <name> main)
+  normalized ownership on <TMP>/vault.git
+  normalized ownership on <TMP>/vault
+  vault repo plumbing ready: bare=<TMP>/vault.git worktree=<TMP>/vault branch=main
+  pinned VAULT_MCP_UID in .env (auto, first run)
+  pinned VAULT_MCP_GID in .env (auto, first run)
+
+Stacks up. Health checks:
+  n8n:        http://127.0.0.1:5678/healthz
+  ocr:        curl -s http://127.0.0.1:3033/health
+  vault-mcp:  curl -s http://127.0.0.1:8081/healthz
+  (or: docker compose -f <stack>/docker-compose.yml ps, once the
+  per-service healthchecks above have had time to run)
+
+Next: create SSH tunnels from your workstation to these ports.
+See 03-INFRA/remote-automation.md for the tunnel map and 99-INDEX/USER-PROFILE.md
+for the port variables to fill in.
+
+Backup / restore / rollback: see ./backup-restore.sh --help and the
+'Backup, restore, rollback' section of README.md.
+--- stderr
+--- .env
+N8N_MCP_TOKEN=
+VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+N8N_ENCRYPTION_KEY=abababababababababababababababababababababababababababababababab
+VAULT_OCR_TOKEN=abababababababababababababababababababababababababababababababab
+TZ=UTC
+VAULT_MCP_UID=1000
+VAULT_MCP_GID=1000
