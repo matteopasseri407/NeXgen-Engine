@@ -5,7 +5,7 @@ never a length of one: a bot relays this to a person, who types the value at the
 """
 from __future__ import annotations
 
-from nexgen_core.cli import machine_out, secret_write_cmds
+from nexgen_core.cli import machine_out, secret_legacy_cmds, secret_write_cmds
 from nexgen_core.i18n import t
 
 
@@ -46,3 +46,4 @@ def register(sub) -> None:
     q.add_argument("--json", action="store_true", help=t("Output in JSON format"))
     q.set_defaults(func=cmd_secret_status)
     secret_write_cmds.register(ssub)
+    secret_legacy_cmds.register(ssub)

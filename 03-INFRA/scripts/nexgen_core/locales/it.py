@@ -2383,4 +2383,12 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen secret set <NAME>' again for any key to rewrite the files, and check permissions with 'chmod 600'.": "Rilancia 'nexgen secret set <NOME>' per una chiave qualsiasi per riscrivere i file, e controlla i permessi con 'chmod 600'.",
     "{names} answer(s) outside the lock (started by hand, or its use expired): run `nexgen local use <name>` to take it under the lock, or `nexgen local stop` to free the card": "{names}: risponde fuori dal blocco (avviato a mano, o con l'uso scaduto): lancia `nexgen local use <nome>` per metterlo sotto il blocco, o `nexgen local stop` per liberare la scheda",
     "This machine uses the manager of its own Vault ({path}) under the old name; the engine's is `nexgen secret`.": "Questa macchina usa sotto il vecchio nome il gestore del proprio Vault ({path}); quello del motore è `nexgen secret`.",
+    "Would rename {old} to {new}.": "Rinominerei {old} in {new}.",
+    "{old} renamed to {new}.": "{old} rinominata in {new}.",
+    "Pick a name that is not stored, or remove that one first.": "Scegli un nome non ancora salvato, oppure rimuovi prima quello.",
+    "The old doctor is now two commands: `nexgen doctor` and `nexgen secret status`. Running both.": "Il vecchio doctor ora sono due comandi: `nexgen doctor` e `nexgen secret status`. Li lancio entrambi.",
+    "A stored value is never printed: `get` does not exist in the engine's manager.": "Un valore salvato non viene mai stampato: `get` non esiste nel gestore del motore.",
+    "Tools read the key from their environment: it is already there after `nexgen secret set`, which also rewrites the runtime file.": "Gli strumenti leggono la chiave dal proprio ambiente: c'è già dopo `nexgen secret set`, che riscrive anche il file di runtime.",
+    "`set-oauth` is not part of the engine's manager: it belongs to a personal adapter.": "`set-oauth` non fa parte del gestore del motore: appartiene a un adattatore personale.",
+    "Use the manager of your own Vault for it, or store the token as a key with `nexgen secret set <NAME>`.": "Usa il gestore del tuo Vault, oppure salva il token come chiave con `nexgen secret set <NOME>`.",
 }

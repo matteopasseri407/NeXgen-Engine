@@ -60,6 +60,32 @@ def remove_value(layout: Layout, name: str, *, revoked: bool = False) -> dict:
     return {"name": name, "revoked": revoked, "exported": materialize.write(payload, layout)}
 
 
+def rename_value(layout: Layout, old: str, new: str, *, dry_run: bool = False) -> dict:
+    """Give a stored key another name, wherever it is held (shared, this machine, other machines).
+
+    Only the name moves: a machine's own value stays sealed for that machine, and retired values are kept by
+    fingerprint, so a rename can neither expose nor revive anything.
+    """
+    check_name(old)
+    check_name(new)
+    payload = store.load(layout)
+    slots = {"shared": payload.get("shared", {})}
+    for host, held in payload.get("per_host", {}).items():
+        slots["this_host" if host == layout.host else f"host:{host}"] = held
+    moved = [scope for scope, held in slots.items() if old in held]
+    if not moved:
+        raise SecretsError(t("'{name}' is not stored.", name=old), t("Run 'nexgen secret list' to see the names."))
+    if any(new in held for held in slots.values()):
+        raise SecretsError(t("'{name}' is already stored.", name=new), t("Pick a name that is not stored, or remove that one first."))
+    result = {"old": old, "new": new, "moved": [m.split(":")[0] for m in moved]}
+    if dry_run:
+        return result
+    for scope in moved:
+        slots[scope][new] = slots[scope].pop(old)
+    store.save(layout, payload)
+    return {**result, "exported": materialize.write(payload, layout)}
+
+
 def list_names(layout: Layout) -> dict:
     """The names held, by scope, and how many machines can read the store."""
     payload = store.load(layout)
