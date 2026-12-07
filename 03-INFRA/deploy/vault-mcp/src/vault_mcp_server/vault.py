@@ -1,3 +1,11 @@
+"""The vault service: the facade the server and the tests import.
+
+Each responsibility has a module of its own (note_text, snippets, note_payloads,
+vault_index, vault_links, vault_git, vault_writes); `VaultService` composes them and
+keeps the read tools, the activity feed and the constructor. Every name that used to
+live here is re-exported, so `from vault_mcp_server.vault import ...` is unchanged.
+"""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -5,15 +13,6 @@ from typing import Any
 
 from .access import AccessPolicy
 from .config import Settings
-from .vault_links import (  # noqa: F401
-    MAP_GENERATED_SOURCES,
-    MAP_NON_NOTE_PREFIXES,
-    MAP_ORPHAN_EXEMPT,
-    LinksMixin,
-)
-from .vault_git import GitMixin
-from .vault_writes import WritesMixin
-from .vault_index import IndexMixin, _assemble_index, _closest_paths  # noqa: F401
 from .note_payloads import note_payload, section_payload
 from .note_text import (  # noqa: F401  (re-exported: vault.py stays the import point)
     DEFAULT_READ_CHARS,
@@ -37,31 +36,16 @@ from .note_text import (  # noqa: F401  (re-exported: vault.py stays the import 
     _read_text,
     _strip_frontmatter,
 )
-from .snippets import SNIPPET_SIZE, _make_snippet, _redact_snippet  # noqa: F401  (re-exported)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+from .snippets import SNIPPET_SIZE, _make_snippet, _redact_snippet  # noqa: F401
+from .vault_git import GitMixin
+from .vault_index import IndexMixin, _assemble_index, _closest_paths  # noqa: F401
+from .vault_links import (  # noqa: F401
+    MAP_GENERATED_SOURCES,
+    MAP_NON_NOTE_PREFIXES,
+    MAP_ORPHAN_EXEMPT,
+    LinksMixin,
+)
+from .vault_writes import WritesMixin
 
 
 class VaultService(IndexMixin, LinksMixin, GitMixin, WritesMixin):
