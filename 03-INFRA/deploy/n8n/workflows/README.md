@@ -24,15 +24,15 @@ only job is to make sure you don't forget it exists.
 
 **What it does NOT do out of the box:** send you anything. The shipped
 workflow stops at building the message text — it has no opinion on
-Telegram vs. Slack vs. email vs. a webhook, because that's a personal
+chat app vs. email vs. a webhook, because that's a personal
 choice this repo can't make for you.
 
 **To use it:**
 
 1. Import `vault-grooming-reminder.json` into your n8n instance (n8n UI →
    Workflows → Import from File).
-2. Add your own notification node after "Build reminder text" (Telegram,
-   Slack, email, a webhook — whatever channel you already use for other
+2. Add your own notification node after "Build reminder text" (a chat
+   app, email, a webhook — whatever channel you already use for other
    alerts) and wire it to the `message` field.
 3. Activate the workflow.
 4. Adjust the 14-day interval on the "Every 14 days" node if you want a
