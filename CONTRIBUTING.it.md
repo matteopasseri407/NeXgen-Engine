@@ -37,6 +37,8 @@ baseline.
 Il cancello prima del push esegue i test di ogni commit `fix` non pubblicato, due commit alla volta, e stampa una riga
 quando ciascuno è deciso. Una prova verde resta in memoria fuori dal repository, così il push successivo non la ripete.
 `NEXGEN_GATE_JOBS` cambia quanti commit si giudicano insieme e `NEXGEN_GATE_MEMORY=0` rifà tutte le prove.
+Su Windows conviene un Python che non venga dal Microsoft Store: Windows può chiudere in blocco i processi del Python
+dello Store, e `check_engine.py` e `discipline init` lo segnalano.
 
 ### Dove la suite mette i file temporanei
 
