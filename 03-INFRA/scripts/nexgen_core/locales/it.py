@@ -2834,6 +2834,8 @@ MESSAGES: dict[str, str] = {
         'la configurazione privata non dice maintainer: true ({path})',
     "no git signing key is configured on this machine (git config user.signingkey, or the keyring's default secret key)":
         'su questa macchina non è configurata nessuna chiave di firma git (git config user.signingkey, o la chiave segreta predefinita del portachiavi)',
+    '{tool} did not answer within {seconds} seconds, so the signing key was not checked: try again':
+        '{tool} non ha risposto entro {seconds} secondi, quindi la chiave di firma non è stata controllata: riprova',
     'the signing key {key} is a listed release signer':
         'la chiave di firma {key} è tra i firmatari delle versioni',
     'the signing key {key} is not in {file} of the installed engine':
