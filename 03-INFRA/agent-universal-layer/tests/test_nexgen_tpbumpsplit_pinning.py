@@ -176,12 +176,14 @@ def test_firme_pubbliche_invariate() -> None:
 
 def test_bump_schedule_rollback_separati_wrapper_delegano() -> None:
     src = Path(bump.__file__).read_text(encoding="utf-8")
-    for helper in ("def _schedule_item", "def _write_bump", "def _rollback_bump"):
-        assert helper in src
+    assert "def _schedule_item" in src
     assert src.index("def _schedule_item") < src.index("def apply_plan")
-    assert src.index("def _write_bump") < src.index("def apply_plan")
-    assert src.index("def _rollback_bump") < src.index("def apply_plan")
-    body = src[src.index("def apply_plan"): src.index("def _revalidate")]
+    # Writing and rolling back the manifests live in thirdparty_bump_write; the facade re-exports them.
+    for helper in ("_write_bump", "_rollback_bump"):
+        assert getattr(bump, helper).__module__ == "nexgen_core.thirdparty_bump_write"
+        assert callable(getattr(bump, helper))
+        assert helper in dir(bump)
+    body = src[src.index("def apply_plan"): src.index("def _rematerialize")]
     assert "_schedule_item(" in body
     assert "_write_bump(" in body
     assert "_rollback_bump(" in body

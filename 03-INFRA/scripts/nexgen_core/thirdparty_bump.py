@@ -12,9 +12,7 @@ before any write, revalidated after, and only then materialized.
 """
 from __future__ import annotations
 
-import shutil
 import sys
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -25,7 +23,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core.action_notes import ERROR, is_error  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.files import atomic_write_text as _atomic_write  # noqa: E402
+from nexgen_core.files import atomic_write_text as _atomic_write  # noqa: E402,F401 - tests replace it here
 from nexgen_core.paths import (  # noqa: E402
     mcp_manifest,
     resolve_engine_root,
@@ -47,6 +45,13 @@ from nexgen_core.thirdparty_bump_record import (  # noqa: E402,F401 - moved out;
     _record_applied,
     _short_name,
 )
+from nexgen_core.thirdparty_bump_write import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    _backup,
+    _restore,
+    _revalidate,
+    _rollback_bump,
+    _write_bump,
+)
 from nexgen_core.thirdparty_bump_verdicts import (  # noqa: E402,F401 - moved out; re-exported for every caller
     GUARD_FILE_NAME,
     GUARD_FRESH_HOURS,
@@ -56,40 +61,6 @@ from nexgen_core.thirdparty_bump_verdicts import (  # noqa: E402,F401 - moved ou
     read_guard_payload,
     refresh_verdicts,
 )
-
-def _backup(path: Path) -> Path | None:
-    if not path.is_file():
-        return None
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    backup = path.with_name(f"{path.name}.bak-{stamp}")
-    n = 2
-    while backup.exists():
-        backup = path.with_name(f"{path.name}.bak-{stamp}-{n}")
-        n += 1
-    try:
-        shutil.copy2(path, backup)
-        return backup
-    except OSError:
-        return None
-
-
-def _restore(path: Path, backup: Path) -> bool:
-    """Restores path from backup without ever truncating it.
-
-    Goes through a temp file plus rename like every other write here:
-    with a full disk a plain copy could truncate the manifest mid-restore
-    and destroy the only good copy left.
-    """
-    try:
-        content = backup.read_text(encoding="utf-8")
-    except OSError:
-        return False
-    try:
-        _atomic_write(path, content)
-        return True
-    except OSError:
-        return False
-
 
 def _schedule_item(
     planned: dict,
@@ -119,79 +90,6 @@ def _schedule_item(
         if carrier not in group["carriers"]:
             group["carriers"].append(carrier)
     return True
-
-
-def _write_bump(
-    skills_path: Path,
-    mcp_path: Path,
-    skills_text: str,
-    mcp_text: str,
-    new_skills: str,
-    new_mcp: str,
-    vault_data: Path,
-    home: Path | None,
-) -> tuple[int, list[str], dict[str, Path]]:
-    backups: dict[str, Path] = {}
-    if new_skills != skills_text:
-        backup = _backup(skills_path)
-        if backup is None:
-            return 0, [ERROR + t("cannot back up {path}, nothing written", path=skills_path)], {}
-        backups["skills"] = backup
-    if new_mcp != mcp_text and mcp_path.is_file():
-        backup = _backup(mcp_path)
-        if backup is None:
-            return 0, [ERROR + t("cannot back up {path}, nothing written", path=mcp_path)], {}
-        backups["mcp"] = backup
-    try:
-        # Atomic writes: temp file plus rename, so a failure (full
-        # disk included) leaves the original intact instead of truncated.
-        # If the second write fails, the first is restored: half a plan
-        # is never left applied.
-        if "skills" in backups:
-            _atomic_write(skills_path, new_skills)
-        if "mcp" in backups:
-            try:
-                _atomic_write(mcp_path, new_mcp)
-            except OSError as exc:
-                restore_notes = []
-                if "skills" in backups and not _restore(skills_path, backups["skills"]):
-                    restore_notes.append(t("could not restore {path} from {backup}",
-                                           path=skills_path, backup=backups["skills"]))
-                return 0, ([ERROR + t("write failed ({error}), manifests restored from backups",
-                                            error=exc)]
-                           + [f"{ERROR}{note}" for note in restore_notes]), {}
-    except OSError as exc:
-        return 0, [ERROR + t("write failed ({error}), manifests untouched",
-                                   error=exc)], {}
-    problems = _revalidate(vault_data, home)
-    if problems:
-        restore_failures = []
-        for key, backup in backups.items():
-            if not _restore(skills_path if key == "skills" else mcp_path, backup):
-                restore_failures.append(t("could not restore {path} from {backup}",
-                                          path=skills_path if key == "skills" else mcp_path,
-                                          backup=backup))
-        restored = t("edits rolled back, manifests restored from {backups}",
-                     backups=", ".join(str(b) for b in backups.values()))
-        return 0, [ERROR + restored, *problems,
-                   *(f"{ERROR}{note}" for note in restore_failures)], {}
-    return 1, [t("Backups kept next to the manifests: {backups}",
-                 backups=", ".join(str(b) for b in backups.values()))], backups
-
-
-def _rollback_bump(skills_path: Path, mcp_path: Path, backups: dict[str, Path]) -> list[str]:
-    """Restores both manifests from backup. A failed restore is
-    reported loudly: claiming a rollback that did not happen would
-    be worse than the failure itself."""
-    failures = []
-    for key in ("skills", "mcp"):
-        backup = backups.get(key)
-        if backup is not None and not _restore(
-                skills_path if key == "skills" else mcp_path, backup):
-            failures.append(t("could not restore {path} from {backup}",
-                              path=skills_path if key == "skills" else mcp_path,
-                              backup=backup))
-    return failures
 
 
 def apply_plan(
@@ -412,25 +310,6 @@ def apply_plan(
                     t("the new version did not work: every pin is back where it was and the configurations regenerated"),
                 ] + [f"{ERROR}{note}" for note in restore_failures], []
     return bumps, notes, moved
-
-
-def _revalidate(vault_data: Path, home: Path | None) -> list[str]:
-    from nexgen_core.config import ConfigError, load_mcp_manifest, load_skills_manifest
-    from nexgen_core.skills import SkillMaterializer
-
-    problems: list[str] = []
-    try:
-        load_skills_manifest(skills_manifest(vault_data))
-    except ConfigError as exc:
-        problems.append(str(exc))
-    try:
-        load_mcp_manifest(mcp_manifest(vault_data))
-    except ConfigError as exc:
-        problems.append(str(exc))
-    if not problems:
-        mat = SkillMaterializer(vault_data=vault_data, home=home)
-        problems.extend(mat.validate_manifest())
-    return problems
 
 
 def _rematerialize(vault_data: Path, home: Path | None, skills: bool, mcp: bool) -> list[str]:
