@@ -9,6 +9,7 @@ Single implementation shared across Linux and Windows:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -456,13 +457,21 @@ def render_report(
         # entries went. Check verdicts stay where they were.
         for note in report.notes:
             print(safe_text(note))
-    if as_json:
+    if as_json and summary:
+        # The short object: the counts of the summary line and the broken checks, not the whole report.
+        print(json.dumps({
+            "ok": not report.has_failures,
+            "fail": len(report.broken), "passed": report.ok_count, "warn": len(report.warnings),
+            "undetermined": len(report.undetermined), "skipped": len(report.skipped),
+            "problems": [{"id": item.id, "message": item.message, "action": item.action} for item in report.broken],
+        }, indent=2, ensure_ascii=False))
+    elif as_json:
         print(report.format_json())
     elif summary:
         fail_count = len(report.broken)
         ok_count = report.ok_count
         undet_count = len(report.undetermined)
-        print(f"FAIL={fail_count} OK={ok_count} WARN={len(report.warnings)} UNDETERMINED={undet_count}")
+        print(f"FAIL={fail_count} OK={ok_count} WARN={len(report.warnings)} UNDETERMINED={undet_count} SKIPPED={len(report.skipped)}")
         if fail_count > 0:
             for b in report.broken:
                 print(f"  {safe_mark('✗')} {safe_text(b.message)}")

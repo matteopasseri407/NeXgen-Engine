@@ -62,6 +62,7 @@ def test_run_on_fake_home_returns_report_with_counts(
         + len(report.broken)
         + len(report.warnings)
         + len(report.undetermined)
+        + len(report.skipped)
         == total
     )
     ids = {o.id for o in report.outcomes}
@@ -108,6 +109,7 @@ def test_main_json_prints_valid_json(
         + data["broken_count"]
         + data["warning_count"]
         + data["undetermined_count"]
+        + data["skipped_count"]
         == len(data["all"])
     )
 

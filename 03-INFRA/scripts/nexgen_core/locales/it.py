@@ -2393,4 +2393,8 @@ MESSAGES: dict[str, str] = {
         'Una cartella che contiene {manifest} è un modulo. Aggiungerla la registra solo per QUESTA macchina, perché una copia esiste dove si trova.',
     "No skill named {names} is shipped by the engine: see the list with 'nexgen skills adopt'.":
         "Il motore non include nessuna skill chiamata {names}: guarda l'elenco con 'nexgen skills adopt'.",
+    'Skipped (does not apply here):':
+        'Saltati (non valgono su questa macchina):',
+    'Connectors that wait for a key were not checked: {parts}':
+        'I connettori che aspettano una chiave non sono stati controllati: {parts}',
 }

@@ -56,7 +56,7 @@ def check_agent_self(vault_data: Path) -> CheckOutcome:
     if not self_file.is_file():
         return CheckOutcome(
             id="identity.self_present",
-            severity=Severity.UNDETERMINED,
+            severity=Severity.SKIPPED,
             message=t("The assistant's personal space does not exist on this machine yet."),
             action=t("No action needed, unless you want to create it."),
         )

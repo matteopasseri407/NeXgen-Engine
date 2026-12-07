@@ -171,3 +171,29 @@ def test_a_second_sync_on_an_aligned_machine_changes_nothing(sandbox, monkeypatc
 def test_adopting_a_skill_that_does_not_exist_fails(sandbox, lang):
     code, _out, err = _call(["skill", "adopt", "no-such-skill"], lang)
     assert code != 0 and "no-such-skill" in err
+
+
+def test_doctor_json_summary_is_the_short_object(sandbox):
+    code, payload = _json_of(["doctor", "--json", "--summary"])
+    assert set(payload) == {"ok", "fail", "passed", "warn", "undetermined", "skipped", "problems"}
+    assert isinstance(payload["problems"], list) and code in (0, 1)
+
+
+def test_a_machine_just_installed_with_init_yes_passes_doctor_strict(tmp_path, monkeypatch, capsys):
+    """What does not apply here (systemd on Windows, a space nobody made, a key nobody typed) is skipped."""
+    from test_nexgen_clean_machine_path import _AMBIENT_DOCTOR_INPUTS, _clean_env, _fresh_clone
+
+    home = tmp_path / "home"
+    home.mkdir()
+    vault = _fresh_clone(tmp_path)
+    for key, value in _clean_env(home, vault).items():
+        monkeypatch.setenv(key, value)
+    for name in _AMBIENT_DOCTOR_INPUTS:
+        monkeypatch.delenv(name, raising=False)
+    from nexgen_core import bootstrap, runtime
+
+    monkeypatch.setattr(runtime, "missing_imports", lambda: [])
+    assert bootstrap.main(["--yes", "--json", "--root", str(vault)]) == 0
+    capsys.readouterr()
+    code, out, err = _call(["doctor", "--strict", "--summary"], "en")
+    assert code == 0, out + err
