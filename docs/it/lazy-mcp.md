@@ -36,19 +36,6 @@ nexgen mcp check    # avvia il gateway di ogni CLI come farebbe quella CLI, elen
 `nexgen doctor` segnala staticamente un piano incoerente (`mcp.placement`). `check` è la metà dal vivo e avvia i
 backend, quindi è un comando che esegui tu, non parte di `doctor`.
 
-## OpenClaw: il gateway serve gli agenti delle CLI
-
-OpenClaw monta i connettori del manifest direttamente in `mcp.servers` e, accanto, il gateway `lazy-mcp` del motore.
-Lì il gateway non sta davanti ai connettori: serve esattamente ciò che il file monta direttamente, quindi un connettore
-è raggiungibile in entrambi i modi.
-
-È montato per gli agenti su `claude-cli`. OpenClaw gli passa un server MCP proprio, marcato `alwaysLoad: true`, che
-porta tutti i loro tool, connettori compresi: 943k token misurati per una richiesta. Il motore aggiunge `<server>__*`
-al `tools.deny` di quegli agenti e a `tools.byProvider` per i provider dei modelli instradati, e il gateway è la strada che resta. OpenClaw avvia Claude Code con
-`--strict-mcp-config --mcp-config <il proprio file>`, quindi `~/.claude.json` non viene mai letto; `lazy-mcp` è una
-voce normale in `mcp.servers`, quindi la Tool Search di OpenClaw lo rimanda ancora, e non finisce mai nella lista dei
-negati.
-
 Cosa ferma i figli del gateway: una CLI che se ne va chiude l'input del gateway, e il gateway e i suoi backend escono
 con lei (testato). Un gateway ucciso di netto, dall'OOM killer o con `kill -9`, non può ripulire dopo di sé e lascia i
 backend in esecuzione finché non li fermi a mano.
@@ -124,7 +111,7 @@ per cui un server che funziona in terminale manca in un'app. Per le variabili ch
 per quelle, il gateway ripiega su `~/.config/environment.d/*.conf`, così un token messo lì lo raggiunge comunque sia
 stata avviata la CLI.
 
-Il deposito dei segreti ha lo stesso vuoto: `nexgen-secrets materialize` scrive `~/.config/nexgen/secrets.env`, che
+Il deposito dei segreti ha lo stesso vuoto: `nexgen secret set` scrive `~/.config/nexgen/secrets.env`, che
 nessuna shell e nessun servizio carica. Dopo l'ambiente del processo e `environment.d`, il gateway legge quel file per
 le credenziali che una voce nomina, e solo per quelle: un `${NAME}` semplice in `env`, `auth.env` (il bearer token di
 un server HTTP) e `require_env`. Un valore composto come `prefix-${NAME}` non lo vede mai. Il file viene ignorato
@@ -189,8 +176,8 @@ con i valori dei segreti che il proxy gli ha dato e le forme di token abituali s
 Windows avvia un file batch solo passandolo a `cmd.exe`, e lì `npx` è `C:\Program Files\nodejs\npx.cmd`: un percorso
 con uno spazio, che l'interprete spezza (`"C:\Program" is not recognized`). Lo shim di npm avvolge una voce JavaScript
 che sta accanto, quindi il motore avvia `node node_modules/npm/bin/npx-cli.js` invece, con gli stessi argomenti e
-nessun interprete in mezzo. Una regola sola, `nexgen_core.processes`, e ogni launcher la usa: il gateway, `mcp-trim`,
-`nexgen mcp check` e il percorso degli allarmi tramite OpenClaw. Quando la voce o node mancano, l'avvio viene rifiutato
+nessun interprete in mezzo. Una regola sola, `nexgen_core.processes`, e ogni launcher la usa: il gateway, `mcp-trim`
+e `nexgen mcp check`. Quando la voce o node mancano, l'avvio viene rifiutato
 con una frase che nomina lo shim e la voce attesa, e il gateway ripete quella frase invece del nome della classe
 dell'eccezione. Su Linux e macOS il comando passa esattamente come è scritto.
 

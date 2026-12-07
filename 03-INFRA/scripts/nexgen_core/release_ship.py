@@ -37,7 +37,9 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.paths import resolve_engine_root  # noqa: E402
+from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release import bump_version_files, compute_next_version, is_semver, newer_version  # noqa: E402
 from nexgen_core.release_checks import by_name as checks_by_name, commit_checks, pr_head_visible, pr_required_checks, required_annotation, required_checks, verdict  # noqa: E402
 from nexgen_core.release_gpg import MsysGpgError, check_windows_msys_gpg as _gpg_check  # noqa: E402
@@ -452,6 +454,7 @@ def _checkout_of_cwd() -> Path | None:
     top = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
         encoding="utf-8", errors="replace", check=False, timeout=30,
+        **no_window_kwargs(),
     )
     return Path(top.stdout.strip()).resolve() if top.returncode == 0 and top.stdout.strip() else None
 
@@ -459,19 +462,20 @@ def _checkout_of_cwd() -> Path | None:
 def main(argv: Sequence[str] | None = None) -> int:
     from nexgen_core import maintainer
 
+    parser = argparse.ArgumentParser(prog="nexgen release ship", description=t(__doc__.splitlines()[0]))
+    parser.add_argument("bump", nargs="?", default="patch", help=t("patch, minor, major or X.Y.Z (ignored if VERSION is already bumped)"))
+    parser.add_argument("--notes", default="", help=t("one line added on top of the Unreleased notes"))
+    parser.add_argument("--install", action="store_true", help=t("also run 'nexgen update --yes' and doctor on this machine"))
+    parser.add_argument("--repo", type=Path, default=None, help=t("the development checkout (default: the git repository of the current directory)"))
+    parser.add_argument("--poll", type=float, default=30.0, help=t("seconds between polls"))
+    args = parser.parse_args(argv)
+
     refused = maintainer.refusal()
     if refused:
-        # Shipping publishes a signed release. It is the one command this whole
-        # module exists for, and it runs only on a registered maintainer machine.
+        # Shipping publishes a signed release, and it runs only on a registered maintainer machine. The page
+        # that explains the command stays readable anywhere: only running it is refused.
         print(refused, file=sys.stderr)
         return 1
-    parser = argparse.ArgumentParser(prog="nexgen release ship", description=__doc__.splitlines()[0])
-    parser.add_argument("bump", nargs="?", default="patch", help="patch, minor, major or X.Y.Z (ignored if VERSION is already bumped)")
-    parser.add_argument("--notes", default="", help="one line added on top of the Unreleased notes")
-    parser.add_argument("--install", action="store_true", help="also run 'nexgen update --yes' and doctor on this machine")
-    parser.add_argument("--repo", type=Path, default=None, help="the development checkout (default: the git repository of the current directory)")
-    parser.add_argument("--poll", type=float, default=30.0, help="seconds between polls")
-    args = parser.parse_args(argv)
 
     engine_root = resolve_engine_root()
     repo = args.repo.resolve() if args.repo else _checkout_of_cwd()

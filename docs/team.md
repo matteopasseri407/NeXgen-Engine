@@ -1,44 +1,52 @@
-# Team use today
+# Team and company
 
 🇮🇹 [Italiano](it/team.md)
 
-This page is for anyone evaluating NeXgen Engine for more than one person: two colleagues, or a small company.
-Read it before adopting the engine as shared infrastructure. The security and identity model is mono-user by design today, and that has concrete consequences for a team.
+The team is the base set of bots NeXgen proposes, so you can run each computer from a chat. Nothing is created
+without you: the engine proposes a card for each bot, and the bot exists when you press **Create** in Orca.
 
-The licence question is separate and still applies. NeXgen Engine is PolyForm Noncommercial 1.0.0: evaluating it internally is fine, while running it inside a company as part of paid or revenue-generating work is a commercial use the default licence does not cover.
-No commercial licence is offered (see [COMMERCIAL.md](../COMMERCIAL.md)), so such use is not licensed, whatever you conclude about the mono-user constraints below.
+## The roles
 
-## What "mono-user" means, concretely
+| Pack | Role | What it does |
+|---|---|---|
+| core | Coordinator | The front door, on the server: routes requests and reports back. |
+| core | Developer | Code: directs workers, never publishes without a yes. |
+| core | Machine | One per computer: governs NeXgen on that computer from the phone. |
+| automations | Automations | Builds and maintains flows and scheduled automations. |
+| mail | Mail | Reads only what the rules did not settle; never replies or deletes without a yes. |
+| council | Council | Three advisers from different vendors, only on request, with the cost stated first. |
+| local | Local | Sensitive data and light jobs on the model of this computer. |
 
-- **One profile, not one per person.** `99-INDEX/USER-PROFILE.md` holds a single hardware and host description and a single model-team configuration for the whole vault.
-  The framework has no concept of "which teammate is driving right now": there is one file, and whoever edited it last wins.
-- **No shared secret store ships.** `99-SECRETS/` is a git-ignored local space; only `README.md` and `secrets-registry.md` are tracked, and the registry never holds values.
-  Real credentials stay where each machine keeps them: OS keyring, per-user environment variables, per-CLI stores.
-  There is no per-person credential scoping. Sharing a clone shares configuration and notes, never credentials, and there is no way to give one teammate read access to the n8n token without also handing them the OCR service key.
-- **No per-file access control beyond your OS.** As [SECURITY.md](../SECURITY.md) states: "Any agent CLI with filesystem access to [the vault] can read and write everything inside."
-  That is true for a solo user and just as true when three people share a clone: nothing in the framework stops one teammate's agent from editing another's notes, profile, or the shared secrets registry.
-- **No role separation and no per-person audit trail.** There is no admin versus regular member, and no built-in log of who made a change, as opposed to which machine, beyond whatever authorship your own `git commit` setup produces.
+The roles are files in `03-INFRA/agent-universal-layer/team/roles/`. Every role works the same way: it changes nothing
+outside the chat until you say so, saves durable facts to the Vault without being asked, and never puts a secret in chat.
 
-## What this means if a small team adopts it today
+## Setting up a company, in order
 
-- **Sharing one vault clone**, the shortest path to "everyone sees the same notes", puts everyone in the same trust domain: one shared profile, one shared trust boundary, no per-person credential scoping.
-  Fine for two people who already trust each other with everything. Not a fit for a team that wants to compartmentalise who sees what.
-- **Giving everyone a separate clone** avoids sharing credentials, but then nobody's notes, profile or model routing are shared automatically. You lose the team knowledge base and end up with N independent single-user installs that happen to use the same framework.
-- The `MULTI` installation profile (see [INIT.md](../INIT.md), step 1) does not solve this: it keeps one person's CLIs and machines in sync with each other, not several people's identities in sync with one shared vault.
-  The name suggests otherwise, so it is worth saying plainly.
+1. **The computer.** Install it as in [first-start.md](first-start.md). Check: `nexgen doctor` shows no failure.
+2. **Its role.** The always-on computer is the server: `nexgen role set server`. Any other is `nexgen role set workstation`.
+   A server only reads the Vault and publishes through the Vault MCP; a workstation commits and publishes its own notes.
+3. **Orca.** Install it, open it once, pair your phone. Check: `nexgen orca plan` shows the `orca` step as done.
+4. **The team.** `nexgen team plan` shows what would be proposed (add `--pack mail`, `--pack automations` or `--pack council`
+   for the optional ones). Ask any bot to run `nexgen team offer --run`, then press **Create** on each card. A second run
+   proposes nothing that already exists.
+5. **The Machine bot.** Ask it for the status: one line, then at most five lines of numbers. Ask it to prepare Orca and it
+   walks `nexgen orca plan`, asking before each step.
 
-Most small teams end up somewhere between these two options and accept the trade-off explicitly, rather than getting a clean answer from the framework.
+For each further computer, repeat steps 1 to 3 and 5. The Coordinator lives on the server, so a workstation is offered
+the Developer and a Machine bot named after that computer.
 
-## What is not here
+## Who may read what
 
-Real multi-user support is not implemented in this release: per-person identity, scoped secrets, a role and permission model, per-person audit.
-It is a separate, larger piece of work already planned, and not something to bolt on as a documentation patch.
-This page exists so you can judge whether NeXgen Engine fits a team today, with today's constraints, instead of finding them out after the fact.
+By default the Vault has one key and everybody who has it reads and writes everything. To give each computer its own key,
+record who wrote each note, and keep some folders to some computers, set up access rules on the Vault server: see
+[vault-company-access.md](vault-company-access.md). It controls the Vault's MCP door only. Whoever can read the Vault's
+repository or the server reads everything in it.
 
-## A declarative routing aid is not multi-user support
+## The limits today
 
-`99-INDEX/USER-PROFILE.md` has an optional "Team members" section that declares who besides the vault owner uses this framework, so the Council `seats.yaml` does not have to be one file everyone edits at once, and a skill can be marked `scope: personal` so `nexgen skill sync` (historical name `skills-sync.py`) only puts it on its owner's machine.
-That is all it does: it routes seats and skills, saying who owns which host, which seat file, which skills.
-It is not a security boundary, and every constraint above still holds.
-There is still one profile file where the last edit wins, one secrets archive with one key per enrolled machine, no OS-independent access control, and no per-person audit trail.
-Declaring team members makes seat and skill routing more convenient; it adds no identity, isolation or permissions.
+- The model is one profile and one Vault per person or per small team that fully trusts itself: no per-person secrets,
+  no per-person audit. Several people on one shared server back end means full mutual trust. See [SECURITY.md](../SECURITY.md).
+- The licence is PolyForm Noncommercial 1.0.0, and no commercial licence is offered ([COMMERCIAL.md](../COMMERCIAL.md)).
+  Trying it inside a company is fine; running it as part of paid work is not covered.
+- The older "Team members" list in `99-INDEX/USER-PROFILE.md` (who owns which skills, with `AGENT_TEAM_MEMBER`) still
+  works and is described in [lazy-skills.md](lazy-skills.md). It routes skills; it is not a security boundary.

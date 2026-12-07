@@ -11,6 +11,7 @@ invoca. Nessun test in questo file controlla che un file esista.
 """
 from __future__ import annotations
 
+import site
 import subprocess
 import sys
 import tempfile
@@ -45,9 +46,13 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
         check=False, timeout=HELP_TIMEOUT_SECONDS,
         env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent-home-for-tests",
               "USERPROFILE": fake_home,
+              # Same packages as the suite, wherever they are installed.
+              "PYTHONUSERBASE": site.getuserbase(),
               # The child must speak UTF-8 whatever the host code page is,
               # or its accented help text is undecodable bytes here.
-              "PYTHONUTF8": "1"},
+              "PYTHONUTF8": "1",
+              # These tests read argparse's English words; the language is the machine's by default.
+              "NEXGEN_LANG": "en"},
     )
 
 
@@ -108,7 +113,13 @@ def test_an_unknown_verb_fails_without_a_traceback():
 
 def test_the_in_process_entry_point_matches_the_subprocess_one(capsys):
     """`main([])` e l'invocazione da riga di comando devono comportarsi uguale."""
-    assert nexgen_main([]) == 0
+    from nexgen_core import i18n
+
+    i18n.set_language("en")
+    try:
+        assert nexgen_main([]) == 0
+    finally:
+        i18n.set_language(None)
     assert "usage:" in capsys.readouterr().out.lower()
 
 
@@ -256,3 +267,41 @@ def test_inventory_survives_a_cp850_console(sandbox, monkeypatch):
     rendered = buf.getvalue().decode("cp850")
     assert "claude:" in rendered
     assert " - " in rendered
+
+
+@pytest.mark.parametrize("argv", [
+    ["doctor", "--fix", "--bogus"],
+    ["doctor", "--verboose"],
+    ["plan", "--bogus"],
+    ["sync", "--unknown-flag"],
+    ["mcp", "plan", "--bogus"],
+    ["doctor", "stray"],
+])
+def test_unknown_options_are_rejected_with_exit_2(capsys, monkeypatch, argv: list[str]):
+    """Commands without sub-parser delegation must reject unknown options instead of swallowing them."""
+    from nexgen_core import i18n
+
+    i18n.set_language("en")
+    monkeypatch.setenv("NEXGEN_LANG", "en")
+    try:
+        rc = nexgen_main(argv)
+    finally:
+        i18n.set_language(None)
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert argv[-1] in err
+
+
+def test_unknown_option_suggests_closest_flag(capsys, monkeypatch):
+    from nexgen_core import i18n
+
+    i18n.set_language("en")
+    monkeypatch.setenv("NEXGEN_LANG", "en")
+    try:
+        rc = nexgen_main(["doctor", "--sumary"])
+    finally:
+        i18n.set_language(None)
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "--sumary" in err
+    assert "--summary" in err

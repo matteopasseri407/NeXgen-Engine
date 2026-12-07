@@ -26,8 +26,6 @@ if str(MCP_DIR) not in sys.path:
 
 import lazy_env  # noqa: E402
 import lazy_manifest  # noqa: E402
-from nexgen_core.paths import openclaw_config  # noqa: E402
-from nexgen_core.renderer import McpRenderer  # noqa: E402
 
 #: One lazy backend that answers `tools/list` and one read: enough to see what the gateway serves.
 FAKE_SERVER = r"""
@@ -61,12 +59,12 @@ def _server(name: str) -> str:
         f"    command: {json.dumps(sys.executable)}\n"
         f"    args: [\"-c\", {code}]\n"
         "    readonly: true\n"
-        "    targets: [claude, openclaw]\n"
+        "    targets: [claude]\n"
         "    timeouts: {startup: 15, tool: 30}\n"
     )
 
 
-#: Two declared connectors, both reachable directly in OpenClaw and behind the gateway elsewhere.
+#: Two declared connectors, both reachable behind the gateway.
 MANIFEST = "schema_version: 1\nretired_servers: []\nservers:\n" + _server("alpha") + _server("beta")
 
 
@@ -159,27 +157,6 @@ def test_a_machine_that_declares_no_switch_serves_every_declared_connector(gatew
     gateway = gateway_runner(vault, tmp_path / "state-never-written")
 
     assert sorted(gateway.listing()["servers"]) == ["alpha", "beta"]
-
-
-def test_the_direct_openclaw_file_drops_only_the_switched_off_connector(tmp_path):
-    """The direct half of the same opt-out, in OpenClaw's own `mcp.servers` table."""
-    from nexgen_core.mcp_state import enable_server
-
-    vault = tmp_path / "vault"
-    _write_manifest(vault)
-    home = tmp_path / "home"
-    home.mkdir()
-    enable_server("beta", enabled=False, home=home)
-    cfg = openclaw_config(home)
-    cfg.parent.mkdir(parents=True, exist_ok=True)
-    cfg.write_text(json.dumps({"mcp": {"servers": {}}}), encoding="utf-8")
-
-    renderer = McpRenderer(vault_data=vault, engine_root=tmp_path / "engine", home=home)
-    assert renderer.render_openclaw(write=True)[0]
-
-    mounted = json.loads(cfg.read_text(encoding="utf-8"))["mcp"]["servers"]
-    assert "alpha" in mounted
-    assert "beta" not in mounted
 
 
 def test_a_broken_trial_file_does_not_resurrect_the_switched_off_connector(tmp_path, monkeypatch):

@@ -64,23 +64,13 @@ fallbacks. Any number of triggers may wake it; none of them may format or delive
 to reach it even when whatever it watches has died, because an alarm hosted inside the thing it monitors does not ring
 when that thing fails to start.
 
-It delivers through these transports in this order, and only the desktop waits for all the others to fail:
+It delivers through these transports in this order, and only the desktop waits for the other to fail:
 
-1. **OpenClaw**, when `openclaw` is on `PATH` and a destination is configured: `NEXGEN_ALERT_CHANNEL` (for example
-   `telegram`) plus `NEXGEN_ALERT_TARGET` (the chat id, `@username`, `channel:<id>`, and so on, in the form
-   `openclaw message send` documents). When the channel is `telegram` and no target is set, `TELEGRAM_CHAT_ID` is the
-   target, so a machine that already knows its chat does not say it twice. The alert travels as plain text, one argv
-   element and never a command line assembled by hand, with `stdin` closed and a twenty-second ceiling. On Windows the
-   npm `openclaw.cmd` shim is resolved to `node` plus the package's own `node_modules/openclaw/openclaw.mjs`, because
-   Windows starts a batch file only through `cmd.exe`, which would re-read `&`, `|`, `^` and `%` inside an alert that
-   carries error messages and file names; when that entry or node itself is missing, OpenClaw is not a transport on
-   that machine. A non-zero exit, a timeout or a missing binary is not an error: the next transport takes the alert.
-2. **Telegram directly**, with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, for a machine without OpenClaw. It never
-   runs behind a delivered OpenClaw alert: where OpenClaw owns the Telegram channel, its delivery and the Bot API are
-   the same destination, and sending both is the same message twice.
-3. **A webhook**, with `AGENT_ALERT_WEBHOOK_URL`, unless OpenClaw already carried the alert: one alert reaches one
-   surface, and a webhook repeating what the harness delivered is the same alarm twice.
-4. **The desktop**, only when nothing before it delivered.
+1. **A webhook**, with `AGENT_ALERT_WEBHOOK_URL`: one more surface the person configured.
+2. **The desktop**, only when the webhook did not deliver.
+
+Orca notifies about what happens in its own terminals, so there is no chat transport here: the megaphone covers what
+runs outside Orca, such as the heartbeat or a unit that did not start.
 
 ### The liveness beat
 
@@ -116,8 +106,7 @@ It also reports when the publisher has withdrawn support for the exact version p
 module catalog): a program shipped as a Docker image (n8n, the Vault OCR API), or a version pinned inside a launcher
 script (Playwright). A module says which file holds the pin and where the newest release is read, so the watch does not
 need to know any of that. These are only reported, and the guardian holds every one: a program is replaced where it
-runs, that host may pin something else, and the Playwright launcher patches the files of one exact version, so even a
-patch jump is not a small touch-up.
+runs, that host may pin something else, so even a patch jump is not a small touch-up.
 
 ### The skill materializer
 

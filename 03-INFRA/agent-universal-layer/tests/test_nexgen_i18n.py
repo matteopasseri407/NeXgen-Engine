@@ -19,6 +19,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import i18n
 
+#: The languages a translation ships for, English included.
+LANGUAGES = sorted({"en", *(p.stem for p in (SCRIPTS_DIR / "nexgen_core" / "locales").glob("*.py") if not p.stem.startswith("_"))})
+
 
 @pytest.fixture(autouse=True)
 def _restore_detection():
@@ -53,7 +56,7 @@ def test_a_translation_naming_a_field_that_vanished_does_not_crash(monkeypatch):
     monkeypatch.setitem(i18n._CATALOGS, "it", {"Hello {name}": "Ciao {nome_sbagliato}"})
     i18n.set_language("it")
     # Ripiega sulla sorgente, che è sempre in pari con il codice.
-    assert i18n.t("Hello {name}", name="Matteo") == "Hello Matteo"
+    assert i18n.t("Hello {name}", name="Alice") == "Hello Alice"
 
 
 @pytest.mark.parametrize(
@@ -76,14 +79,14 @@ def test_an_explicit_choice_beats_the_system(monkeypatch):
 
 
 def test_italian_ships_and_english_is_always_listed():
-    languages = i18n.available_languages()
+    languages = LANGUAGES
     assert "en" in languages
     assert "it" in languages
 
 
 def test_every_catalog_entry_is_a_string_pair():
     """Un catalogo malformato deve rompere qui, non davanti all'utente."""
-    for language in i18n.available_languages():
+    for language in LANGUAGES:
         if language == i18n.SOURCE_LANGUAGE:
             continue
         catalog = i18n._load_catalog(language)
@@ -124,7 +127,7 @@ def test_no_translation_invents_a_field_the_source_lacks():
     import re
 
     field = re.compile(r"\{(\w+)\}")
-    for language in i18n.available_languages():
+    for language in LANGUAGES:
         if language == i18n.SOURCE_LANGUAGE:
             continue
         for source, translation in i18n._load_catalog(language).items():

@@ -46,7 +46,7 @@ OPERATING_SYSTEMS: tuple[Support, ...] = (
         "Linux",
         "released",
         "the platform this is developed and used on daily; the full cycle (install, "
-        "alignment, doctor, grooming, council, update) runs here and in CI",
+        "alignment, doctor, grooming, update) runs here and in CI",
     ),
     Support(
         "Windows",
@@ -69,14 +69,22 @@ RUNTIMES: tuple[Support, ...] = (
     Support(
         "OpenCode",
         "complete",
-        "scope-file instructions, MCP connectors, native plugins/permissions, skills, and a Council seat",
+        "scope-file instructions, MCP connectors, native plugins/permissions, skills",
     ),
     Support(
         "Antigravity",
         "complete",
-        "instructions, MCP connectors, skills, and a Council seat; the Council "
-        "adapter uses agy --print --model ... --disable-slash-commands --new-project "
-        "--sandbox with the prompt on stdin; vendor isolation limits are documented in docs/council.md",
+        "instructions, MCP connectors, skills",
+    ),
+    Support(
+        "OpenClaw",
+        "complete",
+        "instructions, MCP connectors, skills; no save reminder and no guardrail, its plugin was removed",
+    ),
+    Support(
+        "DeepSeek Harness",
+        "complete",
+        "instructions, MCP connectors, skills; save reminders where its optional hook bridge is added to a profile",
     ),
 )
 

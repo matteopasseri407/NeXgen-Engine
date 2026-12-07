@@ -172,9 +172,10 @@ def test_opencode_v2_preserves_native_options_and_other_cli_output(tmp_path: Pat
 
 
 def test_opencode_v2_binary_accepts_rendered_schema(tmp_path: Path) -> None:
-    binary = shutil.which("opencode")
+    # The real OpenCode only on request: a machine that happens to have one must not change what the test proves.
+    binary = shutil.which("opencode") if os.environ.get("NEXGEN_TEST_REAL_OPENCODE") == "1" else None
     if not binary:
-        pytest.skip("OpenCode CLI is not installed")
+        pytest.skip("needs the real OpenCode CLI: set NEXGEN_TEST_REAL_OPENCODE=1 on a machine that has it")
     version = subprocess.run([binary, "--version"], capture_output=True, text=True, check=True).stdout
     if "v2." not in version:
         pytest.skip("OpenCode 2 is not installed")

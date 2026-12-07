@@ -27,10 +27,19 @@ from nexgen_core.paths import (
     antigravity_settings,
 )
 from nexgen_core.runtimes.base import GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
+from nexgen_core.save_reminders import (
+    BRIEFING_NAME,
+    CHECKPOINT_NAME,
+    HOOK_TIMEOUT_SECONDS,
+    SCRIPT_NAME,
+    ReminderSettings,
+)
 
 _IS_WINDOWS = platform.system() == "Windows"
 
 _ADAPTER_NAME = "antigravity-guardrail-adapter.mjs"
+#: The one key the save reminder owns in hooks.json. Antigravity has a `Stop` event and no compaction event.
+_REMINDER_KEY = "nexgen-save-reminder"
 
 
 def _app_ran_here(home: Path) -> bool:
@@ -146,3 +155,52 @@ class AntigravityRuntime(Runtime):
         if body_changed or adapter_changed or sidecar_changed:
             return f"antigravity: guardrail body/adapter updated in {adapter_dir}"
         return None
+
+    def install_save_reminders(self, home: Path, engine_hooks_dir: Path, settings: ReminderSettings) -> str | None:
+        """The end-of-session reminder under its own `hooks.json` key; compaction has no event here.
+
+        Only that key is written or removed: every other hook in the file stays as it was.
+        """
+        if not self._settings_path(home).is_file() and not _app_ran_here(home):
+            return None  # neither `agy` nor the App/IDE ever launched here: the hook would have no reader
+        hooks_path = self._hooks_path(home)
+        adapter_dir = hooks_path.parent
+        files_changed = self.sync_reminder_files(
+            adapter_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME, CHECKPOINT_NAME, BRIEFING_NAME),
+        )
+        current = self._load_json(hooks_path, label="hooks.json") or {}
+        # Relative to the hooks.json directory, which is Antigravity's working directory for hooks
+        # (see the guardrail's command): no quotes for `agy` on Windows to pass literally to node.
+        desired = {
+            "enabled": True,
+            "SessionStart": [{
+                "type": "command", "command": f"node {CHECKPOINT_NAME} antigravity", "timeout": HOOK_TIMEOUT_SECONDS,
+            }],
+            "Stop": [{
+                "type": "command", "command": f"node {SCRIPT_NAME} antigravity stop", "timeout": HOOK_TIMEOUT_SECONDS,
+            }],
+        }
+        if settings.enabled and current.get(_REMINDER_KEY) != desired:
+            updated = {**current, _REMINDER_KEY: desired}
+        elif not settings.enabled and _REMINDER_KEY in current:
+            updated = {k: v for k, v in current.items() if k != _REMINDER_KEY}
+        else:
+            return f"antigravity: save reminder files updated in {adapter_dir}" if files_changed else None
+        self.backup(hooks_path)
+        self.atomic_write(hooks_path, json.dumps(updated, indent=2) + "\n")
+        return f"antigravity: save reminder {'registered in' if settings.enabled else 'removed from'} {hooks_path}"
+
+    def save_reminder_events(self, home: Path) -> tuple[str, ...]:
+        """`SessionStart` and `Stop` when hooks.json carries our key with flat handlers for them."""
+        try:
+            entry = (self._load_json(self._hooks_path(home), label="hooks.json") or {}).get(_REMINDER_KEY)
+        except GuardrailError:  # nexgen: allow reason="an unreadable hook file carries no reminder; the guardrail's own install reports the broken file"
+            return ()
+        if not isinstance(entry, dict) or entry.get("enabled") is not True:
+            return ()
+        needles = {"SessionStart": CHECKPOINT_NAME, "Stop": SCRIPT_NAME}
+        return tuple(
+            event for event, needle in needles.items()
+            if isinstance(entry.get(event), list)
+            and any(isinstance(h, dict) and needle in str(h.get("command", "")) for h in entry[event])
+        )

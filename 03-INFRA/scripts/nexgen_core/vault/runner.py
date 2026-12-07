@@ -19,10 +19,10 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from nexgen_core.errors import NexgenError
-from nexgen_core.processes import force_stop_process_tree
-from typing import ClassVar
+from nexgen_core.processes import ShimEntryError, force_stop_process_tree, no_window_kwargs, windows_command_argv
 
 DEFAULT_TIMEOUT_SECONDS = 20 * 60
 
@@ -64,15 +64,20 @@ def _run_streaming(
     grandchildren orphaned. Here the process enters its own process group,
     and when the timeout expires the whole group gets killed with SIGKILL.
     """
-    proc = subprocess.Popen(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True, encoding="utf-8", errors="replace",
-        start_new_session=True,
-    )
+    try:
+        resolved_cmd = windows_command_argv(cmd)
+        proc = subprocess.Popen(
+            resolved_cmd,
+            cwd=str(cwd) if cwd else None,
+            stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+            start_new_session=True,
+            **no_window_kwargs(),
+        )
+    except (OSError, ShimEntryError) as exc:
+        raise RunnerError(f"vault-groom: could not start '{cmd[0]}': {exc}") from exc
     try:
         out, _ = proc.communicate(input=input_text, timeout=timeout)
     except subprocess.TimeoutExpired:

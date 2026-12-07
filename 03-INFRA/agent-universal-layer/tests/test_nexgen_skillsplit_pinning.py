@@ -62,6 +62,20 @@ def test_manifest_with_one_skill_materializes(tmp_path: Path):
     assert "demo-skill" in index.read_text(encoding="utf-8")
 
 
+def test_materialize_uses_link_function_from_skills_facade(tmp_path: Path, monkeypatch):
+    """The extracted phases still use the replaceable linker in the original module."""
+    from nexgen_core import skills
+
+    vault, home, engine = _make_fake_vault(tmp_path, _MANIFEST_ONE)
+    source = _write_vault_skill(vault, "demo-skill")
+    mat = _mat(vault, home, engine)
+    calls = []
+    monkeypatch.setattr(skills, "make_link_or_copy", lambda src, dst: calls.append((src, dst)) or False)
+    changes, _ = mat._write_views(mat.desired(), True, True)
+    assert changes == 0
+    assert calls == [(source, mat.library_dir / "demo-skill")]
+
+
 def test_second_run_idempotent_without_rewrite(tmp_path: Path):
     vault, home, engine = _make_fake_vault(tmp_path, _MANIFEST_ONE)
     _write_vault_skill(vault, "demo-skill")
@@ -92,6 +106,21 @@ def test_stale_view_removed(tmp_path: Path):
     assert any("demo-skill" in a for a in actions)
 
 
+def test_stale_copy_uses_comparator_from_skills_facade(tmp_path: Path, monkeypatch):
+    """The pruning phase still consults the replaceable comparison on skills."""
+    from nexgen_core import skills
+
+    vault, home, engine = _make_fake_vault(tmp_path, _MANIFEST_ONE)
+    mat = _mat(vault, home, engine)
+    library = mat.library_dir / "demo-skill"
+    view = mat.claude_dir / "demo-skill"
+    library.mkdir(parents=True)
+    view.mkdir(parents=True)
+    monkeypatch.setattr(skills, "same_tree_content", lambda source, target: False)
+    assert mat._remove_stale_views({}) == []
+    assert view.is_dir()
+
+
 def test_skill_outside_manifest_reported_not_deleted(tmp_path: Path):
     vault, home, engine = _make_fake_vault(tmp_path, _MANIFEST_ONE)
     _write_vault_skill(vault, "demo-skill")
@@ -113,3 +142,35 @@ def test_skill_outside_manifest_reported_not_deleted(tmp_path: Path):
     outcome = check_skills_out_of_manifest(vault, home)
     assert "orphan-skill" in outcome.message
     assert orphan.is_dir()
+
+
+def test_cli_apply_validate_and_show(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    from nexgen_core import skills
+
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / "SKILL.md").write_text("hello", encoding="utf-8")
+    fake = SimpleNamespace(
+        library_dir=tmp_path,
+        materialize=lambda apply: (1, []),
+        validate_manifest=lambda: [],
+    )
+    monkeypatch.setattr(skills, "SkillMaterializer", lambda: fake)
+    assert skills.main(["apply"]) == 0
+    assert "1" in capsys.readouterr().out
+    assert skills.main(["validate"]) == 0
+    assert capsys.readouterr().out
+    assert skills.main(["show", "demo"]) == 0
+    assert capsys.readouterr().out.strip() == "hello"
+    assert skills.main(["path", "demo"]) == 0
+    assert capsys.readouterr().out.strip() == str(folder / "SKILL.md")
+
+
+def test_cli_dispatch_uses_replaced_facade_function(monkeypatch):
+    """The moved CLI still resolves dispatch targets on the original skills module."""
+    from nexgen_core import skills
+
+    monkeypatch.setattr(skills, "SkillMaterializer", lambda: object())
+    monkeypatch.setattr(skills, "_cli_find", lambda mat, args: 37)
+    assert skills.main(["find", "demo"]) == 37

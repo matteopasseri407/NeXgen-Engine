@@ -120,7 +120,7 @@ def _as_server(monkeypatch: pytest.MonkeyPatch) -> None:
 def _as_workstation(monkeypatch: pytest.MonkeyPatch) -> None:
     from nexgen_core import roles
 
-    monkeypatch.setattr(roles, "declared_role", lambda **_: roles.STANDALONE_ROLE)
+    monkeypatch.setattr(roles, "declared_role", lambda **_: roles.WORKSTATION_ROLE)
 
 
 def _outcome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, state: alignment.Alignment):

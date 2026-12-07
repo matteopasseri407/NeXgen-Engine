@@ -13,6 +13,7 @@ from pathlib import Path
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.stack import secrets
 from nexgen_core.stack.services import SERVICES, Service, compose_file, env_file
 
@@ -38,6 +39,7 @@ def docker_available() -> tuple[bool, str]:
     probe = subprocess.run(
         ["docker", "compose", "version"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=30,
+        **no_window_kwargs(),
     )
     if probe.returncode != 0:
         return False, t(
@@ -55,6 +57,7 @@ def _compose(engine_root: Path, service: Service, *args: str) -> subprocess.Comp
     return subprocess.run(
         cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
         timeout=COMPOSE_TIMEOUT_SECONDS, cwd=str(cfile.parent),
+        **no_window_kwargs(),
     )
 
 
@@ -111,8 +114,8 @@ def up(engine_root: Path, names: list[str] | None = None) -> list[str]:
     return actions
 
 
-def down(engine_root: Path, names: list[str] | None = None) -> list[str]:
-    """Stops the services, without touching their data."""
+def down(engine_root: Path, names: list[str] | None = None, not_stopped: list[str] | None = None) -> list[str]:
+    """Stops the services, without touching their data; the ones that refuse are added to `not_stopped`."""
     ok, problem = docker_available()
     if not ok:
         raise StackError(problem)
@@ -121,6 +124,8 @@ def down(engine_root: Path, names: list[str] | None = None) -> list[str]:
     for service in selected(names):
         res = _compose(engine_root, service, "stop")
         if res.returncode != 0:
+            if not_stopped is not None:
+                not_stopped.append(service.name)
             detail = (res.stderr or res.stdout).strip().splitlines()
             actions.append(t(
                 "{name}: did not stop ({detail})",

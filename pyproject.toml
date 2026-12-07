@@ -23,20 +23,24 @@ authors = [{ name = "Matteo Passeri" }]
 keywords = ["agents", "mcp", "automation", "knowledge-vault", "ai-agents", "claude-code", "codex", "opencode", "antigravity", "agents-md", "model-context-protocol", "dotfiles", "git-backed-memory", "developer-tools"]
 
 # Manifest parsing and orchestration dependencies are declared here.
-# The orchestration (LangGraph loops, MCP client, SQLite checkpoints) is
-# core: every machine provisions it. Only the model endpoint itself (your
-# Ollama server, your opencode-attached model) is the user's own business
-# and never ships here.
-# psutil reads and stops the process table the supervisor works on, on both platforms.
+# The MCP client and the file lock are core: every machine provisions them.
 # tomlkit edits Codex's own config.toml without rewriting the lines it does not own.
-dependencies = ["PyYAML>=6.0,<7.0", "langgraph>=1.0,<2", "httpx>=0.28,<1", "mcp>=2.2.0,<3", "langgraph-checkpoint-sqlite>=3,<4", "filelock>=4.2,<5", "psutil>=6.0,<8", "tomlkit>=0.15,<1"]
+# anyio and pydantic are imported by mcp_stdio.py directly; `mcp` pulls them today,
+# and these floors are the ones `mcp` itself imposes, so a narrower mcp cannot make
+# the direct imports disappear unnoticed.
+dependencies = [
+    "PyYAML>=6.0,<7.0",
+    "mcp>=2.2.0,<3",
+    "filelock>=4.2,<5",
+    "tomlkit>=0.15,<1",
+    "anyio>=4.9",
+    "pydantic>=2.12.0",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-xdist>=3.6", "ruff>=0.6"]
-# Kept for compatibility: the lane and council orchestration is core now,
-# so these install nothing extra.
+# Kept for compatibility: the lane is core now, so this installs nothing extra.
 local = []
-council = []
 
 [project.urls]
 Homepage = "https://github.com/matteopasseri407/NeXgen-Engine"
@@ -58,11 +62,10 @@ vault-groom = "nexgen_core.entrypoints:vault_groom"
 vault-map = "nexgen_core.entrypoints:vault_map"
 agent-now = "nexgen_core.entrypoints:agent_now"
 agent-open-folder = "nexgen_core.entrypoints:agent_open_folder"
-agent-chrome = "nexgen_core.entrypoints:agent_chrome"
 nexgen-update = "nexgen_core.entrypoints:nexgen_update"
 skills-sync = "nexgen_core.entrypoints:skills_sync"
 agent-skill = "nexgen_core.entrypoints:agent_skill"
-council = "nexgen_core.entrypoints:council"
+nexgen-secrets = "nexgen_core.entrypoints:nexgen_secrets"
 
 # La lane locale: orchestrazione nel core, solo il modello e' dell'utente.
 nexgen-local = "nexgen_local.cli:main"
@@ -80,16 +83,6 @@ package-dir = { "" = "03-INFRA/scripts" }
 [tool.setuptools.packages.find]
 where = ["03-INFRA/scripts"]
 include = ["nexgen_core*", "nexgen_local*"]
-
-# Le suite e le fixture sintetiche viaggiano col pacchetto: le eval devono
-# girare anche da installato, non solo dal checkout.
-[tool.setuptools.package-data]
-nexgen_local = [
-    "evals/suites/*.json",
-    "evals/fixtures/vault/*.md",
-    "evals/fixtures/vault/*/*.md",
-    "evals/fixtures/web/*.txt",
-]
 
 [tool.pytest.ini_options]
 testpaths = ["03-INFRA/agent-universal-layer/tests"]

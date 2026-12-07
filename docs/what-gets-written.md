@@ -25,7 +25,7 @@ Plain `install.sh`, the default guided mode, writes two things:
 The four-question guided interview at the end (CLI count, machine count, where services live) only recommends; the
 script persists none of your answers. Nothing here needs admin or root.
 
-## `INIT.md` (the AI-guided installer, any profile)
+## `INIT.md` (the guided install an assistant can follow)
 
 - `99-INDEX/USER-PROFILE.md`: your profile, hardware, CLI and machine list, and architecture choice.
 - Optionally `04-NOW/current-focus.md` or a note under `01-NOTES/` or `02-PROJECTS/`, if you have it ingest a document
@@ -45,7 +45,7 @@ script persists none of your answers. Nothing here needs admin or root.
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml` | `~/.codex/skills/` (the root `codex debug prompt-input` lists, verified on codex-cli 0.155.1) and the shared `~/.agents/skills/` catalog the Codex/ChatGPT app reads, per skill with `codex` in `targets`. Both views are written: one CLI version reading only the first would otherwise end up with no user skill at all |
 | OpenCode v2 | `~/.config/opencode/AGENTS.md`, a symlink to this repo's `AGENTS.md` (V2 accepts the `instructions` array but never resolves it, so it is no longer written; engine-added entries are removed once, user entries stay) | `mcp.servers` in `opencode.jsonc` or `opencode.json`, with the flat V1 layout migrated once, plus the native `plugins` and `permissions` keys (`plugin` and `permission` migrate once, user rules are never overridden) | `~/.config/opencode/skills/` native views and the shared `~/.agents/skills/` catalog, per skill with `opencode` in `targets` |
 | Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json`\* | three folders at once, see below |
-| OpenClaw | the managed block in each agent workspace's `AGENTS.md` (`agents.entries.<id>.workspace`, else `agents.defaults.workspace`, else `<state dir>/workspace`); OpenClaw has no pointer file of its own | `mcp.servers` in `~/.openclaw/openclaw.json`, or the file `OPENCLAW_CONFIG_PATH` names, or `OPENCLAW_STATE_DIR/openclaw.json` | the shared `~/.agents/skills/` catalog, which OpenClaw discovers itself, per skill with `openclaw` in `targets` |
+| OpenClaw | a block between `nexgen:instructions` markers on top of the `AGENTS.md` of every agent workspace in `~/.openclaw/openclaw.json` (your own text below it is kept, a backup is taken first) | `mcp.servers` in `~/.openclaw/openclaw.json`; `${VAR}` references stay references, a URL that carries a secret goes through the engine's HTTP bridge | the shared `~/.agents/skills/` |
 | DeepSeek Harness | `$DSH_HOME/AGENTS.md` (`~/.dsh/AGENTS.md`), a symlink to this repo's `AGENTS.md`: the harness reads it first in its user-global chain, before the shared `~/.agents/AGENTS.md` | `mcp-manager.config.servers` in `<dsh_home>/profiles/desktop/cordis.patch.yml`, where `dsh_home` is `$DSH_HOME` or `~/.dsh`; every other entry of that patch is preserved | the shared `~/.agents/skills/` catalog, which DSH discovers itself, per skill with `dsh` in `targets` |
 
 `exposure` does not decide whether a skill gets a view. A declared skill is linked into every runtime named in its
@@ -66,6 +66,8 @@ longer declares. The engine remembers the names it declared at its last real ren
 `mcp-state.json`, so a removal reaches every CLI even when nobody writes a tombstone. A name the engine never declared
 is never touched, and a running trial or an `orphans_allowlist` entry keeps its name alive. `nexgen doctor` reports a
 stale entry of the second kind as engine debris that the next `nexgen sync` removes, never as something to adopt.
+The same file keeps this computer's browser mode (see [the browser](browser.md)); a persistent headless profile, when
+asked for, is the `browser-profile` folder next to it.
 Authenticated Antigravity HTTP entries use the engine-owned `mcp-http-bridge.mjs`; the generated JSON stores only the
 bearer environment variable name, never its value. An allowlisted HTTP server on the Claude Desktop app is mounted
 through the same bridge, so `claude_desktop_config.json` holds only that variable's name too.
@@ -83,31 +85,18 @@ These are patches to files that must already exist, because each CLI creates its
 open it. Nothing here creates a CLI's config from scratch; if you never opened a chosen CLI, that step is skipped for
 it.
 
-### OpenClaw: three rules its schema does not let you guess
-
-OpenClaw is the harness with the interface (web panel, phone app) through which the other harnesses are used, so its
-file is its own: the engine writes only the `mcp.servers` table and leaves models, channels and gateway settings alone.
-Three rules of its schema silently cost you a connector, so the renderer enforces them:
-
-- The URL is validated before `${VAR}` is substituted. A `${VAR}` left in the `url` field is refused, so the URL is
-  written already resolved from the variable the manifest names. If that variable is unset, the server is skipped the
-  way `require_env` skips one.
-- An http server needs `"transport": "streamable-http"`. Without it the handshake times out and nothing explains why.
-- A Python MCP server dies with `UnicodeEncodeError` on Windows as soon as a value carries an accent or an emoji.
-  Every server whose command is a Python interpreter (`python`, `python3`, `py`, or a virtualenv's `.exe`) receives
-  `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` in its environment, on every platform.
-
-Timeouts are converted from the manifest's seconds to `connectionTimeoutMs` and `requestTimeoutMs`, and a `tools_deny`
-list becomes `"toolFilter": {"exclude": [...]}`. Secrets stay references (`"Authorization": "Bearer ${NAME}`), never
-values.
-
-### DeepSeek Harness: one patch entry, and an environment the harness scrubs
+### DeepSeek Harness: one patch per profile, and an environment the harness scrubs
 
 The harness composes a profile from its bundle layers and then applies
-`<dsh_home>/profiles/desktop/cordis.patch.yml`, a YAML array of `- id:` entries that the app's Settings page also
-writes. The engine owns exactly the `mcp-manager` entry and the three privacy switches; every other entry, and every
-key of a server the person added in Settings, is carried over unchanged and in place. Two rules of that file decide
-what the renderer writes:
+`<dsh_home>/profiles/<profile>/cordis.patch.yml`, a YAML array of patch entries that the app's Settings page also
+writes. The engine patches every served profile that exists (`desktop`, `web`, `acp`, `sdk`, `headless`; the table in
+[the six assistants](clis.md) says who uses each). It owns the three privacy switches in all of them, and one more
+thing that depends on the profile: `desktop` and `web` mount `mcp-manager`, whose entry the engine owns; `acp`, `sdk`
+and `headless` mount none, so it owns the `nexgen-mcp-*` rows of one `insert` entry, one `dsh-mcp-client` row per
+server (`headless` has no credential store, so a secret is the expression `!!js process.env.NAME ?? ""`, which the
+harness evaluates from its launch environment). Every other entry, and every key of a server the person added in
+Settings, is carried over unchanged and in place, a `!!js` expression the person wrote included. Two rules of that
+file decide what the renderer writes:
 
 - An `- id: mcp-manager` entry replaces the whole `servers` map. The renderer therefore reads the live table back,
   drops only the names this engine owns (`retired_servers`, and a name the engine declared at an earlier render), and
@@ -121,7 +110,8 @@ what the renderer writes:
 The three privacy switches are written on every render, and an existing hand-written copy is recognized instead of
 duplicated: `session-log-deepseek` with `enabled: false`, `session-telemetry-otel` with `mode: DISABLED`, and
 `plugin-package-inventory-deepseek` with `enabled: false`. A machine without the harness gets no file and no `~/.dsh`,
-and the desktop profile must already exist: the engine patches a profile the app materialized, never invents one.
+and a profile must already exist: the engine patches one the harness created, never invents one, and serves a new one at
+the first sync after it appears.
 
 The same cycle, on the same installed-harness condition, links `$DSH_HOME/AGENTS.md` to the canonical `AGENTS.md`.
 The harness reads that file first, then the shared `~/.agents/AGENTS.md`, before the project's own `AGENTS.md`, so the
@@ -141,6 +131,25 @@ when it is not; a second sync after a canonical edit writes nothing, because the
 host that refuses symlinks gets a warning and no file, on that sync and on the next; a real file survives a canonical
 edit untouched; and `nexgen doctor` distinguishes a missing pointer, a diverging one, a real file (a warning, never a
 fault) and a harness that is not installed (nothing is reported).
+
+OpenClaw carries no save reminder and no guardrail: its guard plugin and everything else the engine once ran for it were removed, and the engine serves it only the way it serves the other CLIs. `nexgen plan` says so in
+one line (`[save reminders] openclaw: ...`) while OpenClaw is installed. A machine without it gets no file and no
+`~/.openclaw`.
+
+The profiles were checked on 2026-12-07 against DeepSeek Harness 0.2.2-rc.5 (the `dsh` launcher the app ships), on a
+made-up home and without a single model call: `dsh --profile web|headless|acp|sdk --dump-config` shows, after a render,
+the manifest's servers (`mcp-manager` in `web`, the `nexgen-mcp-*` rows in the others), the `agent-instructions` and
+`skill-filesystem` rows the base brings, and the three privacy switches off, with no patch warning;
+`--dump-config-schema` lists the fields the rows use. The launcher refuses `desktop` ("managed exclusively by the
+Electron application"), so that profile is read from the shared `mcp-manager` row of `web`, not dumped; whether a
+server then starts inside the app is not proven without opening it.
+
+DeepSeek Harness carries the save reminders only in a profile where you added its optional hook bridge and the
+library the bridge imports (see [clis.md](clis.md)); the engine installs neither. There it writes one `insert` row,
+`nexgen-save-reminder`, in the profile's `cordis.patch.yml` (backed up first) and, under `$DSH_HOME/nexgen-hooks/`,
+`hooks.json`, the two reminder scripts, the briefing text and their sidecar. `save_reminders: false`, or removing the
+packages, takes the row and the files back at the next sync. Without the packages nothing is written, and
+`nexgen plan` says so (`[save reminders] dsh: ...`).
 
 ### How much of the bootstrap each CLI reads
 
@@ -227,8 +236,8 @@ writers.
   `skipDangerousModePermissionPrompt` belong to Claude and to whoever picks the mode in its settings screen, and an
   earlier engine that re-asserted them on every cycle could revert that choice. A `posture` block left in the private
   manifest is ignored, and `nexgen doctor` says so once.
-- OpenCode, Antigravity and OpenClaw guardrail hooks, from the same manifest and the same step. A guardrail hook can
-  target `opencode`, `antigravity` or `openclaw` in addition to, or instead of, `claude`. Each CLI's native hook
+- OpenCode and Antigravity guardrail hooks, from the same manifest and the same step. A guardrail hook can
+  target `opencode` or `antigravity` in addition to, or instead of, `claude`. Each CLI's native hook
   contract differs from Claude's, so a thin engine-owned adapter translates it to and from the stdin and stdout JSON
   shape the guardrail body already speaks; the body stays the same private vault file for every CLI it targets. All
   four adapters share one core (`nexgen-guardrail-core.mjs`, deployed beside each) and record every consultation in
@@ -261,14 +270,6 @@ writers.
     `artifactReviewPolicy` are the app's own settings and are not written. This step runs when the `agy` CLI has run
     here **or** when the Antigravity App or IDE has: they all read that same global `hooks.json`, so a machine with
     the app and no CLI is guarded too.
-  - OpenClaw: a native plugin directory, `<openclaw state dir>/extensions/nexgen-guardrail/`, holding the adapter
-    (`index.mjs`), `package.json`, `openclaw.plugin.json`, the shared core, the declared body under `hooks/` and the
-    sidecar. The plugin answers `before_tool_call` for the tools that carry a shell command (`exec`, `process`,
-    `terminal`, `code_execution`): a denial blocks the call, a question becomes an approval request. `openclaw.json` is
-    never touched by this step, because editing `plugins.*` under a running gateway breaks it, so enabling the plugin
-    is `nexgen openclaw setup` with the gateway stopped, and `nexgen doctor` reports "deposited but not enabled" until
-    then. The hook covers only the calls OpenClaw executes itself; an agent on the `claude-cli` or `codex` runtime runs
-    its tools inside that CLI, where its own guardrail already applies.
   - Codex: `codex-guardrail-adapter.mjs` is copied to `~/.codex/codex-guardrail-adapter.mjs` and registered as a
     `PreToolUse` entry with the matcher `Bash` in `~/.codex/hooks.json`, next to the hooks you wrote yourself: the
     engine finds its own entry by its command and never touches another group, event or file. The declared body goes
@@ -277,40 +278,28 @@ writers.
     the acceptance, so the first cycle prints what you have to confirm, and `nexgen doctor` reports "registered but
     not trusted" (and "changed after it was accepted") until you do. `approval_policy` and `sandbox_mode` are Codex's
     own settings and are not written either.
+  - Save reminders (with or without a guardrail body): `nexgen-save-reminder.mjs` and its sidecar go to each CLI's own
+    config folder, and the engine appends its handlers **after** every hook that is not its own, so Codex's positional
+    consent for the other hooks is never disturbed. Claude gets `claude-vault-checkpoint.mjs` on `SessionStart`, a line
+    on `PreCompact` and a once-per-session reminder on `Stop`; Codex the last two; Antigravity only `Stop` (it has no
+    compaction event), under the key `nexgen-save-reminder` in `~/.gemini/config/hooks.json`; OpenCode a plugin directory
+    `nexgen-save-reminder/` that adds the line to its compaction. `Stop` speaks only when the session made at least 15
+    tool calls (`save_reminder_tool_calls` in the permission manifest) and wrote nothing through `vault-library`. One
+    line, `save_reminders: false` in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, takes all of them back,
+    and `nexgen doctor` says which way it is.
 - Windows only, and only if your private vault ships `03-INFRA/scripts/local-model-agent.ps1` (a bring-your-own
   adapter, never part of the public engine): that script is relinked, or copied when symlink privileges are
   unavailable, to `~/.local/bin/local-model-agent.ps1`, alongside two stable wrappers,
   `~/.local/bin/local-worker.ps1` and `~/.local/bin/local-agent.ps1`.
-- Update notice in your shell and at login, with an off switch. The guard keeps a guarded block in `~/.bashrc`, plus
-  `~/.zshrc`, fish and PowerShell profiles where those shells exist here (a PowerShell profile is written only where
-  `pwsh` is installed or the profile already exists), and a boot-time check: a systemd user timer and XDG autostart on
-  Linux, a logon task on Windows. `nexgen tool update-notifier --install-shell-hook --remove` and
-  `--install-autostart --remove` remove them and record the choice in `update-notifier-optout.txt` in the
-  machine-local state directory, so the next guard cycle does not put them back; the matching install command lifts
-  it.
 - Antigravity's four config paths. `~/.gemini/config/mcp_config.json` is the canonical file;
   `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/mcp_config.json` are links to it, copies where links cannot
   be made. A real file already at one of those three paths is backed up beside itself first, and any servers it holds
   that the canonical file lacks are carried into it. The renderer migrates the layout older releases wrote (the real
   file in `~/.gemini/antigravity/`) once, with the same backup.
-- The Playwright wrapper patches npm's own cache. `playwright-human-safe.mjs` runs `@playwright/mcp` at the exact
-  version it pins and applies its human-safety patches to the copy in npm's `_npx` cache, keeping the original beside
-  it as `*.agent-human-file-chooser-patch-v1.original`. That copy is shared with anyone else running
-  `npx @playwright/mcp@<same version>` on this machine; `node playwright-human-safe.mjs --restore` puts the original
-  back. There are five patches, each tied to a defect that shows on a Chrome a person shares with the agent: upstream
-  grabs every native file chooser, resets the browser's download behavior while attached, never brings a new tab to the
-  front (so pointer actions on it hang on a headed browser), closes the context it was handed when the last client
-  leaves, and adopts an installed web-app window as a spare tab. The wrapper also passes `--no-webmcp`, so a page
-  cannot register tools for the agent. `node playwright-human-safe.mjs --self-test` checks that every patch still
-  applies to the pinned version; a version it cannot patch is refused rather than half-patched.
-
-### Chrome: deliberately not touched
-
-An earlier design considered writing a shadow `google-chrome.desktop` launcher on Linux, and rewriting Chrome's own
-web-app `.desktop` files, so the shared debug-CDP Chrome always won the race for who opens Chrome first. That was too
-invasive, silently redirecting a user's existing browser launchers, and never shipped. `nexgen tool chrome` (alias
-`agent-chrome`) only starts or reconnects to a Chrome or Chromium process on the local debug port; it writes nothing
-under `~/.local/share/applications` and never touches a `.desktop` file.
+- The browser writes nothing. `@playwright/mcp` runs from the manifest in extension mode (`--extension --background
+  --no-webmcp`) and attaches to the Chrome you already have open, through the Playwright Extension. The engine opens no
+  debug port, keeps no browser profile of its own, patches nothing in npm's cache and never touches a Chrome
+  `.desktop` file. See [browser.md](browser.md).
 
 ### Windows: scheduled task and hidden wrapper
 
@@ -361,6 +350,62 @@ Local only. Agents, following the workflow in `99-SECRETS/README.md`, may write 
 (names and environment variables only, never values, tracked in git). The engine never writes credential values: they
 stay in per-machine keyrings and environment stores, outside the vault. Nothing in the engine writes the registry
 either; an agent or you populate it by hand when a secret is added.
+
+## What is installed, and who owns it
+
+`nexgen info` lists the MCP servers and the skills on this machine: who owns each one, what it is pinned to, and
+whether upstream has moved. It reads local files only. The upstream answer is whatever the hourly dependency watch
+last left behind, so `info` returns at once and never touches the network.
+
+### Who owns an item
+
+One word per server and per skill.
+
+| Word | Meaning | What updates it |
+| --- | --- | --- |
+| `core` | Shipped with the engine. | `nexgen update`: the engine carries it. |
+| `yours` | Lives in your Vault or on your disk. | You. Nothing else touches it. |
+| `third-party` | Someone else's package, repository or service. | `nexgen mcp update` / `nexgen skills update`, after the guardian has looked at it. |
+
+A server is judged by how it starts. A package launcher (`npx`, `uvx`, `docker`, ...) is third-party whatever it is
+handed as arguments; a path under `${AGENT_ENGINE_ROOT}` or a `nexgen-*` command is core; a path in your Vault or an
+absolute path on your disk is yours. A skill is judged by its `origin`: `engine` is core, `vault` is yours, and
+`github`, `installer` and `upstream` are third-party. One case overrides that: a skill the engine also ships, kept in
+the Vault with `origin: vault`, counts as core, and `info` says whether the Vault copy still matches the engine's.
+### What each line says
+
+For a server: where it is mounted (`direct`, `lazy` for behind the gateway, `mixed`, `off`, `in prova`/`trial`, with
+the CLIs it is limited to in brackets), the version it is pinned to, and notes underneath:
+
+- `upstream X available (pinned Y)`, plus whether the guardian cleared the change or holds it, with the reason in
+  plain words;
+- `not pinned`: an `npx` server with no `package@version` runs whatever the registry serves today, and the dependency
+  watch cannot see it. Pin it in the manifest.
+- `N tools hidden`: the entry's `tools_deny` (see [lazy-mcp.md](lazy-mcp.md)).
+- why a server is mounted nowhere.
+
+For a skill: its origin and pin, whether upstream moved, whether it is declared but not installed here, and, for a
+core skill with a Vault copy, whether the copy differs from the engine's. The copy is what runs, so it does not
+follow the engine's updates: identical today, stale after the next release. `nexgen skills adopt` hands it back
+(below).
+
+Skills that are simply yours appear as a count; `nexgen info --all` lists them. `nexgen info --json` carries the same
+data under `extensions`.
+### Skills the engine ships
+
+Older installs copied the engine's starter skills into the Vault and declared the copies `origin: vault`. A copy is
+frozen the day it is made: the next release fixes the skill, the copy keeps the old text, and every CLI runs the copy.
+`origin: engine` links the engine's own folder instead, so `nexgen update` is the only step.
+
+`nexgen skills adopt` lists the copies and says which are identical to the engine's and which differ.
+`nexgen skills adopt --all` switches the identical ones: it changes the entry's `origin` line (nothing else in the
+manifest, comments included), moves the Vault's copy to a backup folder under the machine's state directory, and
+re-links. A copy that differs is left alone, because it may hold something you wrote; look at what differs, then name
+it with `--force` if the engine's text is the one you want. `nexgen doctor` warns while any such copy exists, and
+`doctor --fix` adopts the identical ones. Publish the result with `nexgen vault push` so the other machines follow.
+
+A skill you want to keep your own way stays `origin: vault` and is simply yours: nothing touches it, and it stops
+being flagged once it no longer shares a name with a skill the engine ships. Rename it to say so.
 
 ## What this never does
 

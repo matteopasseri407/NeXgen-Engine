@@ -240,6 +240,6 @@ def check_cloud_connector_key(
         severity=Severity.WARN,
         message=t("The {name} connector is not mounted here: {gate} is not set.",
                   name=CLOUD_CONNECTOR, gate=gate),
-        action=t("Store it with 'nexgen-secrets set {gate}': the value stays in the secret store, "
+        action=t("Store it with 'nexgen secret set {gate}': the value stays in the secret store, "
                  "and the next sync mounts the connector.", gate=gate),
     )

@@ -68,54 +68,6 @@ def _servers_kept_in_copies(renderer, canonical: Path) -> dict[str, Any]:
     return kept
 
 
-def _agy_backend_is_local(renderer) -> bool:
-    """Whether OpenClaw drives the local `agy` CLI here: the plugin and the CLI share one home."""
-    from nexgen_core.mcp_render import load_json_object
-    from nexgen_core.openclaw.terms import local_agy_backend
-    from nexgen_core.paths import openclaw_config
-
-    try:
-        data = load_json_object(openclaw_config(renderer.home))
-    except (OSError, ValueError):  # nexgen: allow reason="an unreadable OpenClaw config never changes what agy outside it mounts"
-        return False
-    return local_agy_backend(data) is not None
-
-
-def _servers_openclaw_mounts_directly(renderer, own: dict[str, Any]) -> dict[str, Any]:
-    """What `agy` must see when OpenClaw drives it too: the direct servers, never the gateway.
-
-    The `google-antigravity-cli` plugin starts the same `agy`, from the same home, so the
-    file this dialect writes is read on both sides. The plugin bridges in, per run, the
-    servers OpenClaw gives the agent as `openclaw__<name>`, the `lazy-mcp` gateway among
-    them when OpenClaw mounts it. Then a lazy server is already served there, and a direct
-    copy here would be started at every turn, outside OpenClaw's `tools.deny`. Only when
-    OpenClaw mounts no gateway is a direct copy the one road to a lazy server.
-    """
-    from nexgen_core.mcp_placement import DIRECT, GATEWAY, place
-
-    manifest = renderer._manifest_servers()  # noqa: SLF001 - the placement rule is asked by name
-    openclaw_direct = renderer.load_resolved_servers("openclaw")
-    bridged_gateway = GATEWAY in openclaw_direct
-    merged = dict(own)
-    for name, entry in openclaw_direct.items():
-        srv = manifest.get(name)
-        if name == GATEWAY or not isinstance(srv, dict):
-            continue
-        placement = place(srv, "antigravity")
-        if placement.kind == DIRECT or (placement.mounted and not bridged_gateway):
-            merged[name] = entry
-    merged.pop(GATEWAY, None)
-    return merged
-
-
-def _expected_servers(renderer) -> dict[str, Any]:
-    """The servers Antigravity's file must carry here; the doctor asks it via `servers_written_for`."""
-    servers = renderer.load_resolved_servers("antigravity")
-    if _agy_backend_is_local(renderer):
-        servers = _servers_openclaw_mounts_directly(renderer, servers)
-    return servers
-
-
 def _legacy_repeats_the_canonical_servers(legacy: Path, canonical: Path) -> bool:
     """True when every server the legacy file mounts is also in the canonical file.
 
@@ -185,7 +137,7 @@ def _settle_legacy_layout(renderer, canonical: Path, *, write: bool) -> None:
 
 
 def _render_impl(renderer, write: bool = False) -> tuple[bool, str]:
-    servers = _expected_servers(renderer)
+    servers = renderer.load_resolved_servers("antigravity")
     cfg_file = antigravity_config(renderer.home)
     _settle_legacy_layout(renderer, cfg_file, write=write and not renderer.previewing)
     existing = load_json_object(cfg_file)

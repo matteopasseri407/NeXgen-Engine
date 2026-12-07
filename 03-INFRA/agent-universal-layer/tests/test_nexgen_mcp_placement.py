@@ -51,16 +51,6 @@ def srv(**kw):
     (srv(lazy=True, enabled=True, lazy_targets=["claude"]), "codex", "direct", "legacy: enabled"),
     (srv(lazy=True, lazy_targets=["claude"]), "codex", "absent", "inert (not core, not enabled)"),
     (srv(lazy=True, targets=["claude", "opencode"], lazy_targets=["claude", "codex"]), "codex", "absent", "not in targets"),
-    # openclaw: every enabled server is direct, and the gateway is mounted too, for the CLI agents
-    (srv(exposure="lazy"), "openclaw", "direct", "openclaw: direct"),
-    (srv(exposure="eager"), "openclaw", "direct", "exposure: eager"),
-    (srv(lazy=True), "openclaw", "direct", "openclaw: direct"),
-    (srv(tier="core"), "openclaw", "direct", "legacy: core"),
-    (srv(enabled=True), "openclaw", "direct", "legacy: enabled"),
-    (srv(exposure="lazy", targets=["claude"]), "openclaw", "absent", "not in targets"),
-    (srv(exposure="lazy", enabled=False), "openclaw", "absent", "disabled"),
-    (srv(name="lazy-mcp", exposure="eager"), "openclaw", "direct", "openclaw: gateway for CLI agents"),
-    (srv(tier="core", args=["lazy-mcp.py"]), "openclaw", "direct", "openclaw: gateway for CLI agents"),
 ])
 def test_the_rule(entry, cli, kind, why):
     placement = mp.place(entry, cli)
@@ -68,12 +58,7 @@ def test_the_rule(entry, cli, kind, why):
 
 
 def test_one_rule_says_what_the_gateway_serves_everywhere():
-    """Behind the gateway elsewhere, mirror of what OpenClaw mounts directly here.
-
-    OpenClaw hands a `claude-cli` agent its own `alwaysLoad` loopback server, so the
-    connectors are denied there; the gateway is the road that remains, and what it
-    serves is exactly what the file mounts directly.
-    """
+    """What the gateway serves is what the plan places behind it, and nothing else."""
     servers = {
         "lazy-mcp": srv(exposure="eager"),
         "eager": srv(exposure="eager"),
@@ -82,10 +67,7 @@ def test_one_rule_says_what_the_gateway_serves_everywhere():
     }
     assert mp.gateway_serves(servers["eager"], "claude") is False
     assert mp.gateway_serves(servers["behind"], "claude") is True
-    assert mp.gateway_serves(servers["eager"], "openclaw") is True
-    assert mp.gateway_serves(servers["behind"], "openclaw") is True
-    assert mp.gateway_serves(servers["elsewhere"], "openclaw") is False
-    assert mp.gateway_serves(servers["lazy-mcp"], "openclaw", "lazy-mcp") is False
+    assert mp.gateway_serves(servers["elsewhere"], "codex") is False
     assert mp.gateway_serves(servers["lazy-mcp"], "claude", "lazy-mcp") is False
 
 
@@ -156,18 +138,10 @@ def test_renderer_and_gateway_serve_exactly_what_the_plan_says(manifest, tmp_pat
     direct = set(renderer.load_resolved_servers(cli))
     gateway = set(lazy_module(monkeypatch, cli)._lazy_servers())
     expected_direct = {n for n, s in MIXED.items() if mp.place(s, cli).kind == mp.DIRECT}
-    if cli == "openclaw":
-        # The gateway is mounted here too, and serves the connectors the file mounts directly.
-        expected_gateway = expected_direct - {mp.GATEWAY}
-    else:
-        expected_gateway = {n for n, s in MIXED.items() if mp.place(s, cli).kind == mp.GATEWAY_KIND}
+    expected_gateway = {n for n, s in MIXED.items() if mp.place(s, cli).kind == mp.GATEWAY_KIND}
     assert direct == expected_direct
     assert gateway == expected_gateway
-    if cli == "openclaw":
-        # The mirror is the point: everything OpenClaw mounts directly is also served by its gateway.
-        assert direct & gateway == expected_gateway
-    else:
-        assert not direct & gateway, "a server is both mounted directly and behind the gateway"
+    assert not direct & gateway, "a server is both mounted directly and behind the gateway"
     assert "dormant" not in direct | gateway and "off" not in direct | gateway
 
 
@@ -185,6 +159,14 @@ def test_a_server_mounted_directly_in_a_cli_is_not_also_in_its_gateway(manifest,
     for cli in ("codex", "antigravity", "opencode"):
         assert "direct-here" not in lazy_module(monkeypatch, cli)._lazy_servers()
         assert "direct-here" in renderer.load_resolved_servers(cli)
+
+
+def test_a_gateway_told_a_retired_cli_still_starts(manifest, monkeypatch):
+    """A config written for a runtime the engine dropped (unsloth) keeps launching its gateway until the next render."""
+    served = set(lazy_module(monkeypatch, "unsloth")._lazy_servers())
+
+    assert served <= {"notes", "mail", "old-lazy", "direct-here", "off"}
+    assert "dormant" not in served
 
 
 def test_a_gateway_never_told_its_cli_keeps_the_old_behaviour_until_the_next_render(manifest, monkeypatch):
@@ -213,31 +195,14 @@ def test_the_rendered_gateway_entry_carries_its_cli_in_every_dialect(manifest, t
     assert env["LAZY_MCP_CLI"] == cli
 
 
-def test_openclaw_renders_the_gateway_entry(manifest, tmp_path):
-    from nexgen_core.mcp_render.openclaw import is_engine_lazy_mcp
-    from nexgen_core.paths import openclaw_config
-
-    renderer = McpRenderer(vault_data=manifest.parents[3], engine_root=tmp_path / "engine", home=tmp_path / "home")
-    home = tmp_path / "home"
-    openclaw_config(home).parent.mkdir(parents=True, exist_ok=True)
-    openclaw_config(home).write_text("{}", encoding="utf-8")
-    renderer.render_all(write=True)
-    mcp_servers = json.loads(openclaw_config(home).read_text()).get("mcp", {}).get("servers", {})
-    gateway = mcp_servers["lazy-mcp"]
-    assert is_engine_lazy_mcp(gateway)
-    assert gateway["env"]["LAZY_MCP_CLI"] == "openclaw"
-
-
 def test_everyone_the_same_when_the_manifest_says_so(tmp_path, monkeypatch):
     """The goal: eager servers identical in every CLI, everything else behind the same gateway in every CLI.
-    OpenClaw exception: everything is mounted directly, and the gateway is mounted beside them to serve them."""
+    """
     servers = {"lazy-mcp": srv(exposure="eager"), "a": srv(exposure="eager"), "b": srv(exposure="lazy"), "c": srv(exposure="lazy")}
     table = mp.plan(servers)
     for cli in GATEWAY_CLIS:
         assert {n for n, row in table.items() if row[cli].kind == mp.DIRECT} == {"lazy-mcp", "a"}
         assert mp.gateway_servers_for(servers, cli) == {"b", "c"}
-    assert {n for n, row in table.items() if row["openclaw"].kind == mp.DIRECT} == {"lazy-mcp", "a", "b", "c"}
-    assert mp.gateway_servers_for(servers, "openclaw") == {"a", "b", "c"}
     assert mp.problems(servers) == []
 
 

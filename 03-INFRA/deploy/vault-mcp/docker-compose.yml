@@ -66,11 +66,19 @@ services:
       MCP_JSON_RESPONSE: "true"
       MAX_WRITE_BYTES: ${VAULT_MCP_MAX_WRITE_BYTES:-262144}
       WRITE_EXCLUDE_PATH_PREFIXES: ${VAULT_MCP_WRITE_EXCLUDE:-99-SECRETS,.git}
+      # One key per machine (docs/vault-company-access.md). Unset = the single token above, as before.
+      # Set VAULT_MCP_CLIENTS_FILE in .env to the HOST path of the clients file (mode 0600, owned by the
+      # deploy user, outside the vault repository); it is mounted read-only below. With it, the single
+      # token stops working unless VAULT_MCP_ALLOW_LEGACY_TOKEN=true.
+      VAULT_MCP_CLIENTS_FILE: ${VAULT_MCP_CLIENTS_FILE:+/run/vault-mcp/clients.json}
+      VAULT_MCP_ALLOW_LEGACY_TOKEN: ${VAULT_MCP_ALLOW_LEGACY_TOKEN:-false}
       # Semantic sidecar is NOT part of the bundled stack; keep it off.
       SEMANTIC_ENABLED: "false"
     volumes:
       - ${VAULT_WORKTREE_DIR:-/opt/knowledge-vault}:/vault:rw
       - ${VAULT_BARE_DIR:-/opt/knowledge-vault.git}:/vault.git:rw
+      # Placeholder when no clients file is set: the container then ignores the mount.
+      - ${VAULT_MCP_CLIENTS_FILE:-/dev/null}:/run/vault-mcp/clients.json:ro
     mem_limit: 512m
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4).read()"]

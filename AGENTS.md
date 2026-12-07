@@ -29,7 +29,8 @@ shell/PowerShell limit, its per-commit test rule and its test-integrity rules
 (`nexgen_core/discipline/`). Its size ceiling is an alarm, not a gate: what is
 over it is printed by `check`/`gate` and listed by
 `python 03-INFRA/scripts/discipline.py report` as the split queue.
-The complexity score and the review receipts are switched off: nothing needs a
-review before a push.
+Nothing needs a review before a push.
+
+No test, script or live trial opens a window; every process the engine starts goes through `processes.no_window_kwargs()`; a check that would need a window is reported as "not tried live".
 
 Details and enforcement: `docs/agent-lanes.md`.

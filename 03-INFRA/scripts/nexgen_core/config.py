@@ -12,11 +12,11 @@ import os
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 import yaml
 
 from nexgen_core.errors import NexgenError
+from nexgen_core.i18n import t
 
 logger = logging.getLogger("nexgen.config")
 
@@ -26,6 +26,12 @@ logger = logging.getLogger("nexgen.config")
 #: from it, because two hand-kept constants are how the lists drift apart.
 RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode", "openclaw", "dsh")
 RUNTIME_TARGETS = frozenset(RUNTIMES)
+#: Targets the engine no longer configures. A manifest written before the retirement may still name
+#: one in `targets`: it is dropped with one warning per manifest, never an error, so an update never
+#: blocks the sync of the runtimes that remain. A name that is neither here nor in `RUNTIMES` stays unknown.
+RETIRED_TARGETS = frozenset({"unsloth"})
+#: The manifests already warned about in this process.
+_WARNED_RETIRED: set[str] = set()
 #: The shape of an MCP server name the manifest accepts; `mcp_add` uses the same one.
 MCP_SERVER_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 SKILL_TARGETS = RUNTIME_TARGETS
@@ -216,32 +222,26 @@ def _manifest_launch_field_with_control_chars(srv: dict[str, Any]) -> str | None
     return None
 
 
-def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
-    """Loads and validates mcp/manifest.yaml tolerantly.
+def drop_retired_targets(entries: Any, keys: tuple[str, ...], path: Path) -> None:
+    """Removes retired runtimes from every entry's target lists, and says so once for the whole manifest."""
+    found: set[str] = set()
+    for entry in entries:
+        for key in keys:
+            names = entry.get(key) if isinstance(entry, dict) else None
+            if isinstance(names, list):
+                found |= {name for name in names if name in RETIRED_TARGETS}
+                entry[key] = [name for name in names if name not in RETIRED_TARGETS]
+    if found and str(path) not in _WARNED_RETIRED:
+        # Once per run: the manifest is read by every check and every render, and the same line 50 times is noise.
+        _WARNED_RETIRED.add(str(path))
+        logger.warning(t(
+            "{path} still names assistants that are no longer supported ({names}). They were skipped. "
+            "Run 'nexgen doctor --fix' to remove them from that file.", path=path, names=", ".join(sorted(found)),
+        ))
 
-    ``retired_servers`` is the explicit, cross-CLI removal mechanism: a name
-    listed there disappears from the returned active connectors, so every
-    consumer (the renderer, dependency watch) sees it exactly once. A name
-    present both among the retired and among the active servers is a manifest
-    error: the active entry is skipped with a warning, and the document is
-    never rejected (invariant 8).
 
-    ``strict=True`` turns skipped entries into one `ConfigError` naming them
-    all: the guard preflight and the doctor validity check use it, so a typo
-    can never silently drop a connector while every report says aligned.
-    Unknown *fields* stay tolerated in both modes (forward compatibility).
-    """
-    raw = _load_yaml(path, "MCP manifest")
-    servers = raw.get("servers", {})
-    if not isinstance(servers, dict):
-        raise ConfigError(f"{path}: 'servers' must be a map of connectors")
-
-    retired_raw = raw.get("retired_servers", [])
-    if not isinstance(retired_raw, list):
-        logger.warning("'retired_servers' in %s must be a list, ignored", path)
-        retired_raw = []
-    retired_servers = {str(name).strip() for name in retired_raw if str(name).strip()}
-
+def _validate_mcp_servers(servers: dict, retired_servers: set[str]) -> tuple[dict, list[str]]:
+    """Validate the entries in order and return accepted entries and problems."""
     validated_servers: dict[str, dict[str, Any]] = {}
     problems: list[str] = []
     for name, srv in servers.items():
@@ -276,6 +276,36 @@ def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
 
         validated_servers[label] = srv
 
+    return validated_servers, problems
+
+
+def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
+    """Loads and validates mcp/manifest.yaml tolerantly.
+
+    ``retired_servers`` is the explicit, cross-CLI removal mechanism: a name
+    listed there disappears from the returned active connectors, so every
+    consumer (the renderer, dependency watch) sees it exactly once. A name
+    present both among the retired and among the active servers is a manifest
+    error: the active entry is skipped with a warning, and the document is
+    never rejected (invariant 8).
+
+    ``strict=True`` turns skipped entries into one `ConfigError` naming them
+    all: the guard preflight and the doctor validity check use it, so a typo
+    can never silently drop a connector while every report says aligned.
+    Unknown *fields* stay tolerated in both modes (forward compatibility).
+    """
+    raw = _load_yaml(path, "MCP manifest")
+    servers = raw.get("servers", {})
+    if not isinstance(servers, dict):
+        raise ConfigError(f"{path}: 'servers' must be a map of connectors")
+
+    retired_raw = raw.get("retired_servers", [])
+    if not isinstance(retired_raw, list):
+        logger.warning("'retired_servers' in %s must be a list, ignored", path)
+        retired_raw = []
+    retired_servers = {str(name).strip() for name in retired_raw if str(name).strip()}
+    validated_servers, problems = _validate_mcp_servers(servers, retired_servers)
+    drop_retired_targets(validated_servers.values(), ("targets", "lazy_targets"), path)
     if problems:
         if strict:
             raise ConfigError(
@@ -319,6 +349,7 @@ def load_skills_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
 
         validated_skills[str(name).strip()] = skill
 
+    drop_retired_targets(validated_skills.values(), ("targets",), path)
     if problems:
         if strict:
             raise ConfigError(
@@ -330,70 +361,5 @@ def load_skills_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
     return {
         "schema_version": raw.get("schema_version", 1),
         "skills": validated_skills,
-        "raw": raw,
-    }
-
-
-#: Hosts a local seat's endpoint may name. A local seat is what the privacy role falls back
-#: to so that the data never leaves the machine: anything but loopback would break that.
-LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
-
-#: The CLIs a Council seat can actually be launched with. `seat_process.SUPPORTED_CLIS` is
-#: this tuple, so a seat whose `cli` is a typo is refused while the file is being read instead
-#: of failing after the person has already picked it from the seat menu.
-COUNCIL_CLIS = ("opencode", "agy", "codex", "claude", "ollama", "dsh")
-
-
-def _validate_local_seat(name: str, seat: dict[str, Any]) -> None:
-    """A local seat: OpenCode as the harness, a loopback OpenAI-compatible server as the inference.
-
-    The runtime behind the URL (llama.cpp, Ollama, ...) does not matter; the harness is always
-    OpenCode, so the model is ``<provider>/<model>`` like any other OpenCode seat.
-    """
-    url = seat["base_url"]
-    if not isinstance(url, str) or not url.strip():
-        raise ConfigError(f"Council seat {name}: base_url must be a non-empty URL")
-    if seat.get("cli") != "opencode":
-        raise ConfigError(f"Council seat {name}: base_url is only for cli opencode (local inference goes through OpenCode)")
-    parts = urlsplit(url.strip())
-    if parts.scheme not in ("http", "https") or (parts.hostname or "").lower() not in LOOPBACK_HOSTS:
-        raise ConfigError(f"Council seat {name}: base_url must be an http(s) loopback address, got {url!r}")
-    provider, _, model = str(seat["model"]).partition("/")
-    if not provider or not model:
-        raise ConfigError(f"Council seat {name}: a local seat's model must be <provider>/<model>")
-
-
-def load_council_config(path: Path) -> dict[str, Any]:
-    """Loads council/seats.yaml tolerantly."""
-    raw = _load_yaml(path, "Council configuration")
-    for field in ("seats", "routing", "sequences"):
-        if field in raw and raw[field] is not None and not isinstance(raw[field], dict):
-            raise ConfigError(f"Council {field} must be a map/dictionary")
-    seats = raw.get("seats") or {}
-    if not isinstance(seats, dict):
-        raise ConfigError("Council seats must be a map/dictionary")
-    for name, seat in seats.items():
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
-            raise ConfigError("Council seat names must be safe file names")
-        if not isinstance(seat, dict):
-            raise ConfigError(f"Council seat {name} must be a map/dictionary")
-        for field in ("cli", "model", "vendor"):
-            if not isinstance(seat.get(field), str) or not seat[field].strip():
-                raise ConfigError(f"Council seat {name} needs a non-empty {field}")
-        if seat["cli"] not in COUNCIL_CLIS:
-            raise ConfigError(
-                f"Council seat {name}: cli must be one of {', '.join(COUNCIL_CLIS)}, got {seat['cli']!r}"
-            )
-        if "zero_retention" in seat and not isinstance(seat["zero_retention"], bool):
-            raise ConfigError(f"Council seat {name}: zero_retention must be boolean")
-        if "host" in seat and (not isinstance(seat["host"], str) or not seat["host"].strip()):
-            raise ConfigError(f"Council seat {name}: host must be a non-empty hostname")
-        if "base_url" in seat:
-            _validate_local_seat(name, seat)
-    return {
-        "schema_version": raw.get("schema_version", 1),
-        "seats": seats,
-        "routing": raw.get("routing") or {},
-        "sequences": raw.get("sequences") or {},
         "raw": raw,
     }

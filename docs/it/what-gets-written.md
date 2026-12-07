@@ -47,7 +47,7 @@ consigli; lo script non salva nessuna delle tue risposte. Niente qui richiede ad
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml` | `~/.codex/skills/` (la radice che `codex debug prompt-input` elenca, verificata su codex-cli 0.155.1) e il catalogo condiviso `~/.agents/skills/` che l'app Codex/ChatGPT legge, per ogni skill con `codex` nei `targets`. Si scrivono entrambe le viste: una versione della CLI che legge solo la prima resterebbe senza nessuna skill dell'utente |
 | OpenCode v2 | `~/.config/opencode/AGENTS.md`, symlink agli `AGENTS.md` di questo repo (V2 accetta l'array `instructions` ma non lo risolve mai, quindi non viene più scritto; le voci aggiunte dal motore vengono rimosse una volta, quelle tue restano) | `mcp.servers` in `opencode.jsonc` o `opencode.json`, con il layout piatto V1 migrato una volta, più le chiavi native `plugins` e `permissions` (`plugin` e `permission` migrano una volta, le regole tue non vengono mai sovrascritte) | viste native in `~/.config/opencode/skills/` e catalogo condiviso `~/.agents/skills/`, per ogni skill con `opencode` nei `targets` |
 | Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json`\* | tre cartelle insieme, vedi sotto |
-| OpenClaw | il blocco gestito negli `AGENTS.md` del workspace di ogni agente (`agents.entries.<id>.workspace`, altrimenti `agents.defaults.workspace`, altrimenti `<state dir>/workspace`); OpenClaw non ha un file puntatore proprio | `mcp.servers` in `~/.openclaw/openclaw.json`, oppure il file nominato da `OPENCLAW_CONFIG_PATH`, oppure `OPENCLAW_STATE_DIR/openclaw.json` | il catalogo condiviso `~/.agents/skills/`, che OpenClaw scopre da solo, per ogni skill con `openclaw` nei `targets` |
+| OpenClaw | un blocco tra i marcatori `nexgen:instructions` in cima all'`AGENTS.md` di ogni workspace degli agenti in `~/.openclaw/openclaw.json` (il tuo testo sotto resta, prima si fa una copia) | `mcp.servers` in `~/.openclaw/openclaw.json`; i riferimenti `${VAR}` restano riferimenti, un URL con un segreto passa dal ponte HTTP del motore | le skill condivise `~/.agents/skills/` |
 | DeepSeek Harness | `$DSH_HOME/AGENTS.md` (`~/.dsh/AGENTS.md`), symlink agli `AGENTS.md` di questo repo: l'harness lo legge per primo nella sua catena user-global, prima del condiviso `~/.agents/AGENTS.md`. Solo symlink: se l'host non può crearlo il sync lo dice e non lascia nulla al suo posto (verificato il 06/12/2026 sull'app 44.7.0, che è la versione dell'app e non quella di questo motore) | `mcp-manager.config.servers` in `<dsh_home>/profiles/desktop/cordis.patch.yml`, dove `dsh_home` è `$DSH_HOME` o `~/.dsh`; ogni altra voce di quella patch resta com'è | il catalogo condiviso `~/.agents/skills/`, che DSH scopre da solo, per ogni skill con `dsh` nei `targets` |
 
 `exposure` non decide se una skill ottiene una vista. Una skill dichiarata viene collegata in ogni runtime nominato nei
@@ -74,6 +74,9 @@ autenticate di Antigravity usano `mcp-http-bridge.mjs`, di proprietà del motore
 della variabile d'ambiente del bearer, mai il suo valore. Un server HTTP autorizzato sull'app Claude Desktop passa dallo
 stesso bridge, quindi anche `claude_desktop_config.json` contiene solo il nome di quella variabile.
 
+Lo stesso file conserva il modo del browser di questo computer (vedi [il browser](browser.md)); il profilo headless
+persistente, se richiesto, è la cartella `browser-profile` accanto.
+
 \* `~/.gemini/config/mcp_config.json` è il file canonico che il renderer genera: è il percorso che la documentazione
 MCP di Google indica sia per l'app Antigravity sia per la CLI `agy`. Lo stesso passo lo moltiplica, con symlink o con una
 copia reale su Windows quando il privilegio di symlink manca, verso altri tre percorsi:
@@ -88,24 +91,47 @@ Sono modifiche a file che devono già esistere, perché ogni CLI crea la propria
 volta che la apri. Niente qui crea da zero la configurazione di una CLI; se non hai mai aperto una CLI scelta, quel
 passo viene saltato.
 
-### OpenClaw: tre regole che il suo schema non ti fa indovinare
+### DeepSeek Harness: una voce di patch, e un ambiente che l'harness ripulisce
 
-OpenClaw è l'harness con l'interfaccia (pannello web, app per telefono) attraverso cui si usano gli altri harness,
-quindi il suo file è suo: il motore scrive solo la tabella `mcp.servers` e lascia stare modelli, canali e impostazioni
-del gateway. Tre regole del suo schema ti costano un connettore in silenzio, e il renderer le impone:
+L'harness compone un profilo dai suoi strati e poi applica `<dsh_home>/profiles/<profilo>/cordis.patch.yml`, un array
+YAML di voci di patch che scrive anche la pagina Impostazioni dell'app. Il motore modifica ogni profilo servito che
+esiste (`desktop`, `web`, `acp`, `sdk`, `headless`; la tabella in [I sei assistenti](clis.md) dice chi usa quale).
+Possiede i tre interruttori di privacy in tutti, e una cosa che dipende dal profilo: `desktop` e `web` montano
+`mcp-manager`, di cui il motore possiede la voce; `acp`, `sdk` e `headless` non ne montano, quindi possiede le righe
+`nexgen-mcp-*` di una voce `insert`, una riga `dsh-mcp-client` per server (`headless` non ha un archivio di
+credenziali, quindi un segreto è l'espressione `!!js process.env.NOME ?? ""`, che la harness valuta dall'ambiente di
+avvio). Ogni altra voce, e ogni chiave di un server aggiunto da te, resta com'è, compresa un'espressione `!!js` scritta
+da te. Due regole di quel file decidono cosa scrive il renderer:
 
-- L'URL viene validato prima che `${VAR}` sia sostituita. Un `${VAR}` rimasto nel campo `url` viene rifiutato, quindi
-  l'URL viene scritto già risolto dalla variabile che il manifest nomina. Se quella variabile non è impostata, il
-  server viene saltato come farebbe `require_env`.
-- Un server http ha bisogno di `"transport": "streamable-http"`. Senza, l'handshake va in timeout e niente spiega
-  perché.
-- Un server MCP Python muore con `UnicodeEncodeError` su Windows appena un valore porta un accento o un'emoji. Ogni
-  server il cui comando è un interprete Python (`python`, `python3`, `py`, o l'`.exe` di un virtualenv) riceve
-  `PYTHONUTF8=1` e `PYTHONIOENCODING=utf-8` nel suo ambiente, su ogni piattaforma.
+- Una voce `- id: mcp-manager` sostituisce l'intera mappa `servers`. Il renderer rilegge quindi la tabella viva, toglie
+  solo i nomi che il motore possiede (`retired_servers` e un nome dichiarato in un render precedente) e monta i server
+  del manifest accanto a tutto ciò che hai aggiunto.
+- Un figlio stdio parte con l'ambiente ripulito: ogni variabile ereditata il cui nome contiene `KEY`, `PASSWORD`,
+  `SECRET` o `TOKEN`, e ogni `DSH_*`, viene tolta. Ogni nome del genere che un server legge è scritto come
+  `NOME: ${credential:NOME}`; nella patch non finisce mai il valore di una credenziale.
 
-I timeout vengono convertiti dai secondi del manifest a `connectionTimeoutMs` e `requestTimeoutMs`, e una lista
-`tools_deny` diventa `"toolFilter": {"exclude": [...]}`. I segreti restano riferimenti
-(`"Authorization": "Bearer ${NAME}`), mai valori.
+Una macchina senza l'harness non riceve né il file né `~/.dsh`, e un profilo deve già esistere: il motore
+modifica uno che la harness ha creato, non ne inventa uno, e ne serve uno nuovo alla prima sync dopo che compare. Nello stesso giro, alla stessa condizione, `$DSH_HOME/AGENTS.md`
+diventa un symlink al `AGENTS.md` canonico; un file vero in quel percorso è tuo e resta com'è (lo segnalano il sync e
+`nexgen doctor`). Le skill stanno nel catalogo condiviso `~/.agents/skills/`, che l'harness legge da solo.
+
+OpenClaw non porta promemoria di salvataggio né guardrail: il suo plugin di guardia e tutto il resto che il motore faceva girare per lui sono stati tolti, e il motore lo serve solo come le altre CLI. `nexgen plan` lo dice in
+una riga (`[save reminders] openclaw: ...`) finché OpenClaw è installato. Una macchina senza non riceve alcun file né `~/.openclaw`.
+
+I profili sono stati verificati il 2026-12-07 su DeepSeek Harness 0.2.2-rc.5 (il lanciatore `dsh` che l'app porta), su una
+home inventata e senza una sola chiamata al modello: `dsh --profile web|headless|acp|sdk --dump-config` mostra, dopo un
+render, i server del manifest (`mcp-manager` in `web`, le righe `nexgen-mcp-*` negli altri), le righe `agent-instructions`
+e `skill-filesystem` che porta la base e i tre interruttori di privacy spenti, senza avvisi sulla patch;
+`--dump-config-schema` elenca i campi usati dalle righe. Il lanciatore rifiuta `desktop` ("gestito solo dall'app
+Electron"), quindi quel profilo si legge dalla riga `mcp-manager` condivisa con `web`, non si stampa; se un server poi
+parta dentro l'app non è provato senza aprirla.
+
+DeepSeek Harness porta i promemoria di salvataggio solo in un profilo a cui hai aggiunto il ponte opzionale dei ganci e
+la libreria che il ponte importa (vedi [clis.md](clis.md)); il motore non installa né l'uno né l'altra. Lì scrive una
+riga `insert`, `nexgen-save-reminder`, nel `cordis.patch.yml` del profilo (con copia di sicurezza prima) e, in
+`$DSH_HOME/nexgen-hooks/`, `hooks.json`, i due script del promemoria, il testo del briefing e il loro file di
+impostazioni. `save_reminders: false`, o la rimozione dei pacchetti, toglie riga e file alla sync successiva. Senza i
+pacchetti non si scrive nulla, e `nexgen plan` lo dice (`[save reminders] dsh: ...`).
 
 ### Quanto del bootstrap legge ogni CLI
 
@@ -194,8 +220,8 @@ riportare l'interruttore a `false` fa tornare i writer classici.
   `permissions.defaultMode` e `skipDangerousModePermissionPrompt` appartengono a Claude e a chi sceglie la modalità
   nella sua schermata di impostazioni, e un motore precedente che li riasseriva a ogni ciclo poteva annullare quella
   scelta. Un blocco `posture` rimasto nel manifest privato viene ignorato, e `nexgen doctor` lo dice una volta.
-- Hook guardrail di OpenCode, Antigravity e OpenClaw, dallo stesso manifest e nello stesso passo. Un hook guardrail può
-  avere come target `opencode`, `antigravity` o `openclaw` oltre a, o al posto di, `claude`. Il contratto di hook nativo
+- Hook guardrail di OpenCode e Antigravity, dallo stesso manifest e nello stesso passo. Un hook guardrail può
+  avere come target `opencode` o `antigravity` oltre a, o al posto di, `claude`. Il contratto di hook nativo
   di ogni CLI è diverso da quello di Claude, quindi un adapter sottile del motore lo traduce da e verso la forma JSON su
   stdin e stdout che il corpo del guardrail già parla; il corpo resta lo stesso file privato del Vault per ogni CLI a cui
   punta. Tutti e quattro gli adapter condividono un core (`nexgen-guardrail-core.mjs`, distribuito accanto a ciascuno) e
@@ -229,14 +255,6 @@ riportare l'interruttore a `false` fa tornare i writer classici.
     `artifactReviewPolicy` sono impostazioni dell'app e non vengono scritte. Questo passo gira quando la CLI `agy` ha
     girato qui **oppure** quando ci ha girato l'app Antigravity o l'IDE: leggono tutti lo stesso `hooks.json` globale,
     quindi anche una macchina con l'app e senza CLI viene sorvegliata.
-  - OpenClaw: una cartella di plugin nativa, `<openclaw state dir>/extensions/nexgen-guardrail/`, con l'adapter
-    (`index.mjs`), `package.json`, `openclaw.plugin.json`, il core condiviso, il corpo dichiarato sotto `hooks/` e il
-    sidecar. Il plugin risponde a `before_tool_call` per i tool che portano un comando di shell (`exec`, `process`,
-    `terminal`, `code_execution`): una negazione blocca la chiamata, una domanda diventa una richiesta di approvazione.
-    `openclaw.json` non viene mai toccato da questo passo, perché modificare `plugins.*` sotto un gateway in esecuzione
-    lo rompe, quindi abilitare il plugin è `nexgen openclaw setup` con il gateway fermo, e `nexgen doctor` segnala
-    "deposited but not enabled" fino ad allora. L'hook copre solo le chiamate che OpenClaw esegue lui; un agente sul
-    runtime `claude-cli` o `codex` esegue i suoi tool dentro quella CLI, dove vale già il suo guardrail.
   - Codex: `codex-guardrail-adapter.mjs` viene copiato in `~/.codex/codex-guardrail-adapter.mjs` e registrato come voce
     `PreToolUse` con matcher `Bash` in `~/.codex/hooks.json`, accanto agli hook che hai scritto tu: il motore trova la
     propria voce dal comando e non tocca nessun altro gruppo, evento o file. Il corpo dichiarato va in
@@ -245,42 +263,29 @@ riportare l'interruttore a `false` fa tornare i writer classici.
     l'accettazione, quindi il primo ciclo stampa cosa devi confermare, e `nexgen doctor` segnala "registrato ma non
     accettato" (e "cambiato dopo l'accettazione") finché non lo fai. `approval_policy` e `sandbox_mode` sono
     impostazioni di Codex e non vengono scritte.
+  - Promemoria di salvataggio (con o senza un corpo del guardrail): `nexgen-save-reminder.mjs` e il suo sidecar vanno nella
+    cartella di configurazione di ogni CLI, e il motore aggiunge i suoi handler **dopo** ogni hook che non è suo, così il
+    consenso posizionale di Codex per gli altri hook non viene disturbato. Claude riceve `claude-vault-checkpoint.mjs` su
+    `SessionStart`, una riga su `PreCompact` e un promemoria una volta per sessione su `Stop`; Codex gli ultimi due;
+    Antigravity solo `Stop` (non ha un evento di compattazione), sotto la chiave `nexgen-save-reminder` in
+    `~/.gemini/config/hooks.json`; OpenCode una cartella plugin `nexgen-save-reminder/` che aggiunge la riga alla
+    compattazione. `Stop` parla solo se la sessione ha fatto almeno 15 chiamate a strumenti
+    (`save_reminder_tool_calls` nel manifest dei permessi) e non ha scritto nulla tramite `vault-library`. Una riga,
+    `save_reminders: false` in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, li toglie tutti, e
+    `nexgen doctor` dice come sta.
 - Solo Windows, e solo se il tuo Vault privato contiene `03-INFRA/scripts/local-model-agent.ps1` (un adapter
   bring-your-own, mai parte del motore pubblico): quello script viene ricollegato, o copiato quando i privilegi di
   symlink mancano, in `~/.local/bin/local-model-agent.ps1`, accanto a due wrapper stabili,
   `~/.local/bin/local-worker.ps1` e `~/.local/bin/local-agent.ps1`.
-- Avviso di aggiornamento nella shell e all'accesso, con un interruttore per spegnerlo. La guardia tiene un blocco
-  gestito in `~/.bashrc`, più `~/.zshrc`, fish e i profili PowerShell dove quelle shell esistono (un profilo PowerShell
-  viene scritto solo dove `pwsh` è installato o il profilo esiste già), e un controllo all'avvio: un timer utente
-  systemd e l'autostart XDG su Linux, un'attività all'accesso su Windows.
-  `nexgen tool update-notifier --install-shell-hook --remove` e `--install-autostart --remove` li rimuovono e registrano
-  la scelta in `update-notifier-optout.txt` nella directory di stato della macchina, così il ciclo di guardia successivo
-  non li rimette; il comando di installazione corrispondente toglie il divieto.
 - I quattro percorsi di configurazione di Antigravity. `~/.gemini/config/mcp_config.json` è il file canonico;
   `~/.gemini/{antigravity,antigravity-cli,antigravity-ide}/mcp_config.json` sono link a esso, copie dove i link non si
   possono fare. Un file reale già presente in uno di quei tre percorsi viene prima salvato accanto a sé, e i server che
   contiene e che il file canonico non ha vengono portati dentro. Il renderer migra una volta il layout che le versioni
   precedenti scrivevano (il file reale in `~/.gemini/antigravity/`), con lo stesso salvataggio.
-- Il wrapper di Playwright modifica la cache di npm. `playwright-human-safe.mjs` esegue `@playwright/mcp` alla versione
-  esatta che pinna e applica le sue patch di sicurezza umana alla copia nella cache `_npx` di npm, tenendo l'originale
-  accanto come `*.agent-human-file-chooser-patch-v1.original`. Quella copia è condivisa con chiunque altro esegua
-  `npx @playwright/mcp@<stessa versione>` su questa macchina; `node playwright-human-safe.mjs --restore` rimette
-  l'originale. Le patch sono cinque, ognuna legata a un difetto che si vede su un Chrome che una persona condivide con
-  l'agente: a monte prende ogni selettore di file nativo, azzera il comportamento di download del browser mentre è
-  agganciato, non porta mai in primo piano una scheda nuova (quindi le azioni del puntatore su di essa si bloccano su un
-  browser con finestra), chiude il contesto che gli è stato passato quando l'ultimo client se ne va, e adotta una
-  finestra di web app installata come scheda di riserva. Il wrapper passa anche `--no-webmcp`, così una pagina non può
-  registrare tool per l'agente. `node playwright-human-safe.mjs --self-test` controlla che ogni patch si applichi ancora
-  alla versione pinnata; una versione che non riesce a patchare viene rifiutata invece che patchata a metà.
-
-### Chrome: volutamente non toccato
-
-Un progetto precedente prevedeva di scrivere un launcher ombra `google-chrome.desktop` su Linux, e di riscrivere i file
-`.desktop` delle web app di Chrome, così che il Chrome condiviso con il debug CDP vincesse sempre la corsa su chi apre
-Chrome per primo. Era troppo invasivo, perché reindirizzava in silenzio i launcher di browser esistenti di una persona,
-e non è mai stato distribuito. `nexgen tool chrome` (alias `agent-chrome`) avvia o riconnette solo un processo Chrome o
-Chromium sulla porta di debug locale; non scrive niente sotto `~/.local/share/applications` e non tocca mai un file
-`.desktop`.
+- Il browser non scrive niente. `@playwright/mcp` parte dal manifest in modo a estensione (`--extension --background
+  --no-webmcp`) e si attacca al Chrome che hai già aperto, tramite l'estensione Playwright. Il motore non apre nessuna
+  porta di debug, non tiene un profilo del browser suo, non modifica niente nella cache di npm e non tocca mai un file
+  `.desktop` di Chrome. Vedi [browser.md](browser.md).
 
 ### Windows: attività pianificata e wrapper nascosto
 
@@ -333,6 +338,65 @@ Solo locale. Gli agenti, seguendo il flusso in `99-SECRETS/README.md`, possono s
 `99-SECRETS/secrets-registry.md` (solo nomi e variabili d'ambiente, mai valori, tracciato in git). Il motore non scrive
 mai valori di credenziali: restano nei keyring e negli archivi di ambiente di ogni macchina, fuori dal Vault. Niente nel
 motore scrive nemmeno il registro; lo popola un agente o lo popoli tu a mano quando aggiungi un segreto.
+
+## Cosa è installato, e di chi è
+
+`nexgen info` elenca i server MCP e le skill presenti su questa macchina: di chi è ciascuno, a cosa è pinnato e se
+a monte qualcosa si è mosso. Legge solo file locali. La risposta su cosa si è mosso a monte è quella che l'ultimo
+controllo orario delle dipendenze ha lasciato, quindi `info` risponde subito e non tocca mai la rete.
+
+### Di chi è un elemento
+
+Una parola per server e per skill.
+
+| Parola | Significato | Cosa lo aggiorna |
+| --- | --- | --- |
+| `core` | Arriva con il motore. | `nexgen update`: lo porta il motore. |
+| `yours` | Vive nel tuo Vault o sul tuo disco. | Tu. Nessun altro lo tocca. |
+| `third-party` | Pacchetto, repository o servizio di qualcun altro. | `nexgen mcp update` / `nexgen skills update`, dopo che il guardiano l'ha esaminato. |
+
+Un server si giudica da come parte. Un launcher di pacchetti (`npx`, `uvx`, `docker`, ...) è di terze parti qualunque
+cosa gli venga passata come argomento; un percorso sotto `${AGENT_ENGINE_ROOT}` o un comando `nexgen-*` è core; un
+percorso nel tuo Vault o un percorso assoluto sul tuo disco è tuo. Una skill si giudica dal suo `origin`: `engine` è
+core, `vault` è tua, `github`, `installer` e `upstream` sono di terze parti. C'è un caso che prevale: una skill che il
+motore distribuisce, tenuta nel Vault con `origin: vault`, conta come core, e `info` dice se la copia nel Vault
+corrisponde ancora a quella del motore.
+### Cosa dice ogni riga
+
+Per un server: dove è montato (`direct`, `lazy` per dietro il gateway, `mixed`, `off`, `in prova`/`trial`, con tra
+parentesi le CLI a cui è limitato), la versione a cui è pinnato e, sotto, le note:
+
+- `upstream X available (pinned Y)`, più se il guardiano ha autorizzato il cambio o lo trattiene, con il motivo
+  detto in parole semplici;
+- `not pinned`: un server `npx` senza `package@version` esegue quello che il registro serve oggi, e il controllo
+  delle dipendenze non lo vede. Pinalo nel manifest.
+- `N tools hidden`: il `tools_deny` della voce (vedi [lazy-mcp.md](lazy-mcp.md)).
+- perché un server non è montato da nessuna parte.
+
+Per una skill: origine e pin, se a monte si è mosso qualcosa, se è dichiarata ma non installata qui e, per una skill
+core con una copia nel Vault, se la copia differisce da quella del motore. Quella che gira è la copia, quindi non segue
+gli aggiornamenti del motore: identica oggi, vecchia dopo la release successiva. `nexgen skills adopt` te la
+restituisce (sotto).
+
+Le skill che sono semplicemente tue compaiono come numero; `nexgen info --all` le elenca tutte. `nexgen info --json`
+porta gli stessi dati sotto `extensions`.
+### Le skill che distribuisce il motore
+
+Le installazioni più vecchie copiavano le skill iniziali del motore nel Vault e dichiaravano le copie `origin: vault`.
+Una copia si congela il giorno in cui nasce: la release successiva corregge la skill, la copia tiene il testo vecchio,
+e ogni CLI esegue la copia. `origin: engine` collega invece la cartella del motore, quindi `nexgen update` è l'unico
+passo.
+
+`nexgen skills adopt` elenca le copie e dice quali sono identiche a quelle del motore e quali no.
+`nexgen skills adopt --all` converte quelle identiche: cambia la riga `origin` della voce (nient'altro nel manifest,
+commenti compresi), sposta la copia del Vault in una cartella di backup nella directory di stato della macchina e
+ricollega. Una copia che differisce resta com'è, perché può contenere qualcosa che hai scritto tu; guarda cosa
+differisce, poi nominala con `--force` se il testo del motore è quello che vuoi. `nexgen doctor` avvisa finché una
+copia del genere esiste, e `doctor --fix` converte quelle identiche. Pubblica il risultato con `nexgen vault push`
+così le altre macchine seguono.
+
+Una skill che vuoi tenere a modo tuo resta `origin: vault` ed è semplicemente tua: nessuno la tocca e smette di essere
+segnalata quando non condivide più il nome con una skill del motore. Rinominala per dirlo.
 
 ## Cosa questo non fa mai
 

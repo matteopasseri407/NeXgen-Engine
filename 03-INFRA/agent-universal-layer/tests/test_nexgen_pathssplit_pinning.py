@@ -105,6 +105,30 @@ def test_opencode_config_dir_default_sotto_home_finta(tmp_path: Path, monkeypatc
     assert paths_mod.opencode_config_path(home) == home / ".config" / "opencode" / "opencode.jsonc"
 
 
+def test_opencode_config_dir_follows_opencode_config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Orca launches an OpenCode pane with its own overlay directory in the variable."""
+    home = _fake_home(tmp_path, "home")
+    overlay = tmp_path / "opencode-overlay"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("OPENCODE_CONFIG_DIR", str(overlay))
+
+    assert paths_mod.opencode_config_dir(home) == overlay
+    assert paths_mod.opencode_config_path(home) == overlay / "opencode.jsonc"
+
+
+def test_claude_paths_follow_claude_config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Claude Code keeps every ~/.claude path, .claude.json included, under the variable."""
+    home = _fake_home(tmp_path, "home")
+    profile = tmp_path / "claude-profile"
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    assert paths_mod.claude_config(home) == home / ".claude.json"
+    assert paths_mod.claude_settings(home) == home / ".claude" / "settings.json"
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    assert paths_mod.claude_config(home) == profile / ".claude.json"
+    assert paths_mod.claude_settings(home) == profile / "settings.json"
+
+
 def test_firme_pubbliche_invariate() -> None:
     expected = {
         "resolve_home": ["home"],
@@ -123,6 +147,7 @@ def test_firme_pubbliche_invariate() -> None:
         "opencode_config_path": ["home"],
         "opencode_agents_file": ["home"],
         "opencode_skills_dir": ["home"],
+        "claude_config_dir": ["home"],
         "claude_config": ["home"],
         "claude_settings": ["home"],
         "claude_desktop_config": ["home"],

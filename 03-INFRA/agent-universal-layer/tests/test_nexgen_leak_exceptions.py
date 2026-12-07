@@ -70,9 +70,10 @@ PUBLISHED_BEFORE_THE_GATE = {
 
 
 def test_the_pinned_findings_live_in_tests_and_one_release_helper():
-    """A pin outside those two places would be exempting production code from the gate."""
+    """A pin outside those places (a test folder, a `*.test.ts` file, the release helper) would exempt production code."""
     outside = [entry["File"] for entry in _entries()
-               if "/tests/" not in entry["File"] and not entry["File"].endswith("release_trust.py")
+               if "/tests/" not in entry["File"] and not entry["File"].endswith((".test.ts", ".test.tsx"))
+               and not entry["File"].endswith("release_trust.py")
                and entry["Commit"] not in PUBLISHED_BEFORE_THE_GATE]
     assert outside == []
 

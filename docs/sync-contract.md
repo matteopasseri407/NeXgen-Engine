@@ -43,7 +43,6 @@ Historical names (`agent-sync <mode>`) still work as aliases; the table gives th
 | `nexgen publish` (alias `nexgen vault push`) | Publishes existing commits to the authoritative remote, then to the configured mirrors. Never pulls or applies. |
 | `nexgen preflight` | Validates the local configuration contract without pulling or generating runtime files. |
 | `nexgen doctor` | Runs diagnostics and alerts only. |
-| `nexgen bootstrap-alerts` | Runs diagnostics and alerts only on FAIL. Internal command, used by the timers. |
 
 ## The plan (preview without side effects)
 
@@ -121,8 +120,7 @@ variable or malformed block fails the render closed.
 Both manifests carry `schema_version: 1` and are read tolerantly per the forward-compatibility invariant: an individual
 connector or skill entry that is malformed, or missing a required field, is skipped with a warning rather than stopping
 the whole document. Only a structurally broken manifest stops the transaction, meaning the document itself is not a map
-or its required top-level key has the wrong type. The Council seats file (`seats.yaml`) is loaded the same tolerant way,
-but only when the `council` command runs; it is not part of the `sync` and `guard` preflight.
+or its required top-level key has the wrong type.
 
 This makes a structurally invalid manifest a stop condition before the engine changes a CLI configuration. The preflight
 command itself writes only its normal lock and run log.

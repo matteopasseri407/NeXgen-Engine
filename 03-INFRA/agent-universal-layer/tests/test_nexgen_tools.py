@@ -1,4 +1,4 @@
-"""Unit test per i tool unificati di nexgen_core/tools/: now, open_folder, chrome."""
+"""Unit test per i tool unificati di nexgen_core/tools/: now, open_folder."""
 from __future__ import annotations
 
 import os
@@ -12,7 +12,6 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.tools.chrome import get_profile_dir
 from nexgen_core.tools.now import format_human, format_shell, get_agent_now_data
 from nexgen_core.tools.open_folder import open_folder
 
@@ -44,45 +43,6 @@ def test_open_folder_validation(tmp_path: Path):
     assert open_folder("relative/path") == 2
     # Percorso inesistente deve fallire con codice 2
     assert open_folder(str(tmp_path / "non_existent")) == 2
-
-
-def test_chrome_profile_resolution():
-    profile = get_profile_dir()
-    assert "chrome-agent-debug" in str(profile) or "ChromeDebugProfile" in str(profile)
-
-
-def test_chrome_profile_env_override(monkeypatch):
-    monkeypatch.setenv("AGENT_CHROME_PROFILE", "/custom/chrome/profile")
-    assert get_profile_dir() == Path("/custom/chrome/profile")
-
-
-def test_chrome_profile_windows_canonical(monkeypatch, tmp_path: Path):
-    from nexgen_core.tools import chrome
-
-    fake_home = tmp_path / "home"
-    fake_home.mkdir()
-    canonical = fake_home / "ChromeDebugProfile"
-    canonical.mkdir()
-
-    monkeypatch.delenv("AGENT_CHROME_PROFILE", raising=False)
-    monkeypatch.setattr(chrome.sys, "platform", "win32")
-    monkeypatch.setattr(chrome, "resolve_home", lambda: fake_home)
-
-    assert chrome.get_profile_dir() == canonical
-
-
-def test_chrome_profile_windows_fallback(monkeypatch, tmp_path: Path):
-    from nexgen_core.tools import chrome
-
-    fake_home = tmp_path / "home"
-    fake_home.mkdir()
-
-    monkeypatch.delenv("AGENT_CHROME_PROFILE", raising=False)
-    monkeypatch.setattr(chrome.sys, "platform", "win32")
-    monkeypatch.setattr(chrome, "resolve_home", lambda: fake_home)
-    monkeypatch.setenv("LOCALAPPDATA", str(fake_home / "AppData" / "Local"))
-
-    assert chrome.get_profile_dir() == fake_home / "AppData" / "Local" / "Google" / "Chrome" / "User Data" / "chrome-agent-debug"
 
 
 def test_firecrawl_client_structure():
@@ -227,33 +187,6 @@ def test_checking_writes_nothing_at_all(tmp_path: Path):
     assert not written, f"--check ha scritto: {written}"
 
 
-def test_heal_chrome_powershell_escaping(monkeypatch, tmp_path: Path):
-    from nexgen_core.tools import chrome
-
-    captured_cmds = []
-
-    def mock_run(cmd, **kwargs):
-        captured_cmds.append(cmd)
-        return subprocess.CompletedProcess(cmd, 0, "", "")
-
-    monkeypatch.setattr(chrome, "is_cdp_up", lambda: False)
-    monkeypatch.setattr(chrome, "singleton_owner_pid", lambda p: 1234)
-    monkeypatch.setattr(chrome, "launch_chrome", lambda extra: 0)
-    monkeypatch.setattr(chrome.subprocess, "run", mock_run)
-    monkeypatch.setattr(chrome.sys, "platform", "win32")
-
-    # Set profile with single quotes
-    mock_profile = tmp_path / "Mario's Profile"
-    monkeypatch.setattr(chrome, "get_profile_dir", lambda: mock_profile)
-
-    exit_code = chrome.heal_chrome()
-    assert exit_code == 0
-    assert len(captured_cmds) == 1
-    cmd_str = captured_cmds[0][3]  # The -Command argument
-    assert "Mario''s Profile" in cmd_str
-
-
-
 # --- vault-map --context: il quartiere di una nota, read-only ---------------
 
 def _context_vault(tmp_path: Path) -> Path:
@@ -336,24 +269,3 @@ def test_context_rejects_negative_hops(tmp_path: Path):
 
     with pytest.raises(ValueError):
         build_context(_context_vault(tmp_path), "hub", hops=-1)
-
-
-def test_update_notifier_check(monkeypatch, tmp_path: Path):
-    from nexgen_core.tools import update_notifier
-
-    home = tmp_path / "home"
-    home.mkdir()
-    monkeypatch.setenv("NEXGEN_HOME", str(home))
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("AGENT_STATE_DIR", str(tmp_path / "state"))
-
-    # Mock no updates
-    monkeypatch.setattr("nexgen_core.updater.EngineUpdater.check_updates", lambda: (False, "v2.1.4", "v2.1.4"))
-    assert update_notifier.cmd_check(force=True) == 0
-
-    # Mock update available with prompt declined
-    monkeypatch.setattr("nexgen_core.updater.EngineUpdater.check_updates", lambda: (True, "v2.1.4", "v2.1.5"))
-    monkeypatch.setattr(update_notifier, "_prompt_user", lambda *args, **kwargs: False)
-    assert update_notifier.cmd_check(force=True) == 0
-    assert update_notifier._dismissed_today("v2.1.5")
-

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from nexgen_core.i18n import t
 from nexgen_core.platforms import existing_roots, installed_desktop_apps
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
 
 #: How long a version probe may take. The bundled binary is large, but
@@ -50,6 +51,7 @@ def _binary_version(binary: Path | str) -> str | None:
                 timeout=_VERSION_TIMEOUT_S,
                 env=env,
                 check=False,
+                **no_window_kwargs(),
             )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -118,36 +120,61 @@ def check_codex_desktop_skew() -> CheckOutcome | None:
     )
 
 
-def check_shared_browser_desktop() -> CheckOutcome | None:
-    """Checks whether the shared CDP Chrome is visible on the user's desktop.
+EXTENSION_TOKEN = "PLAYWRIGHT_MCP_EXTENSION_TOKEN"
 
-    On Windows, Chrome started from a sandbox desktop (Antigravity's exebox-...)
-    answers on port 9222 while having no windows on the user's desktop (WinSta0\\Default).
-    The doctor reports this so it can be healed with `agent-chrome --heal`.
-    """
-    if sys.platform != "win32":
+
+def _has_screen() -> bool:
+    """Whether this machine has a desktop a browser can open on: any Windows or Mac, a Linux with a display."""
+    return sys.platform in ("win32", "darwin") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+def _no_screen_for_the_extension(server: dict, home: Path | None) -> CheckOutcome | None:
+    """A machine without a screen left on the extension has a browser that cannot work: name the command."""
+    from nexgen_core.mcp_state import apply_state_overrides
+
+    if apply_state_overrides({"playwright": server}, home=home)["playwright"].get("enabled") is False:
         return None
-    from nexgen_core.tools import chrome
-
-    if not chrome.is_cdp_up():
-        return None
-
-    windows = chrome.chrome_windows(chrome.USER_DESKTOP)
-    if not windows:
-        return CheckOutcome(
-            id="desktop.shared_browser",
-            severity=Severity.BROKEN,
-            message=t(
-                "Chrome is responding on CDP port 9222 but has no top-level windows on {desktop}.",
-                desktop=chrome.USER_DESKTOP,
-            ),
-            action=t("Run 'agent-chrome --heal' to restart Chrome on the user's desktop."),
-        )
     return CheckOutcome(
-        id="desktop.shared_browser",
-        severity=Severity.OK,
-        message=t(
-            "Shared Chrome is up on {desktop} with CDP on 127.0.0.1:9222",
-            desktop=chrome.USER_DESKTOP,
+        id="desktop.browser_extension",
+        severity=Severity.WARN,
+        message=t("The browser is set to your own Chrome through the Playwright Extension, and this computer has no screen."),
+        action=t("Run 'nexgen browser mode headless' (or 'nexgen browser mode off')."),
+    )
+
+
+def check_browser_extension_token(vault_data: Path, home: Path | None = None) -> CheckOutcome | None:
+    """Tells a machine with a screen what to do once for the browser, when the optional token is not set.
+
+    The Playwright server attaches to the person's own Chrome through the "Playwright Extension" and asks
+    for approval on the first connection. The token only saves approving every time, so its absence is a
+    reminder, never a failure. Only the name is looked up, never the value. A server without a screen has
+    no Chrome to attach to, so there it names the command that changes the browser mode. Nothing is said when
+    the server is switched off or this machine runs another mode.
+    """
+    from nexgen_core import browser_mode
+    from nexgen_core.checks.security_checks import _token_present
+    from nexgen_core.config import load_mcp_manifest
+
+    if browser_mode.mode(home) != "extension":
+        return None
+    manifest = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+    try:
+        server = load_mcp_manifest(manifest).get("servers", {}).get("playwright")
+    except Exception:  # noqa: BLE001  # nexgen: allow reason="mcp.manifest_valid owns reporting a broken manifest; a reminder has nothing to add"
+        return None
+    if not isinstance(server, dict) or server.get("enabled") is False:
+        return None
+    if not _has_screen():
+        return _no_screen_for_the_extension(server, home) if browser_mode.runs_extension(server) else None
+    if _token_present(server, EXTENSION_TOKEN, home):
+        return None
+    return CheckOutcome(
+        id="desktop.browser_extension",
+        severity=Severity.WARN,
+        message=t("The browser attaches to your own Chrome through the Playwright Extension, and no token for it is set."),
+        action=t(
+            "Once per computer: install the \"Playwright Extension\" in Chrome, and approve the connection the first "
+            "time the agent opens the browser. The token ({name}) is optional: it only saves approving every time.",
+            name=EXTENSION_TOKEN,
         ),
     )

@@ -19,7 +19,6 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core.action_notes import is_error  # noqa: E402
-from nexgen_core.plugin_claude import _skill_files  # noqa: E402
 from nexgen_core.skills import SkillMaterializer  # noqa: E402
 
 
@@ -82,25 +81,3 @@ def test_a_name_that_traverses_writes_nothing_outside_the_library(tmp_path, monk
     assert not (home / ".agents" / "skill-library" / "escape").exists()
     assert any(is_error(a) and "../escape" in a for a in actions), actions
     assert (mat.library_dir / "buona" / "SKILL.md").is_file(), "la skill sana paga il conto di quella rotta"
-
-
-def test_the_claude_plugin_tree_never_carries_a_name_that_traverses(tmp_path, monkeypatch):
-    """Il plugin generato per Claude Code costruisce le chiavi come
-    `nexgen/skills/<nome>/<file>`: un nome con `..` sposterebbe la scrittura
-    sopra `skills/`, fuori dal sottoalbero che il plugin dichiara. La lista che
-    il plugin legge è `desired()`, quindi è lì che il nome deve sparire."""
-    vault = _vault_with(tmp_path, _MANIFEST_WITH_TRAVERSAL)
-    home = tmp_path / "home"
-    seeded = home / ".agents" / "escape"
-    seeded.mkdir(parents=True, exist_ok=True)
-    (seeded / "SKILL.md").write_text("# escape\n", encoding="utf-8")
-    _own_skill(vault, "buona")
-    mat = _materializer(tmp_path, vault, monkeypatch)
-
-    assert "../escape" not in mat.desired(), "il nome pericoloso arriva ancora a chi scrive"
-    assert "buona" in mat.desired()
-
-    mat.materialize(apply=True)
-    files = _skill_files(vault_data=vault, engine_root=tmp_path / "engine", home=home)
-    assert not [key for key in files if ".." in key.split("/")], "percorso che esce dall'albero del plugin"
-    assert any(key.endswith("skills/buona/SKILL.md") for key in files), files

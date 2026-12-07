@@ -22,7 +22,7 @@ The Knowledge Vault is your durable memory layer: a Git-backed collection of Mar
 - `02-PROJECTS/` — active and past projects, one canonical note each.
 - `03-INFRA/` — the engine: the agent bootstrap (`AGENTS.md`), MCP config, skills, scripts, runbooks.
 - `04-NOW/current-focus.md` — what you are working on right now. Agents check this at the first relevant turn.
-- `99-SECRETS/` — encrypted secret archive (Git-ignored except for the registry; never commit plaintext secrets).
+- `99-SECRETS/` — a git-ignored local space; only its README and the registry of key names are tracked. Never a value.
 
 ## What agents do at session start
 

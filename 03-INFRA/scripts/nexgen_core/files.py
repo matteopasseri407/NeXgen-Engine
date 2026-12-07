@@ -12,7 +12,6 @@ to it, keeping only its own naming/retention choice as parameters.
 from __future__ import annotations
 
 import contextlib
-import glob
 import os
 import random
 import re
@@ -21,6 +20,23 @@ import time
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
+
+#: How many backups of one file survive an ordinary write. The renderer and the
+#: scheduler already pass it; making it the default is what stops every other
+#: writer from leaving one more copy per cycle behind.
+DEFAULT_BACKUP_KEEP = 3
+
+#: The names this engine generates for its own backups, and nothing else: the
+#: timestamp of `_backup_file_impl` (with or without the `pre-<tag>` prefix), the
+#: materializer's `<name>.bak-<stamp>` and the third-party bump's `-<n>` collision
+#: suffix. The stamp and the sequence are captured so rotation orders by when the
+#: copy was made, not by the tag its name happens to start with. A copy a person
+#: named by hand never matches.
+_ENGINE_BACKUP = re.compile(
+    r"^\.bak-(\d{8}-\d{6})(?:-(\d+)(?:-[a-z0-9_]+)?)?(?:\.bak)?$"
+    r"|^\.pre-[A-Za-z0-9_.-]+?-(\d{8}-\d{6})(?:-(\d+)(?:-[a-z0-9_]+)?)?\.bak$"
+)
 
 #: Retry budget per filesystem operation. Locks from antivirus/indexing
 #: usually clear in milliseconds, but a scan of a fresh file on a loaded
@@ -232,6 +248,7 @@ def _is_clean_vs_head(path: Path) -> bool:
             # the output replaced by nothing: the call then failed on a None
             # instead of taking the backup it was deciding about.
             encoding="utf-8", errors="replace", timeout=15,
+            **no_window_kwargs(),
         )
         if top.returncode != 0:
             return False
@@ -242,19 +259,21 @@ def _is_clean_vs_head(path: Path) -> bool:
         tracked = subprocess.run(
             ["git", "-C", root, "ls-files", "--error-unmatch", "--", rel],
             capture_output=True, stdin=subprocess.DEVNULL, timeout=15,
+            **no_window_kwargs(),
         )
         if tracked.returncode != 0:
             return False
         clean = subprocess.run(
             ["git", "-C", root, "diff", "--quiet", "HEAD", "--", rel],
             capture_output=True, stdin=subprocess.DEVNULL, timeout=15,
+            **no_window_kwargs(),
         )
         return clean.returncode == 0
     except (OSError, ValueError, subprocess.SubprocessError):
         return False
 
 
-def _backup_file_impl(path: Path, *, tag: str | None = None, keep: int | None = None,
+def _backup_file_impl(path: Path, *, tag: str | None = None, keep: int | None = DEFAULT_BACKUP_KEEP,
                        text: str | None = None, skip_if_committed: bool = False) -> Path | None:
     """Timestamped copy of an EXISTING file, made BEFORE any write.
 
@@ -265,9 +284,8 @@ def _backup_file_impl(path: Path, *, tag: str | None = None, keep: int | None = 
     `tag` names the reason (`permissions`, `instructions`, ...), producing
     `<name>.pre-<tag>-<timestamp>.bak`; without it, `<name>.bak-<timestamp>`.
     An exclusive filename keeps simultaneous backups distinct. `keep`
-    rotates: only that many newest
-    backups survive (the MCP renderer keeps 3); without it backups
-    accumulate and their cleanup stays the user's (see `docs/uninstall.md`).
+    rotates: only that many newest engine backups of the same file survive,
+    whatever their tag; the default is three. ``None`` keeps every copy.
     ``text`` snapshots bytes already read by a caller instead of rereading
     a live file that may have changed; that snapshot is published privately.
     ``skip_if_committed`` skips the backup when git proves the on-disk
@@ -305,26 +323,42 @@ def _backup_file_impl(path: Path, *, tag: str | None = None, keep: int | None = 
         backup_path.unlink(missing_ok=True)
         raise
     if keep is not None:
-        _prune_backups(path, safe, keep)
+        _prune_backups(path, keep)
     return backup_path
 
 
-def backup_file(path: Path, *, tag: str | None = None, keep: int | None = None,
+def backup_file(path: Path, *, tag: str | None = None, keep: int | None = DEFAULT_BACKUP_KEEP,
                 text: str | None = None, skip_if_committed: bool = False) -> Path | None:
     """Delega a :func:`_backup_file_impl`; firma e comportamento invariati."""
     return _backup_file_impl(path, tag=tag, keep=keep, text=text, skip_if_committed=skip_if_committed)
 
 
-def _prune_backups(path: Path, safe_tag: str | None, keep: int) -> None:
+def _prune_backups(path: Path, keep: int) -> None:
     """Drops rotated-out backups, oldest first. Runs only after the new
     content is safely on disk: pruning before a write that then fails
-    would delete history and deliver nothing."""
-    if safe_tag:
-        matches = sorted(path.parent.glob(f"{glob.escape(path.name)}.pre-{safe_tag}-*.bak"))
-    else:
-        matches = sorted(path.parent.glob(f"{glob.escape(path.name)}.bak-*"))
-    for old in matches[: max(len(matches) - keep, 0)]:
+    would delete history and deliver nothing.
+
+    The count is per file, not per tag: a config written for two reasons does
+    not keep three copies of each. Only :data:`_ENGINE_BACKUP` names are
+    candidates, and they are ordered by the stamp in the name (a `copy2` backup
+    carries the source's mtime, so the filesystem cannot answer this); a copy
+    the person named by hand is never deleted here.
+    """
+    found = []
+    for candidate in path.parent.iterdir():
+        if not candidate.name.startswith(path.name):
+            continue
+        match = _ENGINE_BACKUP.match(candidate.name[len(path.name):])
+        if match:
+            found.append((match.group(1) or match.group(3), int(match.group(2) or match.group(4) or 0),
+                          candidate.name, candidate))
+    for _, _, _, old in sorted(found)[: max(len(found) - keep, 0)]:
         old.unlink(missing_ok=True)
+
+
+def prune_backups(path: Path, keep: int = 0) -> None:
+    """Drops this engine's backups of `path` beyond `keep`; hand-named copies stay."""
+    _prune_backups(Path(path), keep)
 
 
 def _write_text_if_changed_impl(
@@ -347,9 +381,15 @@ def _write_text_if_changed_impl(
         target = path.resolve() if path.is_symlink() else path
     except RuntimeError as exc:  # symlink loop
         raise OSError(t("Refusing to write through a symlink loop at {path}", path=path)) from exc
+    # Text that carries its own CRLF (a VBS wrapper) is read and written untranslated:
+    # translating made Windows write `\r\r\n`, so it never compared equal and every
+    # cycle rewrote it and left one more backup.
+    newline = "" if "\r\n" in text else None
     if target.is_file():
         try:
-            if target.read_text(encoding="utf-8") == text:
+            with target.open(encoding="utf-8", newline=newline) as handle:
+                current = handle.read()
+            if current == text:
                 return False
         except UnicodeDecodeError as exc:
             # The file exists but cannot be read as text: overwriting it
@@ -365,9 +405,9 @@ def _write_text_if_changed_impl(
     # real file it points to has uncommitted edits.
     if not (skip_if_committed and _is_clean_vs_head(target)):
         backup_file(path, tag=tag)
-    atomic_write_text(target, text)
+    atomic_write_text(target, text, newline=newline)
     if keep is not None:
-        _prune_backups(path, _safe_tag(tag), keep)
+        _prune_backups(path, keep)
     return True
 
 

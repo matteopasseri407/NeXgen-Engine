@@ -1,9 +1,8 @@
 """Build hook: the wheel carries the engine layer.
 
-`pyproject.toml` declares the two Python packages. The rest of the engine (the
-Council, lazy-mcp, the hooks, the manifests, the skills, the leak-scan and the deploy
-templates) lives in `03-INFRA/agent-universal-layer`, outside any package, so a wheel
-used to ship the commands and none of what they run: `nexgen council` forwarded to a
+`pyproject.toml` declares the two Python packages. The rest of the engine (lazy-mcp, the hooks, the manifests, the
+skills, the leak-scan and the deploy templates) lives in `03-INFRA/agent-universal-layer`, outside any package, so a wheel
+used to ship the commands and none of what they run: the commands forwarded to a
 folder that exists only in a clone. This copies the layer into the wheel as
 `nexgen_core/_engine/agent-universal-layer`, which is where `paths.resolve_engine_root`
 looks when there is no checkout.

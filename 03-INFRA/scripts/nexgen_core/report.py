@@ -27,6 +27,9 @@ class Severity(str, Enum):
     WARN = "warn"
     BROKEN = "broken"
     UNDETERMINED = "undetermined"
+    #: The check does not apply on this machine (systemd on Windows, a personal space nobody created):
+    #: nothing was left unchecked, so it never counts against `--strict`.
+    SKIPPED = "skipped"
 
 
 @dataclass
@@ -40,6 +43,10 @@ class CheckOutcome:
     remedy: Callable[[], bool | None] | None = None
     detail: str | None = None
     remedied: bool = False
+    #: Why it happened, in plain words: the middle line of "what, why, the command".
+    why: str | None = None
+    #: A warning that is worth a line even in the plain report (a quiet one is only counted).
+    shown: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.severity, str):
@@ -55,6 +62,7 @@ class CheckOutcome:
             "detail": self.detail,
             "remedied": self.remedied,
             "has_remedy": self.remedy is not None,
+            "why": self.why,
         }
 
 
@@ -68,6 +76,14 @@ class Report:
     #: The doctor's duration is a promise to the hooks that run it, so it is measured
     #: rather than guessed.
     timings: list[tuple[str, float]] = field(default_factory=list)
+    #: What a repair did that a person has to read, in their language: `--fix` removed
+    #: something from a file, and a check outcome is not where that belongs. Printed
+    #: with the report, and in the JSON under "notes".
+    notes: list[str] = field(default_factory=list)
+
+    def note(self, message: str) -> None:
+        """Records what the run changed, outside the checks' verdicts."""
+        self.notes.append(message)
 
     def add(self, outcome: CheckOutcome, apply_remedy: bool = False) -> CheckOutcome:
         """Adds an outcome and, if applicable, applies its automatic remedy.
@@ -118,6 +134,10 @@ class Report:
         return [o for o in self.outcomes if o.severity == Severity.UNDETERMINED]
 
     @property
+    def skipped(self) -> list[CheckOutcome]:
+        return [o for o in self.outcomes if o.severity == Severity.SKIPPED]
+
+    @property
     def is_healthy(self) -> bool:
         return len(self.broken) == 0 and len(self.undetermined) == 0
 
@@ -134,63 +154,46 @@ class Report:
         return 0
 
     def format_human(self, verbose: bool = False) -> str:
-        """Formats the report for human reading, following the anti-noise rules."""
+        """The plain report by default (verdict, one entry per problem); everything with `verbose`."""
+        if not verbose:
+            from nexgen_core.report_view import render_plain
+
+            return render_plain(self)
+        return self._format_verbose()
+
+    def _format_verbose(self) -> str:
+        """Every outcome, as before: the report an operator or an agent reads."""
+        # Broken first, with priority; then warnings (they block nothing and an agent takes
+        # them in charge); then what could not be verified (no network, service unreachable).
+        sections = [
+            (t("Problems detected that need your attention:"), [self._entry(i) for i in self.broken]),
+            (t("Warnings (nothing is blocked):"), [self._entry(i) for i in self.warnings]),
+            (t("Checks that could not be verified right now:"), [self._entry(i) for i in self.undetermined]),
+            # What does not apply here: listed, never a problem.
+            (t("Skipped (does not apply here):"), [f"  - {item.message}" for item in self.skipped]),
+        ]
         lines: list[str] = []
-
-        # 1. Unremedied broken checks are shown first, with priority
-        if self.broken:
-            lines.append(t("Problems detected that need your attention:"))
-            for item in self.broken:
-                line = f"  - {item.message}"
-                if item.action:
-                    line += f"\n    {t('Suggested action:')} {item.action}"
-                if item.detail and verbose:
-                    line += f"\n    [Detail: {item.detail}]"
-                lines.append(line)
-
-        # 2. Warnings are silent for the human report (verbose only):
-        #    they block nothing and an agent takes them in charge.
-        if self.warnings and verbose:
-            if lines:
-                lines.append("")
-            lines.append(t("Warnings (nothing is blocked):"))
-            for item in self.warnings:
-                line = f"  - {item.message}"
-                if item.action:
-                    line += f"\n    {t('Suggested action:')} {item.action}"
-                if item.detail and verbose:
-                    line += f"\n    [Detail: {item.detail}]"
-                lines.append(line)
-
-        # 3. Undetermined checks (e.g. no network, or service unreachable)
-        if self.undetermined:
-            if lines:
-                lines.append("")
-            lines.append(t("Checks that could not be verified right now:"))
-            for item in self.undetermined:
-                line = f"  - {item.message}"
-                if item.action:
-                    line += f"\n    {t('Suggested action:')} {item.action}"
-                if item.detail and verbose:
-                    line += f"\n    [Detail: {item.detail}]"
-                lines.append(line)
-
-        # 3. Summary, or verbose detail, of passed checks
-        if verbose:
-            if lines:
-                lines.append("")
-            lines.append(t("Checks passed ({count}):", count=self.ok_count))
-            for item in self.outcomes:
-                if item.severity == Severity.OK:
-                    remedy_tag = f" ({t('auto-remedied')})" if item.remedied else ""
-                    lines.append(f"  [OK] {item.id}: {item.message}{remedy_tag}")
-        elif not self.broken and not self.undetermined:
-            # Silent, or a single reassuring line
-            lines.append(t("Everything is aligned and working ({count} checks passed).", count=self.ok_count))
-        else:
-            lines.append("\n" + t("({count} checks passed)", count=self.ok_count))
-
+        for title, entries in sections:
+            if entries:
+                lines.extend([""] if lines else [])
+                lines.extend([title, *entries])
+        lines.extend([""] if lines else [])
+        lines.append(t("Checks passed ({count}):", count=self.ok_count))
+        for item in self.outcomes:
+            if item.severity == Severity.OK:
+                remedy_tag = f" ({t('auto-remedied')})" if item.remedied else ""
+                lines.append(f"  [OK] {item.id}: {item.message}{remedy_tag}")
         return "\n".join(lines)
+
+    @staticmethod
+    def _entry(item: CheckOutcome) -> str:
+        """One problem with its suggested action and its detail."""
+        line = f"  - {item.message}"
+        if item.action:
+            line += f"\n    {t('Suggested action:')} {item.action}"
+        if item.detail:
+            line += f"\n    [Detail: {item.detail}]"
+        return line
 
     def format_json(self) -> str:
         """Returns the full report in JSON format."""
@@ -200,9 +203,12 @@ class Report:
             "broken_count": len(self.broken),
             "warning_count": len(self.warnings),
             "undetermined_count": len(self.undetermined),
+            "skipped_count": len(self.skipped),
             "broken": [o.to_dict() for o in self.broken],
             "warnings": [o.to_dict() for o in self.warnings],
             "undetermined": [o.to_dict() for o in self.undetermined],
+            "skipped": [o.to_dict() for o in self.skipped],
             "all": [o.to_dict() for o in self.outcomes],
             "logs": self.log_entries,
+            "notes": self.notes,
         }, indent=2)

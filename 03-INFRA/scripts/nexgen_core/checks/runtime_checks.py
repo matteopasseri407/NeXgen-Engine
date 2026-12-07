@@ -13,8 +13,8 @@ def check_engine_runtime(home: Path, engine_root: Path) -> CheckOutcome:
     """Asks the *running* interpreter, which is the one the launchers chose.
 
     That is the question that matters: a machine can have the libraries in some
-    environment and still run the Council under one that lacks them, which is how the
-    resumable relay and the `drive` server were dead here with every check green.
+    environment and still run the `drive` server under one that lacks them, which is how it
+    was dead here with every check green.
     """
     missing = runtime.missing_imports()
     if not missing:

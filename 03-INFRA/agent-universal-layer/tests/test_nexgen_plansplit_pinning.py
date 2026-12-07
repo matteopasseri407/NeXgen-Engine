@@ -71,7 +71,7 @@ def test_build_sync_plan_su_env_finto_ritorna_piano_atteso(
     assert set(payload) == {
         "engine_version", "vault", "branch", "commit", "drift",
         "git_notes", "planned_actions", "in_sync",
-        "needs_attention", "not_checked",
+        "needs_attention", "not_checked", "per_cli",
     }
     assert payload["vault"] == str(vault)
     assert payload["drift"] == plan.drift
@@ -96,6 +96,19 @@ def test_git_probe_stabile(
     notes, actions = first
     assert any("not a Git repository" in note for note in notes)
     assert actions == []
+
+
+def test_plan_probes_use_original_module_facade(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The probe phase keeps consulting a patch on the plan module."""
+    import nexgen_core.plan as plan_mod
+
+    _isolate(monkeypatch, tmp_path)
+    home, vault, engine = _make_fake_layout(tmp_path)
+    monkeypatch.setattr(plan_mod, "_probe", lambda outcome: ("in_sync", "patched probe"))
+    monkeypatch.setattr(plan_mod, "_per_cli_alignment", lambda *args: {})
+    monkeypatch.setattr(plan_mod, "_missing_config_actions", lambda *args: [])
+    result = plan_mod.build_sync_plan(home=home, vault_data=vault, engine_root=engine)
+    assert any("patched probe" in line for line in result.in_sync)
 
 
 def test_firme_pubbliche_invariate() -> None:

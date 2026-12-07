@@ -29,6 +29,7 @@ from pathlib import Path
 
 from nexgen_core.i18n import t
 from nexgen_core.paths import ENGINE_SUBDIR, is_inside, remotes_config, resolve_engine_root, resolve_vault_data
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.release_trust import (
     SIGNERS_FILE,
     TRUST_RELPATH,
@@ -99,10 +100,10 @@ def read_flag(path: Path) -> tuple[bool, str]:
     try:
         data = read_remotes_file(path)
     except RemotesFileError as exc:
-        return False, f"the private config could not be read ({path}): {exc}"
+        return False, t("the private config could not be read ({path}): {error}", path=path, error=exc)
     if data.get(FLAG_FIELD) is True:
-        return True, f"the private config says {FLAG_FIELD}: true ({path})"
-    return False, f"the private config does not say {FLAG_FIELD}: true ({path})"
+        return True, t("the private config says maintainer: true ({path})", path=path)
+    return False, t("the private config does not say maintainer: true ({path})", path=path)
 
 
 def anchor_beside(engine_root: Path) -> Path:
@@ -136,6 +137,7 @@ def _git(repo: Path | None, *args: str) -> str:
     done = subprocess.run(
         argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=GIT_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return done.stdout.strip() if done.returncode == 0 else ""
 
@@ -148,6 +150,7 @@ def _default_gpg_fingerprint() -> str:
     done = subprocess.run(
         [gpg, "--list-secret-keys", "--with-colons"], capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=GPG_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     if done.returncode != 0:
         return ""
@@ -199,6 +202,7 @@ def _derived_public_key(path: Path) -> str:
     done = subprocess.run(
         [keygen, "-y", "-f", str(path)], capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=KEYGEN_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return done.stdout.strip() if done.returncode == 0 else ""
 
@@ -253,16 +257,16 @@ def is_maintainer(
     if not key:
         return MaintainerStatus(
             flag, flag_reason, False,
-            "no git signing key is configured on this machine (git config user.signingkey, "
-            "or the keyring's default secret key)", key,
+            t("no git signing key is configured on this machine (git config user.signingkey, "
+              "or the keyring's default secret key)"), key,
         )
     if matches_signer(key, anchor):
         return MaintainerStatus(
-            flag, flag_reason, True, f"the signing key {_short(key)} is a listed release signer", key,
+            flag, flag_reason, True, t("the signing key {key} is a listed release signer", key=_short(key)), key,
         )
     return MaintainerStatus(
         flag, flag_reason, False,
-        f"the signing key {_short(key)} is not in {SIGNERS_FILE} of the installed engine", key,
+        t("the signing key {key} is not in {file} of the installed engine", key=_short(key), file=SIGNERS_FILE), key,
     )
 
 

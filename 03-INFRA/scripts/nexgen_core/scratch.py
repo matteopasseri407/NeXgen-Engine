@@ -4,11 +4,9 @@ One job: answer where temporary files may go so that they do not land under the
 owner's home, and make pytest use that answer.
 
 On Windows `%TEMP%` is `C:\\Users\\<name>\\AppData\\Local\\Temp`, inside the home.
-OpenClaw's gateway watches the home with one recursive handle (see
-`openclaw/observation.py` for the code that says so), so a test suite that
-creates and deletes thousands of files there is an event storm the gateway
-cannot fold: it ends its reload attempts and turns hot reload off. Linux puts
-`/tmp` outside the home, so nothing changes there.
+Anything that watches the home with one recursive handle sees a test suite that
+creates and deletes thousands of files there as an event storm it cannot fold.
+Linux puts `/tmp` outside the home, so nothing changes there.
 
 The choice, in order, and the first one that this process can actually create a
 directory in wins:

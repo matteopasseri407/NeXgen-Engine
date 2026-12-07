@@ -164,10 +164,10 @@ def test_firme_pubbliche_invariate() -> None:
         name for name, fn in inspect.getmembers(bump, inspect.isfunction)
         if not name.startswith("_") and fn.__module__ == "nexgen_core.thirdparty_bump"
     }
+    # `read_guard_payload` and `refresh_verdicts` now live in thirdparty_bump_verdicts and are re-exported
+    # (test_nexgen_tpbumpsplit_verdicts pins that they are the same objects); so does `collect_plan`
+    # (thirdparty_bump_plan, pinned by test_nexgen_tpbumpsplit_plan).
     assert public == {
-        "read_guard_payload",
-        "refresh_verdicts",
-        "collect_plan",
         "apply_plan",
         "bump_batch",
         "auto_apply",
@@ -176,18 +176,27 @@ def test_firme_pubbliche_invariate() -> None:
 
 def test_bump_schedule_rollback_separati_wrapper_delegano() -> None:
     src = Path(bump.__file__).read_text(encoding="utf-8")
-    for helper in ("def _schedule_item", "def _write_bump", "def _rollback_bump"):
-        assert helper in src
-    assert src.index("def _schedule_item") < src.index("def apply_plan")
-    assert src.index("def _write_bump") < src.index("def apply_plan")
-    assert src.index("def _rollback_bump") < src.index("def apply_plan")
-    body = src[src.index("def apply_plan"): src.index("def _revalidate")]
-    assert "_schedule_item(" in body
+    # The steps of a bump live in sibling modules; the facade re-exports them and apply_plan calls them in order.
+    homes = {
+        "_schedule_item": "nexgen_core.thirdparty_bump_apply",
+        "_write_bump": "nexgen_core.thirdparty_bump_write",
+        "_rollback_bump": "nexgen_core.thirdparty_bump_write",
+    }
+    for helper, module in homes.items():
+        assert getattr(bump, helper).__module__ == module
+        assert callable(getattr(bump, helper))
+        assert helper in dir(bump)
+    body = src[src.index("def apply_plan"): src.index("def _live_verifier")]
+    for step in ("read_manifests(", "schedule_changes(", "replace_pins(", "moved_pins("):
+        assert step in body
+    assert body.index("read_manifests(") < body.index("schedule_changes(") < body.index("replace_pins(")
     assert "_write_bump(" in body
     assert "_rollback_bump(" in body
+    # Order: planned, replaced, written, then counted.
+    assert body.index("replace_pins(") < body.index("_write_bump(") < body.index("moved_pins(")
+    assert inspect.signature(bump.read_manifests).return_annotation is not None
     # I wrapper restano: delegano agli helper, non duplicano la logica.
-    assert "def _schedule(" in body
-    assert "def _write_phase(" in body
+    assert "install_pins(" in body
     assert "def _rollback_pins(" in body
     public = {
         name for name, fn in inspect.getmembers(bump, inspect.isfunction)

@@ -1,0 +1,16 @@
+exit: 0
+--- calls
+date [-u] [+%Y%m%dT%H%M%SZ]
+docker [ps] [-q] [--filter] [volume=n8n-data]
+docker [stop] [abc123]
+docker [run] [--rm] [-v] [n8n-data:/volume:ro] [-v] [<TMP>/backups:/backup] [alpine:3.21] [tar] [czf] [/backup/n8n-data_20260101T000000Z.tar.gz] [-C] [/volume] [.]
+docker [start] [abc123]
+--- stdout
+==> stopping 1 container(s) using 'n8n-data' for a consistent copy (BACKUP_HOT=1 to skip)
+==> backing up volume 'n8n-data' -> <TMP>/backups/n8n-data_20260101T000000Z.tar.gz
+    pruning old backup: <TMP>/backups/n8n-data_20250102T000000Z.tar.gz
+    pruning old backup: <TMP>/backups/n8n-data_20250101T000000Z.tar.gz
+    pruning old backup: <TMP>/backups/n8n-data_20250100T000000Z.tar.gz
+--- stderr
+--- .env
+(no .env)

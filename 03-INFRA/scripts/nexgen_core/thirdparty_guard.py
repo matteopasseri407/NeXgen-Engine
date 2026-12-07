@@ -16,8 +16,8 @@ Three verdicts, in order of trust:
   rewritten history, minor/major npm jumps). Per-item manual review.
 
 NEVER notifies, NEVER writes pins or manifests: v1 only writes the
-machine-readable verdict file next to depwatch's report, for the
-notifier lanes and a future batch-apply command to read. Being offline
+machine-readable verdict file next to depwatch's report, for
+`nexgen info` and a future batch-apply command to read. Being offline
 is not an incident: git/npm failures hold the item, they never fail
 the run.
 """
@@ -32,41 +32,32 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from nexgen_core.i18n import t
 from nexgen_core.files import atomic_write_text
 from nexgen_core.depwatch import PinFinding
+from nexgen_core.processes import no_window_kwargs
+
+from nexgen_core.thirdparty_guard_scope import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    APPROVED_MODE,
+    AUTO,
+    BATCH,
+    BATCH_MAX_FILES,
+    BATCH_MAX_LINES,
+    GITLINK_MODE,
+    HOLD,
+    HOOK_NAMES,
+    PROSE_SUFFIXES,
+    SCRIPT_SUFFIXES,
+    SYMLINK_MODE,
+    _added_file_violation,
+    _empty_scope_verdict,
+    _in_scope,
+    _normalized_scope,
+    _parse_name_status_z,
+    _scope_pathspec,
+)
 
 GIT_TIMEOUT_SECONDS = 120
-
-#: Tiers of trust, weakest first. Anything unlisted is HOLD by construction.
-AUTO = "auto"
-BATCH = "batch"
-HOLD = "hold"
-
-#: A new file with one of these suffixes can run: held, always.
-SCRIPT_SUFFIXES = frozenset({
-    ".js", ".mjs", ".cjs", ".sh", ".py", ".rb", ".pl", ".php",
-    ".ps1", ".bat", ".cmd", ".exe", ".dll", ".so", ".bin",
-})
-
-#: Changes limited to these suffixes are prose or pictures: batchable.
-PROSE_SUFFIXES = frozenset({
-    ".md", ".mdx", ".txt", ".rst",
-    ".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp",
-})
-
-#: Hook and plugin wiring is never boring: held, always.
-HOOK_NAMES = frozenset({"hooks.json", "plugin.json", "settings.json", "hooks.yaml"})
-
-#: The only tree mode a vendored skill file may have. Everything else is
-#: held: 100755 can run, a symlink (120000) points at bytes nobody vendored,
-#: a gitlink (160000) is a commit nobody vendored.
-APPROVED_MODE = "100644"
-SYMLINK_MODE = "120000"
-GITLINK_MODE = "160000"
-
-#: A batchable diff stays small enough to glance at in one go.
-BATCH_MAX_FILES = 20
-BATCH_MAX_LINES = 300
 
 STRICT_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
@@ -87,6 +78,7 @@ def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         ["git", *args], cwd=str(cwd),
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
         timeout=GIT_TIMEOUT_SECONDS,
+        **no_window_kwargs(),
     )
 
 
@@ -110,55 +102,6 @@ def _clone_no_checkout(repo: str, dest: Path) -> bool:
     shutil.rmtree(dest, ignore_errors=True)
     res = _run_git(["clone", "--quiet", "--no-checkout", target, str(dest)], cwd=dest.parent)
     return res.returncode == 0
-
-
-def _normalized_scope(scope: str) -> str:
-    """Git's own view of a manifest scope.
-
-    Manifest scopes arrive with Windows backslashes (`skills\\demo`), a
-    leading `./`, a trailing slash or stray spaces, and git matches none of
-    those forms against the paths it prints.
-    """
-    cleaned = scope.strip().replace("\\", "/")
-    while cleaned.startswith("./"):
-        cleaned = cleaned[2:]
-    return cleaned.rstrip("/")
-
-
-def _scope_pathspec(scope: str) -> list[str]:
-    """`-- <scope>` as a literal path.
-
-    Git's pathspecs are patterns: a scope whose name contains `*` or `[`
-    would be read as a glob by `diff` and `ls-tree` while the prefix check
-    reads it literally, and `:(literal)` makes the three readings the same
-    by construction.
-    """
-    return [] if scope in (".", "") else ["--", f":(literal){scope}"]
-
-
-def _in_scope(path: str, scope: str) -> bool:
-    scope = _normalized_scope(scope)
-    return scope in (".", "") or path == scope or path.startswith(scope + "/")
-
-
-def _empty_scope_verdict(entries: list[tuple[str, str]], scope: str) -> tuple[str, str, str]:
-    """The verdict when nothing in the diff falls inside the scope.
-
-    No entries at all: the vendored bytes really are identical (AUTO).
-    Entries the scope cannot place: the comparison is broken, and AUTO there
-    would wave a third-party change through unread (HOLD).
-    """
-    if entries:
-        return (
-            HOLD,
-            f"the diff lists {len(entries)} file(s), none inside scope {scope!r}",
-            "Il controllo dello scope non torna: resto ferma e faccio guardare.",
-        )
-    return (
-        AUTO,
-        "vendored bytes identical between pin and HEAD",
-        "Contenuto identico a prima: cambia solo il numero, niente di nuovo dentro.",
-    )
 
 
 def _modes_at_head(work: Path, head: str, scope: str) -> dict[str, str] | None:
@@ -193,65 +136,125 @@ def _scope_shape_problem(
         probe = _run_git(["cat-file", "-t", f"{head}:{scope}"], cwd=work)
         if probe.returncode != 0 or probe.stdout.strip() != "tree":
             return (f"scope {scope!r} is not a tree at HEAD",
-                    "Lo scope indicato non esiste in questa versione: da guardare prima.")
+                    t("The folder it names does not exist in this version: look at it first."))
     modes = _modes_at_head(work, head, scope)
     if modes is None:
         return ("inspection failed at ls-tree, cannot verify",
-                "Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola.")
+                t("I could not check it properly: it stays where it is and I will try again by myself."))
     for _, name in scoped:
         mode = modes.get(name)
         if mode is None or mode == APPROVED_MODE:
             continue  # deleted in this update, or exactly what a file should be
         if mode == SYMLINK_MODE:
             return (f"symlink in the skill: {name}",
-                    f"C'è un rimando a un file fuori dalla skill ({name}): da guardare prima.")
+                    t("There is a link to a file outside the skill ({name}): look at it first.", name=name))
         if mode == GITLINK_MODE:
             return (f"gitlink in the skill: {name}",
-                    f"C'è un riferimento a un altro repository ({name}): da guardare prima.")
+                    t("There is a reference to another repository ({name}): look at it first.", name=name))
         if mode.endswith("755"):
             return (f"executable file in the skill: {name}",
-                    f"C'è un file che può partire da solo ({name}): da guardare prima.")
+                    t("There is a file that can run by itself ({name}): look at it first.", name=name))
         return (f"unusual mode {mode!r} on {name}",
-                f"Un file è registrato in modo strano ({name}): da guardare prima.")
+                t("A file is recorded in an unusual way ({name}): look at it first.", name=name))
     return None
 
 
-def _added_file_violation(name: str) -> tuple[str, str] | None:
-    """The (reason, plain) that holds one added file, or None when boring.
+def _check_skill_history(finding, work, pinned, head):
+    """Check both revisions and ancestry before reading the diff."""
+    for rev in (pinned, head):
+        probe = _run_git(["rev-parse", "--verify", f"{rev}^{{commit}}"], cwd=work)
+        if probe.returncode != 0:
+            finding.reasons.append(f"rev {rev[:9]} not reachable, cannot verify")
+            finding.plain = t("Something is off in the version numbers: look at it first.")
+            return finding
+    ancestor = _run_git(["merge-base", "--is-ancestor", pinned, head], cwd=work)
+    if ancestor.returncode != 0:
+        finding.reasons.append("HEAD is not a descendant of the pin: history rewritten")
+        finding.plain = t("The project's history was rewritten: unusual, look at it first.")
+        return finding
 
-    A new file is held when it can run or when it wires a hook; the shape of
-    the bytes is the scope's business, checked on every scoped path.
-    """
-    if Path(name).suffix.lower() in SCRIPT_SUFFIXES:
-        return f"new script added: {name}", f"C'è un programma nuovo dentro ({name}): da guardare prima."
-    if Path(name).name in HOOK_NAMES or "/hooks/" in name:
-        return (f"new hook wiring added: {name}",
-                f"Tocca i collegamenti automatici ({name}): da guardare prima.")
     return None
 
 
-def _parse_name_status_z(output: str) -> list[tuple[str, str]]:
-    """Parses `git diff --name-status -z`: STATUS NUL PATH NUL records.
+def _check_skill_main_file(finding, work, head, scope, _ok):
+    """Apply one ordered rule for a changed skill."""
+    skill_md = "SKILL.md" if scope in (".", "") else f"{scope}/SKILL.md"
+    tree = _run_git(["ls-tree", head, skill_md], cwd=work)
+    if not _ok(tree, "ls-tree"):
+        return finding
+    if not tree.stdout.strip():
+        finding.reasons.append("SKILL.md missing at HEAD in the vendored scope")
+        finding.plain = t("The skill's main file disappears: look at it first.")
+        return finding
+    return None
 
-    Renames carry an extra path (the new one wins). Anything unreadable
-    yields no entries, which the caller reads as HOLD, never AUTO.
-    """
-    tokens = output.split("\0")
-    entries: list[tuple[str, str]] = []
-    i = 0
-    while i < len(tokens):
-        flag = tokens[i]
-        i += 1
-        if not flag or i >= len(tokens):
-            break
-        name = tokens[i]
-        i += 1
-        if flag.startswith("R") and i < len(tokens):
-            name = tokens[i]
-            i += 1
-        if name:
-            entries.append((flag, name))
-    return entries
+
+def _check_skill_added_files(finding, scoped):
+    """Apply one ordered rule for a changed skill."""
+    for name in (name for flag, name in scoped if flag == "A"):
+        if violation := _added_file_violation(name):
+            finding.reasons.append(violation[0])
+            finding.plain = violation[1]
+            return finding
+    return None
+
+
+def _check_skill_hooks(finding, scoped):
+    """Apply one ordered rule for a changed skill."""
+    touched_hooks = [
+        name for _, name in scoped
+        if Path(name).name in HOOK_NAMES or "/hooks/" in name
+    ]
+    if touched_hooks:
+        finding.reasons.append(f"hook wiring touched: {', '.join(touched_hooks[:5])}")
+        finding.plain = t("It touches the automatic hooks ({names}): look at it first.", names=', '.join(touched_hooks[:2]))
+        return finding
+    return None
+
+
+def _check_skill_prose(finding, scoped):
+    """Apply one ordered rule for a changed skill."""
+    foreign = [name for _, name in scoped if Path(name).suffix.lower() not in PROSE_SUFFIXES]
+    if foreign:
+        finding.reasons.append(f"non-prose files touched: {', '.join(foreign[:5])}")
+        finding.plain = t("It changes files that are not text ({names}): look at it first.", names=', '.join(foreign[:2]))
+        return finding
+    return None
+
+
+def _check_skill_size(finding, work, pinned, head, scope_arg, _ok):
+    """Apply one ordered rule for a changed skill."""
+    numstat = _run_git(["diff", "--numstat", f"{pinned}..{head}", *scope_arg], cwd=work)
+    if not _ok(numstat, "diff"):
+        return finding
+    files, lines = 0, 0
+    for line in numstat.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            files += 1
+            lines += int(parts[0]) + int(parts[1])
+    if files > BATCH_MAX_FILES or lines > BATCH_MAX_LINES:
+        finding.reasons.append(f"too big to batch blindly ({files} files, {lines} lines)")
+        finding.plain = t("Too much changes at once ({files} files): look at it first.", files=files)
+        return finding
+
+    finding.verdict = BATCH
+    finding.reasons.append(f"prose-only, {files} files, {lines} lines")
+    finding.plain = t("Only text was touched up ({files} files): no new program, same author.", files=files)
+    return finding
+
+
+def _judge_skill_changes(finding, work, pinned, head, scope, scope_arg, scoped, _ok):
+    """Apply the file rules in their original order."""
+    if _check_skill_main_file(finding, work, head, scope, _ok) is not None:
+        return finding
+    if _check_skill_added_files(finding, scoped) is not None:
+        return finding
+    if _check_skill_hooks(finding, scoped) is not None:
+        return finding
+    if _check_skill_prose(finding, scoped) is not None:
+        return finding
+    return _check_skill_size(finding, work, pinned, head, scope_arg, _ok)
 
 
 def judge_github_skill(
@@ -267,24 +270,15 @@ def judge_github_skill(
         if proc.returncode == 0:
             return True
         finding.reasons.append(f"inspection failed at {step}, cannot verify")
-        finding.plain = "Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola."
+        finding.plain = t("I could not check it properly: it stays where it is and I will try again by myself.")
         return False
 
     try:
         if not _clone_no_checkout(repo, work):
             finding.reasons.append("cannot clone for inspection")
-            finding.plain = "Non sono riuscita a scaricarlo per controllarlo: ci riprovo da sola al prossimo giro."
+            finding.plain = t("I could not download it to check it: I will try again by myself next time.")
             return finding
-        for rev in (pinned, head):
-            probe = _run_git(["rev-parse", "--verify", f"{rev}^{{commit}}"], cwd=work)
-            if probe.returncode != 0:
-                finding.reasons.append(f"rev {rev[:9]} not reachable, cannot verify")
-                finding.plain = "Non torna qualcosa nei numeri di versione: da guardare prima."
-                return finding
-        ancestor = _run_git(["merge-base", "--is-ancestor", pinned, head], cwd=work)
-        if ancestor.returncode != 0:
-            finding.reasons.append("HEAD is not a descendant of the pin: history rewritten")
-            finding.plain = "La storia del progetto è stata riscritta: strano, da guardare prima."
+        if _check_skill_history(finding, work, pinned, head) is not None:
             return finding
 
         scope_arg = _scope_pathspec(scope)
@@ -306,57 +300,10 @@ def judge_github_skill(
             finding.plain = plain
             return finding
 
-        skill_md = "SKILL.md" if scope in (".", "") else f"{scope}/SKILL.md"
-        tree = _run_git(["ls-tree", head, skill_md], cwd=work)
-        if not _ok(tree, "ls-tree"):
-            return finding
-        if not tree.stdout.strip():
-            finding.reasons.append("SKILL.md missing at HEAD in the vendored scope")
-            finding.plain = "Sparisce il file principale della skill: da guardare prima."
-            return finding
-
-        for name in (name for flag, name in scoped if flag == "A"):
-            if violation := _added_file_violation(name):
-                finding.reasons.append(violation[0])
-                finding.plain = violation[1]
-                return finding
-
-        touched_hooks = [
-            name for _, name in scoped
-            if Path(name).name in HOOK_NAMES or "/hooks/" in name
-        ]
-        if touched_hooks:
-            finding.reasons.append(f"hook wiring touched: {', '.join(touched_hooks[:5])}")
-            finding.plain = f"Tocca i collegamenti automatici ({', '.join(touched_hooks[:2])}): da guardare prima."
-            return finding
-
-        foreign = [name for _, name in scoped if Path(name).suffix.lower() not in PROSE_SUFFIXES]
-        if foreign:
-            finding.reasons.append(f"non-prose files touched: {', '.join(foreign[:5])}")
-            finding.plain = f"Cambia file che non sono testi ({', '.join(foreign[:2])}): da guardare prima."
-            return finding
-
-        numstat = _run_git(["diff", "--numstat", f"{pinned}..{head}", *scope_arg], cwd=work)
-        if not _ok(numstat, "diff"):
-            return finding
-        files, lines = 0, 0
-        for line in numstat.stdout.splitlines():
-            parts = line.split()
-            if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
-                files += 1
-                lines += int(parts[0]) + int(parts[1])
-        if files > BATCH_MAX_FILES or lines > BATCH_MAX_LINES:
-            finding.reasons.append(f"too big to batch blindly ({files} files, {lines} lines)")
-            finding.plain = f"Cambia troppa roba in una volta ({files} file): da guardare prima."
-            return finding
-
-        finding.verdict = BATCH
-        finding.reasons.append(f"prose-only, {files} files, {lines} lines")
-        finding.plain = f"Solo testi ritoccati ({files} file): nessun programma nuovo, stesso autore."
-        return finding
+        return _judge_skill_changes(finding, work, pinned, head, scope, scope_arg, scoped, _ok)
     except (OSError, subprocess.TimeoutExpired) as exc:
         finding.reasons.append(f"inspection failed: {exc}")
-        finding.plain = "Il controllo si è interrotto a metà: resta fermo, ci riprovo da sola."
+        finding.plain = t("The check stopped halfway: it stays where it is and I will try again by myself.")
         return finding
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -369,12 +316,12 @@ def _npm_jump_rule(
     """Pure jump rule, no verdict objects: moved verbatim from the judge."""
     if new_v[0] != old_v[0]:
         return (HOLD, f"major jump {pinned} -> {latest}: read the changelog",
-                f"Salto grosso ({pinned} -> {latest}): da guardare con calma.")
+                t("A big jump ({pinned} -> {latest}): look at it calmly.", pinned=pinned, latest=latest))
     if new_v[1] != old_v[1]:
         return (HOLD, f"minor jump {pinned} -> {latest}: read the changelog",
-                f"Ci sono novità dentro ({pinned} -> {latest}): da guardare prima.")
+                t("It brings new things ({pinned} -> {latest}): look at it first.", pinned=pinned, latest=latest))
     return (BATCH, f"patch jump {pinned} -> {latest}",
-            f"Piccolo ritocco ({pinned} -> {latest}), stessa linea: niente funzioni nuove.")
+            t("A small touch-up ({pinned} -> {latest}), same line: no new features.", pinned=pinned, latest=latest))
 
 
 def judge_npm_package(what: str, pinned: str, latest: str) -> GuardFinding:
@@ -389,13 +336,13 @@ def judge_npm_package(what: str, pinned: str, latest: str) -> GuardFinding:
     old, new = STRICT_SEMVER_RE.match(pinned.strip()), STRICT_SEMVER_RE.match(latest.strip())
     if not old or not new:
         finding.reasons.append("not a strict x.y.z version, cannot judge the jump")
-        finding.plain = "Versione scritta in modo strano: non so giudicarla, resta ferma."
+        finding.plain = t("The version is written in an unusual way: I cannot judge it, it stays where it is.")
         return finding
     old_v = tuple(int(g) for g in old.groups())
     new_v = tuple(int(g) for g in new.groups())
     if new_v <= old_v:
         finding.reasons.append("upstream is not newer")
-        finding.plain = "Niente di nuovo: resta dov'è."
+        finding.plain = t("Nothing new: it stays where it is.")
         return finding
     verdict, reason, plain = _npm_jump_rule(old_v, new_v, pinned, latest)
     finding.verdict = verdict
@@ -426,7 +373,7 @@ def judge_finding(
         verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                                upstream=finding.upstream or "")
         verdict.reasons.append("nothing moved or unreachable")
-        verdict.plain = "Niente di nuovo: resta dov'è."
+        verdict.plain = t("Nothing new: it stays where it is.")
         return verdict
     if route == "module":
         # A module's component is a program or a patched launcher, not a pin in a manifest: it is
@@ -434,7 +381,7 @@ def judge_finding(
         # wrapper edits that exact version's files and a "small touch-up" would stop it starting.
         verdict = GuardFinding(what=finding.what, pinned=finding.pinned, upstream=finding.upstream)
         verdict.reasons.append("a component of a module: replaced where it runs, after trying it, never rewritten from here")
-        verdict.plain = "È un componente di un modulo (un programma o un lanciatore con patch): si aggiorna a mano dopo averlo provato. Qui lo segnalo soltanto."
+        verdict.plain = t("It is a component of a module (a program or a patched launcher): update it by hand after trying it. Here it is only reported.")
         return verdict
     if route == "git-commit":
         match = re.match(r"^skill '([^']+)'", finding.what)
@@ -448,7 +395,7 @@ def judge_finding(
             verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                                    upstream=finding.upstream)
             verdict.reasons.append("cannot tell which repo to inspect")
-            verdict.plain = "Non capisco da dove viene: resta fermo."
+            verdict.plain = t("I cannot tell where it comes from: it stays where it is.")
             return verdict
         return judge_github_skill(finding.what, key, finding.pinned, finding.upstream, scope)
     if route == "npm-version":
@@ -456,7 +403,7 @@ def judge_finding(
     verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                            upstream=finding.upstream)
     verdict.reasons.append(f"unknown pin kind '{finding.kind}'")
-    verdict.plain = "Tipo sconosciuto: resta fermo."
+    verdict.plain = t("Unknown type: it stays where it is.")
     return verdict
 
 
@@ -514,7 +461,7 @@ def run_guardian(
                 held = GuardFinding(what=item.what, pinned=item.pinned,
                                     upstream=item.upstream or "")
                 held.reasons.append(f"judge crashed: {exc}")
-                held.plain = "Il controllo si è rotto: resta fermo."
+                held.plain = t("The check broke: it stays where it is.")
                 verdicts.append(held)
             targets.append(_target_of_pin(item, skill_scopes))
 

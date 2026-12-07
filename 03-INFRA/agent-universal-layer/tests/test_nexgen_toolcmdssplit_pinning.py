@@ -23,7 +23,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core.cli import tool_cmds as tc_mod  # noqa: E402
 
 MCP_VERBS = {"add", "try", "trials", "promote", "drop", "list", "bump", "plan", "check"}
-TOOL_VERBS = {"now", "open", "chrome", "update-notifier"}
+TOOL_VERBS = {"now", "open", "chrome"}
 
 
 def _no_real_commands_no_network(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -79,11 +79,6 @@ def test_mcp_block_registers_all_verbs() -> None:
 def test_tool_utilities_registered() -> None:
     choices = _tool_choices()
     assert TOOL_VERBS <= set(choices), f"utility mancanti: {TOOL_VERBS - set(choices)}"
-    from nexgen_core.cli import build_parser
-
-    parser = build_parser()
-    top = next(iter(parser._subparsers._group_actions)).choices
-    assert "council" in top
 
 
 def test_fake_now_runs_on_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -137,11 +132,20 @@ def test_unknown_verb_rejected_with_clear_error(capsys: pytest.CaptureFixture) -
     assert "invalid choice" in capsys.readouterr().err
 
 
+def test_a_shell_hook_written_by_an_older_engine_still_exits_quietly(capsys: pytest.CaptureFixture) -> None:
+    """The update notice is gone, but its hook may still sit in a shell profile or a boot task."""
+    from nexgen_core.cli import main
+
+    for flags in ([], ["--shell-check"], ["--boot"], ["--force"], ["--boot", "--force"]):
+        assert main(["tool", "update-notifier", *flags]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "" and captured.err == ""
+
+
 def test_public_signatures_unchanged() -> None:
     assert list(inspect.signature(tc_mod.register).parameters) == ["sub"]
     assert list(inspect.signature(tc_mod.cmd_now).parameters) == ["args"]
     assert list(inspect.signature(tc_mod.cmd_open).parameters) == ["args"]
-    assert list(inspect.signature(tc_mod.cmd_council).parameters) == ["args"]
     assert list(inspect.signature(tc_mod.cmd_mcp_add).parameters) == ["args"]
 
 

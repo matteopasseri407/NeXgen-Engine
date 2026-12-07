@@ -46,12 +46,19 @@ def rendered_names_codex(path: Path) -> set[str]:
     return set(servers.keys()) if isinstance(servers, dict) else set()
 
 
+def rendered_names_dsh(path: Path) -> set[str]:
+    """Server names in DeepSeek Harness's profile patch: the `mcp-manager` entry's table."""
+    from nexgen_core.mcp_render.dsh import server_table
+
+    return set(server_table(path.read_text(encoding="utf-8-sig")))
+
+
 def rendered_names_openclaw(path: Path) -> set[str]:
-    """OpenClaw keeps its servers under `mcp.servers`, in the same file as its own settings."""
+    """Server names in OpenClaw's own config: the `mcp.servers` table."""
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     mcp = data.get("mcp", {}) if isinstance(data, dict) else {}
     servers = mcp.get("servers", {}) if isinstance(mcp, dict) else {}
-    return set(servers.keys()) if isinstance(servers, dict) else set()
+    return set(servers) if isinstance(servers, dict) else set()
 
 
 def _identity(name: str) -> str:
@@ -80,6 +87,7 @@ CLI_RENDER_SPECS: dict[str, _CliRenderSpec] = {
     "codex": _CliRenderSpec(rendered_names_codex, _codex_section_name),
     "opencode": _CliRenderSpec(rendered_names_opencode, _identity),
     "openclaw": _CliRenderSpec(rendered_names_openclaw, _identity),
+    "dsh": _CliRenderSpec(rendered_names_dsh, _identity),
 }
 
 
@@ -93,14 +101,12 @@ def expected_and_rendered(renderer: McpRenderer, cli: str, path: Path) -> tuple[
     ignorance), plain for an unreadable or never-launched config.
     """
     try:
-        from nexgen_core.mcp_render import servers_written_for
-
-        expected = set(servers_written_for(renderer, cli).keys())
+        expected = set(renderer.load_resolved_servers(cli.partition(":")[0]).keys())
     except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises
         return f"template: the manifest cannot be rendered for {cli} ({exc})", set(), set()
     if not path.is_file():
         return f"{cli} (never launched: {path} is missing)", expected, set()
-    spec = CLI_RENDER_SPECS[cli]
+    spec = CLI_RENDER_SPECS[cli.partition(":")[0]]
     try:
         rendered = spec.reader(path)
     except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises

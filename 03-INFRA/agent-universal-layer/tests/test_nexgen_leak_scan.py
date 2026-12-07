@@ -450,3 +450,19 @@ def test_the_deepseek_co_author_trailer_is_released_and_a_real_address_is_not():
 
     assert is_released("noreply@deepseek.com")
     assert not is_released("someone" + "@deepseek.com")  # split so the scan does not flag the test itself
+
+
+def test_a_public_ssh_remote_is_released_in_any_case_and_nothing_broader_is():
+    """`git@GitHub.com` is the same host as `git@github.com`; only `git@` followed by that host is released."""
+    policy = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    released = [pattern for entry in policy.get("allowlists", []) for pattern in entry.get("regexes", [])]
+
+    def is_released(address: str) -> bool:
+        return any(re.search(pattern, address) for pattern in released)
+
+    assert is_released("git@github.com")
+    assert is_released("git@GitHub.com")
+    assert not is_released("git@" + "gitlab.com")
+    assert not is_released("someone" + "@github.com")
+    assert not is_released("x" + "git@github.com")  # split so the scan does not flag the test itself
+

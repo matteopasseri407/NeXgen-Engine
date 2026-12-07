@@ -254,7 +254,7 @@ def test_unattended_refuses_a_minor_jump(tmp_path: Path, capsys):
     error = capsys.readouterr().err
     assert "minor version change" in error
     # The failure must name the recovery (the interactive command), not the check.
-    assert "nexgen-update --target" in error
+    assert "nexgen update --target" in error
 
 
 def test_unattended_applies_a_patch_jump_without_prompting(tmp_path: Path, monkeypatch):
@@ -310,7 +310,6 @@ def test_beat_runs_dependency_watch_and_self_upgrade(tmp_path: Path):
     assert "liveness_ok" in result and "liveness_msg" in result
     assert "dependency_watch" in result
     assert "self_upgrade" in result
-    assert result["quota"]["judged"] == []
     # engine_root is not a git clone at all here: the self-upgrader must fail
     # closed and be reported, never raise out of run_beat().
     assert result["self_upgrade"]["ok"] is False

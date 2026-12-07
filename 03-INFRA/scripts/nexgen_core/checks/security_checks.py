@@ -6,13 +6,65 @@ from pathlib import Path
 from typing import Any
 
 from nexgen_core.config import load_mcp_manifest
+from nexgen_core.checks.rules_remedy import take_the_core
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
-from nexgen_core.openclaw.setup_service_env import SERVICE_ENV_COPY
-from nexgen_core.paths import openclaw_config, resolve_home
+from nexgen_core.paths import resolve_home
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.secrets_store.opencode_auth import OPENCODE_PROVIDER_ENV
 from nexgen_core.tools.required_rules import DEFAULT_RULES, missing_signatures
+
+
+def check_engine_rules_newer(vault_data: Path, engine_root: Path | None = None) -> CheckOutcome:
+    """Names the rules this engine ships that the Vault's own AGENTS.md does not have yet.
+
+    The Vault's AGENTS.md is the person's file: the engine never rewrites it, and the check above
+    reads the Vault's copy of `required-rules.txt` first, so a Vault cloned before a rule existed
+    stays green. A signature the engine ships, the Vault's own list lacks and the Vault's
+    AGENTS.md does not contain is a rule this machine has never received. Read-only; a WARN, not
+    drift, because nothing was lost.
+    """
+    from nexgen_core.paths import resolve_engine_root
+    from nexgen_core.tools.required_rules import load_signatures
+
+    instructions = Path("agent-universal-layer") / "instructions"
+    canon = vault_data / "03-INFRA" / instructions / "AGENTS.md"
+    own_rules = vault_data / "03-INFRA" / instructions / "required-rules.txt"
+    shipped = (engine_root or resolve_engine_root()) / instructions / "required-rules.txt"
+    if not (canon.is_file() and shipped.is_file()):
+        return CheckOutcome(
+            id="bootstrap.rules_newer",
+            severity=Severity.UNDETERMINED,
+            message=t("Could not compare the Vault's AGENTS.md with the rules this engine ships."),
+        )
+    try:
+        text = canon.read_text(encoding="utf-8")
+        known = set(load_signatures(own_rules)) if own_rules.is_file() else set()
+        new = [sig for sig in load_signatures(shipped) if sig not in known and sig not in text]
+    except OSError as exc:
+        return CheckOutcome(
+            id="bootstrap.rules_newer",
+            severity=Severity.UNDETERMINED,
+            message=t("Could not read the bootstrap or the rules: {error}", error=exc),
+        )
+    if not new:
+        return CheckOutcome(
+            id="bootstrap.rules_newer",
+            severity=Severity.OK,
+            message=t("The Vault's AGENTS.md has every rule this engine ships."),
+        )
+    return CheckOutcome(
+        id="bootstrap.rules_newer",
+        severity=Severity.WARN,
+        message=t(
+            "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.",
+            count=len(new),
+        ),
+        action=take_the_core(canon, shipped, vault_data),
+        detail=", ".join(new),
+    )
 
 
 def check_required_rules(vault_data: Path, engine_root: Path | None = None) -> CheckOutcome:
@@ -53,6 +105,10 @@ def check_required_rules(vault_data: Path, engine_root: Path | None = None) -> C
             action=t("Restore required-rules.txt next to AGENTS.md."),
         )
 
+    return _check_missing_rules(canon, rules_file)
+
+
+def _check_missing_rules(canon: Path, rules_file: Path) -> CheckOutcome:
     try:
         missing = missing_signatures(canon, rules_file)
         if missing:
@@ -90,30 +146,6 @@ def _is_http_server(srv: object) -> bool:
     if not isinstance(srv, dict) or srv.get("enabled") is False:
         return False
     return srv.get("transport") == "http" or bool(srv.get("url"))
-
-
-def _openclaw_env_carries(name: str, home: Path | None) -> bool:
-    """Whether the gateway's own environment files carry this token.
-
-    The engine writes them (`setup_service_env`): `$OPENCLAW_STATE_DIR/.env` and the
-    copy the systemd unit loads. A doctor started from a shell that never exported the
-    token is not looking at the environment the gateway starts with, and the value is
-    read only to know it is there, never printed.
-    """
-    state_dir = openclaw_config(resolve_home(home)).parent
-    for filename in (".env", SERVICE_ENV_COPY):
-        try:
-            text = (state_dir / filename).read_text(encoding="utf-8")
-        except OSError:  # nexgen: allow reason="a machine without OpenClaw has no such file, and has nothing to say about a token the gateway would carry"
-            continue
-        for line in text.splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#") or "=" not in stripped:
-                continue
-            key, _, value = stripped.partition("=")
-            if key.strip() == name and value.strip().strip('"').strip("'").strip():
-                return True
-    return False
 
 
 def _environment_d_values(config_home: Path) -> dict[str, str]:
@@ -187,11 +219,8 @@ def _token_present(srv: dict[str, Any], env_name: str, home: Path | None) -> boo
     if _machine_gives(env_name, home):
         return True
     # Behind the gateway the gateway finds the token in the secrets deposit; direct shell CLIs need os.environ.
-    # OpenClaw is excluded: direct servers read its daemon/.env rather than the shell, checked by openclaw doctor.
-    behind_gateway = all(place(srv, cli).kind != DIRECT for cli in CLIS if cli != "openclaw")
-    if behind_gateway and read_deposit().get(env_name):
-        return True
-    return place(srv, "openclaw").mounted and _openclaw_env_carries(env_name, home)
+    behind_gateway = all(place(srv, cli).kind != DIRECT for cli in CLIS)
+    return behind_gateway and bool(read_deposit().get(env_name))
 
 
 def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutcome:
@@ -204,9 +233,8 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
     `require_env` or by `enabled: false`, is a choice, not an error: the
     renderer doesn't mount it at all, so its token isn't missing.
 
-    `home` is the machine whose OpenClaw environment is read: a server OpenClaw
-    mounts is given its token by the gateway, which starts from that file, not from
-    the shell that runs the doctor.
+    `home` is the machine whose environment files are read: the shell that runs the
+    doctor is not always the one that starts the CLIs.
     """
     manifest_path = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     if not manifest_path.is_file():
@@ -224,6 +252,27 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
             severity=Severity.UNDETERMINED,
             message=t("The MCP manifest could not be read, so the tokens were not checked ({error}).", error=type(exc).__name__),
         )
+    missing = _missing_tokens(data, home)
+
+    if missing:
+        return CheckOutcome(
+            id="env.tokens_in_env",
+            severity=Severity.BROKEN,
+            message=t(
+                "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}",
+                tokens="; ".join(missing),
+            ),
+            action=t("Set the missing env vars (see 99-SECRETS / environment.d) and rerun nexgen sync."),
+        )
+    return CheckOutcome(
+        id="env.tokens_in_env",
+        severity=Severity.OK,
+        message=t("All tokens for active MCP HTTP servers are present in the environment"),
+    )
+
+
+
+def _missing_tokens(data: dict[str, Any], home: Path | None) -> list[str]:
     missing: list[str] = []
     for name, srv in data.get("servers", {}).items():
         if not _is_http_server(srv):
@@ -242,22 +291,7 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
             continue
         missing.append(f"{name} (requires {env_name})")
 
-    if missing:
-        return CheckOutcome(
-            id="env.tokens_in_env",
-            severity=Severity.BROKEN,
-            message=t(
-                "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}",
-                tokens="; ".join(missing),
-            ),
-            action=t("Set the missing env vars (see 99-SECRETS / environment.d) and rerun agent-sync apply."),
-        )
-    return CheckOutcome(
-        id="env.tokens_in_env",
-        severity=Severity.OK,
-        message=t("All tokens for active MCP HTTP servers are present in the environment"),
-    )
-
+    return missing
 
 def _opencode_store_keys() -> dict[str, set[str]] | None:
     """The API keys OpenCode 2 actually uses, per integration, or None when they cannot be read.
@@ -275,7 +309,7 @@ def _opencode_store_keys() -> dict[str, set[str]] | None:
         return None
     try:
         proc = subprocess.run([binary, "auth", "export", "--standalone"], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False)
+                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
         creds = json.loads(proc.stdout) if proc.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):  # nexgen: allow reason="an unreadable store is not compared: the auth.json check still runs"
         return None
@@ -287,15 +321,6 @@ def _opencode_store_keys() -> dict[str, set[str]] | None:
         if isinstance(value, dict) and value.get("type") == "key" and isinstance(value.get("key"), str):
             keys.setdefault(str(cred.get("integrationID")), set()).add(value["key"])
     return keys
-
-
-#: secrets.env name -> OpenCode provider whose key must match it.
-OPENCODE_PROVIDER_ENV = {
-    "DEEPSEEK_API_KEY": "deepseek",
-    "NVIDIA_API_KEY": "nvidia",
-    "OPENCODE_GO_API_KEY": "opencode-go",
-    "OPENCODE_ZEN_API_KEY": "opencode",
-}
 
 
 def _opencode_store_issues(env_vars: dict[str, str]) -> list[str]:
@@ -312,12 +337,9 @@ def _opencode_store_issues(env_vars: dict[str, str]) -> list[str]:
 def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> CheckOutcome:
     """Verifies that secrets.env and opencode auth.json are present, have 0600 permissions,
     and their mapped provider credentials are synchronized without drift."""
-    import json
-    import shutil
-
     secrets_env = home / ".config" / "nexgen" / "secrets.env"
     # The XDG path is canonical: it is the file OpenCode rewrites and the one
-    # 'nexgen-secrets materialize' writes, on Linux and Windows alike. On
+    # 'nexgen secret set' writes, on Linux and Windows alike. On
     # Windows a stale %LOCALAPPDATA% copy can exist (and a Windows Store
     # Python even redirects that path into its own sandbox), so AppData is
     # only a fallback and must never shadow the live XDG file.
@@ -333,7 +355,7 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
 
     if not secrets_env.is_file():
         if vault_data and (vault_data / "99-SECRETS" / "secrets.yaml.age").is_file():
-            issues.append("secrets.env is missing (run 'nexgen-secrets materialize')")
+            issues.append("secrets.env is missing (run 'nexgen secret set <NAME>' for any key to write it)")
     elif os.name != "nt":
         mode = secrets_env.stat().st_mode & 0o777
         if mode & 0o077:
@@ -350,6 +372,34 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
                     env_vars[k.strip()] = v.strip().strip('"').strip("'")
         except (OSError, UnicodeDecodeError):  # nexgen: allow reason="a session file that cannot be read declares nothing, and the next file still counts"
             pass
+
+    _check_opencode_auth(opencode_auth, env_vars, issues)
+
+    issues += _opencode_store_issues(env_vars)
+
+    if issues:
+        return CheckOutcome(
+            id="security.secrets_materialized",
+            severity=Severity.WARN,
+            message=t("Secrets or provider credentials drift detected: {issues}", issues="; ".join(issues)),
+            action=t("Run 'nexgen secret set <NAME>' again for any key to rewrite the files, and check permissions with 'chmod 600'."),
+            detail=", ".join(issues),
+        )
+
+    return CheckOutcome(
+        id="security.secrets_materialized",
+        severity=Severity.OK,
+        message=t("Runtime secrets and provider credentials are properly aligned"),
+    )
+
+
+
+
+
+
+def _check_opencode_auth(opencode_auth: Path, env_vars: dict[str, str], issues: list[str]) -> None:
+    import json
+    import shutil
 
     if (shutil.which("opencode") or opencode_auth.exists()) and opencode_auth.is_file():
         if os.name != "nt":
@@ -368,26 +418,6 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
                             issues.append(f"provider key mismatch for '{provider}' between secrets.env and auth.json")
         except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             issues.append(f"opencode auth.json is not valid JSON ({exc})")
-
-    issues += _opencode_store_issues(env_vars)
-
-    if issues:
-        return CheckOutcome(
-            id="security.secrets_materialized",
-            severity=Severity.WARN,
-            message=t("Secrets or provider credentials drift detected: {issues}", issues="; ".join(issues)),
-            action=t("Run 'nexgen-secrets materialize' and verify permissions with 'chmod 600'."),
-            detail=", ".join(issues),
-        )
-
-    return CheckOutcome(
-        id="security.secrets_materialized",
-        severity=Severity.OK,
-        message=t("Runtime secrets and provider credentials are properly aligned"),
-    )
-
-
-
 
 
 def _normalized(path: Path) -> list[str]:

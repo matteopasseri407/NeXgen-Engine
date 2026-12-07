@@ -16,15 +16,15 @@ from nexgen_local import cli
 
 #: Every verb the lane offers. A new verb is added here on purpose.
 EXPECTED_COMMANDS = [
-    "drive-propose", "drive-upload", "drive-mcp", "sup",
+    "drive-propose", "drive-upload", "drive-mcp", "status", "use", "stop",
 ]
 
 #: Verbs retired on 2026-10-24, plus the lane's own evaluation surface retired
-#: on 2026-12-05. None of them may reach the subcommand list.
+#: on 2026-12-05 and `sup` retired on 2026-12-06. None of them may reach the subcommand list.
 RETIRED_COMMANDS = [
     "run", "relay", "mail-propose", "mails", "mail-send", "cal-propose", "cals", "cal-apply",
     "wf-propose", "wfs", "wf-run", "propose", "proposals", "apply", "mcp",
-    "research", "explore", "close", "eval", "doctor", "tier",
+    "research", "explore", "close", "eval", "doctor", "tier", "sup",
 ]
 
 
@@ -51,8 +51,8 @@ def test_the_description_states_the_read_only_surface(capsys) -> None:
     with pytest.raises(SystemExit):
         cli.main(["--help"])
     printed = capsys.readouterr().out
-    assert "sola lettura" in printed
-    for claim in ("proposte patch", "invia", "pubblica"):
+    assert "read-only" in printed
+    for claim in ("patch proposals", "sends", "publishes"):
         assert claim not in printed
 
 

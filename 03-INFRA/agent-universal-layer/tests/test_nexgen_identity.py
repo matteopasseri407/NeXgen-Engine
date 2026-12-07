@@ -31,7 +31,7 @@ def _write_self(vault: Path, body: str) -> Path:
 
 def test_a_missing_personal_space_is_not_a_fault(tmp_path: Path):
     # Nessuno è obbligato ad averlo: assente non è rotto.
-    assert check_agent_self(tmp_path).severity is Severity.UNDETERMINED
+    assert check_agent_self(tmp_path).severity is Severity.SKIPPED
 
 
 def test_a_well_formed_personal_space_is_silent(tmp_path: Path):

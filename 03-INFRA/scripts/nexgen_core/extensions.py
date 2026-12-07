@@ -8,7 +8,7 @@ Provenance is one word per item, the same for both kinds:
 - ``engine``: shipped with the engine and updated with it (`nexgen update`).
 - ``yours``: lives in your Vault or on your disk; nothing updates it but you.
 - ``third-party``: somebody else's package, repository or service; the dependency watch tells you when it moved and
-  `nexgen skills bump` / `nexgen mcp bump` raise the pin after the guardian has looked at it.
+  `nexgen skills update` / `nexgen mcp update` raise the pin after the guardian has looked at it.
 """
 from __future__ import annotations
 
@@ -233,11 +233,14 @@ def _skill_row(name: str, entry: dict[str, Any], present: set[str], vault_data: 
     copy = _engine_copy(name, engine_root, vault_data) if origin == "vault" else None
     provenance = ENGINE if origin == "engine" or copy is not None else YOURS if origin == "vault" else THIRD_PARTY
     pin = _skill_pin(entry)
+    raw_targets = entry.get("targets")
+    targets = list(CLIS) if raw_targets is None else [str(target) for target in raw_targets]
     return {
         "name": name,
         "provenance": provenance,
         "origin": origin,
         "exposure": str(entry.get("exposure") or "lazy"),
+        "targets": targets,
         "pin": pin,
         "in_library": name in present,
         "engine_copy": copy,
@@ -282,6 +285,8 @@ def collect(*, home: Path | None = None, vault_data: Path | None = None, engine_
         "skills_outside_manifest": outside,
         "errors": [e for e in (mcp_error, skills_error) if e],
         "upstream_checked_at": upstream.checked_at,
+        # What the last third-party update run did, from the one file every run leaves behind.
+        "last_update": _read_json(state / "nexgen" / "third-party-last-update.json").get("last"),
     }
 
 

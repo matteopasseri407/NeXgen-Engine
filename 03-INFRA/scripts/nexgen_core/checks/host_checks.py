@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
 
 TIMERS = ("agent-sync.timer", "agent-heartbeat.timer")
@@ -29,7 +30,7 @@ def _systemctl(args: list[str]) -> tuple[int, str]:
     """
     try:
         proc = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=15, check=False)
+                              errors="replace", timeout=15, check=False, **no_window_kwargs())
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 1, str(exc)
     detail = (proc.stdout or "").strip()
@@ -65,10 +66,10 @@ def check_timers_armed() -> CheckOutcome:
     from nexgen_core.scheduler import host_mutations_disabled
 
     if not sys.platform.startswith("linux"):
-        return CheckOutcome(id="host.timers", severity=Severity.UNDETERMINED,
+        return CheckOutcome(id="host.timers", severity=Severity.SKIPPED,
                             message=t("Scheduled-task state is checked on Linux/systemd only; not checked here."))
     if host_mutations_disabled() or shutil.which("systemctl") is None:
-        return CheckOutcome(id="host.timers", severity=Severity.UNDETERMINED,
+        return CheckOutcome(id="host.timers", severity=Severity.SKIPPED,
                             message=t("systemd is not available here (or host changes are disabled): the timers were not checked."))
     problems: list[str] = []
     for unit in TIMERS:
@@ -109,7 +110,7 @@ def check_unit_engine_root(home: Path) -> CheckOutcome:
     when a person reads the last cycle, so the doctor says it here instead.
     """
     if not sys.platform.startswith("linux"):
-        return CheckOutcome(id="host.unit_engine_root", severity=Severity.UNDETERMINED,
+        return CheckOutcome(id="host.unit_engine_root", severity=Severity.SKIPPED,
                             message=t("The units' engine folder is checked on Linux/systemd only; not checked here."))
     missing: list[str] = []
     declared = False
@@ -125,8 +126,10 @@ def check_unit_engine_root(home: Path) -> CheckOutcome:
         if not Path(value).is_dir():
             missing.append(f"{name} -> {value}")
     if not declared:
+        # No unit at all: there is nothing this check applies to (the timer check owns that question).
+        present = any((home / ".config" / "systemd" / "user" / name).exists() for name in UNITS)
         return CheckOutcome(
-            id="host.unit_engine_root", severity=Severity.UNDETERMINED,
+            id="host.unit_engine_root", severity=Severity.UNDETERMINED if present else Severity.SKIPPED,
             message=t("No guard unit declares an engine folder here: nothing was checked."))
     if missing:
         return CheckOutcome(

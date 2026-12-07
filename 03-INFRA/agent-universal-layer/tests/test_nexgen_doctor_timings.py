@@ -11,6 +11,7 @@ owner's machine and no check can spawn a real command.
 from __future__ import annotations
 
 import re
+import site
 import sys
 from pathlib import Path
 
@@ -101,6 +102,7 @@ def test_the_command_the_hooks_run_can_print_the_timings_too(tmp_path, monkeypat
             "PATH": str(tmp_path / "empty-bin"),
             "HOME": str(home),
             "USERPROFILE": str(home),
+            "PYTHONUSERBASE": site.getuserbase(),  # the suite's own packages
             "PYTHONIOENCODING": "utf-8",
         }
         return subprocess.run([sys.executable, str(entry), "doctor", *args], env=env, capture_output=True,

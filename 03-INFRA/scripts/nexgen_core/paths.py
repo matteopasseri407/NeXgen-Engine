@@ -43,7 +43,7 @@ RUNTIME_SUBPATH = (".local", "share", "nexgen-engine", "runtime")
 ENGINE_SUBDIR = "03-INFRA"
 
 #: Where an installed wheel keeps the same content as `03-INFRA` (the layer:
-#: Council, lazy-mcp, hooks, manifests, skills, templates), inside `nexgen_core`.
+#: lazy-mcp, hooks, manifests, skills, templates), inside `nexgen_core`.
 BUNDLED_ENGINE_DIRNAME = "_engine"
 
 
@@ -124,7 +124,7 @@ def resolve_engine_root(home: Path | None = None, override: Path | None = None) 
     if default.is_dir():
         return default
     # No checkout: an installed wheel carries its own copy of the layer. Without
-    # this, `nexgen council` and everything else that reads the layer looked for a
+    # this, every command that reads the layer looked for a
     # folder that only exists in a clone.
     return bundled_engine_root() or default
 
@@ -226,11 +226,17 @@ OPENCODE_CONFIG_NAMES: tuple[str, ...] = ("opencode.jsonc", "opencode.json", "co
 def opencode_config_dir(home: Path | None = None) -> Path:
     """The directory holding OpenCode's global configuration.
 
-    Honors `XDG_CONFIG_HOME` like OpenCode itself does: without it the
-    engine reads and writes `~/.config/opencode` while the CLI on an
-    XDG-redirected machine reads elsewhere, and every render, backup and
-    revert operates on the wrong file while reporting success.
+    `$OPENCODE_CONFIG_DIR` wins when set: Orca launches an OpenCode pane with its
+    own overlay directory there, and a sync that kept writing `~/.config/opencode`
+    would leave that pane with the previous copy. Honors `XDG_CONFIG_HOME` like
+    OpenCode itself does: without it the engine reads and writes
+    `~/.config/opencode` while the CLI on an XDG-redirected machine reads
+    elsewhere, and every render, backup and revert operates on the wrong file
+    while reporting success.
     """
+    override = os.environ.get("OPENCODE_CONFIG_DIR")
+    if override:
+        return Path(override).expanduser()
     xdg = os.environ.get("XDG_CONFIG_HOME")
     if xdg:
         return Path(xdg).expanduser() / "opencode"
@@ -283,16 +289,36 @@ def opencode_skills_dir(home: Path | None = None) -> Path:
     return opencode_config_dir(home) / "skills"
 
 
+def claude_config_dir(home: Path | None = None) -> Path:
+    """Claude Code's configuration directory: `$CLAUDE_CONFIG_DIR` wins when set.
+
+    Orca moves a managed Claude profile there, and Claude Code itself keeps every
+    `~/.claude` path under it. The one exception is `.claude.json`, which sits
+    beside the directory until the variable moves it inside (see `claude_config`).
+    """
+    override = os.environ.get("CLAUDE_CONFIG_DIR")
+    if override:
+        return Path(override).expanduser()
+    return resolve_home(home) / ".claude"
+
+
 def claude_config(home: Path | None = None) -> Path:
     """Claude Code's MCP configuration (session/trust state lives here too,
-    which is why only additive writes are safe on it)."""
+    which is why only additive writes are safe on it).
+
+    Without the variable this is `~/.claude.json`, not a file inside `~/.claude`;
+    with it, Claude Code moves that file under the chosen directory.
+    """
+    override = os.environ.get("CLAUDE_CONFIG_DIR")
+    if override:
+        return Path(override).expanduser() / ".claude.json"
     return resolve_home(home) / ".claude.json"
 
 
 def claude_settings(home: Path | None = None) -> Path:
     """Claude Code's posture/hook settings (written only by Claude itself
     on first launch -- never a valid installed-signal, see the runtimes)."""
-    return resolve_home(home) / ".claude" / "settings.json"
+    return claude_config_dir(home) / "settings.json"
 
 
 def claude_desktop_config(home: Path | None = None) -> Path:
@@ -438,23 +464,6 @@ def dsh_profile_patch(
     only the entries it owns.
     """
     return dsh_home(home, env) / "profiles" / profile / "cordis.patch.yml"
-
-
-def is_machine_home(home: Path | None = None) -> bool:
-    """Whether this is the home the machine really uses, not a copy beside it.
-
-    `NEXGEN_HOME` exists to run a checkout beside a working installation, and
-    some facts are about the machine rather than about a folder: a gateway on a
-    loopback port is one per machine, and it belongs to the installation that is
-    running. Asked from a copy, such a check would answer about someone else's
-    process and take credit for it, or blame the copy for a port it does not own.
-    """
-    real = Path.home()
-    candidate = real if home is None else Path(home).expanduser()
-    try:
-        return candidate.resolve() == real.resolve()
-    except OSError:  # nexgen: allow reason="a path that cannot be resolved cannot be the machine's own home"
-        return False
 
 
 def antigravity_settings(home: Path | None = None) -> Path:

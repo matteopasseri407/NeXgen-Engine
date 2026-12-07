@@ -36,9 +36,8 @@ baseline.
 
 ### Dove la suite mette i file temporanei
 
-Su Windows `%TEMP%` è `C:\Users\<tu>\AppData\Local\Temp`, dentro la tua home, e il gateway di OpenClaw osserva la home
-con un solo handle ricorsivo: le migliaia di file che una suite crea e cancella lì sono una tempesta di eventi che non
-riesce a piegare. `tests/conftest.py` imposta quindi `PYTEST_DEBUG_TEMPROOT` prima che esista il primo `tmp_path`, e
+Su Windows `%TEMP%` è `C:\Users\<tu>\AppData\Local\Temp`, dentro la tua home, e tutto ciò che osserva la home con un solo
+handle ricorsivo vede le migliaia di file che una suite crea e cancella lì come una tempesta di eventi che non riesce a piegare. `tests/conftest.py` imposta quindi `PYTEST_DEBUG_TEMPROOT` prima che esista il primo `tmp_path`, e
 pytest tiene i suoi alberi numerati in `%SystemDrive%\Temp\nexgen-<utente>`, oppure in `%PUBLIC%\nexgen-<utente>` quando
 il primo non è scrivibile. Imposta `NEXGEN_SCRATCH_ROOT` per scegliere tu la cartella; un `PYTEST_DEBUG_TEMPROOT` già
 impostato da chi chiama non viene mai sovrascritto, ed è ciò su cui conta un job CI puntato a un disco veloce. pytest
@@ -50,41 +49,38 @@ home e non cambia niente.
 | Comportamento | Proprietario | Test più vicini in `03-INFRA/agent-universal-layer/tests/` |
 | --- | --- | --- |
 | Scritture atomiche, backup, artefatti privati | `nexgen_core/files.py` | `test_nexgen_foundations.py`, `test_nexgen_quality_regressions.py` |
-| Aggiornamento e rollback dei pin di terze parti | `nexgen_core/thirdparty_bump.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
+| Aggiornamenti di terzi (`nexgen skills update`, `nexgen mcp update`): cosa si muove, cosa aspetta, approvazione, annullamento, rollback | `nexgen_core/thirdparty_update.py`; approvazione in `thirdparty_approve.py`, rollback in `thirdparty_snapshot.py`, annullamento in `thirdparty_undo.py` | `test_nexgen_tpupdate*.py` |
+| Alzare un pin e il guardiano che lo giudica | `nexgen_core/thirdparty_bump.py`, `thirdparty_guard.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
 | Ordine delle fasi di sync e stato dei guasti | `nexgen_core/guard.py` | `test_nexgen_phase3.py`, `test_nexgen_quality_regressions.py` |
 | Download, sostituzione e pin delle skill | `nexgen_core/skill_sources.py` | `test_nexgen_skill_fetch.py`, `test_nexgen_skill_versions.py`, `test_nexgen_lazy_skills.py`, `test_nexgen_quality_regressions.py` |
-| Pagina di catalogo delle skill (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py`, `test_nexgen_openclaw_sync_skills.py` |
-| Lavori automatici di OpenClaw e il suo osservatore di configurazione | `nexgen_core/openclaw/background.py`, `nexgen_core/openclaw/observation.py` | `test_nexgen_openclaw_background.py`, `test_nexgen_openclaw_observation.py` |
-| Dove un processo mette i suoi file temporanei | `nexgen_core/scratch.py`; i chiamanti sono `tests/conftest.py` e `nexgen_local/supervision_pytest.py` | `test_nexgen_pytest_scratch_root.py` |
+| Pagina di catalogo delle skill (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py` |
+| Dove un processo mette i suoi file temporanei | `nexgen_core/scratch.py`; il chiamante è `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Lock dell'host | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Ripiego della versione in un checkout sorgente | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
-| Dispatch della CLI locale e configurazione della corsia | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; comandi in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py`, `test_nexgen_routing_tiers.py` |
+| Dispatch della CLI locale e configurazione della corsia | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; comandi in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | Persistenza dei token OAuth e payload di refresh | `nexgen_local/connectors/token_store.py`; richieste ai provider in `auth.py` e `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
-| Cache degli aggiornamenti, avvisi sulle skill, richieste e hook di shell e avvio | `nexgen_core/tools/notifier_state.py`, `notifier_skills.py`, `notifier_prompt.py`, `notifier_boot.py` | `test_nexgen_update_notifier.py`, `test_nexgen_stabilization_contracts.py` |
 | Id delle proposte, approvazione esclusiva e tentativi durevoli | `nexgen_local/proposals.py`; il cancello di upload in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
-| Ciclo di vita dei processi del Council e checkpoint del relay | `03-INFRA/agent-universal-layer/council/` | `test_nexgen_council_*.py` |
 | Componenti di terze parti dentro i moduli (`upstream:` nel catalogo dei moduli) | `nexgen_core/modules.py` (la dichiarazione), `nexgen_core/depwatch.py` (legge il pin, interroga monte) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
-| Flag delle sedute del Council contro le CLI dei fornitori installate (`nexgen council contract`) | `council/cli_contract.py`; i flag vengono da `_build_seat_command` in `council/seat_process.py` | `test_nexgen_council_cli_contract.py` |
-| Pulizia dei sottoprocessi posseduti e adapter di avvio Windows | `nexgen_core/processes.py` | `test_nexgen_council_process_integration.py`, `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
-| Pubblicazione del Vault e file selezionati | `nexgen_core/git_ops.py` | `test_nexgen_scoped_publish.py` |
+| Pulizia dei sottoprocessi posseduti e adapter di avvio Windows | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
+| Pubblicazione del Vault e file selezionati | `nexgen_core/git_ops_publish.py` (`git_ops.py` lo ri-esporta) | `test_nexgen_scoped_publish.py` |
 | Indicizzazione del Vault MCP autonomo e pubblicazione delle note | `deploy/vault-mcp/src/vault_mcp_server/vault.py` | `test_deploy_vault_mcp.py` |
 | Cancelli dei percorsi OCR e letture di immagini con limite | `deploy/ocr/mcp/vault_ocr_mcp.py` | `test_deploy_ocr_mcp.py` |
 | Politica di montaggio MCP e conservazione dei connettori privati | `nexgen_core/renderer.py`; scrittori di dialetto in `mcp_render/` | `test_nexgen_mcp_preservation.py`, `test_nexgen_phase2.py`, `test_nexgen_lazy_mcp.py` |
 | Scadenze MCP pigre, incorniciatura e correlazione delle risposte, concorrenza, ambiente dei figli, separazione lettura/scrittura | `03-INFRA/agent-universal-layer/mcp/lazy-mcp.py` (vedi [lazy-mcp.md](docs/it/lazy-mcp.md)) | `test_nexgen_mcp_transport.py`, `test_nexgen_lazy_mcp.py`, `test_nexgen_lazy_mcp_serving.py` |
-| Aggiornamento a release del motore e pin meccanico | `nexgen_core/updater.py` | `test_nexgen_update_command.py` |
-| Server MCP e skill installati: provenienza, pin, stato a monte (`nexgen info`) | `nexgen_core/extensions.py`; le sezioni in `nexgen_core/tools/info.py` (vedi [whats-installed.md](docs/it/whats-installed.md)) | `test_nexgen_extensions.py` |
+| Aggiornamento a release del motore e pin meccanico | `nexgen_core/updater.py`; i passi numerati e i loro limiti in `updater_steps.py`, il blocco uno-alla-volta e la riparazione di un aggiornamento interrotto in `updater_lock.py` | `test_nexgen_update_command.py`, `test_nexgen_update_json.py`, `test_nexgen_update_lock.py`, `test_nexgen_update_interrupted.py` |
+| Server MCP e skill installati: provenienza, pin, stato a monte (`nexgen info`) | `nexgen_core/extensions.py`; le sezioni in `nexgen_core/tools/info.py` (vedi [what-gets-written.md](docs/it/what-gets-written.md#cosa-è-installato-e-di-chi-è)) | `test_nexgen_extensions.py` |
 | Guardrail di OpenCode: cartella di plugin, hook V2, pulizia storica | `agent-universal-layer/hooks/opencode-guardrail-plugin.mjs`, `nexgen-guardrail-core.mjs`; `nexgen_core/runtimes/opencode.py` | `test_nexgen_guardrail_adapters.py`, `test_runtimes.py`, `test_nexgen_opencode_live.py` (binario reale, saltato se manca) |
-| Skill distribuite dal motore, tenute come copie congelate nel Vault (`skills adopt`, `skills.engine_copies`) | `nexgen_core/skill_adopt.py`; `check_skill_engine_copies` in `nexgen_core/checks/skill_checks.py` | `test_nexgen_skill_adopt.py` |
+| Skill distribuite dal motore, tenute come copie congelate nel Vault (`nexgen skill adopt`, `skills.engine_copies`) | `nexgen_core/skill_adopt.py`; `check_skill_engine_copies` in `nexgen_core/checks/skill_checks.py` | `test_nexgen_skill_adopt.py` |
 | Da dove viene la credenziale di un server (processo, `environment.d`, deposito dei segreti) | `_declared_value` in `agent-universal-layer/mcp/lazy-mcp.py`; `nexgen_core/deposit_env.py` | `test_nexgen_mcp_credentials.py`, `test_nexgen_mcp_trim.py` |
-| Alzare i pin di terze parti, provando ogni server MCP prima di tenere il cambiamento | `nexgen_core/thirdparty_bump.py`; `verify_servers` in `nexgen_core/mcp_check.py` | `test_nexgen_bump.py`, `test_nexgen_mcp_check.py` |
+| Provare ogni server MCP prima di tenere il cambio di un pin | `verify_servers` in `nexgen_core/mcp_check.py`, chiamato da `thirdparty_update.py` | `test_nexgen_tpupdate.py`, `test_nexgen_mcp_check.py` |
 | Corsie dei contributori | `nexgen_core/lanes.py` | `test_nexgen_lanes.py` |
-| Allarme sulle dimensioni (coda di split), cancello shell e PowerShell, integrità dei test, prove di test per commit; brief di revisione facoltativo e decisione del proprietario | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
+| Allarme sulle dimensioni (coda di split), cancello shell e PowerShell, integrità dei test, prove di test per commit | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
 
 Controlla i nomi reali dei file prima di scegliere un test. I moduli a grafo guidano le funzioni decisionali esistenti;
 non tengono una seconda implementazione. Importa gli helper dal loro proprietario.
 
-Gli aggiornamenti dei pin usano `nexgen_core/files.py` invece di un secondo scrittore atomico. Gli artefatti del Council
-e gli snapshot di recupero usano lo stesso proprietario; `backup_file` accetta uno snapshot testuale già letto senza
+Gli aggiornamenti dei pin usano `nexgen_core/files.py` invece di un secondo scrittore atomico. Gli snapshot di recupero
+usano lo stesso proprietario; `backup_file` accetta uno snapshot testuale già letto senza
 generare una seconda politica di nomi. I dialetti MCP condividono `McpRenderer.unmounted_server_names` per le decisioni
 di montaggio. Download e collocazione delle skill condividono `github_skill_source` per i confini dei repository. I
 registri di versione delle skill devono essere mappe leggibili da nomi a stringhe di versione. Un registro non valido
@@ -92,7 +88,7 @@ viene conservato e segnalato dal doctor. Una scrittura di pin fallita fa fallire
 certificano un aggiornamento completato. Il lock dell'host del registro serializza la sua lettura e la sua scrittura,
 conservando i pin degli scrittori concorrenti senza annidare il lock globale del sync.
 
-Council, MCP pigro e grooming del Vault condividono `nexgen_core/processes.py` per terminare alberi di sottoprocessi
+MCP pigro e grooming del Vault condividono `nexgen_core/processes.py` per terminare alberi di sottoprocessi
 posseduti. Passa solo un gruppo di processi creato da chi chiama. L'MCP pigro applica le scadenze di avvio e dei tool del
 manifest all'I/O RPC, comprese le scritture sulla pipe, e limita i byte ricevuti a 8 MiB per scambio. Il provisioning ha
 scadenze proprie. Un processo di supporto che il gateway può raggiungere dichiara il proprio stdin (`DEVNULL`), perché
@@ -100,10 +96,8 @@ lo stdin del gateway è il flusso del protocollo, e `test_nexgen_subprocess_stdi
 omette. Una chiamata a un tool andata in timeout ha esito sconosciuto e non viene mai ritentata automaticamente. Solo
 risposte JSON-RPC corrispondenti completano una richiesta; notifiche e risposte ad altre richieste no.
 
-Il Council cattura al massimo 8 MiB tra stdout e stderr per invocazione e legge al massimo 8 MiB dal file di risultato
-autorevole. Un overflow sveglia il watchdog anche quando stdout è silenzioso. `output_limit` e `invalid_output` sono
-guasti terminali e non devono innescare tentativi automatici né una seduta di ripiego. I comandi dell'updater del motore
-usano lo stesso proprietario dei processi, con un budget Git di 120 secondi e un budget di comando di 600 secondi. I
+I comandi dell'updater del motore
+usano lo stesso proprietario dei processi, con un budget Git di 120 secondi e un budget di comando di 600 secondi, e ogni passo numerato di un aggiornamento ha il suo limite (`updater_steps.py`). Nessun comando dell'updater aspetta una tastiera: un figlio riceve `stdin=DEVNULL`, e una domanda senza terminale è rifiutata con la riga da scrivere. I
 guasti dopo l'inizio della mutazione conservano il commit precedente e le istruzioni di recupero manuale. Non dedurre un
 rollback da un comando fallito; verifica il ref reale prima di descrivere l'esito.
 
@@ -124,15 +118,10 @@ campi cambiati; non sono firme contro uno scrittore che controlla l'intero JSON.
 al nome del file bloccato prima di caricare il cancello, e cambiare un id non deve mai dirottare il tentativo durevole
 in un file diverso.
 
-Esecuzione e pulizia del relay del Council condividono `session.session_run_lock`, tenuto fino alla rimozione. Il suo
-file di lock vive fuori dall'albero delle sessioni cancellabile e non viene mai rimosso. Vengono rispettati anche i lock
-più vecchi dentro l'albero. Windows può conservare una sessione più vecchia quando il suo lock storico aperto impedisce
-la rimozione.
 
 `cmds/base.py` possiede la configurazione della CLI locale e l'adapter dei modelli, compreso il confine di compatibilità
 per i chiamanti più vecchi che fanno patch su `cli._config` o `cli._llm`. I comandi di dominio importano quegli helper
-direttamente. `update_notifier.py` tiene i punti di ingresso dei comandi; cache, avvisi sulle skill, richieste e hook di
-avvio hanno ciascuno il proprio proprietario. I modelli degli hook di shell vivono solo in `notifier_boot.py`. Google e
+direttamente. Google e
 Outlook condividono pubblicazione dei token e fusione dei payload di refresh tramite `token_store.py`, mentre ogni
 provider mantiene il proprio endpoint e i propri scope. La diagnostica dei guasti su credenziali e manifest registra
 l'operazione e il tipo di eccezione; i messaggi grezzi delle eccezioni possono contenere URL di token o contenuti di
@@ -199,7 +188,7 @@ positivo nella scansione dei segreti, dillo nella pull request invece di aggirar
 - **Il multipiattaforma fa parte del "fatto".** Un cambiamento di runtime richiede i cancelli di test Linux e Windows,
   oppure un limite documentato esplicitamente. Metti il comportamento condiviso in Python e tieni sottili i launcher di
   shell. Vedi la regola "Definition of done cross-platform" in `03-INFRA/agent-universal-layer/instructions/AGENTS.md`.
-- **Non modificare a mano i file generati.** `render.py`, `agent_sync.py` e `skills-sync.py` generano la configurazione
+- **Non modificare a mano i file generati.** `render.py`, `agent_sync.py` e `nexgen skill sync` generano la configurazione
   per CLI dai manifest canonici. Se un dialetto generato è sbagliato, correggi il generatore, non l'output.
 
 ## Pubblicare

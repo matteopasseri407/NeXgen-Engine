@@ -7,57 +7,33 @@ status: active
 type: runbook
 ---
 
-# Remote Automation Backend (n8n)
+# Automation backend (n8n)
 
-Operational map of the n8n automation backend, when the user has configured a Cloud-Server setup. A Local-Only setup has no remote backend — see `99-INDEX/USER-PROFILE.md` for the user's architecture.
+The optional `n8n` module: an n8n server, usually on a machine you rent, reached through the `n8n-mcp` MCP server.
+Absent unless this machine declares it (`nexgen modules list`); a Local-Only install has none. The skill is `nexgen-n8n`.
 
 ## When to use it
 
-Use the remote backend when the user asks, or when the task touches automations, workflows, integrations, webhooks, scheduled jobs, lead/process operations, or runtime state that may already exist in n8n. Do not connect to or modify it for unrelated tasks.
+Only when the person asks or the task touches automations, workflows, webhooks, scheduled jobs or runtime state that may
+live in n8n. Describe what a workflow will do and when, and wait for a yes before you create, change or remove one. Before
+changing, publishing, diagnosing or verifying a workflow read `03-INFRA/n8n-workflow-regression-runbook.md`.
 
-Before modifying, publishing, diagnosing or verifying any workflow, read `03-INFRA/n8n-workflow-regression-runbook.md`.
+## Connection
 
-## Deployment
-
-The self-hosted stack (n8n, Firecrawl, OCR) deploys from `03-INFRA/deploy/`. Run `bootstrap-vps.sh` on the VPS to bring it up. See `03-INFRA/deploy/README.md`.
-
-## Connection model
-
-The remote backend is reached over SSH (administration) and a local SSH tunnel (UI, API, MCP). Never point CLIs or IDEs at the remote public IP for MCP — always go through the local tunnel.
-
-- SSH alias (administration): see `USER-PROFILE.md`.
-- Local tunnel (UI, API, MCP): `127.0.0.1:<n8n-tunnel-port>` → remote `127.0.0.1:5678`.
-- MCP endpoint: `http://127.0.0.1:<n8n-tunnel-port>/mcp-server/http`, bearer token via env (`N8N_MCP_TOKEN`).
+The server is reached over SSH (administration) and a local SSH tunnel (UI, API, MCP); never point a CLI at the server's
+public address. The MCP endpoint is `http://127.0.0.1:<tunnel-port>/mcp-server/http`, with the bearer token in
+`N8N_MCP_TOKEN` (the manifest skips the server when it is not set). The SSH alias and the ports are in
+`99-INDEX/USER-PROFILE.md`. Deploying the stack: `03-INFRA/deploy/README.md`.
 
 ## Read-only inspection
 
 ```bash
 ssh <remote-alias> "sudo docker ps"
-ssh <remote-alias> "sudo docker logs --tail 200 n8n-n8n-1"
+ssh <remote-alias> "sudo docker logs --tail 200 <n8n-container>"
 ```
 
-## Containers (typical stack)
+## Secrets and backups
 
-- `n8n` — the automation engine.
-- `vault-mcp` — the trusted agent MCP endpoint (Git-backed read/write to the vault).
-- `vault-semantic` — the semantic RAG layer (optional).
-- `firecrawl-api`, `firecrawl-worker` — the self-hosted scraping/search lane (optional).
-- `vault-ocr-api` — the self-hosted OCR lane (optional).
-
-## Secrets and credentials
-
-- n8n credentials live inside n8n's encrypted store, not in the vault.
-- The MCP bearer token (`N8N_MCP_TOKEN`) is a secret — reference it by env var name, never by value, in notes and configs.
-- Alert credentials (e.g. messaging bot tokens) are distributed on-demand from the backend, not stored in the vault.
-
-## Backups
-
-- Workflow backups: `[remote-home]/n8n/backups/`.
-- The user's vault is backed up separately by the vault sync pipeline.
-
-## Related notes
-
-- `03-INFRA/n8n-workflow-regression-runbook.md`
-- `03-INFRA/firecrawl.md`
-- `03-INFRA/vault-ocr.md`
-- `03-INFRA/offline-emergency-mode.md`
+- n8n credentials live in n8n's own store, never in the Vault. `N8N_MCP_TOKEN` is referenced by name, never by value.
+- Back up the `n8n-data` volume with `03-INFRA/deploy/backup-restore.sh backup n8n`.
+- When the server is unreachable: `03-INFRA/offline-emergency-mode.md`.

@@ -22,6 +22,7 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from nexgen_core import __version__
 from nexgen_core.git_ops import (
@@ -31,6 +32,7 @@ from nexgen_core.git_ops import (
     resolve_remotes,
 )
 from nexgen_core.i18n import t
+from nexgen_core.mcp_placement import CLIS
 from nexgen_core.paths import (
     antigravity_config,
     claude_config,
@@ -40,6 +42,7 @@ from nexgen_core.paths import (
     resolve_home,
     resolve_vault_data,
 )
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import Severity
 
 
@@ -56,6 +59,8 @@ class SyncPlan:
     in_sync: list[str] = field(default_factory=list)
     needs_attention: list[str] = field(default_factory=list)
     not_checked: list[str] = field(default_factory=list)
+    #: Per CLI: whether its own files match, and the lines that say what differs (`nexgen plan --json`).
+    per_cli: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @property
     def drift(self) -> bool:
@@ -75,6 +80,7 @@ class SyncPlan:
             "in_sync": list(self.in_sync),
             "needs_attention": list(self.needs_attention),
             "not_checked": list(self.not_checked),
+            "per_cli": self.per_cli,
         }
 
 
@@ -99,7 +105,7 @@ def _git_probe(vault_data: Path) -> tuple[list[str], list[str]]:
     else:
         notes.append(t(
             "Upstream state not checked (a plan never touches the network); "
-            "'nexgen sync apply' fetches and fast-forwards if behind."
+            "'nexgen sync' fetches and fast-forwards if behind."
         ))
 
     conflict = check_conflicts_or_rebase(vault_data)
@@ -134,7 +140,7 @@ def _git_probe(vault_data: Path) -> tuple[list[str], list[str]]:
             "{count} new infra files never committed ({files}): stage and publish them, or they stay local-only.",
             count=len(untracked_infra), files=shown,
         ))
-        actions.append(t("Stage the new infra files with vault-push."))
+        actions.append(t("Stage the new infra files with nexgen vault push."))
 
     return notes, actions
 
@@ -160,47 +166,48 @@ def _probe(outcome) -> tuple[str, str] | None:
     return "in_sync", line
 
 
-def _build_sync_plan_impl(
-    home: Path | None = None,
-    vault_data: Path | None = None,
-    engine_root: Path | None = None,
-) -> SyncPlan:
-    """Computes the plan. Read-only and network-free by construction."""
-    home_dir = resolve_home(home)
-    vault = resolve_vault_data(home_dir, vault_data)
-    engine = resolve_engine_root(home_dir, engine_root)
+def _per_cli_alignment(vault: Path, home: Path, engine: Path) -> dict[str, dict[str, Any]]:
+    """Whether each CLI's own files match, with the lines that say what would change.
 
-    plan = SyncPlan(
-        engine_version=__version__,
-        vault=str(vault),
-        branch=None,
-        commit=None,
-    )
+    Read-only through the same writers apply would run: `pending_changes` for
+    the MCP configuration, and the declared skill views for the views. One row
+    per CLI, so a bot can answer "is Codex aligned" instead of reading the whole
+    plan.
+    """
+    from nexgen_core.renderer import McpRenderer
+    from nexgen_core.skills import SkillMaterializer
 
-    if (vault / ".git").exists():
-        plan.branch = get_current_branch(vault)
-        head = subprocess.run(
-            ["git", "-C", str(vault), "rev-parse", "--short", "HEAD"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
-        )
-        if head.returncode == 0:
-            plan.commit = head.stdout.strip()
+    renderer = McpRenderer(vault_data=vault, engine_root=engine, home=home)
+    mat = SkillMaterializer(vault_data=vault, engine_root=engine, home=home)
+    desired = mat.desired()
+    rows: dict[str, dict[str, Any]] = {}
+    for cli in CLIS:
+        diff: list[str] = []
+        try:
+            for path in sorted(renderer.pending_changes(cli)):
+                diff.append(f"[mcp] render would change {path}")
+        except Exception as exc:  # noqa: BLE001 - a plan reports, never raises
+            diff.append(f"[mcp] render fails: {exc}")
+        dirs = mat.dirs_by_target.get(cli, ())
+        for name, entry in sorted(desired.items()):
+            if cli not in (entry.targets or []):
+                continue
+            if not any((directory / name).exists() or (directory / name).is_symlink() for directory in dirs):
+                diff.append(f"[skills] '{name}' is not materialized for {cli}")
+        rows[cli] = {"aligned": not diff, "diff": diff}
+    return rows
 
-    plan.git_notes, git_actions = _git_probe(vault)
-    plan.planned_actions.extend(git_actions)
 
-    if not vault.is_dir():
-        plan.not_checked.append(t("The vault directory does not exist; nothing else was probed."))
-        return plan
-
+def _plan_probes(vault: Path, home_dir: Path, engine: Path) -> list[tuple[str, object]]:
+    """Build the ordered read-only checks used by the sync plan."""
     # The probes are a subset of the doctor's read-only checks, reused
     # rather than reimplemented. Subset, not all: reachability and anything
     # needing the network stay doctor-only, and the plan says so below
     # instead of printing a "no drift" that nobody verified.
+    from nexgen_core.checks.dsh_instructions import check_dsh_instructions
     from nexgen_core.checks.instructions_checks import (
         check_claude_pointer,
         check_cli_instruction_pointers,
-        check_openclaw_instructions,
         check_opencode_instructions,
     )
     from nexgen_core.checks.mcp_manifest_checks import check_mcp_orphans, check_mcp_unresolved_refs
@@ -214,7 +221,7 @@ def _build_sync_plan_impl(
         check_skills_pin_freshness,
     )
 
-    probes: list[tuple[str, object]] = [
+    return [
         ("mcp", lambda: check_mcp_configs_rendered(vault, home_dir)),
         ("mcp", lambda: check_mcp_content_drift(vault, home_dir, engine)),
         ("mcp", lambda: check_mcp_orphans(vault, home_dir)),
@@ -228,9 +235,13 @@ def _build_sync_plan_impl(
         ("instructions", lambda: check_claude_pointer(vault, home_dir)),
         ("instructions", lambda: check_cli_instruction_pointers(vault, home_dir)),
         ("instructions", lambda: check_opencode_instructions(vault, home_dir)),
-        ("instructions", lambda: check_openclaw_instructions(vault, home_dir)),
+        ("instructions", lambda: check_dsh_instructions(vault, home_dir)),
     ]
 
+
+
+def _apply_plan_probes(plan: SyncPlan, probes: list[tuple[str, object]]) -> None:
+    """Run each probe and place its findings in the plan in order."""
     for domain, probe in probes:
         try:
             result = probe()
@@ -253,22 +264,87 @@ def _build_sync_plan_impl(
                 bucket, line = probed
                 buckets[bucket].append(f"[{domain}] {line}")
 
+
+def _plan_revision(plan: SyncPlan, vault: Path) -> None:
+    """Record the local branch and commit without contacting the network."""
+    if (vault / ".git").exists():
+        plan.branch = get_current_branch(vault)
+        head = subprocess.run(
+            ["git", "-C", str(vault), "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
+            **no_window_kwargs(),
+        )
+        if head.returncode == 0:
+            plan.commit = head.stdout.strip()
+
+
+def _build_sync_plan_impl(
+    home: Path | None = None,
+    vault_data: Path | None = None,
+    engine_root: Path | None = None,
+) -> SyncPlan:
+    """Computes the plan. Read-only and network-free by construction."""
+    home_dir = resolve_home(home)
+    vault = resolve_vault_data(home_dir, vault_data)
+    engine = resolve_engine_root(home_dir, engine_root)
+
+    plan = SyncPlan(
+        engine_version=__version__,
+        vault=str(vault),
+        branch=None,
+        commit=None,
+    )
+
+    _plan_revision(plan, vault)
+
+    plan.git_notes, git_actions = _git_probe(vault)
+    plan.planned_actions.extend(git_actions)
+
+    if not vault.is_dir():
+        plan.not_checked.append(t("The vault directory does not exist; nothing else was probed."))
+        plan.per_cli = {
+            cli: {"aligned": False, "diff": [t("not checked: the vault directory does not exist")]}
+            for cli in CLIS
+        }
+        return plan
+
+    _apply_plan_probes(plan, _plan_probes(vault, home_dir, engine))
+    from nexgen_core.checks.save_reminder_checks import reminder_actions, reminder_gaps
+
+    plan.planned_actions.extend(reminder_actions(home_dir, vault))
+    plan.not_checked.extend(f"[save reminders] {line}" for line in reminder_gaps(home_dir, vault))
+    from nexgen_core.mcp_render.dsh_profiles import profile_note
+
+    if note := profile_note(home_dir):
+        plan.not_checked.append(f"[profiles] dsh: {note}")
+
     # A config file that does not exist yet, for a CLI the manifest expects
     # to configure, is the clearest planned action there is: the renderer
     # would create it. The rendered-configs check reports this as
     # undetermined (it cannot verify alignment), but the plan can — and
     # must — state it as what an apply would do.
     plan.planned_actions.extend(_missing_config_actions(vault, home_dir))
+    plan.per_cli = _per_cli_alignment(vault, home_dir, engine)
 
-    plan.not_checked.append(t(
-        "Launcher shims, scheduler units and modules: idempotent self-repair "
-        "phases; on an aligned machine they write nothing."
-    ))
-    plan.not_checked.append(t(
-        "MCP reachability, upstream versions and secrets drift: doctor-only, "
-        "they need the network or live credentials a plan never touches."
-    ))
+    plan.not_checked.extend(_plan_limits(home_dir, vault))
     return plan
+
+
+def _plan_limits(home: Path, vault: Path) -> list[str]:
+    """Static and per-harness coverage limits that a plan always declares honestly."""
+    from nexgen_core.checks.save_reminder_checks import unsupported_event_notes
+
+    return [
+        t(
+            "Launcher shims, scheduler units and modules: idempotent self-repair "
+            "phases; on an aligned machine they write nothing."
+        ),
+        t(
+            "MCP reachability, upstream versions and secrets drift: doctor-only, "
+            "they need the network or live credentials a plan never touches."
+        ),
+        *unsupported_event_notes(home, vault),
+    ]
 
 
 def build_sync_plan(

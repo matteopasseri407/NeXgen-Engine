@@ -1,11 +1,10 @@
 """OpenClaw MCP dialect (`~/.openclaw/openclaw.json`, `mcp.servers`).
 
-OpenClaw is the harness with the interface (web panel, phone app) through
-which the other CLIs and the user's subscriptions are used, and its
-configuration file belongs to it and to its owner: this module writes the
-server table under `mcp.servers` and nothing else. Three of its schema rules
-are not guessable from the shape of the file, and each one is enforced here
-because ignoring it turns into a connector that silently never starts:
+OpenClaw is a harness whose configuration file belongs to it and to its owner:
+this module writes the server table under `mcp.servers` and nothing else, and
+only into a file that already exists. Three of its schema rules are not
+guessable from the shape of the file, and each one is enforced here because
+ignoring it turns into a connector that silently never starts:
 
 - the URL is validated before `${VAR}` substitution, so an unresolved
   reference is refused at write time: an HTTP server with a secret URL
@@ -16,6 +15,9 @@ because ignoring it turns into a connector that silently never starts:
   times out with nothing in the log;
 - a Python server on Windows dies with `UnicodeEncodeError` on the first
   accented byte, so every Python command gets a UTF-8 environment.
+
+A server stays a `${VAR}` reference wherever OpenClaw substitutes it itself, so
+a credential is never copied out of the environment into the file.
 """
 from __future__ import annotations
 
@@ -35,7 +37,6 @@ from nexgen_core.mcp_render import (
     milliseconds as _millis,
     write_json_config,
 )
-from nexgen_core.openclaw.loopback_guard import apply_loopback_guard, document_connector_names
 from nexgen_core.paths import openclaw_config
 
 logger = logging.getLogger("nexgen.mcp.openclaw")
@@ -50,11 +51,6 @@ _OWNED_KEYS = frozenset({
 
 #: OpenClaw's own name for the transport behind an http MCP endpoint.
 STREAMABLE_HTTP = "streamable-http"
-
-#: The variable the local bridge's bearer token lives in, as its owner names it
-#: (`nexgen_core.mcp_bridge.TOKEN_ENV`). A bridge entry the engine builds always
-#: says which variable to use; this is the fallback for a hand-written map.
-_BRIDGE_TOKEN_ENV = "NEXGEN_MCP_BRIDGE_TOKEN"
 
 
 def _stdio_entry(srv: dict[str, Any], references: dict[str, str] | None = None) -> dict[str, Any]:
@@ -138,31 +134,6 @@ def _mcp_block(existing: dict[str, Any], cfg_file: Path) -> dict[str, Any]:
     return block
 
 
-def _bridge_target(name: str, bridge_spec: Any) -> tuple[str, str]:
-    """`(url, token variable)` from what the engine asked for: a plain URL or `{url, token_env}`."""
-    if isinstance(bridge_spec, dict):
-        url = str(bridge_spec.get("url") or "").strip()
-        token_env = str(bridge_spec.get("token_env") or _BRIDGE_TOKEN_ENV)
-    else:
-        url = str(bridge_spec or "").strip()
-        token_env = _BRIDGE_TOKEN_ENV
-    if not url:
-        raise ValueError(f"Could not render {name}: the bridge entry has no url")
-    return url, token_env
-
-
-def _bridged_entry(name: str, srv: dict[str, Any], bridge_spec: Any) -> dict[str, Any]:
-    """One connector reached over the local bridge: the same http shape, aimed at the bridge.
-
-    Nothing else about the server changes: its timeouts and its tool filter travel
-    with it, because they are the engine's contract with that connector and the
-    transport it is reached over is an implementation detail.
-    """
-    url, token_env = _bridge_target(name, bridge_spec)
-    bridged = {**srv, "url": url, "transport": "http", "auth": {"type": "bearer", "env": token_env}}
-    return _build_entry(bridged)
-
-
 #: The variables the engine itself resolves to a path or a port. Their value
 #: must arrive in `openclaw.json` already written: the gateway's environment is
 #: not the engine's, so an unresolved path would break the server it configures.
@@ -176,18 +147,6 @@ ENGINE_RESOLVED_VARS = frozenset({
 
 #: One `${NAME}` or `${NAME:-default}` reference inside a string value.
 _REFERENCE_NAME = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}")
-
-
-def is_engine_lazy_mcp(entry: Any) -> bool:
-    """Whether an mcp.servers entry for lazy-mcp was written by the engine."""
-    if not isinstance(entry, dict):
-        return False
-    args = [str(a) for a in entry.get("args") or []]
-    cmd = str(entry.get("command") or "")
-    env = entry.get("env") if isinstance(entry.get("env"), dict) else {}
-    if "LAZY_MCP_CLI" in env:
-        return True
-    return any("lazy-mcp.py" in a for a in args) or "lazy-mcp.py" in cmd
 
 
 def is_engine_bridge(entry: Any) -> bool:
@@ -299,77 +258,6 @@ def _raw_manifest_servers(renderer) -> dict[str, dict[str, Any]]:
     return {}
 
 
-def _apply_servers(
-    renderer,
-    servers_table: dict[str, Any],
-    servers: dict[str, dict[str, Any]],
-    references: dict[str, dict[str, str]] | None = None,
-    http_servers: dict[str, Any] | None = None,
-    raw_servers: dict[str, Any] | None = None,
-) -> None:
-    """Mounts every resolved server and drops the ones this engine retired."""
-    for retired in renderer.retired_server_names():
-        servers_table.pop(retired, None)
-    servers_table.pop("openclaw", None)
-    if "lazy-mcp" in servers_table and is_engine_lazy_mcp(servers_table["lazy-mcp"]):
-        servers_table.pop("lazy-mcp", None)
-    renderer._drop_unmounted(servers_table, servers, cli_target="openclaw")
-    manifest_map = raw_servers if raw_servers is not None else _raw_manifest_servers(renderer)
-    for name, srv in servers.items():
-        if name in ("openclaw", "lazy-mcp"):
-            continue
-        bridge_spec = (http_servers or {}).get(name) if http_servers else None
-        if bridge_spec is not None:
-            servers_table[name] = merge_entry(
-                servers_table.get(name), _bridged_entry(name, srv, bridge_spec), _OWNED_KEYS,
-            )
-            continue
-        is_http = srv.get("transport") == "http" or bool(srv.get("url"))
-        if is_http:
-            bridge_url = _secret_bridge_url(name, srv, manifest_map)
-            if bridge_url is not None:
-                servers_table[name] = merge_entry(
-                    servers_table.get(name),
-                    _bridge_stdio_entry(renderer, bridge_url, srv, (references or {}).get(name)),
-                    _OWNED_KEYS,
-                )
-                continue
-            if _resolved_url(srv) is None:
-                logger.warning("OpenClaw connector %r has a URL this machine cannot resolve, skipped", name)
-                continue
-        servers_table[name] = merge_entry(
-            servers_table.get(name), _build_entry(srv, (references or {}).get(name)), _OWNED_KEYS,
-        )
-    _mount_gateway(servers_table, servers, http_servers)
-
-
-def _mount_gateway(
-    servers_table: dict[str, Any],
-    servers: dict[str, dict[str, Any]],
-    http_servers: dict[str, Any] | None,
-) -> None:
-    """Writes the engine's `lazy-mcp` entry: the road left to a `claude-cli` agent.
-
-    The manifest's gateway is placed directly in OpenClaw (`mcp_placement`), and the
-    entry carries references only, so the busy work lives in `openclaw_gateway`.
-    """
-    from nexgen_core.mcp_render.openclaw_gateway import gateway_entry
-
-    gateway = servers.get("lazy-mcp")
-    if not isinstance(gateway, dict):
-        return
-    bridge_spec = (http_servers or {}).get("lazy-mcp") if http_servers else None
-    if bridge_spec is not None:
-        servers_table["lazy-mcp"] = _bridged_entry("lazy-mcp", gateway, bridge_spec)
-        return
-    served = {name: srv for name, srv in servers.items() if name != "lazy-mcp"}
-    servers_table["lazy-mcp"] = gateway_entry(
-        gateway,
-        served,
-        python=_is_python(str(gateway.get("command") or "")),
-    )
-
-
 def _env_references(renderer) -> dict[str, dict[str, str]]:
     """The manifest env values OpenClaw must receive exactly as written.
 
@@ -411,11 +299,43 @@ def _env_references(renderer) -> dict[str, dict[str, str]]:
     return found
 
 
-def render(
+def _apply_servers(
     renderer,
-    write: bool = False,
-    http_servers: dict[str, Any] | None = None,
-) -> tuple[bool, str]:
+    servers_table: dict[str, Any],
+    servers: dict[str, dict[str, Any]],
+    references: dict[str, dict[str, str]] | None = None,
+    raw_servers: dict[str, Any] | None = None,
+) -> None:
+    """Mounts every resolved server and drops the ones this engine retired or no longer mounts here."""
+    for retired in renderer.retired_server_names():
+        servers_table.pop(retired, None)
+    servers_table.pop("openclaw", None)
+    renderer._drop_unmounted(servers_table, servers, cli_target="openclaw")
+    manifest_map = raw_servers if raw_servers is not None else _raw_manifest_servers(renderer)
+    for name, srv in servers.items():
+        if name == "openclaw":
+            continue  # `openclaw mcp serve` is OpenClaw's own server: never rendered into OpenClaw itself
+        entry = _entry_for(renderer, name, srv, manifest_map, (references or {}).get(name))
+        if entry is not None:
+            servers_table[name] = merge_entry(servers_table.get(name), entry, _OWNED_KEYS)
+
+
+def _entry_for(
+    renderer, name: str, srv: dict[str, Any], manifest_map: dict[str, Any], references: dict[str, str] | None,
+) -> dict[str, Any] | None:
+    """The OpenClaw entry for one server, or None when this machine cannot resolve what it needs."""
+    if not (srv.get("transport") == "http" or srv.get("url")):
+        return _build_entry(srv, references)
+    bridge_url = _secret_bridge_url(name, srv, manifest_map)
+    if bridge_url is not None:
+        return _bridge_stdio_entry(renderer, bridge_url, srv, references)
+    if _resolved_url(srv) is None:
+        logger.warning("OpenClaw connector %r has a URL this machine cannot resolve, skipped", name)
+        return None
+    return _build_entry(srv, references)
+
+
+def render(renderer, write: bool = False) -> tuple[bool, str]:
     """Writes the manifest's connectors into OpenClaw's `mcp.servers` table.
 
     Nothing else in the file is touched: the gateway settings, the models and
@@ -432,18 +352,9 @@ def render(
     before = copy.deepcopy(existing)
     mcp_config = _mcp_block(existing, cfg_file)
     servers_table = dict(mcp_config["servers"])
-    effective_http = http_servers if http_servers is not None else getattr(renderer, "openclaw_http_servers", None)
-    if effective_http is None:
-        # The bridge is the producer of that map and nothing set the attribute:
-        # ask it here, once, so a running bridge is what a plain render sees.
-        from nexgen_core.mcp_bridge import bridged_http_servers
-
-        effective_http = bridged_http_servers(renderer.home)
-    _apply_servers(renderer, servers_table, servers, _env_references(renderer), effective_http)
+    _apply_servers(renderer, servers_table, servers, _env_references(renderer))
     mcp_config["servers"] = servers_table
     existing["mcp"] = mcp_config
-    connectors = document_connector_names(existing)
-    existing = apply_loopback_guard(existing, connectors, home=renderer.home)
     if write:
         write_json_config(renderer, cfg_file, before, existing)
     return True, t("OpenClaw configuration updated")

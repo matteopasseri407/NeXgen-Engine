@@ -334,11 +334,19 @@ def test_missing_noninteractive_confirmation_fails_without_moving(tmp_path, caps
     def eof(_prompt):
         raise EOFError
 
-    result = updater.main(["--allow-unverified"], environ=_env(engine), input_fn=eof)
+    from nexgen_core import i18n
 
-    assert result == 1
+    i18n.set_language("en")
+    try:
+        result = updater.main(["--allow-unverified"], environ=_env(engine), input_fn=eof)
+    finally:
+        i18n.set_language(None)
+
+    assert result == 2  # the updater never waits and never calls it a failure: exit 2 means "a yes is needed"
     assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
-    assert "confirmation required" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "A confirmation is needed" in err
+    assert "nexgen update --check" in err and "nexgen update --yes" in err
 
 
 def test_unknown_target_fails_closed(tmp_path, capsys):
@@ -646,7 +654,7 @@ def test_split_pin_is_committed_before_provisioning(tmp_path, capsys, monkeypatc
     assert pin.read_text(encoding="utf-8").strip() == target_head
     assert _git(data, "status", "--porcelain").stdout == ""
     output = capsys.readouterr().out
-    assert "update 99-INDEX/ENGINE-PIN.txt through vault-push" in output
+    assert "update 99-INDEX/ENGINE-PIN.txt through nexgen vault push" in output
     assert "doctor reports no failures" in output
 
 
@@ -717,7 +725,7 @@ def test_failed_provisioning_rolls_back_to_the_previous_head(tmp_path, capsys, m
     assert _git(engine, "rev-parse", "HEAD").stdout.strip() == previous
     assert (engine / "VERSION").read_text(encoding="utf-8").strip() == "0.1.0"
     error = capsys.readouterr().err
-    assert "agent-sync apply failed" in error
+    assert "nexgen sync failed" in error
     assert "Rolled back to v0.1.0" in error
 
 

@@ -1,0 +1,12 @@
+exit: 0
+--- calls
+docker [ps] [-q] [--filter] [volume=n8n-data]
+docker [volume] [create] [n8n-data]
+docker [run] [--rm] [-v] [n8n-data:/volume] [-v] [<TMP>:/backup:ro] [alpine:3.21] [sh] [-c] [rm -rf /volume/* /volume/.[!.]* 2>/dev/null; tar xzf "/backup/$1" -C /volume] [_] [n8n-data_x.tar.gz]
+--- stdout
+==> restoring <TMP>/n8n-data_x.tar.gz into volume 'n8n-data'
+    this REPLACES the current content of 'n8n-data'.
+==> restore done. Restart the stack: docker compose -f <stack>/docker-compose.yml up -d
+--- stderr
+--- .env
+(no .env)

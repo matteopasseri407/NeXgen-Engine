@@ -21,11 +21,12 @@ the environment at render time; the manifest only ever carries references.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from nexgen_core import secret_shapes
-from nexgen_core.config import MCP_SERVER_NAME_RE, RUNTIME_TARGETS, load_mcp_manifest
+from nexgen_core.config import MCP_SERVER_NAME_RE, RUNTIME_TARGETS, RUNTIMES, load_mcp_manifest
 from nexgen_core.i18n import t
-from nexgen_core.mcp_placement import CLIS, GATEWAY, GATEWAY_KIND, place
+from nexgen_core.mcp_placement import ABSENT, CLIS, GATEWAY, GATEWAY_KIND, place
 from nexgen_core.paths import resolve_home, resolve_vault_data
 
 #: Same shape the renderer accepts as a section name elsewhere; a name that
@@ -108,21 +109,11 @@ def _parse_env(pairs: list[str] | None) -> dict[str, str]:
     return env
 
 
-def _build_entry_impl(
-    *,
-    name: str,
-    targets: list[str],
-    command: str | None,
-    args: list[str] | None,
-    url: str | None,
-    auth_env: str | None,
-    env: dict[str, str] | None,
-    lazy: bool,
-    readonly: bool,
-) -> dict:
-    """The manifest entry, validated before anything is written."""
-    from nexgen_core.renderer_cli import _validate_stub_entry
-
+def _validate_entry_input(
+    name: str, command: str | None, url: str | None, auth_env: str | None,
+    env: dict[str, str] | None, lazy: bool, readonly: bool,
+) -> None:
+    """Reject invalid input in the same order as the add command."""
     if not SERVER_NAME_RE.fullmatch(name or ""):
         raise ValueError(t(
             "'{name}' is not a safe manifest key (letters, digits, dot, dash, underscore)",
@@ -152,6 +143,24 @@ def _build_entry_impl(
         raise ValueError(t(
             "--readonly only means something behind the gateway (the default), not with --eager",
         ))
+
+
+def _build_entry_impl(
+    *,
+    name: str,
+    targets: list[str],
+    command: str | None,
+    args: list[str] | None,
+    url: str | None,
+    auth_env: str | None,
+    env: dict[str, str] | None,
+    lazy: bool,
+    readonly: bool,
+) -> dict:
+    """The manifest entry, validated before anything is written."""
+    from nexgen_core.renderer_cli import _validate_stub_entry
+
+    _validate_entry_input(name, command, url, auth_env, env, lazy, readonly)
 
     entry: dict = {}
     # Mounted by default: an `add` that silently produced an inert entry
@@ -222,7 +231,7 @@ def add_server(
     """Adds one server to the manifest: validated, atomic, roll-backed. Lazy (behind the gateway) unless `lazy=False`.
 
     Returns (exit code, message). Nothing is rendered here on purpose: the
-    manifest is the canonical source, and the next `nexgen sync apply` (or
+    manifest is the canonical source, and the next `nexgen sync` (or
     the guard cycle) regenerates the CLIs from it — the same rule that keeps
     hand edits and adopted stubs honest.
     """
@@ -272,8 +281,7 @@ def _insert_entry_impl(
         return 2, message
     shown = targets if targets is not None else entry.get("targets") or []
     done = t(
-        "{name} added to the manifest for {targets}. Backup: {backup}. "
-        "Run 'nexgen sync apply' to render it to the CLIs, then commit.",
+        "{name} added to the manifest for {targets}. Backup: {backup}.",
         name=name, targets=", ".join(shown), backup=_backup,
     )
     if adds_gateway:
@@ -288,3 +296,193 @@ def insert_entry(
     return _insert_entry_impl(
         name, entry, dry_run=dry_run, home=home, vault_data=vault_data, targets=targets,
     )
+
+
+def _edit_manifest(
+    path, home_dir, edit: Callable[[str], tuple[str | None, str]],
+) -> tuple[bool, str, object]:
+    """Read-modify-write the manifest inside the writer's lock, through the writer's replace path.
+
+    `edit` receives the raw text under the lock and returns (new text, refusal).
+    The whole cycle is one lock on purpose: two commands editing different
+    servers must not silently drop each other's change.
+    """
+    from nexgen_core.lock import HostLock
+    from nexgen_core.paths import resolve_state_dir
+    from nexgen_core.renderer_cli import replace_manifest_text
+
+    lock = HostLock(lock_path=resolve_state_dir(home_dir) / "mcp-manifest.lock", command_name="mcp-manifest-write")
+    try:
+        lock.acquire()
+    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
+        return False, t("could not lock the manifest for writing ({error}).", error=exc), None
+    try:
+        try:
+            raw_text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            return False, t("could not read the manifest ({error}).", error=exc), None
+        new_text, refusal = edit(raw_text)
+        if new_text is None:
+            return False, refusal, None
+        return replace_manifest_text(path, raw_text, new_text)
+    finally:
+        lock.release()
+
+
+def _target_edit_context(name: str, cli: str, enabled: bool, home, vault_data):
+    """The manifest, its directory and the new list for one target edit, or why it is refused."""
+    if cli not in RUNTIME_TARGETS:
+        return 2, t(
+            "unknown CLI '{cli}' (known: {known})", cli=cli, known=", ".join(sorted(RUNTIME_TARGETS)),
+        ), None
+    home_dir = resolve_home(home)
+    vault = resolve_vault_data(home_dir, vault_data)
+    path = _manifest_path(vault)
+    try:
+        data = load_mcp_manifest(path)  # type: ignore[arg-type]
+    except Exception as exc:  # noqa: BLE001 - render error is reported, never raises
+        return 2, t("cannot read the manifest ({error}); fix it first", error=exc), None
+    servers = data.get("servers") or {}
+    if name not in servers:
+        if name in (data.get("retired_servers") or []):
+            return 2, t("'{name}' is retired: it is not in the manifest", name=name), None
+        return 2, t("no server named '{name}' in the manifest", name=name), None
+    entry = servers[name]
+    if not isinstance(entry, dict):
+        return 2, t("'{name}' is not a server entry; fix the manifest by hand", name=name), None
+    raw_targets = entry.get("targets")
+    targets = list(RUNTIMES) if raw_targets is None else [str(item) for item in raw_targets]
+    updated = [item for item in targets if item != cli]
+    before, wake = cli in targets, False
+    if enabled:
+        updated.append(cli)
+        # "On" is what the CLI gets, as `mcp plan` shows it: a listed server can still be mounted nowhere.
+        before = before and place(entry, cli).kind != ABSENT
+        wake = place({**entry, "targets": updated}, cli).kind == ABSENT
+    if wake:
+        if place({**entry, "targets": updated, "enabled": True}, cli).kind == ABSENT:
+            return 2, t("'{name}' would stay off even when enabled; fix its entry in the manifest by hand", name=name), None
+        # Enabling is not per CLI: keep only those that already have it, so no other one gains it.
+        updated = [item for item in targets if item != cli and place(entry, item).kind != ABSENT] + [cli]
+    return 0, "", {
+        "path": path,
+        "home_dir": home_dir,
+        "before": before,
+        "updated": updated,
+        "wake": wake,
+    }
+
+
+def _targets_text(raw_text: str, name: str, updated: list[str], wake: bool) -> tuple[str | None, str]:
+    """The manifest with the new `targets` (and `enabled: true` when the server needs it), or why not."""
+    from nexgen_core.manifest_text import set_entry_flag, set_entry_list
+
+    new_text = set_entry_list(raw_text, name, "targets", updated)
+    if new_text is not None and wake:
+        new_text = set_entry_flag(new_text, name, "enabled", True)
+    if new_text is None:
+        return None, t(
+            "cannot edit '{name}' safely: its 'targets' field is not a list this command owns; edit it by hand.",
+            name=name,
+        )
+    return new_text, ""
+
+
+def set_server_target(
+    name: str,
+    cli: str,
+    enabled: bool,
+    *,
+    dry_run: bool = False,
+    home=None,
+    vault_data=None,
+) -> tuple[int, str, dict | None]:
+    """Turns one server on or off for one CLI, in its `targets` list.
+
+    A server that is disabled, or neither core nor enabled, is mounted nowhere:
+    turning it on also writes `enabled: true`, for that CLI only.
+
+    No prompt, so a bot can call it: a missing server or CLI is an error with a
+    non-zero code, an already-satisfied request writes nothing, and `--dry-run`
+    answers with the same payload without touching the file. Nothing is
+    rendered here: the CLI sees the change at the next `nexgen sync`.
+    """
+    code, message, context = _target_edit_context(name, cli, enabled, home, vault_data)
+    if context is None:
+        return code, message, None
+    before, updated = context["before"], context["updated"]
+    changed = before != enabled
+    payload = {
+        "name": name,
+        "cli": cli,
+        "before": before,
+        "after": enabled,
+        "changed": changed,
+        "needs_sync": changed,
+        "dry_run": dry_run,
+    }
+    state = "on" if enabled else "off"
+    if not changed:
+        return 0, t("'{name}' is already {state} for {cli}: nothing written.", name=name, state=state, cli=cli), payload
+    if dry_run:
+        return 0, t(
+            "dry run (nothing written): '{name}' would be {state} for {cli} (targets: {targets}).",
+            name=name, state=state, cli=cli, targets=", ".join(updated),
+        ), payload
+
+    ok, message, backup = _edit_manifest(
+        context["path"], context["home_dir"], lambda raw: _targets_text(raw, name, updated, context["wake"]),
+    )
+    if not ok:
+        return 2, message, None
+    done = t(
+        "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.",
+        name=name, state=state, cli=cli, targets=", ".join(updated) or t("(none)"), backup=backup,
+    )
+    return 0, done, payload
+
+
+def remove_server(
+    name: str,
+    *,
+    dry_run: bool = False,
+    home=None,
+    vault_data=None,
+) -> tuple[int, str, dict | None]:
+    """Removes one server declaration from the manifest: locked, backed up, validated.
+
+    Only the entry's own bytes leave the file; every other entry and comment
+    stays. A bot can call it: an unknown name is an error with a non-zero code,
+    and `--dry-run` answers without writing.
+    """
+    from nexgen_core.manifest_text import delete_entry
+
+    home_dir = resolve_home(home)
+    vault = resolve_vault_data(home_dir, vault_data)
+    path = _manifest_path(vault)
+    try:
+        data = load_mcp_manifest(path)  # type: ignore[arg-type]
+    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
+        return 2, t("cannot read the manifest ({error}); fix it first", error=exc), None
+    if name not in (data.get("servers") or {}):
+        if name in (data.get("retired_servers") or []):
+            return 2, t("'{name}' is retired: it is not in the manifest", name=name), None
+        return 2, t("no server named '{name}' in the manifest", name=name), None
+    payload = {"name": name, "removed": True, "changed": True, "needs_sync": True, "dry_run": dry_run}
+    if dry_run:
+        return 0, t("dry run (nothing written): '{name}' would be removed from the manifest.", name=name), payload
+
+    def edit(raw_text: str):
+        new_text = delete_entry(raw_text, name)
+        if new_text is None:
+            return None, t("cannot find the block of '{name}' in the manifest; remove it by hand.", name=name)
+        return new_text, ""
+
+    ok, message, backup = _edit_manifest(path, home_dir, edit)
+    if not ok:
+        return 2, message, None
+    done = t(
+        "'{name}' removed from the manifest. Backup: {backup}.",
+        name=name, backup=backup,
+    )
+    return 0, done, payload

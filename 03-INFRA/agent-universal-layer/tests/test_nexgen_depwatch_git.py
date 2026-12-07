@@ -96,6 +96,7 @@ def test_both_probes_spawn_git_through_the_no_window_runner(monkeypatch):
 
 @pytest.mark.skipif(os.name != "nt", reason="hidden consoles are a Windows behavior")
 def test_both_probes_carry_the_windows_no_window_flags(monkeypatch):
+    monkeypatch.setattr(processes, "_has_console", lambda: False)  # the case the flags exist for
     calls = _spy(monkeypatch, f"{SHA}\tHEAD\n")
     depwatch._git_ls_remote_head("acme/demo")
     depwatch._git_latest_tag("acme/demo")

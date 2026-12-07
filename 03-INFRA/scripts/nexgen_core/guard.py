@@ -19,8 +19,7 @@ Phases of the guard cycle (guard / apply):
 5. MCP configuration generation (renderer.py)
 6. Instruction-pointer alignment (AGENTS.md -> ~/.claude/CLAUDE.md / .gemini / .codex)
 7. Alignment check execution
-8. OpenClaw version alignment (`openclaw/version_align.py`, the pin)
-9. Liveness registration (agent-guard-liveness)
+8. Liveness registration (agent-guard-liveness)
 """
 from __future__ import annotations
 
@@ -31,8 +30,9 @@ from nexgen_core import guard_git, guard_instructions, guard_permissions
 from nexgen_core.action_notes import ERROR, WARN, is_error, is_warning  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.beat import Heartbeat
 from nexgen_core.errors import AlignmentError
+from nexgen_core import browser_mode  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.config import load_mcp_manifest, load_skills_manifest
-from nexgen_core.git_ops import get_current_branch, resolve_remotes, run_git
+from nexgen_core.git_ops import get_current_branch, resolve_remotes
 from nexgen_core.guard_instructions import _same_file  # noqa: F401 - kept importable from this module
 from nexgen_core.guard_result import GuardMode, GuardResult
 from nexgen_core.i18n import t
@@ -84,7 +84,11 @@ class GuardRunner:
                 load_skills_manifest(manifest_skills, strict=True)
             return True, t("MCP and Skill configurations valid")
         except Exception as exc:  # noqa: BLE001 - phase failure is recorded, never raises
-            return False, t("Preflight failed: {error}", error=exc)
+            return False, t(
+                "The configuration is not valid, so nothing was aligned: {error}. "
+                "Fix the file named, then run 'nexgen plan' to see what would change.",
+                error=exc,
+            )
 
     def align_instructions(self) -> list[str]:
         """Aligns the instruction compatibility pointers (~/.claude/CLAUDE.md etc.)."""
@@ -106,27 +110,6 @@ class GuardRunner:
         """Windows-only: relinks the private local-model-agent.ps1 adapter."""
         return guard_instructions.align_local_model_runtime(self)
 
-    def _align_openclaw_instructions(self) -> list[str]:
-        """Puts the managed block in every OpenClaw agent workspace's AGENTS.md."""
-        return guard_instructions.align_openclaw_instructions(self)
-
-    def _refresh_update_cache_best_effort(self) -> None:
-        """Records the newest released tag for the shell-startup notice.
-
-        The guard already talked to the network (git inspection fetches),
-        so one read-only `ls-remote` more is marginal -- and it is what
-        feeds `nexgen tool update-notifier --shell-check` without any
-        network at shell startup. Silent by design: an offline machine
-        keeps yesterday's cache, which beats an error in a recurring job.
-        """
-        try:
-            from nexgen_core.tools.update_notifier import refresh_update_cache
-
-            probe = run_git(self.engine_root, "rev-parse", "--show-toplevel")
-            if probe.returncode == 0 and probe.stdout.strip():
-                refresh_update_cache(probe.stdout.strip())
-        except Exception as exc:  # noqa: BLE001 - offline cache refresh never fails the guard
-            logger.debug("background update-cache refresh skipped (%s)", type(exc).__name__)
 
     def apply_runtime_permissions(self) -> list[str]:
         """Guardrail hook for every installed CLI."""
@@ -153,62 +136,7 @@ class GuardRunner:
             with host_mutation(
                 f"agent-sync-{mode.value}", state_dir=self.state_dir, is_guard=is_guard,
             ):
-                auth_remote, _ = resolve_remotes(self.vault_data)
-                branch = get_current_branch(self.vault_data) or "main"
-
-                abort = self._phase_git(mode, allow_offline, auth_remote, branch, actions)
-                if abort is not None:
-                    return abort
-
-                # Pull downloads without regenerating derived files, by
-                # contract (`nexgen pull` help). The pulled content is still
-                # validated read-only, and the message says apply is next:
-                # otherwise the user believes they are synchronized while
-                # every CLI still runs yesterday's configs.
-                if mode == GuardMode.PULL:
-                    self._refresh_update_cache_best_effort()
-                    abort = self._phase_preflight(mode)
-                    if abort is not None:
-                        return abort
-                    return GuardResult(
-                        success=True, mode=mode,
-                        message=t("Pull completed (derived files not regenerated: run apply next)"),
-                        exit_code=0, actions_taken=actions,
-                    )
-
-                abort = self._phase_preflight(mode)
-                if abort is not None:
-                    return abort
-
-                failed = self._run_phases(actions, branch, skip_mcp)
-                self._phase_liveness(actions, is_guard, mode, failed)
-
-                if failed:
-                    return GuardResult(
-                        success=False,
-                        mode=mode,
-                        message=t(
-                            "Alignment ran every phase, but these failed: {phases} (see actions above)",
-                            phases=", ".join(failed),
-                        ),
-                        exit_code=1,
-                        actions_taken=actions,
-                    )
-                if any(is_warning(action) for action in actions):
-                    return GuardResult(
-                        success=True,
-                        mode=mode,
-                        message=t("Alignment completed with warnings (see actions above)"),
-                        exit_code=0,
-                        actions_taken=actions,
-                    )
-                return GuardResult(
-                    success=True,
-                    mode=mode,
-                    message=t("Alignment completed successfully"),
-                    exit_code=0,
-                    actions_taken=actions,
-                )
+                return self._run_locked(mode, allow_offline, skip_mcp, is_guard, actions)
 
         except LockTimeoutError as exc:
             return GuardResult(
@@ -229,16 +157,85 @@ class GuardRunner:
                 actions_taken=actions,
             )
 
-    def _phase_align(self, actions: list[str], skip_mcp: bool) -> list[str]:
-        """First alignment block: the optional Claude plugin, skills, then MCP rendering.
+    def _run_locked(
+        self,
+        mode: GuardMode,
+        allow_offline: bool,
+        skip_mcp: bool,
+        is_guard: bool,
+        actions: list[str],
+    ) -> GuardResult:
+        """The cycle itself, run while the host-wide lock is held."""
+        auth_remote, _ = resolve_remotes(self.vault_data)
+        branch = get_current_branch(self.vault_data) or "main"
 
-        The plugin runs first so the three classic writers see, in the same cycle, whether
-        Claude Code accepted it: while the plugin is not installed they keep working, and
-        once it is, nothing is written twice.
+        abort = self._phase_git(mode, allow_offline, auth_remote, branch, actions)
+        if abort is not None:
+            return abort
+
+        # Pull downloads without regenerating derived files, by
+        # contract (`nexgen pull` help). The pulled content is still
+        # validated read-only, and the message says apply is next:
+        # otherwise the user believes they are synchronized while
+        # every CLI still runs yesterday's configs.
+        if mode == GuardMode.PULL:
+            abort = self._phase_preflight(mode)
+            if abort is not None:
+                return abort
+            return GuardResult(
+                success=True, mode=mode,
+                message=t("Pull completed (derived files not regenerated: run apply next)"),
+                exit_code=0, actions_taken=actions,
+            )
+
+        abort = self._phase_preflight(mode)
+        if abort is not None:
+            return abort
+
+        if mode == GuardMode.APPLY:  # before the render, and before the launchers phase removes the 3.4.0 trace
+            actions += browser_mode.choose_on_upgrade(self.vault_data, self.home)
+        failed = self._run_phases(actions, branch, skip_mcp)
+        self._phase_liveness(actions, is_guard, mode, failed)
+        return self._cycle_result(mode, actions, failed)
+
+    def _cycle_result(self, mode: GuardMode, actions: list[str], failed: list[str]) -> GuardResult:
+        """Turns the finished phases into the one result: failed, warned or clean."""
+        if failed:
+            return GuardResult(
+                success=False,
+                mode=mode,
+                message=t(
+                    "Alignment ran every phase, but these failed: {phases} (see actions above)",
+                    phases=", ".join(failed),
+                ),
+                exit_code=1,
+                actions_taken=actions,
+            )
+        if any(is_warning(action) for action in actions):
+            return GuardResult(
+                success=True,
+                mode=mode,
+                message=t("Alignment completed with warnings (see actions above)"),
+                exit_code=0,
+                actions_taken=actions,
+            )
+        return GuardResult(
+            success=True,
+            mode=mode,
+            message=t("Alignment completed successfully"),
+            exit_code=0,
+            actions_taken=actions,
+        )
+
+    def _phase_align(self, actions: list[str], skip_mcp: bool) -> list[str]:
+        """First alignment block: skills, then MCP rendering.
+
+        Claude Code's artifacts are written by their classic writers in this same cycle:
+        the hook by the permissions phase, the servers by the MCP renderer and the skill
+        views by the skills phase, each into the file Claude Code reads.
         """
         failed: list[str] = []
-        for name, run_phase in (("claude-plugin", lambda: self._phase_claude_plugin(actions)),
-                                ("skills", lambda: self._phase_skills(actions)),
+        for name, run_phase in (("skills", lambda: self._phase_skills(actions)),
                                 ("mcp", lambda: self._phase_mcp(actions, skip_mcp))):
             try:
                 outcome = run_phase()
@@ -250,7 +247,7 @@ class GuardRunner:
         return failed
 
     def _phase_run(self, actions: list[str], branch: str) -> list[str]:
-        """Remaining run phases: instructions + launchers + scheduler + modules + runtime + OpenClaw."""
+        """Remaining run phases: instructions + launchers + scheduler + modules + runtime."""
         failed: list[str] = []
         for name, run_phase in (
             ("instructions", lambda: self._phase_instructions(actions)),
@@ -259,8 +256,6 @@ class GuardRunner:
             ("modules", lambda: self._phase_modules(actions)),
             # Last: it may spend minutes on pip, and the safety phases above do not wait for it.
             ("runtime", lambda: self._phase_runtime(actions)),
-            # Last of all: it may install a global package over the network.
-            ("openclaw", lambda: self._phase_openclaw(actions)),
         ):
             try:
                 run_phase()
@@ -320,12 +315,12 @@ class GuardRunner:
         mat = SkillMaterializer(vault_data=self.vault_data, engine_root=self.engine_root, home=self.home)
         # The recurring guard never executes third-party installers: a Vault
         # commit could otherwise run arbitrary commands on every machine twice
-        # an hour. Only an explicit `skills-sync apply` runs them.
+        # an hour. Only an explicit `nexgen skill sync` runs them.
         allow_exec = os.environ.get("NEXGEN_ALLOW_INSTALLER_EXEC", "").strip().lower() in ("1", "true", "yes")
         _skill_changes, skill_actions = mat.materialize(apply=True, allow_installer_exec=allow_exec)
         actions.extend(skill_actions)
         if any(is_error(action) for action in skill_actions):
-            raise AlignmentError(t("Skill materialization failed (see the [ERROR] lines above)."))
+            raise AlignmentError(t("The skills were not installed. The first [ERROR] line above says which one: fix it, then run 'nexgen sync' again."))
 
     def _phase_mcp(self, actions: list[str], skip_mcp: bool) -> list[str]:
         """MCP configuration rendering for the CLIs; returns the CLIs it could not write."""
@@ -342,6 +337,9 @@ class GuardRunner:
             actions.append(WARN + t("MCP trials could not be tidied: {error}", error=exc))
         try:
             rend = McpRenderer(vault_data=self.vault_data, engine_root=self.engine_root, home=self.home)
+            # Said only when a file differs: the renderer leaves identical files alone, so a cycle on an
+            # aligned machine has nothing to announce (and `sync --json` must not call that a change).
+            changing = _mcp_would_change(rend)
             results = rend.render_all(write=True)
         except Exception as exc:  # noqa: BLE001 - phase failure is recorded, never raises
             # A corrupt live config aborts the cycle here: skills already
@@ -350,7 +348,8 @@ class GuardRunner:
             raise RuntimeError(t("MCP rendering failed ({error}): fix the CLI config and re-run", error=exc)) from exc
         failed = sorted(cli for cli, ok in results.items() if not ok)
         if not failed:
-            actions.append(t("MCP configurations regenerated for every CLI"))
+            if changing:
+                actions.append(t("MCP configurations regenerated for every CLI"))
             return []
         # Success is claimed only when every target made it. The failing
         # ones are named with their error, so the line tells the user what
@@ -365,21 +364,6 @@ class GuardRunner:
         # been applied, which is a failed phase (run_phases records it), not a
         # warning. Unreadable policy files are reported as warnings by the call.
         actions.extend(self.apply_runtime_permissions())
-
-    def _phase_claude_plugin(self, actions: list[str]) -> None:
-        """Claude Code's hook, servers and skills as one native plugin, when this machine asked.
-
-        Off by default and read from the private config, so a machine that never opted in
-        pays one file read. Once Claude Code accepts the generated tree the three classic
-        Claude writers stand down (runtimes/claude.py, mcp_render/claude.py, skills.py);
-        until then they keep working, so a failing install cannot leave Claude unguarded.
-        """
-        from nexgen_core import plugin_claude
-
-        actions.extend(plugin_claude.apply(
-            vault_data=self.vault_data, engine_root=self.engine_root,
-            home=self.home, state_dir=self.state_dir,
-        ))
 
     def _phase_instructions(self, actions: list[str]) -> None:
         """Instruction alignment, plus the Windows-only local-model adapter."""
@@ -403,25 +387,24 @@ class GuardRunner:
             actions.append(t("Commands realigned ({count})", count=len(repaired)))
 
     def _phase_scheduler(self, actions: list[str], branch: str) -> None:
-        """Startup self-alignment installation (systemd / scheduled task),
-        plus the update notice lanes: shell hook and boot-time check are
-        drift like any other, so the guard keeps them installed."""
+        """Startup self-alignment installation (systemd / scheduled task)."""
+        logged: list[str] = []
         sched_ok = install_scheduler(
             home=self.home,
             engine_root=self.engine_root,
             vault_data=self.vault_data,
             vault=self.vault_data,
             branch=branch,
-            log=lambda msg: actions.append(msg),
+            log=logged.append,
         )
+        # What the scheduler says about a task that was already in place is not something it did.
+        news = [line for line in logged if "already active" not in line]
+        actions.extend(news)
         if sched_ok:
-            actions.append(t("Startup self-alignment configured"))
+            if news:
+                actions.append(t("Startup self-alignment configured"))
         else:
             actions.append(WARN + t("Startup self-alignment reported no success and no error; verify with `nexgen doctor`"))
-        from nexgen_core.tools.update_notifier import ensure_boot_check, ensure_shell_hook
-
-        actions.extend(ensure_shell_hook(self.home))
-        actions.extend(ensure_boot_check(self.home))
 
     def _phase_modules(self, actions: list[str]) -> None:
         """Modules this machine declared: their commands and units
@@ -460,7 +443,8 @@ class GuardRunner:
                 )
             return
         if host_mutations_disabled():
-            actions.append(t("Engine environment not provisioned (host mutations are disabled)"))
+            # Nothing was done here: a notice about a degraded state, not a change.
+            actions.append(WARN + t("Engine environment not provisioned (host mutations are disabled)"))
             return
         checkout = self.engine_root.parent
         if not (checkout / "pyproject.toml").is_file():
@@ -470,25 +454,6 @@ class GuardRunner:
         if result.changed:
             actions.append(t("Engine environment provisioned ({detail})", detail=result.detail))
 
-    def _phase_openclaw(self, actions: list[str]) -> None:
-        """The OpenClaw release this machine runs follows the engine's pin.
-
-        A machine merely behind is not a failed cycle: the install either lands or
-        the outcome says why. Only an install that cannot work is a failed phase.
-        """
-        from nexgen_core.openclaw import version_align
-
-        outcome = version_align.align(
-            home=self.home, engine_root=self.engine_root, state_dir=self.state_dir,
-        )
-        text = outcome.line if not outcome.action else f"{outcome.line} {outcome.action}"
-        if outcome.state == version_align.FAILED:
-            raise AlignmentError(text)
-        if outcome.state == version_align.WARN:
-            actions.append(WARN + text)
-        elif text:
-            actions.append(text)
-
     def _phase_liveness(
         self, actions: list[str], is_guard: bool, mode: GuardMode, failed: list[str] | None = None,
     ) -> None:
@@ -496,5 +461,12 @@ class GuardRunner:
         if is_guard or mode == GuardMode.APPLY:
             warns = sum(1 for action in actions if is_warning(action))
             self.heartbeat.record_liveness(warnings=warns, failed_phases=failed or ())
-            actions.append(t("Liveness recorded successfully"))
-            self._refresh_update_cache_best_effort()
+
+
+def _mcp_would_change(renderer: McpRenderer) -> bool:
+    """True when rendering would change a file of any CLI, or when that cannot be told (then it is announced)."""
+    try:
+        return any(renderer.pending_changes(cli) for cli in (
+            "claude", "claude-desktop", "antigravity", "opencode", "codex", "openclaw", "dsh"))
+    except Exception:  # noqa: BLE001 - nexgen: allow reason="a preview that cannot run only means the announcement is made as before"
+        return True

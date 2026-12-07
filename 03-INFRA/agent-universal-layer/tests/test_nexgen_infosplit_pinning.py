@@ -20,10 +20,17 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import i18n  # noqa: E402
 from nexgen_core.cli import engine as engine_cmds  # noqa: E402
 from nexgen_core.tools import info as info_mod  # noqa: E402
 
 pytestmark = pytest.mark.filterwarnings("ignore")
+
+
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    """The dashboard titles are translated: these tests read the English ones on any machine."""
+    monkeypatch.setattr(i18n, "_language", "en")
 
 
 def _isolate_fake_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, Path]:

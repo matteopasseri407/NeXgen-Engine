@@ -516,3 +516,58 @@ def test_vault_groom_cli_help_works_end_to_end():
     assert proc.returncode == 0
     assert "preview" in proc.stdout
     assert "apply" in proc.stdout
+
+
+def test_run_streaming_resolves_windows_shims_and_wraps_oserror(tmp_path, monkeypatch):
+    """`_run_streaming` resolves Windows `.cmd` shims via `windows_command_argv` and wraps launch errors."""
+    import nexgen_core.vault.runner as runner_module
+    from nexgen_core.vault.runner import RunnerError, _run_streaming
+
+    if sys.platform == "win32":
+        import os
+
+        shim = tmp_path / "fake-groom-cli.cmd"
+        shim.write_text("@echo off\necho shim-ok\n", encoding="utf-8")
+        monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ.get('PATH', '')}")
+        res = _run_streaming(["fake-groom-cli"], cwd=tmp_path, input_text=None, timeout=10)
+        assert res.exit_code == 0
+        assert "shim-ok" in res.text
+
+    seen: list[list[str]] = []
+
+    def fake_resolve(argv):
+        seen.append(list(argv))
+        return ["nonexistent-executable-for-groom-test"]
+
+    monkeypatch.setattr(runner_module, "windows_command_argv", fake_resolve, raising=False)
+    with pytest.raises(RunnerError):
+        _run_streaming(["claude", "-p"], cwd=tmp_path, input_text=None, timeout=5)
+    assert seen == [["claude", "-p"]]
+
+
+def test_vault_groom_json_returns_valid_json_on_runner_error(tmp_path, monkeypatch, capsys):
+    """`nexgen vault groom --json` emits a structured JSON error on stdout when the runner fails."""
+    import json
+
+    import nexgen_core.vault.runner as runner_module
+    from nexgen_core.cli import main as cli_main
+    from nexgen_core.vault.runner import RunnerError
+
+    vault = init_repo(tmp_path / "KnowledgeVault")
+    commit_file(vault, "README.md", "hi\n", "init")
+    monkeypatch.setenv("KNOWLEDGE_VAULT_PATH", str(vault))
+    monkeypatch.setenv("GROOM_RUNNER", "claude")
+    monkeypatch.setattr(runner_module.shutil, "which", lambda _name: "C:/fake/claude.cmd")
+
+    def boom(_cmd, **_kwargs):
+        raise RunnerError("vault-groom: could not start 'claude': missing")
+
+    monkeypatch.setattr(runner_module, "_run_streaming", boom)
+
+    rc = cli_main(["vault", "groom", "--json"])
+    assert rc != 0
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+    assert payload["ok"] is False
+    assert "could not start" in payload["error"]
+    assert payload["remedy"]

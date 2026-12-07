@@ -16,7 +16,7 @@ from nexgen_core.checks.takeover_checks import check_last_cycle_phases
 from nexgen_core.guard import GuardMode, GuardRunner
 from nexgen_core.report import Severity
 
-PHASES = ("skills", "mcp", "permissions", "instructions", "launchers", "scheduler", "modules", "runtime", "openclaw")
+PHASES = ("skills", "mcp", "permissions", "instructions", "launchers", "scheduler", "modules", "runtime")
 
 
 def _runner(tmp_path: Path, monkeypatch) -> tuple[GuardRunner, list[str]]:
@@ -71,7 +71,7 @@ def test_several_failures_are_all_reported(tmp_path, monkeypatch):
 
     assert runner.heartbeat.recorded_failed_phases() == ["skills", "launchers"]
     assert "skills, launchers" in result.message
-    assert ran == ["mcp", "permissions", "instructions", "scheduler", "modules", "runtime", "openclaw"]
+    assert ran == ["mcp", "permissions", "instructions", "scheduler", "modules", "runtime"]
 
 
 def test_the_guardrail_phase_runs_even_when_skills_cannot_be_fetched(tmp_path, monkeypatch):
@@ -369,3 +369,19 @@ def test_an_identical_copy_is_not_backed_up_again_every_cycle(tmp_path, monkeypa
     assert (changed, warning) == (False, None)
     assert backups == [], "una copia identica non va salvata di nuovo"
     assert target.read_text(encoding="utf-8") == "# canon\n"
+
+
+@pytest.mark.parametrize("failed, actions, success, exit_code", [
+    (["mcp"], [], False, 1),
+    ([], [action_notes.WARN + "something odd"], True, 0),
+    ([], ["done"], True, 0),
+])
+def test_the_cycle_result_is_failed_warned_or_clean(tmp_path, monkeypatch, failed, actions, success, exit_code):
+    """The three outcomes of a finished cycle, fixed by the step that builds them."""
+    runner, _ran = _runner(tmp_path, monkeypatch)
+
+    result = runner._cycle_result(GuardMode.APPLY, list(actions), failed)
+
+    assert (result.success, result.exit_code) == (success, exit_code)
+    assert result.actions_taken == actions
+    assert ("mcp" in result.message) is bool(failed)

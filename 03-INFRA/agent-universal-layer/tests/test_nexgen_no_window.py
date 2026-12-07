@@ -30,14 +30,17 @@ import pytest
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
-COUNCIL_DIR = Path(__file__).resolve().parents[1] / "council"
-if str(COUNCIL_DIR) not in sys.path:
-    sys.path.insert(0, str(COUNCIL_DIR))
 
-from nexgen_core import mcp_check, scheduler  # noqa: E402
+from nexgen_core import mcp_check, processes, scheduler  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="hidden consoles are a Windows behavior")
+
+
+@pytest.fixture(autouse=True)
+def _a_parent_without_a_console(monkeypatch):
+    """The case the flags exist for. Pytest usually has a console, where nothing is added."""
+    monkeypatch.setattr(processes, "_has_console", lambda: False)
 
 
 def test_no_window_kwargs_match_the_platform():
@@ -121,32 +124,6 @@ def test_lazy_server_spawn_stays_windowless(monkeypatch):
 
 
 @windows_only
-def test_council_seat_spawn_stays_windowless(monkeypatch, tmp_path):
-    import seat_process
-    from seat_process import SeatInvocation, run_seat
-
-    script = tmp_path / "provider.py"
-    script.write_text("print('VERDICT: APPROVE')\n", encoding="utf-8")
-    env = {key: value for key, value in os.environ.items()
-           if key in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"}}
-    env["PYTHONUTF8"] = "1"
-    invocation = SeatInvocation([sys.executable, "-u", str(script)], "", None, None, env, tmp_path)
-    monkeypatch.setattr(seat_process, "_build_seat_command", lambda *args: invocation)
-    real_popen = seat_process.subprocess.Popen
-    captured: dict = {}
-
-    def spy(argv, **kwargs):
-        captured.update(kwargs)
-        return real_popen(argv, **kwargs)
-
-    monkeypatch.setattr(seat_process.subprocess, "Popen", spy)
-    answer, _ = run_seat({"cli": "ollama", "model": "offline-test"}, "", tmp_path, 30)
-    assert "VERDICT: APPROVE" in answer
-    assert captured.get("creationflags", 0) & 0x08000000
-    assert "startupinfo" in captured
-
-
-@windows_only
 def test_a_windows_shim_is_invoked_through_cmd(tmp_path, monkeypatch):
     """MUST-18: un .cmd (npx, codex) non è eseguibile lanciato nudo; l'helper
     lo passa a cmd.exe /d /s /c, che è l'unico modo perché parta. Un comando
@@ -200,7 +177,7 @@ def test_a_windows_shim_is_wrapped_and_a_plain_command_is_not(tmp_path, monkeypa
 #: child: `spawnSync`, whose output is captured, and `spawn` with the wrapper's own stdio
 #: handed over.
 MCP_DIR = Path(__file__).resolve().parents[1] / "mcp"
-MCP_WRAPPERS = ("mcp-http-bridge.mjs", "playwright-human-safe.mjs")
+MCP_WRAPPERS = ("mcp-http-bridge.mjs",)
 NODE_SPAWN = re.compile(r"\b(?:spawn|spawnSync)\(")
 
 
@@ -232,19 +209,10 @@ def _spawn_is_windowless(source: str, call: str) -> bool:
 
 
 @pytest.mark.parametrize("name", MCP_WRAPPERS)
-def test_the_flag_is_carried_only_where_it_takes_effect(name):
-    """`windowsHide` hides a console window, and only for a child whose stdio is not inherited.
-
-    Measured on this machine: a Node child with `stdio: 'inherit'` keeps the console it was
-    handed whatever the flag says, while a child with piped stdio and the flag gets a
-    windowless console of its own. So the flag belongs on the npm calls that capture their
-    output (`spawnSync`), and does not belong on the child whose stdio this wrapper forwards:
-    there it is a placebo that reads like a fix. The MCP client gives these wrappers pipes,
-    so a child that inherited from them has no console to show anyway.
-
-    Left as a limit rather than a change: `mcp-http-bridge.mjs` only ever starts a child with
-    inherited stdio, so it carries no flag. Hiding that child would mean taking its stdio
-    away from the MCP protocol stream, which is not this unit's to change.
+def test_every_wrapper_child_hides_its_console(name):
+    """Measured on Windows: a Node with no console opens a visible one for a child it starts
+    with inherited stdio, and `windowsHide` is what keeps it hidden. With captured output the
+    flag is needed for the same reason, so every call carries it.
     """
     source = (MCP_DIR / name).read_text(encoding="utf-8")
     captured = _node_calls(source, "spawnSync")
@@ -252,8 +220,8 @@ def test_the_flag_is_carried_only_where_it_takes_effect(name):
     assert captured or inherited, f"{name} is expected to start at least one child"
     missing = [call for call in captured if not _spawn_is_windowless(source, call)]
     assert not missing, f"{name} captures a child's output without hiding its console: {missing}"
-    placebo = [call for call in inherited if "windowsHide" in call]
-    assert not placebo, f"{name} carries windowsHide on inherited stdio, where it does nothing: {placebo}"
+    bare = [call for call in inherited if not _spawn_is_windowless(source, call)]
+    assert not bare, f"{name} starts a child that can open a console: {bare}"
 
 
 #: The bridge's own pin, and the bearer variable it reads the token from.
@@ -325,9 +293,7 @@ def test_the_flags_really_give_a_child_a_windowless_console(tmp_path):
 def test_the_bridge_still_starts_its_child_unchanged(tmp_path):
     """A real launch through the wrapper itself, with no package and no network.
 
-    The wrapper is untouched by this unit on purpose: it only starts a child with its own
-    stdio, where a console flag does nothing. This smoke is what says leaving it alone was a
-    decision and not an oversight: `npm_execpath` points at a stand-in npm, the child writes
+    The console flag must not take the child's streams away: `npm_execpath` points at a stand-in npm, the child writes
     down the arguments it was given, and the bridge's shim only listens on loopback.
     """
     node = shutil.which("node")
@@ -353,55 +319,6 @@ def test_the_bridge_still_starts_its_child_unchanged(tmp_path):
 
 
 @windows_only
-def test_the_hourly_groom_job_stays_windowless(monkeypatch):
-    """The gateway runs `nexgen openclaw groom` from a job nobody is watching.
-
-    Every OpenClaw CLI call in that run goes through `sessions_groom._run`, the one call
-    site in the subsystem that did not pass the flags its siblings already pass
-    (`node_cli`, `automations`, `align_window`).
-    """
-    from types import SimpleNamespace
-
-    from nexgen_core import processes
-    from nexgen_core.openclaw import sessions_groom
-
-    captured: dict = {}
-
-    def fake_run(argv, **kwargs):
-        captured.update(kwargs)
-        return subprocess.CompletedProcess(argv, 0, "{}", "")
-
-    monkeypatch.setattr(processes, "os", SimpleNamespace(name="nt"))
-    monkeypatch.setattr(sessions_groom.subprocess, "run", fake_run)
-
-    sessions_groom._run(["openclaw", "sessions", "list"], 30)
-
-    assert captured.get("creationflags", 0) & 0x08000000
-    assert "startupinfo" in captured
-
-
-@windows_only
-def test_the_heartbeat_checkout_probe_stays_windowless(tmp_path, monkeypatch):
-    """The beat is installed as a hidden scheduled task: a console here is nobody's window."""
-    from types import SimpleNamespace
-
-    from nexgen_core import beat, processes
-
-    captured: dict = {}
-    refreshed: list[str] = []
-
-    def fake_run(argv, **kwargs):
-        captured.update(kwargs)
-        return subprocess.CompletedProcess(argv, 0, f"{tmp_path}\n", "")
-
-    monkeypatch.setattr(processes, "os", SimpleNamespace(name="nt"))
-    monkeypatch.setattr(beat.subprocess, "run", fake_run)
-    monkeypatch.setattr("nexgen_core.tools.update_notifier.refresh_update_cache", refreshed.append)
-
-    assert beat.refresh_update_cache_from_checkout(tmp_path) is True
-    assert captured.get("creationflags", 0) & 0x08000000
-    assert "startupinfo" in captured
-    assert refreshed == [str(tmp_path)]
 
 
 @windows_only

@@ -11,10 +11,7 @@ the structure).
 
 1. The vault root needs no guessing: the tool resolves it itself, in this
    order: `AGENT_VAULT_DATA`, `KNOWLEDGE_VAULT_PATH`, then `~/KnowledgeVault`.
-   Pass `--vault <root>` only to point it somewhere else.
-2. Run the analyzer, read-only: `vault-map` (the installed command;
-   `python3 03-INFRA/scripts/vault-map.py` is the same tool through the
-   engine checkout, and on Windows use `python` or `py -3`).
+2. Run the analyzer, read-only: `nexgen vault map`.
    `--json` for programmatic use, `--check` for the one-line summary plus
    the broken links it found, `--context <note>` with `--hops` and
    `--max-nodes` for the neighbourhood of a single note.

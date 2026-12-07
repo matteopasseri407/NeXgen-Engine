@@ -1,14 +1,11 @@
 """Instruction pointers: every CLI reads the canonical AGENTS.md, or a pointer to it.
 
-nexgen: one-job reason="every runtime's instruction pointer and every OpenClaw workspace block is one wiring step, written once here so no CLI keeps a stale copy"
+nexgen: one-job reason="every runtime's instruction pointer is one wiring step, written once here so no CLI keeps a stale copy"
 One job: keep the compatibility pointers (`~/.claude/CLAUDE.md`,
 `~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md`, the OpenCode scope file, the
-DeepSeek Harness harness-home file) aimed at the canonical `AGENTS.md`, run the
-step that keeps the managed blocks of each OpenClaw agent workspace's own
-`AGENTS.md` current, drop the dead OpenCode `instructions` entries an older guard
-added, and relink the Windows-only private local-model adapter. Those blocks are written by
-`openclaw/org_block.py`, their owner: this module only calls it, so one place
-decides what their bytes are.
+DeepSeek Harness harness-home file) aimed at the canonical `AGENTS.md`, drop the
+dead OpenCode `instructions` entries an older guard added, and relink the
+Windows-only private local-model adapter.
 
 The canonical file is the one source; several runtimes reading their own stale
 copy is the opposite of the invariant this engine exists for. It used to be the
@@ -24,11 +21,11 @@ import shutil
 import sys
 from pathlib import Path
 
-from nexgen_core import unsloth_studio
 from nexgen_core.action_notes import WARN
 from nexgen_core.files import atomic_write_text, symlink_write_target
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc, set_jsonc_top_level_value
+from nexgen_core.openclaw_instructions import align_instructions as align_openclaw_instructions
 
 
 def _same_file(a: str, b: Path) -> bool:
@@ -110,7 +107,7 @@ def align_instructions(runner) -> list[str]:
 
     actions.extend(_align_opencode_steps(runner, canon))
     actions.extend(_align_dsh_pointer(runner, canon))
-    actions.extend(runner._align_openclaw_instructions())
+    actions.extend(align_openclaw_instructions(runner))
 
     return actions
 
@@ -436,31 +433,14 @@ def _drop_dead_opencode_instructions_array(runner, renderer_cls) -> str | None:
     return t("opencode dead 'instructions' entries removed")
 
 
-def align_openclaw_instructions(runner) -> list[str]:
-    """Puts the managed blocks in every OpenClaw workspace: their owner does the work.
-
-    The blocks, the squad's manual and the workspace resolution live in
-    `openclaw/org_block.py`, which the setup and the doctor read too. This stays
-    as the one name the sync cycle calls, so the step never depends on where the
-    bytes are actually written.
-    """
-    from nexgen_core.openclaw.org_block import align_openclaw_instructions as align_blocks
-
-    return align_blocks(runner)
-
-
 def align_local_model_runtime(runner) -> list[str]:
-    """Unsloth Studio's rows everywhere, then the Windows-only local-model adapter.
+    """The Windows-only relink of the private local-model-agent.ps1 (bring-your-own).
 
-    Studio is aligned first and on every platform: it is a desktop app whose
-    database exists wherever the person installed it, and a Linux host running
-    it needs the same preset and MCP rows. The adapter that follows is the
-    Windows-only relink of the private local-model-agent.ps1 (bring-your-own):
-    the vault can supply it (never in the public product), and if it's absent
+    The vault can supply it (never in the public product), and if it's absent
     that's the expected default, not an error. It also installs the stable
     local-worker/local-agent wrappers.
     """
-    actions = unsloth_studio.align_unsloth_studio(runner)
+    actions: list[str] = []
     if sys.platform != "win32":
         return actions
     src = runner.vault_data / "03-INFRA" / "scripts" / "local-model-agent.ps1"

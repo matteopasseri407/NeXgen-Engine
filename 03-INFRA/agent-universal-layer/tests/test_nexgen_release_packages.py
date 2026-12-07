@@ -57,8 +57,8 @@ def test_the_formula_carries_every_declared_dependency(tmp_path):
 
     Homebrew vieta la rete durante `install`: una dipendenza non dichiarata
     come risorsa pinnata non si installa. Con la sola PyYAML nella formula,
-    langgraph, langchain-ollama, httpx, mcp e il checkpoint restavano fuori
-    e `brew install` finiva con un import mancante.
+    le altre dipendenze di pyproject.toml restavano fuori e `brew install`
+    finiva con un import mancante.
     """
     import re
     import tomllib
@@ -119,7 +119,7 @@ def test_no_asset_sha256_means_no_formula(tmp_path):
 
 
 def test_the_release_workflow_builds_and_uploads_the_artifacts():
-    """Ciò che docs/release-packages.md promette, il workflow lo fa."""
+    """Ciò che docs/upgrade.md (Release packages) promette, il workflow lo fa."""
     wf = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
     steps = wf["jobs"]["publish"]["steps"]
     names = [s.get("name", "") for s in steps]

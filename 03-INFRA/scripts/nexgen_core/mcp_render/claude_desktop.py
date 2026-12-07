@@ -209,26 +209,8 @@ def _desktop_argv(command: str, args: list[Any]) -> list[str]:
     return windows_command_argv([command, *args])
 
 
-def _render_impl(renderer, write: bool = False) -> tuple[bool, str]:
-    servers = allowed_desktop_servers(renderer)
-    cfg_file = claude_desktop_config(renderer.home)
-    existing = load_json_object(cfg_file)
-    before = copy.deepcopy(existing)
-
-    if not cfg_file.is_file() and not cfg_file.parent.is_dir():
-        # No app directory: no evidence the app ever launched here (a
-        # headless machine, for example). Creating the file would only
-        # get in the way of first-launch defaults.
-        return True, t("Claude Desktop configuration updated")
-
-    mcp_servers = existing.get("mcpServers", {})
-    if not isinstance(mcp_servers, dict):
-        raise ValueError(f"Could not render {cfg_file}: mcpServers must be an object")
-    for retired in renderer.retired_server_names():
-        mcp_servers.pop(retired, None)
-    gated = gated_desktop_names(renderer) & set(mcp_servers)
-    for stale in _read_managed(cfg_file) - set(servers) - gated:
-        mcp_servers.pop(stale, None)
+def _render_server_entries(renderer, servers, mcp_servers) -> None:
+    """Merge managed server entries while keeping existing fields."""
     for name, srv in servers.items():
         if srv.get("transport") == "http" or srv.get("url"):
             # A remote server reaches the app the way it reaches Antigravity:
@@ -252,6 +234,30 @@ def _render_impl(renderer, write: bool = False) -> tuple[bool, str]:
             "args": launch[1:],
             "env": entry.get("env", {}),
         }, _OWNED_KEYS)
+
+
+
+def _render_impl(renderer, write: bool = False) -> tuple[bool, str]:
+    servers = allowed_desktop_servers(renderer)
+    cfg_file = claude_desktop_config(renderer.home)
+    existing = load_json_object(cfg_file)
+    before = copy.deepcopy(existing)
+
+    if not cfg_file.is_file() and not cfg_file.parent.is_dir():
+        # No app directory: no evidence the app ever launched here (a
+        # headless machine, for example). Creating the file would only
+        # get in the way of first-launch defaults.
+        return True, t("Claude Desktop configuration updated")
+
+    mcp_servers = existing.get("mcpServers", {})
+    if not isinstance(mcp_servers, dict):
+        raise ValueError(f"Could not render {cfg_file}: mcpServers must be an object")
+    for retired in renderer.retired_server_names():
+        mcp_servers.pop(retired, None)
+    gated = gated_desktop_names(renderer) & set(mcp_servers)
+    for stale in _read_managed(cfg_file) - set(servers) - gated:
+        mcp_servers.pop(stale, None)
+    _render_server_entries(renderer, servers, mcp_servers)
 
     if mcp_servers or "mcpServers" in existing:
         existing["mcpServers"] = mcp_servers

@@ -73,31 +73,16 @@ def record_declared_servers(names: Iterable[str], home: Path | None = None) -> N
     save_mcp_state(state, home)
 
 
-def enable_server(name: str, enabled: bool = True, home: Path | None = None) -> None:
-    """Enable or disable a named MCP server in machine-local state."""
-    state = load_mcp_state(home)
-    servers = state.setdefault("servers", {})
-    if not isinstance(servers, dict):
-        servers = {}
-        state["servers"] = servers
-    srv = servers.setdefault(name, {})
-    if not isinstance(srv, dict):
-        srv = {}
-        servers[name] = srv
-    srv["enabled"] = bool(enabled)
-    save_mcp_state(state, home)
-
-
 def apply_state_overrides(
     servers: dict[str, dict[str, Any]], home: Path | None = None
 ) -> dict[str, dict[str, Any]]:
-    """Apply machine-local server state overrides onto a manifest servers dict."""
+    """Apply machine-local server state overrides, then this machine's browser mode."""
+    from nexgen_core.browser_mode import apply_mode
+
     state = load_mcp_state(home)
     local_servers = state.get("servers")
-    if not isinstance(local_servers, dict) or not local_servers:
-        return dict(servers)
     merged: dict[str, dict[str, Any]] = dict(servers)
-    for name, overrides in local_servers.items():
+    for name, overrides in (local_servers if isinstance(local_servers, dict) else {}).items():
         if name in merged and isinstance(overrides, dict):
             merged[name] = {**merged[name], **overrides}
-    return merged
+    return apply_mode(merged, state, home)

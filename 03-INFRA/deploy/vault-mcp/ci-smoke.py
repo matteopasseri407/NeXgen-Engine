@@ -91,138 +91,152 @@ async def _smoke(http_client) -> None:
             missing = REQUIRED_TOOLS - names
             assert not missing, f"missing tools: {missing} (got {sorted(names)})"
 
-            created = _payload(
-                await session.call_tool(
-                    "create_note",
-                    {
-                        "note_path": "01-NOTES/ci-smoke.md",
-                        "content": "# CI smoke\n\nhello from ci\n",
-                        "message": "ci: smoke create",
-                    },
-                )
-            )
-            assert created.get("action") == "created", created
-            assert created.get("committed") is True, created
-
-            note = _payload(
-                await session.call_tool("read_note", {"note_ref": "01-NOTES/ci-smoke.md"})
-            )
-            assert "hello from ci" in note["content"], note
-            content_hash = note["content_hash"]
-
-            updated = _payload(
-                await session.call_tool(
-                    "update_note",
-                    {
-                        "note_ref": "01-NOTES/ci-smoke.md",
-                        "content": "# CI smoke\n\nupdated by ci\n",
-                        "expected_hash": content_hash,
-                        "message": "ci: smoke update",
-                    },
-                )
-            )
-            assert updated.get("action") == "updated", updated
-            assert updated.get("committed") is True, updated
-
-            # Section-level CAS: edit one section, the sibling must survive
-            # byte-identical and a stale section hash must be refused.
-            created_sections = _payload(
-                await session.call_tool(
-                    "create_note",
-                    {
-                        "note_path": "01-NOTES/ci-smoke-sections.md",
-                        "content": "# CI sections\n\nintro\n\n## Keep\n\nkeep body\n\n## Edit\n\nold body\n",
-                        "message": "ci: smoke sections create",
-                    },
-                )
-            )
-            assert created_sections.get("committed") is True, created_sections
-
-            section_note = _payload(
-                await session.call_tool(
-                    "read_note", {"note_ref": "01-NOTES/ci-smoke-sections.md"}
-                )
-            )
-            by_heading = {s["heading"]: s for s in section_note.get("sections", [])}
-            assert "## Edit" in by_heading and "## Keep" in by_heading, section_note
-
-            section_updated = _payload(
-                await session.call_tool(
-                    "update_section",
-                    {
-                        "note_ref": "01-NOTES/ci-smoke-sections.md",
-                        "section_heading": "## Edit",
-                        "content": "## Edit\n\nnew body from ci\n",
-                        "expected_hash": by_heading["## Edit"]["content_hash"],
-                        "message": "ci: smoke section update",
-                    },
-                )
-            )
-            assert section_updated.get("action") == "updated_section", section_updated
-            assert section_updated.get("committed") is True, section_updated
-
-            after = _payload(
-                await session.call_tool(
-                    "read_note", {"note_ref": "01-NOTES/ci-smoke-sections.md"}
-                )
-            )
-            assert "new body from ci" in after["content"], after
-            assert "keep body" in after["content"], after
-
-            stale = await session.call_tool(
-                "update_section",
-                {
-                    "note_ref": "01-NOTES/ci-smoke-sections.md",
-                    "section_heading": "## Edit",
-                    "content": "## Edit\n\nmust not land\n",
-                    "expected_hash": by_heading["## Edit"]["content_hash"],
-                    "message": "ci: must be refused",
-                },
-            )
-            stale_body = ""
-            if stale.content:
-                stale_body = getattr(stale.content[0], "text", "") or ""
-            assert _is_error(stale) or "expected_hash" in stale_body, (
-                f"stale section hash was not refused: is_error={_is_error(stale)} body={stale_body!r}"
-            )
-
-            # Write-time advisory: a dead wikilink is reported, never blocked.
-            advisory = _payload(
-                await session.call_tool(
-                    "create_note",
-                    {
-                        "note_path": "01-NOTES/ci-smoke-advisory.md",
-                        "content": "# Advisory\n\nvedi [[ci-ghost-target]]\n",
-                        "message": "ci: smoke advisory",
-                    },
-                )
-            )
-            assert advisory.get("committed") is True, advisory
-            unresolved = [e.get("target") for e in advisory.get("unresolved_links", [])]
-            assert unresolved == ["ci-ghost-target"], advisory
-
-            # Orientation tool: token-bounded structural overview.
-            overview = _payload(await session.call_tool("map_overview", {}))
-            assert "notes" in overview and "hubs" in overview, overview
-            assert "broken_count" in overview and "orphans_count" in overview, overview
-
-            # Guardrail: the write-exclusion for 99-SECRETS must hold.
-            refused = await session.call_tool(
-                "create_note",
-                {
-                    "note_path": "99-SECRETS/should-never-land.md",
-                    "content": "nope",
-                    "message": "ci: must be refused",
-                },
-            )
-            body = ""
-            if refused.content:
-                body = getattr(refused.content[0], "text", "") or ""
-            assert _is_error(refused) or "error" in body.lower() or "refus" in body.lower(), (
-                f"write into 99-SECRETS was not refused: is_error={_is_error(refused)} body={body!r}"
-            )
+            await _check_note(session)
+            by_heading = await _create_section_fixture(session)
+            await _check_sections(session, by_heading)
+            await _check_advisory_and_guardrail(session)
 
     print("vault-mcp smoke: OK")
+
+
+async def _check_note(session) -> None:
+    created = _payload(
+        await session.call_tool(
+            "create_note",
+            {
+                "note_path": "01-NOTES/ci-smoke.md",
+                "content": "# CI smoke\n\nhello from ci\n",
+                "message": "ci: smoke create",
+            },
+        )
+    )
+    assert created.get("action") == "created", created
+    assert created.get("committed") is True, created
+
+    note = _payload(
+        await session.call_tool("read_note", {"note_ref": "01-NOTES/ci-smoke.md"})
+    )
+    assert "hello from ci" in note["content"], note
+    content_hash = note["content_hash"]
+
+    updated = _payload(
+        await session.call_tool(
+            "update_note",
+            {
+                "note_ref": "01-NOTES/ci-smoke.md",
+                "content": "# CI smoke\n\nupdated by ci\n",
+                "expected_hash": content_hash,
+                "message": "ci: smoke update",
+            },
+        )
+    )
+    assert updated.get("action") == "updated", updated
+    assert updated.get("committed") is True, updated
+
+
+async def _create_section_fixture(session):
+    # Section-level CAS: edit one section, the sibling must survive
+    # byte-identical and a stale section hash must be refused.
+    created_sections = _payload(
+        await session.call_tool(
+            "create_note",
+            {
+                "note_path": "01-NOTES/ci-smoke-sections.md",
+                "content": "# CI sections\n\nintro\n\n## Keep\n\nkeep body\n\n## Edit\n\nold body\n",
+                "message": "ci: smoke sections create",
+            },
+        )
+    )
+    assert created_sections.get("committed") is True, created_sections
+
+    section_note = _payload(
+        await session.call_tool(
+            "read_note", {"note_ref": "01-NOTES/ci-smoke-sections.md"}
+        )
+    )
+    by_heading = {s["heading"]: s for s in section_note.get("sections", [])}
+    assert "## Edit" in by_heading and "## Keep" in by_heading, section_note
+    return by_heading
+
+
+async def _check_sections(session, by_heading) -> None:
+    section_updated = _payload(
+        await session.call_tool(
+            "update_section",
+            {
+                "note_ref": "01-NOTES/ci-smoke-sections.md",
+                "section_heading": "## Edit",
+                "content": "## Edit\n\nnew body from ci\n",
+                "expected_hash": by_heading["## Edit"]["content_hash"],
+                "message": "ci: smoke section update",
+            },
+        )
+    )
+    assert section_updated.get("action") == "updated_section", section_updated
+    assert section_updated.get("committed") is True, section_updated
+
+    after = _payload(
+        await session.call_tool(
+            "read_note", {"note_ref": "01-NOTES/ci-smoke-sections.md"}
+        )
+    )
+    assert "new body from ci" in after["content"], after
+    assert "keep body" in after["content"], after
+
+    stale = await session.call_tool(
+        "update_section",
+        {
+            "note_ref": "01-NOTES/ci-smoke-sections.md",
+            "section_heading": "## Edit",
+            "content": "## Edit\n\nmust not land\n",
+            "expected_hash": by_heading["## Edit"]["content_hash"],
+            "message": "ci: must be refused",
+        },
+    )
+    stale_body = ""
+    if stale.content:
+        stale_body = getattr(stale.content[0], "text", "") or ""
+    assert _is_error(stale) or "expected_hash" in stale_body, (
+        f"stale section hash was not refused: is_error={_is_error(stale)} body={stale_body!r}"
+    )
+
+
+async def _check_advisory_and_guardrail(session) -> None:
+    # Write-time advisory: a dead wikilink is reported, never blocked.
+    advisory = _payload(
+        await session.call_tool(
+            "create_note",
+            {
+                "note_path": "01-NOTES/ci-smoke-advisory.md",
+                "content": "# Advisory\n\nvedi [[ci-ghost-target]]\n",
+                "message": "ci: smoke advisory",
+            },
+        )
+    )
+    assert advisory.get("committed") is True, advisory
+    unresolved = [e.get("target") for e in advisory.get("unresolved_links", [])]
+    assert unresolved == ["ci-ghost-target"], advisory
+
+    # Orientation tool: token-bounded structural overview.
+    overview = _payload(await session.call_tool("map_overview", {}))
+    assert "notes" in overview and "hubs" in overview, overview
+    assert "broken_count" in overview and "orphans_count" in overview, overview
+
+    # Guardrail: the write-exclusion for 99-SECRETS must hold.
+    refused = await session.call_tool(
+        "create_note",
+        {
+            "note_path": "99-SECRETS/should-never-land.md",
+            "content": "nope",
+            "message": "ci: must be refused",
+        },
+    )
+    body = ""
+    if refused.content:
+        body = getattr(refused.content[0], "text", "") or ""
+    assert _is_error(refused) or "error" in body.lower() or "refus" in body.lower(), (
+        f"write into 99-SECRETS was not refused: is_error={_is_error(refused)} body={body!r}"
+    )
 
 
 if __name__ == "__main__":

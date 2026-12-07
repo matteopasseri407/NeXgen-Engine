@@ -75,6 +75,13 @@
 
 schema_version: 2
 
+# Skills that are useful only with a module (or an MCP server) on. They ship switched off; when their
+# module or server is on and they are off, `nexgen doctor` says so with the command that turns them on.
+companion_skills:
+  nexgen-n8n: {module: n8n}
+  nexgen-ocr: {module: ocr}
+  nexgen-firecrawl: {server: firecrawl}
+
 modules:
   memory:
     label: "Memory: vault, rules and the vault-library MCP"
@@ -132,16 +139,6 @@ modules:
     # where the dependency watch reads it directly. Declaring it here too would be a second copy to keep
     # in step with the one that really runs.
 
-  council:
-    label: "AI Council (multi-model review, seats-driven)"
-    kind: feature
-    states: [absent, local]
-    env_gates: []
-    mcp_servers: []
-    stack: null
-    depends_on: [memory]
-    health: "nexgen council contract"
-
   local-lane:
     label: "Governed local lane (read-only, optional)"
     kind: feature
@@ -150,31 +147,6 @@ modules:
     mcp_servers: []
     stack: null
     depends_on: [memory]
-
-  openclaw:
-    label: "OpenClaw: the always-on channel bot and agent squad, alongside the GUI apps"
-    kind: feature
-    states: [absent, local]
-    # Bound to one machine: the gateway listens on that host's loopback, and
-    # the phone app pairs with it. Nothing about it travels to another host.
-    scope: host
-    env_gates: []
-    mcp_servers: []
-    stack: null
-    depends_on: [memory]
-    health: "nexgen openclaw doctor"
-    requires:
-      binaries: [node, npm]
-    # The version the engine configures against, read from the one file that
-    # holds it so the dependency watch and `nexgen openclaw doctor` cannot
-    # disagree about which version is expected.
-    upstream:
-      - name: openclaw
-        kind: npm
-        package: openclaw
-        pinned_in: agent-universal-layer/openclaw/pin.json
-        pattern: '"version":\s*"([^"]+)"'
-        latest: "npm:openclaw"
 
   sync:
     label: "Cross-machine sync (MULTI profile)"

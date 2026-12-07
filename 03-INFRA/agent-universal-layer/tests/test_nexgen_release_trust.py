@@ -486,7 +486,7 @@ def test_unattended_refuses_an_unsigned_release_and_moves_nothing(tmp_path, keyr
     assert result == 1
     assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
     error = capsys.readouterr().err
-    assert "unattended update refuses v0.2.0" in error and "nexgen-update --target 0.2.0" in error
+    assert "unattended update refuses v0.2.0" in error and "nexgen update --target 0.2.0" in error
 
 
 @needs_gpg

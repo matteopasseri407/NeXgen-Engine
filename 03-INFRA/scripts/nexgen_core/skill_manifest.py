@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -54,6 +55,43 @@ def _extract_frontmatter_description(path: Path) -> str:
     return ""
 
 
+def _engine_skill_dir(engine_root: Path, name: str) -> Path:
+    """Where the installed engine keeps the folder of the skill it ships under this name."""
+    return Path(engine_root) / "agent-universal-layer" / "skills" / name
+
+
+def shipped_skills_root(engine_root: Path) -> Path | None:
+    """The folder the installed engine ships its skills from, or None when that tree has none.
+
+    None means "this is not an engine tree" (a wrong root, a half install), not "it ships nothing": retiring every
+    `origin: engine` entry on a guess would hide a broken install behind a clean doctor.
+    """
+    root = Path(engine_root) / "agent-universal-layer" / "skills"
+    return root if root.is_dir() else None
+
+
+def retired_engine_entries(vault_data: Path, engine_root: Path) -> set[str]:
+    """The `origin: engine` entries this engine no longer ships: its folder is gone from the installed tree.
+
+    A release that drops a starter skill leaves every machine seeded before it declaring that skill: an update
+    would then fail its own doctor on a manifest the engine itself wrote, and undo the merge. The manifest is the
+    person's file and a machine that only reads the Vault may not commit to it, so the entry is never rewritten:
+    it is left out when the manifest is read (`load_entries`) and the sync takes its library link and views back.
+    One rule, in one place: a second reader deciding "is it shipped" is how the two answers drift apart.
+    """
+    if shipped_skills_root(engine_root) is None:
+        return set()
+    manifest_file = skills_manifest(vault_data)
+    if not manifest_file.is_file():
+        return set()
+    declared = load_skills_manifest(manifest_file).get("skills") or {}
+    return {
+        name for name, raw in declared.items()
+        if isinstance(raw, dict) and raw.get("origin") == "engine" and is_safe_skill_name(name)
+        and not (_engine_skill_dir(engine_root, name) / "SKILL.md").is_file()
+    }
+
+
 def load_entries(vault_data: Path, engine_root: Path, library_dir: Path) -> dict[str, SkillEntry]:
     """The declared skills, resolved to a source path and a description."""
     manifest_file = skills_manifest(vault_data)
@@ -61,6 +99,7 @@ def load_entries(vault_data: Path, engine_root: Path, library_dir: Path) -> dict
         return {}
 
     data = load_skills_manifest(manifest_file)
+    shipped_root = shipped_skills_root(engine_root)
     skills: dict[str, SkillEntry] = {}
     for name, raw in data.get("skills", {}).items():
         entry = SkillEntry(
@@ -82,7 +121,12 @@ def load_entries(vault_data: Path, engine_root: Path, library_dir: Path) -> dict
         if entry.origin == "vault":
             entry.source_path = vault_data / "03-INFRA" / "agent-universal-layer" / "skills" / name
         elif entry.origin == "engine":
-            entry.source_path = engine_root / "agent-universal-layer" / "skills" / name
+            entry.source_path = _engine_skill_dir(engine_root, name)
+            if (shipped_root is not None and is_safe_skill_name(name)
+                    and not (entry.source_path / "SKILL.md").is_file()):
+                # A skill this engine no longer ships: retired, not a manifest error (see
+                # `retired_engine_entries`). Reporting it as missing is what used to stop an update.
+                continue
 
         # Fallback to SKILL.md frontmatter description when not explicitly declared in manifest
         if not entry.description:
@@ -131,6 +175,28 @@ def desired(entries: dict[str, SkillEntry]) -> dict[str, SkillEntry]:
             if is_safe_skill_name(name) and belongs_here(entry)}
 
 
+def list_payload(home=None, vault_data=None, engine_root=None) -> dict[str, Any]:
+    """The declared skills in the one shape a bot reads: origin, exposure, targets, library, pin.
+
+    The rows come from `extensions`, which already answers provenance and pin
+    for `nexgen info`, so the JSON list cannot drift from the dashboard. Sorted
+    by name, as the human list is.
+    """
+    from nexgen_core import extensions
+    from nexgen_core.config import ConfigError
+    from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_state_dir, resolve_vault_data
+
+    resolved_home = resolve_home(home)
+    vault = resolve_vault_data(resolved_home, vault_data)
+    engine = resolve_engine_root(resolved_home, engine_root)
+    upstream = extensions._Upstream(resolve_state_dir(resolved_home))
+    rows, skills_error, _outside = extensions.skill_rows(vault, engine, resolved_home, upstream)
+    if skills_error:
+        raise ConfigError(skills_error)
+    keys = ("name", "origin", "exposure", "targets", "in_library", "pin")
+    return {"skills": [{key: row[key] for key in keys} for row in sorted(rows, key=lambda row: row["name"])]}
+
+
 def validate_entries(entries: dict[str, SkillEntry], vault_data: Path) -> list[str]:
     """Checks the manifest without writing anything, and says what's wrong.
 
@@ -160,7 +226,11 @@ def validate_entries(entries: dict[str, SkillEntry], vault_data: Path) -> list[s
                 problems.append(t("'{name}': github origin without 'commit'", name=name))
             elif not COMMIT_SHA_RE.match(entry.commit):
                 problems.append(
-                    t("'{name}': pin '{commit}' is not a full 40-character commit", name=name, commit=entry.commit)
+                    t(
+                        "'{name}': the pin '{commit}' is not a full 40-character commit. "
+                        "Put the full commit id in skills.manifest.yaml.",
+                        name=name, commit=entry.commit,
+                    )
                 )
         if entry.origin == "installer" and not entry.version:
             problems.append(t("'{name}': installer origin without 'version'", name=name))
