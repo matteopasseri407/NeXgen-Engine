@@ -1944,8 +1944,8 @@ MESSAGES: dict[str, str] = {
         'Ammetti ogni strumento di questo server come sola lettura',
     'Also adopt a copy that differs (it is kept in a backup folder)':
         'Prendi anche una copia diversa da quella del motore (resta in una cartella di copie)',
-    "Comma-separated CLIs (claude,codex,antigravity,opencode) or 'all' (the default)":
-        "Assistenti separati da virgola (claude,codex,antigravity,opencode) oppure 'all' (predefinito)",
+    "Comma-separated CLIs ({names}) or 'all' (the default)":
+        "Assistenti separati da virgola ({names}) oppure 'all' (predefinito)",
     "Comma-separated CLIs or 'all' (the default)":
         "Assistenti separati da virgola oppure 'all' (predefinito)",
     "Create or repair the environment from the engine's dependency list":
@@ -2333,4 +2333,17 @@ MESSAGES: dict[str, str] = {
     "Would start {model}": "Avvierei {model}",
     "Would keep {model} running": "Lascerei acceso {model}",
     " and stop: {names}": " e fermerei: {names}",
+    # --- DeepSeek Harness and OpenClaw, served again ---
+    "Move your own lines elsewhere and let 'nexgen sync' link {canon}, or keep this file and accept that "
+    "{cli_name} does not load the canonical rules.":
+        "Sposta altrove le tue righe e lascia che 'nexgen sync' colleghi {canon}, oppure tieni questo file e "
+        "accetta che {cli_name} non carichi le regole canoniche.",
+    "DeepSeek Harness has no native hook for it (only an experimental bridge that replays a Claude Code hook file "
+    "for the whole process), so the engine registers none: save by hand at the end of a session":
+        "DeepSeek Harness non ha un gancio proprio per questo (solo un ponte sperimentale che rilancia un file di "
+        "ganci di Claude Code per tutto il processo): il motore non ne registra, quindi salva a mano a fine sessione",
+    'instruction pointer {path} not aligned ({error}): {cli} reads the canonical rules only through a symlink, and a copy would stop following them':
+        'Puntatore istruzioni {path} non allineato ({error}): {cli} legge le regole canoniche solo attraverso un symlink, e una copia smetterebbe di seguirle',
+    "{cli_name}'s user-global instructions ({pointer_file}) are a real file, so {cli_name} reads those instead of the canonical AGENTS.md. The engine leaves it alone.":
+        "Le istruzioni user-global di {cli_name} ({pointer_file}) sono un file vero, quindi {cli_name} legge quelle invece degli AGENTS.md canonici. Il motore lo lascia com'è.",
 }
