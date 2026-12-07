@@ -53,3 +53,10 @@ def test_every_skill_the_core_names_ships() -> None:
     assert named - shipped == set()
     for skill in BORN_FROM_THE_SPLIT:
         assert skill in named, skill
+
+
+def test_the_writing_language_and_style_live_in_the_profile_template() -> None:
+    profile = (LAYER.parents[1] / "99-INDEX" / "USER-PROFILE.md").read_text(encoding="utf-8")
+    assert "Writing language and style" in profile
+    working_style = (SKILLS / "nexgen-working-style" / "SKILL.md").read_text(encoding="utf-8")
+    assert "99-INDEX/USER-PROFILE.md" in working_style
