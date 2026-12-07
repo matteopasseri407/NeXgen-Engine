@@ -165,77 +165,69 @@ class SkillMaterializer:
             if not directory.is_dir():
                 continue
             for candidate in sorted(directory.iterdir()):
-                try:
-                    name = candidate.name
-                    lib_source = self.library_dir / name
-                except OSError:
-                    continue
-                if is_foreign_skill(name):
-                    # Orca installed it into the same discovery folder: pruning it here
-                    # would take a skill away from the tool that owns it.
-                    continue
-                try:
-                    if candidate.is_symlink():
-                        try:
-                            candidate.resolve()
-                        except RuntimeError:
-                            # Symlink loop: a single corrupt link must not take
-                            # down the whole skills phase.
-                            continue
-                        try:
-                            lib_source.resolve()
-                        except (OSError, RuntimeError):
-                            pass
-                except OSError:
-                    continue
-                if not lib_source.is_dir() and not lib_source.is_symlink() and not lib_source.is_file():
-                    # No library entry at all: a dangling view-symlink that
-                    # still points at the library path is ours and safe to
-                    # take back (its target is already gone). Anything else
-                    # (a real folder, a foreign link) may hold someone's
-                    # work: reported by the orphans check, never touched.
-                    if candidate.is_symlink():
-                        try:
-                            raw_target = Path(os.readlink(candidate))
-                            target = raw_target if raw_target.is_absolute() else candidate.parent / raw_target
-                            points_at_library = target.resolve() == lib_source.resolve()
-                        except (OSError, RuntimeError):
-                            continue
-                        if points_at_library:
-                            try:
-                                candidate.unlink()
-                            except OSError:
-                                continue
-                            actions.append(t("Skill '{name}' removed with its library entry for {target}",
-                                             name=name, target=self._view_label(directory)))
-                    continue
-                entry = skills.get(name)
-                if entry is None:
-                    wanted = False
-                else:
-                    # `any`, not "the one runtime this folder belongs to": a
-                    # folder shared by two runtimes stays while either declares
-                    # the skill, and pruning on the first match deleted a view
-                    # the same cycle had just created for the other.
-                    wanted = bool(set(self._targets_of(directory)) & set(entry.targets or []))
-                if wanted:
-                    continue
-                try:
-                    ours = candidate.is_symlink() and candidate.resolve() == lib_source.resolve()
-                except (OSError, RuntimeError):
-                    continue
-                if not ours and not same_tree_content(lib_source, candidate):
-                    continue  # copia divergente: potrebbe contenere lavoro altrui
-                try:
-                    if candidate.is_symlink() or candidate.is_file():
-                        candidate.unlink()
-                    else:
-                        shutil.rmtree(candidate)
-                except OSError:
-                    continue
-                actions.append(t("Skill '{name}' is lazy again for {target}",
-                                 name=name, target=self._view_label(directory)))
+                self._remove_stale_view(candidate, directory, skills, actions)
         return actions
+
+    def _remove_missing_view(self, candidate: Path, lib_source: Path, directory: Path, actions: list[str]) -> None:
+        """Remove a dangling view only when it points at the missing library entry."""
+        if not candidate.is_symlink():
+            return
+        try:
+            raw_target = Path(os.readlink(candidate))
+            target = raw_target if raw_target.is_absolute() else candidate.parent / raw_target
+            points_at_library = target.resolve() == lib_source.resolve()
+        except (OSError, RuntimeError):  # nexgen: allow reason="an unreadable view is left untouched"
+            return
+        if points_at_library:
+            try:
+                candidate.unlink()
+            except OSError:  # nexgen: allow reason="a view that cannot be removed is left untouched"
+                return
+            actions.append(t("Skill '{name}' removed with its library entry for {target}",
+                             name=candidate.name, target=self._view_label(directory)))
+
+    def _remove_stale_view(self, candidate: Path, directory: Path, skills: dict[str, SkillEntry], actions: list[str]) -> None:
+        """Remove one obsolete view only when it is still owned by the engine."""
+        try:
+            name = candidate.name
+            lib_source = self.library_dir / name
+        except OSError:  # nexgen: allow reason="an unreadable candidate is left untouched"
+            return
+        if is_foreign_skill(name):
+            return
+        try:
+            if candidate.is_symlink():
+                try:
+                    candidate.resolve()
+                except RuntimeError:  # nexgen: allow reason="a symlink loop is left untouched"
+                    return
+                try:
+                    lib_source.resolve()
+                except (OSError, RuntimeError):  # nexgen: allow reason="an unreadable library target is checked below"
+                    pass
+        except OSError:  # nexgen: allow reason="an unreadable candidate is left untouched"
+            return
+        if not lib_source.is_dir() and not lib_source.is_symlink() and not lib_source.is_file():
+            self._remove_missing_view(candidate, lib_source, directory, actions)
+            return
+        entry = skills.get(name)
+        wanted = bool(set(self._targets_of(directory)) & set(entry.targets or [])) if entry is not None else False
+        if wanted:
+            return
+        try:
+            ours = candidate.is_symlink() and candidate.resolve() == lib_source.resolve()
+        except (OSError, RuntimeError):  # nexgen: allow reason="an unresolved view is left untouched"
+            return
+        if not ours and not same_tree_content(lib_source, candidate):
+            return
+        try:
+            if candidate.is_symlink() or candidate.is_file():
+                candidate.unlink()
+            else:
+                shutil.rmtree(candidate)
+        except OSError:  # nexgen: allow reason="a view that cannot be removed is left untouched"
+            return
+        actions.append(t("Skill '{name}' is lazy again for {target}", name=name, target=self._view_label(directory)))
 
     def desired(self) -> dict[str, SkillEntry]:
         """The manifest entries that concern whoever is using this machine, by name.
@@ -254,122 +246,100 @@ class SkillMaterializer:
         changes = 0
         for name, entry in desired.items():
             lib_dest = self.library_dir / name
-
-            # If the local source exists, link it into the library
             if entry.source_path and entry.source_path.is_dir():
-                if apply:
-                    try:
-                        linked = make_link_or_copy(entry.source_path, lib_dest)
-                    except OSError as exc:
-                        actions.append(ERROR + t(
-                            "skill '{name}': {error} (the other skills still materialize)",
-                            name=name, error=exc,
-                        ))
-                        continue
-                    if linked:
-                        changes += 1
-                        actions.append(t("Linked skill '{name}' into the library", name=name))
+                proceed, count = self._write_local_source(name, entry, lib_dest, apply, actions)
             elif entry.origin == "github" and entry.repo and entry.commit:
-                cache_dir = self.home / ".agents" / "cache" / "github-skills" / name
-                if not COMMIT_SHA_RE.match(entry.commit):
-                    actions.append(ERROR + t(
-                        "github skill '{name}': pin '{commit}' is not a full "
-                        "40-character commit, skipping the entry",
-                        name=name, commit=entry.commit,
-                    ))
-                    continue
-
-                clone_success = False
-                if apply:
-                    clone_success, problem = self.fetcher.ensure_github_checkout(cache_dir, entry)
-                    if problem:
-                        actions.append(problem)
-
-                if clone_success and apply:
-                    source = github_skill_source(cache_dir, entry)
-                    try:
-                        linked = make_link_or_copy(source, lib_dest)
-                    except OSError as exc:
-                        actions.append(ERROR + t(
-                            "skill '{name}': {error} (the other skills still materialize)",
-                            name=name, error=exc,
-                        ))
-                        continue
-                    if linked:
-                        changes += 1
-                        actions.append(t("Linked github skill '{name}' into the library", name=name))
-                    # Record the materialized pin even when the link was
-                    # already current: without this the doctor cannot tell a
-                    # fresh pin from a failed fetch that left stale bytes.
-                    try:
-                        self.fetcher._record_installed_version(name, entry.commit or "")
-                    except OSError as exc:
-                        actions.append(ERROR + str(exc))
-                        continue
-
+                proceed, count = self._write_github_source(name, entry, lib_dest, apply, actions)
             elif entry.origin == "installer" and apply:
-                if not allow_installer_exec:
-                    try:
-                        recorded = self.fetcher._installed_versions().get(name)
-                    except OSError:
-                        recorded = None
-                    if recorded == (entry.version or "") and lib_dest.is_dir():
-                        # Already at this pin: views below are refreshed
-                        # silently, no per-cycle warning noise.
-                        pass
-                    elif not lib_dest.is_dir():
-                        actions.append(WARN + t(
-                            "skill '{name}': its installer was not run (version {version}). Run 'nexgen skill sync' to install it",
-                            name=name, version=entry.version,
-                        ))
-                        continue
-                    else:
-                        actions.append(WARN + t(
-                            "skill '{name}': version {version} is not installed yet and the old one is kept. Run 'nexgen skill sync' to install it",
-                            name=name, version=entry.version,
-                        ))
-                        # Stale bytes: still refresh views so the skill stays
-                        # reachable, but never record the new pin here.
-                        pass
-                else:
-                    installed, note = self.fetcher.install_third_party(entry, lib_dest, self.discovery_dirs)
-                    if note:
-                        actions.append(note)
-                        if installed:
-                            changes += 1
-                    if not installed:
-                        continue
-
+                proceed, count = self._write_installer_source(name, entry, lib_dest, allow_installer_exec, actions)
             elif entry.origin == "upstream":
-                # Inventoried only, by design: the upstream installer owns
-                # the bytes (per-provider rendered variants, not
-                # vendorizable). Nothing to materialize; the doctor
-                # verifies the declared deps offline-safe.
                 continue
-
-            # Active view generation: every declared skill with materialized
-            # library content gets native views in the runtimes it names.
-            # Exposure does not gate discovery — a declared skill is always
-            # reachable; INDEX.md + on-demand reads route the loading, and
-            # the updater keeps third-party pins current.
+            else:
+                proceed, count = True, 0
+            changes += count
+            if not proceed:
+                continue
             if lib_dest.is_dir() and apply:
-                for target in entry.targets:
-                    target_dirs = list(self.dirs_by_target.get(target, ()))
-
-                    for tdir in target_dirs:
-                        dest = tdir / name
-                        try:
-                            linked = make_link_or_copy(lib_dest, dest)
-                        except OSError as exc:
-                            actions.append(ERROR + t(
-                                "skill '{name}': {error} (the other skills still materialize)",
-                                name=name, error=exc,
-                            ))
-                            continue
-                        if linked:
-                            changes += 1
-                            actions.append(t("Created active view '{name}' for {target}", name=name, target=target))
+                changes += self._write_active_views(name, entry, lib_dest, actions)
         return changes, actions
+
+    def _write_local_source(self, name: str, entry: SkillEntry, dest: Path, apply: bool, actions: list[str]) -> tuple[bool, int]:
+        """Link one local source into the shared library."""
+        if not apply:
+            return True, 0
+        try:
+            linked = make_link_or_copy(entry.source_path, dest)
+        except OSError as exc:
+            actions.append(ERROR + t("skill '{name}': {error} (the other skills still materialize)", name=name, error=exc))
+            return False, 0
+        if linked:
+            actions.append(t("Linked skill '{name}' into the library", name=name))
+        return True, int(bool(linked))
+
+    def _write_github_source(self, name: str, entry: SkillEntry, dest: Path, apply: bool, actions: list[str]) -> tuple[bool, int]:
+        """Fetch one pinned source, link it and record its materialized pin."""
+        cache_dir = self.home / ".agents" / "cache" / "github-skills" / name
+        if not COMMIT_SHA_RE.match(entry.commit):
+            actions.append(ERROR + t("github skill '{name}': pin '{commit}' is not a full "
+                                     "40-character commit, skipping the entry", name=name, commit=entry.commit))
+            return False, 0
+        clone_success = False
+        if apply:
+            clone_success, problem = self.fetcher.ensure_github_checkout(cache_dir, entry)
+            if problem:
+                actions.append(problem)
+        if not (clone_success and apply):
+            return True, 0
+        source = github_skill_source(cache_dir, entry)
+        try:
+            linked = make_link_or_copy(source, dest)
+        except OSError as exc:
+            actions.append(ERROR + t("skill '{name}': {error} (the other skills still materialize)", name=name, error=exc))
+            return False, 0
+        if linked:
+            actions.append(t("Linked github skill '{name}' into the library", name=name))
+        try:
+            self.fetcher._record_installed_version(name, entry.commit or "")
+        except OSError as exc:
+            actions.append(ERROR + str(exc))
+            return False, int(bool(linked))
+        return True, int(bool(linked))
+
+    def _write_installer_source(self, name: str, entry: SkillEntry, dest: Path, allow: bool, actions: list[str]) -> tuple[bool, int]:
+        """Install one pinned skill or keep its prior bytes when execution is disabled."""
+        if allow:
+            installed, note = self.fetcher.install_third_party(entry, dest, self.discovery_dirs)
+            if note:
+                actions.append(note)
+            return bool(installed), int(bool(note and installed))
+        try:
+            recorded = self.fetcher._installed_versions().get(name)
+        except OSError:
+            recorded = None
+        if recorded == (entry.version or "") and dest.is_dir():
+            return True, 0
+        if not dest.is_dir():
+            actions.append(WARN + t("skill '{name}': its installer was not run (version {version}). Run 'nexgen skill sync' to install it", name=name, version=entry.version))
+            return False, 0
+        actions.append(WARN + t("skill '{name}': version {version} is not installed yet and the old one is kept. Run 'nexgen skill sync' to install it", name=name, version=entry.version))
+        return True, 0
+
+    def _write_active_views(self, name: str, entry: SkillEntry, source: Path, actions: list[str]) -> int:
+        """Create each target view in the order declared by the manifest."""
+        changes = 0
+        for target in entry.targets:
+            target_dirs = list(self.dirs_by_target.get(target, ()))
+            for tdir in target_dirs:
+                dest = tdir / name
+                try:
+                    linked = make_link_or_copy(source, dest)
+                except OSError as exc:
+                    actions.append(ERROR + t("skill '{name}': {error} (the other skills still materialize)", name=name, error=exc))
+                    continue
+                if linked:
+                    changes += 1
+                    actions.append(t("Created active view '{name}' for {target}", name=name, target=target))
+        return changes
 
     def retire_engine_skills(self, skills: dict[str, SkillEntry]) -> list[str]:
         """Takes back the leftovers of an engine skill this engine no longer ships.
