@@ -139,7 +139,7 @@ def test_the_machine_role_carries_the_skill():
 
 def test_the_table_cites_the_final_names_and_the_three_common_words():
     _, body = _frontmatter()
-    body = body.replace("\|"\|", "|")
+    body = body.replace("\\|", "|")
 
     for command in ("nexgen secret status --json", "nexgen vault push --dry-run --json",
                     "nexgen vault groom apply --yes --json", "nexgen sync --dry-run --json", "--no-sync"):
