@@ -19,13 +19,16 @@ from nexgen_core.save_reminders import read_settings
 EXPECTED_EVENTS = {
     "claude": ("SessionStart", "PreCompact", "Stop"),
     "codex": ("PreCompact", "Stop"),
-    "antigravity": ("Stop",),
+    "antigravity": ("SessionStart", "Stop"),
     "opencode": ("compaction",),
 }
 
 UNSUPPORTED_EVENT_NOTES = {
     "codex": "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.",
-    "antigravity": "antigravity: no PreCompact (compaction) hook and no resume/compact SessionStart checkpoint in this CLI; only Stop is wired for save reminders.",
+    "antigravity": (
+        "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no "
+        "PreCompact (compaction) event; SessionStart and Stop are wired for save reminders."
+    ),
     "opencode": "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.",
 }
 

@@ -48,6 +48,8 @@ function briefingText() {
 process.stdin.on("error", () => process.exit(0));
 process.stdout.on("error", () => process.exit(0));
 
+const cli = process.argv[2] || "claude";
+
 const chunks = [];
 process.stdin.on("data", (c) => chunks.push(c));
 process.stdin.on("end", () => {
@@ -64,8 +66,9 @@ process.stdin.on("end", () => {
 
   if (name === "SessionStart") {
     const parts = [];
-    // Brief only when context was actually lost (resume/after-compact), not on fresh manual starts.
-    if (source === "resume" || source === "compact") {
+    // Brief only when context was actually lost (resume/after-compact) on Claude;
+    // Antigravity invokes SessionStart on new sessions only, with no source/resume field.
+    if (cli === "antigravity" || source === "resume" || source === "compact") {
       const briefing = briefingText();
       if (briefing) parts.push(briefing);
     }
@@ -74,11 +77,10 @@ process.stdin.on("end", () => {
 
   if (context) {
     try {
-      process.stdout.write(
-        JSON.stringify({
-          hookSpecificOutput: { hookEventName: name, additionalContext: context },
-        }) + "\n"
-      );
+      const output = cli === "antigravity"
+        ? { injectSteps: [{ systemMessage: { systemMessage: context } }] }
+        : { hookSpecificOutput: { hookEventName: name, additionalContext: context } };
+      process.stdout.write(JSON.stringify(output) + "\n");
     } catch {
       // ignore
     }

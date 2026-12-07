@@ -27,7 +27,13 @@ from nexgen_core.paths import (
     antigravity_settings,
 )
 from nexgen_core.runtimes.base import GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
-from nexgen_core.save_reminders import HOOK_TIMEOUT_SECONDS, SCRIPT_NAME, ReminderSettings
+from nexgen_core.save_reminders import (
+    BRIEFING_NAME,
+    CHECKPOINT_NAME,
+    HOOK_TIMEOUT_SECONDS,
+    SCRIPT_NAME,
+    ReminderSettings,
+)
 
 _IS_WINDOWS = platform.system() == "Windows"
 
@@ -159,12 +165,17 @@ class AntigravityRuntime(Runtime):
             return None  # neither `agy` nor the App/IDE ever launched here: the hook would have no reader
         hooks_path = self._hooks_path(home)
         adapter_dir = hooks_path.parent
-        files_changed = self.sync_reminder_files(adapter_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME,))
+        files_changed = self.sync_reminder_files(
+            adapter_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME, CHECKPOINT_NAME, BRIEFING_NAME),
+        )
         current = self._load_json(hooks_path, label="hooks.json") or {}
         # Relative to the hooks.json directory, which is Antigravity's working directory for hooks
         # (see the guardrail's command): no quotes for `agy` on Windows to pass literally to node.
         desired = {
             "enabled": True,
+            "SessionStart": [{
+                "type": "command", "command": f"node {CHECKPOINT_NAME} antigravity", "timeout": HOOK_TIMEOUT_SECONDS,
+            }],
             "Stop": [{
                 "type": "command", "command": f"node {SCRIPT_NAME} antigravity stop", "timeout": HOOK_TIMEOUT_SECONDS,
             }],
@@ -180,13 +191,16 @@ class AntigravityRuntime(Runtime):
         return f"antigravity: save reminder {'registered in' if settings.enabled else 'removed from'} {hooks_path}"
 
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
-        """`Stop` when hooks.json carries our key with a handler for it (read-only, tolerant of a bad file)."""
+        """`SessionStart` and `Stop` when hooks.json carries our key with flat handlers for them."""
         try:
             entry = (self._load_json(self._hooks_path(home), label="hooks.json") or {}).get(_REMINDER_KEY)
         except GuardrailError:  # nexgen: allow reason="an unreadable hook file carries no reminder; the guardrail's own install reports the broken file"
             return ()
-        handlers = entry.get("Stop") if isinstance(entry, dict) and entry.get("enabled") is True else None
-        registered = isinstance(handlers, list) and any(
-            isinstance(h, dict) and SCRIPT_NAME in str(h.get("command", "")) for h in handlers
+        if not isinstance(entry, dict) or entry.get("enabled") is not True:
+            return ()
+        needles = {"SessionStart": CHECKPOINT_NAME, "Stop": SCRIPT_NAME}
+        return tuple(
+            event for event, needle in needles.items()
+            if isinstance(entry.get(event), list)
+            and any(isinstance(h, dict) and needle in str(h.get("command", "")) for h in entry[event])
         )
-        return ("Stop",) if registered else ()
