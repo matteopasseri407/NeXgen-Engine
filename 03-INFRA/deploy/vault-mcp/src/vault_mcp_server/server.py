@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import functools
 import json
 import sys
 import urllib.request
@@ -10,7 +9,6 @@ from urllib.parse import urlencode
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
@@ -18,16 +16,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
-from . import __version__
+from . import __version__, write_tools
 from .buildinfo import engine_commit
 from .clients import ClientRegistry, ClientsFileError
 from .config import Settings
-from .note_ref import resolve_note_ref
 from .security import McpSecurityMiddleware, _build_transport_security, _extract_token  # noqa: F401
 from .spaces import SpacesFileError
+from .tool_support import _note_ref_for_tool, _tool_errors
 from .vault import VaultService
-
-
 
 
 def _call_semantic(settings: Settings, query: str, limit: int) -> dict[str, Any]:
@@ -56,43 +52,6 @@ def _filter_semantic(data: Any, allowed: Any, limit: int) -> dict[str, Any]:
         if isinstance(hit, dict) and isinstance(hit.get("path"), str) and allowed(hit["path"])
     ]
     return {"query": data.get("query"), "results": hits[:limit]}
-
-
-def _note_ref_for_tool(**given: str | None) -> str:
-    """The reference the caller meant, or a `ToolError` the model can read and act on.
-
-    `resolve_note_ref` raises `ValueError` so it stays testable without the
-    MCP runtime, but the SDK answers any other exception with a bare
-    "Error executing tool <name>": the diagnostic reaches the model only as
-    the SDK's `ToolError`.
-    """
-    try:
-        return resolve_note_ref(**given)
-    except ValueError as exc:
-        raise ToolError(str(exc)) from exc
-
-
-def _tool_errors(tool):
-    """Answer a vault failure as a `ToolError` the model can read and act on.
-
-    Every message `vault.py` raises already carries the reason and the next
-    step, and it must stay free of the MCP runtime to be testable on its own.
-    The SDK turns any other exception into the bare "Error executing tool
-    <name>", so without this wrapper the model reads a failure it cannot
-    diagnose and pays for a blind retry; a `ToolError`'s text is what it
-    gets instead.
-    """
-
-    @functools.wraps(tool)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        try:
-            return tool(*args, **kwargs)
-        except ToolError:
-            raise
-        except (OSError, ValueError, RuntimeError) as exc:
-            raise ToolError(str(exc)) from exc
-
-    return wrapper
 
 
 def create_server(settings: Settings) -> tuple[MCPServer, VaultService]:
@@ -147,8 +106,7 @@ def create_server(settings: Settings) -> tuple[MCPServer, VaultService]:
     _register_read_related(mcp, vault, READ_ONLY)
     _register_semantic(mcp, vault, settings, READ_ONLY)
     if settings.write_enabled:
-        _register_write_primary(mcp, vault, MUTATING)
-        _register_write_updates(mcp, vault, MUTATING)
+        write_tools.register(mcp, vault, MUTATING)
 
     return mcp, vault
 
@@ -254,113 +212,6 @@ def _register_semantic(mcp, vault, settings, READ_ONLY):
                     if any(str(r.get("path", "")).startswith(p) for p in prefixes)
                 ]
             return data
-
-
-def _register_write_primary(mcp, vault, MUTATING):
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def create_note(
-        content: str,
-        note_path: str | None = None,
-        note_ref: str | None = None,
-        path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Create a new Markdown note and commit it to Git. Refuses to overwrite existing notes. Takes the note's relative path under `note_path` or the same names as read_note."""
-
-        return vault.create_note(
-            note_path=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            message=message,
-        )
-
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def append_note(
-        content: str,
-        note_path: str | None = None,
-        note_ref: str | None = None,
-        path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Append Markdown content to a note, or create it if missing, then commit it to Git. Takes the note under `note_path` or the same names as read_note."""
-
-        return vault.append_note(
-            note_path=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            message=message,
-        )
-
-
-def _register_write_updates(mcp, vault, MUTATING):
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def update_note(
-        content: str,
-        expected_hash: str,
-        note_ref: str | None = None,
-        path: str | None = None,
-        note_path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Replace an existing note only when expected_hash matches the current full content hash. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`."""
-
-        return vault.update_note(
-            note_ref=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            expected_hash=expected_hash,
-            message=message,
-        )
-
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def update_section(
-        content: str,
-        expected_hash: str,
-        section_heading: str | None = None,
-        section: str | None = None,
-        note_ref: str | None = None,
-        path: str | None = None,
-        note_path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Replace ONE section of a note (its ATX heading plus body and subsections) when expected_hash matches that section's current hash from read_note's `sections`. Prefer this over update_note for surgical edits: smaller diffs, and concurrent edits to other sections stay valid. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`."""
-
-        return vault.update_section(
-            note_ref=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            section_heading=_section_for_tool(section_heading, section),
-            content=content,
-            expected_hash=expected_hash,
-            message=message,
-        )
-
-
-def _section_for_tool(section_heading: str | None, section: str | None) -> str:
-    """`update_section` takes the heading under read_note's name too.
-
-    read_note calls it `section` and update_section `section_heading`, and a model
-    that has just read a section reuses the name it saw: that call used to fail
-    validation (seen in practice). Both name the same thing; two different values
-    are refused rather than guessed between.
-    """
-    if section_heading and section and section_heading != section:
-        raise ValueError("section_heading and section name different sections: pass one")
-    heading = section_heading or section
-    if not heading:
-        raise ValueError("update_section needs the section's heading: pass section_heading (or section)")
-    return heading
 
 
 def _health_body() -> dict[str, Any]:
