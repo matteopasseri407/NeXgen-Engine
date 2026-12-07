@@ -145,4 +145,6 @@ class GitMixin:
             text=True, encoding="utf-8", errors="replace",
             env=env,
             timeout=30,
+            # A server started without a console on Windows would open a window for every git it runs.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
