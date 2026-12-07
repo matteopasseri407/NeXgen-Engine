@@ -45,6 +45,7 @@ from nexgen_core.bootstrap_desktop import (  # noqa: E402,F401 - moved out; re-e
     print_desktop_stubs,
 )
 from nexgen_core.bootstrap_secrets import _ask, wire_absorbed_secrets  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import browser_mode  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.first_run import (  # noqa: E402 - sys.path shim for cloned checkout
     align_now,
     commit_setup,
@@ -413,6 +414,9 @@ def _apply_setup(
     steps.append(("profile", message))
     steps.append(("remotes", write_remotes(root, profile=profile)[1]))
     steps.append(("skills", seed_skill_manifest(root)[1]))
+    browser = browser_mode.choose_headless(root)
+    if browser:
+        steps.append(("browser", browser))
 
     note = install_launchers(root)
     if note:
