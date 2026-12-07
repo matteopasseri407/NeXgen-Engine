@@ -63,7 +63,7 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, update_window, updater_checks, updater_exec, updater_lock, updater_memory, updater_merge, updater_plan, updater_repo, updater_rollback, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_checks, updater_cli, updater_exec, updater_lock, updater_memory, updater_merge, updater_plan, updater_repo, updater_rollback, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -192,53 +192,7 @@ def _confirm(input_fn: Callable[[str], str], *, current: str, target: str) -> bo
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="nexgen-update",
-        description=t("Check and deliberately install a released NeXgen Engine tag."),
-    )
-    parser.add_argument(
-        "--check", "--dry-run", dest="check",
-        action="store_true",
-        help=t("check and show release notes without moving the installed branch"),
-    )
-    parser.add_argument("--yes", action="store_true", help=t("confirm the displayed update plan non-interactively"))
-    parser.add_argument(
-        "--allow-unverified",
-        action="store_true",
-        help=t("install even when the release signature cannot be verified (explicit opt-in, never default)"),
-    )
-    parser.add_argument(
-        "--unattended",
-        action="store_true",
-        help=t(
-            "apply a released update without a confirmation prompt, but only a "
-            "patch-level jump (same major.minor); refuses a minor or major "
-            "release instead of asking"
-        ),
-    )
-    parser.add_argument(
-        "--json", action="store_true",
-        help=t("print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr"),
-    )
-    parser.add_argument("--target", metavar="vX.Y.Z", help=t("install this released tag instead of the newest one"))
-    parser.add_argument(
-        "--channel",
-        choices=update_channel.CHANNELS,
-        default=None,
-        help=t(
-            "which NeXgen Engine this machine follows: stable (released tags, the default), "
-            "nightly (the tip of developer, signed and green on the CI gates it "
-            "requires) or beta (the newest signed commit the full nightly suite proved). "
-            "The nightly and beta channels are closed on an installation whose private "
-            "config does not open them. The choice is remembered; without the flag the remembered channel is used"
-        ),
-    )
-    parser.add_argument(
-        "--set-unattended-ceiling",
-        choices=CEILINGS,
-        help=t("remember on this machine how large a jump --unattended may take (a major one never), then exit"),
-    )
-    return parser
+    return updater_cli.build_parser(_host)
 
 
 def _report_post_merge_error(exc: PostMergeError, pin_file: Path | None) -> int:
