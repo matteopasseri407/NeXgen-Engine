@@ -10,6 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
+from nexgen_core import i18n  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core import renderer_cli  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import conventions, main  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.stack import runner  # noqa: E402 - sys.path shim for cloned checkout
@@ -22,6 +23,13 @@ servers:
     command: fake-cmd
     targets: [claude]
 """
+
+
+@pytest.fixture(autouse=True)
+def _english():
+    i18n.set_language("en")
+    yield
+    i18n.set_language(None)
 
 
 def _bot(capsys, *argv) -> tuple[int, dict]:
