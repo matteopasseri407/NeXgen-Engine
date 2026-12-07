@@ -62,7 +62,8 @@ servers:
     transport: stdio
     tier: core
     command: npx
-    args: ["-y", "@playwright/mcp@0.0.86", "--extension", "--background"]
+    args: ["-y", "@playwright/mcp@0.0.86", "--extension", "--background", "--no-webmcp"]
+    # `--no-webmcp`: a page cannot register tools for the agent (the option exists in 0.0.86).
     # The extension token is deliberately NOT declared here: an unset `${PLAYWRIGHT_MCP_EXTENSION_TOKEN}`
     # would turn into a required variable for every install that pairs the extension without one.
     # A session that exported it hands it to the direct mount; when the server is routed behind the

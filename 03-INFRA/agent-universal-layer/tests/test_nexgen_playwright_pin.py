@@ -33,7 +33,7 @@ def _manifest_playwright() -> dict:
 def test_the_manifest_runs_the_upstream_server_attached_through_the_extension():
     entry = _manifest_playwright()
     assert entry["command"] == "npx"
-    assert entry["args"] == ["-y", f"@playwright/mcp@{PINNED}", "--extension", "--background"]
+    assert entry["args"] == ["-y", f"@playwright/mcp@{PINNED}", "--extension", "--background", "--no-webmcp"]
     assert (entry["transport"], entry["tier"]) == ("stdio", "core")
 
 
