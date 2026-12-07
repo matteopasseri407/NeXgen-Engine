@@ -33,6 +33,16 @@ segreto in chat.
 5. **Il bot Machine.** Chiedigli lo stato: una riga, poi al massimo cinque righe di numeri. Chiedigli di preparare Orca e
    percorre `nexgen orca plan`, chiedendo prima di ogni passo.
 
+### A lavoro finito
+
+Chiedi al bot Machine di sparecchiare. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
+prova, e perché ognuno degli altri resta. Dopo il tuo sì, `--apply` toglie quelli che si possono togliere, uno alla
+volta: nessuno dentro (nessun worker, nessun agente), niente fuori dai commit, nessun file ignorato che andrebbe perso,
+e il contenuto già in `origin/developer` (o nel ramo predefinito). Non forza mai, non cancella rami e non tocca il
+workspace principale né quelli di cartella; i terminali senza agente di un workspace tolto si chiudono con lui. Orca ha
+anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
+su un computer.
+
 Per ogni altro computer ripeti i passi da 1 a 3 e il 5. Il Coordinator sta sul server, quindi a una workstation vengono
 offerti il Developer e un bot Machine col nome di quel computer.
 

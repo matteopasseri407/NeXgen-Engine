@@ -32,6 +32,15 @@ outside the chat until you say so, saves durable facts to the Vault without bein
 5. **The Machine bot.** Ask it for the status: one line, then at most five lines of numbers. Ask it to prepare Orca and it
    walks `nexgen orca plan`, asking before each step.
 
+### When the work is done
+
+Ask the Machine bot to clear the table. `nexgen orca clean` only lists: which workspaces can go, with the proof, and why
+each other one stays. After your yes, `--apply` removes those that can go, one at a time: nobody inside (no worker, no
+agent), nothing uncommitted, no ignored file that would be lost, and the content already in `origin/developer` (or the
+default branch). It never forces, never deletes a branch, and never touches the main or a folder workspace; the plain
+terminals of a removed workspace close with it. Orca also has an automatic cleanup in Settings → Workspace Cleanup,
+off by default. Keep at most 4 workers at once on one computer.
+
 For each further computer, repeat steps 1 to 3 and 5. The Coordinator lives on the server, so a workstation is offered
 the Developer and a Machine bot named after that computer.
 

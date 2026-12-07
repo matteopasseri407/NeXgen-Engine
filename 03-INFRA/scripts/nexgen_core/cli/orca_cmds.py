@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 from nexgen_core import orca_plan, team_plan
+from nexgen_core.cli import orca_clean_cmds
 from nexgen_core.cli.team_cmds import orca_json
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data
@@ -52,6 +53,7 @@ def register(sub) -> None:
     p = sub.add_parser("orca", help=t("Preparing Orca for this machine"))
     osub = p.add_subparsers(dest="orca_command", metavar="verb")
     p.set_defaults(func=lambda a: (p.print_help(), 0)[1])
+    orca_clean_cmds.register(osub)
 
     q = osub.add_parser("plan", help=t("List the steps that prepare Orca here, with their state and who runs each"))
     q.add_argument("--json", action="store_true", help=t("Output in JSON format"))

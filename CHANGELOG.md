@@ -10,6 +10,13 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen orca clean` lists the Orca workspaces that can go, with the proof, and why the others stay; `--apply` removes them one at a time, never forced, keeping every branch.
+- `check_engine.py` runs below normal priority, children included (`NEXGEN_LOW_PRIORITY=0` keeps it normal).
+- At most 2 test runs at once on one computer (`NEXGEN_TEST_SLOTS`); the others wait and say so. Off in CI.
+- The `nexgen-orchestrate` skill caps local workers at 4, keeps their tests to the files they touched, and ends a wave with `nexgen orca clean`.
+
 ## [4.0.1] - 2026-12-07
 
 ### Fixed
