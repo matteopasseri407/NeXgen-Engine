@@ -10,6 +10,7 @@ from pathlib import Path
 
 from nexgen_core.git_ops import run_git
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 
 INTEGRATION_REF = "developer"
 
@@ -93,6 +94,7 @@ def sync_developer(repository: str) -> int:
              "-f", "base=developer", "-f", "head=main",
              "-f", "commit_message=Merge main into developer"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=120,
+            **no_window_kwargs(),
         )
     except (OSError, subprocess.TimeoutExpired):
         print(t("Realignment not verified. Check the sync-developer workflow on GitHub."), file=sys.stderr)

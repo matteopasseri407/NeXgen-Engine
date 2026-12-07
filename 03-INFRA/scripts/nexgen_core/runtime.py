@@ -36,6 +36,7 @@ from pathlib import Path
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.files import atomic_write_text
+from nexgen_core.processes import no_window_kwargs
 
 #: Importable module -> the distribution that provides it. The first column is
 #: what is checked, the second what a person is told to install.
@@ -158,6 +159,7 @@ def _bootstrap_pip(python: Path, runtime_dir: Path, run: Runner) -> None:
     bootstrapped = run(
         [str(python), "-m", "ensurepip", "--upgrade"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     if bootstrapped.returncode != 0:
         raise RuntimeProvisionError(
@@ -171,6 +173,7 @@ def _has_pip(python: Path, run: Runner) -> bool:
     probe = run(
         [str(python), "-m", "pip", "--version"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return probe.returncode == 0
 
@@ -185,7 +188,7 @@ def verify(python: Path, *, run: Runner = subprocess.run) -> list[str]:
         "    except (ImportError, ValueError):\n        return False\n"
         "print(','.join(m for m in mods if not has(m)))\n"
     )
-    proc = run([str(python), "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
+    proc = run([str(python), "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False, **no_window_kwargs())
     if proc.returncode != 0:
         raise RuntimeProvisionError(f"the provisioned interpreter does not run: {_tail(proc)}")
     return [m for m in proc.stdout.strip().split(",") if m]
@@ -233,7 +236,7 @@ def _create_runtime(uv: str | None, base_python: str | None, runtime_dir: Path, 
     log(f"runtime: creating {runtime_dir}" + (" with uv" if uv else ""))
     try:
         made = run(_create_environment(uv, base_python, runtime_dir),
-                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
+                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False, **no_window_kwargs())
     except OSError as exc:
         raise RuntimeProvisionError(_creation_failure(uv, base_python, str(exc))) from exc
     if made.returncode != 0:
@@ -276,6 +279,7 @@ def ensure_runtime(
         _install_dependencies(uv, python, dependencies),
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PIP_TIMEOUT_SECONDS, check=False,
         cwd=str(runtime_dir),
+        **no_window_kwargs(),
     )
     if installed.returncode != 0:
         escape = " Remove uv from PATH to install them with pip instead." if uv else ""

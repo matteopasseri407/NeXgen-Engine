@@ -23,6 +23,8 @@ from .essence import differs_in_code
 from .gitutil import git, show
 from .violations import CODE_EXT, SHELL_EXT, TEST_PATH, Violation
 
+from nexgen_core.processes import no_window_kwargs
+
 FIX = re.compile(r"^fix(\([^)]*\))?!?:", re.IGNORECASE)
 NO_TEST = re.compile(r'nexgen:\s*no-test\s+reason="[^"]{10,}"')
 TIMEOUT = 600
@@ -81,7 +83,7 @@ def _run(root: Path, rev: str, tests: list[str], command: str, new_tests_from: s
                 (tree / test).parent.mkdir(parents=True, exist_ok=True)
                 atomic_write_text(tree / test, git(root, "show", f"{new_tests_from}:{test}"))
             return subprocess.run([*argv, *tests], cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                  timeout=TIMEOUT, env=_child_env(), stdin=subprocess.DEVNULL)
+                                  timeout=TIMEOUT, env=_child_env(), stdin=subprocess.DEVNULL, **no_window_kwargs())
         finally:
             git(root, "worktree", "remove", "--force", str(tree), check=False)
 

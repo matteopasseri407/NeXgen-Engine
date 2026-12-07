@@ -20,6 +20,7 @@ from pathlib import Path
 from nexgen_core.checks.instruction_limits_checks import INSTRUCTION_READERS
 from nexgen_core.i18n import t
 from nexgen_core.paths import mcp_manifest
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
 
 COMMAND_TIMEOUT_SECONDS = 5  #: a reporting command; anything slower is a hang
@@ -41,7 +42,7 @@ def _run(binary: str, *args: str) -> "subprocess.CompletedProcess[str] | None":
     try:
         return subprocess.run([binary, *args], capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=COMMAND_TIMEOUT_SECONDS,
-                              stdin=subprocess.DEVNULL, check=False)
+                              stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
     except (OSError, subprocess.SubprocessError):  # nexgen: allow reason="a missing or hung CLI is the answer this check reports"
         return None
 

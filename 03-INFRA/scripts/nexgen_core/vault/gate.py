@@ -32,6 +32,7 @@ from nexgen_core.files import atomic_write_text
 from nexgen_core.git_ops import run_git
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.vault.git_utils import git
 
 CLONE_TIMEOUT_SECONDS = 300
@@ -132,6 +133,7 @@ def prepare_clone(vault: Path, state_dir: Path, timestamp: str) -> Path:
         ["git", "clone", "-q", str(vault), str(clone_dir)],
         check=True,
         timeout=CLONE_TIMEOUT_SECONDS,
+        **no_window_kwargs(),
     )
     git(clone_dir, "remote", "remove", "origin")
     return clone_dir

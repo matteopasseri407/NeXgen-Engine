@@ -11,6 +11,7 @@ from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
 from nexgen_core.paths import resolve_home
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.tools.required_rules import DEFAULT_RULES, missing_signatures
 
@@ -307,7 +308,7 @@ def _opencode_store_keys() -> dict[str, set[str]] | None:
         return None
     try:
         proc = subprocess.run([binary, "auth", "export", "--standalone"], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False)
+                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
         creds = json.loads(proc.stdout) if proc.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):  # nexgen: allow reason="an unreadable store is not compared: the auth.json check still runs"
         return None

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nexgen_core.modules import ModuleDef
+from nexgen_core.processes import no_window_kwargs
 
 # Requirement kinds that make INSTALLING impossible, as opposed to those that
 # only decide whether the module can RUN right now. Free VRAM, group
@@ -53,6 +54,7 @@ def _run(args: Sequence[str], timeout: int = 30) -> subprocess.CompletedProcess 
             errors="replace",
             timeout=timeout,
             check=False,
+            **no_window_kwargs(),
         )
     except (OSError, subprocess.SubprocessError):  # nexgen: allow reason="command error returns None so callers report or handle it"
         return None
@@ -67,6 +69,7 @@ def _free_gpu_mb() -> int | None:
         proc = subprocess.run(
             [nvidia_smi, "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, check=False,
+            **no_window_kwargs(),
         )
     except (OSError, subprocess.SubprocessError):  # nexgen: allow reason="nvidia-smi failure returns None so check_requirements reports undetermined"
         return None
@@ -182,6 +185,7 @@ def run_health_check(module: ModuleDef, timeout: int = 60) -> tuple[bool | None,
         proc = subprocess.run(  # noqa: S602 - doctor-only, vault-owned manifest string
             module.health, shell=True, cwd=str(cwd) if cwd else None,
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
+            **no_window_kwargs(),
         )
     except subprocess.TimeoutExpired:
         return False, f"health command timed out after {timeout}s"

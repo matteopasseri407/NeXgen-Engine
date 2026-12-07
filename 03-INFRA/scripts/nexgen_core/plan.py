@@ -42,6 +42,7 @@ from nexgen_core.paths import (
     resolve_home,
     resolve_vault_data,
 )
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import Severity
 
 
@@ -271,6 +272,7 @@ def _plan_revision(plan: SyncPlan, vault: Path) -> None:
         head = subprocess.run(
             ["git", "-C", str(vault), "rev-parse", "--short", "HEAD"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
+            **no_window_kwargs(),
         )
         if head.returncode == 0:
             plan.commit = head.stdout.strip()

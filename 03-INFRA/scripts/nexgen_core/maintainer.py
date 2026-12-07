@@ -29,6 +29,7 @@ from pathlib import Path
 
 from nexgen_core.i18n import t
 from nexgen_core.paths import ENGINE_SUBDIR, is_inside, remotes_config, resolve_engine_root, resolve_vault_data
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.release_trust import (
     SIGNERS_FILE,
     TRUST_RELPATH,
@@ -136,6 +137,7 @@ def _git(repo: Path | None, *args: str) -> str:
     done = subprocess.run(
         argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=GIT_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return done.stdout.strip() if done.returncode == 0 else ""
 
@@ -148,6 +150,7 @@ def _default_gpg_fingerprint() -> str:
     done = subprocess.run(
         [gpg, "--list-secret-keys", "--with-colons"], capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=GPG_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     if done.returncode != 0:
         return ""
@@ -199,6 +202,7 @@ def _derived_public_key(path: Path) -> str:
     done = subprocess.run(
         [keygen, "-y", "-f", str(path)], capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=KEYGEN_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return done.stdout.strip() if done.returncode == 0 else ""
 

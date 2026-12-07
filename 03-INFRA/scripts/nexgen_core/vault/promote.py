@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from nexgen_core.files import atomic_write_text
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.vault.coverage import BACKLOG_NOTE
 from nexgen_core.vault.git_utils import git
 
@@ -123,6 +124,7 @@ def run_publish(vault: Path, engine_scripts: Path) -> subprocess.CompletedProces
         text=True, encoding="utf-8", errors="replace",
         timeout=PUBLISH_TIMEOUT_SECONDS,
         check=False,
+        **no_window_kwargs(),
     )
 
 
