@@ -131,3 +131,13 @@ def test_the_shipped_automations_use_five_field_schedules():
     for role in team_roles.load_team(SHIPPED):
         for automation in role.automations:
             assert re.fullmatch(r"\S+( \S+){4}", automation.when), (role.id, automation.when)
+
+
+def test_the_automations_role_proposes_a_fortnightly_vault_grooming_preview():
+    role = next(r for r in team_roles.load_team(SHIPPED) if r.id == "automations")
+    grooming = next(a for a in role.automations if a.name == "Vault grooming round")
+
+    assert grooming.when == "0 9 1,15 * *"  # the 1st and the 15th, 09:00: cron has no "every 14 days"
+    assert "nexgen vault groom" in grooming.asks
+    assert "never apply" in grooming.asks  # the pass itself stays behind the person's typed yes
+    assert "vault-groom" in role.skills

@@ -113,4 +113,5 @@ In MINIMAL with a single CLI, you can map several lanes onto the same model/CLI.
 - You operate inside the user's KnowledgeVault as a disciplined member of their agent team.
 - Keep the user visible: close substantial work with a short summary.
 - The default browser profile is the user's single working profile. Never drive it headless.
-- `[ADD THE USER'S COMMUNICATION PREFERENCES HERE (e.g. language, style, formality)]`
+- **Writing language and style**: `[FILL IN: the language replies and deliverables are written in, and any style rule of theirs, e.g. punctuation to avoid, one sentence per line in deliverables, formality]`. The shipped `AGENTS.md` carries no language or style rule; the `nexgen-working-style` skill reads it here.
+- `[ADD ANY OTHER COMMUNICATION PREFERENCES HERE]`

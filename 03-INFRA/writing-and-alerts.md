@@ -6,7 +6,7 @@
 
 ## Writing voice (moved from the bootstrap)
 
-**Writing voice (humanize every artifact, not chat).** The trigger is not "always", it is three concrete cases. One, you produce an artifact for the user (CV, cover text, post, copy, email, doc, any deliverable they will use, send, or publish). Two, they hand you a text and ask you to fix, edit, or review it. Three, you fill in a form or application on their behalf. In those cases, load whatever editing skill the user has registered for this (`agent-skill find humanize`), then strip the AI tells while keeping meaning, coverage and the user's voice. With no such skill installed, the inline rules below are the whole contract. Plain back-and-forth chat with the user stays lighter.
+**Writing voice (humanize every artifact, not chat).** The trigger is not "always", it is three concrete cases. One, you produce an artifact for the user (CV, cover text, post, copy, email, doc, any deliverable they will use, send, or publish). Two, they hand you a text and ask you to fix, edit, or review it. Three, you fill in a form or application on their behalf. In those cases, load whatever editing skill the user has registered for this (`nexgen skill find humanize`), then strip the AI tells while keeping meaning, coverage and the user's voice. With no such skill installed, the inline rules below are the whole contract. Plain back-and-forth chat with the user stays lighter.
 
 ## Punctuation and orthography (moved from the bootstrap)
 

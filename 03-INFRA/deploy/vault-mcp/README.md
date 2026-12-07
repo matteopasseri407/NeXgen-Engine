@@ -2,7 +2,7 @@
 
 This is the deployable source of the `vault-library` MCP server: the ONLY
 door through which agents write NOTES (Markdown knowledge) to the
-KnowledgeVault in Cloud-Server mode. Infra files go through `vault-push`;
+KnowledgeVault in Cloud-Server mode. Infra files go through `nexgen vault push`;
 notes go through this server. One door per kind of thing — see
 `03-INFRA/vault-write-architecture.md` for the full write model.
 
@@ -63,14 +63,14 @@ ssh -L 127.0.0.1:<vault-mcp-tunnel-port>:127.0.0.1:8081 <remote-alias> -N
 
 The MCP manifest (`03-INFRA/agent-universal-layer/mcp/manifest.yaml`) already
 declares `vault-library`, gated on these two workstation env vars — set them
-and re-run `agent-sync`; nothing else to configure:
+and run `nexgen sync`; nothing else to configure:
 
 ```bash
 VAULT_LIBRARY_URL=http://127.0.0.1:<vault-mcp-tunnel-port>/mcp
 VAULT_LIBRARY_TOKEN=<the value bootstrap-vps.sh wrote into the VPS .env>
 ```
 
-`agent-doctor` probes the endpoint whenever `VAULT_LIBRARY_URL` is set.
+`nexgen doctor` probes the endpoint whenever `VAULT_LIBRARY_URL` is set.
 
 ## Configuration (container env, set by docker-compose.yml)
 

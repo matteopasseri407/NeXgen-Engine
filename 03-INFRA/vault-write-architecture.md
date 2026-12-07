@@ -1,43 +1,41 @@
-# KnowledgeVault Write Architecture
+# Vault write architecture
 
-Principle: **one door per kind of thing.** This is conditional on the
-installation's Mode (`99-INDEX/USER-PROFILE.md`), the same split that file
-itself uses:
-
-- **Cloud-Server mode**: Cloud-first — the remote backend is the source of
-  truth, the local filesystem is a read-only mirror + offline parachute. The
-  rule below for notes is unconditional and MCP-only.
-- **Local-Only mode**: there is no remote at all (no VPS, no `vault-library`
-  MCP container) — the local filesystem itself is the only copy and the
-  source of truth. See the Local-Only branch under "The two doors" below.
+Principle: **one door per kind of thing.** It depends on the installation's mode (`99-INDEX/USER-PROFILE.md`).
 
 ## The two doors
 
-- **Notes / knowledge (markdown)**:
-  - **Cloud-Server mode** → ONLY via the `vault-library` MCP (`create_note`, `append_note`, `update_note`, `update_section`). The MCP serializes writes with a lock (`flock`) and an `expected_hash` check (whole-note for `update_note`, per-section for `update_section`), and commits directly to the remote bare repo as author "Vault MCP". Agents **never commit notes by hand with git** — an unreachable server is an outage to report (`03-INFRA/offline-emergency-mode.md`), never permission to fall back to raw git. (This branch is unconditional and unchanged — it is correct as-is.)
-  - **Local-Only mode** → direct edits to the local Markdown files, committed with plain `git` by the agent, are the correct and only path. The whole premise of the Cloud-Server rule — "the MCP serializes concurrent writes against a shared remote" — does not apply: a genuinely single-machine Local-Only install has no remote `vault-library` container and nothing to serialize against. There is no second door being opened here; there is no first door (no MCP) to begin with.
-- **Infra files (scripts, manifests, hooks, config)** → `vault-push -m "message" <file...>`: git commit + publication to the configured authoritative remote, then its mirrors. A mirror never becomes an independent source of truth. This bullet describes Cloud-Server mode; `vault-push` recognizes the Local-Only `local`/`none` sentinel the same way `agent_sync.py`'s `publish()` does — it commits locally and skips only the remote push, it never refuses the local commit.
+- **Notes (Markdown).**
+  - *Cloud-Server mode:* only through the `vault-library` MCP (`create_note`, `append_note`, `update_note`,
+    `update_section`). The server serializes writes with a lock and an `expected_hash` check (whole note for
+    `update_note`, per section for `update_section`) and commits to the remote repository as "Vault MCP". An agent never
+    commits notes by hand: an unreachable server is an outage to report (`03-INFRA/offline-emergency-mode.md`), never
+    permission to use raw git.
+  - *Local-Only mode:* there is no server and nothing to serialize against, so editing the local Markdown and committing it
+    with plain `git` is the correct and only path.
+- **Infrastructure files (scripts, manifests, hooks, configuration):** `nexgen vault push -m "message" <file...>`. It commits
+  and publishes to the configured authoritative remote, then to its mirrors; a mirror never becomes a second source of
+  truth. In Local-Only mode it commits locally and skips only the remote push. `nexgen publish` is the same command.
 
 ## Live components
 
-- **`vault-library` MCP** (remote backend, container `vault-mcp`, `:rw`): serialized note writes, commits to the bare repo. The deployable source ships in this repo at `03-INFRA/deploy/vault-mcp/` and is stood up by `bootstrap-vps.sh` (bare repo + worktree provisioning included) — a Cloud-Server install without it is incomplete, not a different mode.
-- **`cloud-pull.service`** (enabled): refreshes the local mirror by pulling from the remote backend.
-- **`agent-sync.timer` / Windows scheduled task `KnowledgeVault Agent Sync`**: `guard` mode, i.e. locked authoritative pull + automatic propagation of runtime derivatives + healthcheck, with no automatic push. Unsafe Git states block propagation. `apply` is the manual alias of guard. Publishing already-made local commits is a separate `publish` or `vault-push` action. Running without arguments is help-only; there is no combined `full` mode.
-- **`sync/remotes.yaml`**: the data-owned declaration of one authoritative remote and optional publication mirrors. `agent-sync`, `agent-doctor`, and the private publishing helper resolve this same policy.
-- **`vault-push`**: publishes infra files. Cross-platform: the actual logic is one implementation in Python (`nexgen_core.publisher`), exposed through the `vault-push` shim and the `agent-sync publish` command — same single door on either OS.
+- **`vault-library` MCP.** The serialized note writer. Its source is `03-INFRA/deploy/vault-mcp/`, deployed by
+  `bootstrap-vps.sh` (bare repository and worktree included); a Cloud-Server install without it is incomplete.
+- **The guard timer** (`nexgen guard`): locked authoritative pull, automatic propagation of the derived configs, healthcheck;
+  no automatic push. Unsafe git states block it. `nexgen sync` is the manual run. Publishing local commits is the separate
+  `nexgen vault push`.
+- **`sync/remotes.yaml`:** the data-owned declaration of one authoritative remote and optional mirrors. Sync, doctor and
+  publish all read this same policy (`docs/sync-contract.md`).
 
-## Retired
-
-- **`autosync.service`** (a filesystem watchdog that auto-committed every 60s): REMOVED. It was the "second door" that generated commits blindly. Inert code left behind in `~/.local/share/knowledge-vault-autosync`, not run anymore.
-
-## Golden rules
+## Rules
 
 1. One source of truth for everything; everything else is generated or a read-only mirror.
-2. Notes → MCP; infra → `vault-push`. Never two doors on the same thing.
-3. Volatile data (e.g. a calendar agenda) is never versioned: read it live from the MCP connectors instead. The n8n workflow that used to sync it into the vault was archived for this reason.
-4. Every new stable note must be made **discoverable from the hub**: right after `create_note`, add the INBOUND pointer in `00-START-HERE.md` — under `Current high-value topics` (permanent/high-value) or the `Retrieval rule` (conditional/task-scoped), with a one-line description and the note path. An outbound note→hub link is not enough: a note the hub does not list is orphaned and unfindable by other agents without semantic search.
+2. Notes through the MCP, infrastructure through `nexgen vault push`. Never two doors on the same thing.
+3. Volatile data (a calendar agenda, a quote) is never versioned: read it live from its connector.
+4. Every new stable note must be reachable from the hub. Right after `create_note`, add an inbound pointer in
+   `00-START-HERE.md` with a one-line description and the path. A note the hub does not list is orphaned.
 
-## Known limitations
+## Known limits
 
-- Some CLI settings files can still hold a token in plaintext rather than reading it from an environment variable; moving every such config over to env-var-only storage is not yet complete.
-- The guarded pull-then-propagate transaction (`agent-sync apply`) has been exercised end-to-end on physical Windows, including a full guided MULTI install and a realignment of an existing install to the current release. A fully unattended cold install, with no experienced operator walking through failures as they come up, is not yet independently validated — see the README's "Platform status" section for current platform coverage.
+- Some CLI settings files may still hold a token in plain text rather than reading an environment variable.
+- A fully unattended cold install with no experienced operator is not independently validated; see "Platform status" in the
+  README.

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from nexgen_core.config import load_mcp_manifest
+from nexgen_core.checks.rules_remedy import take_the_core
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
@@ -59,11 +60,7 @@ def check_engine_rules_newer(vault_data: Path, engine_root: Path | None = None) 
             "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.",
             count=len(new),
         ),
-        action=t(
-            "Copy those rules from the engine's AGENTS.md ({shipped}) into yours, and add their lines to "
-            "your required-rules.txt. The engine never rewrites your file.",
-            shipped=shipped.with_name("AGENTS.md"),
-        ),
+        action=take_the_core(canon, shipped, vault_data),
         detail=", ".join(new),
     )
 

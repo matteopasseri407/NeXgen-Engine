@@ -25,12 +25,31 @@ and say nothing if anything goes wrong.
 | Before the conversation is shortened | A line reminds it to save what matters first. |
 | The session ends | If it made at least 15 tool calls and wrote nothing to the Vault, one line asks it to save. |
 
-| Assistant | Reminders it gets |
-|---|---|
-| Claude Code | start, before shortening, end |
-| Codex | before shortening, end (accept the new hooks once in `/hooks`) |
-| Antigravity | end only |
-| OpenCode | before shortening only |
+| Assistant | Start | Before shortening | End | Tried with the real program |
+|---|---|---|---|---|
+| Claude Code | yes | yes | yes | all three |
+| Codex | no | the message reaches the screen, not the model | yes (accept the new hooks once in `/hooks`) | the end |
+| OpenCode | no hook exists | yes | no hook exists | before shortening |
+| Antigravity | no | no | yes | not tried: the hook is written from its documentation and has not been seen working |
+
+"Tried" means a real session showed it. Where the table says the message reaches the screen, you see the reminder but the
+assistant does not, so it saves nothing because of it. Where no hook exists, the rule in the instructions is the only
+protection.
+
+## Is it working?
+
+The engine does **not** keep a count of Vault writes per session today, so there is no number to read. What exists are
+two indirect signals:
+
+- **Saves happen.** Every note written through the Vault tools is one Git commit in the Vault, so
+  `git -C <your Vault> log --since="7 days ago" --oneline` is the real list of what was saved, with dates. A week of
+  working sessions with no commits means the rule is not being followed.
+- **Sessions that should have saved and did not.** Each time the end-of-session reminder fires, it leaves an empty file
+  in a `save-reminder` folder in the engine's state directory. The number of files is a lower bound of the sessions with
+  15 or more tool calls and no write (it counts only assistants that have the end hook, and only once per session).
+
+If both stay quiet, `nexgen doctor` still tells you whether the reminders are installed. A real per-session count would be
+a new feature; it is not promised here.
 
 ## Check it, turn it off
 
@@ -41,8 +60,9 @@ back only what the engine added. `save_reminder_tool_calls` in the same file cha
 ## An existing installation
 
 An installation made before this rule does not receive it on its own: the doctor reads the copy of the rules in your
-Vault. It warns with `bootstrap.rules_newer`, listing the lines missing, and the fix is to copy them from the engine's
-`instructions/AGENTS.md`. Your own file is never overwritten.
+Vault. It warns with `bootstrap.rules_newer`, listing the lines missing and printing the one command that saves your file as `AGENTS.before-core.md`, takes the
+engine's `instructions/AGENTS.md` and its rule list, and leaves you to put your own lines back. Your own file is never
+overwritten by the engine.
 
 ## Skills that help
 

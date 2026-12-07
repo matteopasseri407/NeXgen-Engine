@@ -40,6 +40,26 @@ PAGES = sorted(
     + [SKILLS / "skills.manifest.yaml.example"]
 )
 
+#: The runbooks and maps under 03-INFRA that an agent loads on demand (the skills and the test fixtures are
+#: covered above or are not pages).
+INFRA_PAGES = sorted(
+    p for p in (REPO / "03-INFRA").rglob("*.md")
+    if "skills" not in p.relative_to(REPO / "03-INFRA").parts
+    and "tests" not in p.parts and "node_modules" not in p.parts and not p.parent.name.endswith(".egg-info")
+)
+PAGES = PAGES + [page for page in INFRA_PAGES if page not in PAGES]
+
+#: Launchers the engine still installs as aliases (`shims.py`, `LEGACY_ALIASES`), each with the command a page must show
+#: instead. An alias is not a retired name, but a page names the new command: the old one is only kept for muscle
+#: memory and for scripts people already wrote. `vault-groom`, `vault-map` and `nexgen-update` are also skill names,
+#: so they are not in this list.
+ALIAS_TO_NEW = {
+    "agent-sync": "nexgen sync", "agent-doctor": "nexgen doctor", "vault-push": "nexgen vault push",
+    "agent-now": "nexgen tool now", "agent-open-folder": "nexgen tool open", "nexgen-local": "nexgen local",
+    "skills-sync": "nexgen skill", "agent-skill": "nexgen skill", "firecrawl-local": "the firecrawl_* MCP tools",
+    "vault-ocr-local": "the ocr_* MCP tools",
+}
+
 #: `nexgen local ...` has its own parser (it lives outside the main one) and `update` hands its flags on:
 #: both are read from the parser that owns them, not from a list kept here.
 
@@ -155,3 +175,24 @@ def test_the_owner_table_names_files_that_exist(page: Path) -> None:
         if not list(tests.glob(pattern)):
             missing.append(pattern)
     assert not missing, f"{page.name} points at files that are not there: {sorted(missing)}"
+
+
+@pytest.mark.parametrize("page", INFRA_PAGES, ids=lambda p: str(p.relative_to(REPO)))
+def test_an_infra_page_shows_the_new_command_not_an_old_launcher_name(page: Path) -> None:
+    text = page.read_text(encoding="utf-8")
+    old = [f"{name} (use {new})" for name, new in ALIAS_TO_NEW.items() if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text)]
+    assert not old, f"{page.relative_to(REPO)} names old launchers: {old}"
+
+
+@pytest.mark.parametrize("page", INFRA_PAGES, ids=lambda p: str(p.relative_to(REPO)))
+def test_every_inline_nexgen_command_an_infra_page_cites_exists(page: Path) -> None:
+    shown = set(re.findall(r"`(nexgen [a-z][^`]*)`", page.read_text(encoding="utf-8")))
+    wrong = [f"{c}  ->  {why}" for c in sorted(shown) if (why := _check(re.split(r"\s+#\s", c)[0].strip()))]
+    assert not wrong, f"{page.relative_to(REPO)} cites commands the engine does not have: " + "; ".join(wrong)
+
+
+def test_every_launcher_the_alias_table_names_is_one_the_engine_installs() -> None:
+    from nexgen_core import shims
+
+    installed = set(shims.LEGACY_ALIASES)
+    assert {n for n in ALIAS_TO_NEW if n not in {"firecrawl-local", "vault-ocr-local"}} <= installed
