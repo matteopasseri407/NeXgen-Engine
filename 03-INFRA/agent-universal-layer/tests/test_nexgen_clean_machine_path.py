@@ -9,6 +9,7 @@ the end-of-phase-1 canary that catches a change breaking the real path.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -69,7 +70,7 @@ def _machine_files(home: Path) -> dict[str, str]:
     return out
 
 
-def test_a_clean_machine_installs_syncs_and_reports_ready(tmp_path: Path, monkeypatch) -> None:
+def test_a_clean_machine_installs_syncs_and_reports_ready(tmp_path: Path, monkeypatch, capsys) -> None:
     home = tmp_path / "home"
     home.mkdir()
     vault = _fresh_clone(tmp_path)
@@ -85,7 +86,10 @@ def test_a_clean_machine_installs_syncs_and_reports_ready(tmp_path: Path, monkey
     # and a real machine answers it by provisioning the engine's own runtime.
     monkeypatch.setattr(runtime, "missing_imports", lambda: [])
 
-    assert bootstrap.main(["--local", "--root", str(vault)]) == 0, "the install did not reach Ready"
+    # The default answers: what `nexgen init --yes` gives to a person who has nothing to add.
+    assert bootstrap.main(["--yes", "--json", "--root", str(vault)]) == 0, "the install did not reach Ready"
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is True and report["problems"] == [], "the default answers left something the doctor refuses"
 
     launcher = home / ".local" / "bin" / LAUNCHER
     assert launcher.is_file(), "the install left no launcher on PATH"

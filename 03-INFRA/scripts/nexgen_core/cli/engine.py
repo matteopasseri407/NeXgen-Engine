@@ -57,6 +57,11 @@ def _register_sync(sub) -> None:
     p.set_defaults(func=cmd_plan)
 
     p = sub.add_parser("init", help=t("First-run installer: prepares the vault and aligns this machine"))
+    p.add_argument("--yes", action="store_true", help=t("Ask nothing: use the default answer to every question"))
+    p.add_argument("--json", action="store_true",
+                   help=t("Print what was done and what is left as one JSON object (asks nothing)"))
+    p.add_argument("--advanced", action="store_true",
+                   help=t("Ask the detailed questions: how many assistants, machines, where the services live"))
     p.add_argument("--local", action="store_true",
                    help=t("Single machine: no questions, no secrets, no remote required"))
     p.add_argument("--check", action="store_true", help=t("Checks only: no questions and no writes"))
@@ -216,8 +221,9 @@ def cmd_init(args) -> int:
     if getattr(args, "check", False):
         # `init --check` used to drop the flag and run the real installation.
         argv.append("--check")
-    if getattr(args, "local", False):
-        argv.append("--local")
+    for flag in ("local", "yes", "json", "advanced"):
+        if getattr(args, flag, False):
+            argv.append(f"--{flag}")
     if getattr(args, "root", None):
         argv.extend(["--root", args.root])
     return bootstrap.main(argv)
