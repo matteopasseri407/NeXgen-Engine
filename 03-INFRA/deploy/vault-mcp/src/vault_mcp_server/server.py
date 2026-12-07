@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 import urllib.request
 from contextlib import asynccontextmanager
 from typing import Any
@@ -334,7 +335,7 @@ def _serve() -> None:
             "requests. Set VAULT_TOKEN unless this is a loopback dev instance.",
             file=sys.stderr,
         )
-    uvicorn.run(
+    server = uvicorn.Server(uvicorn.Config(
         create_app(),
         host=settings.host,
         port=settings.port,
@@ -344,4 +345,25 @@ def _serve() -> None:
         # any direct client spoof X-Forwarded-Host/Proto (log poisoning and
         # origin-layer confusion); same-host proxies still work.
         forwarded_allow_ips="127.0.0.1",
-    )
+    ))
+    if settings.stop_on_stdin_close:
+        _stop_when_stdin_closes(server)
+    server.run()
+
+
+def _stop_when_stdin_closes(server: uvicorn.Server) -> None:
+    """Let the program that started this server stop it cleanly by closing its input.
+
+    For a computer that runs the server as its own child (no Docker). Windows has no signal a parent
+    can send to a child without a shared console, and killing it in the middle of a write would leave
+    the vault with an uncommitted file. Closing the input finishes the requests in hand and exits; it
+    also happens by itself when the parent dies.
+    """
+    if sys.stdin is None:
+        raise ValueError("VAULT_MCP_STOP_ON_STDIN_CLOSE needs a standard input: start the server with a pipe")
+
+    def wait() -> None:
+        sys.stdin.buffer.read()
+        server.should_exit = True
+
+    threading.Thread(target=wait, name="stop-on-stdin-close", daemon=True).start()

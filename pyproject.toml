@@ -91,6 +91,7 @@ pythonpath = ["03-INFRA/scripts"]
 # tests pinned to "serial" share one worker instead of being dropped.
 markers = [
     "xdist_group: pin tests that share a real, timing-sensitive resource to one worker",
+    "slow: a test that takes minutes on a slow machine; leave it out with -m 'not slow'",
 ]
 
 [tool.ruff]
