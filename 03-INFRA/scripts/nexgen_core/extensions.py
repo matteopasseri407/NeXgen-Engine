@@ -156,12 +156,13 @@ def _describe_update(kind: str, name: str, pins: list[dict[str, Any]], verdict: 
 
 def _load_servers(vault_data: Path) -> tuple[dict[str, dict[str, Any]], str | None]:
     from nexgen_core import mcp_trials
+    from nexgen_core.spaces import node as spaces_node
 
     path = mcp_manifest(vault_data)
     if not path.is_file():
         return {}, None
     try:
-        return mcp_trials.overlay(load_mcp_manifest(path).get("servers", {})), None
+        return mcp_trials.overlay(spaces_node.effective(load_mcp_manifest(path).get("servers", {}), path)), None
     except ConfigError as exc:
         return {}, str(exc)
 

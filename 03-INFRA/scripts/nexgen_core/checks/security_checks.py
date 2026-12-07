@@ -12,6 +12,7 @@ from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
 from nexgen_core.paths import resolve_home
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.spaces import node as spaces_node
 from nexgen_core.tools.required_rules import DEFAULT_RULES, missing_signatures
 
 
@@ -250,6 +251,8 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
             severity=Severity.UNDETERMINED,
             message=t("The MCP manifest could not be read, so the tokens were not checked ({error}).", error=type(exc).__name__),
         )
+    # A server this computer is not given needs no token here; the spaces' own keys are `spaces.keys`.
+    data = {**data, "servers": spaces_node.allowed(data.get("servers") or {}, manifest_path)}
     missing = _missing_tokens(data, home)
 
     if missing:

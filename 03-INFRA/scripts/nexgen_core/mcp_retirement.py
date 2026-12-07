@@ -22,6 +22,7 @@ from typing import Any
 
 from nexgen_core.config import load_mcp_manifest
 from nexgen_core.mcp_state import load_declared_servers, record_declared_servers
+from nexgen_core.spaces import node as spaces_node
 
 
 def _allowlisted_names(raw: dict[str, Any] | None) -> set[str]:
@@ -58,7 +59,10 @@ def retired_names(manifest_path: Path, home: Path | None = None) -> set[str]:
     if manifest_path.is_file():
         data = load_mcp_manifest(manifest_path)
         retired = set(data.get("retired_servers", set()))
-        manifest_names = set(data.get("servers", {}))
+        servers = data.get("servers", {})
+        # A space not given to this computer, or a server its role leaves out, leaves its configs like a retired one.
+        manifest_names = set(spaces_node.effective(servers, manifest_path))
+        retired |= spaces_node.withheld(servers, manifest_path)
         allowlisted = _allowlisted_names(data.get("raw"))
     try:
         from nexgen_core import mcp_trials
@@ -78,7 +82,8 @@ def remember_declared(manifest_path: Path, home: Path | None = None) -> None:
     because a note could not be written would be worse than losing the note.
     """
     try:
-        names = set(load_mcp_manifest(manifest_path).get("servers", {})) if manifest_path.is_file() else set()
+        servers = load_mcp_manifest(manifest_path).get("servers", {}) if manifest_path.is_file() else {}
+        names = set(spaces_node.effective(servers, manifest_path) if manifest_path.is_file() else servers)
         record_declared_servers(names, home)
     except Exception:  # nexgen: allow reason="the memory is best effort and must never fail a render"
         pass
