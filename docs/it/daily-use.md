@@ -19,6 +19,8 @@ motore, che non fanno mai domande e rispondono in una forma che un bot legge, e 
 | "Spegni il server filesystem per Codex." | `nexgen mcp target filesystem --cli codex off --json` |
 | "Che skill ci sono?" | `nexgen skill list --json` |
 | "Spegni quella skill per OpenCode." | `nexgen skill target <nome> --cli opencode off --json` |
+| "Aggiungi questa skill." | `nexgen skill add <nome> --source vault` oppure `--source <proprietario/repo>`, prima con `--dry-run`; una tenuta ferma solo dopo il tuo sì: `--approve` |
+| "Togli quella skill." | `nexgen skill remove <nome> --json` |
 | "Aggiungi questo server." | `nexgen mcp add ...`, prima con `--dry-run` |
 | "Togli quel server." | `nexgen mcp remove <nome> --json` |
 | "Prepara Orca." | `nexgen orca plan --json`, poi ogni passo |

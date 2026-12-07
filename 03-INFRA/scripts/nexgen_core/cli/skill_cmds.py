@@ -31,6 +31,10 @@ def register(sub) -> None:
     switch.add_no_sync(q)
     q.set_defaults(func=cmd_skill_target)
 
+    from nexgen_core.cli.skill_edit_cmds import register_edit
+
+    register_edit(ssub)
+
     q = ssub.add_parser("find", description=t("Search for a skill by name or description"))
     q.add_argument("terms", nargs="+", help=t("One or more terms, ANDed together"))
     q.set_defaults(func=lambda a: _forward(["find", *a.terms]))

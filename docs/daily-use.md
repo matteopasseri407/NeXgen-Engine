@@ -19,6 +19,8 @@ engine's commands, which never ask questions and answer in a form a bot reads, a
 | "Turn the filesystem server off for Codex." | `nexgen mcp target filesystem --cli codex off --json` |
 | "Which skills are installed?" | `nexgen skill list --json` |
 | "Turn that skill off for OpenCode." | `nexgen skill target <name> --cli opencode off --json` |
+| "Add this skill." | `nexgen skill add <name> --source vault` or `--source <owner/repo>`, with `--dry-run` first; a held one only after your yes: `--approve` |
+| "Remove that skill." | `nexgen skill remove <name> --json` |
 | "Add this server." | `nexgen mcp add ...`, with `--dry-run` first |
 | "Remove that server." | `nexgen mcp remove <name> --json` |
 | "Set up Orca." | `nexgen orca plan --json`, then each step |
