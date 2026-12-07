@@ -72,6 +72,9 @@ test_removal_ok = [
   # favour of @playwright/mcp --extension; the old wrapper/desktop-chrome tests
   # retire with the code they guarded.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_chrome_desktop.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_openchromesplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_retired_launchers.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_retired_verbs.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_selftest.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_pin.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_node_apply.py",
