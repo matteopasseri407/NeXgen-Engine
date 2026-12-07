@@ -31,6 +31,10 @@ exclude = ["*/locales/*"]
 # dropped, those that match no file the branch changed (eight repeated, the rest for files nobody touched since the
 # fork point). The list empties when the fork point moves past the change, at the next release.
 test_removal_ok = [
+  # `bootstrap-alerts` was removed (nothing called it, 2026-12-07): these three listed it as one case.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_cli_bot_config.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_cliengine_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_person_help.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_profile.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_plan.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_supervisor_tools.py",
