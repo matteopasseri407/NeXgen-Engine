@@ -31,6 +31,9 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     # One setting turns the save reminders off; the doctor says which way it is and who carries them.
     run("save_reminders", lambda: u.check_save_reminders(home, vault))
     run("orca", lambda: __import__("nexgen_core.checks.orca_checks", fromlist=["check_orca"]).check_orca(home, vault))
+    # An Orca account copies no plugin and no bot between computers: one line compares this one with `orca.yaml`.
+    run("orca.alignment", lambda: __import__("nexgen_core.orca_align",
+                                             fromlist=["check_orca_alignment"]).check_orca_alignment(vault))
     # The unit Orca runs as never loads `~/.config/nexgen/secrets.env` by itself:
     # the bots it starts then answer 401 from the Vault. Linux/systemd only.
     run("orca.secrets_deposit",

@@ -6,6 +6,8 @@ import json
 import socket
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -13,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
 
-from nexgen_core import orca_align, orca_wanted  # noqa: E402
+from nexgen_core import doctor_registry, orca_align, orca_wanted  # noqa: E402
+from nexgen_core.cli import engine  # noqa: E402
 
 ENGINE_ROOT = Path(__file__).resolve().parents[3]
 
@@ -200,3 +203,22 @@ def test_the_shipped_example_is_a_valid_file():
     wanted = orca_wanted.parse(example.read_text(encoding="utf-8"), example, {"server", "workstation", "sales"})
 
     assert wanted.plugins and wanted.bots
+
+
+def test_sync_json_carries_the_orca_line(world, capsys):
+    _write(world, "plugins:\n  acme.dusk: {}\n")
+    result = SimpleNamespace(exit_code=0, actions_taken=[], message="Aligned.")
+
+    code = engine._sync_json(lambda: result)
+
+    out = json.loads(capsys.readouterr().out)
+    assert code == 0 and "1 missing" in out["orca"] and "nexgen orca apply" in out["orca"]
+
+
+def test_the_doctor_runs_the_alignment_check(tmp_path):
+    names: list[str] = []
+    doc = SimpleNamespace(vault_data=tmp_path, home=tmp_path, state_dir=tmp_path, engine_root=tmp_path)
+
+    doctor_registry.environment_checks(MagicMock(), lambda name, _check: names.append(name), doc)
+
+    assert "orca.alignment" in names
