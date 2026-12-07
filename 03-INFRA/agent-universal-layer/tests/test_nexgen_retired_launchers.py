@@ -35,7 +35,7 @@ def test_install_shims_removes_the_launchers_the_engine_no_longer_generates(tmp_
     bin_dir = tmp_path / "bin"
     shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
     retired = [_engine_launcher(bin_dir, name) for name in ("council", "firecrawl-local")]
-    somebody_elses = bin_dir / f"nexgen-secrets{SUFFIX}"
+    somebody_elses = bin_dir / f"other-tool{SUFFIX}"
     somebody_elses.write_text(
         "#!/usr/bin/env sh\n# NeXgen secrets store - launcher for the vault-side tool.\nexec python3 secrets.py \"$@\"\n",
         encoding="utf-8",

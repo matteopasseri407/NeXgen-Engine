@@ -65,6 +65,7 @@ agent-open-folder = "nexgen_core.entrypoints:agent_open_folder"
 nexgen-update = "nexgen_core.entrypoints:nexgen_update"
 skills-sync = "nexgen_core.entrypoints:skills_sync"
 agent-skill = "nexgen_core.entrypoints:agent_skill"
+nexgen-secrets = "nexgen_core.entrypoints:nexgen_secrets"
 
 # La lane locale: orchestrazione nel core, solo il modello e' dell'utente.
 nexgen-local = "nexgen_local.cli:main"

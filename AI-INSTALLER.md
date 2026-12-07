@@ -35,7 +35,7 @@ time:
    (Local-Only), in Docker on this machine (Local-Full, needs Docker), or
    on a VPS you have SSH access to (Cloud-Server)? Web search is not one of
    them: it is Firecrawl's cloud connector, and it needs the user's key in
-   `FIRECRAWL_API_KEY` (`nexgen-secrets set FIRECRAWL_API_KEY`).
+   `FIRECRAWL_API_KEY` (`nexgen secret set FIRECRAWL_API_KEY`).
 4. Any key documents (CV, project brief, brand rules) you want ingested
    into the vault right away?
 

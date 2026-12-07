@@ -212,7 +212,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
     The renderer expands them against the process environment and falls
     back to an empty string, so a server whose secret was skipped at
     absorb time would fail obscurely at runtime. WARN-only: the fix is to
-    wire the value (`nexgen-secrets set[-host]` + materialize), and the
+    wire the value (`nexgen secret set`, which also writes the machine's file), and the
     check's job is to name it instead of letting the 401 surprise.
     """
     del home  # manifest-level check: same answer on every machine shape
@@ -244,7 +244,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
             severity=Severity.WARN,
             message=t("MCP servers reference secrets this machine does not provide: {parts}",
                       parts="; ".join(sorted(missing))),
-            action=t("Wire them with 'nexgen-secrets set <name>' (shared) or 'set-host <name>' (this host), then materialize."),
+            action=t("At this machine's keyboard, run 'nexgen secret set <NAME>' for each (add --this-host to keep it for this machine only)."),
         )
     return CheckOutcome(
         id="mcp.unresolved_refs",

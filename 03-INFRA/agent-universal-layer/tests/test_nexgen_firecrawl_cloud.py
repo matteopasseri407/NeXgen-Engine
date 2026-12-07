@@ -179,7 +179,7 @@ def test_the_doctor_says_when_the_key_is_missing_and_how_to_store_it() -> None:
     outcome = reachability_checks.check_cloud_connector_key(MANIFEST, {})
     assert outcome.severity == Severity.WARN
     assert "FIRECRAWL_API_KEY" in outcome.message
-    assert "nexgen-secrets set FIRECRAWL_API_KEY" in outcome.action
+    assert "nexgen secret set FIRECRAWL_API_KEY" in outcome.action
 
 
 @pytest.mark.parametrize("present", [True, False])

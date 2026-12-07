@@ -42,25 +42,24 @@ def _isolate_fake_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def test_wire_absorbed_secrets_su_env_finto_stabile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
+    from nexgen_core import i18n
+
+    monkeypatch.setattr(i18n, "_language", "en")
     _isolate_fake_home(monkeypatch, tmp_path)
     vault = tmp_path / "vault-finto"
     vault.mkdir()
-    fake_script = tmp_path / "nexgen-secrets.py"
-    fake_script.write_text("# finto\n", encoding="utf-8")
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: fake_script)
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
 
-    def _names(script: Path):
-        assert script == fake_script
+    def _names():
         return True, {"SYNTH_SHARED_OLD"}, set(), 1
 
     calls = {"materialize": 0}
 
-    def _materialize(script: Path) -> bool:
-        assert script == fake_script
+    def _materialize() -> bool:
         calls["materialize"] += 1
         return True
 
-    def _must_not_set(script: Path, name: str, value: str, *, host_only: bool) -> bool:
+    def _must_not_set(name: str, value: str, *, host_only: bool) -> bool:
         raise AssertionError("nessuna scrittura attesa: tutto e gia memorizzato")
 
     monkeypatch.setattr(bootstrap_secrets, "_store_names", _names)

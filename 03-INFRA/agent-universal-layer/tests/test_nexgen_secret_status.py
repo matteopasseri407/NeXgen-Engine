@@ -74,7 +74,7 @@ def test_the_plain_text_names_the_key_and_the_command_that_adds_it(sandbox, monk
     assert main(["secret", "status"]) == 0
     out = capsys.readouterr().out
     assert "FAKE_TOKEN" in out and "fake-http-api" in out
-    assert "nexgen-secrets set FAKE_TOKEN" in out
+    assert "nexgen secret set FAKE_TOKEN" in out
 
 
 def test_nothing_missing_says_so_in_one_line(sandbox, monkeypatch, capsys):

@@ -12,6 +12,7 @@ Parti dall'alto. Ogni pagina è corta ed è scritta per una persona, non per uno
 6. [Il browser](browser.md): l'assistente lavora nel tuo Chrome.
 7. [Modelli locali](local-models.md): un modello che gira sul tuo computer, uno alla volta.
 8. [Il pannello in Orca](panel.md): le stesse cose, in due pannelli.
+9. [Chiavi e password](secrets.md): dove stanno, i quattro comandi, cosa può e non può fare un bot.
 
 ## Per chi mette le mani nel motore
 

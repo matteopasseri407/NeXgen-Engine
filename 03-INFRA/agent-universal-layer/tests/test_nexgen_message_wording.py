@@ -23,7 +23,7 @@ from nexgen_core.shims import LEGACY_ALIASES  # noqa: E402 - sys.path shim for c
 
 ENGINE = SCRIPTS_DIR / "nexgen_core"
 
-#: The names nothing may teach a person. `nexgen-secrets` is not here: it is the Vault's own tool, not a retired name.
+#: The names nothing may teach a person. `nexgen-secrets` is here too: it is the old name of `nexgen secret`, kept only as an alias.
 RETIRED = sorted({*LEGACY_ALIASES, "skills-sync"} - {"nexgen-local"}) + ["nexgen-local"]
 PATTERN = re.compile(r"(?<![\w./-])(" + "|".join(re.escape(n) for n in RETIRED) + r")(?![\w-])(?!\.py)")
 

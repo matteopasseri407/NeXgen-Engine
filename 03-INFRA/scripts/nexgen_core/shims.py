@@ -35,6 +35,7 @@ LEGACY_ALIASES: dict[str, list[str]] = {
     "skills-sync": ["skill"],
     "agent-skill": ["skill"],
     "nexgen-local": ["local"],
+    "nexgen-secrets": ["secret"],
 }
 
 #: What every launcher this module writes says in its header, on both platforms.

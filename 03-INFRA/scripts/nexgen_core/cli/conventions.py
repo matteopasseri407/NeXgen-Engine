@@ -13,12 +13,13 @@ import argparse
 WRITES = frozenset({
     ("sync",), ("update",), ("skills", "update"), ("mcp", "update"), ("skills", "target"), ("mcp", "target"),
     ("mcp", "add"), ("mcp", "remove"), ("vault", "push"), ("vault", "groom"), ("init",), ("local", "use"), ("local", "stop"),
+    ("secret", "set"), ("secret", "remove"),
 })
 
 #: Visible commands that only read: each still offers `--json` when it prints a result.
 READS = frozenset({
     ("plan",), ("doctor",), ("info",), ("skills", "list"), ("mcp", "plan"), ("team", "plan"), ("team", "offer"),
-    ("orca", "plan"), ("vault", "map"), ("secret", "status"), ("local", "status"),
+    ("orca", "plan"), ("vault", "map"), ("secret", "status"), ("secret", "list"), ("local", "status"),
 })
 
 #: Visible commands that can stop and ask a person: each must offer `--yes` so nothing waits on a keyboard.

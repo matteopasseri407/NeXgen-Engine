@@ -111,7 +111,7 @@ per cui un server che funziona in terminale manca in un'app. Per le variabili ch
 per quelle, il gateway ripiega su `~/.config/environment.d/*.conf`, così un token messo lì lo raggiunge comunque sia
 stata avviata la CLI.
 
-Il deposito dei segreti ha lo stesso vuoto: `nexgen-secrets materialize` scrive `~/.config/nexgen/secrets.env`, che
+Il deposito dei segreti ha lo stesso vuoto: `nexgen secret set` scrive `~/.config/nexgen/secrets.env`, che
 nessuna shell e nessun servizio carica. Dopo l'ambiente del processo e `environment.d`, il gateway legge quel file per
 le credenziali che una voce nomina, e solo per quelle: un `${NAME}` semplice in `env`, `auth.env` (il bearer token di
 un server HTTP) e `require_env`. Un valore composto come `prefix-${NAME}` non lo vede mai. Il file viene ignorato
