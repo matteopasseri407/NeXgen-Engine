@@ -34,6 +34,13 @@ LIMITS: dict[str, float] = {
 DEFAULT_LIMIT = 120.0
 
 _active_limit: contextvars.ContextVar[float | None] = contextvars.ContextVar("update_step_limit", default=None)
+#: True while `--json` is answering: everything a person reads goes to stderr, stdout is the one object.
+json_mode: contextvars.ContextVar[bool] = contextvars.ContextVar("update_json_mode", default=False)
+
+
+def child_stdout() -> int | None:
+    """Where a program the updater starts writes: stderr in `--json` mode (descriptor 2), the terminal otherwise."""
+    return 2 if json_mode.get() else None
 
 
 def timeout_scale(environ: Mapping[str, str] | None = None) -> float:
@@ -70,10 +77,36 @@ class Report:
     error: dict[str, str] | None = None
     #: The first lines of the release notes, for the person's closing summary.
     notes: list[str] = field(default_factory=list)
+    #: True when a release newer than the installed one was found.
+    available: bool = False
+    started: float = field(default_factory=time.monotonic)
+
+    def as_json(self) -> dict[str, Any]:
+        """The one object `--json` prints."""
+        return {
+            "from": self.from_version, "to": self.to_version, "updated": self.updated, "available": self.available,
+            "steps": self.steps, "rolled_back": self.rolled_back, "doctor": self.doctor, "error": self.error,
+            "notes": self.notes, "seconds": round(time.monotonic() - self.started, 1),
+        }
+
+
+def headlines(changelog: str, limit: int = 2) -> list[str]:
+    """The first bullets of the release notes: what changed, in the words the maintainer wrote."""
+    bullets = [line.strip() for line in changelog.splitlines() if line.strip().startswith("- ")]
+    return [bullet if len(bullet) <= 110 else bullet[:107].rstrip() + "..." for bullet in bullets[:limit]]
+
+
+def record_failure(report: Report, exc: BaseException, fallback_step: str) -> None:
+    """Notes why the update failed when no step did already (a refusal before the first step, a check after the last)."""
+    if report.error is None:
+        step = getattr(exc, "step", None) or (report.steps[-1]["name"] if report.steps else fallback_step)
+        report.error = {"step": step, "message": str(exc)[:500], "remedy": remedy_for(step, exc)}
 
 
 def remedy_for(step: str, exc: BaseException) -> str:
     """What to do about a failed step, in one sentence a person can act on."""
+    if getattr(exc, "remedy", None):
+        return str(exc.remedy)
     if getattr(exc, "waited", None) is not None:
         return t(
             "A step ran out of time. If this machine is only slow, run it again with {env}=3 "

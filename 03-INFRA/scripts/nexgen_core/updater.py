@@ -107,6 +107,8 @@ class ConfirmationNeeded(UpdateError):
     """The update needs a yes and there is no keyboard to give it."""
 
     exit_code = EXIT_NEEDS_CONFIRMATION
+    step = "confirm"
+    remedy = "Run 'nexgen update --yes' to install the update the plan above describes."
 
 
 class LockBusy(UpdateError):
@@ -159,7 +161,7 @@ def _run(
             # Nobody types into an update: a child that asks (a passphrase, a password) sees the end of
             # input and fails, instead of holding the terminal until its time limit.
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE if capture else None,
+            stdout=subprocess.PIPE if capture else updater_steps.child_stdout(),
             stderr=subprocess.PIPE if capture else None,
             start_new_session=os.name == "posix",
             env=env,
@@ -598,6 +600,10 @@ def build_parser() -> argparse.ArgumentParser:
             "release instead of asking"
         ),
     )
+    parser.add_argument(
+        "--json", action="store_true",
+        help="print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr",
+    )
     parser.add_argument("--target", metavar="vX.Y.Z", help="install this released tag instead of the newest one")
     parser.add_argument(
         "--channel",
@@ -726,11 +732,13 @@ def _settled(engine_repo: Path, current: str, target: update_channel.TargetPlan,
     return False
 
 
-def _present_notes(engine_repo: Path, current: str, target: update_channel.TargetPlan) -> TagVerdict:
+def _present_notes(engine_repo: Path, current: str, target: update_channel.TargetPlan, report: Report) -> TagVerdict:
     """Shows what the target carries and returns the signature verdict that admits it."""
     if target.release:
         print("\nRelease notes:\n")
-        print(_changelog_between(engine_repo, current, target.ref))
+        notes = _changelog_between(engine_repo, current, target.ref)
+        report.notes = updater_steps.headlines(notes)
+        print(notes)
         verdict = _release_verdict(engine_repo, target.ref)
     else:
         print(f"\nCommits carried by {target.label}:\n")
@@ -817,20 +825,22 @@ def _rolled_back_before(state_dir: Path, target: str) -> bool:
     return True
 
 
-def _report_success(target: update_channel.TargetPlan, post_fail: int | None) -> None:
-    """The end of a good update: what landed, what a doctor still says, what is still owed."""
+def _report_success(report: Report, target: update_channel.TargetPlan, post_fail: int | None) -> None:
+    """The end of a good update, in five lines at most: where from and to, how long, what changed, the doctor."""
     if post_fail == 0:
         print(f"\nNeXgen Engine {target.label} installed: doctor reports no failures.")
-        print("Warnings listed above (if any) are non-blocking: unprovisioned")
-        print("optional deps provision on first use, orphans stay untouched by design.")
     else:
-        print(f"\nNeXgen Engine {target.label} installed with no new doctor failures.")
-        print(f"The machine still has {post_fail} pre-existing doctor failure(s).")
-    print("Other machines remain behind until they run nexgen-update too.")
-    print(
-        "Cloud-Server note: the containers under 03-INFRA/deploy/ run on the server, and an update "
-        "there rebuilds the one this release changed; 'nexgen deploy vault-mcp' does it by hand."
-    )
+        print(f"\nNeXgen Engine {target.label} installed with no new doctor failures ({post_fail} pre-existing).")
+    seconds = round(time.monotonic() - report.started)
+    print(t("From {origin} to {target} in {seconds}s.", origin=report.from_version, target=target.label, seconds=seconds))
+    for note in report.notes:
+        print(note)
+    after, before = report.doctor.get("after"), report.doctor.get("before")
+    if after and before:
+        print(t(
+            "Doctor: {fail} fail, {ok} ok, {warn} warn (before: {before_fail} fail).",
+            fail=after["fail"], ok=after["ok"], warn=after["warn"], before_fail=before["fail"],
+        ))
 
 
 def _redeploy_stacks(
@@ -975,9 +985,10 @@ def _merge_step(
                     f"merge {merge_mode} {target.label} failed after the engine ref moved: {detail}",
                     previous_head=previous_head, engine_repo=engine_repo,
                 )
-            # The engine ref did not move, but a checkout that failed half way may have replaced some files:
-            # the tree was clean when the merge began, so putting it back is exact.
-            _git(engine_repo, "reset", "--hard", previous_head, check=False)
+            if _file_in_use(merge):
+                # The engine ref did not move, but a checkout that failed half way has replaced some files:
+                # the tree was clean when the merge began, so putting it back is exact.
+                _git(engine_repo, "reset", "--hard", previous_head, check=False)
             _assert_clean(engine_repo, label="engine after failed merge")
             if _git(engine_repo, "rev-parse", "--quiet", "--verify", "MERGE_HEAD", check=False).returncode == 0:
                 raise UpdateError("failed merge cleanup left an active merge")
@@ -1010,7 +1021,17 @@ def main(
         atomic_write_text(state_dir / CEILING_FILE, args.set_unattended_ceiling + "\n")
         print(f"Unattended updates on this machine now take up to a {args.set_unattended_ceiling} release.")
         return 0
-    return _update(args, env, input_fn, Report())
+    report = Report()
+    if not args.json:
+        return _update(args, env, input_fn, report)
+    token = updater_steps.json_mode.set(True)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            code = _update(args, env, input_fn, report)
+    finally:
+        updater_steps.json_mode.reset(token)
+    print(json.dumps(report.as_json(), ensure_ascii=False), flush=True)
+    return code
 
 
 def _repair_cut_off_update(
@@ -1087,11 +1108,12 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
             _announce(engine_repo, data_repo, current, target)
             if _stop_if_settled(engine_repo, current, target, args, state_dir):
                 return 0
+            report.available = True
 
             _enforce_ceiling(args, target, current, state_dir)
             if args.unattended and _rolled_back_before(state_dir, target.ref):
                 return 0
-            verdict = _present_notes(engine_repo, current, target)
+            verdict = _present_notes(engine_repo, current, target, report)
 
         if args.check:
             print("\nCheck only. No installed files or branch were changed.")
@@ -1212,7 +1234,7 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
         _remember_channel(state_dir, target.channel)
         updater_lock.clear_journal(state_dir)
         report.updated = True
-        _report_success(target, post_fail)
+        _report_success(report, target, post_fail)
         return 0
     except update_channel.ChannelError as exc:
         # A channel that cannot answer, or that answered "nothing installable",
@@ -1221,11 +1243,13 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
         # turns into an alert: a commit still waiting for its gates or its
         # signature comes back every hour and must stay quiet.
         print(f"nexgen-update: ERROR: {exc}", file=sys.stderr)
+        updater_steps.record_failure(report, exc, "fetch")
         loud = isinstance(exc, update_channel.ChannelRefused) and not isinstance(exc, update_channel.ChannelNotProved)
         return EXIT_REFUSED if loud else 1
     except (UpdateError, OSError, UnicodeError, subprocess.SubprocessError,
             KeyboardInterrupt) as exc:
         safe_error = exc if isinstance(exc, UpdateError) else UpdateError(f"update operation failed ({type(exc).__name__})")
+        updater_steps.record_failure(report, safe_error, "preflight")
         if mutation.started and mutation.previous_head and engine_repo is not None:
             interrupted = exc if isinstance(exc, PostMergeError) else PostMergeError(
                 f"update interrupted after the merge was started: {safe_error}",

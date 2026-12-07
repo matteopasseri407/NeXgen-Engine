@@ -1603,4 +1603,7 @@ MESSAGES: dict[str, str] = {
         "Un programma tiene aperto un file del motore; riprovo fra {seconds}s...",
     " A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.":
         " Un programma tiene aperto un file del motore (una CLI degli agenti, un server MCP, un antivirus): chiudilo, poi rilancia l'aggiornamento.",
+    "From {origin} to {target} in {seconds}s.": "Da {origin} a {target} in {seconds}s.",
+    "Doctor: {fail} fail, {ok} ok, {warn} warn (before: {before_fail} fail).":
+        "Doctor: {fail} guasti, {ok} ok, {warn} avvisi (prima: {before_fail} guasti).",
 }
