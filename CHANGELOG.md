@@ -43,6 +43,7 @@ of any engine release.
 - A manifest that still lists `openclaw`, `dsh` or `unsloth` in `targets` loads without it and warns once.
 - The launchers of the verbs the engine dropped, and the engine skills a release no longer ships: an upgrade removes them from the machine.
 - The Windows task `NeXgen Engine Update Check` and its `nexgen-update-check-hidden.vbs` wrapper; installing the Windows tasks sweeps them.
+- The CDP Chrome tool: the `tool chrome` verb, the `agent-chrome` launcher and its Windows task `NeXgen Agent Chrome`, the Playwright CDP wrapper and its runbook; a sync removes the old launcher and task. The browser is the Playwright server with the Playwright Extension: once per computer with a screen, install the extension in Chrome and approve it the first time (a token is optional), and `nexgen doctor` reminds a machine that has not.
 
 ### Fixed
 
@@ -51,10 +52,12 @@ of any engine release.
 - `nexgen doctor --fix` drops the `modules.state.yaml` entries for modules the catalog no longer has.
 - Backups: the single backup point keeps the newest three per file and deletes only the timestamped names the engine writes; a hand-made `.bak` or local-edit copy is never touched.
 - `nexgen update` never waits for a keyboard nobody has (it exits 2 and says to run `--yes`), names and times every step, runs one update at a time, repairs an update that was cut off the next time it runs, retries a merge when another program holds a file open, and with `--json` answers with one object and a five-line summary.
+- A third-party update is published to the other machines only when the branch is ahead of the remote by that update's manifests alone and the remote is not ahead; otherwise the run says `published: false` with the reason and `nexgen vault push` does it by hand.
 
 ### Changed
 
 - Eight files that grew too large were split along their steps, moving code only (the lazy MCP frontend, the Claude Desktop entries, the legacy skill-root migration, the Vault coverage, groom and map tools, the secrets bootstrap and the lifecycle audit); the split queue went from 72 to 61 entries.
+- The Vault publication moved out of `git_ops.py`, now a thin facade over five modules, and `guard.py`, the doctor checks, `module_install.py`, `bootstrap.py`, `modules.py`, `shims.py`, `scheduler.py` and the skills CLI were split along their steps, moving code only.
 
 ### Upgrading from 3.4.0
 
