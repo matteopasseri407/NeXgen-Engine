@@ -1915,4 +1915,238 @@ MESSAGES: dict[str, str] = {
         "Lancia `nexgen local stop`, poi `nexgen local use <nome>`",
     "Fix {path}; docs/local-models.md shows a valid example":
         "Correggi {path}; docs/local-models.md mostra un esempio valido",
+    'Add and inspect MCP connectors':
+        'Aggiungi e guarda i connettori MCP',
+    'Add one server to the manifest: validated, atomic, with backup':
+        'Aggiungi un server al manifest: controllato, scritto in un colpo solo, con copia di sicurezza',
+    'Additional Chrome arguments or URLs':
+        'Altri argomenti o indirizzi per Chrome',
+    'Allowlist every tool of this (lazy) server as read-only':
+        'Ammetti ogni strumento di questo server (lazy) come sola lettura',
+    'Allowlist every tool of this server as read-only':
+        'Ammetti ogni strumento di questo server come sola lettura',
+    'Also adopt a copy that differs (it is kept in a backup folder)':
+        'Prendi anche una copia diversa da quella del motore (resta in una cartella di copie)',
+    "Comma-separated CLIs (claude,codex,antigravity,opencode) or 'all' (the default)":
+        "Assistenti separati da virgola (claude,codex,antigravity,opencode) oppure 'all' (predefinito)",
+    "Comma-separated CLIs or 'all' (the default)":
+        "Assistenti separati da virgola oppure 'all' (predefinito)",
+    "Create or repair the environment from the engine's dependency list":
+        "Crea o ripara l'ambiente dall'elenco delle dipendenze del motore",
+    'Days before a note is considered stale':
+        'Giorni dopo i quali una nota è considerata vecchia',
+    "Declare one module's state (absent|local|remote)":
+        'Dichiara lo stato di un modulo (absent|local|remote)',
+    'Delete a reconciled quarantine branch':
+        'Cancella un ramo di quarantena già riconciliato',
+    'End a trial now':
+        'Chiudi subito una prova',
+    'Environment entry KEY=VALUE for a stdio server; secret-shaped values must be ${VAR} references':
+        'Voce di ambiente CHIAVE=VALORE per un server stdio; i valori che sembrano segreti devono essere riferimenti ${VAR}',
+    'Environment entry KEY=VALUE for a stdio server; values must be ${VAR} references when secret-shaped':
+        'Voce di ambiente CHIAVE=VALORE per un server stdio; i valori che sembrano segreti devono essere riferimenti ${VAR}',
+    "Every copy identical to the engine's":
+        'Ogni copia identica a quella del motore',
+    'Exit 0 if CDP port is open, otherwise launch Chrome':
+        'Esce con 0 se la porta CDP è aperta, altrimenti avvia Chrome',
+    'Exit non-zero when an essential library cannot be imported':
+        'Esce con errore se una libreria essenziale non si importa',
+    'Exit non-zero when drift is found':
+        'Esce con errore se trova differenze',
+    'First-run installer: prepares the vault and aligns this machine':
+        'Primo avvio: prepara il Vault e allinea questa macchina',
+    'Folder path to open':
+        'Percorso della cartella da aprire',
+    'Follow the engine for the skills it ships, instead of keeping frozen copies in the Vault':
+        'Segui il motore per le skill che porta, invece di tenere copie ferme nel Vault',
+    'Force the declaration onto every machine that shares the vault.':
+        'Imponi la dichiarazione a ogni macchina che condivide il Vault.',
+    'Force the declaration to this machine only, whatever the module declares.':
+        'Imponi la dichiarazione solo a questa macchina, qualunque cosa dica il modulo.',
+    'Force the language of the messages (for example: it, en)':
+        'Forza la lingua dei messaggi (per esempio: it, en)',
+    'Generate manifest stubs from a live CLI config (read-only, on stdout)':
+        'Genera bozze di manifest dalla configurazione viva di un assistente (sola lettura, a schermo)',
+    'Governed local-model lane (read-only, optional)':
+        'Modelli locali governati (sola lettura, facoltativo)',
+    'Graph distance for --context':
+        'Distanza nel grafo per --context',
+    'How many hours the trial lasts (default 24, at most 168)':
+        'Quante ore dura la prova (predefinito 24, al massimo 168)',
+    'Inspect or clean up quarantine branches':
+        'Guarda o pulisci i rami di quarantena',
+    'Instead: measure the directly mounted servers (tools and weight of what a CLI loads up front)':
+        'Invece: misura i server montati direttamente (strumenti e peso di ciò che un assistente carica subito)',
+    'Inventory: every module and its state on this machine':
+        'Elenco: ogni modulo e il suo stato su questa macchina',
+    'Keep a trial: write it into the manifest, where it syncs to every machine':
+        'Tieni una prova: scrivila nel manifest, da dove arriva su ogni macchina',
+    'Like --dry-run, but exits non-zero when drift is found (for CI)':
+        'Come --dry-run, ma esce con errore se trova differenze (per la CI)',
+    'Lines before a note is considered large':
+        'Righe oltre le quali una nota è considerata lunga',
+    'List every skill, not only the third-party and the changed ones':
+        'Elenca ogni skill, non solo quelle di terzi e quelle cambiate',
+    "Maintainers: ship a release in one command ('nexgen release ship --help')":
+        "Per chi mantiene il motore: pubblica una versione con un comando ('nexgen release ship --help')",
+    'Maximum neighbours for --context':
+        'Massimo di note vicine per --context',
+    'Maximum rows per section':
+        'Massimo di righe per sezione',
+    "Module id from 'modules list'":
+        "Nome del modulo da 'modules list'",
+    'Mount it directly in every CLI instead: for the few servers that must always be there':
+        'Montalo invece direttamente in ogni assistente: per i pochi server che devono esserci sempre',
+    'Name of the env var carrying the bearer token':
+        'Nome della variabile che porta il token',
+    'Name of the env var carrying the bearer token (the manifest never stores the token)':
+        'Nome della variabile che porta il token (il manifest non conserva mai il token)',
+    'New value; writes remotes.yaml':
+        'Nuovo valore; scrive remotes.yaml',
+    'One argument per flag; repeatable. Use --args=-value for values starting with a dash':
+        'Un argomento per opzione; si ripete. Usa --args=-valore per i valori che iniziano con un trattino',
+    'One-line summary check for doctor/CI':
+        'Controllo in una riga, per il doctor e la CI',
+    'Only this CLI':
+        'Solo questo assistente',
+    'Output in JSON format, with provenance':
+        'Uscita in JSON, con la provenienza',
+    "Path previously given to 'modules add'":
+        "Percorso dato prima a 'modules add'",
+    'Path to the module repository':
+        'Percorso del repository del modulo',
+    'Pick up a repository that declares itself a module':
+        'Prendi un repository che si dichiara modulo',
+    'Preview proposed changes (default) or apply them':
+        'Anteprima delle modifiche (predefinito) oppure applicale',
+    'Print the plan instead of applying it (never writes, never fetches)':
+        'Mostra il piano invece di applicarlo (non scrive e non scarica niente)',
+    'Print the stub instead of writing':
+        'Mostra la bozza invece di scrivere',
+    'Print to stdout only (the default; accepted for explicitness)':
+        'Mostra solo a schermo (predefinito; accettato per chiarezza)',
+    'Read-only: the servers on trial here and how long they have left':
+        'Sola lettura: i server in prova qui e quanto tempo resta loro',
+    'Read-only: the servers per CLI as they would render now':
+        'Sola lettura: i server di ogni assistente come verrebbero scritti ora',
+    'Read-only: which server is mounted directly, behind the gateway, or absent, per CLI, and why':
+        'Sola lettura: quale server è montato direttamente, dietro il gateway o assente, per ogni assistente, e perché',
+    'Rebuild the stack this machine runs from the engine it just updated':
+        'Ricostruisci i servizi di questa macchina dal motore appena aggiornato',
+    'Rebuild the vault write door, probe it, and roll it back if it fails':
+        'Ricostruisci la porta di scrittura del Vault, provala e torna indietro se non funziona',
+    'Restart Chrome if process exists without CDP port':
+        'Riavvia Chrome se il processo esiste senza la porta CDP',
+    "Seconds to wait for the gateway's index (backends are started to build it)":
+        "Secondi di attesa per l'indice del gateway (per costruirlo si avviano i server)",
+    'Serve through the gateway (this is the default; accepted for older scripts)':
+        'Servi tramite il gateway (è il predefinito; accettato per gli script vecchi)',
+    'Server name':
+        'Nome del server',
+    'Server name in the manifest':
+        'Nome del server nel manifest',
+    'Show diff against main for a quarantine branch':
+        'Mostra le differenze di un ramo di quarantena rispetto a main',
+    'Show what an apply would change, without changing anything':
+        'Mostra cosa cambierebbe un allineamento, senza cambiare niente',
+    'Show what would change, change nothing':
+        'Mostra cosa cambierebbe, senza cambiare niente',
+    'Single machine: no questions, no secrets, no remote required':
+        'Una sola macchina: niente domande, niente segreti, nessun remoto richiesto',
+    'Skills to adopt (default: list them)':
+        'Skill da prendere (predefinito: elencale)',
+    "Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)":
+        'Avvia il gateway di ogni assistente come lo farebbe lui e confronta ciò che serve con il piano (avvia i server)',
+    'Stdio command (e.g. npx); mutually exclusive with --url':
+        'Comando stdio (per esempio npx); non insieme a --url',
+    'Stop picking up an external module on this machine':
+        'Smetti di prendere un modulo esterno su questa macchina',
+    'The CLI whose live config to read':
+        "L'assistente di cui leggere la configurazione viva",
+    "The directory the container is built from, when it is not this engine's own deploy/vault-mcp":
+        'La cartella da cui si costruisce il contenitore, se non è il deploy/vault-mcp del motore',
+    "The engine's modules: what is installed where":
+        'I moduli del motore: cosa è installato dove',
+    'The neighbourhood of one note instead of the whole map':
+        'Le note vicine a una nota, invece di tutta la mappa',
+    'The state to declare':
+        'Lo stato da dichiarare',
+    'Try a server on this machine only: served by the gateway, not synced, gone by itself after --for hours':
+        'Prova un server solo su questa macchina: servito dal gateway, non sincronizzato, sparisce da solo dopo --for ore',
+    'Update the third-party MCP servers that are safe to move, and say what happened':
+        'Aggiorna i server MCP di terzi che si possono muovere senza rischi, e dì cosa è successo',
+    'Update the third-party skills that are safe to move, and say what happened':
+        'Aggiorna le skill di terzi che si possono muovere senza rischi, e dì cosa è successo',
+    'Visual system status and architecture dashboard':
+        "Stato della macchina e del motore, a colpo d'occhio",
+    'Write the stubs into the manifest (backup + validation + rollback)':
+        'Scrivi le bozze nel manifest (copia, controllo e ritorno indietro)',
+    'http(s) URL of a streamable-http server; mutually exclusive with --command':
+        'Indirizzo http(s) di un server streamable-http; non insieme a --command',
+    'show this help message and exit':
+        'mostra questo aiuto ed esci',
+    'usage: ':
+        'uso: ',
+    'positional arguments':
+        'argomenti',
+    'options':
+        'opzioni',
+    'the following arguments are required: %s':
+        'mancano questi argomenti: %s',
+    'unrecognized arguments: %s':
+        'argomenti non riconosciuti: %s',
+    'invalid choice: %(value)r (choose from %(choices)s)':
+        'scelta non valida: %(value)r (scegli tra %(choices)s)',
+    'expected one argument':
+        'serve un argomento',
+    'ambiguous option: %(option)s could match %(matches)s':
+        'opzione ambigua: %(option)s può essere %(matches)s',
+    'usage: nexgen <command> [options]':
+        'uso: nexgen <comando> [opzioni]',
+    'See':
+        'Vedere',
+    'Align':
+        'Allineare',
+    'Update':
+        'Aggiornare',
+    'Switch on and off':
+        'Accendere e spegnere',
+    'Team and Orca':
+        'Squadra e Orca',
+    'Vault and keys':
+        'Vault e chiavi',
+    'Local models':
+        'Modelli locali',
+    'Show what sync would change, without changing anything':
+        'Mostra cosa cambierebbe sync, senza cambiare niente',
+    'Tell me if something is wrong, and how to fix it':
+        'Dimmi se qualcosa non va, e come rimediare',
+    'Show what this machine has':
+        "Mostra cosa c'è su questa macchina",
+    'Align this machine with the Vault now':
+        'Allinea adesso questa macchina al Vault',
+    'Update the engine (look first with --check)':
+        'Aggiorna il motore (guarda prima con --check)',
+    'Move third-party skills or MCP servers to their newest safe version':
+        "Porta le skill o i server MCP di terzi all'ultima versione sicura",
+    'Turn a server or a skill on or off for one assistant':
+        'Accendi o spegni un server o una skill per un assistente',
+    'See the team of bots here, and propose the missing ones':
+        'Guarda la squadra di bot qui e proponi quelli che mancano',
+    'List the steps that prepare Orca on this machine':
+        'Elenca i passi che preparano Orca su questa macchina',
+    'Publish the work saved in the Vault':
+        'Pubblica il lavoro salvato nel Vault',
+    'Say which keys are missing, by name (never a value)':
+        'Dì quali chiavi mancano, per nome (mai un valore)',
+    'Local models, only if you use them':
+        'Modelli locali, solo se li usi',
+    'Options:':
+        'Opzioni:',
+    "Everything else still works: 'nexgen help --all' lists it. 'nexgen <command> --help' explains one command.":
+        "Tutto il resto funziona ancora: 'nexgen help --all' lo elenca. 'nexgen <comando> --help' spiega un comando.",
+    "'nexgen <command> --help' explains one command.":
+        "'nexgen <comando> --help' spiega un comando.",
+    'Every command, for whoever works on the engine itself:':
+        'Ogni comando, per chi mette le mani nel motore:',
 }

@@ -47,7 +47,9 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
               "USERPROFILE": fake_home,
               # The child must speak UTF-8 whatever the host code page is,
               # or its accented help text is undecodable bytes here.
-              "PYTHONUTF8": "1"},
+              "PYTHONUTF8": "1",
+              # These tests read argparse's English words; the language is the machine's by default.
+              "NEXGEN_LANG": "en"},
     )
 
 
@@ -108,7 +110,13 @@ def test_an_unknown_verb_fails_without_a_traceback():
 
 def test_the_in_process_entry_point_matches_the_subprocess_one(capsys):
     """`main([])` e l'invocazione da riga di comando devono comportarsi uguale."""
-    assert nexgen_main([]) == 0
+    from nexgen_core import i18n
+
+    i18n.set_language("en")
+    try:
+        assert nexgen_main([]) == 0
+    finally:
+        i18n.set_language(None)
     assert "usage:" in capsys.readouterr().out.lower()
 
 
