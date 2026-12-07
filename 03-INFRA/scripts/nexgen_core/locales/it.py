@@ -1093,6 +1093,7 @@ MESSAGES: dict[str, str] = {
     "Engine development belongs on developer (current branch: {branch}).": "Lo sviluppo dell'Engine va su developer (ramo attuale: {branch}).",
     "Move the work to developer and run the engine test gate.": "Porta il lavoro su developer ed esegui il gate dei test dell'Engine.",
     "Engine installed from releases on 'main'; the maintainer lane does not apply.": "Engine installato dalle release su 'main'; la corsia del manutentore non si applica qui.",
+    "To go back to the commit before this update: {command}": "Per tornare al commit prima di questo aggiornamento: {command}",
     "Engine checkout on developer; development commits and local edits are allowed.": "Checkout dell'Engine su developer; commit di sviluppo e modifiche locali sono consentiti.",
     "Engine branch check failed: {detail}": "Controllo del ramo Engine fallito: {detail}",
     'settings outside the server list':

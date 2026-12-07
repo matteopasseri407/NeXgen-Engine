@@ -836,6 +836,8 @@ def _report_success(report: Report, target: update_channel.TargetPlan, post_fail
         print(f"\nNeXgen Engine {target.label} installed with no new doctor failures ({post_fail} pre-existing).")
     seconds = round(time.monotonic() - report.started)
     print(t("From {origin} to {target} in {seconds}s.", origin=report.from_version, target=target.label, seconds=seconds))
+    if report.rollback_command:
+        print(t("To go back to the commit before this update: {command}", command=report.rollback_command))
     for note in report.notes:
         print(note)
     after, before = report.doctor.get("after"), report.doctor.get("before")
@@ -1164,6 +1166,8 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
         if merged is None:
             return 0
         previous_head = mutation.previous_head
+        report.previous_commit = previous_head
+        report.rollback_command = f"git -C {engine_repo} reset --hard {previous_head}"
         if merged:
             print(merged.rstrip())
 
