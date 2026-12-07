@@ -75,6 +75,13 @@
 
 schema_version: 2
 
+# Skills that are useful only with a module (or an MCP server) on. They ship switched off; when their
+# module or server is on and they are off, `nexgen doctor` says so with the command that turns them on.
+companion_skills:
+  nexgen-n8n: {module: n8n}
+  nexgen-ocr: {module: ocr}
+  nexgen-firecrawl: {server: firecrawl}
+
 modules:
   memory:
     label: "Memory: vault, rules and the vault-library MCP"

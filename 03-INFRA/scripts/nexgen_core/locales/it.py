@@ -2984,4 +2984,5 @@ MESSAGES: dict[str, str] = {
     'The skills manifest does not declare these engine skills: {names}.': 'Il manifest delle skill non dichiara queste skill del motore: {names}.',
     "Run 'nexgen doctor --fix --dry-run' to see the change, then 'nexgen doctor --fix' and 'nexgen sync'.": "Lancia 'nexgen doctor --fix --dry-run' per vedere cosa cambia, poi 'nexgen doctor --fix' e 'nexgen sync'.",
     "Added the engine skill '{name}' to {file}, with the targets of the example.": "Aggiunta la skill del motore '{name}' a {file}, con i bersagli dell'esempio.",
+    "'{owner}' is on and its skill '{skill}' is off. To turn it on: nexgen skill target {skill} --cli claude on (repeat for each CLI you use).": "'{owner}' è acceso e la sua skill '{skill}' è spenta. Per accenderla: nexgen skill target {skill} --cli claude on (ripeti per ogni CLI che usi).",
 }
