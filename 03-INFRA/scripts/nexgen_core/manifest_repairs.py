@@ -11,7 +11,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from nexgen_core.config import RETIRED_TARGETS, load_mcp_manifest, load_skills_manifest
+from nexgen_core import config
+from nexgen_core.config import load_mcp_manifest, load_skills_manifest
 from nexgen_core.paths import mcp_manifest, skills_manifest
 
 _KEYS = ("targets", "lazy_targets")
@@ -36,9 +37,9 @@ def strip_retired_targets(text: str) -> tuple[str, list[dict[str, Any]]]:
         flow = _FLOW.match(body)
         if flow:
             items = [item for item in flow.group("body").split(",") if item.strip()]
-            kept = [item for item in items if _name(item) not in RETIRED_TARGETS]
+            kept = [item for item in items if _name(item) not in config.RETIRED_TARGETS]
             if len(kept) != len(items):
-                removed = [_name(item) for item in items if _name(item) in RETIRED_TARGETS]
+                removed = [_name(item) for item in items if _name(item) in config.RETIRED_TARGETS]
                 lines[index] = f"{flow.group('head')}[{', '.join(item.strip() for item in kept)}]{flow.group('tail')}{ending}"
                 edits.append({"line": index + 1, "key": flow.group("key"), "removed": removed})
         else:
@@ -49,7 +50,7 @@ def strip_retired_targets(text: str) -> tuple[str, list[dict[str, Any]]]:
                     item = _ITEM.match(lines[stop].rstrip("\r\n"))
                     if item is None or len(item.group("indent")) < len(block.group("indent")):
                         break
-                    if item.group("name") in RETIRED_TARGETS:
+                    if item.group("name") in config.RETIRED_TARGETS:
                         removed.append(item.group("name"))
                         lines[stop] = ""
                     stop += 1
@@ -77,7 +78,7 @@ def _write_checked(path: Path, new_text: str, loader) -> None:
 
 
 def repair_retired_targets(vault_data: Path, *, dry_run: bool) -> list[dict[str, Any]]:
-    """Removes `openclaw`, `dsh` and `unsloth` from both manifests; returns `{file, line, key, removed}` per line."""
+    """Removes the retired target names (`config.RETIRED_TARGETS`, read when it runs) from both manifests; returns `{file, line, key, removed}` per line."""
     done: list[dict[str, Any]] = []
     for path, label, loader in (
         (mcp_manifest(vault_data), "mcp/manifest.yaml", load_mcp_manifest),

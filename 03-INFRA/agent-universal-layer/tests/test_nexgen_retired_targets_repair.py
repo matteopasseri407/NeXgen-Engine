@@ -1,6 +1,6 @@
 """`doctor --fix` takes the retired assistants out of the person's manifests, and the engine skills it dropped.
 
-A manifest written on 3.4.0 names `openclaw` and `dsh` in dozens of `targets:` lines. The engine skips them and says so;
+A manifest written for an older engine names retired assistants (here the fake `gone-cli` and `gone-too`) in dozens of `targets:` lines. The engine skips them and says so;
 this is the command that removes them: only those names, only on `targets` and `lazy_targets` lines, every comment, the
 order and the rest of the file untouched. `--dry-run` lists the lines and writes nothing.
 """
@@ -18,6 +18,14 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core import config, doctor as doctor_mod, manifest_repairs  # noqa: E402
 from nexgen_core.report import Report  # noqa: E402
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _retired_names_are_fake(monkeypatch):
+    """The repair reads the engine's list of retired targets; the tests pin a made-up list, so no real assistant is named."""
+    monkeypatch.setattr(config, "RETIRED_TARGETS", frozenset({"gone-cli", "gone-too"}))
+
 MCP = """\
 schema_version: 1
 servers:
@@ -25,17 +33,17 @@ servers:
   playwright:
     exposure: lazy
     command: node
-    targets: [claude, codex, antigravity, opencode, openclaw, dsh]   # all of them
-    lazy_targets: ["claude", "dsh", "codex"]
+    targets: [claude, codex, antigravity, opencode, gone-cli, gone-too]   # all of them
+    lazy_targets: ["claude", "gone-too", "codex"]
   mine:
     command: node
     targets:
       - claude
-      - openclaw
+      - gone-cli
       - codex
   only-old:
     command: node
-    targets: [openclaw]
+    targets: [gone-cli]
 """
 SKILLS = """\
 skills:
@@ -46,7 +54,7 @@ skills:
 
   riassunto:
     origin: vault
-    targets: [claude, openclaw]
+    targets: [claude, gone-cli]
 """
 
 
@@ -79,8 +87,8 @@ def test_only_the_retired_names_go_and_the_line_keeps_everything_else(tmp_path):
     assert "    targets:\n      - claude\n      - codex\n" in text
     assert "    targets: []\n" in text
     assert "# the browser" in text
-    assert "openclaw" not in text and "dsh" not in text
-    assert "openclaw" not in _skills(vault).read_text(encoding="utf-8")
+    assert "gone-cli" not in text and "gone-too" not in text
+    assert "gone-cli" not in _skills(vault).read_text(encoding="utf-8")
     assert {(item["file"], item["line"]) for item in done} >= {("mcp/manifest.yaml", 7), ("mcp/manifest.yaml", 8)}
     assert all(item["removed"] for item in done)
 
@@ -93,7 +101,7 @@ def test_a_dry_run_lists_the_lines_and_writes_nothing(tmp_path):
     assert _mcp(vault).read_text(encoding="utf-8") == MCP
     assert _skills(vault).read_text(encoding="utf-8") == SKILLS
     first = next(item for item in plan if item["line"] == 7 and item["file"] == "mcp/manifest.yaml")
-    assert first["key"] == "targets" and first["removed"] == ["openclaw", "dsh"]
+    assert first["key"] == "targets" and first["removed"] == ["gone-cli", "gone-too"]
     json.dumps(plan)
 
 
@@ -148,9 +156,9 @@ def test_doctor_fix_does_both_and_says_so_and_a_reading_run_changes_nothing(tmp_
 
     notes = "\n".join(doc._diagnose(True).notes)
 
-    assert "openclaw" not in _mcp(vault).read_text(encoding="utf-8")
+    assert "gone-cli" not in _mcp(vault).read_text(encoding="utf-8")
     assert "nexgen-council" not in _skills(vault).read_text(encoding="utf-8")
-    assert "openclaw" in notes and "nexgen-council" in notes
+    assert "gone-cli" in notes and "nexgen-council" in notes
 
 
 def test_the_warning_is_printed_once_per_run_and_names_the_command(tmp_path, caplog):
@@ -161,7 +169,7 @@ def test_the_warning_is_printed_once_per_run_and_names_the_command(tmp_path, cap
     for _ in range(5):
         config.load_mcp_manifest(_mcp(vault))
 
-    said = [record.getMessage() for record in caplog.records if "openclaw" in record.getMessage()]
+    said = [record.getMessage() for record in caplog.records if "gone-cli" in record.getMessage()]
     assert len(said) == 1
     assert "nexgen doctor --fix" in said[0]
 
@@ -179,7 +187,7 @@ def test_doctor_dry_run_lists_the_lines_and_the_json_has_them(tmp_path, monkeypa
 
     assert engine.cmd_doctor(type("A", (), {"dry_run": True, "json": False})()) == 0
     said = capsys.readouterr().out
-    assert "openclaw" in said and "line 7" in said and "nothing was written" in said.lower()
+    assert "gone-cli" in said and "line 7" in said and "nothing was written" in said.lower()
     assert _mcp(vault).read_text(encoding="utf-8") == MCP
 
     assert engine.cmd_doctor(type("A", (), {"dry_run": True, "json": True})()) == 0

@@ -176,7 +176,7 @@ class Doctor:
             lock.release()
 
     def _prune_module_state(self) -> list[str]:
-        """`--fix`: the state file still names modules this engine dropped (`council`, `openclaw` before 4.0).
+        """`--fix`: the state file still names modules this engine dropped (`council` before 4.0).
 
         The declaration outlived the module: nothing reads it and the catalog check warns on every run. The file
         is the Vault's, so this happens only when someone asked to fix the machine. A file that cannot be read or
