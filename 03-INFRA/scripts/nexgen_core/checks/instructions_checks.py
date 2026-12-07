@@ -206,22 +206,7 @@ def check_opencode_instructions(vault_data: Path, home: Path) -> CheckOutcome | 
     installed = shutil.which("opencode") is not None or (home / ".opencode" / "bin" / "opencode").is_file()
 
     if scope.is_symlink():
-        try:
-            aligned = canon.is_file() and scope.resolve() == canon.resolve()
-        except OSError:
-            aligned = False
-        if aligned:
-            return CheckOutcome(
-                id="instructions.opencode_pointer",
-                severity=Severity.OK,
-                message=t("OpenCode V2 loads the canonical AGENTS.md scope file"),
-            )
-        return CheckOutcome(
-            id="instructions.opencode_pointer",
-            severity=Severity.BROKEN,
-            message=t("OpenCode's global AGENTS.md scope file points elsewhere ({scope}).", scope=scope),
-            action=t("Run 'agent-sync apply' to restore it to canonical."),
-        )
+        return _check_opencode_symlink(scope, canon)
     if scope.is_file():
         try:
             content = scope.read_text(encoding="utf-8")
@@ -255,6 +240,25 @@ def check_opencode_instructions(vault_data: Path, home: Path) -> CheckOutcome | 
         )
     return None
 
+
+
+def _check_opencode_symlink(scope: Path, canon: Path) -> CheckOutcome:
+    try:
+        aligned = canon.is_file() and scope.resolve() == canon.resolve()
+    except OSError:
+        aligned = False
+    if aligned:
+        return CheckOutcome(
+            id="instructions.opencode_pointer",
+            severity=Severity.OK,
+            message=t("OpenCode V2 loads the canonical AGENTS.md scope file"),
+        )
+    return CheckOutcome(
+        id="instructions.opencode_pointer",
+        severity=Severity.BROKEN,
+        message=t("OpenCode's global AGENTS.md scope file points elsewhere ({scope}).", scope=scope),
+        action=t("Run 'agent-sync apply' to restore it to canonical."),
+    )
 
 def check_bootstrap_size_budget(vault_data: Path) -> CheckOutcome | None:
     """The AGENTS.md bootstrap must stay within its own size budget. If the
