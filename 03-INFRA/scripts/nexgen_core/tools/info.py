@@ -261,18 +261,28 @@ def _extension_lines(ext: dict[str, Any], show_all: bool) -> list[str]:
     return out
 
 
+_CELL_LABELS = ("Behavior", "Configuration", "Memory", "Active", "Standby/Off", "State", "Secrets Store", "Health/Doctor")
+
+
+def _cell(label: str) -> str:
+    """A bullet and its translated label, padded so every value starts in one column whatever the language."""
+    width = max(15, 1 + max(len(t(name)) + 1 for name in _CELL_LABELS))
+    text = f"{t(label)}:"
+    return f"{C_SLATE}• {text}{C_RESET}" + " " * (width - len(text))
+
+
 def _banner(info: dict[str, Any]) -> list[str]:
     out = [""]
 
     header_right = [
         f"{C_BOLD}{C_WHITE}neXgen Engine{C_RESET}  {C_EMERALD}v{info['version']}{C_RESET}",
-        f"{C_SLATE}AI OPERATING LAYER{C_RESET}",
+        f"{C_SLATE}{t('AI OPERATING LAYER')}{C_RESET}",
         "",
-        f"{C_WHITE}One Canonical Source. Any Agent. Always in Sync.{C_RESET}",
-        f"{C_EMERALD}[{C_RESET} {C_BOLD}BEHAVIOR{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}CONFIGURATION{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}MEMORY{C_RESET} {C_EMERALD}]{C_RESET}",
+        f"{C_WHITE}{t('One Canonical Source. Any Agent. Always in Sync.')}{C_RESET}",
+        f"{C_EMERALD}[{C_RESET} {C_BOLD}{t('BEHAVIOR')}{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}{t('CONFIGURATION')}{C_RESET} {C_EMERALD}]{C_RESET}  {C_EMERALD}[{C_RESET} {C_BOLD}{t('MEMORY')}{C_RESET} {C_EMERALD}]{C_RESET}",
         "",
-        f"{C_SLATE}Host:{C_RESET} {info['host']} ({info['os']}) · Python {info['python']}",
-        f"{C_SLATE}Vault:{C_RESET} {info['vault_path']} ({info['notes_count']} notes)",
+        f"{C_SLATE}{t('Host:')}{C_RESET} {info['host']} ({info['os']}) · Python {info['python']}",
+        f"{C_SLATE}Vault:{C_RESET} {info['vault_path']} ({t('{count} notes', count=info['notes_count'])})",
     ]
 
     for i in range(max(len(LOGO_LINES), len(header_right))):
@@ -289,11 +299,12 @@ def _banner(info: dict[str, Any]) -> list[str]:
 def _planes(info: dict[str, Any]) -> list[str]:
     out = []
     # Section 1: The Three Planes
-    out.append(f"  {C_EMERALD}{C_BOLD}PLANES & RUNTIMES{C_RESET}")
+    out.append(f"  {C_EMERALD}{C_BOLD}{t('PLANES & RUNTIMES')}{C_RESET}")
     runtimes_str = ", ".join(info["runtimes"])
-    out.append(f"  {C_SLATE}• Behavior:{C_RESET}      AGENTS.md canonical bootstrap (universal rules)")
-    out.append(f"  {C_SLATE}• Configuration:{C_RESET} 4 Target Runtimes ({C_WHITE}{runtimes_str}{C_RESET})")
-    out.append(f"  {C_SLATE}• Memory:{C_RESET}        KnowledgeVault (CAS per-section lock, Git versioned)")
+    configured = t("4 Target Runtimes ({runtimes})", runtimes=f"{C_WHITE}{runtimes_str}{C_RESET}")
+    out.append(f"  {_cell('Behavior')}{t('AGENTS.md canonical bootstrap (universal rules)')}")
+    out.append(f"  {_cell('Configuration')}{configured}")
+    out.append(f"  {_cell('Memory')}{t('KnowledgeVault (CAS per-section lock, Git versioned)')}")
     out.append("")
     return out
 
@@ -301,18 +312,19 @@ def _planes(info: dict[str, Any]) -> list[str]:
 def _modules_overview(info: dict[str, Any]) -> list[str]:
     out = []
     # Section 2: Modules Overview
-    out.append(f"  {C_EMERALD}{C_BOLD}MODULES (CATALOG & PER-MACHINE STATE){C_RESET}")
+    out.append(f"  {C_EMERALD}{C_BOLD}{t('MODULES (CATALOG & PER-MACHINE STATE)')}{C_RESET}")
     if info["modules"]:
         active = [f"{m[0]} ({m[1]})" for m in info["modules"] if m[1] != "absent"]
         absent = [m[0] for m in info["modules"] if m[1] == "absent"]
 
-        active_str = f"{C_GREEN}{', '.join(active)}{C_RESET}" if active else f"{C_SLATE}none{C_RESET}"
-        absent_str = f"{C_SLATE}{', '.join(absent)}{C_RESET}" if absent else f"{C_SLATE}none{C_RESET}"
+        active_str = f"{C_GREEN}{', '.join(active)}{C_RESET}" if active else f"{C_SLATE}{t('none')}{C_RESET}"
+        absent_str = f"{C_SLATE}{', '.join(absent)}{C_RESET}" if absent else f"{C_SLATE}{t('none')}{C_RESET}"
 
-        out.append(f"  {C_SLATE}• Active:{C_RESET}        {active_str}")
-        out.append(f"  {C_SLATE}• Standby/Off:{C_RESET}   {absent_str}")
+        out.append(f"  {_cell('Active')}{active_str}")
+        out.append(f"  {_cell('Standby/Off')}{absent_str}")
     else:
-        out.append(f"  {C_SLATE}• State:{C_RESET}         {C_SLATE}No modules declared yet (run 'nexgen modules list'){C_RESET}")
+        empty = t("No modules declared yet (run 'nexgen modules list')")
+        out.append(f"  {_cell('State')}{C_SLATE}{empty}{C_RESET}")
     out.append("")
     return out
 
@@ -320,9 +332,9 @@ def _modules_overview(info: dict[str, Any]) -> list[str]:
 def _security_and_footer(info: dict[str, Any]) -> list[str]:
     out = []
     # Section 3: Security & Health
-    out.append(f"  {C_EMERALD}{C_BOLD}SECURITY & DIAGNOSTICS{C_RESET}")
-    out.append(f"  {C_SLATE}• Secrets Store:{C_RESET} {info['secrets']}")
-    out.append(f"  {C_SLATE}• Health/Doctor:{C_RESET} {C_GREEN}● {info['doctor']}{C_RESET}")
+    out.append(f"  {C_EMERALD}{C_BOLD}{t('SECURITY & DIAGNOSTICS')}{C_RESET}")
+    out.append(f"  {_cell('Secrets Store')}{info['secrets']}")
+    out.append(f"  {_cell('Health/Doctor')}{C_GREEN}● {info['doctor']}{C_RESET}")
     out.append("")
     out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
     footer = t("Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix")
