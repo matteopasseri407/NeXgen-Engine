@@ -5,7 +5,7 @@ import { statoAssente, statoOk } from './fixtures'
 
 test('racconta versione, allineamento e doctor', async () => {
   const host = mockHost({ requests: { 'stato.get': statoOk } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   assert.ok(view.find({ text: '3.4.0' }), 'la versione del motore')
   assert.ok(view.find({ text: /sistemerà una cosa/ }), 'le cose da sistemare')
@@ -23,10 +23,21 @@ test('racconta versione, allineamento e doctor', async () => {
 
 test('dice cosa fare quando il motore non c è', async () => {
   const host = mockHost({ requests: { 'stato.get': statoAssente } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   assert.ok(view.find({ text: /Non trovo il comando nexgen/ }))
   assert.ok(view.find({ text: /Percorso di nexgen/ }), 'la strada per indicare il percorso')
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('inglese: mostra stato e messaggi in inglese con locale en-US', async () => {
+  const host = mockHost({ requests: { 'stato.get': statoOk } })
+  const view = await mount(panel, { host, locale: 'en-US' })
+
+  assert.ok(view.find({ text: /Out of sync/ }))
+  assert.ok(view.find({ text: /53 ok, 13 warnings/ }))
+  assert.ok(view.find({ text: '2 on, 24 on demand, 0 off' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })

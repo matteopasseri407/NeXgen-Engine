@@ -1,7 +1,8 @@
 // Modulo corto per aggiungere un server MCP dal pannello e avviso per le chiavi mancanti.
 // Non c'è mai un campo per inserire un segreto: al massimo il NOME della variabile d'ambiente,
 // mentre il valore si scrive sempre alla tastiera della macchina con `nexgen-secrets set`.
-import { atom, Box, Button, Callout, Checkbox, Code, Input, plugin, RadioGroup, read, Row, set, Stack, Text } from 'orca'
+import { atom, Box, Button, Callout, Checkbox, Code, env, Input, plugin, RadioGroup, read, Row, set, Stack, Text } from 'orca'
+import { langOf, pick } from '../i18n'
 import type { CliInfo, McpAddInput, MissingKey, RemoveResult } from '../types'
 import { clearActionNotice, showActionNotice } from './interruttori'
 
@@ -58,15 +59,20 @@ function resetForm(): void {
 }
 
 async function askPreview(clis: readonly CliInfo[]): Promise<void> {
+  const lang = langOf(env.locale)
   clearActionNotice()
   set(preview, null)
   set(busy, true)
   const input = buildInput(clis)
   let answer: RemoveResult
   try {
-    answer = await plugin.request('mcp.add.dry', input, { timeoutMs: 60_000 })
+    answer = await plugin.request('mcp.add.dry', { ...input, locale: env.locale }, { timeoutMs: 60_000 })
   } catch (error) {
-    answer = { ok: false, sentence: error instanceof Error ? error.message : String(error), remedy: 'Chiudi e riapri il pannello.' }
+    answer = {
+      ok: false,
+      sentence: error instanceof Error ? error.message : String(error),
+      remedy: pick(lang, 'Chiudi e riapri il pannello.', 'Close and reopen the panel.')
+    }
   }
   set(busy, false)
   if (answer.ok) set(preview, { input, sentence: answer.sentence })
@@ -74,15 +80,20 @@ async function askPreview(clis: readonly CliInfo[]): Promise<void> {
 }
 
 async function confirmAdd(reload: () => Promise<void>): Promise<void> {
+  const lang = langOf(env.locale)
   const waiting = read(preview)
   if (!waiting) return
   set(preview, null)
   set(busy, true)
   let answer: RemoveResult
   try {
-    answer = await plugin.request('mcp.add.apply', waiting.input, { timeoutMs: 60_000 })
+    answer = await plugin.request('mcp.add.apply', { ...waiting.input, locale: env.locale }, { timeoutMs: 60_000 })
   } catch (error) {
-    answer = { ok: false, sentence: error instanceof Error ? error.message : String(error), remedy: 'Chiudi e riapri il pannello.' }
+    answer = {
+      ok: false,
+      sentence: error instanceof Error ? error.message : String(error),
+      remedy: pick(lang, 'Chiudi e riapri il pannello.', 'Close and reopen the panel.')
+    }
   }
   set(busy, false)
   showActionNotice(answer)
@@ -94,11 +105,16 @@ async function confirmAdd(reload: () => Promise<void>): Promise<void> {
 
 export function MissingKeysBanner({ missingKeys }: { missingKeys: readonly MissingKey[] }) {
   if (missingKeys.length === 0) return null
+  const lang = langOf(env.locale)
   return (
-    <Callout tone="warning" title="Chiavi mancanti">
+    <Callout tone="warning" title={pick(lang, 'Chiavi mancanti', 'Missing keys')}>
       <Stack gap="xs">
         <Text size="xs">
-          Queste chiavi mancano su questa macchina. Inserisci il valore alla tastiera del computer, mai in Orca:
+          {pick(
+            lang,
+            'Queste chiavi mancano su questa macchina. Inserisci il valore alla tastiera del computer, mai in Orca:',
+            'These keys are missing on this machine. Enter the value at the computer keyboard, never in Orca:'
+          )}
         </Text>
         {missingKeys.map((item) => (
           <Stack key={item.name} gap="xs">
@@ -122,6 +138,7 @@ export function AddMcpSection({
   available: boolean
   reload: () => Promise<void>
 }) {
+  const lang = langOf(env.locale)
   const isOpen = read(open)
   const mode = read(transport)
   const isBusy = read(busy)
@@ -131,15 +148,8 @@ export function AddMcpSection({
   if (!isOpen) {
     return (
       <Row>
-        <Button
-          key="add-mcp:open"
-          size="xs"
-          variant="outline"
-          icon="add"
-          disabled={!available}
-          onPress={() => set(open, true)}
-        >
-          Aggiungi server MCP
+        <Button key="add-mcp:open" size="xs" variant="outline" icon="add" disabled={!available} onPress={() => set(open, true)}>
+          {pick(lang, 'Aggiungi server MCP', 'Add MCP server')}
         </Button>
       </Row>
     )
@@ -150,16 +160,16 @@ export function AddMcpSection({
       <Stack gap="xs">
         <Row justify="between" align="center">
           <Text size="sm" weight="semibold">
-            Nuovo server MCP
+            {pick(lang, 'Nuovo server MCP', 'New MCP server')}
           </Text>
           <Button key="add-mcp:close" size="xs" variant="ghost" disabled={isBusy} onPress={resetForm}>
-            Chiudi
+            {pick(lang, 'Chiudi', 'Close')}
           </Button>
         </Row>
         <Input
           key="add-mcp:name"
-          label="Nome"
-          placeholder="es. playwright"
+          label={pick(lang, 'Nome', 'Name')}
+          placeholder={pick(lang, 'es. playwright', 'e.g. playwright')}
           value={read(name)}
           disabled={isBusy}
           onChange={(val) => {
@@ -169,13 +179,13 @@ export function AddMcpSection({
         />
         <RadioGroup
           key="add-mcp:transport"
-          label="Tipo"
+          label={pick(lang, 'Tipo', 'Type')}
           orientation="horizontal"
           value={mode}
           disabled={isBusy}
           options={[
-            { value: 'command', label: 'Comando' },
-            { value: 'url', label: 'Indirizzo HTTP' }
+            { value: 'command', label: pick(lang, 'Comando', 'Command') },
+            { value: 'url', label: pick(lang, 'Indirizzo HTTP', 'HTTP URL') }
           ]}
           onChange={(val) => {
             set(transport, val === 'url' ? 'url' : 'command')
@@ -186,8 +196,8 @@ export function AddMcpSection({
           <Stack gap="xs">
             <Input
               key="add-mcp:command"
-              label="Comando"
-              placeholder="es. npx"
+              label={pick(lang, 'Comando', 'Command')}
+              placeholder={pick(lang, 'es. npx', 'e.g. npx')}
               value={read(command)}
               disabled={isBusy}
               onChange={(val) => {
@@ -197,8 +207,8 @@ export function AddMcpSection({
             />
             <Input
               key="add-mcp:args"
-              label="Argomenti (opzionale)"
-              placeholder="es. -y @playwright/mcp@latest"
+              label={pick(lang, 'Argomenti (opzionale)', 'Arguments (optional)')}
+              placeholder={pick(lang, 'es. -y @playwright/mcp@latest', 'e.g. -y @playwright/mcp@latest')}
               value={read(args)}
               disabled={isBusy}
               onChange={(val) => {
@@ -210,7 +220,7 @@ export function AddMcpSection({
         ) : (
           <Input
             key="add-mcp:url"
-            label="Indirizzo HTTP"
+            label={pick(lang, 'Indirizzo HTTP', 'HTTP URL')}
             placeholder="https://mcp.example.com/mcp"
             value={read(url)}
             disabled={isBusy}
@@ -222,8 +232,8 @@ export function AddMcpSection({
         )}
         <Input
           key="add-mcp:auth-env"
-          label="Nome chiave richiesta (opzionale)"
-          placeholder="es. FIRECRAWL_API_KEY"
+          label={pick(lang, 'Nome chiave richiesta (opzionale)', 'Required key name (optional)')}
+          placeholder={pick(lang, 'es. FIRECRAWL_API_KEY', 'e.g. FIRECRAWL_API_KEY')}
           value={read(authEnv)}
           disabled={isBusy}
           onChange={(val) => {
@@ -232,10 +242,14 @@ export function AddMcpSection({
           }}
         />
         <Text size="xs" muted>
-          Solo il nome della variabile: il valore segreto si inserisce alla tastiera della macchina.
+          {pick(
+            lang,
+            'Solo il nome della variabile: il valore segreto si inserisce alla tastiera della macchina.',
+            'Variable name only: the secret value is entered at the machine keyboard.'
+          )}
         </Text>
         <Text size="xs" weight="medium">
-          Su quali CLI
+          {pick(lang, 'Su quali CLI', 'Target CLIs')}
         </Text>
         <Row gap="sm" wrap>
           {clis.map((cli) => (
@@ -253,7 +267,7 @@ export function AddMcpSection({
         </Row>
         <Checkbox
           key="add-mcp:eager"
-          label="Carica sempre direttamente (senza gateway)"
+          label={pick(lang, 'Carica sempre direttamente (senza gateway)', 'Always mount directly (skip gateway)')}
           checked={read(eager)}
           disabled={isBusy}
           onChange={(checked) => {
@@ -263,7 +277,7 @@ export function AddMcpSection({
         />
         {isBusy ? (
           <Text size="xs" muted>
-            Chiedo al motore…
+            {pick(lang, 'Chiedo al motore…', 'Asking the engine…')}
           </Text>
         ) : null}
         {waiting ? (
@@ -272,10 +286,10 @@ export function AddMcpSection({
               <Text size="sm">{waiting.sentence}</Text>
               <Row gap="xs">
                 <Button key="add-mcp:confirm" size="xs" tone="accent" onPress={() => confirmAdd(reload)}>
-                  Conferma e aggiungi
+                  {pick(lang, 'Conferma e aggiungi', 'Confirm and add')}
                 </Button>
                 <Button size="xs" variant="ghost" onPress={() => set(preview, null)}>
-                  Annulla
+                  {pick(lang, 'Annulla', 'Cancel')}
                 </Button>
               </Row>
             </Stack>
@@ -283,7 +297,7 @@ export function AddMcpSection({
         ) : (
           <Row>
             <Button key="add-mcp:preview" size="xs" tone="accent" disabled={isBusy} onPress={() => askPreview(clis)}>
-              Anteprima
+              {pick(lang, 'Anteprima', 'Preview')}
             </Button>
           </Row>
         )}

@@ -6,6 +6,8 @@ import { spawn } from 'node:child_process'
 import { CLIS, clisFromPlan } from './clis'
 import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
 import { findEngine, readLastCycle, stateDir } from './engine-locate'
+import { pick } from './i18n'
+import type { Lang } from './i18n'
 import { asObject, readSecretStatus, switchesFor } from './readers'
 import type {
   Alignment,
@@ -48,17 +50,25 @@ export function runEngine(
   engine: Engine,
   args: readonly string[],
   timeoutMs: number,
-  onLine?: (line: string) => void
+  onLine?: (line: string) => void,
+  lang?: Lang
 ): Promise<Run> {
+  const l: Lang = lang ?? 'it'
   const refuse = (message: string): Promise<Run> => Promise.resolve({ ok: false, message, outdated: false })
-  if (!engine.found || !engine.path) return refuse('il comando nexgen non è stato trovato')
+  if (!engine.found || !engine.path) {
+    return refuse(pick(l, 'il comando nexgen non è stato trovato', 'the nexgen command was not found'))
+  }
   const path = engine.path
   if (!isEngineFile(path, IS_WIN) || !argumentsAreSafe(args)) {
-    return refuse('il comando non è sicuro da lanciare')
+    return refuse(pick(l, 'il comando non è sicuro da lanciare', 'the command is not safe to run'))
   }
   return new Promise((resolve) => {
     const viaCmd = IS_WIN && /\.(cmd|bat)$/i.test(path)
-    const options = { windowsHide: true, windowsVerbatimArguments: viaCmd }
+    const options = {
+      windowsHide: true,
+      windowsVerbatimArguments: viaCmd,
+      ...(lang ? { env: { ...process.env, NEXGEN_LANG: lang } } : {})
+    }
     const child = viaCmd
       ? spawn('cmd.exe', ['/d', '/s', '/c', `""${path}" ${args.join(' ')}"`], options)
       : spawn(path, args, options)
@@ -74,7 +84,7 @@ export function runEngine(
     }
     const timer = setTimeout(() => {
       child.kill()
-      finish({ ok: false, message: 'il comando ci mette troppo a rispondere', outdated: false })
+      finish({ ok: false, message: pick(l, 'il comando ci mette troppo a rispondere', 'the command took too long to respond'), outdated: false })
     }, timeoutMs)
     child.stdout.on('data', (chunk) => {
       if (out.length < MAX_OUTPUT) out += String(chunk)
@@ -89,7 +99,7 @@ export function runEngine(
       for (const line of lines) if (line.trim()) onLine(line)
     })
     child.on('error', (error) => {
-      finish({ ok: false, message: error.message || 'il comando non è partito', outdated: false })
+      finish({ ok: false, message: error.message || pick(l, 'il comando non è partito', 'the command failed to start'), outdated: false })
     })
     child.on('close', (code) => {
       if (onLine && pending.trim()) onLine(pending)
@@ -98,7 +108,7 @@ export function runEngine(
         return
       }
       const first = (err.trim() || out.trim()).split(/\r?\n/).find((line) => line.trim()) ?? ''
-      finish({ ok: false, message: reasonIn(out) ?? (first || 'il comando non ha risposto'), outdated: OUTDATED.test(err), text: out })
+      finish({ ok: false, message: reasonIn(out) ?? (first || pick(l, 'il comando non ha risposto', 'the command returned no output')), outdated: OUTDATED.test(err), text: out })
     })
   })
 }
@@ -255,8 +265,10 @@ export function buildStrumenti(input: {
   plan?: PlanJson | null
   secretStatus?: unknown
   failures: (string | null)[]
+  lang?: Lang
 }): Strumenti {
   const { engine, info, mcpPlan, plan, secretStatus } = input
+  const lang: Lang = input.lang ?? 'it'
   const clis = clisFromPlan(plan?.per_cli)
   const provenanceByServer = new Map<string, string>()
   for (const item of info?.extensions?.mcp ?? []) {
@@ -274,9 +286,9 @@ export function buildStrumenti(input: {
       const isEngine = provenance === 'engine' || name === 'lazy-mcp'
       const isTrial = row.trial !== null && row.trial !== undefined
       const removeReason = isEngine
-        ? 'Server del motore: non si toglie da qui.'
+        ? pick(lang, 'Server del motore: non si toglie da qui.', 'Engine server: cannot be removed here.')
         : isTrial
-          ? 'Server in prova: usa nexgen mcp drop dal terminale.'
+          ? pick(lang, 'Server in prova: usa nexgen mcp drop dal terminale.', 'Trial server: run nexgen mcp drop in a terminal.')
           : null
       return { name, cells, note: noteOf(row.needs_env, row.trial), removable: !isEngine && !isTrial, removeReason }
     })
@@ -308,7 +320,7 @@ export function buildStrumenti(input: {
     error: engine.found ? (failures[0] ?? null) : null,
     clis,
     rows: servers,
-    switches: switchesFor(info?.version ?? null),
+    switches: switchesFor(info?.version ?? null, lang),
     waitingKey: servers.filter((row) => row.note?.startsWith('serve ')).map((row) => row.name),
     missingKeys,
     trials: servers
@@ -373,14 +385,14 @@ function originOf(origin: string | undefined): string {
 
 // --- Le due letture ----------------------------------------------------------
 
-export async function loadStato(engine: Engine): Promise<Stato> {
+export async function loadStato(engine: Engine, lang?: Lang): Promise<Stato> {
   if (!engine.found) {
     return buildStato({ engine, info: null, doctor: null, plan: null, lastCycle: null, failures: [] })
   }
   const [infoRun, doctorRun, planRun] = await Promise.all([
-    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs),
-    runEngine(engine, COMMANDS.doctor.build(), COMMANDS.doctor.timeoutMs),
-    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs)
+    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs, undefined, lang),
+    runEngine(engine, COMMANDS.doctor.build(), COMMANDS.doctor.timeoutMs, undefined, lang),
+    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs, undefined, lang)
   ])
   return buildStato({
     engine,
@@ -392,15 +404,15 @@ export async function loadStato(engine: Engine): Promise<Stato> {
   })
 }
 
-export async function loadStrumenti(engine: Engine): Promise<Strumenti> {
+export async function loadStrumenti(engine: Engine, lang?: Lang): Promise<Strumenti> {
   if (!engine.found) {
-    return buildStrumenti({ engine, info: null, mcpPlan: null, plan: null, secretStatus: null, failures: [] })
+    return buildStrumenti({ engine, info: null, mcpPlan: null, plan: null, secretStatus: null, failures: [], lang })
   }
   const [infoRun, mcpRun, planRun, secretRun] = await Promise.all([
-    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs),
-    runEngine(engine, COMMANDS.mcpPlan.build(), COMMANDS.mcpPlan.timeoutMs),
-    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs),
-    runEngine(engine, COMMANDS.secretStatus.build(), COMMANDS.secretStatus.timeoutMs)
+    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs, undefined, lang),
+    runEngine(engine, COMMANDS.mcpPlan.build(), COMMANDS.mcpPlan.timeoutMs, undefined, lang),
+    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs, undefined, lang),
+    runEngine(engine, COMMANDS.secretStatus.build(), COMMANDS.secretStatus.timeoutMs, undefined, lang)
   ])
   return buildStrumenti({
     engine,
@@ -408,7 +420,8 @@ export async function loadStrumenti(engine: Engine): Promise<Strumenti> {
     mcpPlan: parse<McpPlanJson>(mcpRun),
     plan: parse<PlanJson>(planRun),
     secretStatus: parse<unknown>(secretRun),
-    failures: [failure(infoRun, 'info'), failure(mcpRun, 'elenco connettori')]
+    failures: [failure(infoRun, 'info'), failure(mcpRun, pick(lang ?? 'it', 'elenco connettori', 'connector list'))],
+    lang
   })
 }
 

@@ -1,6 +1,8 @@
 // Ricerca dell'eseguibile `nexgen` e lettura di `agent-guard-liveness`.
 import { existsSync, readFileSync } from 'node:fs'
 import { isEngineFile } from './commands'
+import { pick } from './i18n'
+import type { Lang } from './i18n'
 import type { Engine, LastCycle } from './types'
 
 const IS_WIN = process.platform === 'win32'
@@ -38,7 +40,7 @@ function inPath(name: string): string | null {
  * Cerca `nexgen`: prima il percorso scritto in Impostazioni, poi il launcher che l'installer
  * scrive in ~/.local/bin, poi il PATH.
  */
-export function findEngine(override: string): Engine {
+export function findEngine(override: string, lang: Lang = 'it'): Engine {
   const tried: string[] = []
   let refused: string | null = null
   const consider = (path: string, how: string): Engine | null => {
@@ -50,8 +52,11 @@ export function findEngine(override: string): Engine {
   const clean = override.trim().replace(/^"(.*)"$/, '$1')
   if (clean) {
     if (!isEngineFile(clean, IS_WIN)) {
-      refused =
-        'Il file indicato in Impostazioni non si chiama nexgen, nexgen.cmd, nexgen.exe o nexgen.bat: non lo uso.'
+      refused = pick(
+        lang,
+        'Il file indicato in Impostazioni non si chiama nexgen, nexgen.cmd, nexgen.exe o nexgen.bat: non lo uso.',
+        'The file in Settings is not named nexgen, nexgen.cmd, nexgen.exe, or nexgen.bat, so it will not be run.'
+      )
     } else {
       const hit = consider(clean, 'impostazione')
       if (hit) return hit

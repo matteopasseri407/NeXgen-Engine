@@ -1,6 +1,8 @@
 // I lettori delle risposte del motore che nessun ramo ha ancora fissato del tutto. Tutta la
 // tolleranza sta qui: se il motore cambia un nome di campo, si cambia questo file e le forme
 // in types.ts, e nient'altro.
+import { needsFour, pick } from './i18n'
+import type { Lang } from './i18n'
 import type { EngineUpdate, MissingKey, OrcaStep, Switches, TargetPayload, ThirdCheck, ThirdItem, UpdateStep } from './types'
 
 type Obj = Record<string, unknown>
@@ -94,12 +96,19 @@ export function majorOf(version: string | null | undefined): number | null {
 export const NEEDS_FOUR = 'Gli interruttori servono NeXgen 4.0.'
 
 /** Gli interruttori ci sono dalla 4.0: prima il comando `target` non esiste. */
-export function switchesFor(version: string | null): Switches {
+export function switchesFor(version: string | null, lang: Lang = 'it'): Switches {
   const major = majorOf(version)
   if (major === null) {
-    return { available: false, note: 'Non riesco a leggere la versione del motore, quindi gli interruttori restano spenti.' }
+    return {
+      available: false,
+      note: pick(
+        lang,
+        'Non riesco a leggere la versione del motore, quindi gli interruttori restano spenti.',
+        'Cannot read the engine version, so switches stay disabled.'
+      )
+    }
   }
-  return major >= 4 ? { available: true, note: null } : { available: false, note: NEEDS_FOUR }
+  return major >= 4 ? { available: true, note: null } : { available: false, note: needsFour(lang) }
 }
 
 // --- Aggiornamenti -------------------------------------------------------------------
@@ -168,7 +177,7 @@ export function readThirdParty(json: unknown, kind: 'skill' | 'mcp'): ThirdCheck
 }
 
 /** `--show NOME --json`: quello che cambierebbe, in righe che una persona legge. */
-export function readThirdShow(json: unknown): string | null {
+export function readThirdShow(json: unknown, lang: Lang = 'it'): string | null {
   const obj = asObject(json)
   if (!obj || obj.ok !== true || !text(obj.name)) return null
   const lines = [`${text(obj.name)}: ${text(obj.from) ?? '?'} -> ${text(obj.to) ?? '?'}`]
@@ -177,18 +186,24 @@ export function readThirdShow(json: unknown): string | null {
   lines.push(...stringList(obj.reasons, 20).map((line) => `  ${line}`))
   const files = Array.isArray(obj.files) ? obj.files.map(asObject).filter((file): file is Obj => file !== null) : []
   if (files.length > 0) {
-    lines.push(`${files.length} file, +${obj.lines_added ?? 0} -${obj.lines_removed ?? 0} righe:`)
+    lines.push(
+      pick(
+        lang,
+        `${files.length} file, +${obj.lines_added ?? 0} -${obj.lines_removed ?? 0} righe:`,
+        `${files.length} files, +${obj.lines_added ?? 0} -${obj.lines_removed ?? 0} lines:`
+      )
+    )
     for (const file of files) lines.push(`  ${text(file.path) ?? '?'}  +${file.added ?? 0} -${file.removed ?? 0}`)
   }
   lines.push(...stringList(obj.notes, 10))
   const diff = typeof obj.diff === 'string' ? obj.diff.trimEnd() : ''
   if (diff) lines.push('', diff)
-  if (obj.truncated === true) lines.push('', '(il resto della modifica non è mostrato)')
+  if (obj.truncated === true) lines.push('', pick(lang, '(il resto della modifica non è mostrato)', '(remainder of change omitted)'))
   return lines.join('\n')
 }
 
 /** `--approve NOME --json`: la voce è stata spostata, oppure la frase del motore sul perché no. */
-export function readThirdApproval(json: unknown, name: string): { ok: true } | { ok: false; message: string } | null {
+export function readThirdApproval(json: unknown, name: string, lang: Lang = 'it'): { ok: true } | { ok: false; message: string } | null {
   const obj = asObject(json)
   if (!obj || !Array.isArray(obj.updated)) return null
   const moved = obj.updated.some((entry) => asObject(entry)?.name === name)
@@ -199,11 +214,13 @@ export function readThirdApproval(json: unknown, name: string): { ok: true } | {
     return entry ? text(entry.reason) : null
   }
   const note = stringList(obj.notes, 1)[0]
-  return { ok: false, message: find('rolled_back') ?? find('waiting') ?? note ?? `'${name}' non è stata spostata.` }
+  return {
+    ok: false,
+    message: find('rolled_back') ?? find('waiting') ?? note ?? pick(lang, `'${name}' non è stata spostata.`, `'${name}' was not updated.`)
+  }
 }
 
-/** Il nome leggibile di un passo dell'aggiornamento del motore. */
-const STEP_LABEL: Record<string, string> = {
+const STEP_LABEL_IT: Record<string, string> = {
   fetch: 'Cerco la versione nuova',
   'doctor-before': 'Controllo la macchina prima',
   merge: 'Porto il codice nuovo',
@@ -211,6 +228,16 @@ const STEP_LABEL: Record<string, string> = {
   apply: 'Riallineo le CLI',
   deploy: 'Distribuisco',
   'doctor-after': 'Controllo la macchina dopo'
+}
+
+const STEP_LABEL_EN: Record<string, string> = {
+  fetch: 'Checking for the new version',
+  'doctor-before': 'Checking the machine before',
+  merge: 'Pulling the new code',
+  pin: 'Pinning the version',
+  apply: 'Aligning CLIs',
+  deploy: 'Deploying',
+  'doctor-after': 'Checking the machine after'
 }
 
 /** Una riga di avanzamento del motore ("3/6 Installo v4.0.0..."), che va su stderr con --json. */
@@ -229,7 +256,7 @@ export type UpdateReport = {
   error: { step: string; message: string; remedy: string } | null
 }
 
-export function readUpdateReport(raw: string): UpdateReport | null {
+export function readUpdateReport(raw: string, lang: Lang = 'it'): UpdateReport | null {
   let obj: Obj | null
   try {
     obj = asObject(JSON.parse(raw))
@@ -237,12 +264,13 @@ export function readUpdateReport(raw: string): UpdateReport | null {
     return null
   }
   if (!obj || typeof obj.updated !== 'boolean') return null
+  const labels = lang === 'it' ? STEP_LABEL_IT : STEP_LABEL_EN
   const steps: UpdateStep[] = []
   for (const entry of Array.isArray(obj.steps) ? obj.steps : []) {
     const row = asObject(entry)
     const name = row ? text(row.name) : null
     if (!row || !name) continue
-    steps.push({ label: STEP_LABEL[name] ?? name, status: row.outcome === 'ok' ? 'ok' : row.outcome === 'running' ? 'running' : 'failed' })
+    steps.push({ label: labels[name] ?? name, status: row.outcome === 'ok' ? 'ok' : row.outcome === 'running' ? 'running' : 'failed' })
   }
   return {
     from: text(obj.from),

@@ -8,7 +8,7 @@ const switchOf = (kind: string, name: string, cli: string) => ({ testId: `${kind
 
 test('una scheda per strumento e per skill, con un interruttore per CLI', async () => {
   const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   assert.equal(view.findAll({ type: 'Switch' }).length, (3 + 2) * 4)
   assert.equal(view.findAll({ type: 'Table' }).length, 0, 'niente tabelle larghe')
@@ -35,7 +35,7 @@ test('un clic prova a vuoto, dice cosa cambia, e solo dopo il sì scrive', async
       }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
   assert.deepEqual(seen, ['prova mcp firecrawl codex false'])
@@ -58,7 +58,7 @@ test('se il motore ha già allineato, il pannello non dice di allineare', async 
       'interruttore.applica': { ok: true, changed: true, needsSync: false, applied: true, reason: null, sentence: 'Fatto: il server firecrawl ora è spento per Codex.' }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
   await view.press({ type: 'Button', text: 'Sì, spegni' })
   assert.ok(view.find({ text: /Fatto: il server firecrawl ora è spento per Codex/ }))
@@ -79,7 +79,7 @@ test('annullare non scrive niente', async () => {
       }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.toggle(switchOf('skill', 'vault-save', 'opencode'))
   await view.press({ type: 'Button', text: 'Annulla' })
   assert.equal(wrote, false)
@@ -98,7 +98,7 @@ test('quando il motore rifiuta, il pannello dice la sua frase e il rimedio', asy
       }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
   assert.ok(view.find({ text: "nessun server chiamato 'firecrawl' nel manifest" }))
   assert.ok(view.find({ text: /Premi Rileggi per rileggere/ }))
@@ -113,7 +113,7 @@ test('già così: lo dice e non chiede conferma', async () => {
       'interruttore.prova': { ok: true, changed: false, needsSync: false, applied: null, reason: null, sentence: 'Il server firecrawl è già spento per Codex: non cambia niente.' }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
   assert.ok(view.find({ text: /già spento per Codex/ }))
   assert.equal(view.find({ text: /^Sì,/ }), null)
@@ -129,7 +129,7 @@ test('se la richiesta al plugin salta, non resta una traccia: una frase e cosa f
       }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
   assert.ok(view.find({ text: /il plugin è fermo/ }))
   assert.ok(view.find({ text: /Chiudi e riapri il pannello/ }))
@@ -138,7 +138,7 @@ test('se la richiesta al plugin salta, non resta una traccia: una frase e cosa f
 
 test('con un motore vecchio gli interruttori restano spenti e la riga dice perché', async () => {
   const host = mockHost({ requests: { 'strumenti.get': strumentiVecchio } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   assert.ok(view.find({ text: 'Gli interruttori servono NeXgen 4.0.' }))
   const switches = view.findAll({ type: 'Switch' })
   assert.equal(switches.length, 20)
@@ -148,7 +148,7 @@ test('con un motore vecchio gli interruttori restano spenti e la riga dice perch
 
 test('dice cosa fare quando il motore non c è', async () => {
   const host = mockHost({ requests: { 'strumenti.get': strumentiAssente } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   assert.ok(view.find({ text: /Non trovo il comando nexgen/ }))
   assert.deepEqual(view.errors, [])
@@ -171,7 +171,7 @@ test('mostra tante CLI quante ne arrivano dal motore', async () => {
     skills: []
   }
   const host = mockHost({ requests: { 'strumenti.get': sixOk } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   assert.equal(view.findAll({ type: 'Switch' }).length, 6)
   assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'openclaw')), true)
   assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'dsh')), true)
@@ -193,7 +193,7 @@ test('togli server MCP: prova a vuoto, chiede conferma e poi rimuove; server del
       }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   const engineRemove = view.find({ testId: 'remove:vault-library' })
   assert.ok(engineRemove?.disabled, 'il server del motore ha Togli disabilitato')
@@ -216,7 +216,7 @@ test('togli server MCP: prova a vuoto, chiede conferma e poi rimuove; server del
 
 test('mostra il nome della chiave mancante e come inserirla alla tastiera, mai un campo segreto', async () => {
   const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   assert.ok(view.find({ text: /Chiavi mancanti/ }))
   assert.ok(view.find({ text: /FIRECRAWL_API_KEY/ }))
@@ -240,7 +240,7 @@ test('aggiungi server MCP: modulo corto con anteprima --dry-run e conferma', asy
       }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   await view.press({ testId: 'add-mcp:open' })
   assert.equal(view.findAll({ type: 'Input' }).every((input) => input.props.type !== 'password'), true, 'mai un campo per un segreto')
@@ -260,10 +260,22 @@ test('aggiungi server MCP: modulo corto con anteprima --dry-run e conferma', asy
 
 test('skill: nessun bottone inventato per aggiungere o togliere, solo interruttori per CLI e nota chiara', async () => {
   const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
 
   assert.equal(view.find({ testId: 'remove:vault-save' }), null)
   assert.equal(view.find({ testId: 'add-skill:open' }), null)
   assert.ok(view.find({ text: /Aggiungere o togliere skill dal pannello non è ancora disponibile/ }))
+  await view.unmount()
+})
+
+test('inglese: strumenti, rimozione e modulo aggiunta mostrano testi in inglese con locale en-US', async () => {
+  const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
+  const view = await mount(panel, { host, locale: 'en-US' })
+
+  assert.ok(view.find({ text: 'Tools and skills' }))
+  assert.ok(view.find({ text: /Missing keys/ }))
+  assert.ok(view.find({ text: /Engine server: cannot be removed here/ }))
+  assert.ok(view.find({ type: 'Button', text: 'Add MCP server' }))
+  assert.ok(view.find({ type: 'Button', text: 'Remove' }))
   await view.unmount()
 })

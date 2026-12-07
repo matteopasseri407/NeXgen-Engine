@@ -1,10 +1,11 @@
 // Il processo del plugin: risponde ai pannelli lanciando i comandi del motore.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { findEngine, loadStato, loadStrumenti } from './nexgen'
+import { langFromInput, pick } from './i18n'
 import { runMcpAdd, runMcpRemove } from './mcp-manage'
-import { runToggle } from './toggles'
+import { findEngine, loadStato, loadStrumenti } from './nexgen'
 import { loadOrcaPrep } from './orca-prep'
-import type { Aggiornamenti, OrcaPrep, Stato, Strumenti, ThirdResult, ToggleResult, UpdateStart } from './types'
+import { runToggle } from './toggles'
+import type { Aggiornamenti, OrcaPrep, Stato, Strumenti, ToggleResult, UpdateStart } from './types'
 import { loadAggiornamenti, runEngineUpdate, runThird } from './updates'
 
 /** Il percorso scritto in Impostazioni, se c'è: è l'unica impostazione del plugin. */
@@ -16,83 +17,98 @@ async function enginePath(orca: OrcaWorkerApi): Promise<string> {
 export default function activate(orca: OrcaWorkerApi): void {
   let allowedClis: string[] | undefined
 
-  orca.panels.handle('stato.get', async (): Promise<Stato> => {
-    const engine = findEngine(await enginePath(orca))
+  orca.panels.handle('stato.get', async (input): Promise<Stato> => {
+    const lang = langFromInput(input)
+    const engine = findEngine(await enginePath(orca), lang)
     orca.log(`stato: motore ${engine.found ? engine.path : 'non trovato'}`)
-    const stato = await loadStato(engine)
+    const stato = await loadStato(engine, lang)
     if (stato.perCli.length > 0) allowedClis = stato.perCli.map((item) => item.cli)
     return stato
   })
 
-  orca.panels.handle('strumenti.get', async (): Promise<Strumenti> => {
-    const engine = findEngine(await enginePath(orca))
-    const strumenti = await loadStrumenti(engine)
+  orca.panels.handle('strumenti.get', async (input): Promise<Strumenti> => {
+    const lang = langFromInput(input)
+    const engine = findEngine(await enginePath(orca), lang)
+    const strumenti = await loadStrumenti(engine, lang)
     if (strumenti.clis.length > 0) allowedClis = strumenti.clis.map((item) => item.key)
     return strumenti
   })
 
   // Il pannello manda nome e CLI: runToggle li controlla di nuovo, non si fida del pannello.
   orca.panels.handle('interruttore.prova', async (input): Promise<ToggleResult> => {
-    return runToggle(findEngine(await enginePath(orca)), input, true, allowedClis)
+    const lang = langFromInput(input)
+    return runToggle(findEngine(await enginePath(orca), lang), input, true, allowedClis)
   })
 
   orca.panels.handle('interruttore.applica', async (input): Promise<ToggleResult> => {
-    const engine = findEngine(await enginePath(orca))
+    const lang = langFromInput(input)
+    const engine = findEngine(await enginePath(orca), lang)
     orca.log(`interruttore: ${String(input?.kind)} ${String(input?.name)} ${String(input?.cli)}`)
     return runToggle(engine, input, false, allowedClis)
   })
 
   orca.panels.handle('mcp.remove.dry', async (input) => {
-    return runMcpRemove(findEngine(await enginePath(orca)), input, true)
+    const lang = langFromInput(input)
+    return runMcpRemove(findEngine(await enginePath(orca), lang), input, true)
   })
 
   orca.panels.handle('mcp.remove.apply', async (input) => {
-    const engine = findEngine(await enginePath(orca))
+    const lang = langFromInput(input)
+    const engine = findEngine(await enginePath(orca), lang)
     orca.log(`mcp remove: ${String(input?.name)}`)
     return runMcpRemove(engine, input, false)
   })
 
   orca.panels.handle('mcp.add.dry', async (input) => {
-    return runMcpAdd(findEngine(await enginePath(orca)), input, true, allowedClis)
+    const lang = langFromInput(input)
+    return runMcpAdd(findEngine(await enginePath(orca), lang), input, true, allowedClis)
   })
 
   orca.panels.handle('mcp.add.apply', async (input) => {
-    const engine = findEngine(await enginePath(orca))
+    const lang = langFromInput(input)
+    const engine = findEngine(await enginePath(orca), lang)
     orca.log(`mcp add: ${String(input?.name)}`)
     return runMcpAdd(engine, input, false, allowedClis)
   })
 
-  orca.panels.handle('aggiornamenti.get', async (): Promise<Aggiornamenti> => {
-    return loadAggiornamenti(findEngine(await enginePath(orca)))
+  orca.panels.handle('aggiornamenti.get', async (input): Promise<Aggiornamenti> => {
+    const lang = langFromInput(input)
+    return loadAggiornamenti(findEngine(await enginePath(orca), lang), lang)
   })
 
-  // L'aggiornamento dura più di una richiesta: parte in secondo piano e racconta i passi con
-  // gli eventi. Uno alla volta: un secondo clic mentre è in corso non ne lancia un altro.
   let updating = false
-  orca.panels.handle('aggiornamento.avvia', async (): Promise<UpdateStart> => {
+  orca.panels.handle('aggiornamento.avvia', async (input): Promise<UpdateStart> => {
+    const lang = langFromInput(input)
     if (updating) {
-      return { ok: false, sentence: "L'aggiornamento è già in corso.", remedy: 'Aspetta che finisca: i passi compaiono qui sotto.' }
+      return {
+        ok: false,
+        sentence: pick(lang, "L'aggiornamento è già in corso.", 'An update is already running.'),
+        remedy: pick(lang, 'Aspetta che finisca: i passi compaiono qui sotto.', 'Wait for it to finish: steps appear below.')
+      }
     }
-    const engine = findEngine(await enginePath(orca))
+    const engine = findEngine(await enginePath(orca), lang)
     updating = true
     orca.log('aggiornamento del motore: avviato')
-    void runEngineUpdate(engine, (step) => orca.panels.post('aggiornamento.passo', step)).then((run) => {
+    void runEngineUpdate(engine, (step) => orca.panels.post('aggiornamento.passo', step), lang).then((run) => {
       updating = false
       orca.panels.post('aggiornamento.fine', run)
     })
     return { ok: true }
   })
 
-  orca.panels.handle('orca.get', async (): Promise<OrcaPrep> => {
-    return loadOrcaPrep(findEngine(await enginePath(orca)))
+  orca.panels.handle('orca.get', async (input): Promise<OrcaPrep> => {
+    const lang = langFromInput(input)
+    return loadOrcaPrep(findEngine(await enginePath(orca), lang), lang)
   })
 
-  orca.panels.handle('terzi.vedi', async (input): Promise<ThirdResult> => {
-    return runThird(findEngine(await enginePath(orca)), input, 'show')
+  orca.panels.handle('terzi.vedi', async (input) => {
+    const lang = langFromInput(input)
+    return runThird(findEngine(await enginePath(orca), lang), input, 'show')
   })
 
-  orca.panels.handle('terzi.approva', async (input): Promise<ThirdResult> => {
-    const engine = findEngine(await enginePath(orca))
+  orca.panels.handle('terzi.approva', async (input) => {
+    const lang = langFromInput(input)
+    const engine = findEngine(await enginePath(orca), lang)
     orca.log(`approvazione: ${String(input?.kind)} ${String(input?.name)}`)
     return runThird(engine, input, 'approve')
   })

@@ -37,7 +37,7 @@ declare module 'node:child_process' {
   export function spawn(
     file: string,
     args: readonly string[],
-    options: { windowsHide?: boolean; windowsVerbatimArguments?: boolean }
+    options: { windowsHide?: boolean; windowsVerbatimArguments?: boolean; env?: Record<string, string | undefined> }
   ): Child
 }
 
