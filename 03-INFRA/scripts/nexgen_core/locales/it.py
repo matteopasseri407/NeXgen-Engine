@@ -1964,8 +1964,6 @@ MESSAGES: dict[str, str] = {
         'Voce di ambiente CHIAVE=VALORE per un server stdio; i valori che sembrano segreti devono essere riferimenti ${VAR}',
     "Every copy identical to the engine's":
         'Ogni copia identica a quella del motore',
-    'Exit 0 if CDP port is open, otherwise launch Chrome':
-        'Esce con 0 se la porta CDP è aperta, altrimenti avvia Chrome',
     'Exit non-zero when an essential library cannot be imported':
         'Esce con errore se una libreria essenziale non si importa',
     'Exit non-zero when drift is found':
@@ -2052,8 +2050,6 @@ MESSAGES: dict[str, str] = {
         'Ricostruisci i servizi di questa macchina dal motore appena aggiornato',
     'Rebuild the vault write door, probe it, and roll it back if it fails':
         'Ricostruisci la porta di scrittura del Vault, provala e torna indietro se non funziona',
-    'Restart Chrome if process exists without CDP port':
-        'Riavvia Chrome se il processo esiste senza la porta CDP',
     "Seconds to wait for the gateway's index (backends are started to build it)":
         "Secondi di attesa per l'indice del gateway (per costruirlo si avviano i server)",
     'Serve through the gateway (this is the default; accepted for older scripts)':
