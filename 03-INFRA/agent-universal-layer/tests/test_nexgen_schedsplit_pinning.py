@@ -100,6 +100,10 @@ def test_a_logon_task_the_os_refuses_costs_a_warning_and_not_the_install(tmp_pat
 
 
 def test_install_refuses_without_shim_with_clear_message(tmp_path: Path, monkeypatch):
+    from nexgen_core import i18n
+
+    i18n.set_language("en")  # the machine's own language must not decide what this test reads
+    monkeypatch.setattr(i18n, "_language", "en")
     home, engine_root, vault_data, vault = _fake_home(tmp_path)
     monkeypatch.setattr(scheduler, "_host_mutations_disabled", lambda: False)
     monkeypatch.setattr(scheduler, "host_mutations_disabled", lambda: False)

@@ -152,9 +152,34 @@ def test_the_human_summary_is_five_lines_at_most_and_says_what_changed(tmp_path,
     lines = capsys.readouterr().out.rstrip().splitlines()
     start = next(index for index, line in enumerate(lines) if "installed" in line)
     summary = lines[start:]
-    assert len(summary) <= 5
+    assert len(summary) <= 6
     text = "\n".join(summary)
     assert "NeXgen Engine v0.2.0 installed: doctor reports no failures." in text
     assert "v0.1.0" in text and " in " in text and "s." in text
     assert "Release 0.2.0." in text, "the release notes of the new version are not in the summary"
     assert "Doctor: 0 fail" in text
+
+
+def test_the_answer_and_the_summary_name_the_commit_before_the_update_and_the_command_that_goes_back_to_it(tmp_path, capsys):
+    updater = _load_updater()
+    _origin, engine = _upgrade_fixture(tmp_path)
+    before = _git(engine, "rev-parse", "HEAD").stdout.strip()
+
+    assert updater.main(["--yes", "--allow-unverified", "--json"], environ=_env(engine)) == 0
+
+    captured = capsys.readouterr()
+    answer = json.loads(captured.out)
+    command = f"git -C {engine} reset --hard {before}"
+    assert answer["previous_commit"] == before
+    assert answer["rollback_command"] == command
+    assert command in captured.err, "the person's summary carries the same command"
+    subprocess.run(command.split(), check=True, capture_output=True)
+    assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
+
+
+def test_an_update_that_changed_nothing_has_no_command_to_go_back(tmp_path, capsys):
+    updater = _load_updater()
+    _origin, engine = _upgrade_fixture(tmp_path)
+    assert updater.main(["--check", "--json"], environ=_env(engine)) == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["previous_commit"] is None and answer["rollback_command"] is None

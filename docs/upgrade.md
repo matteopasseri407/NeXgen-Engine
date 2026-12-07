@@ -139,8 +139,11 @@ version that predates the command.
      Diagnostics are visual: open the CLI you configured and confirm it still loads `AGENTS.md`, still mounts the MCP
      servers you expect and still sees your skills.
 5. If `nexgen doctor` reports new `FAIL`s that were not there before the upgrade (MULTI), or your CLI stops behaving
-   as it did (MINIMAL), something in the new version does not fit your setup. Roll back with
-   `git reset --hard <previous-commit-or-tag>` and report what broke.
+   as it did (MINIMAL), something in the new version does not fit your setup. Go back to the commit the engine was on
+   before the update. `nexgen update` prints that command at the end (`To go back to the commit before this update`)
+   and `nexgen update --json` carries it as `rollback_command`, with the commit as `previous_commit`. By hand it is
+   `git -C <engine folder> reset --hard <commit before the update>`. Do not use a release tag there: the tag does not
+   contain the commits you made yourself, and the reset would drop them. Then report what broke.
 
 ## If you run a Cloud-Server install, the server follows the engine by itself
 

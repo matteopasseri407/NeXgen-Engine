@@ -62,6 +62,8 @@ def candidates(vault_data: Path, engine_root: Path) -> list[Candidate]:
     for name, entry in SkillMaterializer(vault_data=vault_data, engine_root=engine_root).load_manifest().items():
         if entry.origin != "vault" or name not in shipped or entry.source_path is None or not entry.source_path.is_dir():
             continue
+        if entry.source_path.resolve() == shipped[name].resolve():
+            continue  # one clone is engine and Vault: the folder the engine ships is this one, nothing is a copy
         status = SAME if same_tree_content(shipped[name], entry.source_path) else DIFFERS
         found.append(Candidate(name, status, shipped[name], entry.source_path))
     return found

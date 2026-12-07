@@ -147,8 +147,11 @@ bootstrap da una versione precedente al comando.
      La diagnostica è visiva: apri la CLI che hai configurato e conferma che carichi ancora `AGENTS.md`, che monti
      ancora i server MCP che ti aspetti e che veda ancora le tue skill.
 5. Se `nexgen doctor` riporta nuovi `FAIL` che prima dell'aggiornamento non c'erano (MULTI), o la tua CLI smette di
-   comportarsi come prima (MINIMAL), qualcosa nella nuova versione non si adatta al tuo setup. Torna indietro con
-   `git reset --hard <commit-o-tag-precedente>` e segnala cosa si è rotto.
+   comportarsi come prima (MINIMAL), qualcosa nella nuova versione non si adatta al tuo setup. Torna al commit su cui
+   era il motore prima dell'aggiornamento. `nexgen update` stampa il comando alla fine (`To go back to the commit before this update`,
+   «per tornare al commit prima di questo aggiornamento») e `nexgen update --json` lo riporta come `rollback_command`, con il commit in
+   `previous_commit`. A mano è `git -C <cartella del motore> reset --hard <commit prima dell'aggiornamento>`. Non usare un tag di
+   release: il tag non contiene i commit che hai fatto tu e il reset li perderebbe. Poi segnala cosa si è rotto.
 
 ## Se usi un'installazione Cloud-Server, il server segue il motore da solo
 
