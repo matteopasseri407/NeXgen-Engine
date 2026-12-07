@@ -63,7 +63,7 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, update_window, updater_checks, updater_exec, updater_lock, updater_memory, updater_merge, updater_repo, updater_rollback, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_checks, updater_exec, updater_lock, updater_memory, updater_merge, updater_plan, updater_repo, updater_rollback, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -188,14 +188,7 @@ def _assert_within_unattended_ceiling(current: str, target: str, ceiling: str = 
 
 
 def _confirm(input_fn: Callable[[str], str], *, current: str, target: str) -> bool:
-    try:
-        answer = input_fn(f"Upgrade NeXgen Engine from v{current} to {target}? [y/N] ")
-    except EOFError:
-        raise ConfirmationNeeded(t(
-            "A confirmation is needed and there is no keyboard to ask. "
-            "Look at the plan with 'nexgen update --check', then run 'nexgen update --yes'."
-        )) from None
-    return answer.strip().lower() in {"y", "yes"}
+    return updater_plan.confirm(_host, input_fn, current=current, target=target)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -261,67 +254,15 @@ def _recover_failed_update(exc: PostMergeError, *, args: argparse.Namespace, ent
 
 
 def _announce(engine_repo: Path, data_repo: Path, current: str, target: update_channel.TargetPlan) -> None:
-    print(f"Engine: {engine_repo}")
-    print(f"Data:   {data_repo}")
-    print(f"Current: v{current}")
-    print(f"Channel: {target.channel}")
-    if target.channel_target is not None:
-        print(f"Target:  {target.label} (VERSION {target.version}; {target.channel_target.detail})")
-    else:
-        print(f"Latest released target: {target.ref}")
+    return updater_plan.announce(_host, engine_repo, data_repo, current, target)
 
 
 def _settled(engine_repo: Path, current: str, target: update_channel.TargetPlan, *, requested: str | None) -> bool:
-    """True when there is nothing to do, with the reason printed. Never moves the tree."""
-    if not target.release:
-        if target.rev == _git(engine_repo, "rev-parse", "HEAD").stdout.strip():
-            print(f"NeXgen Engine is already at {target.label}.")
-            return True
-        return False
-    if update_channel.version_tuple(target.version) < update_channel.version_tuple(current):
-        # Two different situations, and only one of them is a fault. Somebody who
-        # names an older version explicitly asked for a thing that will not
-        # happen, and has to be told so. Being ahead of the newest release is
-        # simply what running a pre-release looks like: reporting it hourly as a
-        # refusal told a person that something had gone wrong when nothing had.
-        if requested:
-            raise UpdateError(
-                f"refusing to downgrade from v{current} to {target.ref}; use the manual recovery runbook"
-            )
-        print(
-            f"v{current} is ahead of the newest release ({target.ref}): nothing to update to. "
-            f"Expected on a pre-release; the next published release will be picked up."
-        )
-        return True
-    if update_channel.version_tuple(target.version) == update_channel.version_tuple(current):
-        print("NeXgen Engine is already at the requested released version.")
-        from nexgen_core.update_notes import say_if_tree_off_release
-
-        say_if_tree_off_release(engine_repo, target.ref, _git)
-        return True
-    return False
+    return updater_plan.settled(_host, engine_repo, current, target, requested=requested)
 
 
 def _present_notes(engine_repo: Path, current: str, target: update_channel.TargetPlan, report: Report) -> TagVerdict:
-    """Shows what the target carries and returns the signature verdict that admits it."""
-    if target.release:
-        print("\nRelease notes:\n")
-        notes = _changelog_between(engine_repo, current, target.ref)
-        report.notes = updater_steps.headlines(notes)
-        print(notes)
-        verdict = _release_verdict(engine_repo, target.ref)
-    else:
-        print(f"\nCommits carried by {target.label}:\n")
-        print(update_channel.commits_at(engine_repo, target.rev))
-        # The signature was judged when the target was chosen, against the same
-        # anchor a release uses. Judging it again here could only produce a
-        # second answer to a question already answered.
-        verdict = target.channel_target.verdict  # type: ignore[union-attr]
-    if verdict.ok:
-        print(f"\nRelease signature: verified ({verdict.detail}).")
-    else:
-        print(f"\nWARNING: the signature of {target.ref} could not be verified: {verdict.detail}.", file=sys.stderr)
-    return verdict
+    return updater_plan.present_notes(_host, engine_repo, current, target, report)
 
 
 def _remember_channel(state_dir: Path, channel: str) -> None:
@@ -329,52 +270,15 @@ def _remember_channel(state_dir: Path, channel: str) -> None:
 
 
 def _gate_on_signature(args: argparse.Namespace, target: update_channel.TargetPlan, verdict: TagVerdict) -> None:
-    """The release policy on an unverified signature, or nothing when it is verified.
-
-    Installing without a check happens in exactly two cases: the machine has no
-    verifier program at all (BAD and UNTRUSTED already refused inside
-    _release_verdict, in every mode), or the installer said so with
-    --allow-unverified. An unsigned or otherwise unverifiable release without
-    the flag refuses below: anyone able to publish an unsigned tag must not be
-    able to install code on a whole fleet of unattended machines.
-    """
-    if verdict.ok:
-        return
-    if args.unattended and not verdict.no_verifier:
-        raise UpdateError(
-            f"unattended update refuses {target.ref}: its signature could not be verified "
-            f"({verdict.detail}); recover by running 'nexgen update --target {target.ref.removeprefix('v')}' "
-            "--allow-unverified interactively once you have checked the release"
-        )
-    if args.allow_unverified or verdict.no_verifier:
-        print(f"\nNote: the signature of {target.ref} could not be checked on this machine; installing anyway.")
-        return
-    raise UpdateRefused(
-        f"release {target.ref} could not be verified ({verdict.detail}). "
-        "Nothing was installed. Rerun with --allow-unverified only after checking the release by hand."
-    )
+    return updater_plan.gate_on_signature(_host, args, target, verdict)
 
 
 def _enforce_ceiling(args: argparse.Namespace, target: update_channel.TargetPlan, current: str, state_dir: Path) -> None:
-    """The ceiling caps an unattended RELEASE jump; a nightly or beta target is a proved opt-in."""
-    if args.unattended and target.release:
-        _assert_within_unattended_ceiling(current, target.ref, _read_ceiling(state_dir))
+    return updater_plan.enforce_ceiling(_host, args, target, current, state_dir)
 
 
-def _stop_if_settled(
-    engine_repo: Path, current: str, target: update_channel.TargetPlan, args: argparse.Namespace, state_dir: Path,
-) -> bool:
-    """True when there is nothing to install; remembers an explicit channel choice either way.
-
-    A switch to a channel that is already installed is still an answer:
-    `--channel stable` on a machine that follows nightly and is already at the release
-    has to be remembered, or the next bare run would follow nightly again.
-    """
-    if not _settled(engine_repo, current, target, requested=args.target):
-        return False
-    if args.channel:
-        _remember_channel(state_dir, target.channel)
-    return True
+def _stop_if_settled(engine_repo: Path, current: str, target: update_channel.TargetPlan, args: argparse.Namespace, state_dir: Path) -> bool:
+    return updater_plan.stop_if_settled(_host, engine_repo, current, target, args, state_dir)
 
 
 def _rolled_back_before(state_dir: Path, target: str) -> bool:
