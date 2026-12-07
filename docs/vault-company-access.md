@@ -118,6 +118,10 @@ the refusal prints these three steps. A person does them, with a shell on the se
 2. on that computer, within 15 minutes: `nexgen vault push`;
 3. on the server: `rm <repo>.git/nexgen-allow-push`.
 
+These steps assume the computer's Vault is a clone of the server's. A Vault with a history of its own is not
+pushed at all (`nexgen vault push` stops before the server): clone the server's Vault, copy the notes into the
+clone, then follow the three steps.
+
 The same door is the owner's emergency way. The checkout that follows an accepted push waits for the server's
 write lock, and a write based on a commit that is no longer current is refused ("read and retry").
 

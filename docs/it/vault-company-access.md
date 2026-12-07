@@ -120,6 +120,10 @@ e il rifiuto stampa questi tre passi. Li fa una persona, con una shell sul serve
 2. su quel computer, entro 15 minuti: `nexgen vault push`;
 3. sul server: `rm <repo>.git/nexgen-allow-push`.
 
+Questi passi presuppongono che il Vault del computer sia un clone di quello del server. Un Vault con una storia
+sua non viene spinto affatto (`nexgen vault push` si ferma prima del server): si clona il Vault del server, si
+copiano le note nel clone, poi si fanno i tre passi.
+
 La stessa porta è la via di emergenza del proprietario. Il checkout che segue un push accettato aspetta il lock
 di scrittura del server, e una scrittura partita da un commit non più attuale viene rifiutata ("rileggi e riprova").
 
