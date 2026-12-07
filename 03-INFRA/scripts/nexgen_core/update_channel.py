@@ -11,17 +11,16 @@ One job: name the commit the chosen channel points at, and remember the choice.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
-import shutil
+import shutil  # noqa: F401  (tests replace shutil.which through this module)
 import subprocess
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from nexgen_core.errors import NexgenError
+from nexgen_core import update_channel_ci
+from nexgen_core.update_channel_errors import ChannelError, ChannelNotProved, ChannelRefused  # noqa: F401
+from nexgen_core.updater_view import ModuleView
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict, carries_signature, is_github_written, verify_signed_commit
 
 #: The version shape this engine releases in, and the one place it is parsed.
@@ -55,25 +54,8 @@ NONINTERACTIVE_ENV = {
     "GH_PROMPT_DISABLED": "1",
     "PIP_NO_INPUT": "1",
 }
-
-
-class ChannelError(NexgenError, RuntimeError):
-    """A channel cannot answer right now, and the reason is actionable."""
-
-
-class ChannelRefused(ChannelError):
-    """The channel answered, and the answer must not be installed (exit 70)."""
-
-
-class ChannelNotProved(ChannelRefused):
-    """Nothing newer is ready yet: no gate has judged it, or it carries no signature.
-
-    It is a refusal in the sense that nothing is installed, but it is not an
-    event: it clears itself at the next push the gates or the keys accept, and
-    it arrives every hour while a commit waits. The heartbeat turns exit 70 into
-    an alert, so this one carries a quiet exit instead: a warning that repeats
-    without anything to fix only teaches people to ignore the real ones.
-    """
+#: What the code moved out of this module (the CI proof) calls back into, so a replaced name here is replaced for it too.
+_host = ModuleView(globals())
 
 
 @dataclass(frozen=True)
@@ -447,111 +429,31 @@ REQUIRED_CHECKS = ("self-check", "engine-tests", "quick-windows")
 
 
 def _parse_json(text: str) -> dict:
-    try:
-        data = json.loads(text)
-    except ValueError as exc:
-        raise ChannelError(f"the GitHub API answered with something that is not JSON ({exc})") from exc
-    if not isinstance(data, dict):
-        raise ChannelError("the GitHub API answered with an unexpected shape")
-    return data
+    return update_channel_ci.parse_json(_host, text)
 
 
 def _https_api(path: str) -> dict:
-    request = urllib.request.Request(
-        f"https://api.github.com/{path}",
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "nexgen-engine"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=API_TIMEOUT_SECONDS) as answer:
-            return _parse_json(answer.read().decode("utf-8", errors="replace"))
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise ChannelError(f"the GitHub API could not be reached anonymously ({exc})") from exc
+    return update_channel_ci.https_api(_host, path)
 
 
 def _api_get(path: str) -> dict:
-    """`gh` when it is there (it carries the user's auth), the public API otherwise.
-
-    A `gh` that is installed but not logged in must not hide the answer a
-    public repository gives anyway, so its failure falls through.
-    """
-    gh = shutil.which("gh")
-    if gh:
-        done = subprocess.run(
-            [gh, "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=API_TIMEOUT_SECONDS, check=False,
-            stdin=subprocess.DEVNULL, env={**os.environ, **NONINTERACTIVE_ENV},
-        )
-        if done.returncode == 0:
-            return _parse_json(done.stdout)
-    return _https_api(path)
+    return update_channel_ci.api_get(_host, path)
 
 
 def full_suite_state(slug: str, sha: str) -> str:
-    """The state the full nightly suite published for this commit: success, failure, pending, or ''.
-
-    Only the `full-suite` context counts. GitHub's own "Verified" badge is never
-    consulted anywhere in this module: a moving-branch commit is trusted because
-    the install's pinned keys signed it, and proved because the suite that ran
-    Windows and Linux published a green status on it.
-    """
-    payload = _api_get(f"repos/{slug}/commits/{sha}/status")
-    statuses = payload.get("statuses")
-    for status in statuses if isinstance(statuses, list) else []:
-        if isinstance(status, dict) and status.get("context") == FULL_SUITE_CONTEXT:
-            return str(status.get("state") or "")
-    return ""
+    return update_channel_ci.full_suite_state(_host, slug, sha)
 
 
 def check_run_conclusions(slug: str, sha: str) -> dict[str, str]:
-    """Latest conclusion per check-run name ('' while running); a skipped run proves nothing."""
-    payload = _api_get(f"repos/{slug}/commits/{sha}/check-runs?per_page=100")
-    runs = payload.get("check_runs")
-    if not isinstance(runs, list):
-        raise ChannelError("the GitHub API answered without a check-run list")
-    conclusions: dict[str, str] = {}
-    for run in runs:  # newest first: the first entry per name that ran is the one that counts
-        if not isinstance(run, dict):
-            continue
-        name = str(run.get("name") or "")
-        if name and conclusions.get(name, "skipped") == "skipped":
-            conclusions[name] = str(run.get("conclusion") or "")
-    return conclusions
+    return update_channel_ci.check_run_conclusions(_host, slug, sha)
 
 
 def checks_missing(slug: str, sha: str, required: tuple[str, ...] = REQUIRED_CHECKS) -> list[str]:
-    """Which required CI checks this commit has not passed, empty when it passed them all."""
-    conclusions = check_run_conclusions(slug, sha)
-    return [
-        f"{name}={conclusions.get(name) or 'not finished'}"
-        for name in required
-        if conclusions.get(name) != "success"
-    ]
+    return update_channel_ci.checks_missing(_host, slug, sha, required)
 
 
-def full_suite_shas(
-    slug: str = REPO_SLUG,
-    *,
-    branch: str = DEVELOPER_BRANCH,
-    limit: int = NIGHTLY_LIMIT,
-) -> list[str]:
-    """Commits of `branch` with a green `full-suite` status, newest first.
-
-    The status, not the run: GitHub runs `schedule` only on the default branch,
-    so reading the event would report `main` every night while the branch a
-    machine follows stayed unproved. One status read per candidate commit, and
-    the list is capped by `limit`: this runs from a machine's update cycle, and
-    an API budget spent walking history is a budget spent for nothing.
-    """
-    listed = _api_get(f"repos/{slug}/commits?sha={branch}&per_page={limit}")
-    commits = listed.get("commits")
-    if not isinstance(commits, list):
-        raise ChannelError("the GitHub API answered without a commit list")
-    verified: list[str] = []
-    for entry in commits:
-        sha = entry.get("sha") if isinstance(entry, dict) else None
-        if sha and full_suite_state(slug, str(sha)) == "success":
-            verified.append(str(sha))
-    return verified
+def full_suite_shas(slug: str = REPO_SLUG, *, branch: str = DEVELOPER_BRANCH, limit: int = NIGHTLY_LIMIT) -> list[str]:
+    return update_channel_ci.full_suite_shas(_host, slug, branch=branch, limit=limit)
 
 
 def short_head(repo: Path) -> str:

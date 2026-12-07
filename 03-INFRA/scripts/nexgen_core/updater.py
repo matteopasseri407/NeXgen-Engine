@@ -52,10 +52,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.errors import NexgenError  # noqa: E402
 from nexgen_core.files import atomic_write_text  # noqa: E402
-from nexgen_core.i18n import t  # noqa: E402
-from nexgen_core.lock import EXIT_BUSY_MANUAL  # noqa: E402
 from nexgen_core.updater_errors import (  # noqa: E402,F401
     EXIT_NEEDS_CONFIRMATION, EXIT_REFUSED, EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, ConfirmationNeeded, LockBusy, PostMergeError,
     StepTimeout, UpdateError, UpdateRefused,
@@ -63,8 +60,8 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, update_window, updater_checks, updater_cli, updater_exec, updater_lock, updater_memory, updater_merge, updater_plan, updater_repo, updater_rollback, updater_steps  # noqa: E402
-from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
+from nexgen_core import update_channel, updater_checks, updater_cli, updater_exec, updater_memory, updater_merge, updater_plan, updater_repo, updater_rollback, updater_run, updater_steps  # noqa: E402
+from nexgen_core.updater_steps import Report  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
 logger = logging.getLogger("nexgen.update")
@@ -313,221 +310,8 @@ def _repair_cut_off_update(cut: dict[str, Any], *, entry: list[str], engine_repo
 
 
 def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[str], str], report: Report) -> int:
-    """One update run, step by step. `report` is filled as it goes, whatever the outcome."""
-    mutation = _Mutation()
-    engine_repo: Path | None = None
-    pin_file: Path | None = None
-    state_dir: Path | None = None
-    holding = contextlib.ExitStack()
-    try:
-        engine_repo, data_repo = resolve_repositories(env)
-        entry = _tree_entry(engine_repo)
-        split_topology = data_repo != engine_repo
-        state_dir = _state_dir(env)
-        current = _current_version(engine_repo)
-        report.from_version = f"v{current}"
-        log = StepLog(
-            report, total=1 if args.check else (7 if split_topology else 6), environ=env,
-            on_start=lambda name: updater_lock.mark_step(state_dir, name),
-        )
-        if args.check and updater_lock.read_journal(state_dir):
-            print(t("A previous update was cut off: 'nexgen update --yes' puts the machine back and updates it."))
-        if not args.check:
-            # One update at a time on this machine, the hourly beat's included.
-            left_behind = holding.enter_context(updater_lock.exclusive(state_dir))
-            cut = updater_lock.read_journal(state_dir)
-            if cut:
-                repaired = _repair_cut_off_update(cut, entry=entry, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir)
-                if repaired:
-                    return repaired
-                current = _current_version(engine_repo)  # the repair moved the engine back: this is the version to leave
-                report.from_version = f"v{current}"
-            elif left_behind:
-                print(t("The previous update (pid {pid}) ended without finishing; nothing was left half done.", pid=left_behind.get("pid", "?")))
-        channel = update_channel.resolve_channel(args.channel, state_dir, vault_data=data_repo)
-        # Before anything is fetched or judged: an automatic update onto a moving
-        # branch has no business running while the machine is in use.
-        if update_window.defer_if_busy(unattended=args.unattended, channel=channel, state_dir=state_dir):
-            return 0
-        with log.step("fetch", t("Reading the release list and its notes")):
-            target = update_channel.plan_target(
-                engine_repo, state_dir, channel=channel, requested=args.target, vault_data=data_repo,
-            )
-            report.to_version = target.label
-            _announce(engine_repo, data_repo, current, target)
-            if _stop_if_settled(engine_repo, current, target, args, state_dir):
-                return 0
-            report.available = True
-
-            _enforce_ceiling(args, target, current, state_dir)
-            if args.unattended and _rolled_back_before(state_dir, target.ref):
-                return 0
-            verdict = _present_notes(engine_repo, current, target, report)
-
-        if args.check:
-            print("\nCheck only. No installed files or branch were changed.")
-            return 0
-
-        _gate_on_signature(args, target, verdict)
-
-        _assert_mergeable(engine_repo, data_repo, target.ref, split_topology=split_topology)
-
-        pin_candidate = data_repo / "99-INDEX" / "ENGINE-PIN.txt"
-        # In a split topology the pin is this machine's migration record:
-        # create it when missing instead of silently leaving the fleet
-        # unpinned (a "success" that diverges the next alignment).
-        pin_file = pin_candidate if split_topology else None
-        print("\nPlan:")
-        merge_mode = "--ff-only" if split_topology else "--no-edit"
-        print(f"  1. git merge {merge_mode} {target.label}")
-        step = 2
-        if pin_file:
-            print(f"  {step}. update 99-INDEX/ENGINE-PIN.txt through nexgen vault push")
-            step += 1
-        print(f"  {step}. nexgen sync")
-        step += 1
-        print(f"  {step}. nexgen doctor --summary")
-
-        if not (args.yes or args.unattended) and input_fn is input and not sys.stdin.isatty():
-            raise ConfirmationNeeded(
-                "no keyboard to ask for a yes: review the plan above, then run 'nexgen update --yes' to install it"
-            )
-        if not (args.yes or args.unattended) and not _confirm(input_fn, current=current, target=target.label):
-            print("Update cancelled. No installed files or branch were changed.")
-            return 0
-
-        with log.step("doctor-before", t("Checking the machine before the update")):
-            before = _doctor(entry, data_repo=data_repo)
-            _readable(before, label="pre-upgrade")
-            report.doctor["before"] = _doctor_counts(before)
-        pre_fail = before[0]
-        with log.step("merge", t("Installing {target}", target=target.label)):
-            merged = _merge_step(
-                args=args, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir,
-                target=target, split_topology=split_topology, merge_mode=merge_mode, mutation=mutation,
-                current=current, pin_file=pin_file,
-            )
-        if merged is None:
-            return 0
-        previous_head = mutation.previous_head
-        report.previous_commit = previous_head
-        report.rollback_command = f"git -C {engine_repo} reset --hard {previous_head}"
-        if merged:
-            print(merged.rstrip())
-
-        if pin_file:
-            with log.step("pin", t("Publishing the engine pin")):
-                try:
-                    _commit_split_pin(
-                        pin_file=pin_file,
-                        target_head=target.rev,
-                        target=target.label,
-                        data_repo=data_repo,
-                        entry=entry,
-                    )
-                except UpdateError as exc:
-                    raise PostMergeError(
-                        f"engine tag merged, but the private engine pin was not published: {exc}",
-                        previous_head=previous_head,
-                        engine_repo=engine_repo,
-                    ) from exc
-
-        with log.step("apply", t("Aligning this machine with {target} (nexgen sync)", target=target.label)):
-            provision = _run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
-            if provision.returncode != 0:
-                raise PostMergeError(
-                    "engine tag merged, but nexgen sync failed",
-                    previous_head=previous_head,
-                    engine_repo=engine_repo,
-                )
-
-        # The server half of a Cloud-Server install moves with the engine: the
-        # stack under 03-INFRA/deploy/ was built from the tree that just moved,
-        # and the final doctor measures that gap. Undone with the update, whole.
-        with log.step("deploy", t("Rebuilding the server stacks this release moved")):
-            try:
-                _redeploy_stacks(
-                    engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir,
-                    previous_head=previous_head, target=target,
-                )
-            except (OSError, subprocess.SubprocessError, NexgenError) as exc:
-                raise PostMergeError(
-                    f"engine tag merged, but a deployed stack did not rebuild: {exc}",
-                    previous_head=previous_head,
-                    engine_repo=engine_repo,
-                ) from exc
-
-        with log.step("doctor-after", t("Checking the machine after the update")):
-            after = _doctor(entry, data_repo=data_repo)
-            try:
-                _readable(after, label="final")
-            except UpdateError as exc:
-                raise PostMergeError(
-                    f"engine tag merged, but the {exc}", previous_head=previous_head, engine_repo=engine_repo,
-                ) from exc
-            report.doctor["after"] = _doctor_counts(after)
-            post_fail = after[0]
-            if pre_fail is not None and post_fail is not None and post_fail > pre_fail:
-                raise PostMergeError(
-                    f"final doctor introduced new failures: before={pre_fail}, after={post_fail}",
-                    previous_head=previous_head,
-                    engine_repo=engine_repo,
-                )
-
-        installed = _current_version(engine_repo)
-        if installed != target.version:
-            raise PostMergeError(
-                f"VERSION is {installed}, expected {target.version}",
-                previous_head=previous_head,
-                engine_repo=engine_repo,
-            )
-        _clear_rejected(state_dir)
-        _remember_channel(state_dir, target.channel)
-        updater_lock.clear_journal(state_dir)
-        report.updated = True
-        _report_success(report, target, post_fail)
-        return 0
-    except update_channel.ChannelError as exc:
-        # A channel that cannot answer, or that answered "nothing installable",
-        # is a refusal this machine's owner can act on, not a crash. Only a
-        # release this install cannot trust keeps exit 70, which the heartbeat
-        # turns into an alert: a commit still waiting for its gates or its
-        # signature comes back every hour and must stay quiet.
-        print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
-        updater_steps.record_failure(report, exc, "fetch")
-        loud = isinstance(exc, update_channel.ChannelRefused) and not isinstance(exc, update_channel.ChannelNotProved)
-        return EXIT_REFUSED if loud else 1
-    except (UpdateError, OSError, UnicodeError, subprocess.SubprocessError,
-            KeyboardInterrupt) as exc:
-        safe_error = exc if isinstance(exc, UpdateError) else UpdateError(f"update operation failed ({type(exc).__name__})")
-        updater_steps.record_failure(report, safe_error, "preflight")
-        if mutation.started and mutation.previous_head and engine_repo is not None:
-            interrupted = exc if isinstance(exc, PostMergeError) else PostMergeError(
-                f"update interrupted after the merge was started: {safe_error}",
-                previous_head=mutation.previous_head, engine_repo=engine_repo,
-            )
-            code = _recover_failed_update(
-                interrupted, args=args, entry=entry, data_repo=data_repo, pin_file=pin_file,
-                state_dir=state_dir, target=target, report=report,
-                previous_label=_came_from_label(current, mutation.previous_head, release=target.release),
-            )
-            if code != EXIT_ROLLBACK_FAILED:
-                updater_lock.clear_journal(state_dir)
-            return code
-        if mutation.journaled:
-            updater_lock.clear_journal(state_dir)  # the merge failed cleanly: nothing moved, nothing to repair
-        if isinstance(exc, KeyboardInterrupt):
-            print("nexgen update: interrupted before anything was changed.", file=sys.stderr)
-            return 130
-        print(f"nexgen update: ERROR: {safe_error}", file=sys.stderr)
-        return exc.exit_code if isinstance(exc, (UpdateRefused, ConfirmationNeeded, LockBusy)) else 1
-    except updater_lock.AlreadyRunning as busy:
-        # The hourly beat meets a manual update (or the other way round): the second one steps aside at once.
-        print(f"nexgen update: {busy}", file=sys.stderr)
-        report.error = {"step": "lock", "message": str(busy), "remedy": t("Wait for the running update to finish, then run it again.")}
-        return 0 if args.unattended else EXIT_BUSY_MANUAL
-    finally:
-        holding.close()
+    """One update run, step by step (see `updater_run.UpdateRun`)."""
+    return updater_run.UpdateRun(_host, args, env, input_fn, report).run()
 
 
 class EngineUpdater:
