@@ -57,6 +57,11 @@ from nexgen_core.errors import NexgenError  # noqa: E402
 from nexgen_core.files import atomic_write_text  # noqa: E402
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError, host_mutation  # noqa: E402
+from nexgen_core.updater_errors import (  # noqa: E402,F401
+    EXIT_NEEDS_CONFIRMATION, EXIT_REFUSED, EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, ConfirmationNeeded, LockBusy, PostMergeError,
+    StepTimeout, UpdateError, UpdateRefused,
+)
+from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.paths import resolve_home, resolve_state_dir  # noqa: E402
 from nexgen_core.processes import force_stop_process_tree, no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict, verify_release_tag  # noqa: E402
@@ -69,12 +74,6 @@ GIT_TIMEOUT_SECONDS = 120.0
 COMMAND_TIMEOUT_SECONDS = 600.0
 #: How long the merge waits for a running guard cycle before giving up.
 UPDATE_LOCK_WAIT_SECONDS = 120.0
-#: Exit codes the heartbeat turns into alerts. 0 and 1 keep their old meaning.
-EXIT_REFUSED = 70
-EXIT_ROLLED_BACK = 71
-EXIT_ROLLBACK_FAILED = 72
-#: Asked for a yes with no keyboard to give it: a bot reads this and reruns with --yes.
-EXIT_NEEDS_CONFIRMATION = 2
 #: Seconds to wait before each new attempt at a merge that a program holding a file of the engine refused.
 MERGE_RETRY_SECONDS = (2.0, 5.0, 10.0)
 #: Only Windows refuses to replace a file another process has open.
@@ -83,47 +82,8 @@ REJECTED_FILE = "update-rejected.json"
 #: This machine's own unattended ceiling, written by --set-unattended-ceiling.
 CEILING_FILE = "update-unattended-ceiling"
 CEILINGS = ("patch", "minor")
-
-
-class UpdateError(NexgenError, RuntimeError):
-    """A safe, actionable update failure."""
-
-
-class UpdateRefused(UpdateError):
-    """The release signature is wrong, or made by a key this install does not pin."""
-
-    exit_code = EXIT_REFUSED
-
-
-class StepTimeout(UpdateError):
-    """A command ran past the limit of its step and was stopped; `waited` is how long it was given."""
-
-    def __init__(self, message: str, *, waited: float):
-        super().__init__(message)
-        self.waited = waited
-
-
-class ConfirmationNeeded(UpdateError):
-    """The update needs a yes and there is no keyboard to give it."""
-
-    exit_code = EXIT_NEEDS_CONFIRMATION
-    step = "confirm"
-    remedy = "Run 'nexgen update --yes' to install the update the plan above describes."
-
-
-class LockBusy(UpdateError):
-    """Another sync holds the host lock: the manual update gives up with the code a wrapper retries on."""
-
-    exit_code = EXIT_BUSY_MANUAL
-
-
-class PostMergeError(UpdateError):
-    """An update mutation began and recovery needs the previous engine ref."""
-
-    def __init__(self, message: str, *, previous_head: str, engine_repo: Path):
-        super().__init__(message)
-        self.previous_head = previous_head
-        self.engine_repo = engine_repo
+#: What the code moved out of this module calls back into, so a replaced name here is replaced for it too.
+_host = ModuleView(globals())
 
 
 def _tree_entry(engine_repo: Path) -> list[str]:
