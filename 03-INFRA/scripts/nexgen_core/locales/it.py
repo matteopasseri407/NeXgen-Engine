@@ -95,6 +95,10 @@ MESSAGES: dict[str, str] = {
         'Gli avvisi di questa macchina non arrivano a nessuno: non ha né webhook né desktop.',
     'Alerts show on this desktop':
         'Gli avvisi compaiono su questo desktop',
+    'An older NeXgen server install left a sudo grant in {path}: some docker, apt, systemctl and journalctl commands still run as root without a password.':
+        'Una vecchia installazione server di NeXgen ha lasciato un permesso sudo in {path}: alcuni comandi docker, apt, systemctl e journalctl girano ancora come root senza password.',
+    'Remove it yourself: sudo rm {path}':
+        'Toglilo tu: sudo rm {path}',
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":

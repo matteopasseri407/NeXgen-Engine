@@ -6,6 +6,7 @@ A machine with nothing of the kind gets no line.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from nexgen_core import notify, retired_openclaw
@@ -19,6 +20,8 @@ from nexgen_core.report import CheckOutcome, Severity
 #: The only remote channel the megaphone has, and the names 3.x read for the one it no longer has.
 WEBHOOK_NAME = "AGENT_ALERT_WEBHOOK_URL"
 TELEGRAM_NAMES = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
+#: The grant the 3.x server role installed. Removing it takes root, which the engine never uses by itself.
+SUDO_GRANT = Path("/etc/sudoers.d/nexgen-agents")
 
 
 def register(run, doc) -> None:
@@ -26,6 +29,7 @@ def register(run, doc) -> None:
     home, state = doc.home, doc.state_dir
     run("retired.openclaw", lambda: check_openclaw_leftovers(home, state))
     run("alerts.channel", lambda: check_alert_channel(home))
+    run("retired.sudo_grant", lambda: check_sudo_grant(state))
 
 
 def check_openclaw_leftovers(home: Path, state_dir: Path) -> CheckOutcome | None:
@@ -91,3 +95,23 @@ def check_alert_channel(home: Path) -> CheckOutcome:
             message=t("Alerts from this machine reach nobody: it has no webhook and no desktop."),
         )
     return CheckOutcome(id="alerts.channel", severity=Severity.OK, message=t("Alerts show on this desktop"))
+
+
+def check_sudo_grant(state_dir: Path, path: Path = SUDO_GRANT,
+                     linux: bool = sys.platform.startswith("linux")) -> CheckOutcome | None:
+    """Is the 3.x sudo grant still there?"""
+    if not linux:
+        return None
+    try:
+        os.stat(path)
+    except FileNotFoundError:  # nexgen: allow reason="no grant on this machine is the normal answer"
+        return None
+    except PermissionError:  # nexgen: allow reason="a closed sudoers folder is judged by the copy the install kept"
+        if not (state_dir / "sudoers" / path.name).is_file():
+            return None
+    return CheckOutcome(
+        id="retired.sudo_grant", severity=Severity.WARN, shown=True,
+        message=t("An older NeXgen server install left a sudo grant in {path}: some docker, apt, systemctl and "
+                  "journalctl commands still run as root without a password.", path=path.as_posix()),
+        action=t("Remove it yourself: sudo rm {path}", path=path.as_posix()),
+    )
