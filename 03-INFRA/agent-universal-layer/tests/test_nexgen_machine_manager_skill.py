@@ -50,7 +50,7 @@ def test_the_frontmatter_names_the_skill_and_says_when_it_applies():
 
 def test_the_body_maps_every_request_to_its_command():
     _, body = _frontmatter()
-    body = body.replace("\|", "|")  # a pipe inside a markdown table cell is escaped
+    body = body.replace("\\|", "|")  # a pipe inside a markdown table cell is escaped
 
     for command in COMMANDS:
         assert command in body, command
@@ -92,7 +92,7 @@ def _leaf_options(tokens: list[str]) -> set[str] | None:
 
 def test_every_command_the_skill_cites_exists_in_the_merged_parser():
     _, body = _frontmatter()
-    body = body.replace("\|", "|")
+    body = body.replace("\\|", "|")
     cited = re.findall(r"`(nexgen [^`]+)`", body)
     assert len(cited) >= 20
 

@@ -32,7 +32,7 @@ const ENGINE_CHECK = {
 }
 const SKILLS_CHECK = {
   ok: true,
-  checked_at: 1796000000,
+  checked_at: 1796,
   updated: [],
   waiting: [
     { name: 'seo-helper', kind: 'skill', from: 'a1b2c3d', to: 'e4f5a6b', tier: 'hold', reason: 'lo script è cambiato', approvable: true, refused: false, command: 'nexgen skills update --approve seo-helper' },

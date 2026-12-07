@@ -29,7 +29,7 @@ def test_moved_names_are_the_same_objects() -> None:
 
 
 def test_scope_helpers_answer_as_before() -> None:
-    assert guard._normalized_scope(".\skills\demo/ ") == "skills/demo"
+    assert guard._normalized_scope(".\\skills\\demo/ ") == "skills/demo"
     assert guard._scope_pathspec(".") == []
     assert guard._scope_pathspec("a") == ["--", ":(literal)a"]
     assert guard._in_scope("skills/demo/SKILL.md", "skills/demo")
