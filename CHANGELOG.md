@@ -14,6 +14,7 @@ of any engine release.
 
 - The Linux scheduled sync runs again: the unit written by 4.0.0 and 4.0.1 called `nexgen sync guard`, which the CLI refuses. The next `nexgen sync` or update rewrites it; a drop-in of your own is not touched.
 - `nexgen doctor` fails when the last scheduled sync failed (Linux) or none has completed for more than 2.5 hours (Linux and Windows), and warns about a drop-in that replaces the command of an engine unit.
+- The hidden Windows wrapper passes on the command's exit code, so the scheduled task's last result is no longer always 0.
 
 ## [4.0.1] - 2026-12-07
 
