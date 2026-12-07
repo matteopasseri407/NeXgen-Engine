@@ -1,10 +1,20 @@
-"""The remedy `bootstrap.rules_newer` prints: one command that takes the engine's new core."""
+"""The remedies of the two bootstrap rule checks: the line to add, and the command that takes the new core."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
 from nexgen_core.i18n import t
+
+
+def add_the_lines(canon: Path, shipped_agents: Path, missing: list[str]) -> str:
+    """The text to paste: for each missing rule, the line of the engine's core that carries its signature."""
+    try:
+        core = shipped_agents.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        core = []
+    lines = dict.fromkeys(next((line.strip() for line in core if sig in line), sig) for sig in missing)
+    return t("Add to {path}: {lines}", path=canon, lines=" | ".join(lines))
 
 
 def take_the_core(canon: Path, shipped: Path, vault_data: Path) -> str:

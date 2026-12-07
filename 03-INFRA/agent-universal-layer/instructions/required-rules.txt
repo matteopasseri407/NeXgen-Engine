@@ -21,6 +21,11 @@ never hand-edit a derivative
 Concurrent-write protocol
 Probe first
 commit AND push
+
+# Every rule added after the first list goes under the next line. A Vault with no
+# required-rules.txt of its own never received it, so its absence there is a
+# warning (bootstrap.rules_newer), not drift: an update must not undo itself.
+# --- added later ---
 Save without being asked
 Fix what it contradicts
 nexgen skill show <name>
