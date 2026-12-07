@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-07
+
 NeXgen Engine now does fewer things and does them for six assistants: Claude Code, Codex, OpenCode, Antigravity,
 DeepSeek Harness and OpenClaw. It keeps their MCP servers, skills and instructions aligned, keeps the shared Vault,
 and ships releases. Running bots, supervising them and reading quotas moved to Orca.
