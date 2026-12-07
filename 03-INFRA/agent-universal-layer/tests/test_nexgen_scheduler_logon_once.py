@@ -72,3 +72,14 @@ def test_a_retired_task_that_cannot_be_deleted_gets_a_script_that_does_nothing(t
     scheduler._remove_legacy_update_check(tmp_path, lambda _m: None)
     wrapper = tmp_path / ".local" / "state" / scheduler.LEGACY_UPDATE_CHECK_WRAPPER
     assert wrapper.read_text(encoding="utf-8").startswith("'")
+
+
+def test_the_copy_of_a_startup_script_goes_through_the_single_writer(tmp_path, monkeypatch):
+    written: list[bytes] = []
+    real = files.atomic_write_bytes
+    monkeypatch.setattr(files, "atomic_write_bytes", lambda path, data: (written.append(data), real(path, data)))
+    startup = scheduler_startup.startup_script(tmp_path)
+    startup.parent.mkdir(parents=True)
+    startup.write_bytes(b"previous")
+    scheduler_startup._install_startup_fallback(tmp_path, "new", True, lambda _m: None)
+    assert written == [b"previous"]

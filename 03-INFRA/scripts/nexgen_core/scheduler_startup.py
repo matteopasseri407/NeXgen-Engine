@@ -74,7 +74,7 @@ def _install_startup_fallback(startup_dir: Path, content: str, heartbeat_ok: boo
     Windows never executes, so a version flap mid-update cannot leave
     runnable `.bak` copies behind in the Startup folder.
     """
-    from nexgen_core.files import atomic_write_text, backup_file
+    from nexgen_core.files import atomic_write_bytes, atomic_write_text, backup_file
     startup_vbs = startup_script(startup_dir)
     backup_dir = _startup_backup_dir(startup_vbs)
     startup_vbs.parent.mkdir(parents=True, exist_ok=True)
@@ -88,7 +88,7 @@ def _install_startup_fallback(startup_dir: Path, content: str, heartbeat_ok: boo
             # The copy is made from a twin in the backup folder: no backup ever exists,
             # not even for an instant, in the folder Windows opens at sign-in.
             twin = backup_dir / startup_vbs.name
-            twin.write_bytes(existing)
+            atomic_write_bytes(twin, existing)
             try:
                 kept = backup_file(twin, tag="startup", keep=STARTUP_FALLBACK_KEEP)
             finally:
