@@ -1579,4 +1579,16 @@ MESSAGES: dict[str, str] = {
         "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
     "Removed '{name}' from modules.state.yaml: the module catalog does not declare it.":
         "Tolto '{name}' da modules.state.yaml: il catalogo dei moduli non lo dichiara.",
+    # --- nexgen update: i passi ---------------------------------------------
+    "Reading the release list and its notes": "Leggo l'elenco delle versioni e le note",
+    "Checking the machine before the update": "Controllo la macchina prima dell'aggiornamento",
+    "Installing {target}": "Installo {target}",
+    "Publishing the engine pin": "Pubblico il riferimento di versione del motore",
+    "Aligning this machine with {target} (agent-sync apply)": "Allineo questa macchina a {target} (agent-sync apply)",
+    "Rebuilding the server stacks this release moved": "Ricostruisco i servizi del server che questa versione ha toccato",
+    "Checking the machine after the update": "Controllo la macchina dopo l'aggiornamento",
+    "A step ran out of time. If this machine is only slow, run it again with {env}=3 (every limit three times longer); otherwise find what '{step}' was waiting for.":
+        "Un passo ha superato il tempo concesso. Se questa macchina è solo lenta, rilancia con {env}=3 (ogni limite tre volte più lungo); altrimenti scopri che cosa aspettava il passo '{step}'.",
+    "Run 'nexgen doctor' to see what is wrong, then run 'nexgen update --yes' again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va, poi rilancia 'nexgen update --yes'.",
 }

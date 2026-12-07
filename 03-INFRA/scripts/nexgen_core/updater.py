@@ -59,7 +59,8 @@ from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError, host_mutation  
 from nexgen_core.paths import resolve_home, resolve_state_dir  # noqa: E402
 from nexgen_core.processes import force_stop_process_tree, no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict, verify_release_tag  # noqa: E402
-from nexgen_core import update_channel, update_window  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_steps  # noqa: E402
+from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
 logger = logging.getLogger("nexgen.update")
@@ -89,10 +90,24 @@ class UpdateRefused(UpdateError):
     exit_code = EXIT_REFUSED
 
 
+class StepTimeout(UpdateError):
+    """A command ran past the limit of its step and was stopped; `waited` is how long it was given."""
+
+    def __init__(self, message: str, *, waited: float):
+        super().__init__(message)
+        self.waited = waited
+
+
 class ConfirmationNeeded(UpdateError):
     """The update needs a yes and there is no keyboard to give it."""
 
     exit_code = EXIT_NEEDS_CONFIRMATION
+
+
+class LockBusy(UpdateError):
+    """Another sync holds the host lock: the manual update gives up with the code a wrapper retries on."""
+
+    exit_code = EXIT_BUSY_MANUAL
 
 
 class PostMergeError(UpdateError):
@@ -128,7 +143,8 @@ def _run(
     check: bool = True,
     capture: bool = True,
 ) -> subprocess.CompletedProcess[str]:
-    timeout = GIT_TIMEOUT_SECONDS if args and args[0] == "git" else COMMAND_TIMEOUT_SECONDS
+    own = GIT_TIMEOUT_SECONDS if args and args[0] == "git" else COMMAND_TIMEOUT_SECONDS
+    timeout = updater_steps.active_limit() or own * updater_steps.timeout_scale()
     env = {**os.environ, **update_channel.NONINTERACTIVE_ENV}
     try:
         proc = subprocess.Popen(
@@ -164,7 +180,9 @@ def _run(
             except subprocess.TimeoutExpired:
                 stopped = False
             suffix = "" if stopped else "; process cleanup not confirmed"
-            raise UpdateError(f"update command timeout after {timeout:g}s{suffix}; outcome may be unknown") from exc
+            raise StepTimeout(
+                f"update command timeout after {timeout:g}s{suffix}; outcome may be unknown", waited=timeout,
+            ) from exc
         result = subprocess.CompletedProcess(list(args), proc.returncode, out, err)
     except OSError as exc:
         raise UpdateError(f"update command I/O failed ({type(exc).__name__})") from exc
@@ -505,8 +523,10 @@ def _doctor(entry: list[str], *, data_repo: Path) -> tuple[int | None, int]:
         print(result.stdout.rstrip())
     if result.stderr:
         print(result.stderr.rstrip(), file=sys.stderr)
-    match = re.search(r"\bFAIL=(\d+)\b", f"{result.stdout}\n{result.stderr}")
-    return (int(match.group(1)) if match else None), result.returncode
+    text = f"{result.stdout}\n{result.stderr}"
+    counts = {name: re.search(rf"\b{name}=(\d+)\b", text) for name in ("FAIL", "OK", "WARN")}
+    number = {name: int(found.group(1)) if found else None for name, found in counts.items()}
+    return DoctorOutcome(number["FAIL"], result.returncode, number["OK"], number["WARN"])
 
 
 def _assert_within_unattended_ceiling(current: str, target: str, ceiling: str = "patch") -> None:
@@ -634,11 +654,13 @@ def _recover_failed_update(
     state_dir: Path,
     target: update_channel.TargetPlan,
     previous_label: str,
+    report: Report,
 ) -> int:
     code = _roll_back(
         exc, entry=entry, data_repo=data_repo, pin_file=pin_file,
         state_dir=state_dir, target=target, previous_label=previous_label, unattended=args.unattended,
     )
+    report.rolled_back = code == EXIT_ROLLED_BACK
     if args.unattended:
         return code
     if code == EXIT_ROLLBACK_FAILED:
@@ -828,6 +850,96 @@ def _redeploy_stacks(
     return deployed
 
 
+def _line_buffered() -> None:
+    """Every line reaches a pipe as it is printed: a reader that relays this to a phone sees where the update is."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(line_buffering=True)
+
+
+class DoctorOutcome(tuple):
+    """`(fail, returncode)` as the doctor step has always returned it, plus the other two counts it printed."""
+
+    def __new__(cls, fail: int | None, returncode: int, ok: int | None = None, warn: int | None = None):
+        outcome = super().__new__(cls, (fail, returncode))
+        outcome.ok, outcome.warn = ok, warn
+        return outcome
+
+
+def _doctor_counts(outcome: tuple) -> dict[str, int | None]:
+    """The `fail`, `ok` and `warn` numbers of a doctor run, for the report."""
+    return {"fail": outcome[0], "ok": getattr(outcome, "ok", None), "warn": getattr(outcome, "warn", None)}
+
+
+def _readable(outcome: tuple, *, label: str) -> None:
+    """A doctor summary the update can reason about, or the refusal that says why not."""
+    fail, returncode = outcome
+    if fail is None:
+        raise UpdateError(f"{label} doctor did not return a readable FAIL summary")
+    if returncode != 0 and fail == 0:
+        raise UpdateError(f"{label} doctor returned an inconsistent result")
+
+
+class _Mutation:
+    """Where the engine was before the merge, and whether the merge has begun: what a rollback needs."""
+
+    def __init__(self) -> None:
+        self.previous_head = ""
+        self.started = False
+
+
+def _merge_step(
+    *, args: argparse.Namespace, engine_repo: Path, data_repo: Path, state_dir: Path,
+    target: update_channel.TargetPlan, split_topology: bool, merge_mode: str, mutation: _Mutation,
+) -> str | None:
+    """Takes the host lock and merges the target. Returns what the merge printed.
+
+    None means the unattended update gave the lock up to another sync and changed nothing.
+    """
+    lock = host_mutation("nexgen-update", state_dir=state_dir, timeout=UPDATE_LOCK_WAIT_SECONDS)
+    try:
+        lock.acquire()
+    except LockTimeoutError:
+        if args.unattended:
+            print("Another sync is running on this machine; the unattended update is retried on the next beat.")
+            return None
+        raise LockBusy(
+            f"another sync is running on this machine ({lock.lock_path}); retry in a minute"
+        ) from None
+    try:
+        # Whatever the guard did while we waited for the lock or for an
+        # answer at the prompt, the merge needs the state checked above.
+        # The lock covers ONLY the merge: pin (vault-push) and apply run
+        # as child processes that take the same host lock themselves.
+        # Holding it across them would deadlock (lock is not re-entrant
+        # across processes, see lock.host_mutation). A guard cycle racing
+        # between merge and apply is resolved by re-running apply.
+        _assert_mergeable(engine_repo, data_repo, target.ref, split_topology=split_topology)
+        previous_head = _git(engine_repo, "rev-parse", "HEAD").stdout.strip()
+        mutation.previous_head, mutation.started = previous_head, True
+        merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
+        if merge.returncode != 0:
+            _git(engine_repo, "merge", "--abort", check=False)
+            ref_moved = _git(engine_repo, "rev-parse", "HEAD").stdout.strip() != previous_head
+            detail = (merge.stderr or merge.stdout or "merge failed").strip()
+            if ref_moved:
+                raise PostMergeError(
+                    f"merge {merge_mode} {target.label} failed after the engine ref moved: {detail}",
+                    previous_head=previous_head, engine_repo=engine_repo,
+                )
+            _assert_clean(engine_repo, label="engine after failed merge")
+            if _git(engine_repo, "rev-parse", "--quiet", "--verify", "MERGE_HEAD", check=False).returncode == 0:
+                raise UpdateError("failed merge cleanup left an active merge")
+            mutation.started = False
+            raise UpdateError(
+                f"merge {merge_mode} {target.label}: {detail}\n"
+                f"The merge was rolled back; {engine_repo} is still at {previous_head[:9]}."
+            )
+        return merge.stdout
+    finally:
+        lock.release()
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -836,38 +948,47 @@ def main(
 ) -> int:
     args = build_parser().parse_args(argv)
     env = dict(os.environ if environ is None else environ)
+    _line_buffered()
     if args.set_unattended_ceiling:
         state_dir = _state_dir(env)
         state_dir.mkdir(parents=True, exist_ok=True)
         atomic_write_text(state_dir / CEILING_FILE, args.set_unattended_ceiling + "\n")
         print(f"Unattended updates on this machine now take up to a {args.set_unattended_ceiling} release.")
         return 0
-    previous_head = ""
+    return _update(args, env, input_fn, Report())
+
+
+def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[str], str], report: Report) -> int:
+    """One update run, step by step. `report` is filled as it goes, whatever the outcome."""
+    mutation = _Mutation()
     engine_repo: Path | None = None
     pin_file: Path | None = None
-    mutation_started = False
     try:
         engine_repo, data_repo = resolve_repositories(env)
         entry = _tree_entry(engine_repo)
         split_topology = data_repo != engine_repo
         state_dir = _state_dir(env)
         current = _current_version(engine_repo)
+        report.from_version = f"v{current}"
+        log = StepLog(report, total=1 if args.check else (7 if split_topology else 6), environ=env)
         channel = update_channel.resolve_channel(args.channel, state_dir, vault_data=data_repo)
         # Before anything is fetched or judged: an automatic update onto a moving
         # branch has no business running while the machine is in use.
         if update_window.defer_if_busy(unattended=args.unattended, channel=channel, state_dir=state_dir):
             return 0
-        target = update_channel.plan_target(
-            engine_repo, state_dir, channel=channel, requested=args.target, vault_data=data_repo,
-        )
-        _announce(engine_repo, data_repo, current, target)
-        if _stop_if_settled(engine_repo, current, target, args, state_dir):
-            return 0
+        with log.step("fetch", t("Reading the release list and its notes")):
+            target = update_channel.plan_target(
+                engine_repo, state_dir, channel=channel, requested=args.target, vault_data=data_repo,
+            )
+            report.to_version = target.label
+            _announce(engine_repo, data_repo, current, target)
+            if _stop_if_settled(engine_repo, current, target, args, state_dir):
+                return 0
 
-        _enforce_ceiling(args, target, current, state_dir)
-        if args.unattended and _rolled_back_before(state_dir, target.ref):
-            return 0
-        verdict = _present_notes(engine_repo, current, target)
+            _enforce_ceiling(args, target, current, state_dir)
+            if args.unattended and _rolled_back_before(state_dir, target.ref):
+                return 0
+            verdict = _present_notes(engine_repo, current, target)
 
         if args.check:
             print("\nCheck only. No installed files or branch were changed.")
@@ -901,112 +1022,80 @@ def main(
             print("Update cancelled. No installed files or branch were changed.")
             return 0
 
-        pre_fail, pre_doctor_rc = _doctor(entry, data_repo=data_repo)
-        if pre_fail is None:
-            raise UpdateError("pre-upgrade doctor did not return a readable FAIL summary")
-        if pre_doctor_rc != 0 and pre_fail == 0:
-            raise UpdateError("pre-upgrade doctor returned an inconsistent result")
-        lock = host_mutation("nexgen-update", state_dir=state_dir, timeout=UPDATE_LOCK_WAIT_SECONDS)
-        try:
-            lock.acquire()
-        except LockTimeoutError:
-            if args.unattended:
-                print("Another sync is running on this machine; the unattended update is retried on the next beat.")
-                return 0
-            print("nexgen-update: another sync is running on this machine; retry in a minute.", file=sys.stderr)
-            return EXIT_BUSY_MANUAL
-        try:
-            # Whatever the guard did while we waited for the lock or for an
-            # answer at the prompt, the merge needs the state checked above.
-            # The lock covers ONLY the merge: pin (vault-push) and apply run
-            # as child processes that take the same host lock themselves.
-            # Holding it across them would deadlock (lock is not re-entrant
-            # across processes, see lock.host_mutation). A guard cycle racing
-            # between merge and apply is resolved by re-running apply.
-            _assert_mergeable(engine_repo, data_repo, target.ref, split_topology=split_topology)
-            previous_head = _git(engine_repo, "rev-parse", "HEAD").stdout.strip()
-            mutation_started = True
-            merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
-            if merge.returncode != 0:
-                _git(engine_repo, "merge", "--abort", check=False)
-                ref_moved = _git(engine_repo, "rev-parse", "HEAD").stdout.strip() != previous_head
-                detail = (merge.stderr or merge.stdout or "merge failed").strip()
-                if ref_moved:
-                    raise PostMergeError(
-                        f"merge {merge_mode} {target.label} failed after the engine ref moved: {detail}",
-                        previous_head=previous_head, engine_repo=engine_repo,
-                    )
-                _assert_clean(engine_repo, label="engine after failed merge")
-                if _git(engine_repo, "rev-parse", "--quiet", "--verify", "MERGE_HEAD", check=False).returncode == 0:
-                    raise UpdateError("failed merge cleanup left an active merge")
-                mutation_started = False
-                raise UpdateError(
-                    f"merge {merge_mode} {target.label}: {detail}\n"
-                    f"The merge was rolled back; {engine_repo} is still at {previous_head[:9]}."
-                )
-        finally:
-            lock.release()
-        if merge.stdout:
-            print(merge.stdout.rstrip())
+        with log.step("doctor-before", t("Checking the machine before the update")):
+            before = _doctor(entry, data_repo=data_repo)
+            _readable(before, label="pre-upgrade")
+            report.doctor["before"] = _doctor_counts(before)
+        pre_fail = before[0]
+        with log.step("merge", t("Installing {target}", target=target.label)):
+            merged = _merge_step(
+                args=args, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir,
+                target=target, split_topology=split_topology, merge_mode=merge_mode, mutation=mutation,
+            )
+        if merged is None:
+            return 0
+        previous_head = mutation.previous_head
+        if merged:
+            print(merged.rstrip())
 
         if pin_file:
-            try:
-                _commit_split_pin(
-                    pin_file=pin_file,
-                    target_head=target.rev,
-                    target=target.label,
-                    data_repo=data_repo,
-                    entry=entry,
-                )
-            except UpdateError as exc:
+            with log.step("pin", t("Publishing the engine pin")):
+                try:
+                    _commit_split_pin(
+                        pin_file=pin_file,
+                        target_head=target.rev,
+                        target=target.label,
+                        data_repo=data_repo,
+                        entry=entry,
+                    )
+                except UpdateError as exc:
+                    raise PostMergeError(
+                        f"engine tag merged, but the private engine pin was not published: {exc}",
+                        previous_head=previous_head,
+                        engine_repo=engine_repo,
+                    ) from exc
+
+        with log.step("apply", t("Aligning this machine with {target} (agent-sync apply)", target=target.label)):
+            provision = _run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
+            if provision.returncode != 0:
                 raise PostMergeError(
-                    f"engine tag merged, but the private engine pin was not published: {exc}",
+                    "engine tag merged, but agent-sync apply failed",
                     previous_head=previous_head,
                     engine_repo=engine_repo,
-                ) from exc
-
-        provision = _run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
-        if provision.returncode != 0:
-            raise PostMergeError(
-                "engine tag merged, but agent-sync apply failed",
-                previous_head=previous_head,
-                engine_repo=engine_repo,
-            )
+                )
 
         # The server half of a Cloud-Server install moves with the engine: the
         # stack under 03-INFRA/deploy/ was built from the tree that just moved,
         # and the final doctor measures that gap. Undone with the update, whole.
-        try:
-            _redeploy_stacks(
-                engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir,
-                previous_head=previous_head, target=target,
-            )
-        except (OSError, subprocess.SubprocessError, NexgenError) as exc:
-            raise PostMergeError(
-                f"engine tag merged, but a deployed stack did not rebuild: {exc}",
-                previous_head=previous_head,
-                engine_repo=engine_repo,
-            ) from exc
+        with log.step("deploy", t("Rebuilding the server stacks this release moved")):
+            try:
+                _redeploy_stacks(
+                    engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir,
+                    previous_head=previous_head, target=target,
+                )
+            except (OSError, subprocess.SubprocessError, NexgenError) as exc:
+                raise PostMergeError(
+                    f"engine tag merged, but a deployed stack did not rebuild: {exc}",
+                    previous_head=previous_head,
+                    engine_repo=engine_repo,
+                ) from exc
 
-        post_fail, post_doctor_rc = _doctor(entry, data_repo=data_repo)
-        if post_fail is None:
-            raise PostMergeError(
-                "engine tag merged, but the final doctor did not return a readable summary",
-                previous_head=previous_head,
-                engine_repo=engine_repo,
-            )
-        if post_doctor_rc != 0 and post_fail == 0:
-            raise PostMergeError(
-                "engine tag merged, but the final doctor returned an inconsistent result",
-                previous_head=previous_head,
-                engine_repo=engine_repo,
-            )
-        if pre_fail is not None and post_fail is not None and post_fail > pre_fail:
-            raise PostMergeError(
-                f"final doctor introduced new failures: before={pre_fail}, after={post_fail}",
-                previous_head=previous_head,
-                engine_repo=engine_repo,
-            )
+        with log.step("doctor-after", t("Checking the machine after the update")):
+            after = _doctor(entry, data_repo=data_repo)
+            try:
+                _readable(after, label="final")
+            except UpdateError as exc:
+                raise PostMergeError(
+                    f"engine tag merged, but the {exc}", previous_head=previous_head, engine_repo=engine_repo,
+                ) from exc
+            report.doctor["after"] = _doctor_counts(after)
+            post_fail = after[0]
+            if pre_fail is not None and post_fail is not None and post_fail > pre_fail:
+                raise PostMergeError(
+                    f"final doctor introduced new failures: before={pre_fail}, after={post_fail}",
+                    previous_head=previous_head,
+                    engine_repo=engine_repo,
+                )
 
         installed = _current_version(engine_repo)
         if installed != target.version:
@@ -1017,6 +1106,7 @@ def main(
             )
         _clear_rejected(state_dir)
         _remember_channel(state_dir, target.channel)
+        report.updated = True
         _report_success(target, post_fail)
         return 0
     except update_channel.ChannelError as exc:
@@ -1031,21 +1121,21 @@ def main(
     except (UpdateError, OSError, UnicodeError, subprocess.SubprocessError,
             KeyboardInterrupt) as exc:
         safe_error = exc if isinstance(exc, UpdateError) else UpdateError(f"update operation failed ({type(exc).__name__})")
-        if mutation_started and previous_head and engine_repo is not None:
+        if mutation.started and mutation.previous_head and engine_repo is not None:
             interrupted = exc if isinstance(exc, PostMergeError) else PostMergeError(
                 f"update interrupted after the merge was started: {safe_error}",
-                previous_head=previous_head, engine_repo=engine_repo,
+                previous_head=mutation.previous_head, engine_repo=engine_repo,
             )
             return _recover_failed_update(
                 interrupted, args=args, entry=entry, data_repo=data_repo, pin_file=pin_file,
-                state_dir=state_dir, target=target,
-                previous_label=_came_from_label(current, previous_head, release=target.release),
+                state_dir=state_dir, target=target, report=report,
+                previous_label=_came_from_label(current, mutation.previous_head, release=target.release),
             )
         if isinstance(exc, KeyboardInterrupt):
             print("nexgen-update: interrupted before anything was changed.", file=sys.stderr)
             return 130
         print(f"nexgen-update: ERROR: {safe_error}", file=sys.stderr)
-        return exc.exit_code if isinstance(exc, (UpdateRefused, ConfirmationNeeded)) else 1
+        return exc.exit_code if isinstance(exc, (UpdateRefused, ConfirmationNeeded, LockBusy)) else 1
 
 
 class EngineUpdater:
