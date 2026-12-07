@@ -25,14 +25,19 @@ from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.files import atomic_write_text as _atomic_write  # noqa: E402,F401 - tests replace it here
 from nexgen_core.paths import (  # noqa: E402
-    mcp_manifest,
     resolve_engine_root,
     resolve_home,
     resolve_state_dir,
     resolve_vault_data,
-    skills_manifest,
 )
 
+from nexgen_core.thirdparty_bump_apply import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    _schedule_item,
+    moved_pins,
+    read_manifests,
+    replace_pins,
+    schedule_changes,
+)
 from nexgen_core.thirdparty_bump_plan import (  # noqa: E402,F401 - moved out; re-exported for every caller
     _replace_in_entries,
     _target_of,
@@ -62,36 +67,6 @@ from nexgen_core.thirdparty_bump_verdicts import (  # noqa: E402,F401 - moved ou
     refresh_verdicts,
 )
 
-def _schedule_item(
-    planned: dict,
-    notes: list[str],
-    is_approved: Callable[[tuple, str, str | None], bool],
-    item: dict,
-    where: str,
-    old: str,
-    new: str,
-    carriers: list,
-    field: str | None,
-) -> bool:
-    # Approval compares versions (what the verdicts judged); old/new
-    # are replacement strings (SHAs or pkg@version tokens).
-    vold, vnew = str(item.get("pinned") or ""), str(item.get("upstream") or "")
-    kind = str((_target_of(item)).get("kind") or "")
-    blocked = [n for (n, f) in carriers if not is_approved((kind, vold, vnew), n, f)]
-    if blocked:
-        other = blocked[0]
-        notes.append(t("'{what}': held back, '{other}' shares the pin and is not approved",
-                       what=item.get("what"), other=other))
-        return False
-    key = (str((_target_of(item)).get("kind") or ""), where, old, new, field)
-    group = planned.setdefault(key, {"items": [], "carriers": []})
-    group["items"].append(item)
-    for carrier in carriers:
-        if carrier not in group["carriers"]:
-            group["carriers"].append(carrier)
-    return True
-
-
 def apply_plan(
     raisable: list[dict], vault_data: Path, *, sync: bool = True,
     home: Path | None = None,
@@ -107,148 +82,18 @@ def apply_plan(
     so two parallel bumps can never compute on the same text and have
     the second silently undo the first.
     """
-    skills_path = skills_manifest(vault_data)
-    mcp_path = mcp_manifest(vault_data)
-    try:
-        skills_text = skills_path.read_text(encoding="utf-8")
-    except OSError as exc:
-        return 0, [f"{ERROR}cannot read {skills_path}: {exc}"], []
-    try:
-        mcp_text = mcp_path.read_text(encoding="utf-8") if mcp_path.is_file() else ""
-    except OSError as exc:
-        return 0, [f"{ERROR}cannot read {mcp_path}: {exc}"], []
-
-    try:
-        from nexgen_core.config import load_mcp_manifest, load_skills_manifest
-
-        skills_raw = load_skills_manifest(skills_path).get("skills", {})
-        mcp_raw = load_mcp_manifest(mcp_path).get("servers", {}) if mcp_path.is_file() else {}
-    except Exception as exc:  # noqa: BLE001 - bump failure is reported, never raises
-        return 0, [f"{ERROR}cannot parse manifests, refusing to bump on corrupt config ({type(exc).__name__})"], []
-
-    def _approved(change: tuple, name: str, field: str | None) -> bool:
-        """This carrier approves exactly this change (kind, old, new).
-
-        Git pins approve per field: a commit approval never covers a
-        deps.rev with the same SHA. Npm approvals cover the whole entry:
-        install token and deps spec name the same package upgrade.
-        """
-        kind, old, new = change
-        for cand in raisable:
-            target = cand.get("target") or {}
-            if (target.get("kind") != kind
-                    or str(cand.get("pinned") or "") != old
-                    or str(cand.get("upstream") or "") != new
-                    or (target.get("skill") != name and target.get("server") != name)):
-                continue
-            if field in ("commit", "deps.rev") and target.get("field") != field:
-                continue
-            return True
-        return False
-
-    def _skill_carriers_of_sha(sha: str) -> list[tuple[str, str]]:
-        """(entry, field) pairs pinned to this SHA, by commit or git dep."""
-        carriers = []
-        for n, e in skills_raw.items():
-            if not isinstance(e, dict):
-                continue
-            if e.get("origin") == "github" and e.get("commit") == sha:
-                carriers.append((n, "commit"))
-            deps = e.get("deps") or {}
-            if (isinstance(deps, dict) and deps.get("kind") == "git"
-                    and str(deps.get("rev") or "") == sha):
-                carriers.append((n, "deps.rev"))
-        return carriers
-
-    def _skill_carriers_of_token(token: str) -> list[str]:
-        carriers = []
-        for n, e in skills_raw.items():
-            if not isinstance(e, dict):
-                continue
-            install = e.get("install") or []
-            tokens = [str(x) for x in install] if isinstance(install, list) else []
-            deps = e.get("deps") or {}
-            spec = str(deps.get("spec") or "") if isinstance(deps, dict) else ""
-            if token in tokens or token == spec:
-                carriers.append(n)
-        return carriers
-
-    def _mcp_carriers_of_token(token: str) -> list[str]:
-        from nexgen_core.depwatch import _command_tokens  # noqa: E402
-
-        carriers = []
-        for n, srv in mcp_raw.items():
-            if isinstance(srv, dict) and token in _command_tokens(srv):
-                carriers.append(n)
-        return carriers
-
-    notes: list[str] = []
-    planned: dict[tuple, dict] = {}
-
-    def _schedule(item: dict, where: str, old: str, new: str,
-                  carriers: list, field: str | None) -> bool:
-        return _schedule_item(planned, notes, _approved, item, where, old, new, carriers, field)
-
-    for item in raisable:
-        target = _target_of(item)
-        old, new = str(item.get("pinned") or ""), str(item.get("upstream") or "")
-        if not old or not new or old == new:
-            continue
-        kind = str(target.get("kind") or "")
-        if kind == "git-commit":
-            # One field per change: a commit approval never touches a
-            # deps.rev with the same SHA, even in the same entry.
-            field = str(target.get("field") or "commit")
-            carriers = [(n, f) for (n, f) in _skill_carriers_of_sha(old) if f == field]
-            if not carriers:
-                notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
-                continue
-            _schedule(item, "skills", old, new, carriers, field)
-        elif kind == "npm-version":
-            package = str(target.get("package") or "")
-            token_old, token_new = f"{package}@{old}", f"{package}@{new}"
-            if target.get("manifest") == "mcp":
-                carriers = [(n, None) for n in _mcp_carriers_of_token(token_old)]
-                if not carriers:
-                    notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
-                    continue
-                _schedule(item, "mcp", token_old, token_new, carriers, None)
-            else:
-                entry = skills_raw.get(str(target.get("skill") or "")) or {}
-                if entry.get("origin") == "upstream":
-                    # The bytes come from the vendor's own installer, never
-                    # from this pin: rewriting the spec alone would claim a
-                    # version that isn't installed. Held for the installer.
-                    notes.append(t("'{what}': upstream-owned, update it with its installer",
-                                   what=item.get("what")))
-                    continue
-                carriers = [(n, None) for n in _skill_carriers_of_token(token_old)]
-                if not carriers:
-                    notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
-                    continue
-                _schedule(item, "skills", token_old, token_new, carriers, None)
-        else:
-            notes.append(t("'{what}': no precise target, skipped", what=item.get("what")))
-
+    manifests, problem = read_manifests(vault_data)
+    if manifests is None:
+        return 0, problem, []
+    skills_path, mcp_path = manifests.skills_path, manifests.mcp_path
+    planned, notes = schedule_changes(raisable, manifests)
     if not planned:
         return 0, notes, []
 
-    # Field-scoped replacements: only the approved carriers' own pin lines
-    # change. A comment mentioning the same string, or a held field with
-    # the same SHA, can never be dragged along.
-    new_skills, new_mcp = skills_text, mcp_text
-    for (kind, where, old, new, field), group in planned.items():
-        if where == "skills":
-            new_skills, replaced = _replace_in_entries(new_skills, group["carriers"], old, new)
-        else:
-            new_mcp, replaced = _replace_in_entries(new_mcp, group["carriers"], old, new)
-        group["replaced"] = replaced
-        if not replaced:
-            for item in group["items"]:
-                notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
+    new_skills, new_mcp = replace_pins(planned, manifests, notes)
 
     def _write_phase() -> tuple[int, list[str], dict[str, Path]]:
-        return _write_bump(skills_path, mcp_path, skills_text, mcp_text,
+        return _write_bump(skills_path, mcp_path, manifests.skills_text, manifests.mcp_text,
                            new_skills, new_mcp, vault_data, home)
 
     phase_ok, phase_notes, phase_backups = _write_phase()
@@ -263,20 +108,7 @@ def apply_plan(
     def _rollback_pins() -> list[str]:
         return _rollback_bump(skills_path, mcp_path, phase_backups)
 
-    bumps = 0
-    moved: list[dict] = []
-    for (kind, where, old, new, _field), group in planned.items():
-        if not group.get("replaced"):
-            continue
-        for item in group["items"]:
-            bumps += 1
-            moved.append(item)
-            if kind == "git-commit":
-                notes.append(t("'{what}': pin {old} -> {new}",
-                               what=item.get("what"), old=old[:9], new=new[:9]))
-            else:
-                notes.append(t("'{what}': {old} -> {new}",
-                               what=item.get("what"), old=old, new=new))
+    bumps, moved = moved_pins(planned, notes)
 
     if sync:
         try:
