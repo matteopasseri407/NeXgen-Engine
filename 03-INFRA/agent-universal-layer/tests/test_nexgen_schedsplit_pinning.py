@@ -17,7 +17,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import scheduler  # noqa: E402
+from nexgen_core import i18n, scheduler  # noqa: E402
 
 
 def _fake_home(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
@@ -103,6 +103,7 @@ def test_install_refuses_without_shim_with_clear_message(tmp_path: Path, monkeyp
     home, engine_root, vault_data, vault = _fake_home(tmp_path)
     monkeypatch.setattr(scheduler, "_host_mutations_disabled", lambda: False)
     monkeypatch.setattr(scheduler, "host_mutations_disabled", lambda: False)
+    monkeypatch.setattr(i18n, "_language", "en")  # the line is read in English whatever the machine speaks
     messages: list[str] = []
     ok = scheduler.install_scheduled_task(
         home=home,
@@ -113,7 +114,7 @@ def test_install_refuses_without_shim_with_clear_message(tmp_path: Path, monkeyp
         log=messages.append,
     )
     assert ok is False
-    assert any("doesn't exist" in m and "not installed" in m for m in messages), messages
+    assert any("does not exist" in m and "not installed" in m for m in messages), messages
     assert list((tmp_path / "home").rglob("*.vbs")) == []
 
 
