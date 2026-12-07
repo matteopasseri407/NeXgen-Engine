@@ -5,11 +5,12 @@ description: Update NeXgen Engine itself. Check whether a newer engine release e
 
 # Update the engine
 
-Use the real cross-platform `nexgen update` command (historical name
-`nexgen-update`, still installed) and keep its confirmation gate intact.
-It never asks a question without a keyboard: without `--yes` and without a
-terminal it stops at once with the line to type, so run it from a chat bot or
-a terminal nobody types in without fear of it hanging.
+Use the real cross-platform `nexgen update` command and keep its confirmation
+gate intact. `--dry-run` is `--check` (look, change nothing), `--yes` is the
+confirmation, `--json` the answer for a machine. It never asks a question
+without a keyboard: without `--yes` and without a terminal it stops at once
+with the line to type, so run it from a chat bot or a terminal nobody types in
+without fear of it hanging.
 
 1. Run `nexgen update --check --json`. It prints one JSON object and changes
    nothing: `from`, `to`, `available` (true when a newer release exists),
@@ -25,7 +26,7 @@ a terminal nobody types in without fear of it hanging.
    State the exact target tag and that the command will merge it, run
    provisioning and compare the doctor before and after.
    In a split install, mention that an existing private engine pin is committed
-   through `vault-push`; no other data file is staged.
+   through `nexgen vault push`; no other data file is staged.
 4. On an explicit yes, run `nexgen update --yes --json`. It prints a numbered
    line before each step on stderr (for example `3/6 Installing v4.0.0...`)
    and one JSON object on stdout when it ends.
@@ -45,7 +46,7 @@ a terminal nobody types in without fear of it hanging.
    A step that ran out of time stops the update and goes back to the previous
    version; `NEXGEN_UPDATE_TIMEOUT_SCALE=3` makes every limit three times
    longer for a machine that is only slow.
-6. If neither name is on this machine because it predates the release that
+6. If `nexgen` is not on this machine because it predates the release that
    introduced the command, follow the manual bootstrap in `docs/upgrade.md` once.
    The provisioning pass then installs the command for future releases.
 7. Reconcile the skills the release brought with it.

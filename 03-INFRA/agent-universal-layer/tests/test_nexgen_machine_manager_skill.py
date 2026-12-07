@@ -25,8 +25,8 @@ EXAMPLE = ENGINE / "agent-universal-layer" / "skills" / "skills.manifest.yaml.ex
 COMMANDS = [
     "nexgen doctor --json --summary", "nexgen plan --json", "nexgen sync", "nexgen update --check",
     "nexgen update --yes", "nexgen mcp plan --json", "nexgen mcp target <name> --cli <cli> on|off --json",
-    "nexgen mcp add", "nexgen mcp remove <name> --json", "nexgen skill list --json",
-    "nexgen skill target <name> --cli <cli> on|off --json", "nexgen team plan --json", "nexgen team offer",
+    "nexgen mcp add", "nexgen mcp remove <name> --json", "nexgen skills list --json",
+    "nexgen skills target <name> --cli <cli> on|off --json", "nexgen team plan --json", "nexgen team offer",
     "nexgen orca plan --json", "nexgen update --check --json", "nexgen update --yes --json",
     "nexgen skills update --check --json", "nexgen mcp update --check --json", "nexgen skills update --show <name>",
     "nexgen skills update --json", "--approve <name>", "nexgen local status --json", "nexgen local use <name> --json",
@@ -135,3 +135,26 @@ def test_the_machine_role_carries_the_skill():
 
     assert "nexgen-machine-manager" in machine.skills
     assert "nexgen-machine-manager" in machine.soul
+
+
+def test_the_table_cites_the_final_names_and_the_three_common_words():
+    _, body = _frontmatter()
+    body = body.replace("\|", "|")
+
+    for command in ("nexgen secret status --json", "nexgen vault push --dry-run --json",
+                    "nexgen vault groom apply --yes --json", "nexgen sync --dry-run --json", "--no-sync"):
+        assert command in body, command
+    for old in ("nexgen skill list", "nexgen skill target", "vault-push", "agent-sync", "skills-sync"):
+        assert old not in body, old
+
+
+def test_the_shipped_doctor_and_update_skills_use_the_current_output_and_names():
+    skills = ENGINE / "agent-universal-layer" / "skills"
+    doctor = (skills / "nexgen-doctor" / "SKILL.md").read_text(encoding="utf-8")
+    update = (skills / "nexgen-update" / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[2]
+
+    assert "To fix" in doctor and "--verbose" in doctor and "Why:" in doctor and "Fix:" in doctor
+    assert "agent-doctor" not in doctor
+    assert "nexgen update --check --json" in update and "--dry-run" in update
+    for old in ("vault-push", "nexgen-update", "agent-sync"):
+        assert old not in update, old
