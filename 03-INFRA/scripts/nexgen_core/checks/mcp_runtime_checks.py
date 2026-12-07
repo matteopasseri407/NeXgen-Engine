@@ -199,6 +199,10 @@ def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
             action=t("Set 'readonly: true' on those entries only if they really cannot write, otherwise set 'desktop_allow: write'."),
         )
 
+    return _check_live_desktop_allowlist(path, raw, DESKTOP_ALLOW_KEY, DESKTOP_ALLOW_WRITE)
+
+
+def _check_live_desktop_allowlist(path, raw, DESKTOP_ALLOW_KEY, DESKTOP_ALLOW_WRITE):
     if not path.is_file():
         return CheckOutcome(
             id="mcp.desktop_allowlist",
