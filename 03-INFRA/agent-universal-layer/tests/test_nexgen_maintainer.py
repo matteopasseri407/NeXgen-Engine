@@ -456,3 +456,38 @@ def test_a_scan_of_somebody_elses_repository_is_not_gated(tmp_path):
     assert REFUSAL not in result.stderr
     assert result.returncode == 1
     assert "[rule:fake-rule]" in result.stdout
+
+
+# --------------------------------------------------------------------------------------------------
+# A slow tool is an answer, never a traceback
+# --------------------------------------------------------------------------------------------------
+
+
+def _slow(tool: str):
+    def run(argv, **kwargs):
+        raise subprocess.TimeoutExpired([tool, *argv[1:]], kwargs["timeout"])
+
+    return run
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_a_gpg_that_does_not_answer_is_said_in_one_sentence(tmp_path, monkeypatch, flag):
+    monkeypatch.setattr(maintainer.subprocess, "run", _slow("gpg"))
+    monkeypatch.setattr(maintainer.shutil, "which", lambda name: name)
+    config = _config(tmp_path, "maintainer: true\n" if flag else None)
+
+    status = maintainer.is_maintainer(config=config, anchor_dir=_anchor(tmp_path, OPENPGP_ENTRY),
+                                      resolve_key=maintainer._default_gpg_fingerprint)
+    monkeypatch.setattr(maintainer, "is_maintainer", lambda home=None: status)
+
+    assert status.ok is False and status.key_reason.startswith("gpg did not answer within 10 seconds")
+    # A registered machine is told why; any other keeps hearing that the tool is not for it.
+    assert maintainer.refusal().startswith(status.key_reason if flag else REFUSAL)
+
+
+def test_a_git_that_does_not_answer_keeps_the_gate_shut_without_a_traceback(tmp_path, monkeypatch):
+    monkeypatch.setattr(maintainer.subprocess, "run", _slow("git"))
+
+    refused = maintainer.engine_repo_refusal(tmp_path, checkout=tmp_path)
+
+    assert refused.startswith("git did not answer within 15 seconds")

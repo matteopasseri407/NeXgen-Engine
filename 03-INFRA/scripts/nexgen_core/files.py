@@ -70,10 +70,12 @@ def retry_transient_lock(operation):
 
     The wait is jittered: writers that collided on one target (Windows denies
     a replace while another is in flight) would otherwise retry in lockstep
-    and collide again until the budget ran out.
+    and collide again until the budget ran out. And it stays short: among many
+    writers the target is free only in brief gaps, and a wait that grew to
+    hundreds of milliseconds left a dozen tries, all of which could miss.
     """
     deadline = time.monotonic() + _RETRY_BUDGET_SECONDS
-    delay = 0.05
+    delay = 0.005
     while True:
         try:
             return operation()
@@ -84,7 +86,7 @@ def retry_transient_lock(operation):
             if remaining <= 0:
                 raise
             time.sleep(min(delay * random.uniform(0.5, 1.5), remaining))
-            delay = min(delay * 2, 0.4)
+            delay = min(delay * 2, 0.05)
 
 
 def atomic_write_text(

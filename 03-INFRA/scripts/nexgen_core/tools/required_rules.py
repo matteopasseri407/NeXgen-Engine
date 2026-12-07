@@ -22,6 +22,8 @@ from pathlib import Path
 # file of the checkout it is part of, not the one an env var names.
 ENGINE_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_RULES = ENGINE_ROOT / "agent-universal-layer" / "instructions" / "required-rules.txt"
+#: In the engine's list, the line after which come the rules added since the first one.
+ADDED_LATER = "\n# --- added later ---"
 
 
 def load_signatures(path: Path) -> list[str]:
@@ -31,6 +33,12 @@ def load_signatures(path: Path) -> list[str]:
         if stripped and not stripped.startswith("#"):
             out.append(stripped)
     return out
+
+
+def load_first_signatures(path: Path) -> list[str]:
+    """The rules of the first list: what a Vault with no list of its own is held to."""
+    first = path.read_text(encoding="utf-8").split(ADDED_LATER)[0]
+    return [line.strip() for line in first.splitlines() if line.strip() and not line.strip().startswith("#")]
 
 
 def missing_signatures(target: Path, rules: Path) -> list[str]:

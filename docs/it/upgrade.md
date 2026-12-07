@@ -80,6 +80,11 @@ così i commit dei dati privati restano sul ramo agganciato. Quando un clone dat
 anche il nome storico `nexgen sync`), confronta il doctor prima e dopo, e non fa mai stash, reset o rollback del lavoro
 tuo da solo.
 
+In un clone dati separato porta prima il Vault, in fast-forward, a ciò che gli altri computer hanno pubblicato. Un Vault
+che non raggiunge il suo remoto, o che ha commit propri mentre il remoto ne ha altri, ferma l'aggiornamento prima di
+installare qualsiasi cosa e dice cosa lanciare. Un pin che il remoto rifiuta viene riportato col motivo di git e
+ritirato, commit e file.
+
 Prima di fare il merge verifica la firma del tag di release contro i firmatari bloccati nella copia che hai già
 installata (vedi [SECURITY.it.md](../../SECURITY.it.md)). Una firma sbagliata, o di una chiave che quella copia non blocca,
 ferma l'aggiornamento in ogni modalità con uscita `70`. Una release che non riesce a verificare affatto, perché non c'è

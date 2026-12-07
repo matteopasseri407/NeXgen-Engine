@@ -10,6 +10,18 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-07
+
+### Fixed
+
+- `nexgen update` fast-forwards the Vault before installing, or stops before installing and says what to run.
+- A refused engine pin shows git's reason and leaves no unpublished commit in the Vault.
+- A rule added by a release no longer rolls the update back on a Vault without its own `required-rules.txt`.
+- `nexgen doctor` names each missing rule and the line to add to `AGENTS.md`.
+- An atomic file write keeps retrying while Windows briefly holds the target, also with many writers on it.
+- The maintainer checks say in one sentence that git, gpg or ssh-keygen did not answer in time, instead of a traceback.
+- The `vault-mcp` server reads a request it refuses before closing, so the caller receives the 401 and not a network error.
+
 ## [4.0.0] - 2026-12-07
 
 NeXgen Engine now does fewer things and does them for six assistants: Claude Code, Codex, OpenCode, Antigravity,
