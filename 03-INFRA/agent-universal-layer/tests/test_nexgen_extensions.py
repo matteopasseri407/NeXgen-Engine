@@ -200,7 +200,7 @@ def test_info_points_at_the_update_command_when_something_moved(machine):
         "checked_at": 1.0, "stale": ["MCP server 'firecrawl' (npm firecrawl-mcp)"],
     }), encoding="utf-8")
     text = "\n".join(info_mod._extension_lines(_collect(machine), show_all=False))
-    assert "Newer upstream versions" in text and "mcp bump" in text
+    assert "Newer upstream versions" in text and "mcp update" in text
 
 
 def test_info_json_carries_the_same_data(machine, monkeypatch):

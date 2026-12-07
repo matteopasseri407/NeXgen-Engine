@@ -193,7 +193,6 @@ MESSAGES: dict[str, str] = {
     'Quarantine the inherited views': 'Metti in quarantena le viste ereditate',
     'Check the manifest without writing anything': 'Controlla il manifest senza scrivere niente',
     'Regenerate the skill catalog': 'Rigenera il catalogo delle skill',
-    'Raise guardian-vetted third-party pins with one approval': 'Alza i pin di terze parti già controllati, con un solo sì',
     'Verdicts are stale or missing, recomputing them now (bounded network checks)...': 'I verdetti sono vecchi o mancano, li ricalcolo adesso (controlli di rete brevi)...',
     'No verdicts available right now (offline?). Nothing moved.': 'Nessun verdetto al momento (offline?). Non ho mosso niente.',
     'Nothing vetted to raise. {held} items stay held.': 'Niente da alzare. {held} voci restano ferme.',
@@ -1264,10 +1263,6 @@ MESSAGES: dict[str, str] = {
     "no CLI is in its targets": "nessuna CLI è tra quelle a cui è destinato",
     "switched off in the manifest": "spento nel manifest",
     "neither core nor switched on": "non è essenziale e non è acceso",
-    "nexgen skills bump  (or: nexgen mcp bump)  raises the ones the guardian cleared, tries each server and puts the old pin back if it fails.":
-        "nexgen skills bump  (o: nexgen mcp bump)  alza quelle che il guardiano ha controllato, prova ogni server e, se non parte, rimette la versione di prima.",
-    "Upstream versions not checked on this machine yet: the hourly watch will, or run nexgen skills bump.":
-        "Su questa macchina le versioni a monte non sono ancora state controllate: lo fa il controllo orario, oppure lancia nexgen skills bump.",
     "Third-party pins are current (checked {age} ago).": "Le versioni di terzi sono aggiornate (controllato {age} fa).",
     # --- nexgen thirdparty status: cosa si aggiorna da solo e cosa aspetta te ---------
     "nexgen thirdparty status  says, item by item, what updates by itself and what waits for you.":
@@ -1293,23 +1288,16 @@ MESSAGES: dict[str, str] = {
     "How to read this": "Come si legge",
     "the hourly watch raises it by itself, without asking":
         "il controllo orario la alza da solo, senza chiedere",
-    "one command for all of them: nexgen skills bump":
-        "un solo comando per tutte: nexgen skills bump",
-    "no command raises it: read what changed, then edit the file named here":
-        "nessun comando la alza: leggi cosa è cambiato, poi modifica il file indicato qui",
     "nothing here decides what runs: pin a version in the manifest, or let whoever serves it decide":
         "qui nessuno decide cosa gira: fissa una versione nel manifest, oppure lascia decidere a chi lo serve",
     "a component of a module: replace it where it runs, after trying it":
         "un componente di un modulo: si sostituisce dove gira, dopo averlo provato",
-    "no upstream answer yet: the hourly watch does it, or nexgen skills bump now":
-        "nessuna risposta da monte: lo fa il controllo orario, oppure lancia nexgen skills bump adesso",
     "Upstream last checked {age} ago, by the hourly dependency watch.":
         "Ultimo controllo a monte {age} fa, dal controllo orario delle dipendenze.",
     "Upstream was never checked on this machine yet: the hourly watch does it, or run {command}.":
         "Su questa macchina le versioni a monte non sono mai state controllate: lo fa il controllo orario, oppure lancia {command}.",
     "{items} third-party items: {ready} ready to move, {looking} need a look, {handed} updated where they run, {floating} with no pin.":
         "{items} voci di terzi: {ready} pronte da alzare, {looking} da guardare prima, {handed} aggiornate dove girano, {floating} senza pin.",
-    "One command moves them: {command}": "Un solo comando le alza: {command}",
     "{count} of them move by themselves: the hourly watch raises them without asking.":
         "{count} si alzano da sole: il controllo orario le alza senza chiedere.",
     "Why an item is where it is": "Perché una voce sta dove sta",
@@ -1319,8 +1307,6 @@ MESSAGES: dict[str, str] = {
     " and {count} more": " e altre {count}",
     "Third-party updates cleared and waiting for one yes ({count}): {names}.":
         "Aggiornamenti di terzi già controllati e in attesa di un tuo sì ({count}): {names}.",
-    "Run '{command}' and answer yes: it raises every cleared pin at once.":
-        "Lancia '{command}' e rispondi sì: alza tutte le versioni già controllate in un colpo.",
     "Third-party updates that need a look first ({count}): {names}.":
         "Aggiornamenti di terzi da guardare prima ({count}): {names}.",
     "Run 'nexgen thirdparty status': one line per item, with the exact thing that moves it.":
@@ -1736,4 +1722,110 @@ MESSAGES: dict[str, str] = {
     "From {origin} to {target} in {seconds}s.": "Da {origin} a {target} in {seconds}s.",
     "Doctor: {fail} fail, {ok} ok, {warn} warn (before: {before_fail} fail).":
         "Doctor: {fail} guasti, {ok} ok, {warn} avvisi (prima: {before_fail} guasti).",
+    'Third-party update, checked {when}':
+        'Aggiornamento di terze parti, controllato {when}',
+    'Updated ({count}):':
+        'Aggiornate ({count}):',
+    'Waiting for a person ({count}):':
+        'In attesa di una persona ({count}):',
+    'Withdrawn by the publisher ({count}):':
+        'Ritirate dal publisher ({count}):',
+    'Put back ({count}):':
+        "Rimesse com'erano ({count}):",
+    'Unchanged: {count}':
+        'Invariate: {count}',
+    'Published to the other machines: yes':
+        'Pubblicato per le altre macchine: sì',
+    'Published to the other machines: no':
+        'Pubblicato per le altre macchine: no',
+    'Nothing to update.':
+        'Niente da aggiornare.',
+    'It is replaced where it runs, not from a manifest: nothing here can apply it.':
+        'Si sostituisce dove gira, non da un manifest: da qui non si può applicare.',
+    'The guardian found something an approval cannot lift ({reason}): read it with --show and edit the manifest by hand if you still want it.':
+        'Il guardiano ha trovato qualcosa che un sì non può togliere ({reason}): leggilo con --show e, se lo vuoi lo stesso, modifica il manifest a mano.',
+    'no reason recorded':
+        'nessun motivo registrato',
+    'It was put back after the last try: approve it to try again.':
+        "È stato rimesso com'era dopo l'ultimo tentativo: approvalo per riprovare.",
+    'The publisher withdrew this version: pick another one and edit {manifest}.':
+        "Il publisher ha ritirato questa versione: scegline un'altra e modifica {manifest}.",
+    "No third-party item called '{name}' is declared on this machine.":
+        "Su questa macchina non c'è nessuna voce di terzi chiamata '{name}'.",
+    'It was not applied.':
+        'Non è stato applicato.',
+    'Update the third-party {noun} that are safe to move, and say what happened':
+        'Aggiorna ({noun} di terze parti) ciò che si può muovere in sicurezza e dice cosa è successo',
+    'Only these items (default: all)':
+        'Solo queste voci (di default tutte)',
+    'Only look: write nothing, apply nothing':
+        'Guarda soltanto: non scrive e non applica niente',
+    'Machine-readable summary':
+        'Riepilogo leggibile da una macchina',
+    'Also apply this held item, after a person said yes (repeatable)':
+        'Applica anche questa voce ferma, dopo il sì di una persona (ripetibile)',
+    'Who said yes (default: the account running this)':
+        "Chi ha detto sì (di default l'account che lancia il comando)",
+    'Another third-party update is already running, retry in a minute.':
+        'Un altro aggiornamento di terze parti è già in corso, riprova fra un minuto.',
+    'This machine does not write the Vault: {reason}':
+        'Questa macchina non scrive nel Vault: {reason}',
+    'The doctor got worse after the update ({checks}): every pin is back where it was.':
+        "Dopo l'aggiornamento il doctor è peggiorato ({checks}): ogni versione è tornata dov'era.",
+    "No update of '{name}' is recorded on this machine, so there is nothing to undo.":
+        "Su questa macchina non risulta nessun aggiornamento di '{name}', quindi non c'è niente da annullare.",
+    'undone by a person':
+        'annullato da una persona',
+    'Take this item back to the version it had before its last update (repeatable)':
+        "Riporta questa voce alla versione che aveva prima dell'ultimo aggiornamento (ripetibile)",
+    'This Vault has no remote, so there is nothing to publish to.':
+        "Questo Vault non ha un remoto: non c'è dove pubblicare.",
+    "Publishing to the other machines is switched off ({setting}=0): run '{remedy}' when you want them to have it.":
+        "La pubblicazione per le altre macchine è spenta ({setting}=0): quando vuoi che la ricevano, lancia '{remedy}'.",
+    "Not published to the other machines ({why}). The update is valid on this machine; finish with '{remedy}'.":
+        "Non pubblicato per le altre macchine ({why}). L'aggiornamento resta valido su questa macchina; per finire lancia '{remedy}'.",
+    'it did not go through':
+        'non è andata a buon fine',
+    'one command per kind moves them: nexgen skills update, nexgen mcp update':
+        'un comando per tipo le muove: nexgen skills update, nexgen mcp update',
+    'read what changed (the command shows it), then approve it, or edit the file named here':
+        'leggi cosa è cambiato (il comando lo mostra), poi approvala, oppure modifica il file indicato qui',
+    'no upstream answer yet: the hourly watch does it, or nexgen skills update --check now':
+        'nessuna risposta da monte: lo fa il controllo orario, oppure lancia nexgen skills update --check adesso',
+    'One command per kind moves them: {skills}, {mcp}':
+        'Un comando per tipo le muove: {skills}, {mcp}',
+    "Run '{command}': it raises every cleared pin and says what it did.":
+        "Lancia '{command}': alza ogni versione già controllata e dice cosa ha fatto.",
+    'nexgen skills update  (and: nexgen mcp update)  raises the ones the guardian cleared, tries each server and puts the old pin back if it fails.':
+        'nexgen skills update  (e: nexgen mcp update)  alza quelle che il guardiano ha controllato, prova ogni server e, se non parte, rimette la versione di prima.',
+    'Upstream versions not checked on this machine yet: the hourly watch will, or run nexgen skills update --check.':
+        'Su questa macchina le versioni a monte non sono ancora state controllate: lo fa il controllo orario, oppure lancia nexgen skills update --check.',
+    'No third-party update has been recorded on this machine yet.':
+        'Su questa macchina non è ancora stato registrato nessun aggiornamento di terze parti.',
+    'Last third-party update {age} ago: {updated} updated, {waiting} waiting.':
+        'Ultimo aggiornamento di terze parti {age} fa: {updated} aggiornate, {waiting} in attesa.',
+    '{count} put back because something got worse.':
+        "{count} rimesse com'erano perché qualcosa è peggiorato.",
+    "Read why with 'nexgen skills update --check --json', or approve the item again when you are sure.":
+        "Leggi il perché con 'nexgen skills update --check --json', oppure approva di nuovo la voce quando sei sicuro.",
+    "'{name}' is declared twice in {file} (lines {first} and {second}): only the second counts.":
+        "'{name}' è dichiarato due volte in {file} (righe {first} e {second}): conta solo la seconda.",
+    'No skill or MCP server is declared twice.':
+        'Nessuna skill né server MCP è dichiarato due volte.',
+    'Open the file and delete the block you do not mean: the update watch pins the second one.':
+        'Apri il file e togli il blocco che non intendi: il controllo degli aggiornamenti fissa la seconda.',
+    'Print what would change for this item (versions, files, lines, the text of the change) and stop':
+        'Stampa cosa cambierebbe per questa voce (versioni, file, righe, il testo della modifica) e si ferma',
+    'Could not download the source to read the change.':
+        'Non sono riuscita a scaricare la sorgente per leggere la modifica.',
+    "Nothing is waiting for '{name}': it is up to date, or no third-party item has that name.":
+        "Per '{name}' non c'è niente in attesa: o è aggiornato, o nessuna voce di terzi ha quel nome.",
+    'A package has no file list here: read its changelog before approving.':
+        "Per un pacchetto qui non c'è l'elenco dei file: leggi il suo changelog prima di approvare.",
+    '{count} files, +{added} -{removed} lines:':
+        '{count} file, +{added} -{removed} righe:',
+    '(cut after {count} lines)':
+        '(tagliato dopo {count} righe)',
+    'To apply it: {command}':
+        'Per applicarlo: {command}',
 }

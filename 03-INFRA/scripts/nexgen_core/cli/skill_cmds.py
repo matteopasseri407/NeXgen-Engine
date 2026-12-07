@@ -45,9 +45,6 @@ def register(sub) -> None:
     q.add_argument("--migrate-legacy", action="store_true", help=t("Quarantine the inherited views"))
     q.set_defaults(func=lambda a: _forward(["apply"] + (["--migrate-legacy"] if a.migrate_legacy else [])))
 
-    q = ssub.add_parser("bump", help=t("Raise guardian-vetted third-party pins with one approval"))
-    q.set_defaults(func=lambda a: _forward(["bump"]))
-
     q = ssub.add_parser("adopt", help=t("Follow the engine for the skills it ships, instead of keeping frozen copies in the Vault"))
     q.add_argument("names", nargs="*", help=t("Skills to adopt (default: list them)"))
     q.add_argument("--all", action="store_true", help=t("Every copy identical to the engine's"))
@@ -61,6 +58,11 @@ def register(sub) -> None:
 
     q = ssub.add_parser("index", help=t("Regenerate the skill catalog"))
     q.set_defaults(func=lambda a: _forward(["index"]))
+
+    # Third-party updates: `update`, and the older `bump` kept as a hidden alias of it.
+    from nexgen_core.cli.update_cmds import register_update
+
+    register_update(ssub, "skill")
 
     p.set_defaults(func=lambda a: _usage(p))
 

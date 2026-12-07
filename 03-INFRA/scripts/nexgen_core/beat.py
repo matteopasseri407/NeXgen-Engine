@@ -7,8 +7,9 @@ holding the guard lock):
    never be shared with the Megaphone's alert debounce: sharing it is what
    froze liveness behind the debounce.
 2. Dependency Watch: inspects pinned third-party dependencies upstream and
-   writes third-party-upgrades.md to the state folder. It never applies
-   anything and never notifies.
+   writes third-party-upgrades.md to the state folder, then applies what the
+   guardian cleared (`NEXGEN_THIRDPARTY_AUTO`: all, auto or off) and writes the
+   summary of what it did. It never notifies: the summary is read by whoever asks.
 3. Unattended Self-Upgrader: applies a released patch bump, if there is one,
    without asking. It refuses a minor or major bump on its own.
 """

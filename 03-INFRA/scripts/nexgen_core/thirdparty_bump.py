@@ -25,7 +25,6 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core.action_notes import ERROR, is_error  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.manifest_text import entry_span as _entry_span  # noqa: E402
 from nexgen_core.files import atomic_write_text as _atomic_write  # noqa: E402
 from nexgen_core.paths import (  # noqa: E402
     mcp_manifest,
@@ -36,93 +35,27 @@ from nexgen_core.paths import (  # noqa: E402
     skills_manifest,
 )
 
-GUARD_FILE_NAME = "third-party-guard.json"
-GUARD_FRESH_HOURS = 24
-APPLIED_FILE_NAME = "third-party-applied.json"
-APPLIED_KEEP_DAYS = 30
-
-
-def _guard_file(state_dir: Path) -> Path:
-    return Path(state_dir) / "nexgen" / GUARD_FILE_NAME
-
-
-def _read_guard(state_dir: Path) -> dict | None:
-    import json
-
-    try:
-        data = json.loads(_guard_file(state_dir).read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
-        return None
-
-
-def _guard_fresh(payload: dict | None) -> bool:
-    if not payload:
-        return False
-    try:
-        age_hours = (time.time() - float(payload.get("checked_at", 0))) / 3600
-    except (TypeError, ValueError):
-        return False
-    return age_hours < GUARD_FRESH_HOURS
-
-
-def read_guard_payload(state_dir: Path) -> dict | None:
-    """The verdict file the hourly beat leaves behind, if any."""
-    return _read_guard(Path(state_dir))
-
-
-def refresh_verdicts(home: Path, vault_data: Path, state_dir: Path) -> dict | None:
-    """Recomputes depwatch findings plus guardian verdicts, synchronously.
-
-    Only used when the hourly beat hasn't left fresh verdicts: the human
-    invoked this command, so waiting on bounded network checks is their
-    choice, not a background surprise.
-    """
-    from nexgen_core.beat import Heartbeat
-
-    beat = Heartbeat(state_dir=state_dir, vault_data=vault_data,
-                     engine_root=resolve_engine_root(home))
-    watch = beat.run_dependency_watch()
-    if not watch.get("ok"):
-        return None
-    return _read_guard(state_dir)
-
-
-def collect_plan(payload: dict) -> tuple[list[dict], list[dict]]:
-    """Splits verdicts into raisable pins and held ones.
-
-    A raisable item needs a precise target; a verdict without one stays
-    held no matter what the judge said. Tiers stay separate: the hourly
-    beat moves AUTO on its own, a human says one yes for BATCH.
-    """
-    auto, batch, held = [], [], []
-    for tier, bucket in (("auto", auto), ("batch", batch)):
-        items = payload.get(tier)
-        if not isinstance(items, list):
-            continue
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            (bucket if isinstance(item.get("target"), dict) else held).append(item)
-    hold_items = payload.get("hold")
-    if isinstance(hold_items, list):
-        for item in hold_items:
-            if isinstance(item, dict):
-                held.append(item)
-    return auto, batch, held
-
-
-def _target_of(item: object) -> dict:
-    """The bump target of a verdict item, or {} when malformed.
-
-    A non-dict target (or a non-dict item) never crashes the command:
-    without a precise target the item is simply not raisable.
-    """
-    if not isinstance(item, dict):
-        return {}
-    target = item.get("target")
-    return target if isinstance(target, dict) else {}
-
+from nexgen_core.thirdparty_bump_plan import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    _replace_in_entries,
+    _target_of,
+    collect_plan,
+)
+from nexgen_core.thirdparty_bump_record import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    APPLIED_FILE_NAME,
+    APPLIED_KEEP_DAYS,
+    _commit_manifests,
+    _record_applied,
+    _short_name,
+)
+from nexgen_core.thirdparty_bump_verdicts import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    GUARD_FILE_NAME,
+    GUARD_FRESH_HOURS,
+    _guard_file,
+    _guard_fresh,
+    _read_guard,
+    read_guard_payload,
+    refresh_verdicts,
+)
 
 def _backup(path: Path) -> Path | None:
     if not path.is_file():
@@ -156,50 +89,6 @@ def _restore(path: Path, backup: Path) -> bool:
         return True
     except OSError:
         return False
-
-
-def _replace_in_entries(text: str, carriers: list[tuple[str, str | None]],
-                        old: str, new: str) -> tuple[str, int]:
-    """Rewrites old to new on exactly the approved carriers' pin lines.
-
-    Git pins match only their own field line (`commit:` or `rev:`), so a
-    held field with the same SHA in the same entry stays put. Npm tokens
-    rewrite inside the entry block, where install token and deps spec
-    name the same package upgrade.
-    """
-    import re
-
-    def _field_pattern(field: str | None) -> re.Pattern[str] | None:
-        if field == "commit":
-            return re.compile(rf"^(\s*commit:\s*[\"']?){re.escape(old)}([\"']?\s*(?:#.*)?)$",
-                              re.MULTILINE)
-        if field == "deps.rev":
-            return re.compile(rf"^(\s*rev:\s*[\"']?){re.escape(old)}([\"']?\s*(?:#.*)?)$",
-                              re.MULTILINE)
-        return None
-
-    replaced = 0
-    for name, field in carriers:
-        span = _entry_span(text, name)
-        if span is None:
-            continue
-        start, end = span
-        block = text[start:end]
-        pattern = _field_pattern(field)
-        if pattern is None:
-            # Token-boundary replace: approving pkg@1.0.0 must never
-            # rewrite otherpkg@1.0.0 in the same entry.
-            token_pat = re.compile(rf"(?<![\w@./-]){re.escape(old)}(?![\w@./+-])")
-            block, count = token_pat.subn(new, block)
-            if not count:
-                continue
-        else:
-            block, count = pattern.subn(rf"\g<1>{new}\g<2>", block)
-            if not count:
-                continue
-        replaced += 1
-        text = text[:start] + block + text[end:]
-    return text, replaced
 
 
 def _schedule_item(
@@ -666,78 +555,6 @@ def bump_batch(
     return 1 if failed else 0
 
 
-def _short_name(what: str) -> str:
-    """Backward-compat wrapper: single implementation in nexgen_core.thirdparty_names."""
-    from nexgen_core.thirdparty_names import short_name
-
-    return short_name(what)
-
-
-def _commit_manifests(vault_data: Path, raisable: list[dict], *, auto: bool = True) -> bool:
-    """Commits exactly the two manifests, never pushes.
-
-    The pin bump is mechanical and traceable; the message names the pins
-    so it reads as one line in history. A failure here is harmless: the
-    next guard cycle sweeps dirty infra files anyway.
-    """
-    from nexgen_core.git_ops import run_git as _run
-
-    names = sorted({_short_name(item.get("what")) for item in raisable if item.get("what")})
-    label = ", ".join(names)[:100]
-    paths = [p for p in (skills_manifest(vault_data), mcp_manifest(vault_data)) if p.is_file()]
-    try:
-        # If the human already staged their own edits on these files, hands
-        # off: the next guard cycle sweeps everything with its own message.
-        staged = _run(vault_data, "diff", "--cached", "--name-only", "--",
-                      *[str(p) for p in paths])
-        if staged.returncode == 0 and staged.stdout.strip():
-            return False
-        # Pathspec-only commit: staged files the human prepared elsewhere
-        # are never swept into this mechanical commit.
-        if _run(vault_data, "add", "--", *[str(p) for p in paths]).returncode != 0:
-            return False
-        result = _run(vault_data, "commit", "-m", f"chore(pins): guardian {'auto-' if auto else ''}bump {label}",
-                      "--", *[str(p) for p in paths])
-        return result.returncode == 0
-    except Exception:  # noqa: BLE001 - bump failure is reported, never raises
-        return False
-
-
-def _record_applied(state_dir: Path, raisable: list[dict]) -> None:
-    """Remembers what moved, so the shell lane can say it once and stop."""
-    import json
-
-    sidecar = Path(state_dir) / "nexgen" / APPLIED_FILE_NAME
-    try:
-        current = json.loads(sidecar.read_text(encoding="utf-8"))
-        entries = current.get("applied") if isinstance(current, dict) else None
-        entries = list(entries) if isinstance(entries, list) else []
-    except (OSError, ValueError):
-        entries = []
-    seen = {(str(e.get("what")), str(e.get("new"))) for e in entries if isinstance(e, dict)}
-    now = time.time()
-    for item in raisable:
-        marker = (str(item.get("what")), str(item.get("upstream")))
-        if marker in seen:
-            continue
-        seen.add(marker)
-        entries.append({"what": item.get("what"), "new": item.get("upstream"), "at": now})
-    cutoff = now - APPLIED_KEEP_DAYS * 86400
-
-    def _at(entry: object) -> float:
-        try:
-            return float(entry.get("at", 0))  # type: ignore[union-attr]
-        except (TypeError, ValueError):
-            return 0.0
-
-    entries = [e for e in entries if isinstance(e, dict) and _at(e) > cutoff]
-    try:
-        sidecar.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write(sidecar, json.dumps({"applied": entries}, indent=2) + "\n")
-    except (OSError, ValueError):
-        pass
-
-
 def auto_apply(
     payload: dict,
     vault_data: Path | None,
@@ -745,34 +562,11 @@ def auto_apply(
     state_dir: Path | None,
     sync: bool = True,
 ) -> dict:
-    """Silent path for the hourly beat: provably-identical pins move alone.
+    """The hourly beat's path: the guardian's cleared pins move on their own, and the summary is written.
 
-    Only AUTO verdicts (vendored bytes identical, zero behavior change)
-    move here; BATCH still wants its one human yes, HOLD is never touched.
-    Never raises, never notifies, never pushes.
+    The work lives in `thirdparty_update.beat_update` (which tiers move is one setting there); this entry
+    point stays because the beat and its tests have always called it. Never raises, never notifies.
     """
-    try:
-        auto, _, _ = collect_plan(payload)
-        if not auto:
-            return {"ok": True, "applied": 0}
-        resolved_home = resolve_home(home)
-        resolved_vault = resolve_vault_data(resolved_home, override=vault_data)
-        resolved_state = resolve_state_dir(resolved_home, override=state_dir)
-        from nexgen_core.lock import HostLock, LockTimeoutError, host_mutation  # noqa: E402
+    from nexgen_core.thirdparty_update import beat_update
 
-        try:
-            with HostLock(lock_path=resolved_state / "third-party-bump.lock",
-                          timeout=30, command_name="third-party-bump"), \
-                    host_mutation("third-party-bump", state_dir=resolved_state, timeout=30):
-                bumps, notes, moved = apply_plan(auto, resolved_vault, sync=sync,
-                                                 home=resolved_home)
-                errors = [n for n in notes if is_error(n)]
-                if moved:
-                    _commit_manifests(resolved_vault, moved)
-                    _record_applied(resolved_state, moved)
-        except LockTimeoutError:
-            return {"ok": True, "applied": 0, "busy": True}
-        return {"ok": not errors, "applied": bumps,
-                "error": "; ".join(errors) if errors else None}
-    except Exception as exc:  # noqa: BLE001 - bump failure is reported, never raises
-        return {"ok": False, "error": str(exc)}
+    return beat_update(payload, vault_data, home, state_dir, sync=sync)

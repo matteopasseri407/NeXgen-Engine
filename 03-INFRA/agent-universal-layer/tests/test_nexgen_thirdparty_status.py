@@ -36,8 +36,8 @@ def _english():
     # the guardian raises these alone, in the hourly beat: nothing to type
     ("mcp", "", "pinned", {"state": "stale", "tier": "auto"}, "", ("auto", "")),
     # cleared by the guardian, one human yes for the batch
-    ("mcp", "", "pinned", {"state": "stale", "tier": "batch"}, "", ("yes", "nexgen skills bump")),
-    ("skill", "github", "pinned", {"state": "stale", "tier": "batch"}, "", ("yes", "nexgen skills bump")),
+    ("mcp", "", "pinned", {"state": "stale", "tier": "batch"}, "", ("yes", "nexgen mcp update")),
+    ("skill", "github", "pinned", {"state": "stale", "tier": "batch"}, "", ("yes", "nexgen skills update")),
     # held: no command raises it, so the answer names the file that holds the pin
     ("mcp", "", "pinned", {"state": "stale", "tier": "hold"}, "", ("look", "edit mcp/manifest.yaml")),
     ("skill", "github", "pinned", {"state": "stale", "tier": "hold"}, "", ("look", "edit skills.manifest.yaml")),
@@ -46,7 +46,7 @@ def _english():
     ("skill", "upstream", "pinned", {"state": "stale", "tier": "hold", "pinned": "4.8.0"},
      "impeccable@4.8.0", ("look", "npx impeccable update")),
     # a newer version the judge has not covered yet: the bump command recomputes the verdicts
-    ("mcp", "", "pinned", {"state": "stale"}, "", ("unchecked", "nexgen skills bump")),
+    ("mcp", "", "pinned", {"state": "stale"}, "", ("unchecked", "nexgen skills update --check")),
     # nothing moved
     ("mcp", "", "pinned", {"state": "current", "upstream": "3.25.3"}, "", ("pinned", "")),
     # no version at all in the launcher: it changes without anyone here deciding
@@ -173,15 +173,15 @@ def _by_name(items):
 def test_every_third_party_item_gets_its_own_policy_and_command(machine):
     text, items = _report(machine)
     rows = _by_name(items)
-    assert (rows["supabase"].policy, rows["supabase"].command) == ("yes", "nexgen skills bump")
-    assert (rows["firecrawl"].policy, rows["firecrawl"].command) == ("look", "edit mcp/manifest.yaml")
-    assert (rows["humanizer"].policy, rows["humanizer"].command) == ("look", "edit skills.manifest.yaml")
+    assert (rows["supabase"].policy, rows["supabase"].command) == ("yes", "nexgen mcp update")
+    assert (rows["firecrawl"].policy, rows["firecrawl"].command) == ("look", "nexgen mcp update --show firecrawl")
+    assert (rows["humanizer"].policy, rows["humanizer"].command) == ("look", "nexgen skills update --show humanizer")
     # a skill its vendor installs is never rewritten from here: the installer is the answer
     assert (rows["impeccable"].policy, rows["impeccable"].command) == ("look", "npx impeccable update")
     assert (rows["vercel"].policy, rows["vercel"].command) == ("floating", "")
     # the engine's own connector is not a third-party item at all
     assert "playwright" not in rows and "mine" not in rows
-    assert "supabase" in text and "nexgen skills bump" in text
+    assert "supabase" in text and "nexgen mcp update" in text
 
 
 def test_the_line_carries_the_pin_the_newest_and_the_policy(machine):
@@ -198,15 +198,15 @@ def test_the_line_carries_the_pin_the_newest_and_the_policy(machine):
 def test_the_summary_counts_what_moves_and_what_waits(machine):
     text, _items = _report(machine)
     assert "5 third-party items: 1 ready to move, 3 need a look, 0 updated where they run, 1 with no pin." in text
-    assert "One command moves them: nexgen skills bump" in text
+    assert "One command per kind moves them: nexgen skills update, nexgen mcp update" in text
 
 
 def test_the_legend_only_explains_the_policies_that_are_here(machine):
     text, _items = _report(machine)
     assert "How to read this" in text
     # present: look, yes, floating
-    assert "one command for all of them: nexgen skills bump" in text
-    assert "no command raises it" in text
+    assert "one command per kind moves them: nexgen skills update, nexgen mcp update" in text
+    assert "read what changed (the command shows it), then approve it" in text
     # absent: nothing here moves by itself, nothing is by hand, nothing was left unchecked
     assert "the hourly watch raises it by itself" not in text
     assert "a component of a module" not in text
@@ -247,7 +247,7 @@ def test_the_doctor_names_the_one_command_for_what_is_cleared(machine):
     outcome = _check(machine)
     assert outcome.severity == Severity.WARN
     assert "waiting for one yes" in outcome.message and "supabase" in outcome.message
-    assert outcome.action == "Run 'nexgen skills bump' and answer yes: it raises every cleared pin at once."
+    assert outcome.action == "Run 'nexgen mcp update': it raises every cleared pin and says what it did."
 
 
 def test_the_doctor_names_the_command_that_explains_a_held_item(machine):
