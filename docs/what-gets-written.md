@@ -25,7 +25,7 @@ Plain `install.sh`, the default guided mode, writes two things:
 The four-question guided interview at the end (CLI count, machine count, where services live) only recommends; the
 script persists none of your answers. Nothing here needs admin or root.
 
-## `INIT.md` (the AI-guided installer, any profile)
+## `INIT.md` (the guided install an assistant can follow)
 
 - `99-INDEX/USER-PROFILE.md`: your profile, hardware, CLI and machine list, and architecture choice.
 - Optionally `04-NOW/current-focus.md` or a note under `01-NOTES/` or `02-PROJECTS/`, if you have it ingest a document
@@ -225,24 +225,10 @@ writers.
   be made. A real file already at one of those three paths is backed up beside itself first, and any servers it holds
   that the canonical file lacks are carried into it. The renderer migrates the layout older releases wrote (the real
   file in `~/.gemini/antigravity/`) once, with the same backup.
-- The Playwright wrapper patches npm's own cache. `playwright-human-safe.mjs` runs `@playwright/mcp` at the exact
-  version it pins and applies its human-safety patches to the copy in npm's `_npx` cache, keeping the original beside
-  it as `*.agent-human-file-chooser-patch-v1.original`. That copy is shared with anyone else running
-  `npx @playwright/mcp@<same version>` on this machine; `node playwright-human-safe.mjs --restore` puts the original
-  back. There are five patches, each tied to a defect that shows on a Chrome a person shares with the agent: upstream
-  grabs every native file chooser, resets the browser's download behavior while attached, never brings a new tab to the
-  front (so pointer actions on it hang on a headed browser), closes the context it was handed when the last client
-  leaves, and adopts an installed web-app window as a spare tab. The wrapper also passes `--no-webmcp`, so a page
-  cannot register tools for the agent. `node playwright-human-safe.mjs --self-test` checks that every patch still
-  applies to the pinned version; a version it cannot patch is refused rather than half-patched.
-
-### Chrome: deliberately not touched
-
-An earlier design considered writing a shadow `google-chrome.desktop` launcher on Linux, and rewriting Chrome's own
-web-app `.desktop` files, so the shared debug-CDP Chrome always won the race for who opens Chrome first. That was too
-invasive, silently redirecting a user's existing browser launchers, and never shipped. `nexgen tool chrome` (alias
-`agent-chrome`) only starts or reconnects to a Chrome or Chromium process on the local debug port; it writes nothing
-under `~/.local/share/applications` and never touches a `.desktop` file.
+- The browser writes nothing. `@playwright/mcp` runs from the manifest in extension mode (`--extension --background
+  --no-webmcp`) and attaches to the Chrome you already have open, through the Playwright Extension. The engine opens no
+  debug port, keeps no browser profile of its own, patches nothing in npm's cache and never touches a Chrome
+  `.desktop` file. See [browser.md](browser.md).
 
 ### Windows: scheduled task and hidden wrapper
 
@@ -293,6 +279,62 @@ Local only. Agents, following the workflow in `99-SECRETS/README.md`, may write 
 (names and environment variables only, never values, tracked in git). The engine never writes credential values: they
 stay in per-machine keyrings and environment stores, outside the vault. Nothing in the engine writes the registry
 either; an agent or you populate it by hand when a secret is added.
+
+## What is installed, and who owns it
+
+`nexgen info` lists the MCP servers and the skills on this machine: who owns each one, what it is pinned to, and
+whether upstream has moved. It reads local files only. The upstream answer is whatever the hourly dependency watch
+last left behind, so `info` returns at once and never touches the network.
+
+### Who owns an item
+
+One word per server and per skill.
+
+| Word | Meaning | What updates it |
+| --- | --- | --- |
+| `core` | Shipped with the engine. | `nexgen update`: the engine carries it. |
+| `yours` | Lives in your Vault or on your disk. | You. Nothing else touches it. |
+| `third-party` | Someone else's package, repository or service. | `nexgen mcp update` / `nexgen skills update`, after the guardian has looked at it. |
+
+A server is judged by how it starts. A package launcher (`npx`, `uvx`, `docker`, ...) is third-party whatever it is
+handed as arguments; a path under `${AGENT_ENGINE_ROOT}` or a `nexgen-*` command is core; a path in your Vault or an
+absolute path on your disk is yours. A skill is judged by its `origin`: `engine` is core, `vault` is yours, and
+`github`, `installer` and `upstream` are third-party. One case overrides that: a skill the engine also ships, kept in
+the Vault with `origin: vault`, counts as core, and `info` says whether the Vault copy still matches the engine's.
+### What each line says
+
+For a server: where it is mounted (`direct`, `lazy` for behind the gateway, `mixed`, `off`, `in prova`/`trial`, with
+the CLIs it is limited to in brackets), the version it is pinned to, and notes underneath:
+
+- `upstream X available (pinned Y)`, plus whether the guardian cleared the change or holds it, with the reason in
+  plain words;
+- `not pinned`: an `npx` server with no `package@version` runs whatever the registry serves today, and the dependency
+  watch cannot see it. Pin it in the manifest.
+- `N tools hidden`: the entry's `tools_deny` (see [lazy-mcp.md](lazy-mcp.md)).
+- why a server is mounted nowhere.
+
+For a skill: its origin and pin, whether upstream moved, whether it is declared but not installed here, and, for a
+core skill with a Vault copy, whether the copy differs from the engine's. The copy is what runs, so it does not
+follow the engine's updates: identical today, stale after the next release. `nexgen skills adopt` hands it back
+(below).
+
+Skills that are simply yours appear as a count; `nexgen info --all` lists them. `nexgen info --json` carries the same
+data under `extensions`.
+### Skills the engine ships
+
+Older installs copied the engine's starter skills into the Vault and declared the copies `origin: vault`. A copy is
+frozen the day it is made: the next release fixes the skill, the copy keeps the old text, and every CLI runs the copy.
+`origin: engine` links the engine's own folder instead, so `nexgen update` is the only step.
+
+`nexgen skills adopt` lists the copies and says which are identical to the engine's and which differ.
+`nexgen skills adopt --all` switches the identical ones: it changes the entry's `origin` line (nothing else in the
+manifest, comments included), moves the Vault's copy to a backup folder under the machine's state directory, and
+re-links. A copy that differs is left alone, because it may hold something you wrote; look at what differs, then name
+it with `--force` if the engine's text is the one you want. `nexgen doctor` warns while any such copy exists, and
+`doctor --fix` adopts the identical ones. Publish the result with `nexgen vault push` so the other machines follow.
+
+A skill you want to keep your own way stays `origin: vault` and is simply yours: nothing touches it, and it stops
+being flagged once it no longer shares a name with a skill the engine ships. Rename it to say so.
 
 ## What this never does
 

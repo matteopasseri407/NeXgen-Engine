@@ -234,26 +234,10 @@ riportare l'interruttore a `false` fa tornare i writer classici.
   possono fare. Un file reale già presente in uno di quei tre percorsi viene prima salvato accanto a sé, e i server che
   contiene e che il file canonico non ha vengono portati dentro. Il renderer migra una volta il layout che le versioni
   precedenti scrivevano (il file reale in `~/.gemini/antigravity/`), con lo stesso salvataggio.
-- Il wrapper di Playwright modifica la cache di npm. `playwright-human-safe.mjs` esegue `@playwright/mcp` alla versione
-  esatta che pinna e applica le sue patch di sicurezza umana alla copia nella cache `_npx` di npm, tenendo l'originale
-  accanto come `*.agent-human-file-chooser-patch-v1.original`. Quella copia è condivisa con chiunque altro esegua
-  `npx @playwright/mcp@<stessa versione>` su questa macchina; `node playwright-human-safe.mjs --restore` rimette
-  l'originale. Le patch sono cinque, ognuna legata a un difetto che si vede su un Chrome che una persona condivide con
-  l'agente: a monte prende ogni selettore di file nativo, azzera il comportamento di download del browser mentre è
-  agganciato, non porta mai in primo piano una scheda nuova (quindi le azioni del puntatore su di essa si bloccano su un
-  browser con finestra), chiude il contesto che gli è stato passato quando l'ultimo client se ne va, e adotta una
-  finestra di web app installata come scheda di riserva. Il wrapper passa anche `--no-webmcp`, così una pagina non può
-  registrare tool per l'agente. `node playwright-human-safe.mjs --self-test` controlla che ogni patch si applichi ancora
-  alla versione pinnata; una versione che non riesce a patchare viene rifiutata invece che patchata a metà.
-
-### Chrome: volutamente non toccato
-
-Un progetto precedente prevedeva di scrivere un launcher ombra `google-chrome.desktop` su Linux, e di riscrivere i file
-`.desktop` delle web app di Chrome, così che il Chrome condiviso con il debug CDP vincesse sempre la corsa su chi apre
-Chrome per primo. Era troppo invasivo, perché reindirizzava in silenzio i launcher di browser esistenti di una persona,
-e non è mai stato distribuito. `nexgen tool chrome` (alias `agent-chrome`) avvia o riconnette solo un processo Chrome o
-Chromium sulla porta di debug locale; non scrive niente sotto `~/.local/share/applications` e non tocca mai un file
-`.desktop`.
+- Il browser non scrive niente. `@playwright/mcp` parte dal manifest in modo a estensione (`--extension --background
+  --no-webmcp`) e si attacca al Chrome che hai già aperto, tramite l'estensione Playwright. Il motore non apre nessuna
+  porta di debug, non tiene un profilo del browser suo, non modifica niente nella cache di npm e non tocca mai un file
+  `.desktop` di Chrome. Vedi [browser.md](browser.md).
 
 ### Windows: attività pianificata e wrapper nascosto
 
@@ -306,6 +290,65 @@ Solo locale. Gli agenti, seguendo il flusso in `99-SECRETS/README.md`, possono s
 `99-SECRETS/secrets-registry.md` (solo nomi e variabili d'ambiente, mai valori, tracciato in git). Il motore non scrive
 mai valori di credenziali: restano nei keyring e negli archivi di ambiente di ogni macchina, fuori dal Vault. Niente nel
 motore scrive nemmeno il registro; lo popola un agente o lo popoli tu a mano quando aggiungi un segreto.
+
+## Cosa è installato, e di chi è
+
+`nexgen info` elenca i server MCP e le skill presenti su questa macchina: di chi è ciascuno, a cosa è pinnato e se
+a monte qualcosa si è mosso. Legge solo file locali. La risposta su cosa si è mosso a monte è quella che l'ultimo
+controllo orario delle dipendenze ha lasciato, quindi `info` risponde subito e non tocca mai la rete.
+
+### Di chi è un elemento
+
+Una parola per server e per skill.
+
+| Parola | Significato | Cosa lo aggiorna |
+| --- | --- | --- |
+| `core` | Arriva con il motore. | `nexgen update`: lo porta il motore. |
+| `yours` | Vive nel tuo Vault o sul tuo disco. | Tu. Nessun altro lo tocca. |
+| `third-party` | Pacchetto, repository o servizio di qualcun altro. | `nexgen mcp update` / `nexgen skills update`, dopo che il guardiano l'ha esaminato. |
+
+Un server si giudica da come parte. Un launcher di pacchetti (`npx`, `uvx`, `docker`, ...) è di terze parti qualunque
+cosa gli venga passata come argomento; un percorso sotto `${AGENT_ENGINE_ROOT}` o un comando `nexgen-*` è core; un
+percorso nel tuo Vault o un percorso assoluto sul tuo disco è tuo. Una skill si giudica dal suo `origin`: `engine` è
+core, `vault` è tua, `github`, `installer` e `upstream` sono di terze parti. C'è un caso che prevale: una skill che il
+motore distribuisce, tenuta nel Vault con `origin: vault`, conta come core, e `info` dice se la copia nel Vault
+corrisponde ancora a quella del motore.
+### Cosa dice ogni riga
+
+Per un server: dove è montato (`direct`, `lazy` per dietro il gateway, `mixed`, `off`, `in prova`/`trial`, con tra
+parentesi le CLI a cui è limitato), la versione a cui è pinnato e, sotto, le note:
+
+- `upstream X available (pinned Y)`, più se il guardiano ha autorizzato il cambio o lo trattiene, con il motivo
+  detto in parole semplici;
+- `not pinned`: un server `npx` senza `package@version` esegue quello che il registro serve oggi, e il controllo
+  delle dipendenze non lo vede. Pinalo nel manifest.
+- `N tools hidden`: il `tools_deny` della voce (vedi [lazy-mcp.md](lazy-mcp.md)).
+- perché un server non è montato da nessuna parte.
+
+Per una skill: origine e pin, se a monte si è mosso qualcosa, se è dichiarata ma non installata qui e, per una skill
+core con una copia nel Vault, se la copia differisce da quella del motore. Quella che gira è la copia, quindi non segue
+gli aggiornamenti del motore: identica oggi, vecchia dopo la release successiva. `nexgen skills adopt` te la
+restituisce (sotto).
+
+Le skill che sono semplicemente tue compaiono come numero; `nexgen info --all` le elenca tutte. `nexgen info --json`
+porta gli stessi dati sotto `extensions`.
+### Le skill che distribuisce il motore
+
+Le installazioni più vecchie copiavano le skill iniziali del motore nel Vault e dichiaravano le copie `origin: vault`.
+Una copia si congela il giorno in cui nasce: la release successiva corregge la skill, la copia tiene il testo vecchio,
+e ogni CLI esegue la copia. `origin: engine` collega invece la cartella del motore, quindi `nexgen update` è l'unico
+passo.
+
+`nexgen skills adopt` elenca le copie e dice quali sono identiche a quelle del motore e quali no.
+`nexgen skills adopt --all` converte quelle identiche: cambia la riga `origin` della voce (nient'altro nel manifest,
+commenti compresi), sposta la copia del Vault in una cartella di backup nella directory di stato della macchina e
+ricollega. Una copia che differisce resta com'è, perché può contenere qualcosa che hai scritto tu; guarda cosa
+differisce, poi nominala con `--force` se il testo del motore è quello che vuoi. `nexgen doctor` avvisa finché una
+copia del genere esiste, e `doctor --fix` converte quelle identiche. Pubblica il risultato con `nexgen vault push`
+così le altre macchine seguono.
+
+Una skill che vuoi tenere a modo tuo resta `origin: vault` ed è semplicemente tua: nessuno la tocca e smette di essere
+segnalata quando non condivide più il nome con una skill del motore. Rinominala per dirlo.
 
 ## Cosa questo non fa mai
 

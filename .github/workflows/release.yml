@@ -181,7 +181,7 @@ jobs:
       - name: Update the Homebrew tap
         # Gated on the secret: until the maintainer creates the tap
         # repository and registers HOMEBREW_TAP_TOKEN, this step is a
-        # visible skip, not a failure. See docs/release-packages.md.
+        # visible skip, not a failure. See docs/upgrade.md (Release packages).
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           HOMEBREW_TAP_REPO: matteopasseri407/homebrew-nexgen

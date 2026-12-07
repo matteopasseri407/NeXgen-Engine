@@ -104,8 +104,7 @@ It also reports when the publisher has withdrawn support for the exact version p
 module catalog): a program shipped as a Docker image (n8n, the Vault OCR API), or a version pinned inside a launcher
 script (Playwright). A module says which file holds the pin and where the newest release is read, so the watch does not
 need to know any of that. These are only reported, and the guardian holds every one: a program is replaced where it
-runs, that host may pin something else, and the Playwright launcher patches the files of one exact version, so even a
-patch jump is not a small touch-up.
+runs, that host may pin something else, so even a patch jump is not a small touch-up.
 
 ### The skill materializer
 
