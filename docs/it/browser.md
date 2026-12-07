@@ -31,8 +31,11 @@ aperto: `--background` non lo avvia.
 
 Il vecchio modo avviava un Chrome separato sulla porta 9222, con un profilo suo. Non c'è più, insieme a `agent-chrome`,
 `nexgen tool chrome`, all'attività di Windows "NeXgen Agent Chrome" e al wrapper di Playwright. La prossima sync toglie
-da sola il launcher `agent-chrome` e l'attività. La cartella del vecchio profilo di debug resta sul disco: cancellala
-se vuoi lo spazio, non la legge nessuno. Rifai l'accesso nel tuo Chrome se avevi le sessioni solo nel profilo di debug.
+da sola il launcher `agent-chrome` e l'attività. Su Linux le tue voci di menu che lanciavano `agent-chrome` (Chrome,
+web app) vengono riscritte per avviare Chrome con lo stesso profilo e senza porta di debug, con una copia di ognuna
+accanto; `nexgen doctor` nomina quelle che non ha potuto decidere. La cartella del vecchio profilo di debug resta sul
+disco: quelle voci la usano ancora, quindi cancellala solo se nessuna delle tue lo fa. Rifai l'accesso nel tuo Chrome
+se avevi le sessioni solo nel profilo di debug.
 
 ## Un server senza schermo
 
