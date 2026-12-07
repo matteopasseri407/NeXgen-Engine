@@ -12,6 +12,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import git_ops_run  # noqa: E402
 from nexgen_core.checks.git_checks import check_quarantine_branches
 from nexgen_core.git_ops import (
     auto_commit_infra_files,
@@ -260,7 +261,7 @@ def test_quarantine_keeps_the_branch_when_the_reset_fails(tmp_path: Path, monkey
             return subprocess.CompletedProcess(args, 1, "", "fatal: synthetic reset failure")
         return real_run_git(repo_dir, *args, **kwargs)
 
-    monkeypatch.setattr(git_ops, "run_git", failing_reset)
+    monkeypatch.setattr(git_ops_run, "run_git", failing_reset)
     _git(clone, "fetch", "origin", "main")
     (clone / "f.txt").write_text("local work\n", encoding="utf-8")
     _git(clone, "commit", "-am", "local diverging work")
@@ -408,7 +409,7 @@ def test_quarantine_refuses_when_git_status_cannot_answer(tmp_path: Path, monkey
             return subprocess.CompletedProcess(args, 128, "", "fatal: unable to read tree")
         return real_run_git(repo_dir, *args, **kwargs)
 
-    monkeypatch.setattr(git_ops, "run_git", failing_status)
+    monkeypatch.setattr(git_ops_run, "run_git", failing_status)
     _git(clone, "fetch", "origin", "main")
     (clone / "f.txt").write_text("local work\n", encoding="utf-8")
     _git(clone, "commit", "-am", "local diverging work")
@@ -455,7 +456,7 @@ def test_quarantine_decides_on_one_status_read(tmp_path: Path, monkeypatch) -> N
                 return subprocess.CompletedProcess(args, 128, "", "fatal: .git/index.lock: unable to read tree")
         return real_run_git(repo_dir, *args, **kwargs)
 
-    monkeypatch.setattr(git_ops, "run_git", one_status_read)
+    monkeypatch.setattr(git_ops_run, "run_git", one_status_read)
 
     ok, q_branch, msg = git_ops.quarantine_diverged_commits(clone, remote="origin", branch="main")
 
@@ -465,3 +466,11 @@ def test_quarantine_decides_on_one_status_read(tmp_path: Path, monkeypatch) -> N
     assert _git(clone, "rev-parse", "HEAD").stdout.strip() == head_before, "HEAD non si e' mosso"
     assert not _git(clone, "branch", "--list", "quarantine/*").stdout.strip(), "nulla e' stato spostato"
     assert len(status_reads) == 1, "una sola lettura decide: la seconda puo' fallire e mentire"
+
+
+def test_the_quarantine_helpers_are_the_ones_git_ops_exports() -> None:
+    from nexgen_core import git_ops, git_ops_quarantine
+
+    assert git_ops.quarantine_diverged_commits is git_ops_quarantine.quarantine_diverged_commits
+    assert git_ops.list_quarantine_branches is git_ops_quarantine.list_quarantine_branches
+    assert git_ops_quarantine.quarantine_diverged_commits("/nonexistent", remote="-evil")[:2] == (False, "")
