@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 from typing import Any
 
 from nexgen_core.config import load_mcp_manifest
+from nexgen_core.checks.rules_remedy import take_the_core
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
@@ -60,53 +60,9 @@ def check_engine_rules_newer(vault_data: Path, engine_root: Path | None = None) 
             "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.",
             count=len(new),
         ),
-        action=_take_the_core(canon, shipped, vault_data),
+        action=take_the_core(canon, shipped, vault_data),
         detail=", ".join(new),
     )
-
-
-def _take_the_core(canon: Path, shipped: Path, vault_data: Path) -> str:
-    """The one command that takes the engine's new core and keeps the person's own file beside it.
-
-    The engine never rewrites the person's AGENTS.md, so the remedy is a copy they run: their file is
-    saved as `AGENTS.before-core.md` first, then the engine's core and its rule list replace it, and
-    their own lines go back in by hand. A manifest that does not declare the skills the core names
-    gets one more sentence, because the core points at skills the machine would not have.
-    """
-    own_rules = canon.with_name("required-rules.txt")
-    saved = canon.with_name("AGENTS.before-core.md")
-    shipped_rules = shipped
-    shipped_agents = shipped.with_name("AGENTS.md")
-    if sys.platform == "win32":
-        command = (
-            f'Copy-Item "{canon}" "{saved}"; Copy-Item "{shipped_agents}" "{canon}"; '
-            f'Copy-Item "{shipped_rules}" "{own_rules}"'
-        )
-    else:
-        command = (
-            f'cp "{canon}" "{saved}" && cp "{shipped_agents}" "{canon}" && cp "{shipped_rules}" "{own_rules}"'
-        )
-    action = t(
-        "Take the engine's new core and keep your own file beside it: {command}  Then put your own lines "
-        "from AGENTS.before-core.md back into AGENTS.md and run nexgen doctor. The engine never rewrites "
-        "your file.",
-        command=command,
-    )
-    manifest = vault_data / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml"
-    core_skills = shipped.parent.parent / "skills" / "skills.manifest.yaml.example"
-    try:
-        missing = manifest.is_file() and core_skills.is_file() and "nexgen-working-style" not in manifest.read_text(
-            encoding="utf-8"
-        )
-    except OSError:
-        missing = False
-    if missing:
-        action += " " + t(
-            "The core names skills your skills.manifest.yaml does not declare yet: copy the nexgen-working-style, "
-            "nexgen-orchestrate, nexgen-browser-and-web, nexgen-layer-sync, vault-write-rules and nexgen-secrets "
-            "entries from skills.manifest.yaml.example, then run nexgen sync."
-        )
-    return action
 
 
 def check_required_rules(vault_data: Path, engine_root: Path | None = None) -> CheckOutcome:
