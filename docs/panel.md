@@ -25,14 +25,18 @@ One list of servers and skills, with a switch for each CLI the engine serves. Or
 it appears once, with the CLIs in columns. A click asks the engine what would change (`--dry-run`), says it in one
 sentence, waits for your yes, and only then writes.
 
+The `lazy-mcp` card opens into a group with every server behind the gateway: what it is for, its calls and last use
+on this machine, the variables it lacks by name, the tool names already known, and a switch that mounts it directly
+(with a preview and your yes). Opening it starts no server.
+
 ## What the plugin may run
 
 It opens no network connection and uses no shell. It runs only `nexgen`, with fixed arguments, and only these commands:
 
 - Read only: `nexgen info --json`, `nexgen doctor --json --summary`, `nexgen plan --json`, `nexgen mcp plan --json`,
-  `nexgen update --check --json`, `nexgen skills update --check --json`, `nexgen mcp update --check --json`,
+  `nexgen mcp plan --inside --json`, `nexgen update --check --json`, `nexgen skills update --check --json`, `nexgen mcp update --check --json`,
   `nexgen orca plan --json`, and the `--show` and `--dry-run` forms of the commands below.
-- After your confirmation in the panel: `nexgen mcp target`, `nexgen skill target`, `nexgen skills update --approve`
+- After your confirmation in the panel: `nexgen mcp exposure`, `nexgen mcp target`, `nexgen skill target`, `nexgen skills update --approve`
   and `nexgen mcp update --approve`, each with `--json`.
 
 Names from the engine are checked before they become an argument. The list is in `orca-plugin/src/commands.ts`, and a
