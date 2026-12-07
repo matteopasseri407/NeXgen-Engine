@@ -99,13 +99,6 @@ UNIT_NOT_STARTED = Alert(
     action="nexgen doctor",
 )
 
-#: The engine's own diagnostic found something a person has to look at.
-MACHINE_PROBLEMS = Alert(
-    title="NeXgen: something needs your attention",
-    message="The engine's own check found problems. The report says what each one is.",
-    action="nexgen doctor",
-)
-
 #: The notification a person asks for by hand, to see one arrive.
 TEST_NOTIFICATION = Alert(
     title="NeXgen: the notification works",

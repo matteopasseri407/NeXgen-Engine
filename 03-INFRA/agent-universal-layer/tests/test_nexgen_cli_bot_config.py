@@ -84,7 +84,7 @@ def test_a_broken_file_is_a_failure_and_stays_as_it_is(remotes, capsys):
 def test_no_command_is_left_waiting_for_a_machine_answer():
     assert not hasattr(conventions, "TODO_WRITES")
     assert ("config",) in conventions.HIDDEN_WRITES
-    left_out = {("heartbeat",), ("notify-failure",), ("bootstrap-alerts",), ("notify",),
+    left_out = {("heartbeat",), ("notify-failure",), ("notify",),
                 ("tool", "update-notifier"), ("maintainer", "register"), ("tool", "chrome")}
     assert left_out <= set(conventions.EXCEPTIONS)
     assert "retired" in conventions.EXCEPTIONS[("tool", "chrome")].lower()

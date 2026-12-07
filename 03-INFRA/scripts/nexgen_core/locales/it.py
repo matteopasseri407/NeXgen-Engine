@@ -52,9 +52,6 @@ MESSAGES: dict[str, str] = {
     "NeXgen: the recurring check did not start": "NeXgen: il controllo periodico non è partito",
     "Until it runs, this computer stops keeping itself up to date.":
         "Finché non parte, questo computer smette di aggiornarsi da solo.",
-    "NeXgen: something needs your attention": "NeXgen: c'è qualcosa da vedere",
-    "The engine's own check found problems. The report says what each one is.":
-        "Il controllo del motore ha trovato dei problemi. Il referto dice quali.",
     "NeXgen: the notification works": "NeXgen: la notifica funziona",
     "This is how an alert from the engine looks on this screen.":
         "Ecco come appare un avviso del motore su questo schermo.",
@@ -163,12 +160,10 @@ MESSAGES: dict[str, str] = {
     'Liveness beat and maintenance tasks (internal use)': 'Battito di liveness e manutenzioni (uso interno)',
     'Alert for a guard unit that failed to start (internal use)': "Allarme per un'unità di guardia non partita (uso interno)",
     'a guard unit': "un'unità di guardia",
-    'Diagnose and alert only on failures (internal use)': 'Diagnostica e allerta solo sui guasti (uso interno)',
     'Heartbeat: {status} ({message})': 'Battito: {status} ({message})',
     'active': 'attivo',
     'stalled': 'fermo',
     'notify-failure: {summary} (no alert channel configured)': 'notify-failure: {summary} (nessun canale di allarme configurato)',
-    'Diagnostics complete (failures={failures}, ok={ok}).': 'Diagnostica completata (guasti={failures}, a posto={ok}).',
     '>>> MCP connectors per runtime': '>>> Connettori MCP per assistente',
     ' — optional, not mounted: {names}': ' — opzionali, non montati: {names}',
     'none': 'nessuno',

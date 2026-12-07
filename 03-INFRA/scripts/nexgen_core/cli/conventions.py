@@ -56,7 +56,6 @@ EXCEPTIONS = {
     ("tool", "update-notifier"): "Retired no-op that old shell hooks and boot tasks still call; it changes nothing.",
     ("heartbeat",): "Run hourly by the scheduler this engine installs, not by a person or a bot.",
     ("notify-failure",): "Run by a systemd unit when the guard fails to start; its only job is that alert.",
-    ("bootstrap-alerts",): "Internal alert entry point; a bot reads the same diagnosis with 'doctor --json'.",
     ("notify",): "Shows a sample alert on this computer's screen, which only someone looking at it can judge.",
     ("maintainer", "register"): "Declares this installation trusted to ship releases: the maintainer's own keyboard, never a bot.",
 }

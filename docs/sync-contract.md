@@ -43,7 +43,6 @@ Historical names (`agent-sync <mode>`) still work as aliases; the table gives th
 | `nexgen publish` (alias `nexgen vault push`) | Publishes existing commits to the authoritative remote, then to the configured mirrors. Never pulls or applies. |
 | `nexgen preflight` | Validates the local configuration contract without pulling or generating runtime files. |
 | `nexgen doctor` | Runs diagnostics and alerts only. |
-| `nexgen bootstrap-alerts` | Runs diagnostics and alerts only on FAIL. Internal command, used by the timers. |
 
 ## The plan (preview without side effects)
 

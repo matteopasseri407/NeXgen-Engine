@@ -133,9 +133,6 @@ def _register_info(sub) -> None:
     p.add_argument("unit", nargs="?", default=t("a guard unit"))
     p.set_defaults(func=cmd_notify_failure)
 
-    p = sub.add_parser("bootstrap-alerts", help=t("Diagnose and alert only on failures (internal use)"))
-    p.set_defaults(func=cmd_bootstrap_alerts)
-
 
 def register(sub) -> None:
     """Declares the engine's verbs on the dispatcher."""
@@ -409,24 +406,6 @@ def cmd_notify_failure(args) -> int:
             file=sys.stderr,
         )
     return 0
-
-
-def cmd_bootstrap_alerts(args) -> int:
-    from nexgen_core.alerts import MACHINE_PROBLEMS
-    from nexgen_core.doctor import Doctor
-    from nexgen_core.megaphone import Megaphone
-
-    report = Doctor().run_diagnostics(apply_remedies=False)
-    if report.has_failures:
-        title, message, action = MACHINE_PROBLEMS.say()
-        Megaphone().send_alert(
-            title=title,
-            message=message,
-            action=action,
-            alert_key="bootstrap-alerts-doctor",
-        )
-    print(t("Diagnostics complete (failures={failures}, ok={ok}).", failures=len(report.broken), ok=report.ok_count))
-    return report.exit_code()
 
 
 def cmd_inventory(args) -> int:

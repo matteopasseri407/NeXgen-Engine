@@ -21,7 +21,7 @@ from nexgen_core import i18n, maintainer  # noqa: E402 - sys.path shim for clone
 from nexgen_core.cli import build_parser, main  # noqa: E402 - sys.path shim for cloned checkout
 
 #: The verbs a person never types: timers, installers and maintainers do.
-INTERNAL = ("heartbeat", "notify-failure", "bootstrap-alerts", "runtime", "guard", "maintainer", "release",
+INTERNAL = ("heartbeat", "notify-failure", "runtime", "guard", "maintainer", "release",
             "deploy", "stack", "pull", "import", "config", "modules", "role", "tool", "inventory", "notify",
             "thirdparty", "upgrades", "preflight", "publish")
 
@@ -73,7 +73,7 @@ def test_the_internal_verbs_are_not_in_the_default_help(capsys, verb):
 def test_help_all_lists_the_internal_verbs_too(capsys, monkeypatch):
     monkeypatch.setattr(maintainer, "tools_available", lambda: True)  # a registered maintainer, whatever this machine is
     text = _help(capsys, "help", "--all")
-    for verb in ("heartbeat", "notify-failure", "bootstrap-alerts", "runtime", "guard", "maintainer", "deploy", "stack"):
+    for verb in ("heartbeat", "notify-failure", "runtime", "guard", "maintainer", "deploy", "stack"):
         assert verb in text
     assert _help(capsys, "--help", "--all") == text
 

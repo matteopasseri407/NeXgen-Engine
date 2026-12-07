@@ -43,7 +43,6 @@ I nomi storici (`agent-sync <mode>`) funzionano ancora come alias; la tabella d�
 | `nexgen publish` (alias `nexgen vault push`) | Pubblica i commit esistenti sul remoto autorevole, poi sugli specchi configurati. Non fa mai pull né apply. |
 | `nexgen preflight` | Valida il contratto di configurazione locale senza scaricare né generare file di runtime. |
 | `nexgen doctor` | Esegue solo diagnostica e allarmi. |
-| `nexgen bootstrap-alerts` | Esegue diagnostica e allarmi solo su FAIL. Comando interno, usato dai timer. |
 
 ## Il piano (anteprima senza effetti collaterali)
 
