@@ -62,10 +62,10 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
     StepTimeout, UpdateError, UpdateRefused,
 )
 from nexgen_core.updater_view import ModuleView  # noqa: E402
-from nexgen_core.paths import resolve_home, resolve_state_dir  # noqa: E402
+from nexgen_core.paths import resolve_state_dir  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
-from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict, verify_release_tag  # noqa: E402
-from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_steps  # noqa: E402
+from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
+from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_repo, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -87,20 +87,7 @@ _host = ModuleView(globals())
 
 
 def _tree_entry(engine_repo: Path) -> list[str]:
-    """The merged tree's own front door: the interpreter plus the CLI
-    dispatcher living inside the checkout being installed.
-
-    Post-merge provisioning (apply, doctor, vault push) goes through this
-    and never through a PATH shim. That is what makes deleting the
-    transitional `.sh`/`.ps1` launchers safe in a single release: after the
-    merge removes them, a PATH lookup could dangle on a dead symlink, while
-    this path is the package itself -- if it is missing the tree is corrupt
-    and the update fails closed before anything moves.
-    """
-    entry = engine_repo / "03-INFRA" / "scripts" / "nexgen_core" / "cli" / "__init__.py"
-    if not entry.is_file():
-        raise UpdateError(f"engine checkout is missing its command entry: {entry}")
-    return [sys.executable, str(entry)]
+    return updater_repo.tree_entry(_host, engine_repo)
 
 
 def _run(
@@ -120,173 +107,46 @@ def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProc
 
 
 def _git_root(candidate: Path, *, label: str) -> Path:
-    candidate = candidate.expanduser().resolve()
-    if not candidate.exists():
-        raise UpdateError(f"{label} path does not exist: {candidate}")
-    lookup = candidate if candidate.is_dir() else candidate.parent
-    probe = _run(
-        ["git", "-C", str(lookup), "rev-parse", "--show-toplevel"],
-        cwd=lookup,
-        check=False,
-    )
-    if probe.returncode != 0:
-        raise UpdateError(f"{label} is not inside a Git repository: {candidate}")
-    return Path(probe.stdout.strip()).resolve()
+    return updater_repo.git_root(_host, candidate, label=label)
 
 
 def resolve_repositories(environ: Mapping[str, str]) -> tuple[Path, Path]:
-    engine_hint = environ.get("AGENT_ENGINE_ROOT")
-    if engine_hint:
-        engine_repo = _git_root(Path(engine_hint), label="AGENT_ENGINE_ROOT")
-    else:
-        engine_repo = _git_root(Path(__file__).resolve(), label="engine script")
-
-    if not (engine_repo / "VERSION").is_file() or not (engine_repo / "03-INFRA").is_dir():
-        raise UpdateError(f"not a complete NeXgen Engine clone: {engine_repo}")
-
-    data_hint = environ.get("AGENT_VAULT_DATA") or environ.get("KNOWLEDGE_VAULT_PATH")
-    if data_hint:
-        data_repo = _git_root(Path(data_hint), label="vault data path")
-    else:
-        home_hint = environ.get("HOME") or environ.get("USERPROFILE")
-        default_home = Path(home_hint).expanduser() if home_hint else resolve_home()
-        default_data = default_home / "KnowledgeVault"
-        if default_data.resolve() == engine_repo or (default_data / ".git").exists():
-            data_repo = _git_root(default_data, label="default KnowledgeVault")
-        else:
-            data_repo = engine_repo
-    return engine_repo, data_repo
+    return updater_repo.resolve_repositories(_host, environ, script=Path(__file__))
 
 
-def _current_version(engine_repo: Path) -> str:
-    value = (engine_repo / "VERSION").read_text(encoding="utf-8").strip()
-    update_channel.version_tuple(value)
-    return value
+_current_version = updater_repo.current_version
 
 
 def _changelog_between(engine_repo: Path, current: str, target: str) -> str:
-    changelog = _git(engine_repo, "show", f"{target}:CHANGELOG.md").stdout
-    current_v = update_channel.version_tuple(current)
-    target_v = update_channel.version_tuple(target)
-    matches = list(CHANGELOG_HEADING.finditer(changelog))
-    sections: list[str] = []
-    for index, match in enumerate(matches):
-        version = update_channel.version_tuple(match.group(1))
-        if current_v < version <= target_v:
-            end = matches[index + 1].start() if index + 1 < len(matches) else len(changelog)
-            sections.append(changelog[match.start():end].strip())
-    if not sections:
-        raise UpdateError(f"CHANGELOG.md has no entry between v{current} and {target}")
-    return "\n\n".join(sections)
+    return updater_repo.changelog_between(_host, engine_repo, current, target)
 
 
 def _assert_clean(repo: Path, *, label: str) -> None:
-    status = _git(repo, "status", "--porcelain=v1", "--untracked-files=normal").stdout.strip()
-    if status:
-        sample = "\n".join(status.splitlines()[:8])
-        raise UpdateError(
-            f"{label} repository is dirty; commit or stash your work yourself before updating:\n{sample}"
-        )
+    return updater_repo.assert_clean(_host, repo, label=label)
 
 
 def _assert_attached_branch(engine_repo: Path) -> None:
-    branch = _git(engine_repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
-    if branch.returncode != 0 or not branch.stdout.strip():
-        raise UpdateError("engine checkout is detached; attach it to its normal branch before updating")
+    return updater_repo.assert_attached_branch(_host, engine_repo)
 
 
 def _is_ancestor(engine_repo: Path, target: str) -> bool:
-    relation = _git(
-        engine_repo,
-        "merge-base",
-        "--is-ancestor",
-        "HEAD",
-        target,
-        check=False,
-    )
-    return relation.returncode == 0
+    return updater_repo.is_ancestor(_host, engine_repo, target)
 
 
 def _assert_fast_forward(engine_repo: Path, target: str) -> None:
-    if not _is_ancestor(engine_repo, target):
-        raise UpdateError(
-            f"{target} is not a fast-forward from the current engine branch; "
-            "resolve local branch history manually"
-        )
+    return updater_repo.assert_fast_forward(_host, engine_repo, target)
 
 
 def _assert_merge_identity(engine_repo: Path) -> None:
-    identity = _git(engine_repo, "var", "GIT_COMMITTER_IDENT", check=False)
-    if identity.returncode != 0:
-        raise UpdateError(
-            "the single-clone update needs a Git user.name and user.email to "
-            "preserve local data commits in a merge"
-        )
+    return updater_repo.assert_merge_identity(_host, engine_repo)
 
 
-def _commit_split_pin(
-    *,
-    pin_file: Path,
-    target_head: str,
-    target: str,
-    data_repo: Path,
-    entry: list[str],
-) -> None:
-    from nexgen_core.vault_readonly import readonly_reason
-
-    if readonly_reason(data_repo):
-        # The pin lives in the Vault, and this machine reads the Vault rather than
-        # writing it: publishing from here is the one thing the role forbids. The
-        # clone that owns the worktree publishes it; this machine still runs the
-        # release it just installed.
-        print("The engine pin is not published from this machine: it reads the Vault, and its notes are written with the vault-library.")
-        return
-    try:
-        atomic_write_text(pin_file, f"{target_head}\n")
-    except OSError as exc:
-        raise UpdateError(f"cannot update engine pin {pin_file}: {exc}") from exc
-    relative_pin = pin_file.relative_to(data_repo).as_posix()
-    result = _run(
-        [
-            *entry,
-            "vault",
-            "push",
-            "-m",
-            f"Pin NeXgen Engine to {target}",
-            "--",
-            relative_pin,
-        ],
-        cwd=data_repo,
-        check=False,
-        capture=False,
-    )
-    if result.returncode != 0:
-        raise UpdateError("nexgen vault push could not commit and publish the updated engine pin")
-    try:
-        published_pin = pin_file.read_text(encoding="utf-8").strip()
-    except OSError as exc:
-        raise UpdateError(f"cannot verify engine pin {pin_file}: {exc}") from exc
-    if published_pin != target_head:
-        raise UpdateError("engine pin does not match the installed release after nexgen vault push")
-    _assert_clean(data_repo, label="data")
+def _commit_split_pin(*, pin_file: Path, target_head: str, target: str, data_repo: Path, entry: list[str]) -> None:
+    return updater_repo.commit_split_pin(_host, pin_file=pin_file, target_head=target_head, target=target, data_repo=data_repo, entry=entry)
 
 
 def _release_verdict(engine_repo: Path, target: str) -> TagVerdict:
-    """Verifies the release tag against the anchor in the installed tree.
-
-    A wrong or foreign signature is refused here, in every mode and for
-    ``--check`` too: reporting "update available" for a release that no
-    installed copy would accept is worse than saying so. What to do about a
-    release that cannot be verified at all is the caller's policy.
-    """
-    verdict = verify_release_tag(engine_repo, target)
-    if verdict.status in (BAD, UNTRUSTED):
-        raise UpdateRefused(
-            f"release {target} is not signed by a trusted release key: {verdict.detail}. "
-            "Nothing was installed. If this is a legitimate release, the maintainer has to publish "
-            "it with a key the installed copies pin (see SECURITY.md, 'Release signatures')"
-        )
-    return verdict
+    return updater_repo.release_verdict(_host, engine_repo, target)
 
 
 def _state_dir(env: Mapping[str, str]) -> Path:
@@ -336,32 +196,11 @@ def _read_ceiling(state_dir: Path) -> str:
 
 
 def _assert_mergeable(engine_repo: Path, data_repo: Path, target: str, *, split_topology: bool) -> None:
-    """The state the merge needs. Checked once early, for a clear refusal, and
-    again under the host lock, because a guard cycle may have run in between."""
-    _assert_attached_branch(engine_repo)
-    _assert_clean(engine_repo, label="engine")
-    if split_topology:
-        _assert_clean(data_repo, label="data")
-        _assert_fast_forward(engine_repo, target)
-    elif not _is_ancestor(engine_repo, target):
-        _assert_merge_identity(engine_repo)
+    return updater_repo.assert_mergeable(_host, engine_repo, data_repo, target, split_topology=split_topology)
 
 
 def _lost_commits(engine_repo: Path, previous_head: str, *, target: str) -> list[str]:
-    """The non-merge commits since `previous_head` that `target` does not carry.
-
-    A listing git refuses raises instead of answering "nothing to lose": that empty
-    answer is how a reset erased what a person had committed during the update, and
-    what the moving channels got when they handed git their display label here.
-    """
-    listed = _git(engine_repo, "rev-list", "--no-merges", f"{previous_head}..HEAD", "--not", target, check=False)
-    if listed.returncode:
-        raise UpdateError(
-            "git rev-list could not answer whether commits made on the engine would be lost "
-            f"({(listed.stderr or listed.stdout).strip() or listed.returncode}); "
-            "not resetting: safety cannot be proven"
-        )
-    return listed.stdout.split()
+    return updater_repo.lost_commits(_host, engine_repo, previous_head, target=target)
 
 
 def _roll_back(
