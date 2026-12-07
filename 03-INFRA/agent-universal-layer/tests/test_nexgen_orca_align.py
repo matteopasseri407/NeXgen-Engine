@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
 
 from nexgen_core import doctor_registry, orca_align, orca_wanted  # noqa: E402
+from nexgen_core.checks import orca_checks  # noqa: E402
 from nexgen_core.cli import engine  # noqa: E402
 
 ENGINE_ROOT = Path(__file__).resolve().parents[3]
@@ -32,6 +33,12 @@ bots:
   Night watch: {purpose: Checks the server every night., roles: [server], agent: codex}
   Laptop help: {purpose: Helps on the laptop., computers: [pc-2]}
 """
+
+
+@pytest.fixture(autouse=True)
+def patient_orca(monkeypatch):
+    """The pretend Orca is a Python start per call: on a loaded runner five seconds is not always enough."""
+    monkeypatch.setattr(orca_checks, "COMMAND_TIMEOUT_SECONDS", 60)
 
 
 def _write(world, text: str, name: str = "orca.yaml") -> None:
