@@ -64,7 +64,7 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_memory, updater_repo, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_memory, updater_repo, updater_rollback, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -176,79 +176,8 @@ def _lost_commits(engine_repo: Path, previous_head: str, *, target: str) -> list
     return updater_repo.lost_commits(_host, engine_repo, previous_head, target=target)
 
 
-def _roll_back(
-    exc: PostMergeError,
-    *,
-    entry: list[str],
-    data_repo: Path,
-    pin_file: Path | None,
-    state_dir: Path,
-    target: update_channel.TargetPlan,
-    previous_label: str,
-    unattended: bool,
-    cut_off: bool = False,
-) -> int:
-    """Undoes an update that failed after the engine moved, and re-applies the old tree.
-
-    `cut_off` is a rollback of an update that a previous run never finished: this run goes on to update again.
-
-    Unattended updates always do this: with nobody there, leaving the engine
-    half-upgraded meant the next beat read "already at the requested version"
-    and the machine ran on a tree that had failed its own checks, with no
-    alert. Interactive updates do it too, because a half-new machine is no
-    better for having a person standing next to it. The difference is the
-    memory: only an unattended rollback marks the release as rejected, since
-    a person who asked for it can decide to try again.
-    """
-    print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
-    print(f"The {'unattended ' if unattended else ''}update to {target.label} failed; going back to {previous_label}.", file=sys.stderr)
-    try:
-        with host_mutation("nexgen-update-rollback", state_dir=state_dir, timeout=UPDATE_LOCK_WAIT_SECONDS):
-            _git(exc.engine_repo, "merge", "--abort", check=False)
-            foreign = _lost_commits(exc.engine_repo, exc.previous_head, target=target.ref)
-            if foreign:
-                raise UpdateError(f"{len(foreign)} commit(s) made on the engine during the update would be lost")
-            _git(exc.engine_repo, "reset", "--hard", exc.previous_head)
-    except (LockTimeoutError, UpdateError, OSError) as rollback_exc:
-        print(
-            f"nexgen update: the rollback itself failed "
-            f"({rollback_exc if isinstance(rollback_exc, UpdateError) else type(rollback_exc).__name__}). "
-            f"The engine is left as it is. By hand:\n  git -C {exc.engine_repo} reset --hard {exc.previous_head}",
-            file=sys.stderr,
-        )
-        return EXIT_ROLLBACK_FAILED
-
-    notes: list[str] = []
-    if pin_file:
-        try:
-            _commit_split_pin(
-                pin_file=pin_file, target_head=exc.previous_head, target=previous_label,
-                data_repo=data_repo, entry=entry,
-            )
-        except UpdateError as pin_exc:
-            notes.append(f"the engine pin was not restored: {pin_exc}")
-    try:
-        realigned = _run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
-    except (UpdateError, OSError) as apply_exc:
-        notes.append(f"nexgen sync from the restored tree could not run ({type(apply_exc).__name__})")
-    else:
-        if realigned.returncode != 0:
-            notes.append("nexgen sync from the restored tree also failed")
-    if unattended:
-        _record_rejected(state_dir, target.ref, str(exc))
-    for note in notes:
-        print(f"nexgen update: WARNING: {note}", file=sys.stderr)
-    if unattended:
-        print(
-            f"Rolled back to {previous_label}. Unattended updates will skip {target.label}; "
-            f"review it and run 'nexgen update --target {target.label.removeprefix('v')}' to try again.",
-            file=sys.stderr,
-        )
-    elif cut_off:
-        print(f"Rolled back to {previous_label}; the update starts again from there.", file=sys.stderr)
-    else:
-        print(f"Rolled back to {previous_label}. Fix the failure above, then run 'nexgen update' again.", file=sys.stderr)
-    return EXIT_ROLLED_BACK
+def _roll_back(exc: PostMergeError, *, entry: list[str], data_repo: Path, pin_file: Path | None, state_dir: Path, target: update_channel.TargetPlan, previous_label: str, unattended: bool, cut_off: bool = False) -> int:
+    return updater_rollback.roll_back(_host, exc, entry=entry, data_repo=data_repo, pin_file=pin_file, state_dir=state_dir, target=target, previous_label=previous_label, unattended=unattended, cut_off=cut_off)
 
 
 def _doctor(entry: list[str], *, data_repo: Path) -> tuple[int | None, int]:
@@ -329,68 +258,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _report_post_merge_error(exc: PostMergeError, pin_file: Path | None) -> int:
-    print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
-    print(
-        "The automatic rollback could not be completed. The recoverable rollback by hand is:\n"
-        f"  git -C {exc.engine_repo} reset --hard {exc.previous_head}",
-        file=sys.stderr,
-    )
-    print(
-        t(
-            "Resetting the engine is only half the recovery: generated configs and views "
-            "may already be half-new. Re-run provisioning from the restored tree afterwards:\n"
-            "  python3 {entry} apply\n"
-            "  nexgen doctor --summary",
-            entry=f"{exc.engine_repo}/03-INFRA/scripts/nexgen_core/cli/__init__.py",
-        ),
-        file=sys.stderr,
-    )
-    if pin_file:
-        print(
-            "If 99-INDEX/ENGINE-PIN.txt moved, realign it to the same commit "
-            "through nexgen vault push before running nexgen sync again.",
-            file=sys.stderr,
-        )
-    return 1
+    return updater_rollback.report_post_merge_error(_host, exc, pin_file)
 
 
 def _came_from_label(current: str, previous_head: str, *, release: bool) -> str:
-    """Where a rollback goes back to: `vX.Y.Z` on stable, the short commit on a moving channel.
-
-    `previous_label` (the parameter `_roll_back` takes) is this string: on nightly
-    channel a version number would name a release the machine was not running.
-    """
-    if release:
-        return f"v{current}"
-    return previous_head[:9] or current
+    return updater_rollback.came_from_label(_host, current, previous_head, release=release)
 
 
-def _recover_failed_update(
-    exc: PostMergeError,
-    *,
-    args: argparse.Namespace,
-    entry: list[str],
-    data_repo: Path,
-    pin_file: Path | None,
-    state_dir: Path,
-    target: update_channel.TargetPlan,
-    previous_label: str,
-    report: Report,
-) -> int:
-    code = _roll_back(
-        exc, entry=entry, data_repo=data_repo, pin_file=pin_file,
-        state_dir=state_dir, target=target, previous_label=previous_label, unattended=args.unattended,
-    )
-    report.rolled_back = code == EXIT_ROLLED_BACK
-    if args.unattended:
-        return code
-    if code == EXIT_ROLLBACK_FAILED:
-        # The rollback could not be finished, so the person needs the full
-        # manual recovery, which is what this path printed before. The exit
-        # code says so too: a wrapper must tell "restored" from "half-new".
-        _report_post_merge_error(exc, pin_file)
-        return EXIT_ROLLBACK_FAILED
-    return 1
+def _recover_failed_update(exc: PostMergeError, *, args: argparse.Namespace, entry: list[str], data_repo: Path, pin_file: Path | None, state_dir: Path, target: update_channel.TargetPlan, previous_label: str, report: Report) -> int:
+    return updater_rollback.recover_failed_update(_host, exc, args=args, entry=entry, data_repo=data_repo, pin_file=pin_file, state_dir=state_dir, target=target, previous_label=previous_label, report=report)
 
 
 def _announce(engine_repo: Path, data_repo: Path, current: str, target: update_channel.TargetPlan) -> None:
@@ -725,33 +601,8 @@ def main(
     return code
 
 
-def _repair_cut_off_update(
-    cut: dict[str, Any], *, entry: list[str], engine_repo: Path, data_repo: Path, state_dir: Path,
-) -> int:
-    """Puts the machine back on the version a cut-off update started from. 0 when it is whole again.
-
-    The previous run died between two steps, so the engine may be on the new tree with nothing applied. The only
-    state this run can vouch for is the old one: it goes back there, and the update then starts again, clean.
-    """
-    label, previous = str(cut.get("target_label", "?")), str(cut.get("previous_label", "?"))
-    print(t(
-        "The previous update to {target} was cut off at step '{step}': putting the machine back on {previous} first.",
-        target=label, step=cut.get("step", "?"), previous=previous,
-    ))
-    target = update_channel.TargetPlan(
-        channel=str(cut.get("target_channel", "stable")), ref=str(cut.get("target_ref", "")), rev=str(cut.get("target_rev", "")),
-        version=str(cut.get("target_version", "")), label=label, release=bool(cut.get("release", True)),
-    )
-    exc = PostMergeError(f"the previous update to {label} was cut off", previous_head=str(cut.get("previous_head", "")), engine_repo=engine_repo)
-    pin = Path(cut["pin_file"]) if cut.get("pin_file") else None
-    code = _roll_back(
-        exc, entry=entry, data_repo=data_repo, pin_file=pin, state_dir=state_dir, target=target,
-        previous_label=previous, unattended=False, cut_off=True,
-    )
-    if code == EXIT_ROLLED_BACK:
-        updater_lock.clear_journal(state_dir)
-        return 0
-    return code
+def _repair_cut_off_update(cut: dict[str, Any], *, entry: list[str], engine_repo: Path, data_repo: Path, state_dir: Path) -> int:
+    return updater_rollback.repair_cut_off_update(_host, cut, entry=entry, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir)
 
 
 def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[str], str], report: Report) -> int:
