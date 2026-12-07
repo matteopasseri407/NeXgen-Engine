@@ -262,6 +262,9 @@ def _environment_checks(run, doc: Doctor, apply_remedies: bool = False) -> None:
     # A `posture:` block in the private manifest is no longer applied: one line says so
     # instead of failing, because the value left in the manifest is the owner's to remove.
     run("permissions.posture", lambda: check_permission_posture(vault))
+    # Speaks only on a machine that declares local models: the file, the start programs, two answering at once.
+    run("local.models", lambda: __import__("nexgen_core.checks.local_models_checks",
+                                           fromlist=["check_local_models"]).check_local_models())
     run("host.timers", check_timers_armed)
     run("host.unit_engine_root", lambda: check_unit_engine_root(home))
     run("host.launchers", lambda: check_launchers(home))
