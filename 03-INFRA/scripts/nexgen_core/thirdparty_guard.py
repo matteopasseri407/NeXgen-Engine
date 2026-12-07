@@ -35,38 +35,27 @@ from pathlib import Path
 from nexgen_core.files import atomic_write_text
 from nexgen_core.depwatch import PinFinding
 
+from nexgen_core.thirdparty_guard_scope import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    APPROVED_MODE,
+    AUTO,
+    BATCH,
+    BATCH_MAX_FILES,
+    BATCH_MAX_LINES,
+    GITLINK_MODE,
+    HOLD,
+    HOOK_NAMES,
+    PROSE_SUFFIXES,
+    SCRIPT_SUFFIXES,
+    SYMLINK_MODE,
+    _added_file_violation,
+    _empty_scope_verdict,
+    _in_scope,
+    _normalized_scope,
+    _parse_name_status_z,
+    _scope_pathspec,
+)
+
 GIT_TIMEOUT_SECONDS = 120
-
-#: Tiers of trust, weakest first. Anything unlisted is HOLD by construction.
-AUTO = "auto"
-BATCH = "batch"
-HOLD = "hold"
-
-#: A new file with one of these suffixes can run: held, always.
-SCRIPT_SUFFIXES = frozenset({
-    ".js", ".mjs", ".cjs", ".sh", ".py", ".rb", ".pl", ".php",
-    ".ps1", ".bat", ".cmd", ".exe", ".dll", ".so", ".bin",
-})
-
-#: Changes limited to these suffixes are prose or pictures: batchable.
-PROSE_SUFFIXES = frozenset({
-    ".md", ".mdx", ".txt", ".rst",
-    ".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp",
-})
-
-#: Hook and plugin wiring is never boring: held, always.
-HOOK_NAMES = frozenset({"hooks.json", "plugin.json", "settings.json", "hooks.yaml"})
-
-#: The only tree mode a vendored skill file may have. Everything else is
-#: held: 100755 can run, a symlink (120000) points at bytes nobody vendored,
-#: a gitlink (160000) is a commit nobody vendored.
-APPROVED_MODE = "100644"
-SYMLINK_MODE = "120000"
-GITLINK_MODE = "160000"
-
-#: A batchable diff stays small enough to glance at in one go.
-BATCH_MAX_FILES = 20
-BATCH_MAX_LINES = 300
 
 STRICT_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
@@ -110,55 +99,6 @@ def _clone_no_checkout(repo: str, dest: Path) -> bool:
     shutil.rmtree(dest, ignore_errors=True)
     res = _run_git(["clone", "--quiet", "--no-checkout", target, str(dest)], cwd=dest.parent)
     return res.returncode == 0
-
-
-def _normalized_scope(scope: str) -> str:
-    """Git's own view of a manifest scope.
-
-    Manifest scopes arrive with Windows backslashes (`skills\\demo`), a
-    leading `./`, a trailing slash or stray spaces, and git matches none of
-    those forms against the paths it prints.
-    """
-    cleaned = scope.strip().replace("\\", "/")
-    while cleaned.startswith("./"):
-        cleaned = cleaned[2:]
-    return cleaned.rstrip("/")
-
-
-def _scope_pathspec(scope: str) -> list[str]:
-    """`-- <scope>` as a literal path.
-
-    Git's pathspecs are patterns: a scope whose name contains `*` or `[`
-    would be read as a glob by `diff` and `ls-tree` while the prefix check
-    reads it literally, and `:(literal)` makes the three readings the same
-    by construction.
-    """
-    return [] if scope in (".", "") else ["--", f":(literal){scope}"]
-
-
-def _in_scope(path: str, scope: str) -> bool:
-    scope = _normalized_scope(scope)
-    return scope in (".", "") or path == scope or path.startswith(scope + "/")
-
-
-def _empty_scope_verdict(entries: list[tuple[str, str]], scope: str) -> tuple[str, str, str]:
-    """The verdict when nothing in the diff falls inside the scope.
-
-    No entries at all: the vendored bytes really are identical (AUTO).
-    Entries the scope cannot place: the comparison is broken, and AUTO there
-    would wave a third-party change through unread (HOLD).
-    """
-    if entries:
-        return (
-            HOLD,
-            f"the diff lists {len(entries)} file(s), none inside scope {scope!r}",
-            "Il controllo dello scope non torna: resto ferma e faccio guardare.",
-        )
-    return (
-        AUTO,
-        "vendored bytes identical between pin and HEAD",
-        "Contenuto identico a prima: cambia solo il numero, niente di nuovo dentro.",
-    )
 
 
 def _modes_at_head(work: Path, head: str, scope: str) -> dict[str, str] | None:
@@ -214,44 +154,6 @@ def _scope_shape_problem(
         return (f"unusual mode {mode!r} on {name}",
                 f"Un file è registrato in modo strano ({name}): da guardare prima.")
     return None
-
-
-def _added_file_violation(name: str) -> tuple[str, str] | None:
-    """The (reason, plain) that holds one added file, or None when boring.
-
-    A new file is held when it can run or when it wires a hook; the shape of
-    the bytes is the scope's business, checked on every scoped path.
-    """
-    if Path(name).suffix.lower() in SCRIPT_SUFFIXES:
-        return f"new script added: {name}", f"C'è un programma nuovo dentro ({name}): da guardare prima."
-    if Path(name).name in HOOK_NAMES or "/hooks/" in name:
-        return (f"new hook wiring added: {name}",
-                f"Tocca i collegamenti automatici ({name}): da guardare prima.")
-    return None
-
-
-def _parse_name_status_z(output: str) -> list[tuple[str, str]]:
-    """Parses `git diff --name-status -z`: STATUS NUL PATH NUL records.
-
-    Renames carry an extra path (the new one wins). Anything unreadable
-    yields no entries, which the caller reads as HOLD, never AUTO.
-    """
-    tokens = output.split("\0")
-    entries: list[tuple[str, str]] = []
-    i = 0
-    while i < len(tokens):
-        flag = tokens[i]
-        i += 1
-        if not flag or i >= len(tokens):
-            break
-        name = tokens[i]
-        i += 1
-        if flag.startswith("R") and i < len(tokens):
-            name = tokens[i]
-            i += 1
-        if name:
-            entries.append((flag, name))
-    return entries
 
 
 def judge_github_skill(
