@@ -197,3 +197,13 @@ def test_a_machine_just_installed_with_init_yes_passes_doctor_strict(tmp_path, m
     capsys.readouterr()
     code, out, err = _call(["doctor", "--strict", "--summary"], "en")
     assert code == 0, out + err
+
+
+def test_init_json_prints_nothing_for_a_person_on_stderr(sandbox, monkeypatch):
+    """The text a person would read rides inside the one JSON object; stderr stays empty."""
+    monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "local")
+    code, out, err = _call(["init", "--yes", "--json", "--root", str(sandbox.vault)], "it")
+    payload = json.loads(out)
+    assert err.strip() == "", err
+    assert isinstance(payload["text"], list) and payload["text"], "the human text must travel inside the JSON"
+    assert code in (0, 1)
