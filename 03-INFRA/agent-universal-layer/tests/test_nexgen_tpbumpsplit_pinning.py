@@ -165,9 +165,9 @@ def test_firme_pubbliche_invariate() -> None:
         if not name.startswith("_") and fn.__module__ == "nexgen_core.thirdparty_bump"
     }
     # `read_guard_payload` and `refresh_verdicts` now live in thirdparty_bump_verdicts and are re-exported
-    # (test_nexgen_tpbumpsplit_verdicts pins that they are the same objects).
+    # (test_nexgen_tpbumpsplit_verdicts pins that they are the same objects); so does `collect_plan`
+    # (thirdparty_bump_plan, pinned by test_nexgen_tpbumpsplit_plan).
     assert public == {
-        "collect_plan",
         "apply_plan",
         "bump_batch",
         "auto_apply",
