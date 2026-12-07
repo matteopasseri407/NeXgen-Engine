@@ -157,3 +157,89 @@ def test_firme_pubbliche_invariate() -> None:
         "title",
         "stream",
     ]
+
+
+def test_main_non_tty_skips_questions_and_installs_launchers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    from nexgen_core import i18n
+
+    _isolate_fake_home(monkeypatch, tmp_path)
+    i18n.set_language("en")
+    try:
+        vault = tmp_path / "vault-nontty"
+        vault.mkdir()
+        monkeypatch.setattr(bootstrap_mod, "preflight", lambda check=False: [bootstrap_mod.Finding("git", True)])
+        monkeypatch.setattr(bootstrap_mod, "scaffold", lambda root, write: [bootstrap_mod.Finding("INIT.md", True)])
+        monkeypatch.setattr(bootstrap_mod, "detect_clis", lambda: ["codex"])
+        monkeypatch.setattr(bootstrap_mod, "desktop_app_orphans", lambda root: [])
+        monkeypatch.setattr(bootstrap_mod, "install_launchers", lambda root: "3 commands installed")
+        monkeypatch.setattr(
+            bootstrap_mod,
+            "write_user_profile",
+            lambda *a, **k: (_ for _ in ()).throw(AssertionError("non-tty must not write profile")),
+        )
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+
+        rc = bootstrap_mod.main(["--root", str(vault)])
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert "3 commands installed" in out
+        assert "questions were skipped" in out
+    finally:
+        i18n.set_language(None)
+
+
+def test_main_guided_tty_absorbs_desktop_and_reports_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    from nexgen_core import i18n
+
+    _isolate_fake_home(monkeypatch, tmp_path)
+    i18n.set_language("en")
+    try:
+        vault = tmp_path / "vault-guided"
+        vault.mkdir()
+        recorded: dict[str, object] = {}
+        monkeypatch.setattr(bootstrap_mod, "preflight", lambda check=False: [bootstrap_mod.Finding("git", True)])
+        monkeypatch.setattr(bootstrap_mod, "scaffold", lambda root, write: [bootstrap_mod.Finding("INIT.md", True)])
+        monkeypatch.setattr(bootstrap_mod, "detect_clis", lambda: ["claude"])
+        monkeypatch.setattr(bootstrap_mod, "desktop_app_orphans", lambda root: ["srv"])
+        monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+        monkeypatch.setattr(bootstrap_mod, "guided_profile", lambda: ("MULTI", "CLOUD-SERVER"))
+        monkeypatch.setattr(bootstrap_mod, "_ask", lambda prompt, options="": "y")
+        monkeypatch.setattr(
+            bootstrap_mod,
+            "print_desktop_stubs",
+            lambda names: {"srv": {"command": "x", "env": {"API_KEY": "${API_KEY}"}}},
+        )
+        monkeypatch.setattr(
+            bootstrap_mod,
+            "wire_absorbed_secrets",
+            lambda root, refs, masked: recorded.update({"refs": refs, "masked": masked}),
+        )
+        monkeypatch.setattr(
+            bootstrap_mod,
+            "write_user_profile",
+            lambda root, *, profile, clis, machines: (True, f"profile {profile} {machines}"),
+        )
+        monkeypatch.setattr(
+            bootstrap_mod,
+            "write_remotes",
+            lambda root, *, profile: (True, f"remotes {profile}"),
+        )
+        monkeypatch.setattr(bootstrap_mod, "seed_skill_manifest", lambda root: (True, "skills ok"))
+        monkeypatch.setattr(bootstrap_mod, "install_launchers", lambda root: "launchers ok")
+        monkeypatch.setattr(bootstrap_mod, "commit_setup", lambda root, paths: (True, "committed"))
+        monkeypatch.setattr(bootstrap_mod, "align_now", lambda: (True, "aligned"))
+        monkeypatch.setattr(bootstrap_mod, "remaining_problems", lambda: (0, []))
+
+        rc = bootstrap_mod.main(["--root", str(vault)])
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert recorded["refs"] == {"API_KEY": ["srv"]}
+        assert recorded["masked"] == []
+        assert "Ready." in out
+        assert "03-INFRA/deploy/" in out
+    finally:
+        i18n.set_language(None)
