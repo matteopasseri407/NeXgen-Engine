@@ -102,7 +102,7 @@ def test_a_step_that_runs_out_of_time_is_reported_with_its_step_and_its_remedy(t
     _publish(origin, SLOW_APPLY_ENTRY)
 
     code = updater.main(
-        ["--yes", "--allow-unverified", "--json"], environ={**_env(engine), "NEXGEN_UPDATE_TIMEOUT_SCALE": "0.005"},
+        ["--yes", "--allow-unverified", "--json"], environ={**_env(engine), "NEXGEN_UPDATE_TIMEOUT_SCALE": "0.03"},
     )
 
     answer = json.loads(capsys.readouterr().out)

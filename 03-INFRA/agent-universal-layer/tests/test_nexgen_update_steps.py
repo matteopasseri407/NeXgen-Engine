@@ -62,7 +62,7 @@ def test_a_step_that_runs_out_of_time_stops_names_itself_and_goes_back(tmp_path,
     updater = _load_updater()
     origin, engine = _upgrade_fixture(tmp_path)
     _publish_slow_apply(origin)
-    environ = {**_env(engine), "NEXGEN_UPDATE_TIMEOUT_SCALE": "0.005"}  # apply: 600s -> 3s
+    environ = {**_env(engine), "NEXGEN_UPDATE_TIMEOUT_SCALE": "0.03"}  # apply: 600s -> 18s, the quick steps keep 3.6s
     started = time.monotonic()
 
     result = updater.main(["--yes", "--allow-unverified"], environ=environ)
@@ -71,7 +71,7 @@ def test_a_step_that_runs_out_of_time_stops_names_itself_and_goes_back(tmp_path,
     assert time.monotonic() - started < 50, "the update waited for a step past its limit"
     assert (engine / "VERSION").read_text(encoding="utf-8").strip() == "0.1.0", "the machine did not go back"
     error = capsys.readouterr().err
-    assert "timeout after 3s" in error
+    assert "timeout after 18s" in error
     assert "Rolled back to v0.1.0" in error
 
 
