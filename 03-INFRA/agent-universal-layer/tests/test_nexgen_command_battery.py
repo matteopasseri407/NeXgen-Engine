@@ -97,6 +97,23 @@ def _json_of(argv: list[str], lang: str = "en") -> tuple[int, dict]:
     return code, payload
 
 
+@pytest.mark.parametrize("argv", [["plan", "--json"], ["sync", "--json"], ["sync", "--dry-run", "--json"]])
+def test_a_missing_vault_is_named_before_git_is_asked(sandbox, monkeypatch, argv):
+    monkeypatch.setenv("KNOWLEDGE_VAULT_PATH", str(sandbox.home / "no-such-vault"))
+    code, payload = _json_of(argv)
+    assert code != 0 and payload["ok"] is False
+    assert "no-such-vault" in payload["error"] and "does not exist" in payload["error"]
+    assert payload["remedy"]
+
+
+@pytest.mark.parametrize("argv", [["plan", "--json"], ["sync", "--dry-run", "--json"], ["sync", "--json"]])
+def test_a_manifest_that_does_not_load_is_an_error_not_a_clean_plan(sandbox, argv):
+    (sandbox.mcp_dir / "manifest.yaml").write_text("servers: [unclosed\n", encoding="utf-8")
+    code, payload = _json_of(argv)
+    assert code != 0 and payload["ok"] is False
+    assert "manifest" in payload["error"].lower() and payload["remedy"]
+
+
 def test_local_without_a_verb_prints_its_page(sandbox):
     code, out, _err = _call(["local"], "en")
     assert code == 0 and "drive-propose" in out and "status" in out
