@@ -13,6 +13,8 @@ test('racconta versione, allineamento e doctor', async () => {
   assert.equal(view.findAll({ type: 'Table' }).length, 0, 'niente tabelle larghe')
   assert.ok(view.find({ text: 'Claude' }))
   assert.ok(view.find({ text: '2 accesi, 24 a richiesta, 0 spenti' }))
+  assert.equal(statoOk.host, 'workstation-demo')
+  assert.ok(!/matteo|passeri/i.test(JSON.stringify(statoOk)))
 
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])

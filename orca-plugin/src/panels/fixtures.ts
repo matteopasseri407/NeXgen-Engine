@@ -12,7 +12,7 @@ export const statoOk: Stato = {
   },
   error: null,
   version: '3.4.0',
-  host: 'MatteoPC',
+  host: 'workstation-demo',
   lastCycle: { at: Date.now() - 11 * 60_000, version: '3.4.0', warnings: 3 },
   doctor: {
     healthy: false,
