@@ -165,3 +165,19 @@ def test_run_git_returns_a_failed_result_instead_of_raising(tmp_path: Path, monk
     failed = git_ops.run_git(repo, "status")
     assert failed.returncode == 1 and failed.stdout == ""
     assert failed.stderr == "git not installed"
+
+
+def test_the_remote_rules_live_in_git_ops_remote_and_stay_importable_from_git_ops() -> None:
+    import pytest
+    from nexgen_core import git_ops_remote
+
+    for name in ("normalize_remote_url", "engine_upstream_remotes", "assert_safe_git_refs",
+                 "resolve_remotes", "ENGINE_UPSTREAMS"):
+        assert getattr(git_ops, name) is getattr(git_ops_remote, name)
+    assert git_ops.normalize_remote_url("git@GitHub.com:Owner/Repo.git") == "github.com/owner/repo"
+    assert git_ops.normalize_remote_url("ssh://git@github.com:22/o/r/") == "github.com/o/r"
+    for remote, branch in (("https://example.com/x.git", "main"), ("-evil", "main"), ("origin", "--upload-pack=x")):
+        with pytest.raises(ValueError):
+            git_ops.assert_safe_git_refs(remote, branch)
+    git_ops.assert_safe_git_refs("origin", "main")
+    git_ops.assert_safe_git_refs("local", "main")
