@@ -2,7 +2,8 @@
 
 Critical code never ships without a test in the same commit, and a commit titled `fix...:` that changes code must
 show its tests failing on the parent's code and passing on its own, so a test that passes by construction (or
-never runs) is caught. The title is the trigger for the proof; the critical-code rule applies whatever the title
+never runs) is caught. With pytest, a run counts only when it concluded (see `pytest_report`): a process closed
+from outside also exits non-zero, so it is run once more and then refused. The title is the trigger for the proof; the critical-code rule applies whatever the title
 says. A change that only touches comments, docstrings or blank lines changes no behaviour, so it is not a code
 change here and asks for no test. A proof that came out green is remembered (see `memory`), so the same two
 trees are not run again at the next push. Commits are judged a few at a time (`NEXGEN_GATE_JOBS`, 2 by default,
@@ -23,7 +24,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from ..files import atomic_write_text
-from . import memory
+from . import memory, pytest_report
 from .config import Config
 from .essence import differs_in_code
 from .gitutil import git, show
@@ -84,6 +85,8 @@ def _run(root: Path, rev: str, tests: list[str], command: str, new_tests_from: s
     argv = shlex.split(command, posix=os.name != "nt")
     if argv[0] in ("python", "python3"):
         argv[0] = sys.executable
+    if pytest_report.is_pytest(argv):
+        argv += pytest_report.PLAIN
     with tempfile.TemporaryDirectory() as tmp:
         tree = Path(tmp) / f"t{Path(tmp).name[-8:]}"  # git names its record after this folder: keep it unique
         with WORKTREES:
@@ -103,9 +106,29 @@ def _tail(done: subprocess.CompletedProcess) -> str:
     return " | ".join((done.stdout + done.stderr).strip().splitlines()[-3:])
 
 
-def _failed_for_sure(done: subprocess.CompletedProcess) -> bool:
-    """The tests themselves failed, or could not be collected: not a run that was interrupted or killed."""
-    return done.returncode == 1 or (done.returncode == 2 and "during collection" in done.stdout)
+def _run_to_the_end(root: Path, rev: str, tests: list[str], command: str, commit: str) -> subprocess.CompletedProcess:
+    """One run of the commit's tests on `rev`, repeated once when pytest did not conclude."""
+    done = _run(root, rev, tests, command, commit)
+    if not pytest_report.is_pytest(command.split()) or pytest_report.concluded(done):
+        return done
+    _say(f"{commit[:8]} not concluded (exit {done.returncode}, no pytest summary): running it once more")
+    return _run(root, rev, tests, command, commit)
+
+
+def _closed(done: subprocess.CompletedProcess, side: str) -> str:
+    return (f"its test run {side} the fix did not conclude, twice: pytest ended without its summary, so the process "
+            f"was closed from outside or never ran, and nothing was proved (exit {done.returncode}: {_tail(done)})")
+
+
+def _verdict(after: subprocess.CompletedProcess, before: subprocess.CompletedProcess, pytest_run: bool) -> str | None:
+    """What two finished runs show: None when the tests failed before the change."""
+    if before.returncode == 0:
+        return "its tests also pass on the code before the fix, so they prove nothing about the bug. Write a test that fails without the fix"
+    if pytest_run and not pytest_report.concluded(before):
+        return _closed(before, "before")
+    if pytest_run and not pytest_report.failed(before):
+        return f"nothing failed on the code before the fix (exit {before.returncode}: {_tail(before)}), so nothing was proved"
+    return None
 
 
 def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> str | None:
@@ -115,20 +138,23 @@ def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> s
         _say(f"{commit[:8]} already proven green on these trees: not run again")
         return None
     _say(f"{commit[:8]} running its tests, after and before the fix: {' '.join(Path(t).name for t in tests)}")
+    pytest_run = pytest_report.is_pytest(command.split())
     try:
-        after = _run(root, commit, tests, command, commit)
+        after = _run_to_the_end(root, commit, tests, command, commit)
         if after.returncode == NO_TESTS_RAN:
             return "its tests were all skipped here (a missing optional dependency?), so nothing was proved"
+        if after.returncode and pytest_run and not pytest_report.concluded(after):
+            return _closed(after, "after")
         if after.returncode:
             return f"its tests do not pass after the fix, or the runner is missing (exit {after.returncode}: {_tail(after)})"
-        before = _run(root, f"{commit}^", tests, command, commit)
+        before = _run_to_the_end(root, f"{commit}^", tests, command, commit)
     except (OSError, subprocess.TimeoutExpired) as err:
         return f"could not run `{command}` ({err})"
-    if before.returncode == 0:
-        return "its tests also pass on the code before the fix, so they prove nothing about the bug. Write a test that fails without the fix"
-    if key and _failed_for_sure(before):  # any other exit is accepted as before, and asked again next time
+    problem = _verdict(after, before, pytest_run)
+    # Remembered only when both runs said it in pytest's own words; another runner is asked every time.
+    if not problem and key and pytest_run and pytest_report.concluded(after) and pytest_report.failed(before):
         memory.remember(key)
-    return None
+    return problem
 
 
 def _differs_in_code(root: Path, commit: str, paths: list[str]) -> set[str]:

@@ -42,13 +42,13 @@ def runs(monkeypatch):
     """Stand in for the test runs: green after, red before; `runs.before` changes the second answer."""
 
     class Runs(list):
-        before = (1, "1 failed")
+        before = (1, "1 failed in 0.01s")
 
     seen = Runs()
 
     def fake(root, rev, tests, command, new_tests_from):
         seen.append(rev)
-        code, out = seen.before if rev.endswith("^") else (0, "1 passed")
+        code, out = seen.before if rev.endswith("^") else (0, "1 passed in 0.01s")
         return subprocess.CompletedProcess([], code, out, "")
 
     monkeypatch.setattr(regress, "_run", fake)
@@ -79,7 +79,7 @@ def test_the_default_memory_is_in_the_users_state_folder(monkeypatch, tmp_path):
 
 
 def test_a_refusal_is_never_remembered(repo, runs):
-    runs.before = (0, "1 passed")
+    runs.before = (0, "1 passed in 0.01s")
     base = one_fix(repo)
     first, second = problems(repo, base), problems(repo, base)
     assert first == second
@@ -135,12 +135,12 @@ def test_an_entry_in_doubt_is_judged_again(repo, runs, damage):
 
 @pytest.mark.parametrize("before", [(2, "KeyboardInterrupt"), (-9, ""), (3, "INTERNALERROR")])
 def test_a_run_that_broke_instead_of_failing_is_not_remembered(repo, runs, before):
-    """The gate accepts these as it always did, but does not take their word twice."""
+    """Refused, and asked again at the next push: after, before, and before once more, each time."""
     runs.before = before
     base = one_fix(repo)
-    assert problems(repo, base) == []
-    problems(repo, base)
-    assert len(runs) == 4
+    assert "was closed" in problems(repo, base)[0]
+    assert "was closed" in problems(repo, base)[0]
+    assert len(runs) == 6
 
 
 def test_a_command_the_engine_cannot_see_into_is_not_remembered(repo, runs):

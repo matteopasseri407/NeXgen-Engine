@@ -29,7 +29,8 @@ The rest rely on you. Do not argue with a gate: change the work.
    failure path. Expected values come from a known literal or the spec, never recomputed the way the code does.
    **[gate, per commit]** A commit that changes critical code (`review_paths`) carries a test in the same commit. A commit
    titled `fix...:` must also show its test failing on the code before the fix: the gate runs it against the parent
-   (`test_command`, default `python -m pytest -q`) and refuses a test that passes either way. A change that only touches comments,
+   (`test_command`, default `python -m pytest -q`) and refuses a test that passes either way. A pytest run counts only when it ends with its summary (or says it cannot
+   load a conftest): a run that dies is repeated once and then refused as closed from outside. A change that only touches comments,
    docstrings or blank lines is not a code change and never triggers this rule. If no test is possible, say so in
    the commit message: `nexgen: no-test reason="..."`. A proof that came out green is remembered in the user's state folder
    (`nexgen-gate-memory`) and is not run again for the same two trees, tests, command, gate source, Python and packages, for 30

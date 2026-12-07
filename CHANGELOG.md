@@ -15,6 +15,10 @@ of any engine release.
 - The gate before a push does not run a `fix` commit's tests again once they came out green on the same trees, gate rules and Python environment; refusals are always judged again.
 - The gate judges two commits at a time (`NEXGEN_GATE_JOBS`) and prints a progress line for each one.
 
+### Fixed
+
+- A pytest run that dies without its summary no longer counts as a test failing before the fix: the gate repeats it once, then refuses and says the process was closed.
+
 ## [4.0.1] - 2026-12-07
 
 ### Fixed

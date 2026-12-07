@@ -39,7 +39,7 @@ class Runs:
         try:
             self.together.wait(timeout=60)
             passes = not rev.endswith("^") or tests[0] in self.tautologies
-            return subprocess.CompletedProcess([], 0 if passes else 1, "", "")
+            return subprocess.CompletedProcess([], 0 if passes else 1, "1 passed in 0.01s" if passes else "1 failed in 0.01s", "")
         finally:
             with self.lock:
                 self.now -= 1
