@@ -1709,4 +1709,31 @@ MESSAGES: dict[str, str] = {
         "Preparare Orca su questa macchina",
     "List the steps that prepare Orca here, with their state and who runs each":
         "Elenca i passi che preparano Orca qui, con lo stato e chi li lancia",
+    # --- nexgen update: i passi ---------------------------------------------
+    "Reading the release list and its notes": "Leggo l'elenco delle versioni e le note",
+    "Checking the machine before the update": "Controllo la macchina prima dell'aggiornamento",
+    "Installing {target}": "Installo {target}",
+    "Publishing the engine pin": "Pubblico il riferimento di versione del motore",
+    "Aligning this machine with {target} (agent-sync apply)": "Allineo questa macchina a {target} (agent-sync apply)",
+    "Rebuilding the server stacks this release moved": "Ricostruisco i servizi del server che questa versione ha toccato",
+    "Checking the machine after the update": "Controllo la macchina dopo l'aggiornamento",
+    "A step ran out of time. If this machine is only slow, run it again with {env}=3 (every limit three times longer); otherwise find what '{step}' was waiting for.":
+        "Un passo ha superato il tempo concesso. Se questa macchina è solo lenta, rilancia con {env}=3 (ogni limite tre volte più lungo); altrimenti scopri che cosa aspettava il passo '{step}'.",
+    "Run 'nexgen doctor' to see what is wrong, then run 'nexgen update --yes' again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va, poi rilancia 'nexgen update --yes'.",
+    "A previous update was cut off: 'nexgen update --yes' puts the machine back and updates it.":
+        "Un aggiornamento precedente è stato interrotto: 'nexgen update --yes' rimette a posto la macchina e la aggiorna.",
+    "The previous update (pid {pid}) ended without finishing; nothing was left half done.":
+        "L'aggiornamento precedente (pid {pid}) è finito senza concludere; non ha lasciato niente a metà.",
+    "The previous update to {target} was cut off at step '{step}': putting the machine back on {previous} first.":
+        "L'aggiornamento precedente a {target} è stato interrotto al passo '{step}': prima rimetto la macchina su {previous}.",
+    "Wait for the running update to finish, then run it again.":
+        "Aspetta che l'aggiornamento in corso finisca, poi rilancialo.",
+    "A program is holding a file of the engine open; trying again in {seconds}s...":
+        "Un programma tiene aperto un file del motore; riprovo fra {seconds}s...",
+    " A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.":
+        " Un programma tiene aperto un file del motore (una CLI degli agenti, un server MCP, un antivirus): chiudilo, poi rilancia l'aggiornamento.",
+    "From {origin} to {target} in {seconds}s.": "Da {origin} a {target} in {seconds}s.",
+    "Doctor: {fail} fail, {ok} ok, {warn} warn (before: {before_fail} fail).":
+        "Doctor: {fail} guasti, {ok} ok, {warn} avvisi (prima: {before_fail} guasti).",
 }

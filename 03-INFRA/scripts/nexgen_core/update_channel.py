@@ -12,6 +12,7 @@ One job: name the commit the chosen channel points at, and remember the choice.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -45,6 +46,15 @@ REPO_SLUG = "matteopasseri407/NeXgen-Engine"
 NIGHTLY_LIMIT = 12
 API_TIMEOUT_SECONDS = 20.0
 GIT_TIMEOUT_SECONDS = 120.0
+#: What every program an update starts is told: nobody is at the keyboard, so nothing may ask.
+#: Forced, never `setdefault`: a terminal that exports GIT_TERMINAL_PROMPT=1 must not win.
+NONINTERACTIVE_ENV = {
+    "GIT_TERMINAL_PROMPT": "0",
+    "GCM_INTERACTIVE": "Never",
+    "SSH_ASKPASS_REQUIRE": "never",
+    "GH_PROMPT_DISABLED": "1",
+    "PIP_NO_INPUT": "1",
+}
 
 
 class ChannelError(NexgenError, RuntimeError):
@@ -270,6 +280,7 @@ def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProc
     return subprocess.run(
         ["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=GIT_TIMEOUT_SECONDS, check=False,
+        stdin=subprocess.DEVNULL, env={**os.environ, **NONINTERACTIVE_ENV},
     )
 
 
@@ -468,6 +479,7 @@ def _api_get(path: str) -> dict:
         done = subprocess.run(
             [gh, "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=API_TIMEOUT_SECONDS, check=False,
+            stdin=subprocess.DEVNULL, env={**os.environ, **NONINTERACTIVE_ENV},
         )
         if done.returncode == 0:
             return _parse_json(done.stdout)
