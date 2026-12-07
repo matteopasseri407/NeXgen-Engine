@@ -6,7 +6,7 @@ say precisely which file and field is wrong.
 
 A role is data, not code: the same files describe the team to `nexgen team plan`,
 `nexgen team offer` and `nexgen orca plan`. A tier is a band (`frontier`,
-`standard`, `light`), never a vendor or a model, so the files stay neutral.
+`standard`, `light`, `local`), never a vendor or a model, so the files stay neutral.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import yaml
 from nexgen_core.i18n import t
 
 LIVES = ("server", "every-machine", "any")
-TIERS = ("frontier", "standard", "light")
+TIERS = ("frontier", "standard", "light", "local")
 _TEXT_FIELDS = ("id", "name", "purpose", "soul", "pack")
 
 

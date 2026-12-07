@@ -10,7 +10,7 @@ Niente nasce senza di te. Il motore propone una scheda per ogni bot, e il bot es
 ## I ruoli
 
 Un file YAML per ruolo in `03-INFRA/agent-universal-layer/team/roles/`, elencati in `team.yaml`.
-Un ruolo ha un `id`, un `name` neutro, uno scopo di una frase (`purpose`), dove vive (`lives`: `server`, `every-machine`, `any`), una fascia (`tier`: `frontier`, `standard`, `light`, mai un fornitore o un modello), le regole del bot (`soul`), le `skill` e i server `mcp` che si aspetta, gli `spaces` del Vault che legge e scrive, e le `automations` facoltative.
+Un ruolo ha un `id`, un `name` neutro, uno scopo di una frase (`purpose`), dove vive (`lives`: `server`, `every-machine`, `any`), una fascia (`tier`: `frontier`, `standard`, `light`, `local`, mai un fornitore o un modello), le regole del bot (`soul`), le `skill` e i server `mcp` che si aspetta, gli `spaces` del Vault che legge e scrive, e le `automations` facoltative.
 
 Ogni `soul` dice le stesse tre cose: non cambiare niente fuori dalla chat finché la persona non lo dice, salvare nel Vault i fatti durevoli senza che venga chiesto, mai un segreto in chat.
 
@@ -22,6 +22,7 @@ Ogni `soul` dice le stesse tre cose: non cambiare niente fuori dalla chat finch�
 | automations | Automations | Costruisce e mantiene flussi e automazioni. |
 | mail | Mail | Legge solo ciò che le regole non sistemano; non risponde e non cancella senza un sì. |
 | council | Council | Tre consiglieri di fornitori diversi, solo su richiesta, costo detto prima. |
+| local | Local | Dati delicati e lavori leggeri con il modello di questo computer, un solo modello locale alla volta. |
 
 ## Tre comandi
 

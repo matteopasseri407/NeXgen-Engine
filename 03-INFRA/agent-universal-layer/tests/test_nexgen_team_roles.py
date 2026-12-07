@@ -57,8 +57,10 @@ def test_the_shipped_team_is_three_core_roles_and_three_packs():
     assert [(r.id, r.pack) for r in roles] == [
         ("coordinator", "core"), ("developer", "core"), ("machine", "core"),
         ("automations", "automations"), ("mail", "mail"), ("council", "council"),
+        ("local", "local"),
     ]
-    assert {r.tier for r in roles} <= {"frontier", "standard", "light"}
+    assert {r.tier for r in roles} <= {"frontier", "standard", "light", "local"}
+    assert {r.id for r in roles if r.tier == "local"} == {"local"}
 
 
 def test_every_shipped_soul_carries_the_three_common_rules():

@@ -10,7 +10,7 @@ Nothing here is created without you. The engine proposes a card for each bot, an
 ## Roles
 
 One YAML file per role in `03-INFRA/agent-universal-layer/team/roles/`, listed in `team.yaml`.
-A role has an `id`, a neutral `name`, a one-sentence `purpose`, where it `lives` (`server`, `every-machine`, `any`), a `tier` (`frontier`, `standard`, `light`: a band, never a vendor or a model), its `soul` (the rules of the bot), the `skills` and `mcp` servers it expects, the Vault `spaces` it reads and writes, and optional `automations`.
+A role has an `id`, a neutral `name`, a one-sentence `purpose`, where it `lives` (`server`, `every-machine`, `any`), a `tier` (`frontier`, `standard`, `light`, `local`: a band, never a vendor or a model), its `soul` (the rules of the bot), the `skills` and `mcp` servers it expects, the Vault `spaces` it reads and writes, and optional `automations`.
 
 Every soul says the same three things: change nothing outside the chat until the person says so, save durable facts to the Vault without being asked, and never put a secret in chat.
 
@@ -22,6 +22,7 @@ Every soul says the same three things: change nothing outside the chat until the
 | automations | Automations | Builds and maintains flows and scheduled automations. |
 | mail | Mail | Reads only what the rules did not settle; never replies or deletes without a yes. |
 | council | Council | Three advisers from different vendors, only on request, cost stated first. |
+| local | Local | Sensitive data and light jobs on the model of this computer, one local model at a time. |
 
 ## Three commands
 
