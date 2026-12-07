@@ -95,6 +95,16 @@ def _log_path() -> str:
     return os.environ.get("LAZY_MCP_LOG") or str(_state_dir() / "lazy-mcp-audit.jsonl")
 
 
+def _remember_tools(server: str, names: list[str]) -> None:
+    """Note a server's tool names beside the audit log, for `nexgen mcp plan --inside`."""
+    _state_dir()  # puts the engine package on the path
+    try:
+        from nexgen_core import lazy_records
+    except ImportError:  # nexgen: allow reason="the proxy serves without the engine package; only the view misses"
+        return
+    lazy_records.remember_tools(lazy_records.tools_path(_log_path()), server, names)
+
+
 def _process_helpers():
     scripts = str(Path(__file__).resolve().parents[2] / "scripts")
     if scripts not in sys.path:
@@ -330,7 +340,8 @@ class Waiter(lazy_waiter.Waiter):
     """Lazy proxy state, bound to this file's server resolution, handle class and audit log."""
 
     def __init__(self) -> None:
-        super().__init__(servers=lambda: _lazy_servers(), new_handle=_ServerHandle, audit_path=_log_path)
+        super().__init__(servers=lambda: _lazy_servers(), new_handle=_ServerHandle, audit_path=_log_path,
+                         remember_tools=_remember_tools)
 
 
 WAITER = Waiter()

@@ -40,6 +40,28 @@ Cosa ferma i figli del gateway: una CLI che se ne va chiude l'input del gateway,
 con lei (testato). Un gateway ucciso di netto, dall'OOM killer o con `kill -9`, non può ripulire dopo di sé e lascia i
 backend in esecuzione finché non li fermi a mano.
 
+## Guardare dentro, e montare un server direttamente
+
+La lista dei server di una CLI mostra solo `lazy-mcp`. Questo mostra cosa c'è dietro:
+
+```bash
+nexgen mcp plan --inside          # una riga corta per server; --json per un bot
+nexgen mcp exposure <nome> eager  # lo monta direttamente; "lazy" lo rimette dietro il gateway
+```
+
+Di ogni server dice quante chiamate ha avuto e quando è stata l'ultima, "mai usato su questa macchina dal <giorno
+della prima riga del registro>", le variabili che gli mancano (per nome) e a cosa serve, quando la voce ha una
+`description` o un modulo del motore lo nomina. I conteggi vengono dal registro del gateway di questa sola macchina:
+un altro computer ha il suo, e le chiamate a un server montato direttamente in una CLI non passano dal gateway, quindi
+non si contano. Per costruire la vista non si avvia nessun server. I nomi dei suoi strumenti compaiono da quando il
+gateway li ha elencati (sono annotati in `lazy-mcp-tools.json`, accanto al registro); prima di allora si vedono solo
+quelli già caricati o chiamati.
+
+`mcp exposure` scrive il manifest come fa `mcp target` (`--dry-run`, `--json`, una copia di sicurezza). `eager` vuol
+dire che gli strumenti del server entrano in ogni sessione di ogni CLI che lo ha. Rifiuta di mettere dietro il gateway
+`lazy-mcp` o `vault-library`, di accendere un server spento e qualsiasi spostamento che romperebbe il piano. La vista
+non toglie mai niente.
+
 ## Aggiungere un server, e provarne uno prima
 
 `nexgen mcp add` mette un server nuovo dietro il gateway, per ogni CLI. È il comportamento predefinito, e il manifest è
@@ -142,7 +164,7 @@ modello che riconosce che la chiamata cambia stato, non è la tua approvazione. 
 tua CLI per `lazy_mutate`, che un assetto bypass elimina per scelta, quindi sotto bypass il registro di audit è
 l'unica traccia.
 
-Ogni caricamento, chiamata e rifiuto viene aggiunto a `~/.local/state/lazy-mcp-audit.jsonl`, sotto `NEXGEN_HOME` o
+Ogni caricamento, chiamata e rifiuto (solo nomi, mai gli argomenti) viene aggiunto a `~/.local/state/lazy-mcp-audit.jsonl`, sotto `NEXGEN_HOME` o
 `XDG_STATE_HOME` quando sono impostate.
 
 ## Cosa riceve un server
