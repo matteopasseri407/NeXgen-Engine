@@ -100,7 +100,7 @@ def _guard_shim(home: Path) -> str:
     the legacy name arms timers against a command a cleanup may delete.
     """
     if (home / ".local" / "bin" / "nexgen").exists():
-        return "%h/.local/bin/nexgen sync guard"
+        return "%h/.local/bin/nexgen guard"
     return "%h/.local/bin/agent-sync guard"
 
 
@@ -108,6 +108,15 @@ def _heartbeat_shim(home: Path) -> str:
     if (home / ".local" / "bin" / "nexgen").exists():
         return "%h/.local/bin/nexgen heartbeat"
     return "%h/.local/bin/agent-sync heartbeat"
+
+
+def _exec_start(unit: Path) -> str | None:
+    """The command a unit file names, None when there is no unit to read."""
+    try:
+        found = re.search(r"^ExecStart=(.*)$", unit.read_text(encoding="utf-8"), re.M)
+    except OSError:  # nexgen: allow reason="a unit that was never installed names no command"
+        return None
+    return found.group(1) if found else None
 
 
 def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, vault: Path) -> str:
@@ -225,6 +234,7 @@ def install_systemd_units(
     unit_dir.mkdir(parents=True, exist_ok=True)
     changed = False
     healthy = True
+    command_before = _exec_start(unit_dir / "agent-sync.service")
     for path, content, label in (
         (unit_dir / "agent-sync.service", _systemd_service_content(home, engine_root, vault_data, vault), "agent-sync.service set"),
         (unit_dir / "agent-sync.timer", _SYSTEMD_TIMER, "agent-sync.timer updated"),
@@ -245,6 +255,10 @@ def install_systemd_units(
         if r.returncode != 0:
             log(f"systemd: user daemon-reload failed: {(r.stderr or r.stdout).strip()}")
             healthy = False
+    if command_before not in (None, _exec_start(unit_dir / "agent-sync.service")):
+        # The failed state belongs to the command just replaced: kept, the doctor after an update would count a
+        # failure the update repaired, and undo it. Nothing to do when systemd refuses.
+        _run_external([systemctl, "--user", "reset-failed", "agent-sync.service"], timeout=30)
     r = _run_external([systemctl, "--user", "enable", "--now", "agent-sync.timer", "agent-heartbeat.timer"], timeout=30)
     if r.returncode != 0:
         log(t(
