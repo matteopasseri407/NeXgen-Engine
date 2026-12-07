@@ -144,11 +144,12 @@ the manifest's servers (`mcp-manager` in `web`, the `nexgen-mcp-*` rows in the o
 Electron application"), so that profile is read from the shared `mcp-manager` row of `web`, not dumped; whether a
 server then starts inside the app is not proven without opening it.
 
-DeepSeek Harness carries no save reminder. Its hook surface is a bridge, `@deepseek-ai/dsh-hooks-claude-code` (and
-`dsh-hooks-codex`), that replays a Claude Code hook file for the whole process, not per session; the 0.2.2 app does not
-install it (it is an optional package, added with `dsh plugin add` to one profile), so there is nothing for the engine to
-register. `nexgen plan` says so in one line (`[save reminders] dsh: ...`) while the harness is installed. At the end of
-a session, save by hand.
+DeepSeek Harness carries the save reminders only in a profile where you added its optional hook bridge and the
+library the bridge imports (see [clis.md](clis.md)); the engine installs neither. There it writes one `insert` row,
+`nexgen-save-reminder`, in the profile's `cordis.patch.yml` (backed up first) and, under `$DSH_HOME/nexgen-hooks/`,
+`hooks.json`, the two reminder scripts, the briefing text and their sidecar. `save_reminders: false`, or removing the
+packages, takes the row and the files back at the next sync. Without the packages nothing is written, and
+`nexgen plan` says so (`[save reminders] dsh: ...`).
 
 ### How much of the bootstrap each CLI reads
 

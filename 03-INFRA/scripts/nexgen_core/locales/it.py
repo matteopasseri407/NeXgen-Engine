@@ -620,6 +620,10 @@ MESSAGES: dict[str, str] = {
     "{cli}: the save reminder is registered for {events}.": "{cli}: il promemoria di salvataggio è registrato per {events}.",
     "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.": "codex: nessun gancio SessionStart per il riepilogo in questa CLI; sono agganciati PreCompact e Stop per i promemoria.",
     "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save reminders.": "antigravity: SessionStart gira solo sulle sessioni nuove (non su --resume), e questa CLI non ha l'evento PreCompact (compattazione); sono agganciati SessionStart e Stop per i promemoria.",
+    "dsh: its hook bridge has no PreCompact (compaction) event; SessionStart and Stop are wired in the "
+    "profiles that have the bridge, and SessionStart may miss the first request.":
+        "dsh: il suo ponte per i ganci non ha l'evento PreCompact (compattazione); SessionStart e Stop sono "
+        "collegati nei profili che hanno il ponte, e SessionStart può non arrivare alla prima richiesta.",
     "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.": "opencode: nessun gancio SessionStart o Stop in questa CLI; è agganciata solo la compattazione per i promemoria.",
     "Could not compare the Vault's AGENTS.md with the rules this engine ships.": "Non riesco a confrontare l'AGENTS.md del Vault con le regole che il motore spedisce.",
     "The Vault's AGENTS.md has every rule this engine ships.": "L'AGENTS.md del Vault ha tutte le regole che il motore spedisce.",
@@ -2512,10 +2516,20 @@ MESSAGES: dict[str, str] = {
     "{cli_name} does not load the canonical rules.":
         "Sposta altrove le tue righe e lascia che 'nexgen sync' colleghi {canon}, oppure tieni questo file e "
         "accetta che {cli_name} non carichi le regole canoniche.",
-    "DeepSeek Harness 0.2.2 ships no hook the engine can register: its Claude Code hook bridge is an optional "
-    "package that the app does not install, so the engine registers none: save by hand at the end of a session":
-        "DeepSeek Harness 0.2.2 non ha un gancio che il motore possa registrare: il suo ponte per i ganci di Claude "
-        "Code è un pacchetto opzionale che l'app non installa, quindi il motore non ne registra: salva a mano a fine sessione",
+    "linked in {profiles}": "collegati in {profiles}",
+    "not linked yet in {profiles} ('nexgen sync' links them)":
+        "non ancora collegati in {profiles} (li collega 'nexgen sync')",
+    "no hook bridge in {profiles}, so save by hand there: it is an optional package, add it with "
+    "'dsh plugin --profile <name> add {package}@<v> {protocol}@<v>' (<v> is what 'dsh --version' prints), "
+    "then 'nexgen sync'":
+        "nessun ponte per i ganci in {profiles}, quindi lì salva a mano: è un pacchetto opzionale, aggiungilo con "
+        "'dsh plugin --profile <nome> add {package}@<v> {protocol}@<v>' (<v> è quello che stampa 'dsh --version'), "
+        "poi 'nexgen sync'",
+    "any profile": "nessun profilo",
+    "[save reminders] dsh: would link them in profiles {profiles}":
+        "[save reminders] dsh: li collegherebbe nei profili {profiles}",
+    "[save reminders] dsh: would remove them from profiles {profiles}":
+        "[save reminders] dsh: li toglierebbe dai profili {profiles}",
     "served: {served}": "serviti: {served}",
     "not created yet: {missing} (served at the first sync after the harness creates them)":
         "non ancora creati: {missing} (serviti alla prima sync dopo che la harness li crea)",
