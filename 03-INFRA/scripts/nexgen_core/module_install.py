@@ -15,13 +15,26 @@ module and the guard overwriting each other forever.
 from __future__ import annotations
 
 import os
-import shutil
-import subprocess
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
+from nexgen_core.module_requirements import (  # noqa: F401 - moved out; re-exported for callers
+    BLOCKS_INSTALL,
+    _FAILURE_MARKERS,
+    Unmet,
+    _free_gpu_mb,
+    _health_detail,
+    _module_is_running,
+    _run,
+    check_requirements,
+    run_health_check,
+)
+from nexgen_core.module_units import (  # noqa: F401 - moved out; re-exported for callers
+    _write_if_different,
+    install_systemd_units,
+    uninstall_systemd_units,
+)
 from nexgen_core.modules import ModuleDef, ModuleState
 from nexgen_core.paths import resolve_home
 from nexgen_core.scheduler import host_mutations_disabled
@@ -40,6 +53,8 @@ def _shim_target(target: Path) -> str:
     if '"' in text or "\n" in text or "\r" in text:
         raise ValueError(f"refusing to write a launcher for unsafe target {text!r}")
     return text
+
+
 _POSIX_SHIM = """#!/usr/bin/env bash
 # """ + SHIM_MARKER + """. Edits are overwritten.
 exec "{target}" "$@"
@@ -61,185 +76,7 @@ def shim_path(bin_dir: Path, name: str) -> Path:
     return bin_dir / (f"{name}.cmd" if IS_WINDOWS else name)
 
 
-# Requirement kinds that make INSTALLING impossible, as opposed to those that
-# only decide whether the module can RUN right now. Free VRAM, group
-# membership and device permissions belong to the second group: a shim and a
-# unit file are correct to write even while the GPU is busy or the user has
-# not logged back in yet. Conflating the two would make installation depend on
-# the weather.
-BLOCKS_INSTALL = ("source", "binary")
-
-
-@dataclass(frozen=True)
-class Unmet:
-    """One requirement a module declared and the machine does not satisfy."""
-
-    kind: str
-    detail: str
-
-    @property
-    def blocks_install(self) -> bool:
-        return self.kind in BLOCKS_INSTALL
-
-    def __str__(self) -> str:
-        return f"{self.kind}: {self.detail}"
-
-
 _host_mutations_disabled = host_mutations_disabled
-
-
-def _free_gpu_mb() -> int | None:
-    """Free VRAM on the first GPU, or None when it cannot be determined."""
-    nvidia_smi = shutil.which("nvidia-smi")
-    if not nvidia_smi:
-        return None
-    try:
-        proc = subprocess.run(
-            [nvidia_smi, "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10, check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if proc.returncode != 0:
-        return None
-    first = proc.stdout.strip().splitlines()
-    try:
-        return int(first[0].strip()) if first else None
-    except ValueError:
-        return None
-
-
-def _module_is_running(module: ModuleDef, home: Path | None = None) -> bool:
-    """True when any unit this module provides is active right now."""
-    if not module.provides.systemd_units:
-        return False
-    systemctl = shutil.which("systemctl")
-    if not systemctl:
-        return False
-    names = [Path(rel).name for rel in module.provides.systemd_units]
-    result = _run([systemctl, "--user", "is-active", *names])
-    if result is None:
-        return False
-    return any(line.strip() == "active" for line in result.stdout.splitlines())
-
-
-def check_requirements(module: ModuleDef, home: Path | None = None) -> list[Unmet]:
-    """What the module asked for and did not get. Empty means ready.
-
-    Reported rather than enforced: a module whose GPU is busy right now is not
-    broken, and a machine that cannot answer about its GPU at all must not be
-    told its module is fine either.
-    """
-    home_units = home  # only used to ask systemd whether the module is already up
-    unmet: list[Unmet] = []
-
-    for binary in module.requires.binaries:
-        if not shutil.which(binary):
-            unmet.append(Unmet("binary", f"{binary} not found on PATH"))
-
-    for device in module.requires.devices:
-        path = Path(os.path.expanduser(device))
-        if not path.exists():
-            unmet.append(Unmet("device", f"{device} does not exist"))
-        elif not os.access(path, os.R_OK):
-            unmet.append(Unmet("device", f"{device} is not readable"))
-
-    if module.requires.groups:
-        # The groups of THIS process, not of the user record: a fresh usermod
-        # does not apply until the session is restarted, and reporting the
-        # record would call a module ready while it still cannot open its
-        # devices.
-        try:
-            import grp
-
-            member_of = {grp.getgrgid(gid).gr_name for gid in os.getgroups()}
-        except (ImportError, KeyError, OSError):
-            member_of = set()
-        for group in module.requires.groups:
-            if group not in member_of:
-                unmet.append(Unmet(
-                    "group",
-                    f"this session is not in group '{group}' "
-                    f"(sudo usermod -aG {group} $USER, then log out and back in)",
-                ))
-
-    for raw in module.requires.paths:
-        if not Path(os.path.expanduser(raw)).exists():
-            unmet.append(Unmet("path", f"{raw} does not exist"))
-
-    if module.requires.gpu_mb and not _module_is_running(module, home_units):
-        # Skipped while the module's own units are up: its memory is exactly
-        # what makes the GPU look full, and reporting "not runnable" about
-        # something that is running is the kind of true-but-useless message
-        # that makes a diagnostic worth ignoring.
-        free = _free_gpu_mb()
-        if free is None:
-            unmet.append(Unmet("gpu", f"needs {module.requires.gpu_mb} MB but free VRAM cannot be determined"))
-        elif free < module.requires.gpu_mb:
-            unmet.append(Unmet("gpu", f"needs {module.requires.gpu_mb} MB, {free} MB free"))
-
-    if module.source_path is not None and not module.source_path.is_dir():
-        unmet.append(Unmet("source", f"{module.source} is not a directory"))
-
-    return unmet
-
-
-def run_health_check(module: ModuleDef, timeout: int = 60) -> tuple[bool | None, str]:
-    """Ask the module to prove it works. (None, reason) when it cannot say.
-
-    Called by the doctor, never by the guard: running module-supplied code on a
-    timer is exactly what the declaration model exists to avoid. `shell=True`
-    is intentional here: `module.health` comes from the vault-owned manifest
-    (not the network), and the doctor is an explicit operator action.
-    """
-    if not module.health:
-        return None, "no health command declared"
-    cwd = module.source_path
-    if cwd is not None and not cwd.is_dir():
-        return None, f"source {cwd} does not exist"
-    try:
-        proc = subprocess.run(  # noqa: S602 - doctor-only, vault-owned manifest string
-            module.health, shell=True, cwd=str(cwd) if cwd else None,
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return False, f"health command timed out after {timeout}s"
-    except (OSError, subprocess.SubprocessError) as exc:
-        return None, f"health command could not run: {exc}"
-    if proc.returncode == 0:
-        return True, _health_detail(proc.stdout, "healthy")
-    return False, _health_detail(
-        f"{proc.stdout}\n{proc.stderr}", f"exit {proc.returncode}"
-    )
-
-
-# What a health command says about a failure, in the order we would rather hear
-# it. Taking the last line instead hands back whatever the module logged last,
-# which is usually a startup notice and never the reason.
-_FAILURE_MARKERS = ("[FAIL]", "FAIL:", "ERROR", "Error:", "error:", "Traceback")
-
-
-def _health_detail(output: str, fallback: str) -> str:
-    lines = [line.strip() for line in (output or "").splitlines() if line.strip()]
-    if not lines:
-        return fallback
-    for marker in _FAILURE_MARKERS:
-        hits = [line for line in lines if marker in line]
-        if hits:
-            return hits[0][:200]
-    return lines[-1][:200]
-
-
-def _write_if_different(path: Path, content: str, dry_run: bool) -> bool:
-    """True when it wrote. Idempotence is what lets the guard call this often."""
-    if path.is_file() and path.read_text(encoding="utf-8") == content:
-        return False
-    if dry_run:
-        return True
-    from nexgen_core.files import atomic_write_text
-
-    atomic_write_text(path, content)
-    return True
 
 
 def install_shims(module: ModuleDef, home: Path, dry_run: bool = False) -> list[str]:
@@ -316,7 +153,7 @@ def install_compose_file(module: ModuleDef, engine_root: Path | None, dry_run: b
         return actions
     source = module.source_path
     if source is None:
-        actions.append(f"{module.id}: ships a compose file but has no 'source' to read it from")
+        actions.append(f"{module.id}: ships a compose file but has no 'source' to read them from")
         return actions
     src = source / module.provides.compose_file
     if not src.is_file():
@@ -333,101 +170,6 @@ def install_compose_file(module: ModuleDef, engine_root: Path | None, dry_run: b
     if _write_if_different(dest, body, dry_run):
         actions.append(f"{module.id}: stack '{module.stack}' deployed to {dest}")
     return actions
-
-
-def install_systemd_units(
-    module: ModuleDef,
-    home: Path,
-    dry_run: bool = False,
-    log: Callable[[str], None] = lambda _msg: None,
-) -> list[str]:
-    """Copy and enable the module's user units, without touching the engine's.
-
-    Returns only what CHANGED. A note about the platform is reported through
-    ``log``: keeping it among the actions would make every guard cycle look
-    like a modification, and idempotence would be a claim rather than a fact.
-    """
-    actions: list[str] = []
-    if not module.provides.systemd_units:
-        return actions
-    if not sys.platform.startswith("linux"):
-        # Saying nothing here would leave the module looking installed on a
-        # platform where half of it cannot exist.
-        log(
-            f"{module.id}: {len(module.provides.systemd_units)} systemd unit(s) declared, "
-            f"but this is {sys.platform}: they were not installed"
-        )
-        return actions
-    source = module.source_path
-    if source is None:
-        actions.append(f"{module.id}: declares systemd units but no 'source' to read them from")
-        return actions
-
-    unit_dir = home / ".config" / "systemd" / "user"
-    changed: list[str] = []
-    for rel in module.provides.systemd_units:
-        src = source / rel
-        if not src.is_file():
-            actions.append(f"{module.id}: unit {rel} missing from {source}")
-            continue
-        dst = unit_dir / src.name
-        try:
-            if _write_if_different(dst, src.read_text(encoding="utf-8"), dry_run):
-                changed.append(src.name)
-                actions.append(f"{module.id}: unit {src.name} installed")
-        except UnicodeDecodeError as exc:
-            actions.append(f"{module.id}: unit {rel} is not text ({exc}); skipped")
-            continue
-
-    if dry_run or _host_mutations_disabled():
-        return actions
-    systemctl = shutil.which("systemctl")
-    if not systemctl:
-        if changed:
-            actions.append(f"{module.id}: systemctl not found; units written but not enabled")
-        return actions
-    if changed:
-        _run([systemctl, "--user", "daemon-reload"])
-        # Enabled, not started: bringing a module up is the user's move, and a
-        # unit that needs a GPU must not race the machine's own startup.
-        result = _run([systemctl, "--user", "enable", *changed])
-        if result is not None and result.returncode != 0:
-            actions.append(f"{module.id}: enabling units failed: {(result.stderr or result.stdout).strip()}")
-        return actions
-    # Files unchanged but a unit may have been disabled by hand: a disabled
-    # unit is drift like any other, so re-enable what is not enabled.
-    # (changed non-empty returns above; this path is files-intact.)
-    names = [Path(rel).name for rel in module.provides.systemd_units
-             if (unit_dir / Path(rel).name).is_file()]
-    if not names:
-        return actions
-    check = _run([systemctl, "--user", "is-enabled", *names])
-    if check is None or check.returncode not in (0, 1):
-        # returncode 1 just means "some unit is disabled"; anything else
-        # (no bus, no systemd) is not a state we can repair from here.
-        return actions
-    states = check.stdout.splitlines()
-    to_enable = [
-        name for name, state in zip(names, states)
-        if state.strip() not in ("enabled", "enabled-runtime")
-    ]
-    if not to_enable:
-        return actions
-    _run([systemctl, "--user", "daemon-reload"])
-    result = _run([systemctl, "--user", "enable", *to_enable])
-    if result is not None and result.returncode == 0:
-        actions.append(f"{module.id}: re-enabled disabled unit(s): {', '.join(to_enable)}")
-    else:
-        detail = (result.stderr or result.stdout).strip() if result else "systemctl unreachable"
-        actions.append(f"{module.id}: re-enabling units failed ({detail})")
-    return actions
-
-
-def _run(args: Sequence[str], timeout: int = 30) -> subprocess.CompletedProcess | None:
-    try:
-        return subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return None
 
 
 def install_module(
@@ -453,6 +195,24 @@ def install_module(
     return actions
 
 
+def _remove_shims(module: ModuleDef, home_dir: Path, dry_run: bool, actions: list[str]) -> None:
+    """Remove only launchers generated for this module, leaving hand-written commands."""
+    for name, _target in module.provides.shims:
+        launcher = shim_path(home_dir / ".local" / "bin", name)
+        if not launcher.is_file():
+            continue
+        try:
+            body = launcher.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if SHIM_MARKER.format(module=module.id) not in body:
+            actions.append(f"{module.id}: left '{name}' alone, it was not generated for this module")
+            continue
+        if not dry_run:
+            launcher.unlink()
+        actions.append(f"{module.id}: shim '{name}' removed")
+
+
 def uninstall_module(
     module: ModuleDef,
     *,
@@ -469,50 +229,8 @@ def uninstall_module(
     """
     home_dir = resolve_home(home)
     actions: list[str] = []
-
-    for name, _target in module.provides.shims:
-        launcher = shim_path(home_dir / ".local" / "bin", name)
-        if not launcher.is_file():
-            continue
-        try:
-            body = launcher.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        if SHIM_MARKER.format(module=module.id) not in body:
-            actions.append(f"{module.id}: left '{name}' alone, it was not generated for this module")
-            continue
-        if not dry_run:
-            launcher.unlink()
-        actions.append(f"{module.id}: shim '{name}' removed")
-
-    units = [Path(rel).name for rel in module.provides.systemd_units]
-    present = [u for u in units if (home_dir / ".config" / "systemd" / "user" / u).is_file()]
-    if present and not dry_run and not _host_mutations_disabled():
-        systemctl = shutil.which("systemctl")
-        if systemctl:
-            # Stopped as well as disabled: a unit left running after its module
-            # was removed is the kind of orphan nobody thinks to look for.
-            # A failed stop/disable is reported, not ignored: unlinking the
-            # files under a still-running orphan hides it instead of removing it.
-            stopped = _run([systemctl, "--user", "disable", "--now", *present])
-            if stopped is None or stopped.returncode != 0:
-                actions.append(
-                    f"{module.id}: unit stop/disable failed, files kept in place "
-                    f"until the units actually stop (check `systemctl --user status {present[0]}`)"
-                )
-                for action in actions:
-                    log(action)
-                return actions
-    for unit in present:
-        path = home_dir / ".config" / "systemd" / "user" / unit
-        if not dry_run:
-            path.unlink(missing_ok=True)
-        actions.append(f"{module.id}: unit {unit} removed")
-    if present and not dry_run and not _host_mutations_disabled():
-        systemctl = shutil.which("systemctl")
-        if systemctl:
-            _run([systemctl, "--user", "daemon-reload"])
-
+    _remove_shims(module, home_dir, dry_run, actions)
+    uninstall_systemd_units(module, home_dir, dry_run, actions)
     for action in actions:
         log(action)
     return actions
