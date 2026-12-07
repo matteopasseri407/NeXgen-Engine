@@ -6,6 +6,7 @@ Single implementation shared across Linux and Windows:
 - Returns structured outcomes with automatic remedies (no false alarms).
 - Respects operational silence: counts successes and reports only what needs attention.
 """
+# ruff: noqa: F401 - the check functions are imported here and reached by doctor_registry through the module, so tests can patch them
 from __future__ import annotations
 
 import argparse
@@ -17,6 +18,8 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import doctor_registry  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.updater_view import ModuleView  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks import schedule  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.deploy_checks import check_deploy_alignment  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.env_checks import check_state_dir, check_vault_path  # noqa: E402 - sys.path shim for cloned checkout
@@ -260,168 +263,40 @@ class Doctor:
         return report
 
 
+_host = ModuleView(globals())
+
+
 def _environment_checks(run, doc: Doctor, apply_remedies: bool = False) -> None:
-    """The machine itself: its folders, its launchers, its last cycle, and the
-    CLIs that read what a render wrote."""
-    vault, home, state = doc.vault_data, doc.home, doc.state_dir
-    run("env.state_dir", lambda: check_state_dir(state))
-    run("env.vault_path", lambda: check_vault_path(vault))
-    run("env.runtime", lambda: check_engine_runtime(home, doc.engine_root))
-    # A config written in a dialect the installed CLI refuses stops OpenCode from
-    # starting at all, and no guard phase asks this: only the doctor does.
-    run("opencode.config_dialect", lambda: check_opencode_config_dialect(home))
-    run("guardrail.consulted", lambda: check_guardrail_consulted(home))
-    # Codex runs no hook before a person accepts it in `/hooks`: a registration it skips looks
-    # exactly like a working guardrail, so the doctor says which of the two this machine is in.
-    run("guardrail.codex_trust", lambda: check_codex_guardrail_trust(home))
-    # One setting turns the save reminders off; the doctor says which way it is and who carries them.
-    run("save_reminders", lambda: check_save_reminders(home, vault))
-    run("orca", lambda: __import__("nexgen_core.checks.orca_checks", fromlist=["check_orca"]).check_orca(home, vault))
-    # The unit Orca runs as never loads `~/.config/nexgen/secrets.env` by itself:
-    # the bots it starts then answer 401 from the Vault. Linux/systemd only.
-    run("orca.secrets_deposit",
-        lambda: __import__("nexgen_core.checks.orca_checks",
-                           fromlist=["check_orca_secrets_deposit"]).check_orca_secrets_deposit(
-            home, vault, fix=apply_remedies))
-    # A `posture:` block in the private manifest is no longer applied: one line says so
-    # instead of failing, because the value left in the manifest is the owner's to remove.
-    run("permissions.posture", lambda: check_permission_posture(vault))
-    # Speaks only on a machine that declares local models: the file, the start programs, two answering at once.
-    run("local.models", lambda: __import__("nexgen_core.checks.local_models_checks",
-                                           fromlist=["check_local_models"]).check_local_models())
-    run("host.timers", check_timers_armed)
-    run("host.unit_engine_root", lambda: check_unit_engine_root(home))
-    run("host.launchers", lambda: check_launchers(home))
-    # Which engine last completed a cycle here: the per-machine answer to
-    # "are all my machines migrated?".
-    run("takeover.engine_version", lambda: check_engine_version_recorded(state))
-    run("guard.last_cycle", lambda: check_last_cycle_phases(state))
-    # Green on every normal installation; a warning only on a machine that asked for the
-    # maintainer tools and cannot use them, which is the half-registration nothing else names.
-    run("maintainer.registration",
-        lambda: check_maintainer_registration(vault, doc.engine_root))
+    return doctor_registry.environment_checks(_host, run, doc, apply_remedies)
 
 
 def _git_checks(run, doc: Doctor) -> None:
-    """The vault's own repository, and the engine checkout's lane."""
-    vault = doc.vault_data
-
-    def alignment():
-        """A clone that may only read is judged as a reader, not as a publisher."""
-        reason = readonly_reason(vault, home=doc.home, engine_root=doc.engine_root)
-        if reason:
-            return check_readonly_clone(vault, reason)
-        return check_git_alignment(vault)
-
-    # The two that fetch share one repository lock: run together they contend
-    # for `.git/FETCH_HEAD.lock`, and one fails for no reason.
-    run("git.alignment", alignment, "vault-git-remote")
-    run("git.remotes_config", lambda: check_remotes_config(vault))
-    run("git.vault_remote_privacy", lambda: check_vault_remote_privacy(vault))
-    run("git.engine_lane", lambda: check_engine_lane(doc.engine_root))
-    run("git.quarantine", lambda: check_quarantine_branches(vault))
-    run("git.mirror_alignment", lambda: check_mirror_alignment(vault), "vault-git-remote")
+    return doctor_registry.git_checks(_host, run, doc)
 
 
 def _mcp_and_module_checks(run, doc: Doctor) -> None:
-    """The connectors, the modules, and the harness with the interface."""
-    vault, home, state, engine_root = doc.vault_data, doc.home, doc.state_dir, doc.engine_root
-    manifest_mcp = vault / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
-    run("mcp.manifest", lambda: check_mcp_manifest(manifest_mcp))
-    run("mcp.rendered_configs", lambda: check_mcp_configs_rendered(vault, home))
-    run("mcp.placement", lambda: check_mcp_placement(vault))
-    run("mcp.trials", check_mcp_trials)
-    run("mcp.antigravity_fanout", lambda: check_antigravity_fanout(vault, home))
-    run("mcp.rendered_content", lambda: check_mcp_content_drift(vault, home, engine_root))
-    run("mcp.commands", lambda: check_mcp_commands(vault, home))
-    run("mcp.orphans", lambda: check_mcp_orphans(vault, home))
-    run("mcp.desktop_allowlist", lambda: check_desktop_allowlist(vault, home))
-    run("mcp.desktop_extensions", lambda: check_desktop_extensions(vault, home))
-    run("mcp.unresolved_refs", lambda: check_mcp_unresolved_refs(vault, home))
-    run("mcp.reachability", lambda: check_mcp_reachability(vault, home))
-    # The cloud connector has no port to probe: its key decides whether it exists here.
-    run("mcp.cloud_key", lambda: check_cloud_connector_key(manifest_mcp))
-    run("mcp.deps", lambda: check_mcp_deps(manifest_mcp, state))
-    run("modules.catalog", lambda: check_modules_catalog(engine_root, vault))
-    # Installed is not working: a module says so itself, and only the doctor
-    # asks, never the guard cycle.
-    run("modules.ready", lambda: check_modules_ready(engine_root, vault))
-    # The other half of a Cloud-Server install: the containers under deploy/
-    # do not move when the engine does, so their commit is measured here.
-    run("deploy.alignment", lambda: check_deploy_alignment(home, vault, engine_root))
-    _run_harness_checks(run, home, engine_root, vault)
+    return doctor_registry.mcp_and_module_checks(_host, run, doc)
 
 
 def _skill_checks(run, doc: Doctor) -> None:
-    """The skills: declared, installed, materialized, and on the pinned commit."""
-    vault, home, state, engine_root = doc.vault_data, doc.home, doc.state_dir, doc.engine_root
-    manifest_skills = vault / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml"
-    run("skills.manifest", lambda: check_skills_manifest(manifest_skills))
-    run("skills.deps", lambda: check_skill_deps(manifest_skills, state))
-    run("skills.library_and_index", lambda: check_skill_library_and_index(vault, home))
-    run("skills.library_symlinks", lambda: check_skill_library_symlinks(home))
-    run("skills.not_materialized", lambda: check_skills_not_materialized(vault, home))
-    run("skills.pin_freshness", lambda: check_skills_pin_freshness(vault, home))
-    run("skills.out_of_manifest", lambda: check_skills_out_of_manifest(vault, home))
-    run("skills.engine_starter_views", lambda: check_engine_starter_views(vault, home))
-    run("skills.engine_copies", lambda: check_skill_engine_copies(vault, home, engine_root))
-    run("skills.view_drift", lambda: check_skill_view_drift(vault, home))
-    run("skills.manifest_semantics", lambda: check_skills_manifest_semantics(vault, home))
+    return doctor_registry.skill_checks(_host, run, doc)
 
 
 def _thirdparty_checks(run, doc: Doctor) -> None:
-    """What the update guardian decided, in one line, where the owner looks.
-
-    Its own group because it spans both manifests: a third-party skill and a third-party MCP server
-    are judged together, and the owner's question ("what is waiting for me?") is not per kind.
-    """
-    run("thirdparty.updates", lambda: check_thirdparty_updates(
-        doc.vault_data, doc.home, doc.engine_root, doc.state_dir))
-    run("thirdparty.last_update", lambda: check_thirdparty_last_update(doc.state_dir))
-    run("manifest.duplicate_entries", lambda: check_duplicate_entries(doc.vault_data))
+    return doctor_registry.thirdparty_checks(_host, run, doc)
 
 
 def _identity_and_secret_checks(run, doc: Doctor) -> None:
-    """Who the machine is, what it keeps secret, and the apps beside it."""
-    vault, home, engine_root = doc.vault_data, doc.home, doc.engine_root
-    run("identity.agent_self", lambda: check_agent_self(vault))
-    run("identity.agent_self_metadata", lambda: check_agent_self_metadata(vault))
-    run("identity.native_memory_boundary", lambda: check_native_memory_boundary(home))
-    run("bootstrap.rules_guard", lambda: check_required_rules(vault, engine_root))
-    run("bootstrap.rules_newer", lambda: check_engine_rules_newer(vault, engine_root))
-    run("env.tokens_in_env", lambda: check_tokens_in_env(vault, home))
-    run("security.secrets_materialized", lambda: check_secrets_materialized(home, vault))
-    run("security.leak_patterns_twin", lambda: check_leak_patterns_twin(vault, engine_root))
-    # Desktop apps that share a config with their CLI.
-    run("desktop.codex_version_skew", check_codex_desktop_skew)
-    run("desktop.browser_extension", lambda: check_browser_extension_token(vault, home))
+    return doctor_registry.identity_and_secret_checks(_host, run, doc)
 
 
 def _run_harness_checks(run, home: Path, engine_root: Path, vault: Path) -> None:
-    """What the plans this machine pays for say.
-
-    Split out of `_diagnose` so the coordinator does not grow with every plan reading.
-    """
+    return doctor_registry.run_harness_checks(_host, run, home, engine_root, vault)
     # What is left of each plan, as far as a few kilobytes can say.
 
 
 def _run_instruction_checks(run, vault: Path, home: Path) -> None:
-    """Every check about the canonical bootstrap and the pointers to it.
-
-    Split out of `_diagnose`: the group grows every time a CLI learns to read
-    instructions, and the coordinator is not where that belongs.
-    """
-    run("instructions.canonical_present", lambda: check_canonical_instructions_present(vault))
-    run("instructions.claude_pointer", lambda: check_claude_pointer(vault, home))
-    run("instructions.cli_pointers", lambda: check_cli_instruction_pointers(vault, home))
-    run("instructions.dsh_pointer", lambda: check_dsh_instructions(vault, home))
-    run("instructions.opencode", lambda: check_opencode_instructions(vault, home))
-    run("instructions.bootstrap_size_budget", lambda: check_bootstrap_size_budget(vault))
-    # What each installed harness will truncate the bootstrap at, so the rules
-    # keep reaching all of them instead of stopping at a byte count.
-    run("instructions.reader_limits", lambda: check_bootstrap_reader_limits(vault, home))
-    run("instructions.bootstrap_notes_size", lambda: check_bootstrap_notes_size(vault))
-    run("instructions.bootstrap_pointer_integrity", lambda: check_bootstrap_pointer_integrity(vault))
+    return doctor_registry.run_instruction_checks(_host, run, vault, home)
 
 
 def describe_repair(item: dict) -> str:
