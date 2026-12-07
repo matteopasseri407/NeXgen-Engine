@@ -2,11 +2,14 @@
 
 One job: declare `create_note`, `append_note`, `update_note` and `update_section` and hand each call to the
 vault service.
+Every tool takes an optional `bot`: the name the caller declares for itself, recorded in the commit as
+`Agent:`. It is a note for the reader of the history. The verified name is the computer's, from its token.
 """
 from __future__ import annotations
 
 from typing import Any
 
+from .clients import declaring
 from .tool_support import _note_ref_for_tool, _tool_errors
 
 
@@ -25,16 +28,18 @@ def _register_write_primary(mcp, vault, MUTATING):
         path: str | None = None,
         relative_path: str | None = None,
         message: str = "",
+        bot: str | None = None,
     ) -> dict[str, Any]:
-        """Create a new Markdown note and commit it to Git. Refuses to overwrite existing notes. Takes the note's relative path under `note_path` or the same names as read_note."""
+        """Create a new Markdown note and commit it to Git. Refuses to overwrite existing notes. Takes the note's relative path under `note_path` or the same names as read_note. `bot`: your own name, recorded as declared."""
 
-        return vault.create_note(
-            note_path=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            message=message,
-        )
+        with declaring(bot):
+            return vault.create_note(
+                note_path=_note_ref_for_tool(
+                    note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
+                ),
+                content=content,
+                message=message,
+            )
 
     @mcp.tool(annotations=MUTATING)
     @_tool_errors
@@ -45,16 +50,18 @@ def _register_write_primary(mcp, vault, MUTATING):
         path: str | None = None,
         relative_path: str | None = None,
         message: str = "",
+        bot: str | None = None,
     ) -> dict[str, Any]:
-        """Append Markdown content to a note, or create it if missing, then commit it to Git. Takes the note under `note_path` or the same names as read_note."""
+        """Append Markdown content to a note, or create it if missing, then commit it to Git. Takes the note under `note_path` or the same names as read_note. `bot`: your own name, recorded as declared."""
 
-        return vault.append_note(
-            note_path=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            message=message,
-        )
+        with declaring(bot):
+            return vault.append_note(
+                note_path=_note_ref_for_tool(
+                    note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
+                ),
+                content=content,
+                message=message,
+            )
 
 
 def _register_write_updates(mcp, vault, MUTATING):
@@ -68,17 +75,19 @@ def _register_write_updates(mcp, vault, MUTATING):
         note_path: str | None = None,
         relative_path: str | None = None,
         message: str = "",
+        bot: str | None = None,
     ) -> dict[str, Any]:
-        """Replace an existing note only when expected_hash matches the current full content hash. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`."""
+        """Replace an existing note only when expected_hash matches the current full content hash. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`. `bot`: your own name, recorded as declared."""
 
-        return vault.update_note(
-            note_ref=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            expected_hash=expected_hash,
-            message=message,
-        )
+        with declaring(bot):
+            return vault.update_note(
+                note_ref=_note_ref_for_tool(
+                    note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
+                ),
+                content=content,
+                expected_hash=expected_hash,
+                message=message,
+            )
 
     @mcp.tool(annotations=MUTATING)
     @_tool_errors
@@ -92,18 +101,20 @@ def _register_write_updates(mcp, vault, MUTATING):
         note_path: str | None = None,
         relative_path: str | None = None,
         message: str = "",
+        bot: str | None = None,
     ) -> dict[str, Any]:
-        """Replace ONE section of a note (its ATX heading plus body and subsections) when expected_hash matches that section's current hash from read_note's `sections`. Prefer this over update_note for surgical edits: smaller diffs, and concurrent edits to other sections stay valid. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`."""
+        """Replace ONE section of a note (its ATX heading plus body and subsections) when expected_hash matches that section's current hash from read_note's `sections`. Prefer this over update_note for surgical edits: smaller diffs, and concurrent edits to other sections stay valid. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`. `bot`: your own name, recorded as declared."""
 
-        return vault.update_section(
-            note_ref=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            section_heading=_section_for_tool(section_heading, section),
-            content=content,
-            expected_hash=expected_hash,
-            message=message,
-        )
+        with declaring(bot):
+            return vault.update_section(
+                note_ref=_note_ref_for_tool(
+                    note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
+                ),
+                section_heading=_section_for_tool(section_heading, section),
+                content=content,
+                expected_hash=expected_hash,
+                message=message,
+            )
 
 
 def _section_for_tool(section_heading: str | None, section: str | None) -> str:

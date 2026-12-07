@@ -183,6 +183,12 @@ class WritesMixin:
                 "Vault write tools are disabled for this MCP server (VAULT_WRITE_ENABLED is not true). "
                 "Nothing was written: use a read tool, or ask the operator to enable writes."
             )
+        client = self._policy.client()
+        if client.write == frozenset():
+            raise PermissionError(
+                f"This computer may not write here: the token of {client.id!r} is read-only. Nothing was written: "
+                "read with it, or ask the administrator for a read-write token."
+            )
 
 
     def _write_lock(self):

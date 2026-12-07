@@ -12,6 +12,7 @@ only the SHA-256 fingerprint of one (`vault_mcp_server.admin` mints keys and wri
 `read` and `write` name spaces; `"*"` means every space. Everything a client writes it can also read
 (`write` must be inside `read`), because a note a client may not read answers as if it did not exist.
 Revoking a client is deleting its entry: the file is re-read when it changes, no restart needed.
+A space instance (computers.py) uses the same file with `"*"` or `[]`: read-write, or read only.
 
 The identity travels in a context variable set by the HTTP middleware. The agent label a caller may declare in
 `X-Vault-Agent` is a label, not an identity: the client id is the only verified name.
@@ -31,6 +32,8 @@ from pathlib import Path
 
 ALL_SPACES = "*"
 DEFAULT_CLIENT_ID = "default"
+#: The client of the deploy's own check: it may read, never write.
+PROBE_CLIENT_ID = "deploy-probe"
 CLIENT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 FINGERPRINT_RE = re.compile(r"^[0-9a-f]{64}$")
 AGENT_LABEL_MAX = 64
@@ -99,6 +102,20 @@ def serving(identity: Identity):
         yield
     finally:
         _IDENTITY.reset(token)
+
+
+@contextmanager
+def declaring(label: str | None):
+    """Run one call under the bot name the caller declared for it; the computer stays the token's.
+
+    Outside a request there is no identity to add it to, and nothing is invented.
+    """
+    identity, agent = current_identity(), sanitize_agent_label(label)
+    if identity is None or agent is None:
+        yield
+        return
+    with serving(Identity(identity.client, agent)):
+        yield
 
 
 def _space_list(value: object, field: str, where: str, known: frozenset[str] | None) -> frozenset[str] | None:
@@ -182,15 +199,17 @@ class ClientRegistry:
         known_spaces: Callable[[], frozenset[str]],
         legacy_token: str | None = None,
         allow_legacy_token: bool = False,
+        probe_token: str | None = None,
     ) -> None:
         self._path = path
+        self._probe = probe_token if path is not None else None
         self._known_spaces = known_spaces
         self._legacy = legacy_token if (path is None or allow_legacy_token) and legacy_token else None
         self._pairs: tuple[tuple[Client, bytes], ...] = ()
         self._stamp: tuple[int, int] | None = None
         if path is not None:
             self._reload()
-            if not self._pairs and self._legacy is None:
+            if not self._pairs and self._legacy is None and self._probe is None:
                 raise ClientsFileError(f"{path} holds no client and the legacy token is not allowed: nobody could authenticate")
 
     @property
@@ -236,4 +255,6 @@ class ClientRegistry:
                 found = client
         if found is None and self._legacy is not None and compare_digest(key.encode("utf-8"), self._legacy.encode("utf-8")):
             found = LEGACY_CLIENT
+        if found is None and self._probe is not None and compare_digest(key.encode("utf-8"), self._probe.encode("utf-8")):
+            found = Client(PROBE_CLIENT_ID, None, frozenset())
         return found

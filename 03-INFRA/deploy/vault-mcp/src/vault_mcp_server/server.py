@@ -266,6 +266,7 @@ def create_app() -> Any:
         known_spaces=lambda: vault.space_names(),
         legacy_token=settings.vault_token,
         allow_legacy_token=settings.allow_legacy_token,
+        probe_token=settings.probe_token,
     )
 
     async def homepage(_: Request) -> JSONResponse:
