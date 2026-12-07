@@ -62,10 +62,9 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
     StepTimeout, UpdateError, UpdateRefused,
 )
 from nexgen_core.updater_view import ModuleView  # noqa: E402
-from nexgen_core.paths import resolve_state_dir  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_repo, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_memory, updater_repo, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -150,49 +149,23 @@ def _release_verdict(engine_repo: Path, target: str) -> TagVerdict:
 
 
 def _state_dir(env: Mapping[str, str]) -> Path:
-    """The machine state directory of the environment the updater was given.
-
-    Read from `env`, not from the process: the heartbeat (and the tests) hand
-    the updater a mapping built for one install, and the lock and the
-    rejected-release memory must live with that install, not with whatever the
-    process happens to inherit.
-    """
-    explicit = env.get("AGENT_STATE_DIR")
-    return resolve_state_dir(override=Path(explicit) if explicit else None)
+    return updater_memory.state_dir(_host, env)
 
 
 def _read_rejected(state_dir: Path) -> dict[str, Any]:
-    try:
-        data = json.loads((state_dir / REJECTED_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return updater_memory.read_rejected(_host, state_dir)
 
 
 def _record_rejected(state_dir: Path, target: str, reason: str) -> None:
-    try:
-        atomic_write_text(
-            state_dir / REJECTED_FILE,
-            json.dumps({"target": target, "reason": reason[:500], "at": time.time()}, indent=2) + "\n",
-        )
-    except OSError:
-        pass  # remembering is a courtesy; failing to would only mean one retry
+    return updater_memory.record_rejected(_host, state_dir, target, reason)
 
 
 def _clear_rejected(state_dir: Path) -> None:
-    try:
-        (state_dir / REJECTED_FILE).unlink()
-    except OSError:
-        pass
+    return updater_memory.clear_rejected(_host, state_dir)
 
 
 def _read_ceiling(state_dir: Path) -> str:
-    """The ceiling this machine's owner chose; anything unreadable is "patch"."""
-    try:
-        value = (state_dir / CEILING_FILE).read_text(encoding="utf-8").strip().lower()
-    except OSError:
-        return "patch"
-    return value if value in CEILINGS else "patch"
+    return updater_memory.read_ceiling(_host, state_dir)
 
 
 def _assert_mergeable(engine_repo: Path, data_repo: Path, target: str, *, split_topology: bool) -> None:
@@ -290,28 +263,8 @@ def _doctor(entry: list[str], *, data_repo: Path) -> tuple[int | None, int]:
     return DoctorOutcome(number["FAIL"], result.returncode, number["OK"], number["WARN"])
 
 
-def _assert_within_unattended_ceiling(current: str, target: str, ceiling: str = "patch") -> None:
-    """Refuses an unattended jump larger than this machine's ceiling.
-
-    The ceiling defaults to the smallest possible jump: same major, same
-    minor. A minor or major release changes behaviour a human has not read
-    about yet, so unattended mode declines it. A machine whose owner also
-    writes the releases can raise it to "minor" (`--set-unattended-ceiling`);
-    a major release is never taken unattended. The message names the
-    recovery -- running the interactive command by hand -- not the check
-    that failed, per the self-upgrader's contract.
-    """
-    current_major, current_minor, _ = update_channel.version_tuple(current)
-    target_major, target_minor, _ = update_channel.version_tuple(target)
-    allowed = target_major == current_major and (ceiling == "minor" or target_minor == current_minor)
-    if not allowed:
-        kind = "major" if target_major != current_major else "minor"
-        raise UpdateError(
-            f"unattended update refuses the jump from v{current} to {target} "
-            f"({kind} version change, this machine's ceiling is {ceiling}); recover by running "
-            f"'nexgen update --target {target.removeprefix('v')}' interactively "
-            "to review the release notes and confirm it by hand"
-        )
+def _assert_within_unattended_ceiling(current: str, target: str, ceiling: str = 'patch') -> None:
+    return updater_memory.assert_within_unattended_ceiling(_host, current, target, ceiling)
 
 
 def _confirm(input_fn: Callable[[str], str], *, current: str, target: str) -> bool:
@@ -505,11 +458,7 @@ def _present_notes(engine_repo: Path, current: str, target: update_channel.Targe
 
 
 def _remember_channel(state_dir: Path, channel: str) -> None:
-    """Records the choice; a state file that cannot be written is a note, never a rollback."""
-    try:
-        update_channel.write_channel(state_dir, channel)
-    except OSError as exc:  # nexgen: allow reason="a state file that cannot be written must not undo an update that already worked"
-        print(f"nexgen update: WARNING: the channel choice was not recorded ({exc})", file=sys.stderr)
+    return updater_memory.remember_channel(_host, state_dir, channel)
 
 
 def _gate_on_signature(args: argparse.Namespace, target: update_channel.TargetPlan, verdict: TagVerdict) -> None:
@@ -562,17 +511,7 @@ def _stop_if_settled(
 
 
 def _rolled_back_before(state_dir: Path, target: str) -> bool:
-    """True when an unattended update of this exact target already failed and was undone.
-
-    `target` is the commit `_record_rejected` stores, not the moving channel's label.
-    """
-    if _read_rejected(state_dir).get("target") != target:
-        return False
-    print(
-        f"{target} was rolled back after a failed unattended update; unattended updates skip it. "
-        f"Review it, then run 'nexgen update --target {target.removeprefix('v')}' to try again."
-    )
-    return True
+    return updater_memory.rolled_back_before(_host, state_dir, target)
 
 
 def _report_success(report: Report, target: update_channel.TargetPlan, post_fail: int | None) -> None:
