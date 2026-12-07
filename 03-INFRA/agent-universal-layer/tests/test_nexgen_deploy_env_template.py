@@ -22,7 +22,8 @@ def _template_assignments() -> set[str]:
 def _demanded() -> dict[str, str]:
     found: dict[str, str] = {}
     for compose in DEPLOY.glob("*/docker-compose.yml"):
-        for name in REQUIRED_IN_COMPOSE.findall(compose.read_text(encoding="utf-8")):
+        active = [line for line in compose.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#")]
+        for name in REQUIRED_IN_COMPOSE.findall(" ".join(active)):
             found.setdefault(name, f"{compose.parent.name}/docker-compose.yml")
     for script in DEPLOY.glob("*.sh"):
         for name in ENSURED_BY_SCRIPT.findall(script.read_text(encoding="utf-8")):
