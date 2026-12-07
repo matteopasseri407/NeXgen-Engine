@@ -82,13 +82,7 @@ def _last_sync_at(home: Path) -> str | None:
         return None
 
 
-def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
-    """Gathers structured system and engine state."""
-    home = resolve_home()
-    vault = resolve_vault_data(home, vault_data)
-    engine_root = resolve_engine_root(home)
-
-    # Runtimes detected
+def _detect_runtimes(home: Path) -> list[str]:
     runtimes = []
     if (home / ".claude").exists() or (home / ".claude.json").exists():
         runtimes.append("Claude Code")
@@ -102,17 +96,10 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
 
     runtimes.extend(label for name, label in (("openclaw", "OpenClaw"), ("dsh", "DeepSeek Harness"))
                     if REGISTRY[name].is_installed(home))
-    if not runtimes:
-        runtimes = ["Standard CLI"]
+    return runtimes or ["Standard CLI"]
 
-    # Modules
-    m_states = []
-    try:
-        m_states = modules_state(vault, engine_root)
-    except Exception:  # noqa: BLE001 - info tolerates unreadable state
-        pass
 
-    # Secrets store check
+def _secrets_status(vault: Path, home: Path) -> str:
     secrets_age = vault / "99-SECRETS" / "secrets.yaml.age"
     secrets_env = home / ".config" / "nexgen" / "secrets.env"
     secrets_key = home / ".config" / "nexgen" / "secrets" / "identity.agekey"
@@ -125,8 +112,10 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
             secrets_status = "age (enrolled, needs materialize)"
         else:
             secrets_status = "age (encrypted, unenrolled host)"
+    return secrets_status
 
-    # Doctor quick summary
+
+def _doctor_summary(vault: Path, home: Path, engine_root: Path) -> str:
     doctor_status = "operational"
     try:
         from nexgen_core.doctor import Doctor
@@ -139,22 +128,47 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
             doctor_status += f", {len(report.warnings)} warnings"
     except Exception:  # noqa: BLE001 - info tolerates unreadable state
         doctor_status = "not evaluated"
+    return doctor_status
 
-    # Notes count
+
+def _count_notes(vault: Path) -> int:
     notes_count = 0
     if vault.is_dir():
         try:
             notes_count = len(list(vault.rglob("*.md")))
         except OSError:
             pass
+    return notes_count
 
-    extensions: dict[str, Any] = {}
+
+def _collect_extensions(home: Path, vault: Path, engine_root: Path) -> dict[str, Any]:
     try:
         from nexgen_core import extensions as ext
 
-        extensions = ext.collect(home=home, vault_data=vault, engine_root=engine_root)
+        return ext.collect(home=home, vault_data=vault, engine_root=engine_root)
     except Exception:  # noqa: BLE001 - info tolerates unreadable state
-        extensions = {"errors": [t("could not read the installed connectors and skills")]}
+        return {"errors": [t("could not read the installed connectors and skills")]}
+
+
+def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
+    """Gathers structured system and engine state."""
+    home = resolve_home()
+    vault = resolve_vault_data(home, vault_data)
+    engine_root = resolve_engine_root(home)
+
+    runtimes = _detect_runtimes(home)
+
+    # Modules
+    m_states = []
+    try:
+        m_states = modules_state(vault, engine_root)
+    except Exception:  # noqa: BLE001 - info tolerates unreadable state
+        pass
+
+    secrets_status = _secrets_status(vault, home)
+    doctor_status = _doctor_summary(vault, home, engine_root)
+    notes_count = _count_notes(vault)
+    extensions = _collect_extensions(home, vault, engine_root)
 
     return {
         "version": __version__,
@@ -247,13 +261,8 @@ def _extension_lines(ext: dict[str, Any], show_all: bool) -> list[str]:
     return out
 
 
-def render_info(as_json: bool = False, vault_data: Path | None = None, show_all: bool = False) -> str:
-    info = get_engine_info(vault_data)
-    if as_json:
-        return json.dumps(info, indent=2)
-
-    out = []
-    out.append("")
+def _banner(info: dict[str, Any]) -> list[str]:
+    out = [""]
 
     header_right = [
         f"{C_BOLD}{C_WHITE}neXgen Engine{C_RESET}  {C_EMERALD}v{info['version']}{C_RESET}",
@@ -274,7 +283,11 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
     out.append("")
     out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
     out.append("")
+    return out
 
+
+def _planes(info: dict[str, Any]) -> list[str]:
+    out = []
     # Section 1: The Three Planes
     out.append(f"  {C_EMERALD}{C_BOLD}PLANES & RUNTIMES{C_RESET}")
     runtimes_str = ", ".join(info["runtimes"])
@@ -282,7 +295,11 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
     out.append(f"  {C_SLATE}• Configuration:{C_RESET} 4 Target Runtimes ({C_WHITE}{runtimes_str}{C_RESET})")
     out.append(f"  {C_SLATE}• Memory:{C_RESET}        KnowledgeVault (CAS per-section lock, Git versioned)")
     out.append("")
+    return out
 
+
+def _modules_overview(info: dict[str, Any]) -> list[str]:
+    out = []
     # Section 2: Modules Overview
     out.append(f"  {C_EMERALD}{C_BOLD}MODULES (CATALOG & PER-MACHINE STATE){C_RESET}")
     if info["modules"]:
@@ -297,9 +314,11 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
     else:
         out.append(f"  {C_SLATE}• State:{C_RESET}         {C_SLATE}No modules declared yet (run 'nexgen modules list'){C_RESET}")
     out.append("")
+    return out
 
-    out.extend(_extension_lines(info.get("extensions", {}), show_all))
 
+def _security_and_footer(info: dict[str, Any]) -> list[str]:
+    out = []
     # Section 3: Security & Health
     out.append(f"  {C_EMERALD}{C_BOLD}SECURITY & DIAGNOSTICS{C_RESET}")
     out.append(f"  {C_SLATE}• Secrets Store:{C_RESET} {info['secrets']}")
@@ -309,7 +328,19 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
     footer = t("Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix")
     out.append(f"  {C_DIM}{footer}{C_RESET}")
     out.append("")
+    return out
 
+
+def render_info(as_json: bool = False, vault_data: Path | None = None, show_all: bool = False) -> str:
+    info = get_engine_info(vault_data)
+    if as_json:
+        return json.dumps(info, indent=2)
+
+    out = _banner(info)
+    out.extend(_planes(info))
+    out.extend(_modules_overview(info))
+    out.extend(_extension_lines(info.get("extensions", {}), show_all))
+    out.extend(_security_and_footer(info))
     return "\n".join(out)
 
 
