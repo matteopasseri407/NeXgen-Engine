@@ -2,7 +2,7 @@
 # SKILLS MANIFEST (example)  ·  agent-universal-layer — single source of truth
 # ----------------------------------------------------------------------------
 # Copy this file to `skills.manifest.yaml` in the same folder, then edit it to
-# declare every "chosen" skill ONCE. `skills-sync.py` materializes each entry
+# declare every "chosen" skill ONCE. `nexgen sync` materializes each entry
 # into the non-discovered library `~/.agents/skill-library/` and builds only the
 # runtime views you deliberately ask for. You choose here; the rest is synced.
 #
@@ -12,9 +12,8 @@
 # Workflow ("choose a skill once -> it's everywhere"):
 #   1. add an entry under `skills:` below
 #   2. git commit + push (so every machine sees it)
-#   3. on each machine: git pull && python3 03-INFRA/scripts/skills-sync.py --apply
-#      (Windows: py -3 03-INFRA/scripts/skills-sync.py --apply; or let
-#       `agent-sync guard` run it for you)
+#   3. on each machine: git pull && nexgen skill sync
+#      (or let the hourly check run it for you)
 #
 # RULES (these mirror the MCP manifest, mcp/manifest.yaml):
 #   origin: engine  -> shipped WITH the engine and read straight from the
@@ -32,8 +31,8 @@
 #   targets:  the runtimes that surface the skill natively. claude, codex and
 #             antigravity each get a per-skill view: none of the three reads
 #             the shared ~/.agents/skills root, so a skill without its target
-#             here is discoverable nowhere in that CLI. Only opencode and
-#             openclaw read the shared roots (their target just verifies
+#             here is discoverable nowhere in that CLI. Only opencode
+#             reads the shared roots (its target just verifies
 #             discoverability). Skills kept out of every eager view are still
 #             reachable through the universal `agent-skill find|show` command.
 #   exposure: manual/lazy (default — loaded on demand via the catalog) or
@@ -44,9 +43,9 @@
 #             every sync; loading is routed by INDEX.md + on-demand reads.)
 #
 # ADDITIVE by design: unregistered legacy skills are never deleted.
-# `skills-sync.py --apply --migrate-legacy` quarantines them locally, out of the
+# `nexgen skill sync --migrate-legacy` quarantines them locally, out of the
 # discovery roots, until you promote or discard them.
-# Per-owner / team skills (only sync on their owner's machine): see docs/team.md.
+# Per-owner / team skills (only sync on their owner's machine): see docs/lazy-skills.md.
 # ============================================================================
 
 skills:
@@ -63,9 +62,6 @@ skills:
   #                              ("/name" in the Antigravity TUI).
   #   targets: [opencode]     -> writes nothing (OpenCode reads the shared
   #                              roots); sync only verifies discoverability.
-  #   targets: [openclaw]     -> same shared catalog: OpenClaw discovers
-  #                              ~/.agents/skills itself, so this names the
-  #                              runtime without a folder of its own.
   # These are `origin: engine`: they live in the engine, not in your data, so
   # upgrading the engine upgrades them and no copy can go stale behind you.
   # Naming rule: a command that acts on YOUR MEMORY keeps the vault- prefix,
@@ -90,11 +86,6 @@ skills:
     targets: [claude, codex, antigravity, opencode]
     exposure: core
 
-  nexgen-council:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: core
-
   nexgen-discipline:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
@@ -115,25 +106,69 @@ skills:
     targets: [claude, codex, antigravity, opencode]
     exposure: core
 
-  vault-doctor:
+  # Governs this machine from a chat on a phone: the commands that answer in JSON
+  # without prompting, and the rule that every write is shown, confirmed and checked.
+  nexgen-machine-manager:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
-    exposure: manual
-
-  vault-council:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: manual
-
-  vault-update:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: manual
+    exposure: core
 
   vault-map:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
     exposure: core
+
+  # --- skills born from splitting the instruction file --------------------
+  # The core AGENTS.md keeps one line per skill; the procedure lives here and is
+  # read only when its trigger matches. Engine-owned, so an upgrade updates them.
+  nexgen-working-style:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-orchestrate:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-browser-and-web:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-layer-sync:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  vault-write-rules:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-secrets:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  # --- skills of optional modules: declared OFF (targets: []) ----------------
+  # The engine cannot tie a skill to a module, so each ships switched off. Turn
+  # one on only where its module or server is on:
+  #   nexgen skill target <name> <cli> on
+  nexgen-n8n:
+    origin: engine
+    targets: []
+    exposure: manual
+
+  nexgen-firecrawl:
+    origin: engine
+    targets: []
+    exposure: manual
+
+  nexgen-ocr:
+    origin: engine
+    targets: []
+    exposure: manual
 
   # --- example: a third-party skill, inventoried by pinned commit ------------
   # some-third-party-skill:

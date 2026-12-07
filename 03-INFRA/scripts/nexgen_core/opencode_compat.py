@@ -19,6 +19,8 @@ from functools import lru_cache
 
 from .processes import probe_environment
 
+from nexgen_core.processes import no_window_kwargs
+
 _V2_PLURAL_KEY = "permissions"
 _V1_SINGULAR_KEY = "permission"
 
@@ -37,6 +39,7 @@ def _probe(binary: str) -> str | None:
                 timeout=10,
                 check=False,
                 env=env,
+                **no_window_kwargs(),
             ).stdout
     except (OSError, subprocess.SubprocessError):  # nexgen: allow reason="a binary that cannot be started has no version to report, and the caller reads that as V1"
         return None

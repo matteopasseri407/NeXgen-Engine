@@ -9,6 +9,7 @@ from nexgen_core.i18n import t
 from nexgen_core.paths import skills_manifest
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.skill_manifest import belongs_here
+from nexgen_core.skill_sources import is_foreign_skill
 from nexgen_core.skills import SkillMaterializer, is_safe_skill_name
 
 
@@ -53,7 +54,7 @@ def check_skill_library_and_index(vault_data: Path, home: Path) -> CheckOutcome:
             id="skills.index_present",
             severity=Severity.BROKEN,
             message=t("The skill catalog (~/.agents/skills/INDEX.md) is not present."),
-            action=t("Run 'agent-sync apply' to materialize the skills and regenerate the index."),
+            action=t("Run 'nexgen sync' to materialize the skills and regenerate the index."),
             remedy=remedy,
         )
 
@@ -76,9 +77,8 @@ _TARGET_VIEW_ATTRS: dict[str, tuple[str, ...]] = {
     # both hold its view, so both are checked.
     "codex": ("active_dir", "codex_dir"),
     "opencode": ("active_dir", "opencode_dir", "opencode_native_dir"),
-    # OpenClaw discovers `~/.agents/skills` on its own ("agents-skills-personal"):
-    # the shared catalog is its native view, with no folder of its own.
     "openclaw": ("active_dir",),
+    "dsh": ("active_dir",),
 }
 
 
@@ -113,7 +113,7 @@ def check_skill_library_symlinks(home: Path) -> CheckOutcome:
                 "Skill library entry/entries with a broken or self-referential symlink: {entries}.",
                 entries=", ".join(broken),
             ),
-            action=t("Run 'agent-sync apply' (skills-sync) to regenerate the library; remove the entries manually if they stay broken."),
+            action=t("Run 'nexgen sync' to regenerate the library; remove the entries manually if they stay broken."),
         )
     return CheckOutcome(
         id="skills.library_symlinks",
@@ -136,7 +136,7 @@ def check_skills_out_of_manifest(vault_data: Path, home: Path) -> CheckOutcome:
     materialized = {p.name for p in _library_skill_entries(library_dir)}
     declared = set(mat.load_manifest().keys())
 
-    stray = sorted(materialized - declared)
+    stray = sorted(name for name in materialized - declared if not is_foreign_skill(name))
     if stray:
         allowed = _skills_orphans_allowlist(vault_data)
         visible = [name for name in stray if name not in allowed]
@@ -197,7 +197,7 @@ def check_skills_not_materialized(vault_data: Path, home: Path) -> CheckOutcome:
             id="skills.declared_but_not_materialized",
             severity=Severity.BROKEN,
             message=t("Skills declared in the manifest but not materialized: {skills}.", skills=", ".join(missing)),
-            action=t("Run 'agent-sync apply' (skills-sync) to materialize them."),
+            action=t("Run 'nexgen sync' to materialize them."),
             remedy=remedy,
         )
     return CheckOutcome(
@@ -247,7 +247,7 @@ def check_engine_starter_views(vault_data: Path, home: Path) -> CheckOutcome:
                 "Engine starter command(s) not materialized as an active view: {commands}.",
                 commands=", ".join(missing),
             ),
-            action=t("Run 'agent-sync apply' (skills-sync) to regenerate the views."),
+            action=t("Run 'nexgen sync' to regenerate the views."),
             remedy=remedy,
         )
     return CheckOutcome(
@@ -320,6 +320,27 @@ def check_skills_manifest_semantics(vault_data: Path, home: Path) -> CheckOutcom
     )
 
 
+def _compare_skill_pins(mat: SkillMaterializer, recorded: dict[str, str]) -> tuple[list[str], list[str]]:
+    """Find stale and unrecorded pins in manifest order."""
+    stale: list[str] = []
+    unknown: list[str] = []
+    for name, entry in mat.load_manifest().items():
+        if entry.origin == "github":
+            pin = entry.commit or ""
+        elif entry.origin == "installer":
+            pin = entry.version or ""
+        else:
+            continue
+        if not pin:
+            continue
+        seen = recorded.get(name)
+        if seen is None:
+            unknown.append(name)
+        elif seen != pin:
+            stale.append(f"{name} (manifest {pin[:12]}, materialized {seen[:12]})")
+    return stale, unknown
+
+
 def check_skills_pin_freshness(vault_data: Path, home: Path) -> CheckOutcome:
     """The library must hold the manifest's pin, not a stale fetch's bytes.
 
@@ -347,29 +368,14 @@ def check_skills_pin_freshness(vault_data: Path, home: Path) -> CheckOutcome:
             message=t("The skill version record cannot be read or is invalid."),
             action=t("Inspect and repair installed-skill-versions.json before syncing skills."),
         )
-    stale: list[str] = []
-    unknown: list[str] = []
-    for name, entry in mat.load_manifest().items():
-        if entry.origin == "github":
-            pin = entry.commit or ""
-        elif entry.origin == "installer":
-            pin = entry.version or ""
-        else:
-            continue
-        if not pin:
-            continue
-        seen = recorded.get(name)
-        if seen is None:
-            unknown.append(name)
-        elif seen != pin:
-            stale.append(f"{name} (manifest {pin[:12]}, materialized {seen[:12]})")
+    stale, unknown = _compare_skill_pins(mat, recorded)
 
     if stale:
         return CheckOutcome(
             id="skills.pin_freshness",
             severity=Severity.WARN,
             message=t("Third-party skills materialized at an older pin than the manifest: {skills}.", skills=", ".join(sorted(stale))),
-            action=t("Run 'agent-sync apply' (skills-sync) to fetch the declared pins."),
+            action=t("Run 'nexgen sync' to fetch the declared pins."),
             remedy=remedy,
         )
     if unknown:
@@ -377,7 +383,7 @@ def check_skills_pin_freshness(vault_data: Path, home: Path) -> CheckOutcome:
             id="skills.pin_freshness",
             severity=Severity.WARN,
             message=t("Third-party skills with no recorded pin (freshness unknown until the next sync): {skills}.", skills=", ".join(sorted(unknown))),
-            action=t("Run 'agent-sync apply' (skills-sync) once to record the materialized pins."),
+            action=t("Run 'nexgen sync' once to record the materialized pins."),
             remedy=remedy,
         )
     return CheckOutcome(
@@ -424,7 +430,7 @@ def check_skill_view_drift(vault_data: Path, home: Path) -> CheckOutcome:
             severity=Severity.WARN,
             message=t("Skill views that no longer hold the bytes of their library entry: {views}.",
                       views=", ".join(sorted(drifted))),
-            action=t("Run 'agent-sync apply' (skills-sync): it rewrites the view from the library, and a copy "
+            action=t("Run 'nexgen sync': it rewrites the view from the library, and a copy "
                      "with an edit of yours is set aside with a backup first."),
         )
     return CheckOutcome(

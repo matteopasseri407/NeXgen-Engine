@@ -41,7 +41,7 @@ Una riga per decisione: data, cosa, perché. Gli agent la leggono e non la rimet
 def _config_text(smoke: str) -> str:
     return ("# Limiti e opzioni della disciplina di questo progetto (valgono i valori già committati).\n"
             f"smoke_command = {json.dumps(smoke, ensure_ascii=False)}  # il comando che prova il programma davvero\n"
-            "# review_paths = []  # percorsi di produzione che richiedono una revisione se la modifica è complessa\n")
+            "# review_paths = []  # percorsi di produzione critici: un commit che li cambia porta un test nello stesso commit\n")
 
 
 def _install_hook(hooks: Path, name: str) -> tuple[str, bool]:

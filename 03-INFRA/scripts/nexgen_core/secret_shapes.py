@@ -2,7 +2,7 @@
 
 Four places used to decide that for themselves: the connector manifest guard refused values that
 looked like credentials, the lazy-mcp proxy hid them in a child's stderr, the vault-mcp server hid
-them in search snippets, and the leak-scan gate blocked them in commits and Council briefs. Each
+them in search snippets, and the leak-scan gate blocked them in commits. Each
 list was written when its author needed it, so each knew a different set of providers: a GitHub
 fine-grained token or an Anthropic key was refused by one and printed by another.
 

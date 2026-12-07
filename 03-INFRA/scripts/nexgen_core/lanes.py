@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 
 from nexgen_core.git_ops import run_git
+from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 
 INTEGRATION_REF = "developer"
 
@@ -84,7 +86,7 @@ def sync_developer(repository: str) -> int:
     GitHub creates the merge commit, retaining its verified signing identity.
     """
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", repository):
-        print("Repository GitHub non valido.", file=sys.stderr)
+        print(t("Invalid GitHub repository."), file=sys.stderr)
         return 1
     try:
         result = subprocess.run(
@@ -92,12 +94,13 @@ def sync_developer(repository: str) -> int:
              "-f", "base=developer", "-f", "head=main",
              "-f", "commit_message=Merge main into developer"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=120,
+            **no_window_kwargs(),
         )
     except (OSError, subprocess.TimeoutExpired):
-        print("Riallineamento non verificato. Controlla il workflow sync-developer su GitHub.", file=sys.stderr)
+        print(t("Realignment not verified. Check the sync-developer workflow on GitHub."), file=sys.stderr)
         return 1
     if result.returncode:
-        print("Riallineamento fermato. Controlla il merge main verso developer su GitHub.", file=sys.stderr)
+        print(t("Realignment stopped. Check the merge of main into developer on GitHub."), file=sys.stderr)
         return 1
     if result.stdout.strip():
         try:
@@ -106,11 +109,11 @@ def sync_developer(repository: str) -> int:
             if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
                 raise ValueError("invalid merge sha")
         except (ValueError, KeyError, TypeError):
-            print("Risposta del merge non verificabile. Controlla developer su GitHub.", file=sys.stderr)
+            print(t("The merge answer cannot be verified. Check developer on GitHub."), file=sys.stderr)
             return 1
-        print(f"Developer riallineato a main: {sha[:12]}.")
+        print(t("Developer realigned to main: {sha}.", sha=sha[:12]))
     else:
-        print("Developer include gia main.")
+        print(t("Developer already includes main."))
     return 0
 
 

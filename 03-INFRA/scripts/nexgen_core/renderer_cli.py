@@ -20,6 +20,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import adopt_plan  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.config import load_mcp_manifest  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.jsonc import parse_jsonc  # noqa: E402 - sys.path shim for cloned checkout
@@ -29,7 +30,6 @@ from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkou
     claude_config,
     claude_desktop_config,
     codex_config,
-    openclaw_config,
     opencode_config_candidates,
     resolve_home,
 )
@@ -57,7 +57,6 @@ def _cli_config_path(cli: str) -> Path:
         "codex": codex_config(HOME),
         "antigravity": antigravity_config(HOME),
         "opencode": _renderer().opencode_config_path(),
-        "openclaw": openclaw_config(HOME),
     }[cli]
 
 
@@ -120,6 +119,7 @@ def cmd_write(cli: str) -> int:
         "antigravity": r.render_antigravity,
         "opencode": r.render_opencode,
         "openclaw": r.render_openclaw,
+        "dsh": r.render_dsh,
     }
     try:
         ok, msg = funcs[cli](write=True)
@@ -182,7 +182,7 @@ def cmd_reset(cli: str) -> int:
     path.unlink()
     print(">>> " + t(
         "RESET {cli}: removed {name} (backup {backup}). Undo with: render.py --revert {cli}. "
-        "Reprovision clean with: agent-sync apply (or render.py --write {cli}).",
+        "Reprovision clean with: nexgen sync (or render.py --write {cli}).",
         cli=cli, name=path.name, backup=bak.name,
     ))
     return 0
@@ -253,118 +253,17 @@ def _bearer_var(auth_header: Any) -> str | None:
 
 
 def _adopt_entry(cli: str, spec: dict) -> dict:
-    """Best-effort inverse of r_<cli>: from the live structure to a manifest stub."""
-    entry: dict[str, Any] = {}
-    args = spec.get("args")
-    if cli in ("claude", "claude-desktop", "opencode", "openclaw"):
-        if spec.get("type") == "http" or "url" in spec:
-            entry["transport"] = "http"
-            entry["url"] = spec.get("url")
-            var = _bearer_var((spec.get("headers") or {}).get("Authorization"))
-            if var:
-                entry["auth"] = {"env": var}
-        else:
-            entry["transport"] = "stdio"
-            command = spec.get("command")
-            if isinstance(command, list) and command:
-                entry["command"] = command[0]
-                if command[1:]:
-                    entry["args"] = command[1:]
-            else:
-                entry["command"] = command
-            if args:
-                # The Desktop app keeps args separate from the command;
-                # the CLI's array form above stays the fallback.
-                entry["args"] = args
-            env = spec.get("env") if cli in ("claude", "claude-desktop", "openclaw") else spec.get("environment")
-            if env:
-                entry["env"] = env
-    elif cli == "codex":
-        if "url" in spec:
-            entry["transport"] = "http"
-            entry["url"] = spec.get("url")
-            token_ref = spec.get("bearer_token_env_var")
-            if token_ref:
-                entry["auth"] = {"env": token_ref}
-            elif spec.get("bearer_token"):
-                entry["auth"] = {"env": LITERAL_SECRET}
-        else:
-            entry["transport"] = "stdio"
-            entry["command"] = spec.get("command")
-            if args:
-                entry["args"] = args
-            if spec.get("env"):
-                entry["env"] = spec["env"]
-    elif cli == "antigravity":
-        args = args or []
-        bridged = spec.get("command") in ("node", "node.exe") and any(
-            "mcp-http-bridge" in str(a) for a in args
-        )
-        if bridged:
-            entry["transport"] = "http"
-            if len(args) >= 3:
-                entry["url"] = args[1]
-                entry["auth"] = {"env": args[2]}
-        else:
-            entry["transport"] = "stdio"
-            entry["command"] = spec.get("command")
-            if args:
-                entry["args"] = args
-            if spec.get("env"):
-                entry["env"] = spec["env"]
-    # Scrubbed for every CLI: this entry feeds the printed stub and `--apply`.
-    entry = _scrub_desktop_entry(entry)
-    if cli == "claude-desktop":
-        # The Desktop app never mounts by `targets` (default-deny allowlist);
-        # resolution reuses the CLI's, so an adopted entry starts there and
-        # the reviewer opts it in with `desktop_allow: true` plus
-        # `readonly: true`, or with `desktop_allow: write` for a writer.
-        entry["targets"] = ["claude"]
-    else:
-        entry["targets"] = [cli]
-    return entry
+    """Translate one live entry using the original module callbacks."""
+    from nexgen_core import renderer_adopt_entry
+
+    return renderer_adopt_entry.adopt_entry(cli, spec, _bearer_var, _scrub_desktop_entry, LITERAL_SECRET)
 
 
 def _validate_stub_entry(name: str, entry: dict) -> str | None:
-    """Semantic validation of an adopted stub: reason if hostile, None if sane.
+    """Validate one stub before it is shown or written."""
+    from nexgen_core import renderer_adopt_entry
 
-    The stub is generated from a live config someone (or something) else
-    wrote, and it is about to be shown as YAML to paste, or written into
-    the canonical manifest. Structural validity beyond "it parsed" is what
-    keeps an injection out: a server name that means something else in
-    YAML, a command that is not a single plain string, a URL whose scheme
-    is not http(s), arguments or env values carrying newlines are all
-    refused here, on both the stdout path and the --apply path.
-    """
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
-        return f"server name {name!r} is not a safe manifest key"
-    transport = entry.get("transport")
-    if transport not in ("stdio", "http"):
-        return f"{name}: unknown transport {transport!r}"
-    url = entry.get("url")
-    if transport == "http":
-        if not isinstance(url, str) or not url.startswith(("http://", "https://")):
-            return f"{name}: http transport requires an http(s) URL, got {url!r}"
-    command = entry.get("command")
-    if transport == "stdio":
-        if not isinstance(command, str) or not command.strip():
-            return f"{name}: stdio transport requires a non-empty command string"
-        if "\n" in command:
-            return f"{name}: command carries a newline"
-    for arg in entry.get("args") or []:
-        if not isinstance(arg, str) or "\n" in arg:
-            return f"{name}: args must be single-line strings"
-    env = entry.get("env")
-    if env is not None:
-        if not isinstance(env, dict):
-            return f"{name}: env must be a map"
-        for key, value in env.items():
-            if not isinstance(key, str) or not isinstance(value, str) or "\n" in value:
-                return f"{name}: env must map names to single-line strings"
-    auth = entry.get("auth")
-    if auth is not None and not (isinstance(auth, dict) and isinstance(auth.get("env"), str)):
-        return f"{name}: auth must reference an environment variable name"
-    return None
+    return renderer_adopt_entry.validate_stub_entry(name, entry, re)
 
 
 def _emit_manifest_stub(name: str, entry: dict) -> str:
@@ -406,13 +305,36 @@ def _load_live(cli: str) -> dict | None:
             d = parse_jsonc(text) if path.suffix == ".jsonc" else json.loads(text)
             mcp = d.get("mcp", {})
             return mcp.get("servers", mcp)
-        if cli == "openclaw":
-            mcp = json.loads(text).get("mcp", {})
-            return mcp.get("servers", {}) if isinstance(mcp, dict) else {}
     except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
         print(">>> STOP: " + t("{name} is not valid JSON/TOML ({error}). Restore a .bak-* backup before retrying.", name=path.name, error=exc), file=sys.stderr)
         sys.exit(2)
     return {}
+
+
+def replace_manifest_text(manifest_path: Path, raw_text: str, new_text: str) -> tuple[bool, str, Path | None]:
+    """Backup, validate the candidate, swap it in: the one write-out every manifest edit shares.
+
+    `mcp add`, `mcp target` and `mcp remove` all reach the disk through here, so
+    "a manifest that never existed in an invalid state" is one rule, not three.
+    The candidate is validated from a tmpfile BEFORE the replacement; the `.bak`
+    covers the window a crash could otherwise leave open.
+    """
+    bak = _secure_backup(manifest_path, raw_text)
+    candidate = manifest_path.with_name(f"{manifest_path.name}.{os.getpid()}.candidate")
+    try:
+        _atomic_write_text(candidate, new_text)
+        load_mcp_manifest(candidate)
+    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
+        with contextlib.suppress(OSError):
+            candidate.unlink(missing_ok=True)
+        return False, t("the new entries would break the manifest ({error}); nothing was written.", error=exc), bak
+    try:
+        os.replace(candidate, manifest_path)
+    except OSError as exc:
+        with contextlib.suppress(OSError):
+            candidate.unlink(missing_ok=True)
+        return False, t("could not write the manifest ({error}); nothing changed.", error=exc), bak
+    return True, t("manifest updated"), bak
 
 
 def _insert_server_stubs_impl(manifest_path: Path, stubs: list[str]) -> tuple[bool, str, Path | None]:
@@ -468,25 +390,8 @@ def _insert_server_stubs_impl(manifest_path: Path, stubs: list[str]) -> tuple[bo
         new_lines = lines[:end] + [""] + stubs + lines[end:]
         new_text = "\n".join(new_lines) + ("\n" if raw_text.endswith("\n") else "")
 
-        bak = _secure_backup(manifest_path, raw_text)
-        # Validate the CANDIDATE, not the result: a tmpfile carrying the new
-        # text is loaded with the same loader the sync will use. Only after
-        # it proves valid does the atomic rename swap it in.
-        candidate = manifest_path.with_name(f"{manifest_path.name}.{os.getpid()}.candidate")
-        try:
-            _atomic_write_text(candidate, new_text)
-            load_mcp_manifest(candidate)
-        except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
-            with contextlib.suppress(OSError):
-                candidate.unlink(missing_ok=True)
-            return False, t("the new entries would break the manifest ({error}); nothing was written.", error=exc), bak
-        try:
-            os.replace(candidate, manifest_path)
-        except OSError as exc:
-            with contextlib.suppress(OSError):
-                candidate.unlink(missing_ok=True)
-            return False, t("could not write the manifest ({error}); nothing changed.", error=exc), bak
-        return True, t("manifest updated"), bak
+        ok, message, bak = replace_manifest_text(manifest_path, raw_text, new_text)
+        return ok, message, bak
     finally:
         lock.release()
 
@@ -497,52 +402,28 @@ def insert_server_stubs(manifest_path: Path, stubs: list[str]) -> tuple[bool, st
 
 def _cmd_adopt_impl(cli: str, apply: bool = False) -> int:
     """Finds live servers outside the manifest and proposes (or applies) their entries."""
-    manifest_path = _manifest_path()
-    try:
-        raw = load_mcp_manifest(manifest_path)
-        manifest_servers = raw.get("servers", {})
-    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
-        print(">>> STOP: " + t("invalid MCP manifest ({error}).", error=exc), file=sys.stderr)
-        return 2
-    live = _load_live(cli)
-    if live is None:
-        print(">>> " + t("{cli} config not present (not installed, or never launched): nothing to adopt.", cli=cli))
-        return 3
-    manifest_keys = {name.replace("-", "_") if cli == "codex" else name for name in manifest_servers}
-    extras = {k: v for k, v in live.items() if k not in manifest_keys}
-    if not extras:
-        print(">>> " + t("{cli}: every live server is already in the manifest -- nothing to adopt.", cli=cli))
-        return 0
-    stubs = []
-    for name in sorted(extras):
-        entry = _adopt_entry(cli, extras[name])
-        safe = dict(entry)
-        auth = safe.get("auth")
-        auth_env = auth.get("env") if isinstance(auth, dict) else None
-        if auth_env:
-            safe["auth"] = {"env": auth_env}
-        problem = _validate_stub_entry(name, safe)
-        if problem:
-            print(">>> STOP: " + t("the live config carries an entry I refuse to import ({reason}).", reason=problem), file=sys.stderr)
-            return 2
-        stubs.append(_emit_manifest_stub(name, safe))
+    u = sys.modules[__name__]
+    plan = adopt_plan.build(u, cli)
+    if plan.error:
+        print(">>> STOP: " + plan.error, file=sys.stderr)
+        return plan.code
+    if plan.note:
+        print(">>> " + plan.note)
+        return plan.code
     if apply:
-        if any("<AUTH>" in s for s in stubs):
-            print(">>> STOP: " + t("a server carries a literal secret (<AUTH>). Convert it to an env-var reference before adopting."), file=sys.stderr)
-            return 2
-        ok, message, bak = insert_server_stubs(manifest_path, stubs)
+        ok, message, bak = adopt_plan.apply(u, plan)
         if not ok:
             print(">>> STOP: " + message, file=sys.stderr)
             return 2
         print(">>> " + t(
             "adopted {count} servers into the manifest: {names}. Backup: {backup}. Review and commit.",
-            count=len(extras), names=", ".join(sorted(extras)), backup=bak.name,
+            count=len(plan.names), names=", ".join(plan.names), backup=bak.name,
         ))
         return 0
-    print(">>> " + t("{cli}: {count} servers in the live config but NOT in the manifest.", cli=cli, count=len(extras)))
+    print(">>> " + t("{cli}: {count} servers in the live config but NOT in the manifest.", cli=cli, count=len(plan.names)))
     print(">>> " + t("manifest.yaml STUB below -- review it, adjust it, then place it under 'servers:'. Secrets shown as <AUTH>."))
     print("servers:")
-    for stub in stubs:
+    for stub in plan.stubs:
         print(stub)
     print(">>> " + t("Rerun with --apply to add them under 'servers:' (backup + re-validation)."))
     return 0
@@ -555,7 +436,7 @@ def cmd_adopt(cli: str, apply: bool = False) -> int:
 def cmd_inventory() -> int:
     """Read-only scan of the MCP servers per CLI (used by agent-sync inventory)."""
     r = _renderer()
-    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode", "openclaw"):
+    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode", "openclaw", "dsh"):
         servers = r.load_resolved_servers(cli)
         names = ", ".join(sorted(servers)) if servers else t("(none)")
         print(f"  {cli}: {len(servers)} server -- {names}")

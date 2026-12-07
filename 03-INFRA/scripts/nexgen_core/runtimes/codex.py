@@ -31,6 +31,13 @@ from typing import Any
 
 from nexgen_core.paths import codex_home
 from nexgen_core.runtimes.base import GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
+from nexgen_core.save_reminders import (
+    SCRIPT_NAME,
+    ReminderSettings,
+    append_handler,
+    drop_handlers,
+    handler_registered,
+)
 
 _ADAPTER_NAME = "codex-guardrail-adapter.mjs"
 #: The event we register in hooks.json, and the label Codex uses for it in `[hooks.state]`.
@@ -42,6 +49,9 @@ _GUARDRAIL_MATCHER = "Bash"
 #: and lets the tool run.
 _BODY_TIMEOUT_SECONDS = 5
 _HOOK_TIMEOUT_SECONDS = 10
+
+#: The save reminders' events in hooks.json, and the argument the script takes for each.
+_REMINDER_EVENTS = {"PreCompact": "precompact", "Stop": "stop"}
 
 #: What `guardrail_trust` can answer, once the hook is registered.
 TRUSTED = "trusted"
@@ -99,17 +109,22 @@ def _load_hooks(path: Path) -> dict:
 
 
 def _register_guardrail_hook(entries: list[Any], command: str) -> str:
-    """Put our adapter's handler under PreToolUse, leaving every other hook exactly as it was.
+    """Put our adapter's handler under PreToolUse, leaving every other hook exactly where it was.
 
     Returns "added", "updated" or "" when the registration already matches the spec. The hook is
-    found by its command, never by its position: hooks.json also holds hand-written hooks (this
-    machine has three), and a group index says nothing about who wrote what. Only one group keeps
-    our command, because Codex runs every matching hook and a second copy would consult the body
+    found by its command, never by its position: hooks.json also holds hand-written hooks and
+    Orca's own, and a group index says nothing about who wrote what. Only one group keeps our
+    command, because Codex runs every matching hook and a second copy would consult the body
     twice per command.
+
+    A new group goes LAST, and a group already registered stays in its slot. Codex's consent is
+    positional: the `[hooks.state]` key is `<hooks.json>:<event>:<group index>:<handler index>`,
+    so putting ours first, or moving it, shifts every hook behind it onto a hash that was
+    accepted for another hook and asks each of their owners to accept again.
     """
     wanted = {"type": "command", "command": command, "timeout": _HOOK_TIMEOUT_SECONDS}
     kept: list[Any] = []
-    kept_ours = False
+    our_group: Any = None
     updated = False
     for group in entries:
         hooks = group.get("hooks") if isinstance(group, dict) else None
@@ -120,7 +135,7 @@ def _register_guardrail_hook(entries: list[Any], command: str) -> str:
         if not ours:
             kept.append(group)
             continue
-        if kept_ours:
+        if our_group is not None:
             # A duplicate of the group we already repaired: drop our handlers, and the group
             # itself when it held nothing else. Another tool's handler in it stays where it is.
             hooks[:] = [handler for handler in hooks if not any(handler is mine for mine in ours)]
@@ -128,7 +143,7 @@ def _register_guardrail_hook(entries: list[Any], command: str) -> str:
                 kept.append(group)
             updated = True
             continue
-        kept_ours = True
+        our_group = group
         kept.append(group)
         if len(ours) > 1:
             hooks[:] = [handler for handler in hooks if handler is ours[0] or not any(handler is mine for mine in ours[1:])]
@@ -138,13 +153,11 @@ def _register_guardrail_hook(entries: list[Any], command: str) -> str:
             ours[0].update(wanted)
             group["matcher"] = _GUARDRAIL_MATCHER
             updated = True
-    if updated:
-        entries[:] = kept
-        return "updated"
-    if kept_ours:
-        return ""
-    entries.append({"matcher": _GUARDRAIL_MATCHER, "hooks": [wanted]})
-    return "added"
+    if our_group is None:
+        entries.append({"matcher": _GUARDRAIL_MATCHER, "hooks": [wanted]})
+        return "added"
+    entries[:] = kept
+    return "updated" if updated else ""
 
 
 def _our_slot(entries: list[Any], command: str) -> tuple[int, int, dict] | None:
@@ -214,6 +227,11 @@ def guardrail_trust(home: Path) -> str | None:
     record = _read_object(_trust_record_path(home))
     if trusted is None or not record:
         return UNTRUSTED
+    if record.get("slot", group_index) != group_index:
+        # Consent is positional. Our group is not where the engine wrote it, so the hash at this
+        # slot belongs to whichever hook was here before: reading it as an acceptance of this
+        # declaration is the false green this adapter exists to refuse.
+        return UNTRUSTED
     if record.get("definition") != _definition_fingerprint(group):
         return STALE
     if trusted != record.get("trustedHash"):
@@ -242,6 +260,51 @@ class CodexRuntime(Runtime):
 
     def guardrail_sidecar(self, home: Path) -> Path | None:
         return codex_home(home) / GUARDRAIL_SIDECAR_NAME
+
+    def install_save_reminders(self, home: Path, engine_hooks_dir: Path, settings: ReminderSettings) -> str | None:
+        """The line before compaction and the end-of-session reminder, appended after every other hook.
+
+        Codex records consent by position, so a new handler goes at the end of its event's list and
+        nothing else moves; switched off, only the handlers naming our script are taken back.
+        """
+        codex_dir = codex_home(home)
+        hooks_path = _hooks_path(home)
+        files_changed = self.sync_reminder_files(codex_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME,))
+        if not settings.enabled and not hooks_path.is_file():
+            return f"codex: save reminders removed from {codex_dir}" if files_changed else None
+        data = _load_hooks(hooks_path)
+        hooks = data["hooks"]
+        if not hooks[_HOOKS_EVENT]:
+            del hooks[_HOOKS_EVENT]  # `_load_hooks` adds an empty list; it is not ours to write
+        registered = False
+        for event, argument in _REMINDER_EVENTS.items():
+            if settings.enabled:
+                events = hooks.setdefault(event, [])
+                if not isinstance(events, list):
+                    raise GuardrailError(f"codex: {hooks_path}: hooks.{event} must be a list")
+                registered |= append_handler(events, f'node "{codex_dir / SCRIPT_NAME}" codex {argument}')
+            elif isinstance(hooks.get(event), list) and drop_handlers(hooks[event], (SCRIPT_NAME,)):
+                registered = True
+                if not hooks[event]:
+                    del hooks[event]
+        if registered:
+            self.backup(hooks_path)
+            self.atomic_write(hooks_path, json.dumps(data, indent=2) + "\n")
+        if registered and settings.enabled:
+            return (
+                f"codex: save reminders registered in {hooks_path}; Codex skips them until you accept them: "
+                "run /hooks inside Codex and trust the NeXgen save reminder hooks"
+            )
+        if registered or (files_changed and not settings.enabled):
+            return f"codex: save reminders removed from {hooks_path}"
+        return f"codex: save reminder files updated in {codex_dir}" if files_changed else None
+
+    def save_reminder_events(self, home: Path) -> tuple[str, ...]:
+        """The reminder events Codex's hooks.json really carries (read-only, tolerant of a bad file)."""
+        hooks = _read_object(_hooks_path(home)).get("hooks")
+        if not isinstance(hooks, dict):
+            return ()
+        return tuple(event for event in _REMINDER_EVENTS if handler_registered(hooks.get(event), SCRIPT_NAME))
 
     def install_guardrail(self, home: Path, hook_source: Path, engine_hooks_dir: Path) -> str | None:
         if not self._is_safe_hook_filename(hook_source.name):
@@ -276,7 +339,7 @@ class CodexRuntime(Runtime):
         slot = _our_slot(entries, _adapter_command(home))
         if slot is not None:
             group_index, handler_index, group = slot
-            _remember_trust(home, group, _trusted_hash(home, group_index, handler_index))
+            _remember_trust(home, group, _trusted_hash(home, group_index, handler_index), group_index)
 
         if outcome == "added":
             return (
@@ -290,12 +353,16 @@ class CodexRuntime(Runtime):
         return None
 
 
-def _remember_trust(home: Path, group: dict, trusted: str | None) -> None:
+def _remember_trust(home: Path, group: dict, trusted: str | None, group_index: int) -> None:
     """Record the declaration the engine is asking Codex to accept, and where it started from.
 
-    Written only when the declaration changes. Refreshing the record on every cycle would adopt
-    the hash of an acceptance as the baseline, and the next cycle would count the hook a person
-    had just accepted as unaccepted again -- the same mistake, in the opposite direction.
+    Written only when the declaration changes, or when the group sits at another slot than the
+    one recorded (another tool added a group in front): consent is positional, so a hash read
+    before the shift says nothing about the slot the hook occupies now.
+
+    Refreshing the record on every cycle would adopt the hash of an acceptance as the baseline,
+    and the next cycle would count the hook a person had just accepted as unaccepted again --
+    the same mistake, in the opposite direction.
 
     `carried` says whether the hash now on disk is the acceptance of the declaration being
     replaced: that is what tells "Codex wants a fresh review" apart from "nobody ever accepted
@@ -306,11 +373,22 @@ def _remember_trust(home: Path, group: dict, trusted: str | None) -> None:
     fingerprint = _definition_fingerprint(group)
     path = _trust_record_path(home)
     previous = _read_object(path)
-    if previous.get("definition") == fingerprint:
+    rebaseline = previous.get("slot", group_index) != group_index
+    if (
+        not rebaseline
+        and previous.get("definition") == fingerprint
+        and previous.get("slot", group_index) == group_index
+    ):
         return
     record = {
         "definition": fingerprint,
         "trustedHash": trusted,
-        "carried": bool(previous) and trusted is not None and trusted != previous.get("trustedHash"),
+        "slot": group_index,
+        "carried": (
+            not rebaseline
+            and bool(previous)
+            and trusted is not None
+            and trusted != previous.get("trustedHash")
+        ),
     }
     atomic_write_text(path, json.dumps(record, indent=2) + "\n")

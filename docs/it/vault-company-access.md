@@ -1,0 +1,76 @@
+# Vault MCP in azienda: una chiave per macchina, spazi con regola di accesso
+
+🇬🇧 [English](../vault-company-access.md)
+
+Il server MCP del Vault (`03-INFRA/deploy/vault-mcp`) può dare a ogni macchina la sua chiave, registrare chi
+ha scritto ogni nota e tenere alcune cartelle solo per alcune macchine. Finché non imposti
+`VAULT_MCP_CLIENTS_FILE` non cambia niente: il `VAULT_TOKEN` unico funziona come prima, come client
+`default` con accesso pieno.
+
+È controllo di accesso solo per la porta MCP. Chi legge il repository del Vault, la VPS o il repository Git
+nudo legge tutto. Restano validi i limiti di licenza di [team.md](team.md).
+
+## Esempio: una piccola azienda
+
+Due spazi: `comune` per tutti, `direzione` per due macchine.
+
+**1. Gli spazi**, nel Vault, versionati in git (`03-INFRA/agent-universal-layer/spaces.yaml`):
+
+```yaml
+spaces:
+  - name: direzione
+    paths:
+      - 02-DIREZIONE/**
+```
+
+Ogni nota che nessuno spazio reclama è nello spazio implicito `comune`. Una nota reclamata da più spazi li
+richiede tutti. Le maiuscole non contano. Senza file c'è un solo spazio, `comune`, con tutto. Un file
+malformato ferma il server all'avvio (e rifiuta le richieste se si rompe dopo): non apre mai il Vault.
+Il file lo cambia solo l'amministratore, da git: il server rifiuta di scriverlo, per qualunque client.
+
+**2. Le chiavi**, da una persona alla tastiera sul server, con il file dei client fuori dal repository del Vault:
+
+```sh
+python -m vault_mcp_server.admin add --file /opt/vault-mcp-state/clients.json --id pc-anna  --read comune --write comune
+python -m vault_mcp_server.admin add --file /opt/vault-mcp-state/clients.json --id pc-capo1 --read comune,direzione --write comune,direzione
+python -m vault_mcp_server.admin add --file /opt/vault-mcp-state/clients.json --id pc-capo2 --read comune,direzione --write comune,direzione
+python -m vault_mcp_server.admin list   --file /opt/vault-mcp-state/clients.json
+python -m vault_mcp_server.admin revoke --file /opt/vault-mcp-state/clients.json --id pc-anna
+```
+
+Ogni `add` stampa la chiave della macchina una volta sola: conservala su quella macchina come token bearer.
+Il file tiene solo l'impronta SHA-256, con permessi 0600. Ciò che un client può scrivere può anche leggerlo.
+`*` vale tutti gli spazi. Una chiave revocata smette di funzionare alla richiesta successiva, senza riavvio.
+
+**Non far lanciare questo comando a un modello.** Quello che stampa entra nella conversazione, e una chiave
+in una conversazione è una chiave trapelata. Il comando rifiuta di stampare la chiave se l'uscita non è un
+terminale: è una protezione, non una garanzia.
+
+**3. Accendi** nel `.env` del deploy: `VAULT_MCP_CLIENTS_FILE=/opt/vault-mcp-state/clients.json`, poi
+ridistribuisci. Il `VAULT_LIBRARY_TOKEN` unico smette di funzionare, salvo `VAULT_MCP_ALLOW_LEGACY_TOKEN=true`.
+Un file indicato ma assente ferma il server, invece di ripiegare sul token condiviso.
+
+## Cosa vede e cosa può fare ogni client
+
+- Ogni strumento filtra per gli spazi leggibili dal client: lettura, ricerca, ricerca semantica, collegati,
+  mappa, attività recente, pagina iniziale. Una nota di uno spazio non leggibile non c'è: né titolo, né
+  percorso, né frammento, né conteggio, né collegamento in uscita, né suggerimento, e risponde come una nota
+  inesistente. Il messaggio di un commit compare nell'attività recente solo se il client può leggere tutti i
+  percorsi toccati da quel commit.
+- Le scritture (crea, accoda, aggiorna nota, aggiorna sezione) richiedono che gli spazi della nota siano scrivibili.
+- `99-SECRETS` e `.git` restano esclusi per tutti.
+- Il servizio semantico non conosce gli spazi: il server filtra le sue risposte per percorso e le ricostruisce
+  dai soli risultati che tiene.
+
+## Chi ha scritto cosa
+
+Ogni commit di scrittura ha come autore `<id client> via Vault MCP` e un trailer `Client: <id client>`.
+Chi chiama può mandare `X-Vault-Agent: <nome del bot>`: viene ripulito (lettere, cifre, `. _ -` e spazi, 64
+caratteri) e registrato come `Agent: <nome>`. È **un'etichetta dichiarata, non un'identità verificata**: solo
+l'id del client è verificato, perché solo la chiave lo prova. I bot di un client condividono la sua chiave.
+
+## Limiti
+
+- Una chiave identifica una macchina, non una persona né un bot. Si revoca per macchina.
+- Il permesso si decide a ogni richiesta, ma l'indice delle note leggibili è in cache per 10 secondi.
+- Le regole degli spazi valgono solo per il server MCP; la storia Git del Vault contiene tutto.

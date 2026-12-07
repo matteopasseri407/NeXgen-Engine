@@ -206,10 +206,17 @@ regexes = [
   # DeepSeek's generic co-author trailer, the one the cheap workers sign with.
   '''^noreply@deepseek\.com$''',
   '''^[A-Za-z0-9._%-]+@users\.noreply\.github\.com$''',
-  # A public SSH remote, not a credential.
-  '''^git@github\.com$''',
+  # The throwaway identity of a temporary repository, on RFC 2606's reserved `.test` domain.
+  '''^t@example\.test$''',
+  # A test's throwaway identity on RFC 2606's reserved `.invalid` domain.
+  '''^test@example\.invalid$''',
+  # Git's empty tree (a public constant of git itself) and the made-up token of the deploy traces.
+  '''^4b825dc642cb6eb9a060e54bf8d69288fbee4904$''',
+  '''^(?:ab){32}$''',
+  # A public SSH remote, not a credential. Host names are case-insensitive, so `git@GitHub.com` is the same remote.
+  '''(?i)^git@github\.com$''',
   # Placeholder home paths: documentation, the official n8n container, compose service users,
-  # the OpenClaw fixtures, and the same path with the sentence's full stop attached.
+  # test fixtures, and the same path with the sentence's full stop attached.
   '''^/home/user$''',
   '''^/home/node$''',
   '''^/home/app$''',

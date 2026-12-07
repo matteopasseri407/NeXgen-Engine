@@ -124,7 +124,7 @@ def test_the_plan_declares_what_it_cannot_see(sandbox):
     assert plan.not_checked, "i limiti del piano vanno dichiarati, non taciuti"
 
 
-# --- Seguiti del council (Luna, 2026-08-28) ---------------------------------
+# --- Seguiti della revisione (2026-08-28) ---
 
 def test_a_never_launched_cli_with_expected_servers_is_drift(sandbox):
     """«Non lanciato mai» non significa «niente da fare»: l'apply creerebbe
@@ -220,3 +220,14 @@ def test_plan_human_output_survives_a_cp850_console(sandbox, monkeypatch, capsys
     out = capsys.readouterr().out
     assert "deriva riparabile" in out
     out.encode("cp850")
+
+
+def test_plan_declares_missing_save_reminder_events_for_antigravity(sandbox, monkeypatch):
+    for module in ("claude", "codex", "opencode"):
+        monkeypatch.setattr(f"nexgen_core.runtimes.{module}.shutil.which", lambda *_a, **_k: None)
+    monkeypatch.setattr("nexgen_core.runtimes.antigravity.shutil.which", lambda name: f"/fake/{name}")
+
+    plan = build_sync_plan()
+
+    assert any("antigravity" in line and "PreCompact" in line and "SessionStart" in line and "--resume" in line for line in plan.not_checked)
+    assert not any("antigravity" in line and "PreCompact" in line for line in plan.planned_actions)

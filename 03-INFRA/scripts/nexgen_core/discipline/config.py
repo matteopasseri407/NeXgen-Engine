@@ -22,11 +22,10 @@ class Config:
     max_func_lines: int = 60
     shell_max_lines: int = 40
     shell_max_logic: int = 8
-    complexity_threshold: int = 8  # a repository may lower it for its critical paths
     smoke_command: str = ""  # the one command that proves the program really works
     test_command: str = "python -m pytest -q"  # run on a fix's tests against the code before the fix; empty turns that proof off
     test_removal_ok: tuple[str, ...] = ()  # test paths the owner allowed to shrink or go
-    review_paths: tuple[str, ...] = ()  # globs of production code; empty means no review is ever required
+    review_paths: tuple[str, ...] = ()  # globs of critical production code: a commit that changes one carries a test; empty means none
     review_exempt: tuple[str, ...] = ("*/tests/*", "tests/*", "*/test_*", "test_*")
     exclude: tuple[str, ...] = field(default_factory=lambda: (
         "*.lock", "*package-lock.json", "vendor/*", "*/vendor/*", "node_modules/*",
@@ -69,8 +68,7 @@ def load_gate(root: Path, base: str, head: str | None) -> Config:
 
     `test_removal_ok` is not a limit but the owner's explicit authorization, and it travels in
     the same change that removes the test: reading it at the base would make every such pull
-    request fail against `main`, which cannot contain the authorization yet. The supervision
-    gates keep `load`, because a unit must not grant itself that authorization.
+    request fail against `main`, which cannot contain the authorization yet.
     """
     cfg = load(root, base)
     head_text = _head_text(root, head)

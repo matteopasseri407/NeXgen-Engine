@@ -1,0 +1,11 @@
+exit: 0
+--- calls
+docker [compose] [-f] [<TMP>/root/n8n/docker-compose.yml] [--env-file] [<TMP>/root/.env] [up] [-d]
+--- stdout
+==> rolling back n8n: N8N_IMAGE=n8nio/n8n:2.29.9
+==> rollback deployed. Verify health, then decide whether to also update
+    the default pin in <TMP>/root/n8n/docker-compose.yml so it survives a fresh checkout
+    (env overrides only apply to this invocation).
+--- stderr
+--- .env
+(no .env)

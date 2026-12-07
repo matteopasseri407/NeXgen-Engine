@@ -1,0 +1,15 @@
+exit: 2
+--- calls
+--- stdout
+--- stderr
+unknown command: bogus
+Usage:
+  backup-restore.sh backup [n8n|ocr|all]
+  backup-restore.sh restore <backup-file> <volume-name>
+  backup-restore.sh rollback <stack> <image-env-var> <previous-image-ref>
+
+Env:
+  BACKUP_DIR        where archives are written (default: ./backups)
+  RETENTION_COUNT   archives kept per volume (default: 7)
+--- .env
+(no .env)

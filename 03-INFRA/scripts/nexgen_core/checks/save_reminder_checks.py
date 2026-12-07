@@ -1,0 +1,160 @@
+"""Whether the save reminders are on, and whether each installed CLI carries them.
+
+The switch is `save_reminders` in the private permission manifest (on unless it says false). One line
+says which way it is; when it is on, one line per installed CLI says which reminder events that CLI
+really has registered, read from the CLI's own files. Read-only.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from nexgen_core.i18n import t
+from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.runtimes import REGISTRY
+from nexgen_core.save_reminders import read_settings
+
+#: What each CLI can carry: Claude the briefing, the compaction line and the end-of-session reminder;
+#: Codex the last two; Antigravity only the end of the session (it has no compaction event); OpenCode
+#: only the compaction line (it has no end-of-turn hook); DeepSeek Harness the briefing and the end of the
+#: session, and only in the profiles that have its hook bridge.
+EXPECTED_EVENTS = {
+    "claude": ("SessionStart", "PreCompact", "Stop"),
+    "codex": ("PreCompact", "Stop"),
+    "antigravity": ("SessionStart", "Stop"),
+    "opencode": ("compaction",),
+    "dsh": ("SessionStart", "Stop"),
+}
+
+UNSUPPORTED_EVENT_NOTES = {
+    "codex": "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.",
+    "antigravity": (
+        "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no "
+        "PreCompact (compaction) event; SessionStart and Stop are wired for save reminders."
+    ),
+    "opencode": "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.",
+    "dsh": (
+        "dsh: its hook bridge has no PreCompact (compaction) event; SessionStart and Stop are wired in the "
+        "profiles that have the bridge, and SessionStart may miss the first request."
+    ),
+}
+
+
+def unsupported_event_notes(home: Path, vault_data: Path) -> list[str]:
+    """Truthful plan notes for installed CLIs whose harness lacks hooks for some reminder events."""
+    if not read_settings(vault_data).enabled:
+        return []
+    notes: list[str] = []
+    for runtime in REGISTRY.values():
+        if runtime.is_installed(home) and runtime.name in UNSUPPORTED_EVENT_NOTES and _hookable(runtime.name, home):
+            notes.append(t(UNSUPPORTED_EVENT_NOTES[runtime.name]))
+    return notes
+
+
+def _hookable(name: str, home: Path) -> bool:
+    """Whether this CLI has somewhere to hook: DeepSeek Harness only where a profile has the bridge package."""
+    if name != "dsh":
+        return True
+    from nexgen_core.runtimes.dsh_hooks import profile_states
+
+    return any(bridge for _profile, bridge, _row in profile_states(home))
+
+
+def _dsh_gap(home: Path) -> str | None:
+    """The harness, profile by profile: which are linked, which wait for a sync, which lack the bridge."""
+    from nexgen_core.runtimes.dsh_hooks import BRIDGE_PACKAGE, PROTOCOL_PACKAGE, profile_states
+
+    states = profile_states(home)
+    linked = [name for name, bridge, row in states if bridge and row]
+    waiting = [name for name, bridge, row in states if bridge and not row]
+    bare = [name for name, bridge, _row in states if not bridge]
+    parts = []
+    if linked:
+        parts.append(t("linked in {profiles}", profiles=", ".join(linked)))
+    if waiting:
+        parts.append(t("not linked yet in {profiles} ('nexgen sync' links them)", profiles=", ".join(waiting)))
+    if bare or not states:
+        parts.append(t(
+            "no hook bridge in {profiles}, so save by hand there: it is an optional package, add it with "
+            "'dsh plugin --profile <name> add {package}@<v> {protocol}@<v>' (<v> is what 'dsh --version' prints), "
+            "then 'nexgen sync'",
+            profiles=", ".join(bare) or t("any profile"), package=BRIDGE_PACKAGE, protocol=PROTOCOL_PACKAGE,
+        ))
+    return "; ".join(parts) if waiting or bare or not states else None
+
+
+def _no_reminder_reasons() -> dict[str, str]:
+    """The served CLIs that carry no reminder, and why: `plan` says so in one line instead of staying silent."""
+    return {
+        "openclaw": t(
+            "OpenClaw has no hook the engine registers: its guardrail plugin was removed, and the reminder went "
+            "with it. Save by hand at the end of a session"
+        ),
+    }
+
+
+def reminder_gaps(home: Path, vault_data: Path) -> list[str]:
+    """One line per installed CLI that cannot carry a save reminder; none when the reminders are off."""
+    if not read_settings(vault_data).enabled:
+        return []
+    reasons = _no_reminder_reasons()
+    if REGISTRY["dsh"].is_installed(home) and (dsh := _dsh_gap(home)):
+        reasons["dsh"] = dsh
+    return [
+        f"{runtime.name}: {reasons[runtime.name]}"
+        for runtime in REGISTRY.values()
+        if runtime.name in reasons and runtime.is_installed(home)
+    ]
+
+
+def reminder_actions(home: Path, vault_data: Path) -> list[str]:
+    """What a sync would link or unlink in the harness's profiles, for `plan`."""
+    if not REGISTRY["dsh"].is_installed(home):
+        return []
+    from nexgen_core.runtimes.dsh_hooks import pending
+
+    link, unlink = pending(home, read_settings(vault_data).enabled)
+    actions = []
+    if link:
+        actions.append(t("[save reminders] dsh: would link them in profiles {profiles}", profiles=", ".join(link)))
+    if unlink:
+        actions.append(t("[save reminders] dsh: would remove them from profiles {profiles}", profiles=", ".join(unlink)))
+    return actions
+
+
+def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
+    """The switch first, then one outcome per installed CLI when it is on."""
+    settings = read_settings(vault_data)
+    if not settings.enabled:
+        return [CheckOutcome(
+            id="save_reminders.switch",
+            severity=Severity.OK,
+            message=t("Save reminders are off (save_reminders: false in the permission manifest)."),
+            action=t("Remove that line from the manifest to turn them on again."),
+        )]
+    outcomes = [CheckOutcome(
+        id="save_reminders.switch",
+        severity=Severity.OK,
+        message=t(
+            "Save reminders are on: a reminder at the end of a session with at least {count} tool calls and no "
+            "vault write, and one before the context is summarized.",
+            count=settings.threshold,
+        ),
+    )]
+    for runtime in REGISTRY.values():
+        if not runtime.is_installed(home) or runtime.name not in EXPECTED_EVENTS or not _hookable(runtime.name, home):
+            continue
+        missing = [e for e in EXPECTED_EVENTS[runtime.name] if e not in runtime.save_reminder_events(home)]
+        if missing:
+            outcomes.append(CheckOutcome(
+                id=f"save_reminders.{runtime.name}",
+                severity=Severity.WARN,
+                message=t("{cli}: the save reminder is not registered for {events}.", cli=runtime.name, events=", ".join(missing)),
+                action=t("Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.", cli=runtime.name),
+            ))
+            continue
+        outcomes.append(CheckOutcome(
+            id=f"save_reminders.{runtime.name}",
+            severity=Severity.OK,
+            message=t("{cli}: the save reminder is registered for {events}.", cli=runtime.name, events=", ".join(EXPECTED_EVENTS[runtime.name])),
+        ))
+    return outcomes

@@ -166,69 +166,6 @@ def consumer(tmp_path, directory) -> Path:
     return tmp_path / "home/.gemini" / directory / "mcp_config.json"
 
 
-def _render_agy_with_and_without_openclaw(tmp_path, monkeypatch, gateway_targets):
-    servers = {
-        "browser": {"transport": "stdio", "command": "npx", "args": ["-y", "pw"], "tier": "core"},
-        "notes": {"transport": "stdio", "command": "npx", "args": ["-y", "notes"], "exposure": "lazy"},
-        "lazy-mcp": {"transport": "stdio", "command": "python3", "args": ["lazy-mcp.py"], "tier": "core",
-                     "targets": gateway_targets},
-    }
-    renderer = make_renderer(tmp_path, servers)
-    config = tmp_path / "openclaw.json"
-    monkeypatch.setenv("OPENCLAW_CONFIG_PATH", str(config))
-    canonical = tmp_path / "home/.gemini/config/mcp_config.json"
-
-    renderer.render_antigravity(write=True)
-    before = json.loads(canonical.read_text(encoding="utf-8"))["mcpServers"]
-
-    config.write_text(json.dumps({"plugins": {
-        "allow": ["google-antigravity-cli"],
-        "entries": {"google-antigravity-cli": {"enabled": True}},
-    }}), encoding="utf-8")
-    renderer.render_antigravity(write=True)
-    return before, json.loads(canonical.read_text(encoding="utf-8"))["mcpServers"]
-
-
-def test_agy_inside_openclaw_reaches_lazy_servers_through_the_gateway_openclaw_bridges(tmp_path, monkeypatch):
-    """The plugin starts the same `agy` from the same home and bridges OpenClaw's own servers into it
-    as `openclaw__<name>`, the gateway included when OpenClaw mounts it.
-
-    A lazy server copied in as a direct entry as well was started by agy at every turn: a remote
-    one that did not connect left the turn waiting until the watchdog killed it, and it sat
-    outside the `tools.deny` OpenClaw applies to its own servers (finance, 2026-11-07).
-    """
-    before, after = _render_agy_with_and_without_openclaw(
-        tmp_path, monkeypatch, ["claude", "codex", "antigravity", "opencode", "openclaw"])
-
-    assert "lazy-mcp" in before and "notes" not in before
-    assert "notes" not in after, "behind the gateway OpenClaw bridges in, never a second direct copy"
-    assert "lazy-mcp" not in after, "the gateway reaches agy as OpenClaw's bridged copy, not this file"
-    assert "browser" in after
-
-
-def test_agy_inside_openclaw_without_a_gateway_still_gets_lazy_servers_directly(tmp_path, monkeypatch):
-    """Where OpenClaw mounts no gateway, a direct entry is the only road to a lazy server."""
-    _before, after = _render_agy_with_and_without_openclaw(
-        tmp_path, monkeypatch, ["claude", "codex", "antigravity", "opencode"])
-
-    assert "notes" in after, "OpenClaw mounts it directly, and agy inside OpenClaw must reach it"
-    assert "lazy-mcp" not in after
-    assert "browser" in after
-
-
-def test_the_doctor_expects_of_agy_inside_openclaw_what_the_render_writes(tmp_path, monkeypatch):
-    """The render leaves the gateway out of agy's file when OpenClaw drives agy; the doctor
-    asked the plain antigravity list and reported `antigravity: missing lazy-mcp` forever."""
-    from nexgen_core.checks import mcp_render_checks
-
-    _render_agy_with_and_without_openclaw(
-        tmp_path, monkeypatch, ["claude", "codex", "antigravity", "opencode", "openclaw"])
-    outcome = mcp_render_checks.check_mcp_configs_rendered(_vault(tmp_path), tmp_path / "home")
-
-    # OpenClaw's own file is a stub in this fixture; only agy's verdict is under test.
-    assert "antigravity: missing" not in outcome.message, outcome.message
-
-
 @pytest.mark.skipif(not SYMLINKS_SUPPORTED, reason="this machine may not create symlinks")
 def test_antigravity_real_file_is_backed_up_and_its_servers_are_kept(tmp_path):
     renderer = make_renderer(tmp_path)
@@ -522,7 +459,7 @@ def test_codex_keeps_every_line_the_engine_does_not_own(tmp_path):
 
     A hand-written connector (with its comment and its env sub-table), the app's own
     tables and the comments inside a managed section come out of a render byte for
-    byte as they went in, the engine's marker appears once, and a second render
+    byte as they went in, the engine adds no header comment of its own, and a second render
     writes nothing.
     """
     renderer = make_renderer(tmp_path)
@@ -548,13 +485,71 @@ def test_codex_keeps_every_line_the_engine_does_not_own(tmp_path):
     # line it does not own, for the same reason it does not rewrite one.
     assert text.index("[apps.connector_demo]") > text.index("[mcp_servers.alpha]")
     assert apps in text
-    assert text.count("# NeXgen Engine - Codex MCP configuration, auto-generated") == 1
+    assert "# NeXgen Engine" not in text
     assert tomllib.loads(text)["mcp_servers"]["alpha"] == {
         "command": "python", "args": ["-V"], "disabled_tools": ["write_note"],
         "tools": {"read": {"approval_mode": "approve"}},
     }
     renderer.render_codex(write=True)
     assert cfg.read_text(encoding="utf-8") == text
+
+
+def test_codex_drops_the_stale_copies_of_the_old_auto_generated_header(tmp_path):
+    """3.4.0 stamped one header line per render, and tomlkit kept every copy alive.
+
+    The line is the engine's own, so a render drops all the copies; a comment the
+    person wrote beside them is a different string and stays.
+    """
+    renderer = make_renderer(tmp_path)
+    cfg = tmp_path / "home/.codex/config.toml"
+    cfg.parent.mkdir(parents=True)
+    header = "# NeXgen Engine - Codex MCP configuration, auto-generated"
+    cfg.write_text(
+        'model = "private"\n'
+        '# kept by hand\n\n'
+        '[desktop.open-in-target-preferences.perPath]\n'
+        "'C:/somewhere' = \"antigravity\"\n"
+        + (header + "\n") * 5
+        + '\n[mcp_servers.alpha]\ncommand = "old"\nargs = []\n',
+        encoding="utf-8",
+    )
+
+    renderer.render_codex(write=True)
+
+    text = cfg.read_text(encoding="utf-8")
+    assert text.count(header) <= 1
+    assert "# kept by hand" in text
+    assert tomllib.loads(text)["mcp_servers"]["alpha"]["command"] == "python"
+    renderer.render_codex(write=True)
+    assert cfg.read_text(encoding="utf-8") == text
+
+
+def test_codex_render_survives_the_header_3_4_0_wrote_at_the_top_of_the_file(tmp_path):
+    """The file as 3.4.0 leaves it: the header first, then the engine's own tables.
+
+    Dropping the copies used to edit the parsed body in place, which left tomlkit's
+    key index pointing past the end of the list: the first lookup raised
+    "list index out of range", the Codex render failed and the update that brought
+    this code was rolled back on every machine that had a Codex file.
+    """
+    renderer = make_renderer(tmp_path)
+    cfg = tmp_path / "home/.codex/config.toml"
+    cfg.parent.mkdir(parents=True)
+    header = "# NeXgen Engine - Codex MCP configuration, auto-generated"
+    cfg.write_text(
+        f"{header}\n{header}\n"
+        '[mcp_servers.alpha]\ncommand = "old"\nargs = []\n\n'
+        '[mcp_servers.mine]\ncommand = "node"\n',
+        encoding="utf-8",
+    )
+
+    renderer.render_codex(write=True)
+
+    text = cfg.read_text(encoding="utf-8")
+    assert header not in text
+    parsed = tomllib.loads(text)["mcp_servers"]
+    assert parsed["alpha"]["command"] == "python"
+    assert parsed["mine"] == {"command": "node"}
 
 
 def test_codex_refuses_any_edit_that_would_reach_the_app_state():

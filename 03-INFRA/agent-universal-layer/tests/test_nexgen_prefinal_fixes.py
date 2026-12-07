@@ -1,4 +1,4 @@
-"""Pre-release regression: council challenge fixes must not break valid inputs."""
+"""Pre-release regression: review fixes must not break valid inputs."""
 from __future__ import annotations
 
 
@@ -47,6 +47,20 @@ def test_coverage_missing_plan_is_dirty(tmp_path):
     assert out["coverage_status"] == "dirty"
 
 
+def test_coverage_accepts_only_archive_moves_for_archive_targets(tmp_path):
+    from nexgen_core.vault.coverage import check_coverage
+
+    plan = tmp_path / "plan.txt"
+    plan.write_text("| `notes/old.md` | archive | old |\n", encoding="utf-8")
+    result = check_coverage(
+        str(plan), ["notes/old.md", "archive/old-2026.md", "else/old.md"],
+        {"archive/old-2026.md", "else/old.md"}, "archive",
+    )
+    assert result["matched_by_archive_move"] == ["archive/old-2026.md"]
+    assert result["out_of_scope_targets"] == ["else/old.md"]
+    assert result["coverage_status"] == "dirty"
+
+
 def test_codex_collision_raises(tmp_path):
     from nexgen_core.renderer import McpRenderer
 
@@ -82,11 +96,11 @@ def test_renderer_skips_empty_command(tmp_path, monkeypatch):
 def test_updater_refuses_unverified_without_flag():
     import inspect
 
-    from nexgen_core import updater as _updater
+    from nexgen_core import updater_cli, updater_plan
 
-    assert "--allow-unverified" in inspect.getsource(_updater.build_parser)
-    # The policy itself lives in its own function since the channel refactor
-    # (main calls it); the invariant is unchanged: the flag is read, and an
+    assert "--allow-unverified" in inspect.getsource(updater_cli.build_parser)
+    # The policy itself lives in its own function (updater_plan.gate_on_signature;
+    # the updater calls it); the invariant is unchanged: the flag is read, and an
     # unverified release refuses when it is absent.
-    src = inspect.getsource(_updater._gate_on_signature)
+    src = inspect.getsource(updater_plan.gate_on_signature)
     assert "allow_unverified" in src and "could not be verified" in src

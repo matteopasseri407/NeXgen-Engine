@@ -2,7 +2,7 @@
 
 Each place that asked the process for its home directory instead of the engine's was a place where a
 checkout run in a sandbox home beside a working installation read and wrote the working installation's
-state: the connectors' tokens, the Council's sessions, the lane's audit trail and proposals. This keeps
+state: the connectors' tokens, the lane's audit trail and proposals. This keeps
 the next one from being written.
 """
 from __future__ import annotations
@@ -14,15 +14,12 @@ import pytest
 
 INFRA = Path(__file__).resolve().parents[2]
 ROOTS = (INFRA / "scripts" / "nexgen_core", INFRA / "scripts" / "nexgen_local",
-         INFRA / "agent-universal-layer" / "council", INFRA / "agent-universal-layer" / "mcp")
+         INFRA / "agent-universal-layer" / "mcp")
 
 #: file (relative to 03-INFRA) -> why it may ask for the real home.
 ALLOWED = {
     "scripts/nexgen_core/paths.py": "the resolver itself",
     "scripts/nexgen_core/tools/ruff_baseline.py": "looks for a linter in the developer's own tool directories",
-    "scripts/nexgen_core/tools/notifier_boot.py": "Windows branch that is handed the home explicitly and falls back to it",
-    "agent-universal-layer/council/routing.py": "the real Codex model cache: another tool's data, read-only",
-    "agent-universal-layer/council/seat_process.py": "the real Codex login a seat needs a copy of",
     "agent-universal-layer/mcp/lazy-mcp.py": "a standalone proxy with its own last-resort fallbacks when the engine package is unavailable",
 }
 

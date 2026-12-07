@@ -18,7 +18,51 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.skill_sources import SkillEntry  # noqa: E402
+from nexgen_core.skill_sources import SkillEntry, is_foreign_skill  # noqa: E402
+
+
+def _migrate_root(scope, root, dirs_by_target, library_dir, legacy_root, entries, apply, actions) -> None:
+    """Quarantine the eligible views in one discovery root."""
+    if not root.is_dir() or root.is_symlink():
+        return
+    # Which runtimes read this folder: a tuple, because one directory
+    # can be the native view of more than one runtime.
+    targets = tuple(target for target, dirs in dirs_by_target.items() if root in dirs)
+    for candidate in sorted(root.iterdir()):
+        if candidate.name.startswith(".") or candidate.name == "INDEX.md":
+            continue
+        if is_foreign_skill(candidate.name):
+            # Orca's skill lives in the same discovery root and is Orca's to update:
+            # quarantining it here would silently uninstall it.
+            continue
+        body = candidate / "SKILL.md" if candidate.is_dir() else candidate
+        if not body.is_file():
+            continue
+        managed = library_dir / candidate.name
+        spec = entries.get(candidate.name)
+        # One rule per scope, mirroring what materialize() creates: a
+        # native view exists for every manifest skill naming that runtime
+        # in targets (the shared catalog is the exposure-only exception).
+        # The target comes from the folder, so the retired codex root --
+        # which no runtime reads any more -- keeps nothing.
+        expected = (
+            (scope == "shared" and spec is not None)
+            or (spec is not None and bool(set(targets) & set(spec.targets or [])))
+        )
+        prefix = f"legacy/{scope}/{candidate.name}"
+        if expected and (managed.exists() or managed.is_symlink()):
+            actions.append(t("{prefix}: managed view kept", prefix=prefix))
+            continue
+        destination = legacy_root / scope / candidate.name
+        if destination.exists() or destination.is_symlink():
+            actions.append(t("{prefix}: destination already exists, view left untouched", prefix=prefix))
+            continue
+        if not apply:
+            actions.append(t("{prefix}: would be quarantined outside the discovery roots", prefix=prefix))
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(candidate), str(destination))
+        actions.append(t("{prefix}: quarantined outside the discovery roots", prefix=prefix))
 
 
 def migrate_legacy(
@@ -49,40 +93,5 @@ def migrate_legacy(
     legacy_root = library_dir / "legacy"
     for scope, roots in views.items():
         for root in roots:
-            if not root.is_dir() or root.is_symlink():
-                continue
-            # Which runtimes read this folder: a tuple, because one directory
-            # can be the native view of more than one runtime.
-            targets = tuple(target for target, dirs in dirs_by_target.items() if root in dirs)
-            for candidate in sorted(root.iterdir()):
-                if candidate.name.startswith(".") or candidate.name == "INDEX.md":
-                    continue
-                body = candidate / "SKILL.md" if candidate.is_dir() else candidate
-                if not body.is_file():
-                    continue
-                managed = library_dir / candidate.name
-                spec = entries.get(candidate.name)
-                # One rule per scope, mirroring what materialize() creates: a
-                # native view exists for every manifest skill naming that runtime
-                # in targets (the shared catalog is the exposure-only exception).
-                # The target comes from the folder, so the retired codex root --
-                # which no runtime reads any more -- keeps nothing.
-                expected = (
-                    (scope == "shared" and spec is not None)
-                    or (spec is not None and bool(set(targets) & set(spec.targets or [])))
-                )
-                prefix = f"legacy/{scope}/{candidate.name}"
-                if expected and (managed.exists() or managed.is_symlink()):
-                    actions.append(t("{prefix}: managed view kept", prefix=prefix))
-                    continue
-                destination = legacy_root / scope / candidate.name
-                if destination.exists() or destination.is_symlink():
-                    actions.append(t("{prefix}: destination already exists, view left untouched", prefix=prefix))
-                    continue
-                if not apply:
-                    actions.append(t("{prefix}: would be quarantined outside the discovery roots", prefix=prefix))
-                    continue
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(candidate), str(destination))
-                actions.append(t("{prefix}: quarantined outside the discovery roots", prefix=prefix))
+            _migrate_root(scope, root, dirs_by_target, library_dir, legacy_root, entries, apply, actions)
     return actions

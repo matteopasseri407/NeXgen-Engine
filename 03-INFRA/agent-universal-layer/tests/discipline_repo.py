@@ -37,6 +37,6 @@ def repo(tmp_path, monkeypatch):
 
 
 def production(repo, globs='["*"]'):
-    """Declare production paths on the base, as a repository would, so reviews can be required."""
+    """Declare production paths on the base, as a repository would, so the critical-code rule has paths to apply to."""
     repo.write(".nexgen-discipline.toml", f"review_paths = {globs}\n")
     repo.commit("declare production paths")

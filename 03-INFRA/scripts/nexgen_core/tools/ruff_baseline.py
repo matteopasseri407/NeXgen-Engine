@@ -36,6 +36,7 @@ import subprocess
 import sys
 from pathlib import Path
 from nexgen_core.files import atomic_write_text
+from nexgen_core.processes import no_window_kwargs
 
 
 def _script_dir() -> Path:
@@ -102,6 +103,7 @@ def run_ruff() -> list[dict]:
         capture_output=True,
         text=True, encoding="utf-8", errors="replace",
         check=False,
+        **no_window_kwargs(),
     )
     # ruff exits 0 when clean, 1 when it found lint violations. Anything
     # else (2, a crash, "command not found" surfaced as a huge negative

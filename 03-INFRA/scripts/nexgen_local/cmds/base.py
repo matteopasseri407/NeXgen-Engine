@@ -17,10 +17,7 @@ def get_config(args: argparse.Namespace) -> LaneConfig:
     return LaneConfig.from_env(
         vault=getattr(args, "vault", None),
         repos=tuple(getattr(args, "repo", None) or []) or None,
-        model=getattr(args, "model", None),
         audit=getattr(args, "audit", None),
-        router_model=getattr(args, "router_model", None),
-        answer_model=getattr(args, "answer_model", None),
     )
 
 

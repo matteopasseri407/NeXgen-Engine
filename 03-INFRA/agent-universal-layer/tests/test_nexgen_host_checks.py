@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -52,10 +53,11 @@ def test_timers_that_were_never_written_are_broken_too(systemd):
     assert outcome.severity == Severity.BROKEN and "not found" in outcome.message
 
 
-@linux_only
 def test_no_systemd_is_not_a_failure(monkeypatch):
+    """A check that does not apply is skipped (7dcf7cee), on whatever system the suite runs."""
+    monkeypatch.setattr(host_checks, "sys", SimpleNamespace(platform="linux"))
     monkeypatch.setattr(host_checks.shutil, "which", lambda name: None)
-    assert host_checks.check_timers_armed().severity == Severity.UNDETERMINED
+    assert host_checks.check_timers_armed().severity == Severity.SKIPPED
 
 
 def test_launchers_pointing_at_this_engine_are_ok_and_a_moved_engine_is_named(tmp_path):

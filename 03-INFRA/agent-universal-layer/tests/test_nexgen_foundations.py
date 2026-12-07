@@ -147,15 +147,12 @@ def test_strict_manifest_names_every_bad_entry(tmp_path: Path) -> None:
 
 
 def test_empty_and_null_configs_say_so(tmp_path: Path) -> None:
-    from nexgen_core.config import ConfigError, load_council_config, load_mcp_manifest
+    from nexgen_core.config import ConfigError, load_mcp_manifest
 
     empty = tmp_path / "empty.yaml"
     empty.write_text("", encoding="utf-8")
     with pytest.raises(ConfigError, match="empty"):
         load_mcp_manifest(empty)
-    seats = tmp_path / "seats.yaml"
-    seats.write_text("schema_version: 1\nseats:\n", encoding="utf-8")
-    assert load_council_config(seats)["seats"] == {}
 
 
 def test_remedy_none_keeps_broken_and_default_is_readonly() -> None:

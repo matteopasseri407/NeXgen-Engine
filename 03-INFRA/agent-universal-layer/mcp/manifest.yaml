@@ -14,11 +14,8 @@
 #  - Claude Desktop: `desktop_allow: true` needs `readonly: true` on the same
 #    entry; a server that writes needs the explicit `desktop_allow: write`.
 #  - schema_version: keep this at 1 until a documented migration says otherwise.
-#  - origin: where the connector was created ("openclaw" when adopted from
-#    OpenClaw, accompanied by openclaw_id; omitted for canonical library items).
-#    Connectors with origin: openclaw are subject to auto-retirement if absent
-#    from OpenClaw for two consecutive passes; all other connectors belong to
-#    the canonical library and are never removed automatically.
+#  - origin: where the connector was created; omitted for canonical library items.
+#    Canonical library connectors are never removed automatically.
 #  - Conditionality: servers marked `require_env` are included only if the
 #    user has set the matching environment variable. This way, a Local-Only
 #    install doesn't load MCP servers pointing at absent backends. The user
@@ -65,7 +62,8 @@ servers:
     transport: stdio
     tier: core
     command: npx
-    args: ["-y", "@playwright/mcp@0.0.86", "--extension", "--background"]
+    args: ["-y", "@playwright/mcp@0.0.86", "--extension", "--background", "--no-webmcp"]
+    # `--no-webmcp`: a page cannot register tools for the agent (the option exists in 0.0.86).
     # The extension token is deliberately NOT declared here: an unset `${PLAYWRIGHT_MCP_EXTENSION_TOKEN}`
     # would turn into a required variable for every install that pairs the extension without one.
     # A session that exported it hands it to the direct mount; when the server is routed behind the
@@ -75,7 +73,7 @@ servers:
   # ---- cloud connector: the vendor's API, the user's own key -----------
   # The connector is Firecrawl's own MCP server against the official cloud
   # API. Nothing is self-hosted and there is no tunnel: the key lives in the
-  # person's secret store (`nexgen-secrets`), arrives here only as a
+  # person's secret store (`nexgen secret set`), arrives here only as a
   # reference, and a machine without it mounts nothing (require_env).
 
   firecrawl:
@@ -155,7 +153,7 @@ servers:
   # filesystem: EXPLICIT roots only, never the whole home. The default here
   # is limited to the two canonical product roots — the installed engine
   # (AGENT_ENGINE_ROOT) and the private data root (AGENT_VAULT_DATA), the
-  # same variables agent_sync.py/council.py/vault-push.sh already resolve
+  # same variables agent_sync.py/vault-push.sh already resolve
   # (falling back to ~/.nexgen-engine/03-INFRA and ~/KnowledgeVault). This
   # keeps the agent's filesystem trust plane scoped to what the product
   # actually needs instead of every personal file under the user's home.
@@ -180,19 +178,6 @@ servers:
     args: ["-y", "@modelcontextprotocol/server-memory@2026.7.4"]
     require_env: MCP_MEMORY_OPT_IN
     targets: [codex]
-
-  # ---- OpenClaw channel conversations (enabled on setup) -----------------
-  # `openclaw mcp serve` exposes routed channel conversations over stdio.
-  # Disabled by default (`enabled: false`); turned on by `nexgen openclaw setup`
-  # when OpenClaw is installed, so Claude Code, Codex, OpenCode, and agy can
-  # read and send messages across the owner's channels.
-  openclaw:
-    exposure: eager
-    transport: stdio
-    command: openclaw
-    args: ["mcp", "serve"]
-    targets: [claude, codex, antigravity, opencode, dsh]
-    enabled: false
 
   # ---- the gateway (always mounted) -------------------------------------
 

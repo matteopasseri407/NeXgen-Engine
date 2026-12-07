@@ -50,6 +50,15 @@ def _isolate_renderer_cli(monkeypatch, manifest: Path, live: Path, lock: Path) -
     lock.parent.mkdir(parents=True, exist_ok=True)
 
 
+def test_adoption_uses_patches_on_original_renderer_module(monkeypatch):
+    """The facade continues to own the secret scrubber and bearer lookup."""
+    monkeypatch.setattr(renderer_cli, "_bearer_var", lambda value: "PATCHED")
+    monkeypatch.setattr(renderer_cli, "_scrub_desktop_entry", lambda entry: {**entry, "patched": True})
+    result = renderer_cli._adopt_entry("claude", {"url": "https://example.test", "headers": {"Authorization": "x"}})
+    assert result["auth"] == {"env": "PATCHED"}
+    assert result["patched"] is True
+
+
 def test_cmd_adopt_su_config_finta_adotta(tmp_path, monkeypatch, capsys) -> None:
     manifest = _write_manifest(tmp_path / "vault" / "manifest.yaml")
     live = _write_live_claude(tmp_path / "home" / ".claude.json", {

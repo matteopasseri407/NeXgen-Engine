@@ -7,20 +7,16 @@ holding the guard lock):
    never be shared with the Megaphone's alert debounce: sharing it is what
    froze liveness behind the debounce.
 2. Dependency Watch: inspects pinned third-party dependencies upstream and
-   writes third-party-upgrades.md to the state folder. It never applies
-   anything and never notifies.
+   writes third-party-upgrades.md to the state folder, then applies what the
+   guardian cleared (`NEXGEN_THIRDPARTY_AUTO`: all, auto or off) and writes the
+   summary of what it did. It never notifies: the summary is read by whoever asks.
 3. Unattended Self-Upgrader: applies a released patch bump, if there is one,
    without asking. It refuses a minor or major bump on its own.
-4. Quota alerts: raises the 80% and 95% alert for every plan whose percentage
-   is readable from a few kilobytes (Codex, and the paid lanes of the harness).
-   The Claude Code transcripts are never read here: they are hundreds of
-   megabytes (see `quota_watch`).
 """
 from __future__ import annotations
 
 import logging
 import os
-import subprocess
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -36,7 +32,6 @@ from nexgen_core.paths import (
     resolve_state_dir,
     resolve_vault_data,
 )
-from nexgen_core.processes import no_window_kwargs
 from nexgen_core.updater import (
     EXIT_REFUSED as UPDATE_EXIT_REFUSED,
     EXIT_ROLLBACK_FAILED as UPDATE_EXIT_ROLLBACK_FAILED,
@@ -59,27 +54,6 @@ _AUTO_UPDATE_OFF = {"0", "false", "no", "off"}
 def auto_update_enabled(environ: Mapping[str, str] | None = None) -> bool:
     value = (os.environ if environ is None else environ).get(AUTO_UPDATE_ENV, "")
     return value.strip().lower() not in _AUTO_UPDATE_OFF
-
-
-def refresh_update_cache_from_checkout(engine_root: Path) -> bool:
-    """Refresh the update cache from the checkout's own origin, without a console window.
-
-    One job: the beat's own reading of the checkout. The beat is started by a scheduled
-    task nobody is watching, so nothing it starts may put a console on the screen; every
-    other spawn on this path already asks for that, and this one did not. True means the
-    cache was refreshed from a readable checkout.
-    """
-    from nexgen_core.tools.update_notifier import refresh_update_cache
-
-    probe = subprocess.run(
-        ["git", "-C", str(engine_root), "rev-parse", "--show-toplevel"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=20,
-        **no_window_kwargs(),
-    )
-    if probe.returncode != 0 or not probe.stdout.strip():
-        return False
-    refresh_update_cache(probe.stdout.strip())
-    return True
 
 
 def _system_uptime_seconds() -> float | None:
@@ -374,48 +348,10 @@ class Heartbeat:
         regularly without holding the guard lock."""
         liveness_ok, liveness_msg = self.check_liveness()
         self_upgrade = self.run_self_upgrade()
-        try:
-            refresh_update_cache_from_checkout(self.engine_root)
-        except Exception as exc:  # noqa: BLE001 - offline cache refresh never fails the beat
-            logger.debug("background update-cache refresh skipped (%s)", type(exc).__name__)
         return {
             "liveness_ok": liveness_ok,
             "liveness_msg": liveness_msg,
             "dependency_watch": self.run_dependency_watch(),
             "self_upgrade": self_upgrade,
-            "quota": self.run_quota_watch(),
-            "models_discover": self.run_models_discover(),
             "timestamp": time.time(),
         }
-
-    def run_models_discover(self) -> dict[str, Any] | None:
-        """Run model discovery on server role at most once every 24 hours."""
-        try:
-            from nexgen_core import roles
-            if roles.declared_role(home=self.home, vault_root=self.vault_data) != roles.SERVER_ROLE:
-                return None
-            from nexgen_local import routing_discovery
-            return routing_discovery.check_and_run_daily_discover(
-                vault=self.vault_data, home=self.home, megaphone=self.megaphone,
-            )
-        except Exception as exc:  # nexgen: allow reason="discover failure must not fail the beat"
-            logger.debug("models discover skipped (%s)", type(exc).__name__)
-            return {"ok": False, "error": str(exc)}
-
-    def run_quota_watch(self) -> dict[str, Any]:
-        """The 80% and 95% alerts, from the readings that cost nothing to take.
-
-        Codex answers from the tail of its newest session and the paid lanes
-        from one query over the harness archive. The Claude Code transcripts are
-        hundreds of megabytes and stay out of the hourly path: they belong to
-        the command a person types, not to a timer.
-        """
-        try:
-            from nexgen_core import quota_watch
-
-            return quota_watch.check_and_alert(
-                home=self.home, vault=self.vault_data, megaphone=self.megaphone,
-            )
-        except Exception as exc:  # nexgen: allow reason="a quota reading that fails must not cost the beat its liveness answer, which is what the beat exists to give"
-            logger.debug("quota watch skipped (%s)", type(exc).__name__)
-            return {"ok": False, "error": str(exc)}

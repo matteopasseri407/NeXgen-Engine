@@ -28,10 +28,12 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from nexgen_core import keyboard
 from nexgen_core.files import atomic_write_text
 from nexgen_core.git_ops import run_git
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.vault.git_utils import git
 
 CLONE_TIMEOUT_SECONDS = 300
@@ -51,7 +53,7 @@ def require_clean_tree(repo: Path) -> None:
     """Rule 5: a dirty tree must never reach the clone."""
     if not working_tree_is_clean(repo):
         raise GateError(t(
-            "vault-groom: the vault's working tree is not clean ({repo}) -- "
+            "nexgen vault groom: the vault's working tree is not clean ({repo}) -- "
             "commit or stash them first. Aborting: the temp-clone gate needs "
             "a clean HEAD to clone from, zero writes made.",
             repo=repo,
@@ -88,7 +90,7 @@ def verify_hash_unchanged(plan_record: Path, expected_hash: str) -> None:
     current = hash_plan_record(plan_record)
     if current != expected_hash:
         raise GateError(t(
-            "vault-groom: plan record changed after approval (expected "
+            "nexgen vault groom: plan record changed after approval (expected "
             "{expected}, got {current}) -- aborting, zero writes. "
             "Re-run and re-approve.",
             expected=expected_hash, current=current,
@@ -99,7 +101,7 @@ def confirm_tranche(
     tranche_text: str,
     tranche_hash: str,
     *,
-    input_func: Callable[[str], str] = input,
+    input_func: Callable[[str], str] = keyboard.ask,
     output: Callable[[str], object] = print,
 ) -> bool:
     """Rule 3: shows the tranche and requires an exact, spelled-out 'yes'."""
@@ -132,6 +134,7 @@ def prepare_clone(vault: Path, state_dir: Path, timestamp: str) -> Path:
         ["git", "clone", "-q", str(vault), str(clone_dir)],
         check=True,
         timeout=CLONE_TIMEOUT_SECONDS,
+        **no_window_kwargs(),
     )
     git(clone_dir, "remote", "remove", "origin")
     return clone_dir

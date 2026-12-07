@@ -34,7 +34,7 @@ from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.files import atomic_write_text, retry_transient_lock  # noqa: E402
 from nexgen_core.lock import HostLock  # noqa: E402
 from nexgen_core.paths import resolve_home, resolve_state_dir  # noqa: E402
-from nexgen_core.processes import ShimEntryError, windows_command_argv  # noqa: E402 - one place knows the Windows shims
+from nexgen_core.processes import ShimEntryError, no_window_kwargs, windows_command_argv  # noqa: E402 - one place knows the Windows shims
 from nexgen_core.skill_backups import next_backup_path, prune_skill_backups  # noqa: E402 - the on-disk set-aside names
 from nexgen_core.skill_github import ensure_github_checkout  # noqa: E402 - the github lane itself
 
@@ -76,6 +76,18 @@ GIT_NONINTERACTIVE_ENV = _github.GIT_NONINTERACTIVE_ENV
 def is_safe_skill_name(name: str) -> bool:
     """True if the name can become a path segment with no surprises."""
     return bool(name) and name not in (".", "..") and bool(SKILL_NAME_RE.match(name))
+
+
+#: Skills Orca installs into the same folders every runtime discovers. They belong
+#: to Orca (`orca skills update` refreshes them), so this engine never renames,
+#: overwrites or quarantines one: the list is read wherever a view is written,
+#: pruned or reported.
+ORCA_SKILL_NAMES: frozenset[str] = frozenset({"orca-cli", "orchestration", "orca-computer-use"})
+
+
+def is_foreign_skill(name: str) -> bool:
+    """True for a skill Orca owns: its named skills, the `orca-` family, its private folders."""
+    return name in ORCA_SKILL_NAMES or name.startswith("orca-") or name.startswith(".orca-skill-")
 
 
 def unsafe_skill_notes(names: Iterable[str]) -> list[str]:
@@ -121,6 +133,10 @@ def same_tree_content(src: Path, dst: Path) -> bool:
 
 
 def _link_or_copy_body(src: Path, dst: Path) -> bool:
+    if is_foreign_skill(dst.name):
+        # Orca's skill sits where Orca put it: a same-named manifest entry is the
+        # collision this list exists to refuse, not a reason to move someone's folder.
+        return False
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.is_symlink() or dst.is_file():
         try:
@@ -247,8 +263,10 @@ class SkillFetcher:
         opposite of what the manifest asked for. Remembering to move it by
         hand is not a mechanism, so the engine moves it: into the library,
         which no runtime scans, and from there only the declared views are
-        created.
+        created. A skill Orca installed is left where Orca keeps it.
         """
+        if is_foreign_skill(name):
+            return False
         for directory in discovery_dirs:
             candidate = directory / name
             if not candidate.is_dir() or candidate.is_symlink():
@@ -302,6 +320,33 @@ class SkillFetcher:
             return None
         return out
 
+    def _finish_third_party_install(
+        self, entry: SkillEntry, lib_dest: Path, discovery_dirs: tuple[Path, ...], before: dict[str, str] | None,
+    ) -> tuple[bool, str | None]:
+        """Claim installer output and persist its pin only after observing new bytes."""
+        claimed = self.claim_from_discovery(entry.name, lib_dest, discovery_dirs)
+        if not lib_dest.is_dir():
+            return False, ERROR + t(
+                "the installer for '{name}' ran but left nothing the engine could find",
+                name=entry.name,
+            )
+        after = self._tree_fingerprint(lib_dest)
+        if claimed or (after is not None and (before is None or after != before)):
+            # One completion path owns both claimed and in-place installs.
+            # New bytes without a durable pin are an incomplete update.
+            try:
+                self._record_installed_version(entry.name, entry.version or "")
+            except OSError as exc:
+                return False, ERROR + str(exc)
+            return True, t("Installed skill '{name}' at version {version}", name=entry.name, version=entry.version)
+        # The installer exited 0 but left no observable new bytes, while
+        # the library still holds the old version: recording the new
+        # version would declare the pin current on stale bytes.
+        return False, ERROR + t(
+            "the installer for '{name}' ran but left no new copy to claim: keeping the previous version",
+            name=entry.name,
+        )
+
     def _install_third_party_body(
         self, entry: SkillEntry, lib_dest: Path, discovery_dirs: tuple[Path, ...]
     ) -> tuple[bool, str | None]:
@@ -326,6 +371,7 @@ class SkillFetcher:
                 capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
                 timeout=INSTALLER_TIMEOUT_SECONDS,
                 env={**os.environ, **GIT_NONINTERACTIVE_ENV},
+                **no_window_kwargs(),
             )
         except subprocess.TimeoutExpired:
             return False, ERROR + t(
@@ -341,28 +387,7 @@ class SkillFetcher:
                 name=entry.name, reason=detail[-1] if detail else "no detail",
             )
 
-        claimed = self.claim_from_discovery(entry.name, lib_dest, discovery_dirs)
-        if not lib_dest.is_dir():
-            return False, ERROR + t(
-                "the installer for '{name}' ran but left nothing the engine could find",
-                name=entry.name,
-            )
-        after = self._tree_fingerprint(lib_dest)
-        if claimed or (after is not None and (before is None or after != before)):
-            # One completion path owns both claimed and in-place installs.
-            # New bytes without a durable pin are an incomplete update.
-            try:
-                self._record_installed_version(entry.name, entry.version or "")
-            except OSError as exc:
-                return False, ERROR + str(exc)
-            return True, t("Installed skill '{name}' at version {version}", name=entry.name, version=entry.version)
-        # The installer exited 0 but left no observable new bytes, while
-        # the library still holds the old version: recording the new
-        # version would declare the pin current on stale bytes.
-        return False, ERROR + t(
-            "the installer for '{name}' ran but left no new copy to claim: keeping the previous version",
-            name=entry.name,
-        )
+        return self._finish_third_party_install(entry, lib_dest, discovery_dirs, before)
 
     def install_third_party(
         self, entry: SkillEntry, lib_dest: Path, discovery_dirs: tuple[Path, ...]

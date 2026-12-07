@@ -16,11 +16,7 @@ from typing import Any, Callable, Iterator
 #: PowerShell reads all of these as a single quote, not just the ASCII apostrophe.
 _POWERSHELL_QUOTES = "'\u2018\u2019\u201a\u201b"
 
-#: Suffixes Windows starts only by handing the file to a command interpreter. A
-#: batch file is the only one of the three that can wrap something node runs.
-SHIM_SUFFIXES = (".cmd", ".bat", ".ps1")
-
-#: The suffixes among those that are batch files, which is what npm's shims are.
+#: The batch-file suffixes, which is what npm's shims are.
 BATCH_SUFFIXES = (".cmd", ".bat")
 
 #: npm's own shims, and the JavaScript entry each wraps, relative to the shim.
@@ -80,43 +76,6 @@ def split_command_line(command: str) -> list[str]:
     ]
 
 
-def command_line_text(argv: list[str]) -> str:
-    """An argv as a person would type it back: quoted where the shell needs it.
-
-    `" ".join` printed `C:\\Program Files\\nodejs\\npm.cmd install ...`, which
-    fails the moment it is pasted: the shell reads `C:\\Program` as the
-    executable. Windows gets its own quoting, POSIX gets shlex's.
-    """
-    tokens = [str(token) for token in argv]
-    return subprocess.list2cmdline(tokens) if os.name == "nt" else shlex.join(tokens)
-
-
-def spawn_detached(argv: list[str]) -> int | None:
-    """Start a long-lived child without waiting for it or keeping it a child.
-
-    OpenClaw's Windows launcher is a `.vbs` whose `shell.Run(..., 0, True)`
-    waits for `gateway.cmd` to exit. Waiting on it in `setup` meant the setup
-    never reached the next step, and closing the terminal took the gateway
-    with it. A detached process with its three streams on the null device is
-    the gateway as a service, not the gateway as this command's child.
-    """
-    command = windows_command_argv(list(argv))
-    kwargs: dict[str, Any] = {
-        "stdin": subprocess.DEVNULL,
-        "stdout": subprocess.DEVNULL,
-        "stderr": subprocess.DEVNULL,
-        "close_fds": True,
-    }
-    if os.name == "nt":
-        kwargs["creationflags"] = (
-            getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
-            | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
-        )
-    else:
-        kwargs["start_new_session"] = True
-    return subprocess.Popen(command, **kwargs).pid
-
-
 def shim_node_argv(executable: str, relative_entry: str, argv: list[str],
                    which: Callable[[str], "str | None"] | None = None) -> list[str] | None:
     """`node <entry beside the shim>` plus `argv`, or None when that cannot start.
@@ -171,14 +130,23 @@ def windows_command_argv(argv: list[str]) -> list[str]:
     return list(argv)
 
 
-def no_window_kwargs() -> dict[str, Any]:
-    """Popen/run kwargs that keep Windows from flashing a console.
+def _has_console() -> bool:
+    """Whether this Windows process is on a console its children would simply inherit."""
+    import ctypes
 
-    A console child of a process without its own console (desktop CLIs,
-    MCP gateways, scheduled tasks) otherwise gets a visible window that
-    steals focus on every spawn. No-op on POSIX.
+    windll = getattr(ctypes, "windll", None)  # absent off Windows, where only a test says "nt"
+    return windll is not None and bool(windll.kernel32.GetConsoleWindow())
+
+
+def no_window_kwargs() -> dict[str, Any]:
+    """Popen/run kwargs for every process the engine starts: no console window, ever.
+
+    Windows opens a window only for a console child whose parent has no console
+    (desktop CLIs, MCP gateways, a process started with no window). A child of a
+    process that has one joins it, so nothing is added there: a command typed in
+    a terminal keeps its output, its prompts and Ctrl+C. No-op on POSIX.
     """
-    if os.name != "nt":
+    if os.name != "nt" or _has_console():
         return {}
     kwargs: dict[str, Any] = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
     try:
@@ -232,7 +200,7 @@ def force_stop_process_tree(
             pass
     try:
         proc.wait(timeout=max(0.0, deadline - time.monotonic()))
-    except TypeError:  # compatibility with lightweight Council test doubles
+    except TypeError:  # compatibility with lightweight test doubles
         proc.wait()
     except (OSError, subprocess.TimeoutExpired):
         return False

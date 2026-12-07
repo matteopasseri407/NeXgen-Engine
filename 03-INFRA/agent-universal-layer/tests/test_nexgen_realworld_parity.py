@@ -12,7 +12,6 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.cli import main as cli_main
 from nexgen_core.doctor import Doctor
 from nexgen_core.git_ops import GitState, GitStatusResult
 from nexgen_core.guard import GuardMode, GuardRunner
@@ -52,7 +51,7 @@ def test_a3_a7_skills_no_traceback_and_safe_usage(tmp_path: Path, capsys):
     # Il testo dell'uso è localizzato: si asserisce che l'aiuto ci sia e
     # nomini i comandi, non con quale parola lo introduce.
     assert out.strip(), "senza argomenti deve stampare l'uso"
-    assert "agent-skill" in out and "skills-sync" in out
+    assert "nexgen skill" in out and "sync" in out  # the usage names the real command, not the retired launchers
 
     # Show su skill inesistente restituisce errore pulito senza traceback
     res_show = skills_main(["show", "non-existent-skill-xyz"])
@@ -247,17 +246,6 @@ def test_r2_updater_shebang_and_execution():
         assert os.access(str(updater_path), os.X_OK)
 
 
-def test_r3_council_tool_and_subcommand():
-    """R3: council tool e sottocomando agent-sync council funzionano."""
-    council_tool = SCRIPTS_DIR / "nexgen_core" / "tools" / "council.py"
-    assert council_tool.is_file()
-    assert council_tool.read_text(encoding="utf-8").splitlines()[0].startswith("#!/usr/bin/env python")
-
-    # Verifica che cli.py accetti il comando council
-    with pytest.raises(SystemExit):
-        cli_main(["council", "--help"])
-
-
 def test_r4_vault_groom_tool_and_shims():
     """R4: vault-groom esiste in nexgen_core/tools ed ha un alias in shims.py."""
     groom_tool = SCRIPTS_DIR / "nexgen_core" / "tools" / "vault_groom.py"
@@ -265,7 +253,6 @@ def test_r4_vault_groom_tool_and_shims():
     assert groom_tool.read_text(encoding="utf-8").splitlines()[0].startswith("#!/usr/bin/env python")
 
     assert "vault-groom" in LEGACY_ALIASES
-    assert "council" in LEGACY_ALIASES
 
 
 def test_r5_mcp_remote_pin():

@@ -39,7 +39,6 @@ EXPECTED_ENGINE_COMMANDS = [
     "config",
     "heartbeat",
     "notify-failure",
-    "bootstrap-alerts",
 ]
 
 EXPECTED_ALIASES = {

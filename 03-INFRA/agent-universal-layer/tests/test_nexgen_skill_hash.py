@@ -144,7 +144,7 @@ def test_a_view_edited_by_hand_is_named_with_its_runtime(tmp_path):
 
     assert outcome.severity == Severity.WARN
     assert "scrittura (claude)" in outcome.message
-    assert "agent-sync apply" in (outcome.action or "")
+    assert "nexgen sync" in (outcome.action or "")
 
 
 def test_a_linked_view_is_the_library_and_never_read_twice(tmp_path):

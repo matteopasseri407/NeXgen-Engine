@@ -27,6 +27,7 @@ installed release already trusts?
 from __future__ import annotations
 
 import argparse
+import ctypes
 import os
 import re
 import shutil
@@ -186,10 +187,19 @@ def classify_ssh_result(returncode: int, output: str) -> TagVerdict:
     return TagVerdict(UNVERIFIABLE, f"ssh-keygen gave no signature verdict ({first[:120]})")
 
 
+def _no_window_kwargs() -> dict:
+    """The rule of `processes.no_window_kwargs`, repeated here: this file runs alone from a copy."""
+    windll = getattr(ctypes, "windll", None)
+    if os.name != "nt" or (windll is not None and windll.kernel32.GetConsoleWindow()):
+        return {}
+    return {"creationflags": 0x08000000}
+
+
 def _exec(args: Sequence[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         list(args), capture_output=True, text=True, encoding="utf-8", errors="replace",
         env=env, timeout=VERIFY_TIMEOUT_SECONDS, check=False,
+        **_no_window_kwargs(),
     )
 
 

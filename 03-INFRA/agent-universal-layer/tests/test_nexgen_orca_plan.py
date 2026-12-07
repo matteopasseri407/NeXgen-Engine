@@ -1,0 +1,148 @@
+"""`nexgen orca plan`, against a pretend Orca (see fake_orca_world.py)."""
+# ruff: noqa: F811
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
+
+
+def _steps(out):
+    return {s["id"]: s for s in json.loads(out)["steps"]}
+
+
+def test_orca_plan_on_a_fresh_orca_lists_what_is_left(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    code, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = _steps(out)
+    assert code == 0
+    assert steps["orca"]["status"] == "done" and "1.4.292" in steps["orca"]["note"]
+    assert steps["server-secrets"]["status"] == "not-applicable"
+    assert steps["panel"]["status"] == "todo" and steps["panel"]["who"] == "person"
+    folder = (Path(__file__).resolve().parents[3] / "orca-plugin").as_posix()
+    assert steps["panel"]["command"] == f"orca plugin install {folder}"
+    assert steps["team"] == {**steps["team"], "status": "todo", "who": "bot", "command": "nexgen team offer"}
+    assert steps["machine-bot"]["command"] == "nexgen team offer --role machine"
+    assert steps["automation:machine:weekly-health-check"]["command"].startswith("orca automations create --name ")
+    assert steps["automation:machine:weekly-health-check"]["who"] == "bot"
+
+
+def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    world.set(bots=[_bot("coordinator"), _bot("developer"), _bot("machine@pc-1")],
+              plugins=[{"pluginKey": "local.nexgen", "name": "NeXgen"}],
+              automations=[{"name": "Machine pc-1: Weekly health check"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert {k: v["status"] for k, v in _steps(out).items()} == {
+        "orca": "done", "server-secrets": "not-applicable", "panel": "done", "team": "done",
+        "machine-bot": "done", "automation:machine:weekly-health-check": "done"}
+
+
+def _linux_without_screen(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+
+
+def test_orca_plan_on_linux_without_a_server_unit_has_nothing_to_do_for_the_secrets(world, capsys, monkeypatch):
+    _linux_without_screen(monkeypatch)
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = _steps(out)
+    assert steps["server-secrets"]["status"] == "done" and steps["server-secrets"]["command"] == "nexgen doctor --fix"
+    assert steps["panel"]["status"] == "not-applicable"  # no screen here
+
+
+def test_orca_plan_on_linux_asks_for_the_fix_when_the_server_unit_misses_the_deposit(world, capsys, monkeypatch):
+    _linux_without_screen(monkeypatch)
+    config = world.tmp_path / ".config"
+    (config / "systemd" / "user").mkdir(parents=True)
+    (config / "systemd" / "user" / "orca-server.service").write_text(
+        "[Service]\nExecStart=/usr/bin/orca serve\n", encoding="utf-8")
+    (config / "nexgen").mkdir()
+    (config / "nexgen" / "secrets.env").write_text("export VAULT_LIBRARY_TOKEN=x\n", encoding="utf-8")
+    manifest = world.tmp_path / "vault" / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+    manifest.write_text(
+        "schema_version: 1\nservers:\n  vault-library:\n    transport: http\n    url: http://h/mcp\n"
+        "    auth:\n      env: VAULT_LIBRARY_TOKEN\n    targets: [claude]\n", encoding="utf-8")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["server-secrets"]
+    assert step["status"] == "todo" and step["command"] == "nexgen doctor --fix" and "secrets deposit" in step["note"]
+
+
+def test_orca_plan_recognises_the_panel_by_the_id_in_its_manifest(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    world.set(plugins=[{"pluginKey": "local.nexgen-lookalike"}, {"pluginKey": "other.panel"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert _steps(out)["panel"]["status"] == "todo"  # a name that merely contains "nexgen" is not the panel
+
+
+def test_orca_plan_has_no_panel_step_to_run_when_the_install_carries_no_plugin_folder(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("nexgen_core.orca_plan.PLUGIN_DIRNAME", "no-such-folder")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert _steps(out)["panel"]["status"] == "not-applicable"
+
+
+def test_orca_plan_without_orca_says_so_and_does_not_fail(world, capsys, monkeypatch, tmp_path):
+    monkeypatch.delenv("ORCA_CLI_COMMAND")
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+
+    code, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = _steps(out)
+    assert code == 0 and steps["orca"]["status"] == "todo" and steps["orca"]["who"] == "person"
+    assert steps["team"]["status"] == "todo"
+
+
+def test_orca_plan_has_no_local_models_step_when_no_file_is_declared(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert "local-models" not in _steps(out)
+
+
+def test_orca_plan_adds_the_local_models_step_when_the_file_exists(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    declared = world.tmp_path / "local-models.yaml"
+    monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(declared))
+    declared.write_text("models: [", encoding="utf-8")  # a file that does not parse
+
+    code, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["local-models"]
+    assert code == 0
+    assert (step["status"], step["who"], step["command"]) == ("todo", "person", "nexgen local status --json")
+    assert step["note"]
+    assert list(_steps(out))[:4] == ["orca", "server-secrets", "panel", "local-models"]  # the existing steps keep their order
+
+
+def test_orca_plan_marks_the_local_models_step_done_when_the_declaration_is_usable(world, capsys, monkeypatch):
+    # The platform stays real: shutil.which reads sys.platform, and a pretend win32 on Linux wants a PATHEXT suffix.
+    declared = world.tmp_path / "local-models.yaml"
+    monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(declared))
+    declared.write_text(
+        "models:\n  - name: tiny\n"
+        f"    start: [{json.dumps(sys.executable)}, \"-m\", \"http.server\", \"8099\"]\n"
+        "    health: http://127.0.0.1:8099/\n    opencode_model: local/tiny\n", encoding="utf-8")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["local-models"]
+    assert (step["status"], step["note"]) == ("done", "")

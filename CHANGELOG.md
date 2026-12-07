@@ -10,6 +10,92 @@ of any engine release.
 
 ## [Unreleased]
 
+NeXgen Engine now does fewer things and does them for six assistants: Claude Code, Codex, OpenCode, Antigravity,
+DeepSeek Harness and OpenClaw. It keeps their MCP servers, skills and instructions aligned, keeps the shared Vault,
+and ships releases. Running bots, supervising them and reading quotas moved to Orca.
+
+### Removed
+
+- The Council (`nexgen council`, the `nexgen-council` and `vault-council` skills) and local supervision (`nexgen local sup`, `nexgen models`, routing tiers and adapters): bots, their verdicts and workers happen in Orca.
+- The usage and spend reports (`nexgen tool quota`, `nexgen tool usage`, `nexgen openclaw cost`): Orca shows plan usage and spend.
+- OpenClaw's own tooling: its commands (`nexgen openclaw ...`), guard plugin, ACP bridge, adoption, squad and documentation. DeepSeek Harness is no longer a Council seat or a supervised worker. Both are still served like the other assistants.
+- Telegram as a way to be alerted. Alerts go to a webhook or to the desktop.
+- The CDP Chrome tool: `nexgen tool chrome`, the `agent-chrome` launcher, its Windows task and the Playwright CDP wrapper.
+- The engine's own update notices (shell prompt, boot-time check, the Windows task `NeXgen Engine Update Check`).
+- Unsloth Studio, the `bootstrap-alerts` command (nothing called it), the discipline review brief and complexity score, and the `httpx` dependency.
+- Machine roles are now only `server` and `workstation`; the installer no longer takes `--role`, `--target`, `--join`, `--node-name` or `--exec-policy`.
+
+A removed verb answers with one line saying where it went, and an upgrade removes the old launchers and engine skills from the machine.
+
+### New
+
+- **A short help and a first run in one question.** `nexgen --help` lists about a dozen commands in the machine's language (`nexgen help --all` lists the rest). `nexgen init` asks only whether you use other computers or a phone.
+- **Every command a bot runs can be previewed and answers in JSON.** `--dry-run` changes nothing, `--yes` never asks, `--json` prints one object with `ok`, `changed` and, on a failure, `error` and `remedy`.
+- **Switches that take effect at once.** `nexgen mcp target` and `nexgen skill target` turn one server or skill on or off for one CLI; `mcp add/remove` and `skill add/remove` declare and drop them without editing a manifest. A third-party skill is pinned and judged by the guardian before it is turned on.
+- **Third-party updates that ask only when they must.** `nexgen skills update` and `nexgen mcp update` move what the guardian judged safe; the rest waits for `--show` and `--approve`, and `--undo` takes it back.
+- **Keys.** `nexgen secret status`, `set`, `remove` and `list` are part of the engine. A value is typed hidden at the machine's keyboard and is never printed (`docs/secrets.md`).
+- **Shorter instructions.** The shipped `AGENTS.md` is a core of about 45 lines; the procedures are skills read only when a task matches. Skills that belong to a module (`nexgen-n8n`, `nexgen-firecrawl`, `nexgen-ocr`) ship off, and the doctor says when to turn one on.
+- **Saving to the Vault.** The instructions ask to save durable facts without being told, and a reminder runs where the assistant allows it: Claude (start, compaction, end), Codex (compaction, end), Antigravity (start of a new session, end), OpenCode (compaction), DeepSeek Harness (resumed session, end of session) in any profile that has its optional Claude Code hook bridge and `dsh-hook-protocol`. OpenClaw has none. `nexgen plan` says the state, per profile for the harness. `save_reminders: false` turns it off.
+- **DeepSeek Harness in every profile** (`desktop`, `web`, `acp`, `sdk`, `headless`), with its privacy switches on. `docs/clis.md` also shows how to run the harness on an OpenCode Go subscription, with a measured comparison with OpenCode.
+- **A team of bots as data** (`nexgen team plan`, `nexgen team offer`, `nexgen orca plan`): nothing is created until you press Create. A `nexgen-machine-manager` skill lets a bot govern the machine from a phone.
+- **The Orca panel** (0.3.1): one card per server and skill with a switch for each CLI, add and remove, updates to review and approve, and the steps that prepare Orca. Opening a panel runs one light read (`nexgen info --json --no-doctor`); the machine check, updates, Orca steps and missing keys wait for a button. It opens no console window on Windows, a command that times out stops its whole process tree, and an engine older than the panel is told to run `nexgen update`.
+- **One local model at a time**: `nexgen local status|use|stop` (`docs/local-models.md`).
+- **A Vault server for a company**: one key per machine, spaces that decide who reads and writes what, and an author on every commit (`docs/vault-company-access.md`).
+- **A browser mode per computer.** `nexgen browser mode [extension|headless|off]`: `headless` runs Playwright's own browser on a server with no screen, `--persistent` keeps its sign-ins. A Linux with no screen gets `headless` at `nexgen init` and when updating from 3.4.0 (`docs/browser.md`).
+- `nexgen doctor` names old-form tasks, a double start and backups in the Startup folder.
+
+### Changed
+
+- `nexgen update` never waits for a keyboard nobody has, names and times each step, runs one update at a time, repairs an update that was cut off, and prints the command that goes back.
+- `nexgen vault quarantine --delete` now also asks for `--yes` (a change on purpose: it deletes a branch).
+- `nexgen doctor --fix` repairs the manifests after a release: it drops what the engine retired and adds the engine skills your manifest lacks. `--fix --dry-run` lists all of it first.
+- The commands the timers start load only the keys the MCP manifest declares, so a provider key no longer switches Claude from the subscription to the paid API.
+- A third-party update is published to your other machines only when nothing else would travel with it.
+- Large modules were split along their steps, moving code only.
+- A computer with no screen still on the extension now gets a doctor warning, which names the command, instead of silence.
+
+### Fixed
+
+- Codex: a header comment was added again at every cycle; the stale copies are removed.
+- Backups keep the newest three per file and never touch a hand-made copy.
+- Antigravity's end-of-session reminder now runs and sees the saves already made.
+- A removed or mistyped option is named instead of being swallowed.
+- Windows: nothing the engine starts in the background opens a console window, including the MCP HTTP bridge.
+- Windows: one hidden start at sign-in; wrappers are no longer rewritten and backed up on every cycle.
+- `nexgen mcp target ... on` turns on a server that was listed but disabled or inert, for that CLI only.
+- The installer starts on a Python that has none of the engine's libraries.
+- `nexgen secret set` and every other question no longer hang when there is no keyboard.
+- An interrupted update is finished by the next one, and a tree with your own commits on top of a release is no longer told it follows a branch. After the update from 3.4.0, the next `nexgen update` aligns the machine once and says so.
+- `sync --json` and the previews of `mcp add` and the trial commands tell the truth about `changed`, and `skill remove` says that the folder stays.
+
+### Upgrading from 3.4.0
+
+1. Run `nexgen update` (from a chat: `nexgen update --check`, then `nexgen update --yes`). It installs the release, aligns the machine and compares the doctor before and after.
+2. Run `nexgen doctor --fix --dry-run` to see what it would change in your manifests, then `nexgen doctor --fix` and `nexgen sync`. This drops the retired rows and adds the new engine skills. Keep `dsh` and `openclaw`: they are served again. `unsloth` is the one name that goes.
+3. If `nexgen doctor` says your `AGENTS.md` is older than the new core, run the command it prints: your file is saved as `AGENTS.before-core.md` first, and you put your own lines back by hand.
+4. Once on each computer with a screen, install the Playwright Extension in Chrome and approve the connection the first time (`docs/browser.md`). On a server with no screen, download the browser once instead: `npx -y @playwright/mcp@0.0.86 install-browser chromium` (`--with-deps`, as administrator, if libraries are missing).
+5. If your manifest's `playwright` server points to the old CDP wrapper, replace it with `npx -y @playwright/mcp@0.0.86 --extension --background --no-webmcp`.
+6. If you use the Orca panel, approve the new version in Orca.
+7. If your Vault has its own credential manager (`03-INFRA/scripts/nexgen-secrets.py`), keep using it: `nexgen-secrets` still launches yours, and `nexgen secret` reads the same store.
+8. A script that calls a removed command stops: the line it prints says what replaced it. Every other command keeps its name.
+9. Do the same on every other machine.
+
+**To go back after the jump from 3.4.0.** The 3.4.0 updater runs that jump and prints no way back, so find the commit yourself:
+
+```bash
+git -C <engine folder> reflog -20
+```
+
+Take the commit on the line right under `merge v4.0.0`, then:
+
+```bash
+git -C <engine folder> reset --hard <that commit>
+nexgen sync
+nexgen doctor --summary
+```
+
+Do not reset to a release tag: the tag does not contain the commits you made yourself. The reset also drops any commit made after the update, so copy aside what you wrote since. Manifests changed by `--fix` have a backup beside them. From 4.0 on, `nexgen update` prints the command that goes back (also `rollback_command` in `--json`), followed by `nexgen sync` (`docs/upgrade.md`).
+
 ## [3.4.0] - 2026-12-06
 
 ### Changed

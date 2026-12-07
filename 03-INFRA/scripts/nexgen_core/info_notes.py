@@ -90,7 +90,7 @@ def skill_notes(row: dict[str, Any]) -> list[str]:
 def update_footer(ext: dict[str, Any]) -> list[tuple[str, str]]:
     """The lines under everything, each with how loudly it reads: `alert` or `hint`.
 
-    It names both commands on purpose. `nexgen skills bump` applies what the guardian cleared, and on
+    It names both commands on purpose. `nexgen skills update` applies what the guardian cleared, and on
     a machine where everything is held it applies nothing — so the line that explains each item has
     to be beside it, or the recommendation reads as a command that does not work.
     """
@@ -100,14 +100,19 @@ def update_footer(ext: dict[str, Any]) -> list[tuple[str, str]]:
     if moved:
         out.append((t("Newer upstream versions exist for third-party items: {count} (checked {age} ago).",
                       count=len(moved), age=age or "?"), ALERT))
-        out.append((t("nexgen skills bump  (or: nexgen mcp bump)  raises the ones the guardian cleared, tries each server and puts the old pin back if it fails."), HINT))
+        out.append((t("nexgen skills update  (and: nexgen mcp update)  raises the ones the guardian cleared, tries each server and puts the old pin back if it fails."), HINT))
         out.append((t("nexgen thirdparty status  says, item by item, what updates by itself and what waits for you."), HINT))
     elif age is None and any(r["update"].get("state") == "unknown"
                              for r in (ext.get("mcp") or []) + (ext.get("skills") or [])):
-        out.append((t("Upstream versions not checked on this machine yet: the hourly watch will, or run nexgen skills bump."), HINT))
+        out.append((t("Upstream versions not checked on this machine yet: the hourly watch will, or run nexgen skills update --check."), HINT))
     else:
         out.append((t("Third-party pins are current (checked {age} ago).", age=age or "?"), HINT))
     withdrawn = extensions.deprecations(ext)
     if withdrawn:
         out.append((t("Support withdrawn by the publisher: {names}", names=", ".join(d["name"] for d in withdrawn)), ALERT))
+    last = ext.get("last_update")
+    if isinstance(last, dict):
+        out.append((t("Last third-party update {age} ago: {updated} updated, {waiting} waiting.",
+                      age=extensions.age_text(last.get("checked_at")) or "?",
+                      updated=len(last.get("updated") or []), waiting=len(last.get("waiting") or [])), HINT))
     return out

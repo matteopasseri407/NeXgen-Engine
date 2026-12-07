@@ -7,14 +7,23 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import i18n  # noqa: E402
 from nexgen_core.cli import build_parser
 from nexgen_core.cli.engine import cmd_info  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402
 from nexgen_core.tools.info import get_engine_info, render_info
+
+
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    """The dashboard titles are translated: these tests read the English ones on any machine."""
+    monkeypatch.setattr(i18n, "_language", "en")
 
 
 def test_get_engine_info_structure():
@@ -47,22 +56,6 @@ def test_render_info_all_flag():
     assert "neXgen Engine" in text_all
     assert len(text_all.splitlines()) > 5
     assert "MODULES" in text_all
-
-
-def test_info_interactive_prints_openclaw_guidance(capsys):
-    assert cmd_info(SimpleNamespace(json=False, interactive=True, all=False)) == 0
-    out = capsys.readouterr().out
-    assert "openclaw tui" in out or "OpenClaw" in out
-    assert "Dashboard" in out or "dashboard" in out
-    assert len(out.strip()) > 0
-
-
-def test_info_interactive_does_not_crash(capsys):
-    rc = cmd_info(SimpleNamespace(json=False, interactive=True, all=True))
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "neXgen Engine" in out
-    assert "openclaw" in out.lower()
 
 
 def test_cli_parser_has_info_and_not_the_retired_shell():

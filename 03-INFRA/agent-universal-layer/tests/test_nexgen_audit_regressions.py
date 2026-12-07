@@ -139,31 +139,6 @@ def test_real_infrastructure_paths_still_match(path):
     assert is_infra_file(path) is True
 
 
-# --------------------------------------------------------------------- chrome
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX pkill path")
-def test_heal_chrome_passes_a_pattern_pkill_cannot_read_as_an_option(tmp_path, monkeypatch):
-    """`pkill -f --user-data-dir=...` exits 2 (unrecognized option) and
-    check=False hid it: the hung browser was never stopped."""
-    from nexgen_core.tools import chrome
-
-    calls: list[list[str]] = []
-    monkeypatch.setattr(chrome, "is_cdp_up", lambda *a, **k: False)
-    monkeypatch.setattr(chrome, "get_profile_dir", lambda: tmp_path / "profile")
-    monkeypatch.setattr(chrome, "singleton_owner_pid", lambda profile: None)
-    monkeypatch.setattr(chrome.time, "sleep", lambda seconds: None)
-    monkeypatch.setattr(chrome, "launch_chrome", lambda extra_args=None: 0)
-    monkeypatch.setattr(
-        chrome.subprocess, "run",
-        lambda argv, **kwargs: calls.append(list(argv)) or subprocess.CompletedProcess(argv, 1, "", ""),
-    )
-    chrome.heal_chrome()
-    pkill = next(call for call in calls if call and call[0] == "pkill")
-    pattern_at = next(i for i, arg in enumerate(pkill) if "user-data-dir" in arg)
-    assert pkill[pattern_at - 1] == "--"
-
-
 # ------------------------------------------------------------- vault-push
 
 
@@ -289,20 +264,6 @@ def test_text_writer_edits_through_a_symlink_instead_of_replacing_it(tmp_path):
     assert target.read_text(encoding="utf-8") == "# mine\n# hook\n"
 
 
-def test_shell_hook_installation_keeps_a_dotfiles_symlink(tmp_path):
-    from nexgen_core.tools.notifier_boot import _BASH_HOOK, _append_once
-
-    target = tmp_path / "dotfiles" / "bashrc"
-    target.parent.mkdir()
-    target.write_text("export A=1\n", encoding="utf-8")
-    link = tmp_path / ".bashrc"
-    link.symlink_to(target)
-
-    assert _append_once(link, _BASH_HOOK) is True
-    assert link.is_symlink()
-    assert "NeXgen Engine update notice" in target.read_text(encoding="utf-8")
-
-
 def test_a_symlinked_instruction_pointer_never_overwrites_the_canonical_file(sandbox):
     """Guard rail on the fix above: the Claude pointer is a derivative the engine
     regenerates. If the user made it a symlink to the canonical bootstrap,
@@ -411,3 +372,19 @@ def test_a_unit_path_with_backslashes_reads_back_unchanged(tmp_path, monkeypatch
 
     unit.write_text(build(), encoding="utf-8")
     assert build() == unit.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("builder", ["_systemd_service_content", "_systemd_heartbeat_content"])
+def test_the_units_never_ask_systemd_to_read_the_export_style_deposit(tmp_path, builder):
+    """The deposit is `export NAME=value`, which systemd rejects as an invalid assignment.
+
+    The command the unit launches loads the deposit itself, so naming it here would only
+    add a line systemd ignores.
+    """
+    from nexgen_core import scheduler
+
+    home = tmp_path / "home"
+    unit = getattr(scheduler, builder)(home, tmp_path / "engine" / "03-INFRA", tmp_path / "v", tmp_path / "v")
+
+    files = [line for line in unit.splitlines() if line.startswith("EnvironmentFile=")]
+    assert files == []

@@ -24,6 +24,7 @@ import yaml
 from nexgen_core.action_notes import WARN
 from nexgen_core.i18n import t
 from nexgen_core.runtimes import apply_all as apply_runtimes
+from nexgen_core.save_reminders import read_settings
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +63,10 @@ def guardrail_body(vault_data: Path) -> tuple[Path | None, list[str]]:
             is_inside = False
         if not is_inside:
             name = spec.get("name", spec["file"])
-            return None, [WARN + t("runtime-permissions: {name} escapes permissions/, guardrail rejected", name=name)]
+            return None, [WARN + t(
+                "The guardrail refused {name}: it points outside permissions/. Move it inside permissions/, then run 'nexgen sync'.",
+                name=name,
+            )]
         from nexgen_core.runtimes.base import Runtime
 
         hook_name = Path(spec["file"]).name
@@ -83,14 +87,15 @@ def apply_runtime_permissions(runner) -> list[str]:
     """
     engine_hooks_dir = runner.engine_root / "agent-universal-layer" / "hooks"
     body, refusals = guardrail_body(runner.vault_data)
+    reminders = read_settings(runner.vault_data)
     if refusals or body is None:
-        # No declared guardrail body, so nothing to install: the retired-registration cleanup
-        # now runs inside each adapter's own install step, which this call never reaches. The
-        # call stays as the phase's one entry point and writes nothing.
-        return refusals or apply_runtimes(home=runner.home, engine_hooks_dir=engine_hooks_dir)
+        # No declared guardrail body, so no guardrail to install: the save reminders do not depend
+        # on one, and the retired-registration cleanup runs inside each adapter's own install step.
+        return refusals or apply_runtimes(home=runner.home, engine_hooks_dir=engine_hooks_dir, reminders=reminders)
 
     return apply_runtimes(
         home=runner.home,
         engine_hooks_dir=engine_hooks_dir,
         guardrail_source=body,
+        reminders=reminders,
     )

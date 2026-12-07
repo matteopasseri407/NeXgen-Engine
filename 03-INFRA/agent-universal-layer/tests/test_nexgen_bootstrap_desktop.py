@@ -182,7 +182,7 @@ def test_non_required_finding_never_blocks_the_install():
 def test_secret_reader_keeps_bytes_and_never_asks(monkeypatch, capsys):
     from nexgen_core import bootstrap_secrets as bootstrap
 
-    monkeypatch.setattr(bootstrap.getpass, "getpass", lambda prompt="": "Sk-AbC_-.+/=è")
+    monkeypatch.setattr(bootstrap.keyboard, "ask_hidden", lambda prompt="": "Sk-AbC_-.+/=è")
     monkeypatch.setattr(bootstrap, "_ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no _ask")))
     assert bootstrap._read_secret_value("value") == "Sk-AbC_-.+/=è"
     assert capsys.readouterr().out == "" and capsys.readouterr().err == ""
@@ -194,9 +194,9 @@ def test_secret_reader_eof_and_empty_mean_skip(monkeypatch):
     def boom(prompt=""):
         raise EOFError
 
-    monkeypatch.setattr(bootstrap.getpass, "getpass", boom)
+    monkeypatch.setattr(bootstrap.keyboard, "ask_hidden", boom)
     assert bootstrap._read_secret_value("value") is None
-    monkeypatch.setattr(bootstrap.getpass, "getpass", lambda prompt="": "")
+    monkeypatch.setattr(bootstrap.keyboard, "ask_hidden", lambda prompt="": "")
     assert bootstrap._read_secret_value("value") is None
 
 
@@ -223,7 +223,7 @@ def test_masked_servers_reach_the_closing_summary(monkeypatch, capsys):
 
     state = _wire_script_stub(monkeypatch, stored={})
     monkeypatch.setattr(bootstrap_secrets, "_ask", lambda prompt, options="": "s")
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: Path(__file__))
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {}, ["db-svc"])
     out = capsys.readouterr().out
     assert "db-svc" in out and "manual fix" in out
@@ -231,32 +231,34 @@ def test_masked_servers_reach_the_closing_summary(monkeypatch, capsys):
 
 
 def test_failed_materialize_says_so(monkeypatch, capsys):
-    from nexgen_core import bootstrap
+    from nexgen_core import bootstrap, i18n
     from nexgen_core import bootstrap_secrets
+
+    monkeypatch.setattr(i18n, "_language", "en")
 
     _wire_script_stub(monkeypatch, stored={"A": ("v", True)})
     import subprocess as _sp
 
-    def boom(script):
+    def boom():
         raise _sp.SubprocessError
 
     monkeypatch.setattr(bootstrap_secrets, "_store_materialize", boom)
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: Path(__file__))
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {"A": ["s"]})
-    assert "materialize failed" in capsys.readouterr().out
+    assert "failed" in capsys.readouterr().out
 
 
 def test_masked_warning_survives_early_exits(monkeypatch, capsys):
     from nexgen_core import bootstrap
     from nexgen_core import bootstrap_secrets
 
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: Path("/nonexistent/x.py"))
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: False)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {}, ["db-svc"])
     out = capsys.readouterr().out
     assert "db-svc" in out and "manual fix" in out
 
     _wire_script_stub(monkeypatch, trial_ok=False)
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: Path(__file__))
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {}, ["db-svc"])
     out = capsys.readouterr().out
     assert "db-svc" in out and "manual fix" in out
@@ -277,16 +279,16 @@ def _wire_script_stub(monkeypatch, stored=None, trial_ok=True):
 
     state = {"stored": dict(stored or {}), "materialized": 0}
 
-    def names(script):
+    def names():
         if not trial_ok:
             return False, set(), set(), 0
         return True, set(state["stored"]), set(), 3
 
-    def set_(script, name, value, *, host_only):
+    def set_(name, value, *, host_only):
         state["stored"][name] = (value, host_only)
         return True
 
-    def materialize(script):
+    def materialize():
         state["materialized"] += 1
         return True
 
@@ -303,8 +305,8 @@ def test_wire_creates_only_and_summarizes(monkeypatch, capsys):
     state = _wire_script_stub(monkeypatch, stored={"OLD": ("v", True)})
     answers = iter(["", "s"])
     monkeypatch.setattr(bootstrap_secrets, "_ask", lambda prompt, options="": next(answers))
-    monkeypatch.setattr(bootstrap_secrets.getpass, "getpass", lambda prompt="": "N3w-V4lue")
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: Path(__file__))
+    monkeypatch.setattr(bootstrap_secrets.keyboard, "ask_hidden", lambda prompt="": "N3w-V4lue")
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {"NEW": ["srv"], "OLD": ["srv"], "SKIPME": ["srv"]})
     assert state["stored"]["NEW"] == ("N3w-V4lue", True)
     assert state["stored"]["OLD"] == ("v", True)
@@ -319,7 +321,7 @@ def test_wire_without_store_access_prints_names_and_writes_nothing(monkeypatch, 
     from nexgen_core import bootstrap_secrets
 
     _wire_script_stub(monkeypatch, trial_ok=False)
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: Path(__file__))
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {"A": ["s1"], "B": ["s2"]})
     out = capsys.readouterr().out
     assert "A" in out and "B" in out and "enroll" in out
@@ -360,7 +362,7 @@ def test_masked_only_skips_pointless_materialize(monkeypatch, capsys):
     from nexgen_core import bootstrap_secrets
 
     state = _wire_script_stub(monkeypatch, stored={})
-    monkeypatch.setattr(bootstrap_secrets, "_store_script", lambda root: Path(__file__))
+    monkeypatch.setattr(bootstrap_secrets, "_store_ready", lambda: True)
     bootstrap.wire_absorbed_secrets(Path("/vault"), {}, ["db-svc"])
     out = capsys.readouterr().out
     assert "db-svc" in out and "manual fix" in out

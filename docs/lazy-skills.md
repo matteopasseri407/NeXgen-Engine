@@ -13,7 +13,7 @@ awareness, the MCP manifest carries tools, and a skill body is opened only when 
 | `~/.agents/skill-library/` | Complete managed bodies. Never a discovery root. |
 | `~/.agents/skills/INDEX.md` | Small generated catalog. No optional `SKILL.md` bodies live beside it. |
 | `~/.claude/skills/` | Native Claude views, when Claude is a target. |
-| `~/.agents/skills/` | The shared catalog, and the native view of Codex, OpenCode and OpenClaw, each when it is a target. |
+| `~/.agents/skills/` | The shared catalog, and the native view of Codex and OpenCode, each when it is a target. |
 | `~/.codex/skills/` | Native Codex CLI views, written beside the shared catalog: `codex debug prompt-input` lists this folder as a skill root of its own on codex-cli 0.155.1. |
 | `~/.gemini/antigravity-cli/skills/` | Native Antigravity views, when `antigravity` is a target. They surface as `/name` commands in the agy TUI. |
 
@@ -21,7 +21,7 @@ Every manifest entry has an `origin`, optional `targets` and an `exposure`.
 
 `targets` decides where a view is written, and it is the only thing that does. A declared skill gets a view in every
 runtime it names. Claude and Antigravity each read a folder of their own, so a skill that does not name them is not
-discoverable there. OpenClaw discovers the shared `~/.agents/skills` catalog on its own, OpenCode reads that catalog
+discoverable there. OpenCode reads the shared `~/.agents/skills` catalog
 plus `~/.config/opencode/skills`, and a `codex` target writes both the shared catalog and `~/.codex/skills`: the Codex
 CLI and the Codex/ChatGPT app do not agree on which of the two they scan, so both are written and neither version is
 left without a skill.
@@ -62,7 +62,7 @@ invocable everywhere:
 ```yaml
 my-command:
   origin: vault
-  targets: [claude, codex, antigravity, opencode, openclaw]
+  targets: [claude, codex, antigravity, opencode]
   exposure: core
 ```
 
@@ -73,8 +73,6 @@ my-command:
 - `antigravity` links it into `~/.gemini/antigravity-cli/skills/` (`/my-command` in the agy TUI).
 - `opencode` links it into `~/.config/opencode/skills/` and the shared `~/.agents/skills/` catalog, and the sync
   verifies the skill is discoverable there.
-- `openclaw` is that same shared catalog: OpenClaw discovers `~/.agents/skills` on its own, so naming it lands the
-  skill there even when no other runtime is named.
 
 Keep a command portable: lowercase-hyphen names matching the folder name, never a CLI built-in name (Claude Code
 ships a bundled `/doctor` that a same-named skill would override), and a body written without arguments, "the text
@@ -84,9 +82,9 @@ instructions behave the same everywhere.
 The engine ships starter commands, registered in `skills.manifest.yaml.example`. Copy that file to
 `skills.manifest.yaml` in the same folder to get them on a fresh install. The engine never rewrites an existing
 manifest, so emptying it to `skills: {}` is a permanent opt-out. The starters are `nexgen-doctor`, `vault-close`,
-`vault-save`, `nexgen-council`, `nexgen-discipline`, `vault-groom`, `nexgen-update` and `vault-map`. Each body encodes
-the documented runbook of the tool it wraps, so the guarded flows stay guarded. The earlier names `vault-doctor`,
-`vault-council` and `vault-update` still resolve as deprecated aliases.
+`vault-save`, `nexgen-discipline`, `vault-groom`, `nexgen-update`, `nexgen-machine-manager` and `vault-map`. Each body
+encodes the documented runbook of the tool it wraps, so the guarded flows stay guarded. A starter the engine stops
+shipping is retired by the next sync: its entry is left out of the manifest as read and its library link and views go.
 
 `/nexgen-update` is the chat-facing skill. Its guarded work runs through the cross-platform `nexgen update` command
 (historical name `nexgen-update`, still installed), so both entry points share one updater.

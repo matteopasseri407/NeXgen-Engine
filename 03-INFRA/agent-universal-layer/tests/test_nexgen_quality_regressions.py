@@ -169,12 +169,12 @@ def test_skill_failure_is_a_failed_cycle_but_no_longer_stops_the_rest(tmp_path, 
         "nexgen_core.guard.SkillMaterializer.materialize", lambda *_a, **_k: (0, ["[ERROR] failed skill"])
     )
     ran = []
-    for name in ("mcp", "permissions", "instructions", "launchers", "scheduler", "modules", "runtime", "openclaw"):
+    for name in ("mcp", "permissions", "instructions", "launchers", "scheduler", "modules", "runtime"):
         monkeypatch.setattr(runner, f"_phase_{name}", lambda *_a, _n=name: ran.append(_n))
     result = runner.run(GuardMode.APPLY)
     assert not result.success
     assert result.exit_code != 0
-    assert ran == ["mcp", "permissions", "instructions", "launchers", "scheduler", "modules", "runtime", "openclaw"]
+    assert ran == ["mcp", "permissions", "instructions", "launchers", "scheduler", "modules", "runtime"]
     assert "[ERROR] failed skill" in result.actions_taken
     assert runner.heartbeat.recorded_failed_phases() == ["skills"]
 
@@ -256,16 +256,20 @@ def test_lock_open_error_is_not_guard_contention(tmp_path):
     assert error.value.exit_code == 1
 
 
-def test_backup_rotation_preserves_other_files_and_tags(tmp_path):
+def test_backup_rotation_preserves_other_files_and_hand_named_copies(tmp_path):
     target = tmp_path / '[config].json'
     target.write_text('first')
     foreign = tmp_path / 'c.json.bak-foreign'
     foreign.write_text('user backup')
+    hand = tmp_path / '[config].json.local-edit.bak-20260101-000000'
+    hand.write_text('mine')
     first = files.backup_file(target, keep=1)
     other = files.backup_file(target, tag='other', keep=1)
     target.write_text('second')
     second = files.backup_file(target, keep=1)
     assert not first.exists()
     assert second.read_text() == 'second'
-    assert other.read_text() == 'first'
+    # The count is per file, across tags: keep=1 leaves only the newest engine copy.
+    assert not other.exists()
     assert foreign.read_text() == 'user backup'
+    assert hand.read_text() == 'mine'

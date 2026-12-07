@@ -1,0 +1,46 @@
+{
+  "manifestVersion": 2,
+  "id": "nexgen",
+  "name": "NeXgen",
+  "version": "0.3.1",
+  "description": "NeXgen inside Orca: engine status and updates, MCP servers and skill management across served CLIs.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "stato",
+        "title": "NeXgen: status",
+        "icon": "activity",
+        "entry": "src/panels/stato.tsx",
+        "ui": "components"
+      },
+      {
+        "id": "strumenti",
+        "title": "NeXgen: tools",
+        "icon": "plug",
+        "entry": "src/panels/strumenti.tsx",
+        "ui": "components"
+      }
+    ],
+    "settings": [
+      {
+        "key": "nexgenPath",
+        "title": "nexgen path",
+        "description": "Leave empty to find it automatically. Fill only if the command is not found.",
+        "type": "string",
+        "default": "",
+        "placeholder": "C:\\Users\\you\\.local\\bin\\nexgen.cmd"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

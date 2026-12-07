@@ -563,7 +563,7 @@ def test_git_alignment_broken_for_stale_unpublished_commit(tmp_path: Path, monke
 
     outcome = git_checks.check_git_alignment(work, expected_branch="main")
     assert outcome.severity == Severity.BROKEN
-    assert outcome.action and "vault-push" in outcome.action
+    assert outcome.action and "vault push" in outcome.action
 
 
 # ---------------------------------------------------------------------------
@@ -698,7 +698,7 @@ def test_a_personal_skill_of_another_member_is_not_reported_missing(tmp_path: Pa
     """
     vault, home, engine_root = _setup_skills_vault(tmp_path)
     monkeypatch.setenv("AGENT_ENGINE_ROOT", str(engine_root))
-    monkeypatch.setenv("AGENT_TEAM_MEMBER", "matteo")
+    monkeypatch.setenv("AGENT_TEAM_MEMBER", "alice")
     manifest = vault / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml"
     manifest.write_text(_SKILLS_MANIFEST + (
         "  personal-of-someone-else:\n    origin: vault\n    scope: personal\n    owner: giulia\n"
@@ -1012,7 +1012,8 @@ def test_doctor_summary_with_failures_survives_a_cp850_console(monkeypatch):
     for outcome in broken:
         report.add(outcome)
     monkeypatch.setattr(doctor_mod, "Doctor",
-                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report))
+                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report,
+                                                vault_data=Path("absent"), engine_root=Path("absent")))
     buf = io.BytesIO()
     out = io.TextIOWrapper(buf, encoding="cp850")
     monkeypatch.setattr(sys, "stdout", out)
@@ -1034,7 +1035,8 @@ def test_doctor_human_report_survives_a_cp850_console(monkeypatch):
     report.add(CheckOutcome(id="prova", severity=Severity.BROKEN,
                             message="controllo fallito — da sistemare"))
     monkeypatch.setattr(doctor_mod, "Doctor",
-                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report))
+                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report,
+                                                vault_data=Path("absent"), engine_root=Path("absent")))
     buf = io.BytesIO()
     out = io.TextIOWrapper(buf, encoding="cp850")
     monkeypatch.setattr(sys, "stdout", out)
@@ -1056,7 +1058,8 @@ def test_engine_doctor_command_survives_a_cp850_console(monkeypatch):
     report.add(CheckOutcome(id="prova", severity=Severity.BROKEN,
                             message="controllo fallito — da sistemare"))
     monkeypatch.setattr("nexgen_core.doctor.Doctor",
-                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report))
+                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report,
+                                                vault_data=Path("absent"), engine_root=Path("absent")))
     buf = io.BytesIO()
     out = io.TextIOWrapper(buf, encoding="cp850")
     monkeypatch.setattr(sys, "stdout", out)

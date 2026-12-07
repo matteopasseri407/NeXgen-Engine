@@ -13,7 +13,7 @@ Mandatory procedure for modifying, publishing, or diagnosing any n8n workflow. T
 
 ## Core rule
 
-A `success` execution does not prove the screener actually worked.
+A `success` execution does not prove the workflow actually worked.
 Verification is only valid if the production execution completes its real chain end-to-end.
 
 The `execute_workflow` MCP command can report that the start was accepted while the execution is still `running`, suspended, or later cancelled.

@@ -13,9 +13,6 @@ from pathlib import Path
 from nexgen_core.files import secure_artifact as secure_artifact
 from nexgen_core.paths import resolve_home, resolve_vault_data
 
-#: Default Ollama tag. Never hardcoded into behaviour, only into the fallback.
-DEFAULT_MODEL = "gemma4-12b-openclaw:latest"
-
 #: Parts that may never be read, whatever root is allowed.
 EXCLUDED_PARTS = frozenset({"99-SECRETS", ".git", "node_modules", ".venv"})
 
@@ -57,10 +54,7 @@ def _lane_config_from_env_impl(
     *,
     vault: str | Path | None = None,
     repos: tuple[str | Path, ...] | None = None,
-    model: str | None = None,
     audit: str | Path | None = None,
-    router_model: str | None = None,
-    answer_model: str | None = None,
 ) -> "LaneConfig":
     # The one resolver: it also reads KNOWLEDGE_VAULT_PATH, which this lane ignored.
     vault_root = resolve_vault_data(None, Path(vault) if vault else None).resolve()
@@ -72,18 +66,9 @@ def _lane_config_from_env_impl(
     audit_path = Path(
         audit or os.environ.get("NEXGEN_LOCAL_AUDIT") or (lane_state_dir() / "audit.jsonl")
     ).expanduser().resolve()
-    try:
-        num_ctx = int(os.environ.get("NEXGEN_LOCAL_NUM_CTX") or 0) or 65536
-    except ValueError:
-        num_ctx = 65536
-    resolved_model = model or os.environ.get("NEXGEN_LOCAL_MODEL") or DEFAULT_MODEL
     return cls(
         vault_root=vault_root,
         repo_roots=repo_roots,
-        model=resolved_model,
-        router_model=router_model or os.environ.get("NEXGEN_LOCAL_ROUTER_MODEL") or "",
-        answer_model=answer_model or os.environ.get("NEXGEN_LOCAL_ANSWER_MODEL") or "",
-        num_ctx=num_ctx,
         audit_path=audit_path,
     )
 
@@ -94,13 +79,6 @@ class LaneConfig:
 
     vault_root: Path
     repo_roots: tuple[Path, ...] = ()
-    model: str = DEFAULT_MODEL
-    #: Kept for the config contract its callers read: empty means "use `model`".
-    router_model: str = ""
-    answer_model: str = ""
-    #: Context window per call, still read from the env and reported as-is.
-    num_ctx: int = 65536
-    temperature: float = 0.0
     max_results: int = 5
     read_chars: int = 3000
     audit_path: Path = field(default_factory=lambda: lane_state_dir() / "audit.jsonl")
@@ -108,31 +86,17 @@ class LaneConfig:
     pdftotext_cmd: str = "pdftotext"
     excluded_parts: frozenset[str] = EXCLUDED_PARTS
 
-    @property
-    def router_tag(self) -> str:
-        return self.router_model or self.model
-
-    @property
-    def answer_tag(self) -> str:
-        return self.answer_model or self.model
-
     @classmethod
     def from_env(
         cls,
         *,
         vault: str | Path | None = None,
         repos: tuple[str | Path, ...] | None = None,
-        model: str | None = None,
         audit: str | Path | None = None,
-        router_model: str | None = None,
-        answer_model: str | None = None,
     ) -> "LaneConfig":
         return _lane_config_from_env_impl(
             cls,
             vault=vault,
             repos=repos,
-            model=model,
             audit=audit,
-            router_model=router_model,
-            answer_model=answer_model,
         )

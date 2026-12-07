@@ -132,6 +132,26 @@ def test_a_hook_registered_the_old_way_is_migrated_to_the_adapter_without_duplic
     assert rt.install_guardrail(home, _body(tmp_path), HOOKS) is None  # and it settles
 
 
+def test_the_old_plugin_switch_no_longer_moves_the_hook_out_of_settings(tmp_path):
+    """Claude Code is written by one merge now: Orca writes the same settings.json and calls it normal."""
+    home, settings = _claude_home(tmp_path)
+    remotes = home / "KnowledgeVault" / "03-INFRA" / "agent-universal-layer" / "sync" / "remotes.yaml"
+    remotes.parent.mkdir(parents=True)
+    remotes.write_text(
+        "schema_version: 1\nplugins:\n  claude:\n    enabled: true\n", encoding="utf-8"
+    )
+    # What the removed plugin writer left behind when Claude Code had accepted its tree.
+    marker = home / ".local" / "state" / "plugins" / "claude" / ".nexgen-install.json"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("{}", encoding="utf-8")
+
+    action = ClaudeRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
+
+    entries = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    assert entries[0]["hooks"][0]["command"] == _registered_command(home)
+    assert "registered" in action
+
+
 def test_a_hook_registered_twice_is_merged_into_one_group(tmp_path):
     """Two groups carrying our command run the adapter twice per Bash command.
 
@@ -444,11 +464,18 @@ def test_a_guardrail_nothing_ever_reaches_is_reported_as_undetermined_not_green(
     home, _path = _opencode_home(tmp_path)
     OpenCodeRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
 
-    outcomes = check_guardrail_consulted(home)
+    import nexgen_core.i18n as i18n
+
+    i18n.set_language("en")
+    try:
+        outcomes = check_guardrail_consulted(home)
+    finally:
+        i18n.set_language(None)
 
     assert [o.id for o in outcomes] == ["guardrail.consulted.opencode"]
     assert outcomes[0].severity == Severity.UNDETERMINED
-    assert "never been consulted" in outcomes[0].message and "opencode" in outcomes[0].action
+    assert "has not used the guardrail yet" in outcomes[0].message and "opencode" in outcomes[0].action
+    assert outcomes[0].why and "nexgen sync" in outcomes[0].action
 
 
 def test_a_consulted_guardrail_is_green_and_says_how_often(tmp_path):
@@ -493,10 +520,7 @@ def test_a_manifest_that_still_declares_a_posture_gets_one_info_line(tmp_path):
 
     assert outcome is not None
     assert outcome.id == "permissions.posture" and outcome.severity == Severity.OK
-    assert outcome.message == (
-        "posture is no longer applied: each app's own setting decides, except OpenClaw, whose "
-        "plugin reads 'posture' in its own nexgen.config.json and behaves as bypass without it"
-    )
+    assert outcome.message == "posture is no longer applied: each app's own setting decides"
     assert outcome.action is None
 
 
@@ -576,7 +600,9 @@ def test_codex_registers_our_hook_and_leaves_every_hook_a_person_wrote_alone(tmp
     action = rt.install_guardrail(home, _body(tmp_path), HOOKS)
 
     entries = _codex_entries(hooks_path)
-    assert entries[0] == PERSONS_CODEX_HOOKS["hooks"]["PreToolUse"][0]  # untouched, and still first
+    # Last, because Codex records consent by position: the person's group keeps its bytes
+    # and its slot, and ours takes the next one.
+    assert entries[0] == PERSONS_CODEX_HOOKS["hooks"]["PreToolUse"][0]
     assert entries[1] == {
         "matcher": "Bash",
         "hooks": [{"type": "command",
@@ -606,7 +632,7 @@ def test_the_codex_hook_is_found_by_its_command_not_by_its_position(tmp_path):
     home, hooks_path, _config = _codex_home(tmp_path, PERSONS_CODEX_HOOKS)
     CodexRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
     entries = _codex_entries(hooks_path)
-    entries[1]["hooks"][0]["timeout"] = 2  # an older engine's registration, or a hand edit
+    entries[_our_codex_index(hooks_path)]["hooks"][0]["timeout"] = 2  # an older engine's registration, or a hand edit
     hooks_path.write_text(json.dumps({"hooks": {"PreToolUse": entries}}), encoding="utf-8")
 
     action = CodexRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
@@ -615,6 +641,68 @@ def test_the_codex_hook_is_found_by_its_command_not_by_its_position(tmp_path):
     assert len(entries) == 2 and entries[1]["hooks"][0]["timeout"] == 10
     assert entries[0] == PERSONS_CODEX_HOOKS["hooks"]["PreToolUse"][0]
     assert "updated" in action
+
+
+def _a_foreign_hook_lands_in_front_of_ours(hooks_path: Path) -> None:
+    """What another tool does when it prepends its own PreToolUse group to the same file."""
+    entries = _codex_entries(hooks_path)
+    entries.insert(0, {"matcher": "Bash", "hooks": [{"type": "command", "command": "node another-tool.mjs", "timeout": 5}]})
+    hooks_path.write_text(json.dumps({"hooks": {"PreToolUse": entries}}), encoding="utf-8")
+
+
+def test_a_foreign_group_in_front_of_ours_lends_us_no_trust(tmp_path):
+    """Codex consents by position: the hash at the slot we moved to is another hook's.
+
+    Reading it as an acceptance of the declaration now at that slot is a false green: the
+    guardrail would be reported trusted while Codex has never reviewed the hook it runs.
+    """
+    home, hooks_path, config_path = _codex_home(tmp_path, PERSONS_CODEX_HOOKS)
+    CodexRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
+    _a_foreign_hook_lands_in_front_of_ours(hooks_path)
+    assert _our_codex_index(hooks_path) == 2
+    # The hash Codex recorded for the group now at our new slot, as if it had accepted it.
+    _codex_trusts(config_path, hooks_path, 2, "sha256:belongs-to-the-group-in-front")
+
+    assert guardrail_trust(home) == UNTRUSTED
+
+
+def test_a_later_install_never_moves_a_hook_and_forgets_the_old_consent(tmp_path):
+    home, hooks_path, config_path = _codex_home(tmp_path, PERSONS_CODEX_HOOKS)
+    rt = CodexRuntime()
+    rt.install_guardrail(home, _body(tmp_path), HOOKS)
+    _a_foreign_hook_lands_in_front_of_ours(hooks_path)
+    _codex_trusts(config_path, hooks_path, 2, "sha256:belongs-to-the-group-in-front")
+    before = hooks_path.read_text(encoding="utf-8")
+
+    action = rt.install_guardrail(home, _body(tmp_path), HOOKS)
+
+    assert action is None
+    assert hooks_path.read_text(encoding="utf-8") == before
+    assert _our_codex_index(hooks_path) == 2
+    assert guardrail_trust(home) == UNTRUSTED  # the hash at the new slot was never an acceptance of ours
+
+
+def test_the_engine_hooks_go_last_and_nothing_that_is_not_ours_changes_position(tmp_path):
+    """Orca keeps two hooks of its own in this file; Codex's consent is by position, so they must not move."""
+    orca = {"hooks": {
+        "PreToolUse": [
+            {"hooks": [{"type": "command", "command": "node orca-hook.mjs pre", "timeout": 5}]},
+            {"hooks": [{"type": "command", "command": "node orca-hook.mjs pre2", "timeout": 5}]},
+        ],
+        "Stop": [{"hooks": [{"type": "command", "command": "node orca-hook.mjs stop"}]}],
+    }}
+    home, hooks_path, _config = _codex_home(tmp_path, orca)
+    rt = CodexRuntime()
+
+    rt.install_guardrail(home, _body(tmp_path), HOOKS)
+    first = hooks_path.read_text(encoding="utf-8")
+    written = json.loads(first)["hooks"]
+
+    assert written["PreToolUse"][:2] == orca["hooks"]["PreToolUse"]
+    assert len(written["PreToolUse"]) == 3 and "codex-guardrail-adapter" in written["PreToolUse"][2]["hooks"][0]["command"]
+    assert written["Stop"] == orca["hooks"]["Stop"]
+    assert rt.install_guardrail(home, _body(tmp_path), HOOKS) is None
+    assert hooks_path.read_text(encoding="utf-8") == first
 
 
 def test_the_codex_sidecar_is_strict_and_its_body_answers_before_codex_gives_up(tmp_path):

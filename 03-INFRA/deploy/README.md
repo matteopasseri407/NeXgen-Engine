@@ -10,21 +10,18 @@ cloud API, mounted by each CLI on the workstation wherever that person's
 `FIRECRAWL_API_KEY` exists, so there is no stack to deploy for it and no
 tunnel to open.
 
-A **Local-Only** install does NOT need any of this — everything runs on the
-workstation with native CLI search, model vision for OCR, and no remote
-automations.
-
-If you're standing this stack up for more than one person, its credentials
-(`.env`, the n8n/OCR tunnels) are shared infrastructure with no
-per-person scoping today — read `docs/team.md` before you adopt it as
-shared team infra.
+A **Local-Only** install does NOT need any of this: everything runs on the workstation with the CLI's own search, model
+vision for OCR and no remote automations. For more than one person, the credentials (`.env`, the tunnels) are shared
+with no per-person scoping today: read `docs/team.md` first.
 
 ## What is here
 
 ```
 deploy/
 ├── bootstrap-vps.sh        # one-command deploy on the VPS
+├── bootstrap-vps-*.sh      # its phases (firewall, .env secrets, stacks), loaded by bootstrap-vps.sh
 ├── backup-restore.sh       # volume backup/restore + image-pin rollback
+├── backup-restore-*.sh     # one file per command, loaded by backup-restore.sh
 ├── .env.example            # copy to .env, fill in secrets
 ├── semantic-search-recipe.md  # spec to build a semantic_search backend (no compose file, see below)
 ├── n8n/
@@ -63,9 +60,6 @@ bash bootstrap-vps.sh
 
 Requirements on the VPS: Docker, and the Compose v2 plugin (`docker compose`,
 not the legacy standalone `docker-compose`).
-
-Web search does not go through this server any more: agents search with the
-Firecrawl cloud connector (their own key) or with their CLI's native search.
 
 ## Upgrading the server side
 
@@ -165,19 +159,9 @@ Each stack binds to `127.0.0.1` only — they are NOT exposed on the public
 interface. You reach them from your workstation over SSH tunnels (see
 `03-INFRA/remote-automation.md`).
 
-That binding is the primary defense, but it is a single point of failure —
-one mis-typed `127.0.0.1:` in a `docker-compose.yml` and a service is
-reachable from the internet with nothing else in the way. As a second,
-independent layer, `bootstrap-vps.sh` also configures a **minimum** host
-firewall baseline via `ufw` if it is installed: allow OpenSSH, default deny
-incoming, default allow outgoing, then enable. It is idempotent (safe to
-re-run) and applies the SSH allow rule before enabling deny-by-default, so
-it will not lock you out of an existing SSH session. This is not an
-enterprise firewall — no rate limiting, no egress filtering, no per-service
-rules — just a fail-closed backstop for the compose binding. If `ufw` is
-not available, the script prints a warning and skips it rather than
-failing; install `ufw` (or configure an equivalent firewall by hand) and
-re-run.
+That binding is the primary defense. As a second layer `bootstrap-vps.sh` sets a minimum `ufw` baseline when `ufw` is
+installed (allow OpenSSH, deny incoming, allow outgoing, enable; idempotent, SSH allowed first so it cannot lock you
+out). It is a fail-closed backstop, not an enterprise firewall; without `ufw` the script warns and skips it.
 
 ## Reach the stacks from your workstation
 
@@ -191,7 +175,7 @@ ssh -L 127.0.0.1:<n8n-tunnel-port>:127.0.0.1:5678 \
     <remote-alias> -N
 ```
 
-Or run them as systemd user units (recommended for always-on use).
+On Linux, run them as systemd user units for always-on use.
 
 ## Vault MCP (`vault-library`)
 
@@ -203,10 +187,10 @@ third stack: it provisions the bare vault repo + worktree on the VPS
 `127.0.0.1:8081`. In Cloud-Server mode this is the ONLY door for writing
 notes — agents never commit notes with raw git; see
 `03-INFRA/vault-write-architecture.md` for the write model (note → MCP,
-infra → `vault-push`, one door per type) and `vault-mcp/README.md` for the
+infra → `nexgen vault push`, one door per type) and `vault-mcp/README.md` for the
 component details.
 
-To wire the agent CLIs on the workstation, set (then re-run `agent-sync`):
+To wire the agent CLIs on the workstation, set (then run `nexgen sync`):
 
 ```bash
 VAULT_LIBRARY_URL=http://127.0.0.1:<vault-mcp-tunnel-port>/mcp
@@ -244,12 +228,8 @@ no token is set, logging a one-time warning. It exists for a local,
 tunnel-only box that cannot keep a token, and it is not recommended: it leaves
 an OCR service open to anyone who reaches the port.
 
-Concurrency is bounded twice. uvicorn refuses past `--limit-concurrency 4`
-connections, and the API serves at most `VAULT_OCR_MAX_CONCURRENT` OCR jobs at
-once (default 2), answering `429` with `Retry-After` instead of piling tasks up
-on the threadpool. `VAULT_OCR_REQUEST_TIMEOUT_S` (default 120) caps one
-request and answers `504` when recognition runs long. Both are optional
-overrides in `.env.example`.
+Concurrency is bounded (`VAULT_OCR_MAX_CONCURRENT`, default 2, answers `429`) and one request is capped by
+`VAULT_OCR_REQUEST_TIMEOUT_S` (default 120, answers `504`); both are optional overrides in `.env.example`.
 
 ## Resource notes
 

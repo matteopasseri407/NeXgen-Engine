@@ -9,7 +9,6 @@ import os
 import pytest
 
 from nexgen_core import beat, files, git_ops, megaphone, module_install, scheduler
-from nexgen_core.tools import notifier_boot
 from nexgen_local.connectors import auth, token_store
 from nexgen_local.version import engine_version
 
@@ -41,23 +40,7 @@ def test_local_config_compatibility_allows_wrapping_original(tmp_path, monkeypat
     assert called == [args]
 
 
-def test_failed_governor_inventory_publication_is_reported(tmp_path, monkeypatch, capsys):
-    from types import SimpleNamespace
-
-    script = tmp_path / "03-INFRA" / "governor-publish-inventory.py"
-    script.parent.mkdir()
-    script.write_text("# synthetic publisher\n", encoding="utf-8")
-    monkeypatch.setattr("nexgen_core.paths.resolve_vault_data", lambda: tmp_path)
-    monkeypatch.setattr(notifier_boot.subprocess, "run", lambda *a, **k: SimpleNamespace(
-        returncode=7, stdout="", stderr="synthetic failure"))
-    notifier_boot._publish_inventory()
-    output = capsys.readouterr().out
-    assert "non pubblicato" in output
-    assert "7" in output
-    assert "nexgen boot-check" in output
-
-
-@pytest.mark.parametrize("transport", ["telegram", "webhook"])
+@pytest.mark.parametrize("transport", ["webhook"])
 def test_notification_failure_logs_no_credentials(transport, tmp_path, monkeypatch, caplog):
     marker = "synthetic-private-credential"
 
@@ -67,12 +50,37 @@ def test_notification_failure_logs_no_credentials(transport, tmp_path, monkeypat
     monkeypatch.setattr(megaphone.urllib.request, "urlopen", unavailable)
     notifier = megaphone.Megaphone(tmp_path)
     with caplog.at_level(logging.DEBUG, logger="nexgen_core.megaphone"):
-        if transport == "telegram":
-            assert notifier._send_telegram(marker, "synthetic-chat", "synthetic") is False
-        else:
-            assert notifier._send_webhook(f"https://example.invalid/{marker}", {}) is False
+        assert notifier._send_webhook(f"https://example.invalid/{marker}", {}) is False
     assert marker not in caplog.text
     assert "OSError" in caplog.text
+
+
+def test_the_megaphone_has_no_chat_transport_and_the_deposit_loads_no_name_for_one(tmp_path, monkeypatch):
+    """Telegram is gone: a token left in the environment reaches nothing, and the deposit never asks for it."""
+    from nexgen_core import deposit_env
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "synthetic-token")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "synthetic-chat")
+    monkeypatch.delenv("AGENT_ALERT_WEBHOOK_URL", raising=False)
+    monkeypatch.setattr(megaphone.notify, "desktop_is_available", lambda: False)
+
+    def forbidden(*a, **k):
+        raise AssertionError("no transport but the webhook may open a connection")
+
+    monkeypatch.setattr(megaphone.urllib.request, "urlopen", forbidden)
+    notifier = megaphone.Megaphone(tmp_path)
+    assert notifier._deliver("title", "message", None) is False
+    assert not hasattr(notifier, "_send_telegram")
+    assert "TELEGRAM_BOT_TOKEN" not in deposit_env.needed_env_names(tmp_path)
+
+
+def test_the_desktop_carries_an_alert_when_no_webhook_is_set(tmp_path, monkeypatch):
+    monkeypatch.delenv("AGENT_ALERT_WEBHOOK_URL", raising=False)
+    shown = []
+    monkeypatch.setattr(megaphone.notify, "desktop_is_available", lambda: True)
+    monkeypatch.setattr(megaphone.notify, "send_desktop", lambda title, body: shown.append((title, body)) or True)
+    assert megaphone.Megaphone(tmp_path)._deliver("title", "message", "do this") is True
+    assert shown and "do this" in shown[0][1]
 
 
 @pytest.mark.parametrize("kind", ["remotes", "mcp", "skills"])
@@ -173,8 +181,6 @@ def test_failed_token_permissions_do_not_publish_credentials(tmp_path, monkeypat
 
 @pytest.mark.parametrize("writer", [
     lambda p, s: module_install._write_if_different(p, s, False),
-    notifier_boot._write_if_different,
-    lambda p, s: notifier_boot._write_text_if_different(str(p), s),
 ])
 def test_refactored_writers_preserve_previous_bytes_on_failure(writer, tmp_path, monkeypatch):
     target = tmp_path / "managed"

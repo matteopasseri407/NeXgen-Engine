@@ -94,15 +94,32 @@ def test_backup_rotation_keeps_only_keep(tmp_path: Path):
     assert len(survivors) == 2, [p.name for p in survivors]
 
 
-def test_backup_without_keep_accumulates(tmp_path: Path):
+def test_backup_default_keeps_three_per_file_and_only_engine_names(tmp_path: Path):
+    """Every backup is pruned to the newest three, and a copy named by hand stays.
+
+    The renderer, the skill materializer and the third-party bump all write the
+    same timestamped shapes; the plain `.bak`, the dotted stamp and the tagged
+    local edit are names a person chose by hand, so no engine writer deletes them.
+    """
     target = tmp_path / "cfg.json"
     target.write_text("v", encoding="utf-8")
-    import time as _time
 
-    for _ in range(2):
+    for _ in range(5):
         backup_file(target)
-        _time.sleep(1.05)
-    assert len(list(tmp_path.glob("cfg.json.bak-*"))) == 2
+
+    foreign = [
+        tmp_path / "cfg.json.bak",
+        tmp_path / "cfg.json.bak.20260419-183304",
+        tmp_path / "cfg.json.bak-strata-20260101-000000",
+        tmp_path / "cfg.json.local-edit.bak-20260101-000000",
+    ]
+    for path in foreign:
+        path.write_text("mine", encoding="utf-8")
+    backup_file(target)
+
+    engine = sorted(p for p in tmp_path.iterdir() if p.name.startswith("cfg.json.") and p not in foreign)
+    assert len(engine) == 3, [p.name for p in engine]
+    assert all(path.read_text(encoding="utf-8") == "mine" for path in foreign)
 
 
 def _git_repo_with_commit(repo: Path, name: str = "cfg.json") -> Path:

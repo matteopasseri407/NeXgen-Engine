@@ -43,7 +43,6 @@ I nomi storici (`agent-sync <mode>`) funzionano ancora come alias; la tabella d�
 | `nexgen publish` (alias `nexgen vault push`) | Pubblica i commit esistenti sul remoto autorevole, poi sugli specchi configurati. Non fa mai pull né apply. |
 | `nexgen preflight` | Valida il contratto di configurazione locale senza scaricare né generare file di runtime. |
 | `nexgen doctor` | Esegue solo diagnostica e allarmi. |
-| `nexgen bootstrap-alerts` | Esegue diagnostica e allarmi solo su FAIL. Comando interno, usato dai timer. |
 
 ## Il piano (anteprima senza effetti collaterali)
 
@@ -126,9 +125,7 @@ voce intera. Il renderer e il proxy pigro espandono lo stesso dialetto; l'espans
 Entrambi i manifest portano `schema_version: 1` e vengono letti con tolleranza secondo l'invariante di compatibilità in
 avanti: una singola voce di connettore o di skill malformata, o priva di un campo obbligatorio, viene saltata con un
 avviso invece di fermare l'intero documento. Solo un manifest strutturalmente rotto ferma la transazione, cioè quando il
-documento stesso non è una mappa o la sua chiave obbligatoria di primo livello è del tipo sbagliato. Il file delle
-sedute del Council (`seats.yaml`) viene caricato con la stessa tolleranza, ma solo quando gira il comando `council`; non
-fa parte del preflight di `sync` e `guard`.
+documento stesso non è una mappa o la sua chiave obbligatoria di primo livello è del tipo sbagliato.
 
 Questo rende un manifest strutturalmente non valido una condizione di stop prima che il motore cambi la configurazione
 di una CLI. Il comando di preflight scrive solo il suo lock e il suo registro di esecuzione.

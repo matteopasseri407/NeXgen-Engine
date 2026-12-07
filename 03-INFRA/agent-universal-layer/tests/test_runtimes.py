@@ -41,7 +41,7 @@ def _real_hooks(tmp_path: Path) -> Path:
 def _no_ambient_binaries(monkeypatch):
     """Azzera `shutil.which` in ogni modulo adattatore: nessun test deve
     dipendere da cosa e' realmente installato sulla macchina che li esegue."""
-    for mod in ("claude", "codex", "opencode", "antigravity", "unsloth"):
+    for mod in ("claude", "codex", "opencode", "antigravity"):
         monkeypatch.setattr(f"nexgen_core.runtimes.{mod}.shutil.which", lambda name: None)
 
 
@@ -430,14 +430,14 @@ def test_apply_all_warns_and_writes_nothing_when_the_guardrail_cannot_install(tm
 
 
 def test_registry_has_one_adapter_per_supported_cli():
-    assert set(REGISTRY) == {"claude", "codex", "opencode", "antigravity", "openclaw", "dsh", "unsloth"}
+    assert set(REGISTRY) == {"claude", "codex", "opencode", "antigravity", "openclaw", "dsh"}
 
 
 def test_apply_all_reports_a_missing_node_even_when_no_action_says_hook(tmp_path: Path, opencode_dialect):
     """OpenCode answers "the plugin answers it, in opencode.json", and that is a node-spawned hook.
 
     The warning used to fire only when an action line contained the word "hook", so on a machine
-    with OpenCode or OpenClaw and no `node` on PATH every registration was dead and nothing said
+    with OpenCode and no `node` on PATH every registration was dead and nothing said
     so. This suite patches `shutil.which` to None, so `node` is missing here too.
     """
     opencode_dialect("2.2.0")
@@ -559,8 +559,6 @@ def test_a_guard_cycle_registers_the_guardrail_in_every_runtime(tmp_path: Path, 
     (home / ".gemini" / "antigravity-cli" / "settings.json").write_text("{}", encoding="utf-8")
     (home / ".config" / "opencode").mkdir(parents=True)
     (home / ".config" / "opencode" / "opencode.json").write_text("{}", encoding="utf-8")
-    (home / ".openclaw").mkdir()
-    (home / ".openclaw" / "openclaw.json").write_text('{"mcp": {"servers": {}}}', encoding="utf-8")
 
     runner = GuardRunner(vault_data=vault, engine_root=_engine_root_with_real_hooks(tmp_path), home=home)
     actions = runner.apply_runtime_permissions()
@@ -575,11 +573,7 @@ def test_a_guard_cycle_registers_the_guardrail_in_every_runtime(tmp_path: Path, 
     assert {"action": "shell", "resource": "*", "effect": "ask"} in opencode["permissions"]
     opencode_sidecar = json.loads((opencode_plugin / "nexgen-guardrail.config.json").read_text(encoding="utf-8"))
     assert opencode_sidecar["autoAllow"] is True and opencode_sidecar["strict"] is True
-    openclaw_plugin = home / ".openclaw" / "extensions" / "nexgen"
-    assert (openclaw_plugin / "guardrail.mjs").is_file() and (openclaw_plugin / "index.mjs").is_file()
-    assert (openclaw_plugin / "nexgen-guardrail.config.json").is_file()
     # No permission mode is written anywhere: the apps own those keys now.
-    assert "posture" not in (openclaw_plugin / "nexgen.config.json").read_text(encoding="utf-8")
     assert "defaultMode" not in (home / ".claude" / "settings.json").read_text(encoding="utf-8")
 
 

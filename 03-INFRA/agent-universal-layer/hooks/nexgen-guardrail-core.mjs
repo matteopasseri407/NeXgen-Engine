@@ -22,8 +22,8 @@ export const RANK = { allow: 0, ask: 1, deny: 2 };
 //
 // `missing` is the third state, and each adapter reads it per its own install: an
 // adapter whose registration lives in the sidecar treats absence as "nothing to run",
-// while the OpenClaw plugin, deposited only together with its sidecar, treats it as a
-// broken install and blocks.
+// while one deposited only together with its sidecar treats it as a broken install and
+// blocks.
 export function loadSidecar(configPath) {
   const none = { hooks: [], broken: null, missing: false, strict: false, autoAllow: false, auditFile: null };
   let raw;

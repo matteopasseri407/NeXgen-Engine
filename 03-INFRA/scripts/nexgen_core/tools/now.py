@@ -15,6 +15,7 @@ import sys
 from typing import Any
 
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 
 
 def _get_ntp_status_linux_impl() -> dict[str, str]:
@@ -33,6 +34,7 @@ def _get_ntp_status_linux_impl() -> dict[str, str]:
             text=True, encoding="utf-8", errors="replace",
             timeout=2,
             check=False,
+            **no_window_kwargs(),
         )
         if proc.returncode == 0:
             for line in proc.stdout.splitlines():

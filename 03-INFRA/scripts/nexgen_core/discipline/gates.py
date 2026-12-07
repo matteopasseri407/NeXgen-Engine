@@ -51,8 +51,7 @@ def run(root: Path, cfg: Config, base: str, head: str | None, per_commit: bool,
         release: bool = False) -> Outcome:
     """Everything one scope is judged by.
 
-    The score and the review receipts are switched off: nothing here asks for a
-    review. `per_commit` adds the proofs that need committed work; the size
+    Nothing here asks for a review. `per_commit` adds the proofs that need committed work; the size
     ceiling is collected as a warning whatever happens.
     """
     changed = own_changes(root, base, head)

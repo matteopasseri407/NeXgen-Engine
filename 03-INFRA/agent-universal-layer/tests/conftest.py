@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import os
 import shutil
+import site
 import stat
 import subprocess
 import sys
@@ -19,7 +20,11 @@ from pathlib import Path
 
 import pytest
 
+import hidden_consoles
+
 pytest_plugins = ["discipline_repo"]
+
+hidden_consoles.install()
 
 TESTS_DIR = Path(__file__).resolve().parent
 FIXTURES = TESTS_DIR / "fixtures"
@@ -35,6 +40,11 @@ from nexgen_core import scratch  # noqa: E402 - the engine has to be importable 
 #: `tmp_path` exists. The gateway watches the home with one recursive handle, and
 #: the thousands of files a suite creates there are the storm it cannot fold.
 scratch.apply_to_pytest()
+
+#: A child started under a fake home must still import what the suite imports. With packages
+#: installed by `pip --user` the interpreter finds them through the home, so name the base here.
+#: A test that builds a child's environment from nothing has to pass this variable on.
+os.environ.setdefault("PYTHONUSERBASE", site.getuserbase())
 
 SENTINEL_NAME = ".b1-sandbox-sentinel"
 
@@ -63,28 +73,6 @@ def pretend_os(monkeypatch):
 
 
 @pytest.fixture
-def harness_cli(tmp_path, monkeypatch):
-    """`opencode` and `agy` in a temporary folder at the head of PATH: the machine decides nothing.
-
-    The supervision tests act on a page, a session and an argv, not on what is
-    installed where they run: with the real CLIs they passed on a developer's
-    machine and failed on every Linux runner, where neither exists. The stubs
-    only have to be found; the tests replace `open_window`, `Popen` and the
-    runners, so nothing here is ever executed.
-    """
-    bin_dir = tmp_path / "harness-cli"
-    bin_dir.mkdir()
-    for name in ("opencode", "agy"):
-        # POSIX runs the file by its own name; Windows finds it through the `.cmd` shim in PATHEXT.
-        script = bin_dir / name
-        script.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-        script.chmod(0o755)
-        (bin_dir / f"{name}.cmd").write_text("@echo off\r\n", encoding="utf-8")
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
-    return bin_dir
-
-
-@pytest.fixture
 def opencode_dialect(monkeypatch):
     """`opencode_dialect("2.2.0")`: make the engine see a CLI that speaks that dialect.
 
@@ -107,27 +95,12 @@ def opencode_dialect(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_external_quota_backend(request, monkeypatch):
-    """The optional tokscale backend reads the logins of the machine it runs on: never from a test.
-
-    One run of that binary costs seconds, asks the network, and answers about
-    whoever's accounts are logged in here, so a report built in a test would
-    change with the machine instead of with its fixture. A test that is about
-    that backend replaces `quota_tokscale._invoke` itself.
-    """
-    if request.module.__name__.endswith("test_nexgen_quota_tokscale"):
-        return
-    from nexgen_core import quota_tokscale
-
-    monkeypatch.setattr(quota_tokscale, "_invoke", lambda home=None: ((), "", ""))
-
-
-@pytest.fixture(autouse=True)
 def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     """No inherited override may redirect a fixture's writes to the host."""
     for key in (
         "XDG_CONFIG_HOME", "XDG_STATE_HOME", "CODEX_HOME", "NEXGEN_HOME",
-        "OPENCLAW_CONFIG_PATH", "OPENCLAW_STATE_DIR", "DSH_HOME", "ANTIGRAVITY_HOME",
+        "CLAUDE_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "DSH_HOME", "ANTIGRAVITY_HOME",
+        "OPENCLAW_CONFIG_PATH", "OPENCLAW_STATE_DIR",
         "AGENT_STATE_DIR", "AGENT_VAULT_DATA", "AGENT_ENGINE_ROOT",
         "KNOWLEDGE_VAULT_PATH", "AGENT_SYNC_LOCK_FILE", "APPDATA", "LOCALAPPDATA",
         # A maintainer's own vault remote won over the remotes.yaml a fixture wrote.
@@ -153,32 +126,9 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     # instance) reached the real `systemctl --user` of whoever ran the suite. A test
     # that really wants host mutations has to ask for them.
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
-    monkeypatch.setenv("ROUTING_TIERS_PATH", str(tmp_path_factory.getbasetemp() / "no-routing-tiers.yaml"))
-    # The optional quota backend asks each provider's endpoint about whoever is
-    # logged in on this machine and leaves a `.tokscale/` folder behind it. No
-    # test may spawn it or touch the network: a test that is about that backend
-    # replaces its own seams, and the switch here is the same one a person uses.
-    monkeypatch.setenv("NEXGEN_QUOTA_TOKSCALE", "off")
-    # The same for Antigravity's own client: `agy -p /usage` asks Google's quota
-    # service with the login of whoever runs the suite.
-    monkeypatch.setenv("NEXGEN_QUOTA_AGY", "off")
-
-
-@pytest.fixture(autouse=True)
-def no_owner_global_mcp_config(monkeypatch, tmp_path_factory):
-    """The executor's profile reads the owner's global OpenCode config: in a test that file does not exist.
-
-    Writing a unit's profile switches off every MCP server the global file
-    declares, so an unguarded test would read the machine it runs on and its
-    result would change with that machine's connectors. A test that needs a
-    global file patches `opencode_config_path` itself, after this fixture.
-    """
-    try:
-        import nexgen_local.supervision_permissions as profiles
-    except ImportError:
-        return
-    absent = tmp_path_factory.getbasetemp() / "nessuna-configurazione-opencode.json"
-    monkeypatch.setattr(profiles, "opencode_config_path", lambda home=None: absent)
+    # The suite reads the engine's English: a maintainer's Italian system language must not decide what a test sees.
+    # A test about another language says so itself (`i18n.set_language`, or its own NEXGEN_LANG).
+    monkeypatch.setenv("NEXGEN_LANG", "en")
 
 
 @dataclass
@@ -217,15 +167,6 @@ class Sandbox:
     def bin_stubs(self) -> Path:
         return self.home / "bin-stubs"
 
-    def live_config_path(self, cli: str) -> Path:
-        opencode = self.home / ".config" / "opencode" / "opencode.json"
-        return {
-            "claude": self.home / ".claude.json",
-            "codex": self.home / ".codex" / "config.toml",
-            "opencode": opencode,
-            "antigravity": self.home / ".gemini" / "antigravity" / "mcp_config.json",
-        }[cli]
-
     def assert_is_sandbox(self) -> None:
         sentinel = self.home / SENTINEL_NAME
         if not sentinel.is_file():
@@ -257,19 +198,12 @@ class Sandbox:
         # running pytest, especially when the test runs on real Windows
         # rather than a simulated environment.
         e["NEXGEN_DISABLE_HOST_MUTATIONS"] = "1"
-        # The optional quota backend reads the logins of whoever is logged in
-        # here and asks the provider's own endpoint: no environment redirect
-        # hides those, so a sandbox silences it the way a person would.
-        e["NEXGEN_QUOTA_TOKSCALE"] = "off"
-        e["NEXGEN_QUOTA_AGY"] = "off"
         # Manual apply now performs a strict readiness classification. Keep
         # sandbox smoke tests deterministic and prevent a real host CLI from
         # being invoked through an inherited PATH.
         e["AGENT_READY_TIMEOUT_SECONDS"] = "2"
         e["PATH"] = f"{self.bin_stubs}{os.pathsep}{e.get('PATH', '')}"
         for key in (
-            "TELEGRAM_BOT_TOKEN",
-            "TELEGRAM_CHAT_ID",
             "VAULT_ALERT_WEBHOOK",
             "N8N_TELEGRAM_CRED_ID",
             "REMOTE_ALIAS",
@@ -348,11 +282,10 @@ def _copy_engine_scripts(sandbox: Sandbox) -> None:
 
     shutil.copy2(REAL_UL / "mcp" / "render.py", sandbox.mcp_dir / "render.py")
     for name in (
-        "agent-sync.sh", "agent-sync.ps1", "agent_sync.py", "agent-skill.py", "skills-sync.py", "config_schema.py",
+        "agent-sync.sh", "agent-sync.ps1", "agent_sync.py", "agent-skill.py", "skills-sync.py",
         "check_required_rules.py",
         "agent-doctor.sh", "agent-doctor.ps1",
-        "agent-chrome.sh", "agent-chrome.ps1",
-        "council.sh", "council.ps1", "vault-push.sh", "vault-push.ps1", "vault-groom.sh", "vault-groom.ps1",
+        "vault-push.sh", "vault-push.ps1", "vault-groom.sh", "vault-groom.ps1",
         "vault_groom_audit.py", "agent-now.sh", "agent-now.ps1", "agent-open-folder.sh", "agent-open-folder.ps1",
         "nexgen-update.sh", "nexgen-update.ps1",
     ):
@@ -376,19 +309,6 @@ def _copy_engine_scripts(sandbox: Sandbox) -> None:
             shutil.copytree(skill_dir, sandbox.skills_dir / skill_dir.name)
 
 
-def _install_live_configs(sandbox: Sandbox) -> None:
-    dests = {
-        "claude": FIXTURES / "live-configs" / "claude.json",
-        "codex": FIXTURES / "live-configs" / "codex-config.toml",
-        "opencode": FIXTURES / "live-configs" / "opencode.json",
-        "antigravity": FIXTURES / "live-configs" / "antigravity-mcp_config.json",
-    }
-    for cli, src in dests.items():
-        dst = sandbox.live_config_path(cli)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
-
-
 @pytest.fixture
 def sandbox(tmp_path, monkeypatch) -> Sandbox:
     """'Bare' sandbox: engine + fixtures copied, NO live-config, NO
@@ -410,18 +330,7 @@ def sandbox(tmp_path, monkeypatch) -> Sandbox:
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
     monkeypatch.delenv("AGENT_ENGINE_ROOT", raising=False)
     monkeypatch.delenv("AGENT_VAULT_DATA", raising=False)
-    monkeypatch.delenv("ROUTING_TIERS_PATH", raising=False)
     return sb
-
-
-@pytest.fixture
-def sandbox_with_live_configs(sandbox) -> Sandbox:
-    """Sandbox + the 4 synthetic live configs in the 4 real styles, with
-    deliberate drift (missing server, different arg, extra env, extra server
-    outside the manifest) — used by render.py's tests and the agent-sync
-    integration tests."""
-    _install_live_configs(sandbox)
-    return sandbox
 
 
 def load_render_module(sandbox: Sandbox):
@@ -541,7 +450,7 @@ def _leak_scan_paths() -> tuple[Path, Path, Path] | None:
 REAL_GITLEAKS = shutil.which("gitleaks")
 
 #: A stand-in used only where the real binary is absent: it applies the engine's own rules (the
-#: `--config` it is handed) to the text on stdin, which is what the Council gates scan, and
+#: `--config` it is handed) to the text on stdin, which is what the engine's gates scan, and
 #: answers "nothing found" for the git and directory lanes. `fixtures_carry_no_leaks` reads
 #: REAL_GITLEAKS and never sees this, so a machine without the binary still cannot claim its
 #: fixtures were scanned.
@@ -599,7 +508,7 @@ def a_scanner_for_the_in_process_gates(tmp_path_factory) -> None:
     """Keep the suite runnable on a machine where gitleaks is not installed.
 
     The engine's gates scan with gitleaks, an external binary, so without it every test that
-    goes through the Council egress and output gates would abort with the install message. The
+    goes through the engine's gates would abort with the install message. The
     double applies the shipped rules to the text those gates scan, which is the behaviour the
     tests are about; the repository tree and git lanes report nothing, and
     `fixtures_carry_no_leaks` refuses to use it.

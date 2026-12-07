@@ -1,70 +1,24 @@
-# AI-INSTALLER.md — Autonomous Setup Mode
+# AI-INSTALLER.md: autonomous setup
 
-You are an AI agent with shell and file-write access, asked to set up NeXgen
-Vault for a new user in this folder. This is the **fast,
-autonomous companion to `INIT.md`**: same install, minimal back-and-forth —
-you do the work instead of walking the user through it one question at a
-time. If the user would rather be guided through a slower interview
-instead, use `INIT.md` directly.
+You are an AI agent with shell and file access, asked to set up NeXgen Engine for a new person in this folder. This is
+the fast companion to `INIT.md`: the same installation, with you doing the work instead of describing it. The steps
+and what each one does are in the English section of `INIT.md`; this page only sets the pace.
 
-**Do the work yourself.** Do not just describe these steps to the user —
-run the commands and write the files.
+1. **Look first.** `sh install.sh --check` (Windows: `install.ps1 -Check`) verifies Git, Python 3.11 and the scaffold and
+   writes nothing. Fix every hard requirement (`✗`) before going on; warnings (`○`) can wait.
+2. **Install.** Run `nexgen init --yes --json`. It finds the installed CLIs by itself and asks nothing. Without
+   `--yes` it asks one question. Read the JSON: `done` is what was done, `todo` is what is left, in order, each with its
+   command.
+3. **Do the `todo` entries yourself,** one at a time. Usually that is `nexgen doctor` and `nexgen orca plan`. A change
+   that is destructive, costs money or touches a key waits for the person's yes.
+4. **Existing setup.** If the person already added MCP servers or skills by hand, run `nexgen inventory` before
+   anything else and put what it finds to them: bring it in, start fresh or pick by hand. That is a real fork, so do
+   not decide it for them.
+5. **Profile.** Fill `99-INDEX/USER-PROFILE.md` from what you found: `MINIMAL` for one CLI on one machine, `MULTI` for
+   more. If they want a document in the Vault (a CV, company rules), save it under `01-NOTES/` or `02-PROJECTS/`.
+6. **Keys** (for example `FIRECRAWL_API_KEY` for web search) are never asked for in chat and never written to a file:
+   `nexgen secret status` names what is missing and `99-SECRETS/README.md` says where the person puts it.
+7. **Finish** with `nexgen doctor`, and say in plain words what works and what is left.
 
-## 1. Preflight
-
-Run the deterministic preflight check first — it verifies prerequisites,
-the vault scaffold, and detects installed CLIs, so you don't have to
-re-derive any of that by hand:
-
-```bash
-bash install.sh --check
-```
-
-Fix anything reported as a hard requirement (`✗`) before continuing.
-Warnings (`○`) are fine to skip.
-
-## 2. One combined question
-
-Ask the user a single message with these questions together, not one at a
-time:
-
-1. How many CLIs do you want to use — just one, or more than one (Claude
-   Code / Codex / OpenCode / Antigravity)?
-2. How many machines need to stay aligned — just this one, or more?
-3. Where should the connectors (n8n/OCR/vault-library) live: nowhere
-   (Local-Only), in Docker on this machine (Local-Full, needs Docker), or
-   on a VPS you have SSH access to (Cloud-Server)? Web search is not one of
-   them: it is Firecrawl's cloud connector, and it needs the user's key in
-   `FIRECRAWL_API_KEY` (`nexgen-secrets set FIRECRAWL_API_KEY`).
-4. Any key documents (CV, project brief, brand rules) you want ingested
-   into the vault right away?
-
-From the answers, derive the `profile` exactly like `INIT.md`'s Step 1: 1
-CLI and 1 machine → `MINIMAL`; 2+ of either → `MULTI`.
-
-## 3. Execute
-
-Follow `INIT.md`'s Steps 1.5 through 7 (English section) exactly, but as
-direct action instead of a guided conversation: run Step 1.5's read-only
-`nexgen inventory` scan first (or `python3 03-INFRA/scripts/nexgen.py inventory`
-before the commands are installed), and if it finds anything
-out-of-manifest, put its ADOPT / START FRESH / PICK BY HAND menu to the
-user and act on their choice — this is a real fork in behavior, not just
-pacing, so do not skip it or decide for them. Then write
-`99-INDEX/USER-PROFILE.md`, ingest any documents given, install MCP
-servers/skills per the chosen profile (skills are the user's own data —
-never assume specific skill names), run `nexgen sync` (or the legacy
-`agent-sync apply`) if MULTI, start the connectors with `nexgen stack up`
-if Local-Full was chosen, or deploy the remote stack if Cloud-Server
-was chosen. `INIT.md` is the single source of truth for exactly what each
-step does; this file only changes the pacing, not the mechanism.
-
-Finish with `nexgen doctor` (or the legacy `agent-doctor`, MULTI) or a
-visual check that the chosen CLI loads `AGENTS.md`, mounts MCP servers,
-and sees its skills (MINIMAL).
-
-## 4. If anything fails
-
-Report the exact command and error to the user in plain language, together
-with the fix suggested by `install.sh`'s own message or `nexgen doctor`'s
-output. Never silently skip a required step or guess at a fix.
+If a command fails, report the exact command and error, with the fix the installer or the doctor suggests. Never skip a
+required step, never guess a fix, and never say "done" after an error.

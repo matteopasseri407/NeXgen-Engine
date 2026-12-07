@@ -12,6 +12,7 @@ from pathlib import Path
 from nexgen_core.checks.mcp_rendered import CLI_RENDER_SPECS, expected_and_rendered
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc
+from nexgen_core.mcp_render.dsh_profiles import served_patches
 from nexgen_core.paths import (
     ANTIGRAVITY_CONSUMER_DIRS,
     antigravity_config,
@@ -26,6 +27,22 @@ from nexgen_core.report import CheckOutcome, Severity
 
 
 # ---- Rendered-config drift (expected vs rendered names) ---------------------
+
+def _missing_servers(broken_parts: list[str], extra_parts: list[str], remedy) -> CheckOutcome:
+    """A server the manifest expects is absent from a rendered config."""
+    extra = "Extra servers (not in the manifest, additively preserved): " + "; ".join(extra_parts)
+    return CheckOutcome(
+        id="mcp.rendered_configs",
+        severity=Severity.BROKEN,
+        message=t(
+            "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}",
+            parts="; ".join(broken_parts),
+        ),
+        action=t("Run 'nexgen sync' to regenerate them."),
+        remedy=remedy,
+        detail=extra if extra_parts else None,
+    )
+
 
 def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
     """Compares, for each CLI, the set of servers expected by the manifest
@@ -45,7 +62,65 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
         renderer.render_all(write=True)
         return True
 
-    cli_paths = {
+    cli_paths = _rendered_paths(renderer, home)
+
+    broken_parts: list[str] = []
+    undetermined_parts: list[str] = []
+    extra_parts: list[str] = []
+    waiting_for_key: list[str] = []
+
+    _collect_rendered_drift(renderer, cli_paths, broken_parts, undetermined_parts, extra_parts, waiting_for_key)
+
+    if broken_parts:
+        return _missing_servers(broken_parts, extra_parts, remedy)
+    if undetermined_parts:
+        return CheckOutcome(
+            id="mcp.rendered_configs",
+            severity=Severity.UNDETERMINED,
+            message=t(
+                "Some assistants were not running, so I could not check their connectors: {parts}",
+                parts="; ".join(undetermined_parts),
+            ),
+            action=t("Start the assistants named above, then run 'nexgen doctor' again."),
+        )
+
+    if waiting_for_key:
+        # A connector whose key is not set here is not rendered here: there is nothing to verify, and
+        # a fresh install would otherwise fail `--strict` for the keys nobody has typed yet.
+        return CheckOutcome(
+            id="mcp.rendered_configs",
+            severity=Severity.SKIPPED,
+            message=t("Connectors that wait for a key were not checked: {parts}", parts="; ".join(waiting_for_key)),
+        )
+    return CheckOutcome(
+        id="mcp.rendered_configs",
+        severity=Severity.OK,
+        message=t("MCP configuration files generated and aligned for all active CLIs"),
+    )
+
+
+
+
+def _with_served(paths: dict[str, Path], home: Path) -> dict[str, Path]:
+    """Adds the files of OpenClaw and DeepSeek Harness only on a machine that has them: no file, no finding elsewhere."""
+    from nexgen_core.runtimes.dsh import DshRuntime
+    from nexgen_core.runtimes.openclaw import OpenClawRuntime
+
+    if OpenClawRuntime().is_installed(home):
+        paths["openclaw"] = openclaw_config(home)
+    if DshRuntime().is_installed(home):
+        # One entry per served profile that exists: `dsh` is the desktop app's, the others are `dsh:<profile>`.
+        for profile, patch in served_patches(home):
+            paths["dsh" if profile == "desktop" else f"dsh:{profile}"] = patch
+    return paths
+
+
+def _rendered_paths(renderer: McpRenderer, home: Path) -> dict[str, Path]:
+    return _with_served(_native_paths(renderer, home), home)
+
+
+def _native_paths(renderer: McpRenderer, home: Path) -> dict[str, Path]:
+    return {
         "claude": claude_config(home),
         # The Desktop app owns this file's preferences: a missing file only
         # means the app never launched here, same as any other CLI.
@@ -59,13 +134,13 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
         ),
         "codex": codex_config(home),
         "opencode": renderer.opencode_config_path(),
-        "openclaw": openclaw_config(home),
     }
 
-    broken_parts: list[str] = []
-    undetermined_parts: list[str] = []
-    extra_parts: list[str] = []
 
+def _collect_rendered_drift(
+    renderer: McpRenderer, cli_paths: dict[str, Path], broken_parts: list[str],
+    undetermined_parts: list[str], extra_parts: list[str], waiting_for_key: list[str],
+) -> None:
     for cli, path in cli_paths.items():
         error, expected, rendered = expected_and_rendered(renderer, cli, path)
         if error and error.startswith("template:"):
@@ -78,51 +153,24 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
             undetermined_parts.append(error)
             continue
 
-        spec = CLI_RENDER_SPECS[cli]
+        base = cli.partition(":")[0]
+        spec = CLI_RENDER_SPECS[base]
         norm_expected = {spec.normalize(name): name for name in expected}
         missing_norm = set(norm_expected) - rendered
         missing = {norm_expected[n] for n in missing_norm}
         # Env-gated servers this process cannot resolve are manifest servers
         # all the same: never extras. Absent from disk they are unknowable
         # here, not missing, so the guard and the shell agree.
-        gated = {spec.normalize(name): name for name in renderer.env_gated_server_names(cli)}
+        gated = {spec.normalize(name): name for name in renderer.env_gated_server_names(base)}
         extra = rendered - set(norm_expected) - set(gated)
         unknowable = sorted(gated[n] for n in set(gated) - rendered)
         if unknowable:
-            undetermined_parts.append(f"{cli}: {', '.join(unknowable)} (" + t("their require_env is unset in this process") + ")")
+            waiting_for_key.append(f"{cli}: {', '.join(unknowable)} (" + t("a key it needs is not set in this process") + ")")
 
         if missing:
             broken_parts.append(f"{cli}: missing {', '.join(sorted(missing))}")
         if extra:
             extra_parts.append(f"{cli}: {', '.join(sorted(extra))}")
-
-    if broken_parts:
-        return CheckOutcome(
-            id="mcp.rendered_configs",
-            severity=Severity.BROKEN,
-            message=t(
-                "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}",
-                parts="; ".join(broken_parts),
-            ),
-            action=t("Run 'agent-sync apply' to regenerate them."),
-            remedy=remedy,
-            detail=("Extra servers (not in the manifest, additively preserved): " + "; ".join(extra_parts)) if extra_parts else None,
-        )
-    if undetermined_parts:
-        return CheckOutcome(
-            id="mcp.rendered_configs",
-            severity=Severity.UNDETERMINED,
-            message=t(
-                "Some CLIs have not been started yet on this machine, so their MCP config could not be checked: {parts}",
-                parts="; ".join(undetermined_parts),
-            ),
-        )
-
-    return CheckOutcome(
-        id="mcp.rendered_configs",
-        severity=Severity.OK,
-        message=t("MCP configuration files generated and aligned for all active CLIs"),
-    )
 
 
 # ---- Content-drift helpers (server tables) -----------------------------------
@@ -135,11 +183,16 @@ _SERVER_TABLE_PATH: dict[str, tuple[str, ...]] = {
     "codex": ("mcp_servers",),
     "opencode": ("mcp", "servers"),
     "openclaw": ("mcp", "servers"),
+    "dsh": (),  # a YAML patch: `_server_table` reads its own `mcp-manager` entry
 }
 
 
 def _server_table(cli: str, text: str) -> dict:
     """The server table out of a config's text, in that CLI's own format."""
+    if cli == "dsh":
+        from nexgen_core.mcp_render.dsh import server_table
+
+        return server_table(text)
     if cli == "codex":
         data = tomllib.loads(text)
     elif cli == "opencode":
@@ -215,7 +268,7 @@ def check_antigravity_fanout(vault_data: Path, home: Path) -> CheckOutcome:
             "Antigravity reads its MCP servers from folders that no longer match the canonical file: {parts}",
             parts=", ".join(diverged),
         ),
-        action=t("Run 'agent-sync apply' to point every folder back at the canonical file."),
+        action=t("Run 'nexgen sync' to point every folder back at the canonical file."),
         remedy=remedy,
     )
 
@@ -236,29 +289,16 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
     one it is running from.
     """
     renderer = McpRenderer(vault_data=vault_data, engine_root=engine_root, home=home)
-    paths = {
+    paths = _with_served({
         "claude": claude_config(home),
         "claude-desktop": claude_desktop_config(home),
         "antigravity": antigravity_config(home),
         "codex": codex_config(home),
         "opencode": renderer.opencode_config_path(),
-        "openclaw": openclaw_config(home),
-    }
+    }, home)
     drifted: list[str] = []
     skipped: list[str] = []
-    for cli, path in paths.items():
-        if not path.is_file():
-            continue
-        try:
-            pending = renderer.pending_changes(cli)
-            text = pending.get(path)
-            if text is None:
-                continue
-            names = _changed_server_names(cli, path.read_text(encoding="utf-8"), text)
-        except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises
-            skipped.append(f"{cli} ({exc})")
-            continue
-        drifted.append(f"{cli}: {', '.join(names)}" if names else f"{cli}: " + t("settings outside the server list"))
+    _collect_content_drift(renderer, paths, drifted, skipped)
 
     def remedy() -> bool:
         renderer.render_all(write=True)
@@ -272,7 +312,7 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
                 "Some CLI configurations no longer match what the manifest would write: {parts}",
                 parts="; ".join(drifted),
             ),
-            action=t("Run 'agent-sync apply' to regenerate them (the guard cycle does it on its own too)."),
+            action=t("Run 'nexgen sync' to regenerate them (the guard cycle does it on its own too)."),
             remedy=remedy,
         )
     if skipped:
@@ -286,3 +326,22 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
         severity=Severity.OK,
         message=t("Every CLI configuration matches what the manifest would write"),
     )
+
+
+def _collect_content_drift(
+    renderer: McpRenderer, paths: dict[str, Path], drifted: list[str], skipped: list[str],
+) -> None:
+    for cli, path in paths.items():
+        if not path.is_file():
+            continue
+        try:
+            base = cli.partition(":")[0]
+            text = renderer.pending_changes(base).get(path)
+            if text is None:
+                continue
+            names = _changed_server_names(base, path.read_text(encoding="utf-8"), text)
+        except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises
+            skipped.append(f"{cli} ({exc})")
+            continue
+        drifted.append(f"{cli}: {', '.join(names)}" if names else f"{cli}: " + t("settings outside the server list"))
+

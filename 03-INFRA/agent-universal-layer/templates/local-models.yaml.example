@@ -1,0 +1,15 @@
+# Copy to ~/.config/nexgen/local-models.yaml (one file per machine; never commit the real one).
+# Every command is a LIST of arguments: nothing here is ever passed to a shell.
+# `health` must be a local address (127.0.0.1 or localhost): it is asked "do you answer?".
+models:
+  - name: qwen-big                       # what `nexgen local use <name>` takes
+    start: ["llama-server", "-m", "/models/qwen-big.gguf", "--port", "8080"]
+    stop: ["my-stop-script", "qwen-big"] # optional: without it, nexgen ends the process it started
+    health: http://127.0.0.1:8080/v1/models
+    opencode_model: local/qwen-big       # the name OpenCode calls this model by
+    note: sensitive data stays on this PC   # optional
+    start_timeout_seconds: 240           # optional, default 180, at most 900
+  - name: gemma-small
+    start: ["llama-server", "-m", "/models/gemma-small.gguf", "--port", "8081"]
+    health: http://127.0.0.1:8081/v1/models
+    opencode_model: local/gemma-small

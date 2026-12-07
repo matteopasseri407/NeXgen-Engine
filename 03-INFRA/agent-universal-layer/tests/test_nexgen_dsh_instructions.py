@@ -187,7 +187,7 @@ def test_the_doctor_calls_a_real_file_the_persons_and_never_a_fault(sandbox):
 
     assert len(reported) == 1
     assert reported[0].severity == Severity.WARN, reported[0].message
-    assert reported[0].action and "agent-sync apply" in reported[0].action
+    assert reported[0].action and "nexgen sync" in reported[0].action
 
 
 def test_nexgen_info_censuses_the_dsh_file_it_writes(sandbox):

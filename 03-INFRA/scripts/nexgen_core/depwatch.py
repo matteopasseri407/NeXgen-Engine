@@ -16,8 +16,8 @@ NEVER notifies (no alerts, ever). Being offline is not an incident: if no
 check reaches upstream, it writes nothing and reports nothing, because a
 workstation is offline all the time. The produced report
 (``third-party-upgrades.md``) plus its machine-readable sidecar
-(``nexgen/third-party-status.json``, same stale set for the
-update-notifier lanes) live in the machine-local state folder and never
+(``nexgen/third-party-status.json``, same stale set for
+`nexgen info`) live in the machine-local state folder and never
 sync. Stdlib only, always with short timeouts.
 """
 from __future__ import annotations
@@ -379,6 +379,26 @@ def _run_depwatch(findings: list[PinFinding], resolved_state: Path) -> DepwatchR
     return DepwatchResult(findings=findings, report_path=report_path, wrote=True)
 
 
+def _read_watch_manifests(resolved_vault: Path) -> tuple[dict, dict]:
+    """Read the skill and server declarations, preserving missing or invalid inputs."""
+    skills_raw: dict[str, dict] = {}
+    skills_path = skills_manifest(resolved_vault)
+    if skills_path.is_file():
+        try:
+            skills_raw = load_skills_manifest(skills_path).get("skills", {})
+        except ConfigError:
+            skills_raw = {}
+
+    mcp_raw: dict[str, dict] = {}
+    mcp_path = mcp_manifest(resolved_vault)
+    if mcp_path.is_file():
+        try:
+            mcp_raw = load_mcp_manifest(mcp_path).get("servers", {})
+        except ConfigError:
+            mcp_raw = {}
+    return skills_raw, mcp_raw
+
+
 def run_depwatch(
     *,
     vault_data: Path | None = None,
@@ -409,22 +429,7 @@ def run_depwatch(
     resolved_vault = resolve_vault_data(override=vault_data)
     resolved_state = resolve_state_dir(override=state_dir)
 
-    skills_raw: dict[str, dict] = {}
-    skills_path = skills_manifest(resolved_vault)
-    if skills_path.is_file():
-        try:
-            skills_raw = load_skills_manifest(skills_path).get("skills", {})
-        except ConfigError:
-            skills_raw = {}
-
-    mcp_raw: dict[str, dict] = {}
-    mcp_path = mcp_manifest(resolved_vault)
-    if mcp_path.is_file():
-        try:
-            mcp_raw = load_mcp_manifest(mcp_path).get("servers", {})
-        except ConfigError:
-            mcp_raw = {}
-
+    skills_raw, mcp_raw = _read_watch_manifests(resolved_vault)
     pins, module_pins = _collect_pins(skills_raw, mcp_raw, resolve_engine_root(), resolved_vault)
     findings: list[PinFinding] = []
     for what, kind, pinned, key in pins:
@@ -445,10 +450,10 @@ def run_depwatch(
 
 
 def _write_status_sidecar(state_dir: Path, findings: list[PinFinding]) -> None:
-    """Machine-readable twin of the report for the update-notifier lanes.
+    """Machine-readable twin of the report for `nexgen info`.
 
-    The shell hook and the GUI timer must never touch the network: they
-    read this file only. Written exactly when the report is written, so
+    `nexgen info` must never touch the network: it
+    reads this file only. Written exactly when the report is written, so
     "no sidecar" unambiguously means "nothing fresh to show".
     """
     try:

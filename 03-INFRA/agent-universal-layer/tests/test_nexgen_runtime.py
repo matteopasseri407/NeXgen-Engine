@@ -1,7 +1,6 @@
 """The engine's own Python environment, the launchers that use it, and the wheel that carries the layer.
 
-On the machine this was found on, the Council's resumable relay answered "missing
-dependency" and the `drive` MCP server came up with no tools: the launchers started
+On the machine this was found on, the `drive` MCP server came up with no tools: the launchers started
 whatever `python3` was first on PATH, which had PyYAML and none of the libraries the
 engine declares as core, and the doctor only asked about PyYAML.
 """
@@ -28,8 +27,8 @@ needs_setuptools = pytest.mark.skipif(importlib.util.find_spec("setuptools") is 
 
 def test_the_dependency_list_is_the_one_in_pyproject():
     deps = runtime.declared_dependencies(REAL_VAULT)
-    assert any(d.lower().startswith("langgraph") for d in deps)
     assert any(d.lower().startswith("mcp") for d in deps)
+    assert any(d.lower().startswith("filelock") for d in deps)
 
 
 def test_an_unreadable_dependency_list_is_a_provisioning_error_not_a_crash(tmp_path):
@@ -58,12 +57,12 @@ def test_a_missing_parent_package_counts_as_missing_not_as_a_crash(monkeypatch):
     real = runtime.importlib.util.find_spec
 
     def find_spec(name, *a, **k):
-        if name == "langgraph.checkpoint.sqlite":
-            raise ModuleNotFoundError("No module named 'langgraph'")
+        if name == "mcp.client.stdio":
+            raise ModuleNotFoundError("No module named 'mcp'")
         return real(name, *a, **k)
 
     monkeypatch.setattr(runtime.importlib.util, "find_spec", find_spec)
-    assert runtime.missing_imports(["langgraph.checkpoint.sqlite", "os"]) == ["langgraph.checkpoint.sqlite"]
+    assert runtime.missing_imports(["mcp.client.stdio", "os"]) == ["mcp.client.stdio"]
 
 
 # ---------------------------------------------------------------- provisioning
@@ -168,9 +167,27 @@ def test_a_stale_stamp_does_not_survive_a_rebuild_that_fails(tmp_path):
     assert not (rt / runtime.STAMP_NAME).exists()  # the old stamp would vouch for a half-rebuilt environment
 
 
-def test_a_system_without_venv_support_says_what_to_install(tmp_path):
+def test_a_system_without_venv_support_says_what_to_install(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.sys, "platform", "linux")
     with pytest.raises(runtime.RuntimeProvisionError, match="python3-venv"):
         runtime.ensure_runtime(tmp_path / "runtime", _checkout(tmp_path), run=FakeRun(venv_rc=1), log=lambda _l: None)
+
+
+def test_windows_creation_failure_does_not_recommend_debian_package(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.sys, "platform", "win32")
+    with pytest.raises(runtime.RuntimeProvisionError) as exc_info:
+        runtime.ensure_runtime(tmp_path / "runtime", _checkout(tmp_path), run=FakeRun(venv_rc=1), log=lambda _l: None)
+    msg = str(exc_info.value)
+    assert "Debian" not in msg and "python3-venv" not in msg
+    assert "winget" in msg or "python.org" in msg
+
+
+def test_ensure_runtime_wraps_oserror_in_provision_error(tmp_path):
+    def boom(*_a, **_k):
+        raise FileNotFoundError("[WinError 2] missing")
+
+    with pytest.raises(runtime.RuntimeProvisionError, match="could not create"):
+        runtime.ensure_runtime(tmp_path / "runtime", _checkout(tmp_path), run=boom, log=lambda _l: None)
 
 
 # ---------------------------------------------------------------- the launchers
@@ -333,7 +350,7 @@ def test_a_package_install_is_recognised_by_where_the_code_lives(monkeypatch):
 
 
 def test_the_doctor_names_what_is_missing_and_the_command_that_fixes_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(runtime, "missing_imports", lambda *_a: ["langgraph", "mcp"])
+    monkeypatch.setattr(runtime, "missing_imports", lambda *_a: ["filelock", "mcp"])
     monkeypatch.setattr("nexgen_core.checks.runtime_checks.installed_as_package", lambda: False)
     engine_root = tmp_path / "clone" / "03-INFRA"
     engine_root.mkdir(parents=True)
@@ -341,7 +358,7 @@ def test_the_doctor_names_what_is_missing_and_the_command_that_fixes_it(tmp_path
     outcome = check_engine_runtime(tmp_path / "home", engine_root)
 
     assert outcome.severity == Severity.BROKEN
-    assert "langgraph" in outcome.message and "mcp" in outcome.message
+    assert "filelock" in outcome.message and "mcp" in outcome.message
     assert "nexgen runtime ensure" in outcome.action
     assert outcome.remedy is None  # no pyproject beside it, so nothing to provision from
     (tmp_path / "clone" / "pyproject.toml").write_text("[project]\nname='x'\ndependencies=[]\n", encoding="utf-8")
@@ -426,7 +443,7 @@ def _build_lib(project: Path, out: Path) -> subprocess.CompletedProcess:
 
 @needs_setuptools
 def test_the_wheel_carries_the_layer_the_commands_run(tmp_path):
-    """`nexgen council` forwarded to a folder that exists only in a clone: the wheel had the
+    """A command forwarded to a folder that exists only in a clone: the wheel had the
     commands and none of what they run."""
     before = subprocess.run(["git", "status", "--porcelain"], cwd=REAL_VAULT, capture_output=True, text=True).stdout
     out = tmp_path / "lib"
@@ -435,7 +452,7 @@ def test_the_wheel_carries_the_layer_the_commands_run(tmp_path):
 
     assert built.returncode == 0, built.stderr[-800:]
     layer = out / "nexgen_core" / "_engine" / "agent-universal-layer"
-    for expected in ("council/council.py", "mcp/lazy-mcp.py", "mcp/manifest.yaml", "leak-scan/leak_scan.py",
+    for expected in ("mcp/lazy-mcp.py", "mcp/manifest.yaml", "leak-scan/leak_scan.py",
                      "skills/skills.manifest.yaml.example", "trust/release-signers.txt"):
         assert (layer / expected).is_file(), expected
     assert not (layer / "tests").exists()
@@ -506,7 +523,8 @@ def test_a_venv_without_pip_is_repaired_once_with_ensurepip(tmp_path):
     assert (tmp_path / "runtime" / runtime.STAMP_NAME).is_file()
 
 
-def test_a_venv_whose_pip_cannot_be_bootstrapped_names_the_fix_and_the_path(tmp_path):
+def test_a_venv_whose_pip_cannot_be_bootstrapped_names_the_fix_and_the_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.sys, "platform", "linux")
     runtime_dir = tmp_path / "runtime"
     with pytest.raises(runtime.RuntimeProvisionError) as raised:
         runtime.ensure_runtime(runtime_dir, _checkout(tmp_path), run=PipLessRun(ensurepip_rc=1), log=lambda _l: None)

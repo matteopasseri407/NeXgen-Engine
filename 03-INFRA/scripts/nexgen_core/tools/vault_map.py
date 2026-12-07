@@ -139,7 +139,8 @@ def _moved_hint(lookup: dict[str, list[str]], target: str) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def scan(vault: Path, collect_adjacency: bool = False) -> dict:
+def _read_notes(vault: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """Read eligible notes and their titles in path order."""
     notes: dict[str, str] = {}
     titles: dict[str, str] = {}
     for path in sorted(vault.rglob("*")):
@@ -155,6 +156,11 @@ def scan(vault: Path, collect_adjacency: bool = False) -> dict:
         notes[rel] = text
         titles[rel] = _extract_title(text, path)
 
+    return notes, titles
+
+
+def _note_lookup(notes, titles):
+    """Index notes by normalized path, stem and title."""
     by_rel_lower = {rel.lower(): rel for rel in notes}
     lookup: dict[str, list[str]] = {}
     for rel in notes:
@@ -166,6 +172,14 @@ def scan(vault: Path, collect_adjacency: bool = False) -> dict:
         for key in keys:
             if key:
                 lookup.setdefault(key, []).append(rel)
+
+    return by_rel_lower, lookup
+
+
+def scan(vault: Path, collect_adjacency: bool = False) -> dict:
+    notes, titles = _read_notes(vault)
+
+    by_rel_lower, lookup = _note_lookup(notes, titles)
 
     outbound: dict[str, list[str]] = {}
     inbound: Counter[str] = Counter()
@@ -224,39 +238,8 @@ def scan(vault: Path, collect_adjacency: bool = False) -> dict:
     }
 
 
-def build_context(vault: Path, note_ref: str, hops: int = 2, max_nodes: int = 10) -> dict:
-    """The neighbourhood of one note on the wikilink graph: read-only BFS.
-
-    Same resolution semantics as the map (and the MCP server): the
-    reference may be a relative path, a unique stem, or a note title.
-    Returns the starting node plus up to `max_nodes` neighbours, closest
-    first, each carrying how it was reached, so an agent can pull the
-    right two or three notes instead of guessing by name.
-    """
-    data = scan(vault, collect_adjacency=True)
-    adjacency: dict[str, list[str]] = data.pop("adjacency")
-    titles: dict[str, str] = data.pop("titles")
-
-    if hops < 0:
-        raise ValueError("hops must be >= 0")
-
-    target = note_ref.replace("\\", "/").strip()
-    lowered = target.lower()
-    keys = {lowered, lowered.removesuffix(".md")}
-    start = None
-    for rel in adjacency:
-        if rel.lower() in keys or Path(rel).stem.lower() in keys:
-            start = rel
-            break
-    if start is None:
-        wanted = _normalize_lookup(target)
-        for rel, title in titles.items():
-            if _normalize_lookup(title) == wanted:
-                start = rel
-                break
-    if start is None:
-        raise FileNotFoundError(f"note not found: {note_ref}")
-
+def _walk_graph(start, adjacency, titles, hops, max_nodes):
+    """Collect neighboring notes in breadth-first order."""
     inbound: dict[str, list[str]] = {}
     for src, dsts in adjacency.items():
         for dst in dsts:
@@ -290,10 +273,70 @@ def build_context(vault: Path, note_ref: str, hops: int = 2, max_nodes: int = 10
         depth += 1
         frontier = next_frontier
 
+    return nodes
+
+
+def build_context(vault: Path, note_ref: str, hops: int = 2, max_nodes: int = 10) -> dict:
+    """The neighbourhood of one note on the wikilink graph: read-only BFS.
+
+    Same resolution semantics as the map (and the MCP server): the
+    reference may be a relative path, a unique stem, or a note title.
+    Returns the starting node plus up to `max_nodes` neighbours, closest
+    first, each carrying how it was reached, so an agent can pull the
+    right two or three notes instead of guessing by name.
+    """
+    data = scan(vault, collect_adjacency=True)
+    adjacency: dict[str, list[str]] = data.pop("adjacency")
+    titles: dict[str, str] = data.pop("titles")
+
+    if hops < 0:
+        raise ValueError("hops must be >= 0")
+
+    target = note_ref.replace("\\", "/").strip()
+    lowered = target.lower()
+    keys = {lowered, lowered.removesuffix(".md")}
+    start = None
+    for rel in adjacency:
+        if rel.lower() in keys or Path(rel).stem.lower() in keys:
+            start = rel
+            break
+    if start is None:
+        wanted = _normalize_lookup(target)
+        for rel, title in titles.items():
+            if _normalize_lookup(title) == wanted:
+                start = rel
+                break
+    if start is None:
+        raise FileNotFoundError(f"note not found: {note_ref}")
+
+    nodes = _walk_graph(start, adjacency, titles, hops, max_nodes)
+
     return {"context": start, "hops": hops, "max_nodes": max_nodes, "nodes": nodes[: max_nodes + 1]}
 
 
-def main(argv: list[str] | None = None) -> int:
+def _print_context(vault, args) -> int:
+    """Render a requested graph neighborhood."""
+    try:
+        result = build_context(vault, args.context, hops=max(0, args.hops), max_nodes=max(1, args.max_nodes))
+    except FileNotFoundError as exc:
+        print(t("nexgen vault map: {error}", error=exc), file=sys.stderr)
+        return 3
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    print(t("context: {note} (hops={hops}, cap={cap})", note=result["context"], hops=result["hops"], cap=result["max_nodes"]))
+    for node in result["nodes"]:
+        if node["depth"] == 0:
+            print(f"  {node['path']}" + (f" — {node['title']}" if node["title"] else ""))
+            continue
+        arrow = "->" if node["direction"] == "out" else "<-"
+        via = t(" (via {via})", via=node["via"]) if node["via"] else ""
+        print(f"  d{node['depth']} {arrow} {node['path']}" + (f" — {node['title']}" if node["title"] else "") + via)
+    return 0
+
+
+def _arguments(argv):
+    """Parse the map and context options."""
     parser = argparse.ArgumentParser(prog="nexgen vault map", description=t("deterministic structural map of a Markdown vault (read-only)"))
     parser.add_argument("--vault", default=None, help=t("vault root directory"))
     parser.add_argument("--json", action="store_true", help=t("full machine-readable output"))
@@ -304,31 +347,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hops", type=int, default=2, help=t("graph distance for --context (default 2)"))
     parser.add_argument("--max-nodes", dest="max_nodes", type=int, default=10,
                         help=t("maximum neighbours listed for --context (default 10)"))
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
+
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _arguments(argv)
 
     vault = Path(args.vault).expanduser() if args.vault else resolve_vault_data()
     if not vault.is_dir():
-        print(t("vault-map: not a directory: {vault}", vault=vault), file=sys.stderr)
+        print(t("nexgen vault map: not a directory: {vault}", vault=vault), file=sys.stderr)
         return 2
 
     if args.context:
-        try:
-            result = build_context(vault, args.context, hops=max(0, args.hops), max_nodes=max(1, args.max_nodes))
-        except FileNotFoundError as exc:
-            print(t("vault-map: {error}", error=exc), file=sys.stderr)
-            return 3
-        if args.json:
-            print(json.dumps(result, ensure_ascii=False, indent=2))
-            return 0
-        print(t("context: {note} (hops={hops}, cap={cap})", note=result["context"], hops=result["hops"], cap=result["max_nodes"]))
-        for node in result["nodes"]:
-            if node["depth"] == 0:
-                print(f"  {node['path']}" + (f" — {node['title']}" if node["title"] else ""))
-                continue
-            arrow = "->" if node["direction"] == "out" else "<-"
-            via = t(" (via {via})", via=node["via"]) if node["via"] else ""
-            print(f"  d{node['depth']} {arrow} {node['path']}" + (f" — {node['title']}" if node["title"] else "") + via)
-        return 0
+        return _print_context(vault, args)
 
     data = scan(vault)
 
@@ -349,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"broken: ... +{len(data['broken']) - 20} more")
         return 0
 
-    print(t("vault-map: {notes} notes, {links} links", notes=data["notes"], links=data["links"]))
+    print(t("nexgen vault map: {notes} notes, {links} links", notes=data["notes"], links=data["links"]))
     print("\n" + t("broken links ({count}):", count=len(data["broken"])))
     for entry in data["broken"] or ():
         hint = t("  (probably moved to: {hint})", hint=entry["hint"]) if "hint" in entry else ""

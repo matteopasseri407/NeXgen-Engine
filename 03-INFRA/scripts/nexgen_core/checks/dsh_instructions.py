@@ -52,7 +52,7 @@ def check_dsh_instructions(vault_data: Path, home: Path) -> CheckOutcome | None:
                     cli_name="DeepSeek Harness", pointer_file=target,
                 ),
                 action=t(
-                    "Move your own lines elsewhere and let 'agent-sync apply' link {canon}, or keep this file "
+                    "Move your own lines elsewhere and let 'nexgen sync' link {canon}, or keep this file "
                     "and accept that {cli_name} does not load the canonical rules.",
                     cli_name="DeepSeek Harness", canon=canon,
                 ),
@@ -75,7 +75,7 @@ def check_dsh_instructions(vault_data: Path, home: Path) -> CheckOutcome | None:
                 "AGENTS.md file.",
                 pointer_file=target,
             ),
-            action=t("Run 'agent-sync apply' to recreate the pointer."),
+            action=t("Run 'nexgen sync' to recreate the pointer."),
         )
     if not DshRuntime().is_installed(home):
         return None
@@ -86,5 +86,5 @@ def check_dsh_instructions(vault_data: Path, home: Path) -> CheckOutcome | None:
             "DeepSeek Harness is installed but its user-global instructions are missing ({pointer_file}).",
             pointer_file=target,
         ),
-        action=t("Run 'agent-sync apply' to generate the pointer."),
+        action=t("Run 'nexgen sync' to generate the pointer."),
     )

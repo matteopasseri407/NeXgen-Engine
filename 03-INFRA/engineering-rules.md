@@ -35,14 +35,14 @@ The rest rely on you. Do not argue with a gate: change the work.
    owner adding the path to `test_removal_ok` in `.nexgen-discipline.toml` first. Every project defines one
    real-flow command (`smoke_command`) that proves the program works; until it exists the health report is red.
    "Done" means the checks ran and their output is shown. Say what you did not verify.
-7. **No review is required.** The complexity score and the review receipts are switched off: no change needs an
-   independent review to be pushed, and no gate asks for one. `python 03-INFRA/scripts/discipline.py score` says so and
-   decides nothing. If the owner asks for a review, `discipline.py review` writes the brief and
-   `council code-review` runs it; `discipline.py approve --reason "..."` records the owner's own decision in
-   `.nexgen-discipline/receipts/`, which agents never run on their own. What protects the work is the tests and the
-   automatic gates. CI judges only the push it is given, so run the gate before you push; `check_engine.py` does.
+7. **No review step.** No change needs an independent review to be pushed, and no gate asks for one. What protects
+   the work is the tests and the automatic gates. CI judges only the push it is given, so run the gate before you
+   push; `check_engine.py` does.
 8. **Never bypass a gate.** No `--no-verify`, no raised limits (they are read from the base revision), no
    skipped or deleted tests. If a gate is wrong, tell the owner and stop.
+
+9. **No window, ever.** No test, script or live trial opens a window; every process the engine starts goes through `processes.no_window_kwargs()`; a check that would need a window is reported as "not tried live".
+   `test_nexgen_windowless_guard.py` refuses a launch that skips the helper.
 
 ## Starting or checking any project
 

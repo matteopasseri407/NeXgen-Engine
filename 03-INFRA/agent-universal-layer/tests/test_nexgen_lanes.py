@@ -124,3 +124,14 @@ def test_doctor_reports_missing_remote_as_unknown(tmp_path):
     repo = _repo_with_lanes(tmp_path)
     _git(repo, "checkout", "developer")
     assert check_engine_lane(repo).severity == Severity.UNDETERMINED
+
+
+def test_an_installed_engine_without_a_developer_branch_is_not_a_development_checkout(tmp_path):
+    """A person's install tracks main only: the update merges a release into it, and there is no developer line."""
+    repo = _repo_with_lanes(tmp_path)
+    _git(repo, "branch", "-D", "developer")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "main")
+    _git(repo, "commit", "--allow-empty", "-m", "Merge tag 'v4.0.0'")
+    outcome = check_engine_lane(repo)
+    assert outcome.severity == Severity.OK
+    assert "could not resolve" not in outcome.message

@@ -2,10 +2,8 @@
 
 The launchers used to start whatever `python3` was first on PATH. That interpreter
 has PyYAML, which is all the guard needs, and none of the libraries the rest of
-the engine declares as core: LangGraph for the Council relay and the supervisor,
-`mcp` for the servers. So on a machine where nobody
-had installed them by hand the Council's resumable relay answered "missing
-dependency" and the `drive` server came up with no tools, and nothing said why.
+the engine declares as core, such as `mcp` for the servers. So on a machine where nobody
+had installed them by hand the `drive` server came up with no tools, and nothing said why.
 
 Now the engine provisions its own environment, outside every git tree (the updater
 refuses a dirty checkout and counts untracked files), from the dependency list in
@@ -38,18 +36,17 @@ from pathlib import Path
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.files import atomic_write_text
+from nexgen_core.processes import no_window_kwargs
 
 #: Importable module -> the distribution that provides it. The first column is
 #: what is checked, the second what a person is told to install.
 ESSENTIAL_IMPORTS: Mapping[str, str] = {
     "yaml": "PyYAML",
-    "langgraph": "langgraph",
-    "langgraph.checkpoint.sqlite": "langgraph-checkpoint-sqlite",
-    "httpx": "httpx",
     "mcp": "mcp",
     "filelock": "filelock",
-    "psutil": "psutil",
     "tomlkit": "tomlkit",
+    "anyio": "anyio",
+    "pydantic": "pydantic",
 }
 
 #: Present only when the environment was provisioned and verified. The launchers
@@ -135,6 +132,22 @@ def _tail(proc: subprocess.CompletedProcess[str]) -> str:
     return " | ".join(text[-3:])[:400] if text else "no output"
 
 
+def _venv_remedy() -> str:
+    """Platform-specific guidance when Python's venv or pip module is missing or unusable."""
+    if sys.platform == "win32":
+        return (
+            "Check that Python includes venv and pip (install from python.org or "
+            "'winget install Python.Python.3.12'), or install uv."
+        )
+    if sys.platform == "darwin":
+        return "Reinstall Python with venv and pip support (for example 'brew install python'), or install uv."
+    return (
+        "On Debian or Ubuntu this usually means the python3-venv package is not installed "
+        "('sudo apt install python3-venv', or "
+        f"'python{sys.version_info.major}.{sys.version_info.minor}-venv')."
+    )
+
+
 def _bootstrap_pip(python: Path, runtime_dir: Path, run: Runner) -> None:
     """Gives an environment built without pip one, or names the package that provides it.
 
@@ -146,13 +159,12 @@ def _bootstrap_pip(python: Path, runtime_dir: Path, run: Runner) -> None:
     bootstrapped = run(
         [str(python), "-m", "ensurepip", "--upgrade"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     if bootstrapped.returncode != 0:
         raise RuntimeProvisionError(
             f"the engine environment at {runtime_dir} has no pip and could not install one ({_tail(bootstrapped)}). "
-            "Install the venv package of this interpreter "
-            f"('sudo apt install python3-venv', or 'python{sys.version_info.major}.{sys.version_info.minor}-venv'), "
-            f"delete {runtime_dir} and rerun 'nexgen runtime ensure'."
+            f"{_venv_remedy()} Delete {runtime_dir} and rerun 'nexgen runtime ensure'."
         )
 
 
@@ -161,6 +173,7 @@ def _has_pip(python: Path, run: Runner) -> bool:
     probe = run(
         [str(python), "-m", "pip", "--version"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return probe.returncode == 0
 
@@ -175,7 +188,7 @@ def verify(python: Path, *, run: Runner = subprocess.run) -> list[str]:
         "    except (ImportError, ValueError):\n        return False\n"
         "print(','.join(m for m in mods if not has(m)))\n"
     )
-    proc = run([str(python), "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
+    proc = run([str(python), "-c", code], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False, **no_window_kwargs())
     if proc.returncode != 0:
         raise RuntimeProvisionError(f"the provisioned interpreter does not run: {_tail(proc)}")
     return [m for m in proc.stdout.strip().split(",") if m]
@@ -208,12 +221,26 @@ def _install_dependencies(uv: str | None, python: Path, dependencies: Sequence[s
 def _creation_failure(uv: str | None, base_python: str | None, tail: str) -> str:
     """What to say when the environment could not be created: the cause, then the fix for *this* mechanism."""
     if uv is None:
-        remedy = "On Debian or Ubuntu this usually means the python3-venv package is not installed."
+        remedy = _venv_remedy()
     else:
         interpreter = base_python or sys.executable
         remedy = (f"uv could not use {interpreter} as the interpreter for it. "
                   "Remove uv from PATH to build it with python -m venv instead.")
     return f"could not create the engine environment ({tail}). {remedy}"
+
+
+def _create_runtime(uv: str | None, base_python: str | None, runtime_dir: Path, *,
+                    run: Runner, log: Callable[[str], None]) -> None:
+    """Makes the empty environment, with uv when there is one."""
+    runtime_dir.parent.mkdir(parents=True, exist_ok=True)
+    log(f"runtime: creating {runtime_dir}" + (" with uv" if uv else ""))
+    try:
+        made = run(_create_environment(uv, base_python, runtime_dir),
+                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False, **no_window_kwargs())
+    except OSError as exc:
+        raise RuntimeProvisionError(_creation_failure(uv, base_python, str(exc))) from exc
+    if made.returncode != 0:
+        raise RuntimeProvisionError(_creation_failure(uv, base_python, _tail(made)))
 
 
 def ensure_runtime(
@@ -236,12 +263,7 @@ def ensure_runtime(
 
     uv = uv_executable()
     if not python.exists():
-        runtime_dir.parent.mkdir(parents=True, exist_ok=True)
-        log(f"runtime: creating {runtime_dir}" + (" with uv" if uv else ""))
-        made = run(_create_environment(uv, base_python, runtime_dir),
-                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
-        if made.returncode != 0:
-            raise RuntimeProvisionError(_creation_failure(uv, base_python, _tail(made)))
+        _create_runtime(uv, base_python, runtime_dir, run=run, log=log)
     # A stamp from an older provisioning must not vouch for a half-rebuilt environment.
     (runtime_dir / STAMP_NAME).unlink(missing_ok=True)
 
@@ -257,6 +279,7 @@ def ensure_runtime(
         _install_dependencies(uv, python, dependencies),
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PIP_TIMEOUT_SECONDS, check=False,
         cwd=str(runtime_dir),
+        **no_window_kwargs(),
     )
     if installed.returncode != 0:
         escape = " Remove uv from PATH to install them with pip instead." if uv else ""

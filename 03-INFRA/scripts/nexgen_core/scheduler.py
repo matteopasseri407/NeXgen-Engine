@@ -25,7 +25,13 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from nexgen_core import scheduler_path
-from nexgen_core.scheduler_startup import _install_startup_fallback
+from nexgen_core.files import prune_backups
+from nexgen_core.i18n import t
+from nexgen_core.retired_update_check import remove_update_check_files
+from nexgen_core.scheduler_startup import _install_startup_fallback, remove_startup_fallback
+from nexgen_core.scheduler_templates import (
+    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE, task_is_hidden,
+)
 
 IS_WINDOWS = sys.platform == "win32"
 HOST_MUTATIONS_DISABLED_ENV = "NEXGEN_DISABLE_HOST_MUTATIONS"
@@ -38,49 +44,6 @@ HOST_MUTATIONS_DISABLED_ENV = "NEXGEN_DISABLE_HOST_MUTATIONS"
 GUARD_TIMEOUT_START = "25min"
 HEARTBEAT_TIMEOUT_START = "40min"
 
-_SYSTEMD_TIMER = """[Unit]
-Description=agent-sync guard every 30 minutes and shortly after login
-
-[Timer]
-OnStartupSec=3min
-OnUnitActiveSec=30min
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-"""
-
-_SYSTEMD_HEARTBEAT_TIMER = """[Unit]
-Description=Hourly check that the agent sync is still completing
-
-[Timer]
-OnStartupSec=5min
-OnUnitActiveSec=1h
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-"""
-
-_SYSTEMD_ALERT_TEMPLATE = """[Unit]
-Description=Tell the user that %i could not run
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/nexgen notify-failure %i
-"""
-
-_VBS_TEMPLATE = (
-    'Set shell = CreateObject("WScript.Shell")\r\n'
-    'Set processEnv = shell.Environment("PROCESS")\r\n'
-    'processEnv("AGENT_ENGINE_ROOT") = "{engine_root}"\r\n'
-    'processEnv("AGENT_VAULT_DATA") = "{vault_data}"\r\n'
-    'processEnv("KNOWLEDGE_VAULT_PATH") = "{vault}"\r\n'
-    'processEnv("KNOWLEDGE_VAULT_BRANCH") = "{branch}"\r\n'
-    'script = "{script}"\r\n'
-    'shell.Run "cmd.exe /c " & Chr(34) & script & Chr(34) '
-    '& " {mode}", 0, True\r\n'
-)
 
 
 def _systemd_env_line(key: str, value: str) -> str:
@@ -147,18 +110,6 @@ def _heartbeat_shim(home: Path) -> str:
     return "%h/.local/bin/agent-sync heartbeat"
 
 
-def _environment_file_lines(home: Path) -> list[str]:
-    """The connector environment the guard must load, with the leading dash.
-
-    The gateway `.env` holds the connector keys in systemd's own syntax, which is
-    what a headless server has. The shell deposit (`secrets.env`) is left out on
-    purpose: systemd skips its `export` lines and would load only part of it.
-    Optional: a machine without a gateway still runs the guard, with the keys
-    its `environment.d` gives the user manager.
-    """
-    return [f"EnvironmentFile=-{home / '.openclaw' / '.env'}"]
-
-
 def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, vault: Path) -> str:
     lines = [
         "[Unit]",
@@ -175,7 +126,6 @@ def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, va
     lines.append(_systemd_env_line("AGENT_ENGINE_ROOT", str(engine_root)))
     if vault_data.resolve() != vault.resolve():
         lines.append(_systemd_env_line("AGENT_VAULT_DATA", str(vault_data)))
-    lines.extend(_environment_file_lines(home))
     lines.append(_systemd_env_line("PATH", _scheduler_path(home)))
     lines.append(f"ExecStart={_guard_shim(home)}")
     return "\n".join(lines) + "\n"
@@ -193,7 +143,6 @@ def _systemd_heartbeat_content(home: Path, engine_root: Path, vault_data: Path, 
     lines.append(_systemd_env_line("AGENT_ENGINE_ROOT", str(engine_root)))
     if vault_data.resolve() != vault.resolve():
         lines.append(_systemd_env_line("AGENT_VAULT_DATA", str(vault_data)))
-    lines.extend(_environment_file_lines(home))
     lines.append(_systemd_env_line("PATH", _scheduler_path(home)))
     lines.append(f"ExecStart={_heartbeat_shim(home)}")
     return "\n".join(lines) + "\n"
@@ -264,9 +213,9 @@ def install_systemd_units(
     if _host_mutations_disabled():
         return True
     if not (home / ".local" / "bin" / "agent-sync").exists() and not (home / ".local" / "bin" / "nexgen").exists():
-        warning = (
-            "systemd: neither ~/.local/bin/agent-sync nor ~/.local/bin/nexgen exists yet; timer not armed "
-            "(will be retried on a future run once a shim is created)"
+        warning = t(
+            "The 'nexgen' command is not under ~/.local/bin yet, so the recurring check is not scheduled "
+            "(timer not armed). Run 'nexgen init' to install it; the next run tries again."
         )
         log(warning)
         print(warning, file=sys.stderr)
@@ -298,11 +247,11 @@ def install_systemd_units(
             healthy = False
     r = _run_external([systemctl, "--user", "enable", "--now", "agent-sync.timer", "agent-heartbeat.timer"], timeout=30)
     if r.returncode != 0:
-        log(
-            "systemd: could not enable agent-sync.timer "
-            f"({(r.stderr or r.stdout).strip()}) — the recurring guard won't start. "
-            "On a headless machine this is often missing `loginctl enable-linger $USER`."
-        )
+        log(t(
+            "The recurring check could not start: {reason}. On a machine without a screen, run "
+            "'loginctl enable-linger $USER', then 'nexgen sync'.",
+            reason=(r.stderr or r.stdout).strip(),
+        ))
         healthy = False
     return healthy
 
@@ -311,7 +260,48 @@ def _scheduled_task_invokes_wrapper(task_name: str, wrapper_path: Path) -> bool:
     r = _run_external(["schtasks.exe", "/Query", "/TN", task_name, "/XML"], timeout=30)
     if r.returncode != 0:
         return False
-    return str(wrapper_path) in r.stdout
+    return str(wrapper_path) in r.stdout and task_is_hidden(r.stdout)
+
+
+#: The logon task 3.4.0 installed to look for updates; its wrapper now starts a
+#: stub that does nothing, so both are debris a sync removes when it finds them.
+LEGACY_UPDATE_CHECK_TASK = "NeXgen Engine Update Check"
+LEGACY_UPDATE_CHECK_WRAPPER = "nexgen-update-check-hidden.vbs"
+LEGACY_CHROME_TASK = "NeXgen Agent Chrome"  # the on-demand task the retired agent-chrome created
+
+
+def _delete_scheduled_task(task_name: str) -> bool:
+    """Deletes one task when it is there, and says whether it was. The whole
+    command is behind this function so a test can replace it and never run
+    schtasks against the real Task Scheduler."""
+    query = _run_external(["schtasks.exe", "/Query", "/TN", task_name], timeout=30)
+    if query.returncode != 0:
+        return False
+    deleted = _run_external(["schtasks.exe", "/Delete", "/TN", task_name, "/F"], timeout=30)
+    return deleted.returncode == 0
+
+
+def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
+    """Drops the retired update-check task and the VBS it launched, and the retired Chrome task, if any is here."""
+    if _delete_scheduled_task(LEGACY_CHROME_TASK):
+        log(f"scheduled-task: removed the retired '{LEGACY_CHROME_TASK}' task")
+    removed_task = _delete_scheduled_task(LEGACY_UPDATE_CHECK_TASK)
+    wrapper = home / ".local" / "state" / LEGACY_UPDATE_CHECK_WRAPPER
+    if not removed_task and _run_external(["schtasks.exe", "/Query", "/TN", LEGACY_UPDATE_CHECK_TASK]).returncode == 0:
+        # The task cannot be deleted without an administrator, and wscript shows an error
+        # box at sign-in for a missing script: leave it one that does nothing.
+        wrapper.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(wrapper, "' retired by NeXgen Engine: this does nothing\n")
+        return
+    if wrapper.is_file() or wrapper.is_symlink():
+        try:
+            wrapper.unlink()
+            removed_task = True
+            log(f"scheduled-task: removed the retired update-check wrapper {wrapper.name}")
+        except OSError as exc:  # nexgen: allow reason="a wrapper the system holds open is retried on the next cycle and never blocks the install"
+            log(f"scheduled-task: cannot remove the retired update-check wrapper ({type(exc).__name__})")
+    if removed_task:
+        log(f"scheduled-task: removed the retired '{LEGACY_UPDATE_CHECK_TASK}' task")
 
 
 def _render_wrapper(
@@ -345,54 +335,43 @@ def _install_wrapper(
     log: Callable[[str], None] = print,
     label: str = "hidden wrapper updated",
 ) -> bool:
-    """Writes one wrapper file, logging only when it changed."""
-    if _write_if_different(path, content):
+    """Writes one wrapper file, logging only when it changed.
+
+    A wrapper is generated text with nothing of the person's in it: no copy of it is
+    kept, and the ones earlier cycles piled up beside it are removed.
+    """
+    changed = _write_if_different(path, content)
+    prune_backups(path)
+    if changed:
         log(f"scheduled-task: {label}")
-        return True
-    return False
+    return changed
 
 
-def install_scheduled_task(
-    *,
-    home: Path,
-    engine_root: Path,
-    vault_data: Path,
-    vault: Path,
-    branch: str,
-    log: Callable[[str], None] = print,
-) -> bool:
-    """Creates/updates the Windows scheduled tasks (guard every 30 min + hourly heartbeat)."""
-    if _host_mutations_disabled():
-        return True
-    task_name = "KnowledgeVault Agent Sync"
+def _scheduled_task_shim(home: Path, log: Callable[[str], None]) -> Path | None:
+    """Find the existing launcher or report why no task can be installed."""
     # The shim `install_shims` wrote earlier in the cycle: current launcher
     # name first, the historical alias as fallback.
     script_path = home / ".local" / "bin" / "nexgen.cmd"
     if not script_path.is_file():
         script_path = home / ".local" / "bin" / "agent-sync.cmd"
     if not script_path.is_file():
-        warning = (
-            f"scheduled-task: WARNING — {script_path} doesn't exist yet; "
-            "task not installed (will be retried on a future run)"
+        warning = t(
+            "The scheduled task was not installed: {path} does not exist yet. "
+            "Run 'nexgen init' to create it; the next run tries again.",
+            path=script_path,
         )
         log(warning)
         print(warning, file=sys.stderr)
-        return False
+        return None
 
-    log_dir = home / ".local" / "state"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    wrapper_path = log_dir / "start-agent-sync-hidden.vbs"
+    return script_path
 
-    content = _render_wrapper(
-        script_path=script_path,
-        engine_root=engine_root,
-        vault_data=vault_data,
-        vault=vault,
-        branch=branch,
-        mode="guard",
-    )
-    _install_wrapper(wrapper_path, content, log=log, label="hidden wrapper updated")
 
+def _install_heartbeat_task(
+    log_dir: Path, script_path: Path, engine_root: Path, vault_data: Path,
+    vault: Path, branch: str, log: Callable[[str], None],
+) -> bool:
+    """Install the heartbeat wrapper and hourly task."""
     beat_path = log_dir / "start-agent-heartbeat-hidden.vbs"
     _install_wrapper(
         beat_path,
@@ -420,6 +399,81 @@ def install_scheduled_task(
             log(f"scheduled-task: heartbeat task failed ({r.stdout}{r.stderr}) — hourly beat will not run")
             heartbeat_ok = False
 
+    return heartbeat_ok
+
+
+def _install_logon_task(
+    task_name: str, wrapper_path: Path, logon_marker: Path, _content_hash: str,
+    _previous_hash: str, logon: list[str], content: str, heartbeat_ok: bool,
+    log: Callable[[str], None],
+) -> bool:
+    """Install the logon task or its startup fallback, never both."""
+    startup_dir = os.environ.get("APPDATA")
+    if _scheduled_task_invokes_wrapper(f"{task_name} Logon", wrapper_path):
+        if startup_dir:
+            remove_startup_fallback(Path(startup_dir), log)
+        log(f"scheduled-task: '{task_name} Logon' already active; no rewrite")
+        _atomic_write_text(logon_marker, _content_hash)
+        return heartbeat_ok
+    if _previous_hash != _content_hash:
+        r = _run_external(logon, timeout=60)
+        if r.returncode == 0:
+            _atomic_write_text(logon_marker, _content_hash)
+            log(f"scheduled-task: '{task_name} Logon' installed via schtasks.exe")
+            if startup_dir:
+                remove_startup_fallback(Path(startup_dir), log)
+            return heartbeat_ok
+        # No marker on failure: the next cycle must retry instead of
+        # concluding "failed previously; not retrying" over a stale hash.
+        log(f"scheduled-task: logon trigger failed ({r.stdout}{r.stderr}); falling back to the Startup folder. "
+            "An ONLOGON task needs an administrator: from an elevated terminal, run 'nexgen sync' once.")
+    else:
+        log(f"scheduled-task: '{task_name} Logon' failed previously; not retrying (wrapper unchanged)")
+
+    if startup_dir:
+        _install_startup_fallback(Path(startup_dir), content, heartbeat_ok, log)
+        return heartbeat_ok
+    log("scheduled-task: no logon coverage (schtasks denied and APPDATA unset)")
+    return False
+
+
+
+def install_scheduled_task(
+    *,
+    home: Path,
+    engine_root: Path,
+    vault_data: Path,
+    vault: Path,
+    branch: str,
+    log: Callable[[str], None] = print,
+) -> bool:
+    """Creates/updates the Windows scheduled tasks (guard every 30 min + hourly heartbeat)."""
+    if _host_mutations_disabled():
+        return True
+    _remove_legacy_update_check(home, log)
+    task_name = "KnowledgeVault Agent Sync"
+    script_path = _scheduled_task_shim(home, log)
+    if script_path is None:
+        return False
+
+    log_dir = home / ".local" / "state"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    wrapper_path = log_dir / "start-agent-sync-hidden.vbs"
+
+    content = _render_wrapper(
+        script_path=script_path,
+        engine_root=engine_root,
+        vault_data=vault_data,
+        vault=vault,
+        branch=branch,
+        mode="guard",
+    )
+    _install_wrapper(wrapper_path, content, log=log, label="hidden wrapper updated")
+
+    heartbeat_ok = _install_heartbeat_task(
+        log_dir, script_path, engine_root, vault_data, vault, branch, log
+    )
+
     run_cmd = f'wscript.exe "{wrapper_path}"'
     every30 = ["schtasks.exe", "/Create", "/TN", task_name, "/SC", "MINUTE", "/MO", "30", "/TR", run_cmd, "/F"]
     logon = ["schtasks.exe", "/Create", "/TN", f"{task_name} Logon", "/SC", "ONLOGON", "/TR", run_cmd, "/F"]
@@ -436,29 +490,10 @@ def install_scheduled_task(
             return False
         log(f"scheduled-task: '{task_name}' installed via schtasks.exe")
 
-    if _scheduled_task_invokes_wrapper(f"{task_name} Logon", wrapper_path):
-        log(f"scheduled-task: '{task_name} Logon' already active; no rewrite")
-        _atomic_write_text(logon_marker, _content_hash)
-        return heartbeat_ok
-    if _previous_hash != _content_hash:
-        r = _run_external(logon, timeout=60)
-        if r.returncode == 0:
-            _atomic_write_text(logon_marker, _content_hash)
-            log(f"scheduled-task: '{task_name} Logon' installed via schtasks.exe")
-            return heartbeat_ok
-        # No marker on failure: the next cycle must retry instead of
-        # concluding "failed previously; not retrying" over a stale hash.
-        log(f"scheduled-task: logon trigger failed ({r.stdout}{r.stderr}); falling back to the Startup folder. "
-            "An ONLOGON task needs an administrator: from an elevated terminal, run 'nexgen sync' once.")
-    else:
-        log(f"scheduled-task: '{task_name} Logon' failed previously; not retrying (wrapper unchanged)")
-
-    startup_dir = os.environ.get("APPDATA")
-    if startup_dir:
-        _install_startup_fallback(Path(startup_dir), content, heartbeat_ok, log)
-        return heartbeat_ok
-    log("scheduled-task: no logon coverage (schtasks denied and APPDATA unset)")
-    return False
+    return _install_logon_task(
+        task_name, wrapper_path, logon_marker, _content_hash, _previous_hash,
+        logon, content, heartbeat_ok, log,
+    )
 
 
 def install_scheduler(
@@ -471,6 +506,7 @@ def install_scheduler(
     log: Callable[[str], None] = print,
 ) -> bool:
     """Cross-platform dispatcher: systemd on POSIX, scheduled task on Windows."""
+    remove_update_check_files(home, log)
     if IS_WINDOWS:
         return install_scheduled_task(
             home=home, engine_root=engine_root, vault_data=vault_data, vault=vault, branch=branch, log=log
