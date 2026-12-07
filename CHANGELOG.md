@@ -34,6 +34,7 @@ of any engine release.
 - `nexgen doctor` names menu entries and Windows shortcuts that still point at a removed launcher, and the retired update-check task if it is still registered.
 - The Linux scheduled sync runs again: the unit written by 4.0.0 and 4.0.1 called `nexgen sync guard`, which the CLI refuses. The next `nexgen sync` or update rewrites it; a drop-in of your own is not touched.
 - `nexgen doctor` fails when the last scheduled sync failed (Linux) or none has completed for more than 2.5 hours (Linux and Windows), and warns about a drop-in that replaces the command of an engine unit.
+- `lazy-mcp` answers a client with the protocol version it asked for (`2025-06-18` included) and returns empty resource and prompt lists instead of an error, so clients such as Antigravity no longer drop it.
 - The hidden Windows wrapper passes on the command's exit code, so the scheduled task's last result is no longer always 0.
 
 ## [4.0.1] - 2026-12-07

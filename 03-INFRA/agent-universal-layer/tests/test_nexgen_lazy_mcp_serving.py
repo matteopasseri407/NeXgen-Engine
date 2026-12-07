@@ -439,3 +439,36 @@ def test_a_refused_call_is_audited_as_refused_and_a_valid_one_still_runs(waiter)
         ("get_workflow", "refused"),
         ("get_workflow", "call"),
     ]
+
+
+# ------------------------------------------------------------------ what a client asks before any tool
+
+
+@pytest.mark.parametrize("asked, answered", [
+    ("2025-06-18", "2025-06-18"),
+    ("2026-07-28", "2026-07-28"),
+    ("1999-01-01", "2026-07-28"),
+])
+def test_initialize_answers_the_asked_version_or_the_latest_supported(waiter, asked, answered):
+    w = waiter({})
+
+    w.send(1, "initialize", {"protocolVersion": asked, "capabilities": {}})
+    result = w.read()["result"]
+
+    assert result["protocolVersion"] == answered
+    assert sorted(result["capabilities"]) == ["prompts", "resources", "tools"]
+
+
+@pytest.mark.parametrize("method, key", [
+    ("resources/list", "resources"),
+    ("resources/templates/list", "resourceTemplates"),
+    ("prompts/list", "prompts"),
+])
+def test_a_list_the_gateway_has_nothing_for_is_empty_not_an_error(waiter, method, key):
+    w = waiter({})
+
+    w.send(1, method)
+    reply = w.read()
+
+    assert "error" not in reply
+    assert reply["result"][key] == []
