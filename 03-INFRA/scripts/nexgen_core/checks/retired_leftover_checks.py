@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from nexgen_core import notify, retired_openclaw
+from nexgen_core import notify, retired_claude_plugin, retired_openclaw
 from nexgen_core.checks import security_checks
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
@@ -30,6 +30,7 @@ def register(run, doc) -> None:
     run("retired.openclaw", lambda: check_openclaw_leftovers(home, state))
     run("alerts.channel", lambda: check_alert_channel(home))
     run("retired.sudo_grant", lambda: check_sudo_grant(state))
+    run("retired.claude_plugin", lambda: check_claude_plugin(state))
 
 
 def check_openclaw_leftovers(home: Path, state_dir: Path) -> CheckOutcome | None:
@@ -114,4 +115,17 @@ def check_sudo_grant(state_dir: Path, path: Path = SUDO_GRANT,
         message=t("An older NeXgen server install left a sudo grant in {path}: some docker, apt, systemctl and "
                   "journalctl commands still run as root without a password.", path=path.as_posix()),
         action=t("Remove it yourself: sudo rm {path}", path=path.as_posix()),
+    )
+
+
+def check_claude_plugin(state_dir: Path) -> CheckOutcome | None:
+    """The 3.x Claude Code plugin the sync could not uninstall."""
+    if not retired_claude_plugin.installed_by_engine(state_dir):
+        return None
+    commands = "; ".join(" ".join(("claude", *command)) for command in retired_claude_plugin.COMMANDS)
+    return CheckOutcome(
+        id="retired.claude_plugin", severity=Severity.WARN, shown=True,
+        message=t("Claude Code may still load the old NeXgen plugin, so the guard, servers and skills run twice."),
+        action=t("Run 'nexgen sync'. If this line stays, run: {commands}; then delete {path}.",
+                 commands=commands, path=retired_claude_plugin.tree(state_dir)),
     )

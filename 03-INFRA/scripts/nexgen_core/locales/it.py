@@ -99,6 +99,12 @@ MESSAGES: dict[str, str] = {
         'Una vecchia installazione server di NeXgen ha lasciato un permesso sudo in {path}: alcuni comandi docker, apt, systemctl e journalctl girano ancora come root senza password.',
     'Remove it yourself: sudo rm {path}':
         'Toglilo tu: sudo rm {path}',
+    'Claude Code: removed the old NeXgen plugin, which registered the guard, servers and skills twice':
+        'Claude Code: tolto il vecchio plugin di NeXgen, che registrava due volte guardia, server e skill',
+    'Claude Code may still load the old NeXgen plugin, so the guard, servers and skills run twice.':
+        'Claude Code potrebbe ancora caricare il vecchio plugin di NeXgen: guardia, server e skill girano due volte.',
+    "Run 'nexgen sync'. If this line stays, run: {commands}; then delete {path}.":
+        "Lancia 'nexgen sync'. Se la riga resta, lancia: {commands}; poi cancella {path}.",
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":
