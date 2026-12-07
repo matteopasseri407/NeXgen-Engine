@@ -57,6 +57,7 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Host locking | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
+| Local models: declaration, engines, one-at-a-time lock, memory | `nexgen_local/models_config.py`, `llama_cpp.py`, `strata_engine.py`, `model_slot.py`, `video_memory.py`; providers in `nexgen_core/mcp_render/local_providers.py`, bots in `nexgen_core/local_bots.py` | `test_nexgen_local_*.py` |
 | OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
 | Proposal ids, exclusive approval and durable attempts | `nexgen_local/proposals.py`; the upload gate in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
 | Third-party components inside modules (`upstream:` in the module catalog) | `nexgen_core/modules.py` (the declaration), `nexgen_core/depwatch.py` (reading the pin, asking upstream) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
