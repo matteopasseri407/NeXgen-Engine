@@ -19,7 +19,7 @@ declare module 'orca' {
   interface PluginRequests {
     /** Versione, ultimo giro, doctor e connettori visti da ogni CLI. */
     'stato.get': { output: Stato }
-    /** Un solo elenco di server e skill, con le quattro CLI in colonna. */
+    /** Un solo elenco di server e skill, con le CLI in colonna. */
     'strumenti.get': { output: Strumenti }
     /** Chiede al motore, a vuoto, cosa cambierebbe: non scrive niente. */
     'interruttore.prova': { input: ToggleInput; output: ToggleResult }

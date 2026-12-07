@@ -1,4 +1,4 @@
-// Gli interruttori di "Strumenti e skill": una voce, quattro CLI, un clic per ognuna. Il clic
+// Gli interruttori di "Strumenti e skill": una voce, una CLI per interruttore, un clic per ognuna. Il clic
 // non cambia niente da solo: chiede al motore cosa cambierebbe, lo dice in una frase e aspetta
 // il sì. Poi esegue e lascia al pannello di rileggere l'elenco.
 import { atom, Badge, Box, Button, Callout, Code, plugin, read, Row, set, Stack, Switch, Text } from 'orca'
@@ -113,7 +113,7 @@ type Props = {
   reload: () => Promise<void>
 }
 
-/** Le quattro CLI di una voce, ognuna con il suo interruttore. */
+/** Le CLI di una voce, ognuna con il suo interruttore. */
 export function Interruttori({ kind, name, cells, available, reload }: Props) {
   const waiting = read(pending)
   const busy = read(working)

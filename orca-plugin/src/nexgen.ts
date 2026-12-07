@@ -353,12 +353,7 @@ export function buildStrumenti(input: {
     .map((row): ToolRow | null => {
       const name = row.server?.trim()
       if (!name) return null
-      const cells = {
-        claude: stateOf(row.cells?.claude),
-        codex: stateOf(row.cells?.codex),
-        opencode: stateOf(row.cells?.opencode),
-        antigravity: stateOf(row.cells?.antigravity)
-      } as Record<CliKey, CliState>
+      const cells = Object.fromEntries(CLIS.map(({ key }) => [key, stateOf(row.cells?.[key])])) as Record<CliKey, CliState>
       return { name, cells, note: noteOf(row.needs_env, row.trial) }
     })
     .filter((row): row is ToolRow => row !== null)
@@ -400,8 +395,7 @@ export function buildStrumenti(input: {
 /** Le skill del motore dicono per quali CLI sono accese; se non lo dicono non si inventa. */
 function skillCells(targets: string[] | undefined): Record<CliKey, CliState> | null {
   if (!Array.isArray(targets)) return null
-  const on = (key: CliKey): CliState => (targets.includes(key) ? 'on' : 'off')
-  return { claude: on('claude'), codex: on('codex'), opencode: on('opencode'), antigravity: on('antigravity') }
+  return Object.fromEntries(CLIS.map(({ key }) => [key, targets.includes(key) ? 'on' : 'off'])) as Record<CliKey, CliState>
 }
 
 function stateOf(cell: string | undefined): CliState {

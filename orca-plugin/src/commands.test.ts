@@ -13,8 +13,10 @@ test('un nome di server o skill vale solo con lettere, cifre, punto, trattino e 
   assert.equal(safeName(null), null)
 })
 
-test('la CLI è una delle quattro, niente altro', () => {
+test('la CLI è una di quelle servite, niente altro', () => {
   assert.equal(safeCli('codex'), 'codex')
+  assert.equal(safeCli('dsh'), 'dsh')
+  assert.equal(safeCli('openclaw'), 'openclaw')
   assert.equal(safeCli('Codex'), null)
   assert.equal(safeCli('codex;ls'), null)
   assert.equal(safeCli(undefined), null)
