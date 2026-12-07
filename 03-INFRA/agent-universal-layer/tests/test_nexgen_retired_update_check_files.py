@@ -6,6 +6,7 @@ the same name that carries something else is the person's and stays.
 """
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -75,3 +76,63 @@ def test_the_scheduler_sweeps_them_even_when_host_changes_are_off(tmp_path: Path
     )
 
     assert [relative for relative in RESIDUE if (tmp_path / relative).exists()] == []
+
+
+#: What 3.4.0 really wrote into the timer: no word of the notice's command, only this description.
+REAL_TIMER = (
+    "[Unit]\nDescription=Timer per verifica giornaliera aggiornamenti NeXgen Engine\n\n"
+    "[Timer]\nOnBootSec=3min\nOnUnitActiveSec=12h\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n"
+)
+REAL_SERVICE = (
+    "[Unit]\nDescription=NeXgen Engine Update Check\n\n[Service]\nType=oneshot\n"
+    "ExecStart=/home/u/.local/bin/nexgen tool update-notifier --boot\n"
+)
+UNITS = Path(".config/systemd/user")
+
+
+def _fake_systemctl(monkeypatch, home: Path) -> list[tuple[tuple[str, ...], bool]]:
+    """A systemctl that only records each call, with whether the timer file was still there."""
+    calls: list[tuple[tuple[str, ...], bool]] = []
+
+    def run(args, *, timeout=30):
+        calls.append((tuple(args[1:]), (home / UNITS / "nexgen-update-check.timer").is_file()))
+        return subprocess.CompletedProcess(list(args), 0, "", "")
+
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.delenv(scheduler.HOST_MUTATIONS_DISABLED_ENV, raising=False)
+    monkeypatch.setattr(scheduler, "IS_WINDOWS", False)
+    monkeypatch.setattr(scheduler, "_resolve_cmd", lambda name: "systemctl")
+    monkeypatch.setattr(scheduler, "_run_external", run)
+    monkeypatch.setattr(scheduler, "install_systemd_units", lambda **kwargs: True)
+    return calls
+
+
+def _sync(home: Path) -> None:
+    scheduler.install_scheduler(
+        home=home, engine_root=home / "engine", vault_data=home / "vault",
+        vault=home / "vault", log=lambda _message: None,
+    )
+
+
+def test_the_real_340_timer_is_disabled_then_removed(tmp_path: Path, monkeypatch) -> None:
+    calls = _fake_systemctl(monkeypatch, tmp_path)
+    _write(tmp_path, {UNITS / "nexgen-update-check.timer": REAL_TIMER, UNITS / "nexgen-update-check.service": REAL_SERVICE})
+
+    _sync(tmp_path)
+
+    assert not (tmp_path / UNITS / "nexgen-update-check.timer").exists()
+    assert not (tmp_path / UNITS / "nexgen-update-check.service").exists()
+    assert calls == [
+        (("--user", "disable", "--now", "nexgen-update-check.timer"), True),
+        (("--user", "daemon-reload"), False),
+    ]
+
+
+def test_a_timer_of_the_same_name_that_is_the_persons_is_not_disabled(tmp_path: Path, monkeypatch) -> None:
+    calls = _fake_systemctl(monkeypatch, tmp_path)
+    _write(tmp_path, {UNITS / "nexgen-update-check.timer": "[Unit]\nDescription=my own\n"})
+
+    _sync(tmp_path)
+
+    assert (tmp_path / UNITS / "nexgen-update-check.timer").is_file()
+    assert calls == []
