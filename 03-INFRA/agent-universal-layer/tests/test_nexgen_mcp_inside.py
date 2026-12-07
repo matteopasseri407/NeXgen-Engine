@@ -231,3 +231,22 @@ def test_the_gateway_notes_down_the_visible_tools_of_a_server_it_listed(tmp_path
         _stop_waiter(proc)
 
     assert lazy_records.read_tools(lazy_records.tools_path(audit)) == {"fake": ["read_thing"]}
+
+
+def test_the_sessions_variables_are_looked_up_under_the_engines_home(tmp_path, monkeypatch):
+    """A sandbox home (`NEXGEN_HOME`) must not read the real user's `~/.config/environment.d`."""
+    lazy_env, _ = mcp_inside._gateway_modules()
+    asked: list[str] = []
+
+    def spy(config_home, cache):
+        asked.append(config_home)
+        return cache, {}
+
+    monkeypatch.setattr(lazy_env, "machine_environment", spy)
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "sandbox"))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.delenv("IDLE_TOKEN", raising=False)
+
+    mcp_inside._missing_env({"require_env": "IDLE_TOKEN"})
+
+    assert set(asked) == {str(tmp_path / "sandbox" / ".config")}

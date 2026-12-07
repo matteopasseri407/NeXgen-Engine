@@ -19,6 +19,7 @@ from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, GATEWAY, gateway_serves, place
 from nexgen_core.mcp_state import apply_state_overrides
 from nexgen_core.modules import load_catalog
+from nexgen_core.paths import resolve_home
 
 ENGINE = Path(__file__).resolve().parents[2]
 _ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -41,7 +42,7 @@ def _gateway_modules():
 def _missing_env(srv: dict[str, Any]) -> list[str]:
     """The names of the variables this entry needs and this session does not have, as the gateway counts them."""
     lazy_env, lazy_manifest = _gateway_modules()
-    config_home = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    config_home = os.environ.get("XDG_CONFIG_HOME") or str(resolve_home() / ".config")
     credentials = lazy_env.Credentials(lambda: lazy_env.machine_environment(config_home, ((), {}))[1])
     names = lazy_manifest.missing_credentials(lazy_manifest.platform_entry(srv), credentials)
     return [name for name in names if _ENV_NAME.match(name)]
