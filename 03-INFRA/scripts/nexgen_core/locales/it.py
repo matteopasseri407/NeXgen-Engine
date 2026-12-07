@@ -3020,4 +3020,5 @@ MESSAGES: dict[str, str] = {
     'Deploy one space of spaces.yaml; without it, every space (or the single instance)': "Ricostruisce un solo spazio di spaces.yaml; senza, tutti (o l'istanza unica)",
     "Space '{space}' is on engine commit {commit}": "Lo spazio '{space}' è sul commit {commit} del motore",
     "Would rebuild space '{space}': container {container}, port {port}, repository {repository}": "Ricostruirei lo spazio '{space}': container {container}, porta {port}, repository {repository}",
+    "Fix spaces.yaml in the Vault, then run '{command}' on the server.": "Correggi spaces.yaml nel Vault, poi lancia '{command}' sul server.",
 }
