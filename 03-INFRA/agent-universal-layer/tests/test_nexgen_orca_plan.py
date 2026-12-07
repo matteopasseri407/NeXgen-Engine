@@ -108,3 +108,41 @@ def test_orca_plan_without_orca_says_so_and_does_not_fail(world, capsys, monkeyp
     steps = _steps(out)
     assert code == 0 and steps["orca"]["status"] == "todo" and steps["orca"]["who"] == "person"
     assert steps["team"]["status"] == "todo"
+
+
+def test_orca_plan_has_no_local_models_step_when_no_file_is_declared(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert "local-models" not in _steps(out)
+
+
+def test_orca_plan_adds_the_local_models_step_when_the_file_exists(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    declared = world.tmp_path / "local-models.yaml"
+    monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(declared))
+    declared.write_text("models: [", encoding="utf-8")  # a file that does not parse
+
+    code, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["local-models"]
+    assert code == 0
+    assert (step["status"], step["who"], step["command"]) == ("todo", "person", "nexgen local status --json")
+    assert step["note"]
+    assert list(_steps(out))[:4] == ["orca", "server-secrets", "panel", "local-models"]  # the existing steps keep their order
+
+
+def test_orca_plan_marks_the_local_models_step_done_when_the_declaration_is_usable(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    declared = world.tmp_path / "local-models.yaml"
+    monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(declared))
+    declared.write_text(
+        "models:\n  - name: tiny\n"
+        f"    start: [{json.dumps(sys.executable)}, \"-m\", \"http.server\", \"8099\"]\n"
+        "    health: http://127.0.0.1:8099/\n    opencode_model: local/tiny\n", encoding="utf-8")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["local-models"]
+    assert (step["status"], step["note"]) == ("done", "")

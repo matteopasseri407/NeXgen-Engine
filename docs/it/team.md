@@ -37,6 +37,7 @@ Un bot si riconosce da un marcatore all'inizio del suo scopo, `[nexgen-role:<id>
 `team offer` stampa il comando esatto `orca bot create --offer ...` per ogni ruolo che Orca non ha; con `--run` lo passa a Orca.
 Orca accetta una proposta solo dalla chat di un bot: fuori da lì il motore lo dice in una riga.
 Una seconda esecuzione non ripropone ciò che esiste. Senza Orca installato, ogni comando lo dice e si ferma senza errore.
+Su una macchina che dichiara modelli locali (`~/.config/nexgen/local-models.yaml`), `orca plan` aggiunge un passo `local-models`, `done` quando la dichiarazione è usabile.
 
 ## Dal telefono, in cinque passi
 

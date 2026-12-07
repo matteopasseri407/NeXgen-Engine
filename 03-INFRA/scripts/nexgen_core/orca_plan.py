@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from nexgen_core import team_plan
+from nexgen_core.checks.local_models_checks import check_local_models
 from nexgen_core.checks.orca_checks import _json, check_orca_secrets_deposit
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
@@ -88,6 +89,20 @@ def _secrets_step(vault_data: Path, home: Path | None) -> dict:
     return _step("server-secrets", "todo", "person", command, outcome.message)
 
 
+def _local_models_step() -> list[dict]:
+    """One step, only on a machine that declares local models: whether the declaration is usable.
+
+    The doctor's own check judges it; with no declaration file there is nothing to prepare and no step.
+    """
+    outcome = check_local_models()
+    if outcome is None:
+        return []
+    command = "nexgen local status --json"
+    if outcome.severity is Severity.OK:
+        return [_step("local-models", "done", "person", command)]
+    return [_step("local-models", "todo", "person", command, outcome.message)]
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -118,6 +133,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
                    t("Install Orca from https://orca.dev and open it once"),
                    t("Orca {version}", version=state.version) if present else "")]
     steps += [_secrets_step(vault_data, home), _panel_step(state, plugin_dir)]
+    steps += _local_models_step()
     entries = team_plan.build_plan(core, state, vault_data, host)
     here = [e for e in entries if e["placement"] == "here"]
     base = [e for e in here if e["id"] != "machine"]

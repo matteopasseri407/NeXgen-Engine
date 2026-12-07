@@ -24,6 +24,7 @@ export function nameOf(id: string): string {
     orca: 'Orca installato',
     'server-secrets': 'Chiavi sul server di Orca',
     panel: 'Pannello NeXgen dentro Orca',
+    'local-models': 'Modelli locali di questa macchina',
     team: 'Squadra di base',
     'machine-bot': 'Bot di questa macchina'
   }

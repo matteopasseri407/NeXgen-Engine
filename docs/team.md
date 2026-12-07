@@ -37,6 +37,7 @@ A bot is recognised by a marker at the start of its purpose, `[nexgen-role:<id>]
 `team offer` prints the exact `orca bot create --offer ...` command for each role Orca does not have; `--run` hands them to Orca.
 Orca accepts an offer only from a bot's chat, so outside one the engine says so in a line.
 A second run proposes nothing that exists. Without Orca installed, each command says so and stops without an error.
+On a machine that declares local models (`~/.config/nexgen/local-models.yaml`), `orca plan` adds a `local-models` step, `done` when the declaration is usable.
 
 ## From the phone, in five steps
 
