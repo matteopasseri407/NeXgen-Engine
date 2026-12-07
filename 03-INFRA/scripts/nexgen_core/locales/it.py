@@ -2333,4 +2333,12 @@ MESSAGES: dict[str, str] = {
     "Would start {model}": "Avvierei {model}",
     "Would keep {model} running": "Lascerei acceso {model}",
     " and stop: {names}": " e fermerei: {names}",
+    'error: unrecognized option {option}':
+        'errore: opzione non riconosciuta {option}',
+    'Did you mean {option}?':
+        'Intendevi {option}?',
+    "Run '{command} --help' to see the options it has.":
+        "Lancia '{command} --help' per vedere le opzioni che ha.",
+    'Also list the states each module supports':
+        'Elenca anche gli stati che ogni modulo supporta',
 }

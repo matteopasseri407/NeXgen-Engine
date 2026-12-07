@@ -21,7 +21,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import __version__  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.console import use_utf8  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.cli import help_text  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, orca_cmds, role_cmds, secret_cmds, skill_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import set_language, t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.update_channel import DEFAULT_CHANNEL, read_channel, short_head  # noqa: E402 - sys.path shim for cloned checkout
@@ -93,6 +93,35 @@ def _run_cli(argv: list[str]) -> int:
         return _dispatch(argv)
 
 
+def _leaf_parser(parser: argparse.ArgumentParser, argv: list[str]) -> argparse.ArgumentParser:
+    """The parser of the deepest command named in `argv`: the one whose options the person typed."""
+    for action in parser._actions:  # noqa: SLF001 - argparse offers no public way to reach the sub-parsers
+        if isinstance(action, argparse._SubParsersAction):  # noqa: SLF001
+            for i, word in enumerate(argv):
+                if word in action.choices:
+                    return _leaf_parser(action.choices[word], argv[i + 1:])
+    return parser
+
+
+def _unknown_options(parser: argparse.ArgumentParser, argv: list[str], extra: list[str]) -> int | None:
+    """Exit code 2 naming the option when it is not one a forwarding command owns; None when the command forwards it."""
+    import difflib
+
+    leaf = _leaf_parser(parser, argv)
+    if tuple(leaf.prog.split()[1:]) in conventions.FORWARDS:
+        return None
+    known = sorted(opt for action in leaf._actions for opt in action.option_strings)  # noqa: SLF001
+    for word in extra:
+        name = word.split("=", 1)[0]
+        print(f"{leaf.prog}: " + t("error: unrecognized option {option}", option=name), file=sys.stderr)
+        close = difflib.get_close_matches(name, known, n=1, cutoff=0.6) if word.startswith("-") else []
+        if close:
+            print(t("Did you mean {option}?", option=close[0]), file=sys.stderr)
+        print(t("Run '{command} --help' to see the options it has.", command=leaf.prog), file=sys.stderr)
+        return 2
+    return None
+
+
 def _dispatch(argv: list[str]) -> int:
     # A `--lang` before the verb is the same command as without it: neither the
     # lane nor the release flow sees this flag, and the `release` subparser
@@ -121,6 +150,10 @@ def _dispatch(argv: list[str]) -> int:
     # Parsing them here would mean rejecting every flag the subcommand adds.
     args, passthrough = parser.parse_known_args(argv)
     args.passthrough = passthrough
+    if passthrough:
+        refused = _unknown_options(parser, argv, passthrough)
+        if refused is not None:
+            return refused
     if getattr(args, "lang", None):
         set_language(args.lang)
 

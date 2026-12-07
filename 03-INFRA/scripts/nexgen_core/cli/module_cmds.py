@@ -30,6 +30,7 @@ def register(sub) -> None:
     ssub = p.add_subparsers(dest="modules_command", metavar="verb")
 
     q = ssub.add_parser("list", help=t("Inventory: every module and its state on this machine"))
+    q.add_argument("--all", action="store_true", help=t("Also list the states each module supports"))
     q.set_defaults(func=cmd_list)
 
     q = ssub.add_parser("set", help=t("Declare one module's state (absent|local|remote)"))
@@ -69,12 +70,14 @@ def cmd_list(args) -> int:
     if not states:
         print(t("No modules found: the catalog is missing or unreadable."))
         return 1
-    print(f"{'module':<14} {'kind':<10} {'state':<8} {'origin':<9} {'scope':<7} note")
-    print("-" * 92)
+    every = getattr(args, "all", False)
+    print(f"{'module':<14} {'kind':<10} {'state':<8} {'origin':<9} {'scope':<7} " + (f"{'supports':<20} " if every else "") + "note")
+    print("-" * (113 if every else 92))
     for item in states:
         origin = "external" if item.module.source else "engine"
+        supports = f"{','.join(item.module.states):<20} " if every else ""
         print(f"{item.module.id:<14} {item.module.kind:<10} {item.state:<8} "
-              f"{origin:<9} {item.module.scope:<7} {item.note}")
+              f"{origin:<9} {item.module.scope:<7} {supports}{item.note}")
     print()
     print(t("Host: {host}", host=current_host()))
     print(t("Declare or change states with 'nexgen modules set <module> <state>'; "

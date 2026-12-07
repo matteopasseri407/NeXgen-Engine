@@ -111,6 +111,22 @@ def test_derivation_declared_but_gate_missing_is_absent(tmp_path: Path) -> None:
     assert "env gates" in by_id["crawler"].note
 
 
+def test_modules_list_all_shows_supported_states(sandbox, monkeypatch, capsys):
+    """`nexgen modules list --all` exists and displays the states each module supports."""
+    from nexgen_core.cli import main as cli_main
+
+    (sandbox.ul / "modules").mkdir(parents=True, exist_ok=True)
+    (sandbox.ul / "modules" / "modules.yaml").write_text(
+        "schema_version: 2\nmodules:\n  browser:\n    label: Browser\n    kind: connector\n    states: [absent, local]\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AGENT_ENGINE_ROOT", str(sandbox.ul.parent))
+    rc = cli_main(["modules", "list", "--all"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "absent,local" in out or "absent | local" in out or "absent, local" in out
+
+
 def test_derivation_no_gates_absent_until_declared(tmp_path: Path) -> None:
     from nexgen_core.modules import ModuleDef
     catalog = {mid: ModuleDef(
