@@ -131,11 +131,15 @@ def windows_command_argv(argv: list[str]) -> list[str]:
 
 
 def _has_console() -> bool:
-    """Whether this Windows process is on a console its children would simply inherit."""
+    """Whether this Windows process is on a console its children would simply inherit.
+
+    A console without a window counts: `GetConsoleWindow` answers 0 there, and a child given
+    `CREATE_NO_WINDOW` gets a console of its own, so output it was meant to inherit is lost.
+    """
     import ctypes
 
     windll = getattr(ctypes, "windll", None)  # absent off Windows, where only a test says "nt"
-    return windll is not None and bool(windll.kernel32.GetConsoleWindow())
+    return windll is not None and bool(windll.kernel32.GetConsoleCP())
 
 
 def no_window_kwargs() -> dict[str, Any]:

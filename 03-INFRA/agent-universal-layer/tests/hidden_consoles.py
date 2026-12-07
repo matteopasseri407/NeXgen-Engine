@@ -40,7 +40,7 @@ def install() -> None:
         if is_task_scheduler(args):
             raise PermissionError("tests never reach the real Task Scheduler: replace the call")
         kwargs["creationflags"] = hidden_flags(
-            kwargs.get("creationflags", 0) or 0, bool(ctypes.windll.kernel32.GetConsoleWindow()))
+            kwargs.get("creationflags", 0) or 0, bool(ctypes.windll.kernel32.GetConsoleCP()))
         original(self, args, *rest, **kwargs)
 
     subprocess.Popen.__init__ = start
