@@ -20,6 +20,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import keyboard  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.action_notes import is_error  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
@@ -182,7 +183,7 @@ def bump_batch(
     home: Path | None = None,
     vault_data: Path | None = None,
     state_dir: Path | None = None,
-    input_fn: Callable[[str], str] = input,
+    input_fn: Callable[[str], str] = keyboard.ask,
     sync: bool = True,
     verify: Callable[[list[str]], list[str]] | None = None,
 ) -> int:

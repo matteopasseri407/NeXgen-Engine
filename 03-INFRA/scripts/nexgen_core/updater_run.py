@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import update_channel, update_window, updater_lock, updater_steps
+from nexgen_core import keyboard, update_channel, update_window, updater_lock, updater_steps
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.lock import EXIT_BUSY_MANUAL
@@ -165,7 +165,7 @@ class UpdateRun:
         step += 1
         print(f"  {step}. nexgen doctor --summary")
 
-        if not (args.yes or args.unattended) and self.input_fn is input and not sys.stdin.isatty():
+        if not (args.yes or args.unattended) and self.input_fn is keyboard.ask and not keyboard.present():
             raise ConfirmationNeeded(
                 "no keyboard to ask for a yes: review the plan above, then run 'nexgen update --yes' to install it"
             )

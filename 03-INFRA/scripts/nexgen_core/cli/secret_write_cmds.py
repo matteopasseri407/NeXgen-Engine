@@ -6,9 +6,9 @@ show in the process list) or from a pipe a bot could feed. No answer here ever h
 """
 from __future__ import annotations
 
-import getpass
 import sys
 
+from nexgen_core import keyboard
 from nexgen_core.cli import machine_out
 from nexgen_core.i18n import t
 from nexgen_core.secrets_store import layout as store_layout
@@ -29,7 +29,7 @@ def _fail(args, error: str, remedy: str, code: int = 2) -> int:
 def _read_value(name: str) -> str | None:
     """The value, typed hidden at the keyboard; None when nothing was typed."""
     try:
-        return getpass.getpass(t("Value for {name} (hidden, Enter to confirm): ", name=name)) or None
+        return keyboard.ask_hidden(t("Value for {name} (hidden, Enter to confirm): ", name=name)) or None
     except (EOFError, KeyboardInterrupt):  # nexgen: allow reason="Ctrl-C or end of input at the prompt stores nothing"
         return None
 
@@ -43,7 +43,7 @@ def cmd_secret_set(args) -> int:
         else:
             print(t("Would store {name} ({scope}), asking for the value at the keyboard.", name=args.name, scope=where))
         return 0
-    if not sys.stdin.isatty():
+    if not keyboard.present():
         return _fail(args, t("The value is typed at the keyboard of this machine: no keyboard here, nothing was stored."),
                      t("At this machine's keyboard, run: nexgen secret set {name}", name=args.name), 3)
     value = _read_value(args.name)
