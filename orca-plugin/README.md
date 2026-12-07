@@ -5,7 +5,7 @@ Due pannelli nella barra laterale destra di Orca, e un worker che parla con il m
 - `NeXgen: stato` mostra versione del motore, ultimo giro di allineamento, verdetto del doctor e quante voci vede ogni CLI.
   Ha anche la sezione Aggiornamenti: se c'è una versione nuova del motore, il bottone Aggiorna la installa e mostra i passi mentre avanzano. Le skill e gli strumenti di terzi sono aggiornati, in attesa o ritirati; per quelli in attesa si guarda cosa cambia e poi si approva.
   C'è anche la Preparazione di Orca: i passi di `nexgen orca plan`, ognuno fatto, da fare o non necessario qui, con la riga da copiare quando tocca alla persona. Nessun bottone crea bot: i bot nascono solo dalla scheda di Orca.
-- `NeXgen: strumenti` mostra un solo elenco di strumenti (server MCP) e di skill, con un interruttore per ognuna delle quattro CLI. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
+- `NeXgen: strumenti` mostra un elenco di server MCP e skill, con un interruttore per ogni CLI restituita dal motore. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
 
 L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una volta sola, con le CLI in colonna.
 
@@ -69,6 +69,25 @@ Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato 
     nexgen update --yes --json
 
 Altro il plugin non lancia. L'unico file che legge fuori da `nexgen` è `agent-guard-liveness`, nella cartella di stato del motore, per sapere quando è finito l'ultimo giro.
+
+## Dal telefono
+
+Chiedi al bot della macchina di mostrare prima l'anteprima e attendere la tua conferma prima di ogni modifica.
+Sostituisci i segnaposto con i dati reali, senza scrivere valori segreti in chat.
+
+| Azione del pannello | Frase da scrivere al bot | Comando |
+| --- | --- | --- |
+| Stato e controllo macchina | Mostrami stato e controllo NeXgen. | `nexgen info --json`, `nexgen doctor --json --summary`, `nexgen plan --json` |
+| Preparazione Orca | Mostrami i passi per preparare Orca. | `nexgen orca plan --json` |
+| Elenco strumenti e chiavi mancanti | Mostrami server, skill e nomi delle chiavi mancanti. | `nexgen mcp plan --json`, `nexgen info --json`, `nexgen secret status --json` |
+| Accendi o spegni un server | Anteprima, poi chiedimi conferma per accendere o spegnere NOME su CLI. | `nexgen mcp target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
+| Accendi o spegni una skill | Anteprima, poi chiedimi conferma per accendere o spegnere la skill NOME su CLI. | `nexgen skill target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
+| Aggiungi un server MCP | Prepara il server NOME con comando o indirizzo e CLI indicate, mostrami l'anteprima e chiedimi conferma. | `nexgen mcp add NOME --targets CLI --command COMANDO --json --dry-run`, poi senza `--dry-run`; per HTTP usa `--url INDIRIZZO` |
+| Togli un server MCP | Mostrami cosa cambia togliendo NOME e chiedimi conferma. | `nexgen mcp remove NOME --dry-run --json`, poi `nexgen mcp remove NOME --json` |
+| Controlla aggiornamenti | Controlla aggiornamenti del motore, delle skill e dei server. | `nexgen update --check --json`, `nexgen skills update --check --json`, `nexgen mcp update --check --json` |
+| Vedi aggiornamento di una voce | Mostrami cosa cambia per la skill o il server NOME. | `nexgen skills update --show NOME --json` oppure `nexgen mcp update --show NOME --json` |
+| Approva aggiornamento di una voce | Dopo avermi mostrato le modifiche, chiedimi conferma per aggiornare NOME. | `nexgen skills update --approve NOME --json` oppure `nexgen mcp update --approve NOME --json` |
+| Aggiorna il motore | Controlla la nuova versione e chiedimi conferma prima di aggiornare il motore. | `nexgen update --check --json`, poi `nexgen update --yes --json` |
 
 ## Aspetto
 
