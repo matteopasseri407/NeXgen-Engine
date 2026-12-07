@@ -8,13 +8,16 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import Any
+
+import yaml
 
 from nexgen_core import notify, retired_claude_plugin, retired_openclaw, retired_shell_hook
 from nexgen_core.checks import security_checks
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_render import load_json_object
-from nexgen_core.paths import openclaw_config
+from nexgen_core.paths import mcp_manifest, openclaw_config
 from nexgen_core.report import CheckOutcome, Severity
 
 #: The only remote channel the megaphone has, and the names 3.x read for the one it no longer has.
@@ -22,6 +25,8 @@ WEBHOOK_NAME = "AGENT_ALERT_WEBHOOK_URL"
 TELEGRAM_NAMES = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
 #: The grant the 3.x server role installed. Removing it takes root, which the engine never uses by itself.
 SUDO_GRANT = Path("/etc/sudoers.d/nexgen-agents")
+#: The CDP wrapper 4.0 removed; a manifest may still start it.
+OLD_WRAPPER = "playwright-human-safe.mjs"
 
 
 def register(run, doc) -> None:
@@ -32,6 +37,7 @@ def register(run, doc) -> None:
     run("retired.sudo_grant", lambda: check_sudo_grant(state))
     run("retired.claude_plugin", lambda: check_claude_plugin(state))
     run("retired.shell_hook", lambda: check_shell_hooks(home))
+    run("retired.playwright_wrapper", lambda: check_playwright_wrapper(doc.vault_data, doc.engine_root))
 
 
 def check_openclaw_leftovers(home: Path, state_dir: Path) -> CheckOutcome | None:
@@ -144,3 +150,30 @@ def check_shell_hooks(home: Path) -> CheckOutcome | None:
                   paths=", ".join(left)),
         action=t("Delete the lines that run 'nexgen tool update-notifier' from those files."),
     )
+
+
+def check_playwright_wrapper(vault_data: Path, engine_root: Path) -> CheckOutcome | None:
+    """A server in the person's manifest that still starts the removed wrapper."""
+    names = [name for name, entry in _servers(mcp_manifest(vault_data)).items() if OLD_WRAPPER in str(entry)]
+    if not names:
+        return None
+    # The replacement is whatever the engine itself ships, so the pinned version is written in one place.
+    shipped = _servers(engine_root / "agent-universal-layer" / "mcp" / "manifest.yaml").get("playwright") or {}
+    command = " ".join([str(shipped.get("command", "npx")), *map(str, shipped.get("args") or [])])
+    return CheckOutcome(
+        id="retired.playwright_wrapper", severity=Severity.WARN, shown=True,
+        message=t("The MCP server {names} still starts {wrapper}, which no longer exists.",
+                  names=", ".join(map(str, names)), wrapper=OLD_WRAPPER),
+        action=t("In {path}, replace its command and args with: {command} (see docs/browser.md), then run 'nexgen sync'.",
+                 path=mcp_manifest(vault_data), command=command),
+    )
+
+
+def _servers(manifest: Path) -> dict[Any, Any]:
+    """The `servers` table as written; empty when it cannot be read (the manifest check reports that)."""
+    try:
+        data = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):  # nexgen: allow reason="mcp.manifest owns reporting an unreadable manifest"
+        return {}
+    servers = data.get("servers") if isinstance(data, dict) else None
+    return servers if isinstance(servers, dict) else {}

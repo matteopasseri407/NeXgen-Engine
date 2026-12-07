@@ -127,6 +127,10 @@ MESSAGES: dict[str, str] = {
         'Tolti i file di stato di funzioni ritirate: {names}',
     "Recorded this machine's role as workstation: '{role}' no longer exists":
         "Il ruolo di questa macchina ora è workstation: '{role}' non esiste più",
+    'The MCP server {names} still starts {wrapper}, which no longer exists.':
+        'Il server MCP {names} avvia ancora {wrapper}, che non esiste più.',
+    "In {path}, replace its command and args with: {command} (see docs/browser.md), then run 'nexgen sync'.":
+        "In {path} sostituisci il suo command e i suoi args con: {command} (vedi docs/it/browser.md), poi lancia 'nexgen sync'.",
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":
