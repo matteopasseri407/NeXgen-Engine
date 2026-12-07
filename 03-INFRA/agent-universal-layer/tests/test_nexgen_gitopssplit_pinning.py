@@ -181,3 +181,35 @@ def test_the_remote_rules_live_in_git_ops_remote_and_stay_importable_from_git_op
             git_ops.assert_safe_git_refs(remote, branch)
     git_ops.assert_safe_git_refs("origin", "main")
     git_ops.assert_safe_git_refs("local", "main")
+
+
+def test_inspect_git_state_stops_at_the_first_failing_step(tmp_path: Path) -> None:
+    """Conflict, branch, dirty, missing remote, failed fetch, in that order, on fake local repos."""
+    from nexgen_core import git_ops_state
+
+    assert git_ops.inspect_git_state is git_ops_state.inspect_git_state
+    assert git_ops.GitState is git_ops_state.GitState
+    repo = _init_repo(tmp_path / "steps")
+    _commit_file(repo, "note.md", "one\n", "seed")
+
+    wrong = git_ops.inspect_git_state(repo, expected_branch="other")
+    assert (wrong.state, wrong.branch) == (GitState.WRONG_BRANCH, "main")
+    assert "'main'" in wrong.message and "'other'" in wrong.message
+
+    (repo / "note.md").write_text("two\n", encoding="utf-8")
+    dirty = git_ops.inspect_git_state(repo)
+    assert (dirty.state, dirty.uncommitted_files) == (GitState.DIRTY, ["note.md"])
+    _run_git(repo, "checkout", "--", "note.md")
+
+    missing = git_ops.inspect_git_state(repo)
+    assert missing.state is GitState.REMOTE_MISSING and "'origin'" in missing.message
+    assert git_ops.inspect_git_state(repo, allow_offline=True).state is GitState.FRESH
+
+    _run_git(repo, "remote", "add", "origin", str(tmp_path / "does-not-exist.git"))
+    unreachable = git_ops.inspect_git_state(repo)
+    assert unreachable.state is GitState.FETCH_FAILED and "origin/main" in unreachable.message
+    assert git_ops.inspect_git_state(repo, allow_offline=True).state is GitState.FRESH
+
+    (repo / ".git" / "MERGE_HEAD").write_text(_run_git(repo, "rev-parse", "HEAD") + "\n", encoding="utf-8")
+    conflicted = git_ops.inspect_git_state(repo)
+    assert conflicted.state is GitState.CONFLICTED and "merge" in conflicted.message
