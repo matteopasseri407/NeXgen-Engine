@@ -130,7 +130,7 @@ def _agy_home(tmp_path: Path, hooks: dict | None) -> tuple[Path, Path]:
 
 
 def test_antigravity_gets_a_stop_hook_under_its_own_key_and_nothing_for_compaction(tmp_path):
-    theirs = {"someone-else": {"enabled": True, "Stop": [{"hooks": [{"type": "command", "command": "node x.mjs"}]}]}}
+    theirs = {"someone-else": {"enabled": True, "Stop": [{"type": "command", "command": "node x.mjs"}]}}
     home, path = _agy_home(tmp_path, theirs)
     rt = AntigravityRuntime()
 
@@ -139,16 +139,47 @@ def test_antigravity_gets_a_stop_hook_under_its_own_key_and_nothing_for_compacti
     written = json.loads(path.read_text(encoding="utf-8"))
     assert written["someone-else"] == theirs["someone-else"] and list(written)[0] == "someone-else"
     entry = written["nexgen-save-reminder"]
-    assert set(entry) == {"enabled", "Stop"}  # no PreCompact: Antigravity has no such event
-    assert entry["Stop"][0]["hooks"][0]["command"] == "node nexgen-save-reminder.mjs antigravity stop"
+    assert set(entry) == {"enabled", "SessionStart", "Stop"}  # no PreCompact: Antigravity has no such event
+    assert "hooks" not in entry["SessionStart"][0]
+    assert entry["SessionStart"][0]["command"] == "node claude-vault-checkpoint.mjs antigravity"
+    assert "hooks" not in entry["Stop"][0]
+    assert entry["Stop"][0]["command"] == "node nexgen-save-reminder.mjs antigravity stop"
     assert (path.parent / "nexgen-save-reminder.mjs").is_file() and "registered" in action
-    assert rt.save_reminder_events(home) == ("Stop",)
+    assert (path.parent / "claude-vault-checkpoint.mjs").is_file() and (path.parent / "vault-briefing.txt").is_file()
+    assert rt.save_reminder_events(home) == ("SessionStart", "Stop")
     first = path.read_bytes()
     assert rt.install_save_reminders(home, HOOKS, ON) is None and path.read_bytes() == first
 
     assert "removed" in rt.install_save_reminders(home, HOOKS, OFF)
     assert json.loads(path.read_text(encoding="utf-8")) == theirs
     assert not (path.parent / "nexgen-save-reminder.mjs").exists()
+    assert not (path.parent / "claude-vault-checkpoint.mjs").exists()
+    assert not (path.parent / "vault-briefing.txt").exists()
+
+
+def test_antigravity_session_start_checkpoint_emits_inject_steps_without_source(tmp_path):
+    home, path = _agy_home(tmp_path, None)
+    AntigravityRuntime().install_save_reminders(home, HOOKS, ON)
+    script = path.parent / "claude-vault-checkpoint.mjs"
+    payload = json.dumps({"hookEventName": "SessionStart", "conversationId": "c1"})
+
+    agy_out = subprocess.run(
+        [NODE, str(script), "antigravity"], input=payload, capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert agy_out.returncode == 0, agy_out.stderr
+    injected = json.loads(agy_out.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert injected.startswith("[KnowledgeVault briefing]")
+
+    claude_out = subprocess.run(
+        [NODE, str(script)], input=payload, capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert claude_out.returncode == 0 and claude_out.stdout == ""
+
+
+def test_antigravity_rejects_grouped_stop_shape_as_unregistered(tmp_path):
+    grouped = {"nexgen-save-reminder": {"enabled": True, "Stop": [{"hooks": [{"type": "command", "command": "node nexgen-save-reminder.mjs antigravity stop"}]}]}}
+    home, _path = _agy_home(tmp_path, grouped)
+    assert AntigravityRuntime().save_reminder_events(home) == ()
 
 
 def test_antigravity_that_never_ran_here_gets_nothing(tmp_path):

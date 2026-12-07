@@ -19,9 +19,29 @@ from nexgen_core.save_reminders import read_settings
 EXPECTED_EVENTS = {
     "claude": ("SessionStart", "PreCompact", "Stop"),
     "codex": ("PreCompact", "Stop"),
-    "antigravity": ("Stop",),
+    "antigravity": ("SessionStart", "Stop"),
     "opencode": ("compaction",),
 }
+
+UNSUPPORTED_EVENT_NOTES = {
+    "codex": "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.",
+    "antigravity": (
+        "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no "
+        "PreCompact (compaction) event; SessionStart and Stop are wired for save reminders."
+    ),
+    "opencode": "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.",
+}
+
+
+def unsupported_event_notes(home: Path, vault_data: Path) -> list[str]:
+    """Truthful plan notes for installed CLIs whose harness lacks hooks for some reminder events."""
+    if not read_settings(vault_data).enabled:
+        return []
+    notes: list[str] = []
+    for runtime in REGISTRY.values():
+        if runtime.is_installed(home) and runtime.name in UNSUPPORTED_EVENT_NOTES:
+            notes.append(t(UNSUPPORTED_EVENT_NOTES[runtime.name]))
+    return notes
 
 
 def _no_reminder_reasons() -> dict[str, str]:

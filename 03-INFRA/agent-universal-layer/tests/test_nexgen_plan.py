@@ -220,3 +220,14 @@ def test_plan_human_output_survives_a_cp850_console(sandbox, monkeypatch, capsys
     out = capsys.readouterr().out
     assert "deriva riparabile" in out
     out.encode("cp850")
+
+
+def test_plan_declares_missing_save_reminder_events_for_antigravity(sandbox, monkeypatch):
+    for module in ("claude", "codex", "opencode"):
+        monkeypatch.setattr(f"nexgen_core.runtimes.{module}.shutil.which", lambda *_a, **_k: None)
+    monkeypatch.setattr("nexgen_core.runtimes.antigravity.shutil.which", lambda name: f"/fake/{name}")
+
+    plan = build_sync_plan()
+
+    assert any("antigravity" in line and "PreCompact" in line and "SessionStart" in line and "--resume" in line for line in plan.not_checked)
+    assert not any("antigravity" in line and "PreCompact" in line for line in plan.planned_actions)

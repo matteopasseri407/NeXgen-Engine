@@ -37,6 +37,47 @@ const TOOL_CALL = /"type"\s*:\s*"(?:tool_use|function_call|custom_tool_call|loca
 // A write is a call whose own `name` is a vault-library write tool: a mention in a message or
 // a list of available tools carries no `"name":` of its own beside it.
 const VAULT_WRITE = /"(?:name|tool|tool_name|toolName)"\s*:\s*"[^"]*vault-library[^"]*(?:create_note|append_note|update_note|update_section)"/;
+const WRITE_TOOLS = /^(?:create_note|append_note|update_note|update_section)$/;
+const AGY_NON_TOOL_STEPS = new Set(["USER_INPUT", "SYSTEM_MESSAGE", "GENERIC"]);
+
+function unquote(value) {
+  return typeof value === "string" ? value.replace(/^"+|"+$/g, "") : "";
+}
+
+function isAntigravityVaultWrite(call) {
+  if (!call || typeof call !== "object") return false;
+  const name = unquote(call.name);
+  if (/vault-library.*(?:create_note|append_note|update_note|update_section)/.test(name)) return true;
+  if (name !== "call_mcp_tool" || !call.args || typeof call.args !== "object") return false;
+  return unquote(call.args.ServerName) === "vault-library" && WRITE_TOOLS.test(unquote(call.args.ToolName));
+}
+
+function scanTranscript(text) {
+  let calls = 0;
+  let wrote = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) continue;
+    let parsed = null;
+    if (line.startsWith("{")) {
+      try {
+        parsed = JSON.parse(line);
+      } catch {
+        parsed = null;
+      }
+    }
+    if (parsed && parsed.type === "PLANNER_RESPONSE") {
+      if (Array.isArray(parsed.tool_calls)) {
+        calls += parsed.tool_calls.length;
+        if (parsed.tool_calls.some(isAntigravityVaultWrite)) wrote = true;
+      }
+      continue;
+    }
+    if (parsed && AGY_NON_TOOL_STEPS.has(parsed.type)) continue;
+    calls += (line.match(TOOL_CALL) || []).length;
+    if (VAULT_WRITE.test(line)) wrote = true;
+  }
+  return { calls, wrote };
+}
 
 function loadConfig() {
   try {
@@ -84,8 +125,8 @@ function substantialAndUnsaved(config, payload) {
     return null;
   }
   const threshold = Number.isInteger(config.threshold) && config.threshold > 0 ? config.threshold : DEFAULT_THRESHOLD;
-  const calls = (text.match(TOOL_CALL) || []).length;
-  return calls >= threshold && !VAULT_WRITE.test(text) ? transcript : null;
+  const { calls, wrote } = scanTranscript(text);
+  return calls >= threshold && !wrote ? transcript : null;
 }
 
 function precompact(cli) {
