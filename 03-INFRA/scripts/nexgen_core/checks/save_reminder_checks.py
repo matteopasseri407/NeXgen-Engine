@@ -23,6 +23,23 @@ EXPECTED_EVENTS = {
     "opencode": ("compaction",),
 }
 
+UNSUPPORTED_EVENT_NOTES = {
+    "codex": "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.",
+    "antigravity": "antigravity: no PreCompact (compaction) hook and no resume/compact SessionStart checkpoint in this CLI; only Stop is wired for save reminders.",
+    "opencode": "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.",
+}
+
+
+def unsupported_event_notes(home: Path, vault_data: Path) -> list[str]:
+    """Truthful plan notes for installed CLIs whose harness lacks hooks for some reminder events."""
+    if not read_settings(vault_data).enabled:
+        return []
+    notes: list[str] = []
+    for runtime in REGISTRY.values():
+        if runtime.is_installed(home) and runtime.name in UNSUPPORTED_EVENT_NOTES:
+            notes.append(t(UNSUPPORTED_EVENT_NOTES[runtime.name]))
+    return notes
+
 
 def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
     """The switch first, then one outcome per installed CLI when it is on."""

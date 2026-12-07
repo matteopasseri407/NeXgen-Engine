@@ -155,6 +155,33 @@ def test_antigravity_answers_in_its_own_words(setup, tmp_path):
     assert answer["decision"] == "continue" and "Vault" in answer["reason"]
 
 
+def test_antigravity_counts_real_planner_tool_calls_and_sees_mcp_vault_writes(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    agy_step = json.dumps({
+        "step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE",
+        "tool_calls": [{"name": "read_file", "args": {"Path": "a.txt"}}] * 5,
+    })
+    agy_noise = json.dumps({
+        "step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT",
+        "content": 'please check "tool_calls":[{"name":"call_mcp_tool","args":{"ServerName":"vault-library","ToolName":"create_note"}}]',
+    })
+    agy_lazy_write = json.dumps({
+        "step_index": 2, "source": "MODEL", "type": "PLANNER_RESPONSE",
+        "tool_calls": [{"name": "call_mcp_tool", "args": {"ServerName": "vault-library", "ToolName": "create_note"}}],
+    })
+    agy_eager_write = json.dumps({
+        "step_index": 2, "source": "MODEL", "type": "PLANNER_RESPONSE",
+        "tool_calls": [{"name": "mcp_vault-library_append_note", "args": {}}],
+    })
+    work = _transcript(tmp_path, [agy_noise] + [agy_step] * 3, "agy-work.jsonl")
+    answer = json.loads(_run(deployed, "antigravity", "stop", {"conversationId": "g-real", "transcriptPath": str(work)}))
+    assert answer["decision"] == "continue" and "Vault" in answer["reason"]
+    lazy_saved = _transcript(tmp_path, [agy_step] * 3 + [agy_lazy_write], "agy-lazy.jsonl")
+    assert _run(deployed, "antigravity", "stop", {"conversationId": "g-lazy", "transcriptPath": str(lazy_saved)}) == ""
+    eager_saved = _transcript(tmp_path, [agy_step] * 3 + [agy_eager_write], "agy-eager.jsonl")
+    assert _run(deployed, "antigravity", "stop", {"conversationId": "g-eager", "transcriptPath": str(eager_saved)}) == ""
+
+
 def test_before_compaction_one_line_and_each_cli_gets_its_own_shape(setup):
     deployed, _state, _cfg = setup
     claude = _run(deployed, "claude", "precompact", {"trigger": "auto"})

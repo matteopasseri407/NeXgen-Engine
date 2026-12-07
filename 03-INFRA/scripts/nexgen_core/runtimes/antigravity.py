@@ -27,7 +27,7 @@ from nexgen_core.paths import (
     antigravity_settings,
 )
 from nexgen_core.runtimes.base import GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
-from nexgen_core.save_reminders import HOOK_TIMEOUT_SECONDS, SCRIPT_NAME, ReminderSettings, handler_registered
+from nexgen_core.save_reminders import HOOK_TIMEOUT_SECONDS, SCRIPT_NAME, ReminderSettings
 
 _IS_WINDOWS = platform.system() == "Windows"
 
@@ -165,9 +165,9 @@ class AntigravityRuntime(Runtime):
         # (see the guardrail's command): no quotes for `agy` on Windows to pass literally to node.
         desired = {
             "enabled": True,
-            "Stop": [{"hooks": [{
+            "Stop": [{
                 "type": "command", "command": f"node {SCRIPT_NAME} antigravity stop", "timeout": HOOK_TIMEOUT_SECONDS,
-            }]}],
+            }],
         }
         if settings.enabled and current.get(_REMINDER_KEY) != desired:
             updated = {**current, _REMINDER_KEY: desired}
@@ -185,5 +185,8 @@ class AntigravityRuntime(Runtime):
             entry = (self._load_json(self._hooks_path(home), label="hooks.json") or {}).get(_REMINDER_KEY)
         except GuardrailError:  # nexgen: allow reason="an unreadable hook file carries no reminder; the guardrail's own install reports the broken file"
             return ()
-        groups = entry.get("Stop") if isinstance(entry, dict) and entry.get("enabled") is True else None
-        return ("Stop",) if handler_registered(groups, SCRIPT_NAME) else ()
+        handlers = entry.get("Stop") if isinstance(entry, dict) and entry.get("enabled") is True else None
+        registered = isinstance(handlers, list) and any(
+            isinstance(h, dict) and SCRIPT_NAME in str(h.get("command", "")) for h in handlers
+        )
+        return ("Stop",) if registered else ()

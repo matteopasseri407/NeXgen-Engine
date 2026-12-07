@@ -130,7 +130,7 @@ def _agy_home(tmp_path: Path, hooks: dict | None) -> tuple[Path, Path]:
 
 
 def test_antigravity_gets_a_stop_hook_under_its_own_key_and_nothing_for_compaction(tmp_path):
-    theirs = {"someone-else": {"enabled": True, "Stop": [{"hooks": [{"type": "command", "command": "node x.mjs"}]}]}}
+    theirs = {"someone-else": {"enabled": True, "Stop": [{"type": "command", "command": "node x.mjs"}]}}
     home, path = _agy_home(tmp_path, theirs)
     rt = AntigravityRuntime()
 
@@ -140,7 +140,8 @@ def test_antigravity_gets_a_stop_hook_under_its_own_key_and_nothing_for_compacti
     assert written["someone-else"] == theirs["someone-else"] and list(written)[0] == "someone-else"
     entry = written["nexgen-save-reminder"]
     assert set(entry) == {"enabled", "Stop"}  # no PreCompact: Antigravity has no such event
-    assert entry["Stop"][0]["hooks"][0]["command"] == "node nexgen-save-reminder.mjs antigravity stop"
+    assert "hooks" not in entry["Stop"][0]
+    assert entry["Stop"][0]["command"] == "node nexgen-save-reminder.mjs antigravity stop"
     assert (path.parent / "nexgen-save-reminder.mjs").is_file() and "registered" in action
     assert rt.save_reminder_events(home) == ("Stop",)
     first = path.read_bytes()
@@ -149,6 +150,12 @@ def test_antigravity_gets_a_stop_hook_under_its_own_key_and_nothing_for_compacti
     assert "removed" in rt.install_save_reminders(home, HOOKS, OFF)
     assert json.loads(path.read_text(encoding="utf-8")) == theirs
     assert not (path.parent / "nexgen-save-reminder.mjs").exists()
+
+
+def test_antigravity_rejects_grouped_stop_shape_as_unregistered(tmp_path):
+    grouped = {"nexgen-save-reminder": {"enabled": True, "Stop": [{"hooks": [{"type": "command", "command": "node nexgen-save-reminder.mjs antigravity stop"}]}]}}
+    home, _path = _agy_home(tmp_path, grouped)
+    assert AntigravityRuntime().save_reminder_events(home) == ()
 
 
 def test_antigravity_that_never_ran_here_gets_nothing(tmp_path):

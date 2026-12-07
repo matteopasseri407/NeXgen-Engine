@@ -300,15 +300,25 @@ def _build_sync_plan_impl(
     plan.planned_actions.extend(_missing_config_actions(vault, home_dir))
     plan.per_cli = _per_cli_alignment(vault, home_dir, engine)
 
-    plan.not_checked.append(t(
-        "Launcher shims, scheduler units and modules: idempotent self-repair "
-        "phases; on an aligned machine they write nothing."
-    ))
-    plan.not_checked.append(t(
-        "MCP reachability, upstream versions and secrets drift: doctor-only, "
-        "they need the network or live credentials a plan never touches."
-    ))
+    plan.not_checked.extend(_plan_limits(home_dir, vault))
     return plan
+
+
+def _plan_limits(home: Path, vault: Path) -> list[str]:
+    """Static and per-harness coverage limits that a plan always declares honestly."""
+    from nexgen_core.checks.save_reminder_checks import unsupported_event_notes
+
+    return [
+        t(
+            "Launcher shims, scheduler units and modules: idempotent self-repair "
+            "phases; on an aligned machine they write nothing."
+        ),
+        t(
+            "MCP reachability, upstream versions and secrets drift: doctor-only, "
+            "they need the network or live credentials a plan never touches."
+        ),
+        *unsupported_event_notes(home, vault),
+    ]
 
 
 def build_sync_plan(
