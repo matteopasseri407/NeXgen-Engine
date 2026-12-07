@@ -3060,4 +3060,6 @@ MESSAGES: dict[str, str] = {
     'With headless: keep the sign-ins in a profile folder on this computer': 'Con headless: conserva gli accessi in una cartella di profilo su questo computer',
     'The browser is set to your own Chrome through the Playwright Extension, and this computer has no screen.': 'Il browser è impostato sul tuo Chrome tramite la Playwright Extension, e questo computer non ha uno schermo.',
     "Run 'nexgen browser mode headless' (or 'nexgen browser mode off').": "Lancia 'nexgen browser mode headless' (oppure 'nexgen browser mode off').",
+    'Menu entry {name} was not rewritten ({error})': 'La voce di menu {name} non è stata riscritta ({error})',
+    "Menu entry {name} now starts the browser itself, not the removed '{launcher}'; the old one is {copy}": "La voce di menu {name} ora avvia direttamente il browser, non più il comando rimosso '{launcher}'; quella vecchia è {copy}",
 }
