@@ -5,7 +5,8 @@ show its tests failing on the parent's code and passing on its own, so a test th
 never runs) is caught. The title is the trigger for the proof; the critical-code rule applies whatever the title
 says. A change that only touches comments, docstrings or blank lines changes no behaviour, so it is not a code
 change here and asks for no test. A proof that came out green is remembered (see `memory`), so the same two
-trees are not run again at the next push.
+trees are not run again at the next push. Commits are judged a few at a time (`NEXGEN_GATE_JOBS`, 2 by default,
+so several agents pushing at once do not swamp the machine), and each one reports a line as it is settled.
 """
 from __future__ import annotations
 
@@ -15,6 +16,9 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -30,6 +34,9 @@ from nexgen_core.processes import no_window_kwargs
 FIX = re.compile(r"^fix(\([^)]*\))?!?:", re.IGNORECASE)
 NO_TEST = re.compile(r'nexgen:\s*no-test\s+reason="[^"]{10,}"')
 TIMEOUT = 600
+JOBS = 2
+#: git edits the repository's list of worktrees on add and remove: one at a time.
+WORKTREES = threading.Lock()
 NO_TESTS_RAN = 5  # pytest: everything collected was skipped or deselected
 #: Environment keys that point git at the outer repository. A proof runs another
 #: revision's tests: when this tool is started by a git hook (a push from a
@@ -78,8 +85,9 @@ def _run(root: Path, rev: str, tests: list[str], command: str, new_tests_from: s
     if argv[0] in ("python", "python3"):
         argv[0] = sys.executable
     with tempfile.TemporaryDirectory() as tmp:
-        tree = Path(tmp) / "tree"
-        git(root, "worktree", "add", "--detach", str(tree), rev)
+        tree = Path(tmp) / f"t{Path(tmp).name[-8:]}"  # git names its record after this folder: keep it unique
+        with WORKTREES:
+            git(root, "worktree", "add", "--detach", str(tree), rev)
         try:
             for test in tests:  # the commit's tests, whichever code they run against
                 (tree / test).parent.mkdir(parents=True, exist_ok=True)
@@ -87,7 +95,8 @@ def _run(root: Path, rev: str, tests: list[str], command: str, new_tests_from: s
             return subprocess.run([*argv, *tests], cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                   timeout=TIMEOUT, env=_child_env(), stdin=subprocess.DEVNULL, **no_window_kwargs())
         finally:
-            git(root, "worktree", "remove", "--force", str(tree), check=False)
+            with WORKTREES:
+                git(root, "worktree", "remove", "--force", str(tree), check=False)
 
 
 def _tail(done: subprocess.CompletedProcess) -> str:
@@ -103,7 +112,9 @@ def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> s
     """None when the tests fail before the change and pass after it; otherwise why that was not shown."""
     key = memory.proof_key(root, commit, tests, command)
     if key and memory.remembers(key):
+        _say(f"{commit[:8]} already proven green on these trees: not run again")
         return None
+    _say(f"{commit[:8]} running its tests, after and before the fix: {' '.join(Path(t).name for t in tests)}")
     try:
         after = _run(root, commit, tests, command, commit)
         if after.returncode == NO_TESTS_RAN:
@@ -129,31 +140,60 @@ def _differs_in_code(root: Path, commit: str, paths: list[str]) -> set[str]:
             if differs_in_code(show(root, f"{commit}^:{path}"), show(root, f"{commit}:{path}"))}
 
 
-def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violation]:
-    found: list[Violation] = []
+def _judge(root: Path, cfg: Config, commit: str) -> Violation | None:
+    """Why this one commit is refused, or None."""
     escape = 'or write `nexgen: no-test reason="..."` in the commit message if no test is possible'
-    for commit in _commits(root, base, head):
-        if not git(root, "rev-parse", "--verify", "-q", f"{commit}^", check=False).strip():
-            continue
-        message = git(root, "show", "-s", "--format=%B", commit)
-        if NO_TEST.search(message):
-            continue
-        subject = message.split("\n", 1)[0]
-        touched = _touched(root, commit)
-        tests = [p for p, _ in touched if TEST_PATH.search(p) and p.lower().endswith(CODE_EXT)]
-        code = [p for p, _ in touched if p.lower().endswith(CODE_EXT + SHELL_EXT) and not TEST_PATH.search(p)]
-        critical = [p for p, old in touched if p in code and is_critical(cfg, p, old)]
-        is_fix_title = bool(FIX.match(subject))
-        # A comment, a docstring or a blank line changes nothing a test could prove.
-        written = _differs_in_code(root, commit, code if is_fix_title else critical)
-        code = [p for p in code if p in written]
-        critical = [p for p in critical if p in written]
-        label = f"commit {commit[:8]} ({subject[:50]})"
-        is_fix = is_fix_title and bool(code)  # a fix to tests, docs or config has no code to prove
-        if (is_fix or critical) and not tests:
-            what = "a fix needs a test that fails before it and passes after" if is_fix else "critical code changed without a test in the same commit"
-            found.append(Violation(label, f"{what}; add it, {escape}", "regress"))
-        elif is_fix and cfg.test_command and (py := [t for t in tests if t.endswith(".py")]):
-            if (problem := _proof_problem(root, commit, py, cfg.test_command)):
-                found.append(Violation(label, problem, "regress"))
-    return found
+    message = git(root, "show", "-s", "--format=%B", commit)
+    if NO_TEST.search(message):
+        return None
+    subject = message.split("\n", 1)[0]
+    touched = _touched(root, commit)
+    tests = [p for p, _ in touched if TEST_PATH.search(p) and p.lower().endswith(CODE_EXT)]
+    code = [p for p, _ in touched if p.lower().endswith(CODE_EXT + SHELL_EXT) and not TEST_PATH.search(p)]
+    critical = [p for p, old in touched if p in code and is_critical(cfg, p, old)]
+    is_fix_title = bool(FIX.match(subject))
+    # A comment, a docstring or a blank line changes nothing a test could prove.
+    written = _differs_in_code(root, commit, code if is_fix_title else critical)
+    code = [p for p in code if p in written]
+    critical = [p for p in critical if p in written]
+    label = f"commit {commit[:8]} ({subject[:50]})"
+    is_fix = is_fix_title and bool(code)  # a fix to tests, docs or config has no code to prove
+    if (is_fix or critical) and not tests:
+        what = "a fix needs a test that fails before it and passes after" if is_fix else "critical code changed without a test in the same commit"
+        return Violation(label, f"{what}; add it, {escape}", "regress")
+    if is_fix and cfg.test_command and (py := [t for t in tests if t.endswith(".py")]):
+        if (problem := _proof_problem(root, commit, py, cfg.test_command)):
+            return Violation(label, problem, "regress")
+    return None
+
+
+def _jobs() -> int:
+    value = os.environ.get("NEXGEN_GATE_JOBS", "").strip()
+    return max(1, int(value)) if value.isdecimal() else JOBS
+
+
+def _say(line: str) -> None:
+    """Progress goes to stderr: the verdict on stdout stays what it was."""
+    print(f"gate: {line}", file=sys.stderr, flush=True)
+
+
+def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violation]:
+    commits = [c for c in _commits(root, base, head)
+               if git(root, "rev-parse", "--verify", "-q", f"{c}^", check=False).strip()]
+    if not commits:
+        return []
+    total, jobs, started = len(commits), _jobs(), time.monotonic()
+    _say(f"judging {total} commit(s), up to {jobs} at a time")
+    found: dict[str, Violation | None] = {}
+    pool = ThreadPoolExecutor(max_workers=jobs)
+    try:
+        running = {pool.submit(_judge, root, cfg, commit): commit for commit in commits}
+        for done in as_completed(running):
+            commit = running[done]
+            found[commit] = done.result()
+            subject = git(root, "show", "-s", "--format=%s", commit).strip()[:50]
+            _say(f"{len(found)}/{total} {commit[:8]} {'REFUSED' if found[commit] else 'ok'} ({subject}); "
+                 f"{total - len(found)} left, {time.monotonic() - started:.0f}s so far")
+    finally:  # an interrupted or broken run starts nothing more
+        pool.shutdown(wait=True, cancel_futures=True)
+    return [violation for commit in commits if (violation := found[commit])]

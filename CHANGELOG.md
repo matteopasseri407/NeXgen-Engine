@@ -10,6 +10,11 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- The gate before a push does not run a `fix` commit's tests again once they came out green on the same trees, gate rules and Python environment; refusals are always judged again.
+- The gate judges two commits at a time (`NEXGEN_GATE_JOBS`) and prints a progress line for each one.
+
 ## [4.0.1] - 2026-12-07
 
 ### Fixed
