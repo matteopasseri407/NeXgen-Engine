@@ -142,6 +142,41 @@ def _has_console() -> bool:
     return windll is not None and bool(windll.kernel32.GetConsoleCP())
 
 
+#: Set to "0" to keep heavy work at normal priority.
+LOW_PRIORITY_VAR = "NEXGEN_LOW_PRIORITY"
+_BELOW_NORMAL, _IDLE = 0x00004000, 0x00000040
+_POSIX_NICENESS = 10
+
+
+def lower_priority() -> bool:
+    """Put this process below normal priority, so heavy work leaves the computer usable.
+
+    Children inherit it: Windows hands a below-normal class down to what a process starts,
+    POSIX hands down the niceness. Skipped in CI and when `NEXGEN_LOW_PRIORITY=0`. False
+    when nothing was changed on purpose or the system refused; it is never an error.
+    """
+    switch = os.environ.get(LOW_PRIORITY_VAR, "").strip()
+    if switch == "0" or (not switch and os.environ.get("CI")):
+        return False
+    try:
+        if os.name != "nt":
+            os.nice(max(0, _POSIX_NICENESS - os.nice(0)))  # relative: a nested run must not sink further
+            return True
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.GetPriorityClass.argtypes = [wintypes.HANDLE]
+        kernel32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        process = kernel32.GetCurrentProcess()
+        if kernel32.GetPriorityClass(process) == _IDLE:
+            return False  # already lower than what is asked for
+        return bool(kernel32.SetPriorityClass(process, _BELOW_NORMAL))
+    except (OSError, AttributeError):  # nexgen: allow reason="a system that refuses leaves the work at normal priority"
+        return False
+
+
 def no_window_kwargs() -> dict[str, Any]:
     """Popen/run kwargs for every process the engine starts: no console window, ever.
 
