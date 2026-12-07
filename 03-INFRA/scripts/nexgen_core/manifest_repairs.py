@@ -69,7 +69,7 @@ def _write_checked(path: Path, new_text: str, loader) -> None:
     atomic_write_text(candidate, new_text)
     try:
         loader(candidate)
-    except Exception:  # noqa: BLE001 - the old file stays and the repair reports nothing done
+    except Exception:
         candidate.unlink(missing_ok=True)
         raise
     backup_file(path, tag="doctor-fix")
@@ -92,7 +92,7 @@ def repair_retired_targets(vault_data: Path, *, dry_run: bool) -> list[dict[str,
         if not dry_run:
             try:
                 _write_checked(path, new_text, loader)
-            except Exception:  # noqa: BLE001  # nexgen: allow reason="one manifest that cannot be repaired must not stop the other; its retired lines stay listed by the doctor"
+            except Exception:  # noqa: BLE001, S112  # nexgen: allow reason="one manifest that cannot be repaired must not stop the other; its retired lines stay listed by the doctor"
                 continue
         done.extend({"file": label, **edit} for edit in edits)
     return done
