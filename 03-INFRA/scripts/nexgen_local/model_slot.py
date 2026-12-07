@@ -26,7 +26,7 @@ from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs, windows_command_argv
 
 from . import lock_check, preflight, slot_state, strata_engine, unsloth_engine, video_memory
-from .model_process import kill_tree, pid_alive, probe
+from .model_process import identity, kill_if_ours, kill_tree, pid_alive, probe
 from .models_config import ModelSpec
 from .slot_state import clock
 
@@ -130,28 +130,41 @@ def _run_stop_command(spec: ModelSpec) -> None:
         pass
 
 
-def _stop_unsloth(spec: ModelSpec) -> str | None:
+def _end_started(spec: ModelSpec, record: dict, notes: list[str]) -> str:
+    """End the process of the record; when the id is not provably it, end nothing, forget it and say so."""
+    if kill_if_ours(int(record["pid"]), record):
+        return ""
+    slot_state.drop_started(spec.name)
+    said = t("{name}: process {pid} is not the one nexgen started, or cannot be checked: nothing was closed and "
+             "its record was removed", name=spec.name, pid=record["pid"])
+    notes.append(said)
+    return said
+
+
+def _stop_unsloth(spec: ModelSpec, notes: list[str]) -> str | None:
     """Unload the model through Unsloth, then end the server only when nexgen started it."""
     try:
         unsloth_engine.unload(spec.port, spec.served_model, spec.api_key_env)
     except (OSError, ValueError):  # nexgen: allow reason="an unload that fails is judged by whether the model still answers"
         pass
-    pid = slot_state.started_pid(spec.name)
-    if pid:
-        kill_tree(pid)
+    record = slot_state.started(spec.name)
+    refused = _end_started(spec, record, notes) if record else ""
     if _wait_down(spec, STOP_WAIT_SECONDS):
         slot_state.drop_started(spec.name)
         return None
-    return t("{name} is still loaded after Unsloth was asked to unload it", name=spec.name)
+    still = t("{name} is still loaded after Unsloth was asked to unload it", name=spec.name)
+    return f"{still}. {refused}" if refused else still
 
 
-def stop_model(spec: ModelSpec) -> str | None:
-    """Stop a model that answers; None when it is down, else why it could not be stopped."""
+def stop_model(spec: ModelSpec, notes: list[str]) -> str | None:
+    """Stop a model that answers; None when it is down, else why it could not be stopped.
+
+    `notes` receives what the person must be told even when the stop succeeds."""
     if spec.engine == unsloth_engine.ENGINE:
-        return _stop_unsloth(spec)
+        return _stop_unsloth(spec, notes)
     # Strata's start command returns at once: its process id is not the server's, and may be anyone's by now.
-    pid = None if spec.engine == strata_engine.ENGINE else slot_state.started_pid(spec.name)
-    if spec.stop is None and not pid:
+    record = {} if spec.engine == strata_engine.ENGINE else slot_state.started(spec.name)
+    if spec.stop is None and not record:
         return t(
             "{name} answers but nexgen did not start it and it declares no `stop` command: stop it yourself",
             name=spec.name,
@@ -161,12 +174,14 @@ def stop_model(spec: ModelSpec) -> str | None:
         if _wait_down(spec, STOP_WAIT_SECONDS):
             slot_state.drop_started(spec.name)
             return None
-    if pid:
-        kill_tree(pid)
+    refused = _end_started(spec, record, notes) if record else ""
+    if refused and spec.stop is None:
+        return refused  # nothing was done that could bring it down: no wait
     if _wait_down(spec, STOP_WAIT_SECONDS):
         slot_state.drop_started(spec.name)
         return None
-    return t("{name} still answers after its stop command", name=spec.name)
+    still = t("{name} still answers after its stop command", name=spec.name)
+    return f"{still}. {refused}" if refused else still
 
 
 def _lock() -> FileLock:
@@ -186,17 +201,18 @@ def stop(specs: list[ModelSpec]) -> Outcome:
     try:
         with _lock():
             stopped: list[str] = []
+            notes: list[str] = []
             for spec in specs:
                 if not probe(spec):
                     continue
-                reason = stop_model(spec)
+                reason = stop_model(spec, notes)
                 if reason:
                     return Outcome.failure(EXIT_FAILED, "stop_failed", reason, stopped=stopped)
                 stopped.append(spec.name)
             slot_state.forget("usage.json")
     except LockTimeout:
         return _in_progress()
-    return Outcome(EXIT_OK, {"ok": True, "stopped": stopped})
+    return Outcome(EXIT_OK, {"ok": True, "stopped": stopped, **({"notes": notes} if notes else {})})
 
 
 def stop_plan(specs: list[ModelSpec]) -> Outcome:
@@ -261,18 +277,27 @@ def _abort_start(spec: ModelSpec, proc: subprocess.Popen) -> None:
     slot_state.drop_started(spec.name)
 
 
+def _confirm_started(spec: ModelSpec, pid: int) -> None:
+    """Record the program the process is once it answers: a launcher script may have replaced itself with it."""
+    found = identity(pid)
+    if found and found["created"] == slot_state.started(spec.name).get("created"):
+        slot_state.record_started(spec.name, pid, found)
+
+
 def _start_unsloth(spec: ModelSpec) -> Outcome | None:
     """Unsloth's server (when none is up) and its load with the saved settings."""
     launched: list[subprocess.Popen] = []
 
     def server() -> subprocess.Popen:
         launched.append(_spawn(spec))
-        slot_state.record_started(spec.name, launched[0].pid)
+        slot_state.record_started(spec.name, launched[0].pid, identity(launched[0].pid))
         return launched[0]
 
     try:
         unsloth_engine.bring_up(spec.port, spec.served_model, spec.api_key_env, spec.start_timeout, server)
         if probe(spec):
+            if launched:
+                _confirm_started(spec, launched[0].pid)
             return None
         reason = t("Unsloth answered the load but {name} is not loaded", name=spec.name)
     except (OSError, ValueError, RuntimeError) as exc:
@@ -296,9 +321,10 @@ def start_model(spec: ModelSpec) -> Outcome | None:
             t("{name} could not be started ({program}): {error}", name=spec.name, program=spec.start[0], error=exc),
             log_tail=[],
         )
-    slot_state.record_started(spec.name, proc.pid)
+    slot_state.record_started(spec.name, proc.pid, identity(proc.pid))
     reason = _wait_ready(spec, proc)
     if reason is None:
+        _confirm_started(spec, proc.pid)
         return None
     _abort_start(spec, proc)
     tail = _log_tail(spec.name)
@@ -356,8 +382,9 @@ def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bo
     if refusal is not None:
         return refusal
     stopped: list[str] = []
+    notes: list[str] = []
     for other in leaving:
-        reason = stop_model(other)
+        reason = stop_model(other, notes)
         if reason:
             return Outcome.failure(EXIT_FAILED, "stop_failed", reason, stopped=stopped)
         stopped.append(other.name)
@@ -374,7 +401,7 @@ def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bo
     until = slot_state.mark_use(spec.name, minutes, set(responding) - set(stopped) | {spec.name})
     return Outcome(EXIT_OK, {
         "ok": True, "action": action, "model": spec.name, "opencode_model": spec.opencode_model,
-        "until": until, "stopped": stopped,
+        "until": until, "stopped": stopped, **({"notes": notes} if notes else {}),
     })
 
 

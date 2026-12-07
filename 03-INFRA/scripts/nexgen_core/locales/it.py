@@ -3255,4 +3255,6 @@ MESSAGES: dict[str, str] = {
         'Non metterci niente di privato.',
     'Declare `chat: opencode-adapter` for its model in local-models.yaml, then run `nexgen sync` (docs/local-models.md)':
         'Dichiara `chat: opencode-adapter` per il suo modello in local-models.yaml, poi esegui `nexgen sync` (docs/local-models.md)',
+    '{name}: process {pid} is not the one nexgen started, or cannot be checked: nothing was closed and its record was removed':
+        '{name}: il processo {pid} non è quello avviato da nexgen, o non si può verificare: non è stato chiuso niente e la sua riga è stata tolta',
 }

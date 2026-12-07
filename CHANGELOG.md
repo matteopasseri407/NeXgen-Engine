@@ -21,6 +21,7 @@ of any engine release.
 ### Fixed
 
 - A model server started in the background opens no console window.
+- `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
 
 ## [4.0.1] - 2026-12-07
 

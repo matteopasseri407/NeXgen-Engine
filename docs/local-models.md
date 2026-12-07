@@ -44,7 +44,8 @@ All commands take `--json` (on failure: `ok: false`, `error`, `remedy`, non-zero
 - `nexgen local use <name> [--minutes N] [--force]`: stops what does not fit beside it, starts it without any
   window, waits for its health check and marks it in use (default 15 minutes). It says why when it cannot:
   program missing, model file missing, port taken, not enough memory, no answer in time (with the last log lines).
-- `nexgen local stop`: stops what answers and frees the use. `nexgen local status`: read-only; `safe` is false
+- `nexgen local stop`: stops what answers and frees the use. It ends a process only when it is still the one it
+  started (same creation time and program); otherwise it closes nothing and says so. `nexgen local status`: read-only; `safe` is false
   when a model runs outside the lock or those running do not fit the card (`problems` says what to do).
 
 ## Little video memory

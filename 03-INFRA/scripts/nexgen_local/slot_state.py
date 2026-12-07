@@ -91,15 +91,17 @@ def clock(iso: str) -> str:
     return datetime.fromisoformat(iso).astimezone().strftime("%H:%M")
 
 
-def record_started(name: str, pid: int) -> None:
+def record_started(name: str, pid: int, identity: dict[str, str]) -> None:
+    """The id with what proves whose it is (`created`, `exe`): an id alone is reused by the system."""
     started = read("started.json")
-    started[name] = {"pid": pid, "started_at": now().isoformat(timespec="seconds")}
+    started[name] = {"pid": pid, "started_at": now().isoformat(timespec="seconds"), **identity}
     write("started.json", started)
 
 
-def started_pid(name: str) -> int | None:
-    pid = (read("started.json").get(name) or {}).get("pid")
-    return int(pid) if pid else None
+def started(name: str) -> dict:
+    """The record of the process nexgen started for this model, or empty."""
+    row = read("started.json").get(name)
+    return row if isinstance(row, dict) and row.get("pid") else {}
 
 
 def drop_started(name: str) -> None:

@@ -48,7 +48,7 @@ def emit(args: argparse.Namespace, outcome: Outcome, text: Callable[[dict], str]
     if getattr(args, "json", False):
         print(json.dumps(payload, ensure_ascii=False))
     elif payload.get("ok"):
-        print(text(payload))
+        print("\n".join([text(payload), *payload.get("notes", [])]))
     else:
         print(payload["message"], file=sys.stderr)
         print(payload["remedy"], file=sys.stderr)
