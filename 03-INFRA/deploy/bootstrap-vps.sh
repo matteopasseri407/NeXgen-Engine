@@ -48,7 +48,7 @@ echo
 echo "Stacks up. Health checks:"
 echo "  n8n:        http://127.0.0.1:5678/healthz"
 echo "  ocr:        curl -s http://127.0.0.1:3033/health"
-echo "  vault-mcp:  curl -s http://127.0.0.1:8081/healthz"
+compgen -G "spaces/*/docker-compose.yml" >/dev/null || echo "  vault-mcp:  curl -s http://127.0.0.1:8081/healthz"
 echo "  (or: docker compose -f <stack>/docker-compose.yml ps, once the"
 echo "  per-service healthchecks above have had time to run)"
 echo
