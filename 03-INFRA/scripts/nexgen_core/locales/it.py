@@ -3062,4 +3062,9 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen browser mode headless' (or 'nexgen browser mode off').": "Lancia 'nexgen browser mode headless' (oppure 'nexgen browser mode off').",
     'Menu entry {name} was not rewritten ({error})': 'La voce di menu {name} non è stata riscritta ({error})',
     "Menu entry {name} now starts the browser itself, not the removed '{launcher}'; the old one is {copy}": "La voce di menu {name} ora avvia direttamente il browser, non più il comando rimosso '{launcher}'; quella vecchia è {copy}",
+    'No menu entry or shortcut points at a command the engine removed': 'Nessuna voce di menu o collegamento punta a un comando rimosso dal motore',
+    'Menu entries or shortcuts point at a command the engine removed: {files}': 'Voci di menu o collegamenti puntano a un comando rimosso dal motore: {files}',
+    'Edit each one so that it starts the program itself, or delete it.': 'Modifica ognuno perché avvii direttamente il programma, oppure cancellalo.',
+    "The retired task '{task}' is still registered in Windows.": "L'attività ritirata '{task}' è ancora registrata in Windows.",
+    'From an administrator terminal run: {command}': 'Da un terminale amministratore lancia: {command}',
 }
