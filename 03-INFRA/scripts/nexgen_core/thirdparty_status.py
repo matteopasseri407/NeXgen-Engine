@@ -42,15 +42,17 @@ _POLICY = {
 #: appear on this machine are printed: an explanation of something absent is noise.
 _LEGEND = (
     (AUTO, "the hourly watch raises it by itself, without asking"),
-    (YES, "one command for all of them: nexgen skills bump"),
-    (LOOK, "no command raises it: read what changed, then edit the file named here"),
+    (YES, "one command per kind moves them: nexgen skills update, nexgen mcp update"),
+    (LOOK, "read what changed (the command shows it), then approve it, or edit the file named here"),
     (FLOATING, "nothing here decides what runs: pin a version in the manifest, or let whoever serves it decide"),
     (BY_HAND, "a component of a module: replace it where it runs, after trying it"),
-    (UNCHECKED, "no upstream answer yet: the hourly watch does it, or nexgen skills bump now"),
+    (UNCHECKED, "no upstream answer yet: the hourly watch does it, or nexgen skills update --check now"),
 )
 
-#: One command raises everything the guardian cleared, MCP servers and skills alike.
-BUMP = "nexgen skills bump"
+#: The command that raises what the guardian cleared, per kind: a skill and an MCP server have one each.
+UPDATE = {"skill": "nexgen skills update", "mcp": "nexgen mcp update"}
+#: The command that looks at upstream now and writes nothing.
+CHECK = "nexgen skills update --check"
 
 #: The file a held item is pinned in, per kind.
 _MANIFEST = {"mcp": "mcp/manifest.yaml", "skill": "skills.manifest.yaml"}
@@ -100,7 +102,7 @@ def _edit(kind: str) -> str:
 
 
 def policy_and_command(kind: str, origin: str, pin_state: str, update: dict,
-                       pin: str = "") -> tuple[str, str]:
+                       pin: str = "", name: str = "") -> tuple[str, str]:
     """Which policy governs one item, and the exact thing that moves it.
 
     `update` is the census' own dict (state, pinned, upstream, verdict, tier, deprecated); `pin` is
@@ -115,18 +117,19 @@ def policy_and_command(kind: str, origin: str, pin_state: str, update: dict,
         # The guardian returns no target for a module's component: it is replaced where it runs.
         if stale:
             return BY_HAND, ""
-        return (PINNED, "") if update.get("state") == "current" else (UNCHECKED, BUMP)
+        return (PINNED, "") if update.get("state") == "current" else (UNCHECKED, CHECK)
     if stale:
         if tier == TIER_AUTO:
             return AUTO, ""
         if tier == TIER_BATCH:
-            return YES, BUMP
+            return YES, UPDATE[kind]
         if not tier:
             # A newer version with no verdict covering it: the watch ran, the judge has not yet.
-            return UNCHECKED, BUMP
+            return UNCHECKED, CHECK
         if origin == "upstream":
             return LOOK, _installer_command(pin)
-        return LOOK, _edit(kind)
+        # A held item can be read and approved by name; the command shows what changes first.
+        return LOOK, f"{UPDATE[kind]} --show {name}" if name else _edit(kind)
     if update.get("deprecated"):
         # The publisher withdrew this pin. The numbers may even compare "lower" (a date train against
         # semver), so only a person can choose what to pin next.
@@ -135,14 +138,14 @@ def policy_and_command(kind: str, origin: str, pin_state: str, update: dict,
         return FLOATING, _edit(kind)
     if pin_state == "none":
         return FLOATING, ""
-    return (PINNED, "") if update.get("state") == "current" else (UNCHECKED, BUMP)
+    return (PINNED, "") if update.get("state") == "current" else (UNCHECKED, CHECK)
 
 
 def _item(kind: str, row: dict, pin_state: str, origin: str = "") -> Item:
     """One census row as the line a person reads: what it is, where it stands, what to type."""
     update = row.get("update") or {}
     pin = str(row.get("pin") or "")
-    policy, command = policy_and_command(kind, origin, pin_state, update, pin)
+    policy, command = policy_and_command(kind, origin, pin_state, update, pin, str(row.get("name") or ""))
     return Item(
         name=str(row.get("name") or ""),
         kind=kind,
@@ -196,7 +199,7 @@ def _summary(items: list[Item], counts: dict[str, int]) -> list[str]:
                items=len(items), ready=counts[AUTO] + counts[YES], looking=counts[LOOK],
                handed=counts[BY_HAND], floating=counts[FLOATING])]
     if counts[YES]:
-        lines.append(t("One command moves them: {command}", command=BUMP))
+        lines.append(t("One command per kind moves them: {skills}, {mcp}", skills=UPDATE["skill"], mcp=UPDATE["mcp"]))
     if counts[AUTO]:
         lines.append(t("{count} of them move by themselves: the hourly watch raises them without asking.",
                        count=counts[AUTO]))
@@ -231,7 +234,7 @@ def render(items: list[Item], checked_at: float | None, now: float | None = None
     age = extensions.age_text(checked_at, now)
     if age is None:
         lines.append(t("Upstream was never checked on this machine yet: the hourly watch does it, or run {command}.",
-                       command=BUMP))
+                       command=CHECK))
     else:
         lines.append(t("Upstream last checked {age} ago, by the hourly dependency watch.", age=age))
     lines.append("")

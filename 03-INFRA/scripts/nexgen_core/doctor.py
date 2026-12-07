@@ -107,7 +107,8 @@ from nexgen_core.checks.takeover_checks import (  # noqa: E402 - sys.path shim f
     check_engine_version_recorded,
     check_last_cycle_phases,
 )
-from nexgen_core.checks.thirdparty_checks import check_thirdparty_updates  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.checks.manifest_duplicates import check_duplicate_entries  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.checks.thirdparty_checks import check_thirdparty_last_update, check_thirdparty_updates  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.lock import LockTimeoutError, host_mutation  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.modules import prune_undeclared_modules  # noqa: E402 - sys.path shim for cloned checkout
@@ -339,6 +340,8 @@ def _thirdparty_checks(run, doc: Doctor) -> None:
     """
     run("thirdparty.updates", lambda: check_thirdparty_updates(
         doc.vault_data, doc.home, doc.engine_root, doc.state_dir))
+    run("thirdparty.last_update", lambda: check_thirdparty_last_update(doc.state_dir))
+    run("manifest.duplicate_entries", lambda: check_duplicate_entries(doc.vault_data))
 
 
 def _identity_and_secret_checks(run, doc: Doctor) -> None:
