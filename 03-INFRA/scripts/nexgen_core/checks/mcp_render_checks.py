@@ -28,6 +28,22 @@ from nexgen_core.report import CheckOutcome, Severity
 
 # ---- Rendered-config drift (expected vs rendered names) ---------------------
 
+def _missing_servers(broken_parts: list[str], extra_parts: list[str], remedy) -> CheckOutcome:
+    """A server the manifest expects is absent from a rendered config."""
+    extra = "Extra servers (not in the manifest, additively preserved): " + "; ".join(extra_parts)
+    return CheckOutcome(
+        id="mcp.rendered_configs",
+        severity=Severity.BROKEN,
+        message=t(
+            "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}",
+            parts="; ".join(broken_parts),
+        ),
+        action=t("Run 'nexgen sync' to regenerate them."),
+        remedy=remedy,
+        detail=extra if extra_parts else None,
+    )
+
+
 def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
     """Compares, for each CLI, the set of servers expected by the manifest
     with the set actually rendered in its native config.
@@ -56,17 +72,7 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
     _collect_rendered_drift(renderer, cli_paths, broken_parts, undetermined_parts, extra_parts, waiting_for_key)
 
     if broken_parts:
-        return CheckOutcome(
-            id="mcp.rendered_configs",
-            severity=Severity.BROKEN,
-            message=t(
-                "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}",
-                parts="; ".join(broken_parts),
-            ),
-            action=t("Run 'nexgen sync' to regenerate them."),
-            remedy=remedy,
-            detail=("Extra servers (not in the manifest, additively preserved): " + "; ".join(extra_parts)) if extra_parts else None,
-        )
+        return _missing_servers(broken_parts, extra_parts, remedy)
     if undetermined_parts:
         return CheckOutcome(
             id="mcp.rendered_configs",
