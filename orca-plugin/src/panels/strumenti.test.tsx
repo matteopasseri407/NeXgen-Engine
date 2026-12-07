@@ -27,11 +27,11 @@ test('un clic prova a vuoto, dice cosa cambia, e solo dopo il sì scrive', async
       'strumenti.get': strumentiOk,
       'interruttore.prova': (input: ToggleInput): ToggleResult => {
         seen.push(`prova ${input.kind} ${input.name} ${input.cli} ${input.on}`)
-        return { ok: true, changed: true, needsSync: true, sentence: 'Codex spegnerà il server firecrawl. Le altre CLI restano come sono.' }
+        return { ok: true, changed: true, needsSync: true, applied: null, reason: null, sentence: 'Codex spegnerà il server firecrawl. Le altre CLI restano come sono.' }
       },
       'interruttore.applica': (input: ToggleInput): ToggleResult => {
         seen.push(`applica ${input.kind} ${input.name} ${input.cli} ${input.on}`)
-        return { ok: true, changed: true, needsSync: true, sentence: 'Fatto: il server firecrawl ora è spento per Codex.' }
+        return { ok: true, changed: true, needsSync: true, applied: null, reason: null, sentence: 'Fatto: il server firecrawl ora è spento per Codex.' }
       }
     }
   })
@@ -50,15 +50,32 @@ test('un clic prova a vuoto, dice cosa cambia, e solo dopo il sì scrive', async
   await view.unmount()
 })
 
+test('se il motore ha già allineato, il pannello non dice di allineare', async () => {
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'interruttore.prova': { ok: true, changed: true, needsSync: false, applied: null, reason: null, sentence: 'Codex spegnerà il server firecrawl. Le altre CLI restano come sono.' },
+      'interruttore.applica': { ok: true, changed: true, needsSync: false, applied: true, reason: null, sentence: 'Fatto: il server firecrawl ora è spento per Codex.' }
+    }
+  })
+  const view = await mount(panel, { host })
+  await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
+  await view.press({ type: 'Button', text: 'Sì, spegni' })
+  assert.ok(view.find({ text: /Fatto: il server firecrawl ora è spento per Codex/ }))
+  assert.ok(view.find({ text: /già allineato su questa macchina/ }))
+  assert.equal(view.find({ text: 'nexgen sync' }), null, 'niente "lancia nexgen sync" quando è già fatto')
+  await view.unmount()
+})
+
 test('annullare non scrive niente', async () => {
   let wrote = false
   const host = mockHost({
     requests: {
       'strumenti.get': strumentiOk,
-      'interruttore.prova': { ok: true, changed: true, needsSync: true, sentence: 'Claude accenderà la skill vault-save.' },
+      'interruttore.prova': { ok: true, changed: true, needsSync: true, applied: null, reason: null, sentence: 'Claude accenderà la skill vault-save.' },
       'interruttore.applica': () => {
         wrote = true
-        return { ok: true, changed: true, needsSync: true, sentence: '' }
+        return { ok: true, changed: true, needsSync: true, applied: null, reason: null, sentence: '' }
       }
     }
   })
@@ -93,7 +110,7 @@ test('già così: lo dice e non chiede conferma', async () => {
   const host = mockHost({
     requests: {
       'strumenti.get': strumentiOk,
-      'interruttore.prova': { ok: true, changed: false, needsSync: false, sentence: 'Il server firecrawl è già spento per Codex: non cambia niente.' }
+      'interruttore.prova': { ok: true, changed: false, needsSync: false, applied: null, reason: null, sentence: 'Il server firecrawl è già spento per Codex: non cambia niente.' }
     }
   })
   const view = await mount(panel, { host })

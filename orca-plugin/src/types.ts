@@ -100,7 +100,7 @@ export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on
  * quando va male c'è anche il rimedio.
  */
 export type ToggleResult =
-  | { ok: true; changed: boolean; sentence: string; needsSync: boolean }
+  | { ok: true; changed: boolean; sentence: string; needsSync: boolean; applied: boolean | null; reason: string | null }
   | { ok: false; sentence: string; remedy: string }
 
 /**
@@ -114,6 +114,9 @@ export type TargetPayload = {
   after: boolean | null
   changed: boolean
   needsSync: boolean
+  /** Il motore ha già allineato la CLI (vero), o non ancora (falso, con `reason`); null se non lo dice. */
+  applied: boolean | null
+  reason: string | null
 }
 
 // --- Aggiornamenti ---------------------------------------------------------------------

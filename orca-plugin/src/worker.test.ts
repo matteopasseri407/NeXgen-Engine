@@ -24,7 +24,14 @@ const payload = (changed: boolean, dry: boolean) =>
 test('interruttore: la prova chiede --dry-run e dice cosa cambierebbe', async () => {
   await withEngine([{ match: '--dry-run', out: payload(true, true) }], async (ask, calls) => {
     const result = answer(await ask('interruttore.prova', target()))
-    assert.deepEqual(result, { ok: true, changed: true, needsSync: true, sentence: 'Codex spegnerà il server firecrawl. Le altre CLI restano come sono.' })
+    assert.deepEqual(result, {
+      ok: true,
+      changed: true,
+      needsSync: true,
+      applied: null,
+      reason: null,
+      sentence: 'Codex spegnerà il server firecrawl. Le altre CLI restano come sono.'
+    })
     assert.deepEqual(calls(), ['mcp target firecrawl --cli codex off --json --dry-run'])
   })
 })
@@ -35,6 +42,24 @@ test('interruttore: applicare scrive una volta, senza --dry-run, e vale anche pe
     assert.equal(result.ok, true)
     if (result.ok) assert.equal(result.sentence, 'Fatto: la skill vault-save ora è accesa per Codex.')
     assert.deepEqual(calls(), ['skill target vault-save --cli codex on --json'])
+  })
+})
+
+test('interruttore: un motore che ha già allineato (applied) non chiede di allineare', async () => {
+  const aligned = JSON.stringify({ name: 'firecrawl', cli: 'codex', before: true, after: false, changed: true, applied: true, needs_sync: false, scope: 'codex' })
+  await withEngine([{ match: 'mcp target', out: aligned }], async (ask) => {
+    const result = answer(await ask('interruttore.applica', target()))
+    assert.equal(result.ok && result.applied, true)
+    assert.equal(result.ok && result.needsSync, false)
+  })
+})
+
+test('interruttore: se il motore non ha potuto allineare, porta la ragione e chiede di allineare', async () => {
+  const pending = JSON.stringify({ name: 'firecrawl', cli: 'codex', before: true, after: false, changed: true, applied: false, needs_sync: true, reason: 'file bloccato', remedy: "Run 'nexgen sync' to align it now." })
+  await withEngine([{ match: 'mcp target', out: pending }], async (ask) => {
+    const result = answer(await ask('interruttore.applica', target()))
+    assert.equal(result.ok && result.needsSync, true)
+    assert.equal(result.ok && result.reason, 'file bloccato')
   })
 })
 

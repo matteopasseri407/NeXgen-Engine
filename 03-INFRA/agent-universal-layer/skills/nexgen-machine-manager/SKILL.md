@@ -16,6 +16,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 
 | The person asks | You run |
 |---|---|
+| set this machine up for the first time | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes |
 | status, health | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`) |
 | what is out of line | `nexgen plan --json` |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
@@ -36,7 +37,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | the team of bots | `nexgen team plan --json`, then `nexgen team offer` |
 | prepare Orca | `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine | `nexgen local status --json` |
-| use or free a local model | `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
+| use or free a local model | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
 
 Turning something on or off, adding or removing a server, aligns what it
 touched at once: read `applied`. If it is false, say its `reason` and run its

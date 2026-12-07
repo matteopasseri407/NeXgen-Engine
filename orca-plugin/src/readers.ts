@@ -36,7 +36,10 @@ export function readTarget(json: unknown): TargetPayload | null {
     before: firstBool(obj, ['before']),
     after: firstBool(obj, ['after']),
     changed,
-    needsSync: firstBool(obj, ['needs_sync']) ?? changed
+    // Un motore che dice `applied: true` ha già allineato: lì `needs_sync` è falso e il pannello non chiede di allineare.
+    needsSync: firstBool(obj, ['needs_sync']) ?? (firstBool(obj, ['applied']) === true ? false : changed),
+    applied: firstBool(obj, ['applied']),
+    reason: firstString(obj, ['reason'])
   }
 }
 
