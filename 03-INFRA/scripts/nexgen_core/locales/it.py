@@ -2221,4 +2221,22 @@ MESSAGES: dict[str, str] = {
         "Guarda i nomi delle skill con 'nexgen skills list', poi rilancia il comando.",
     '{name} added to the manifest for {targets}. Backup: {backup}.':
         '{name} aggiunto al manifest per {targets}. Copia di sicurezza: {backup}.',
+    'The keys the connectors need: which are missing, by name':
+        'Le chiavi che servono ai connettori: quali mancano, per nome',
+    'Say which keys are missing and who uses each (never a value)':
+        'Dì quali chiavi mancano e chi usa ciascuna (mai un valore)',
+    "Run 'nexgen doctor' to see what is wrong with the MCP manifest, then ask again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va nel manifest MCP, poi richiedi.",
+    'The MCP manifest could not be read, so what is missing cannot be said ({error}).':
+        'Il manifest MCP non si legge, quindi non posso dire cosa manca ({error}).',
+    "At this machine's keyboard, run: nexgen-secrets set <NAME>":
+        'Dalla tastiera di questa macchina, lancia: nexgen-secrets set <NOME>',
+    "At this machine's keyboard, run: nexgen-secrets set {name}":
+        'Dalla tastiera di questa macchina, lancia: nexgen-secrets set {name}',
+    'No key is missing ({count} present).':
+        'Nessuna chiave manca ({count} presenti).',
+    '{count} key(s) missing:':
+        'Mancano {count} chiavi:',
+    '{name}: used by {servers}':
+        '{name}: la usano {servers}',
 }
