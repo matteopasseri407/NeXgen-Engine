@@ -75,6 +75,10 @@ EXIT_ROLLED_BACK = 71
 EXIT_ROLLBACK_FAILED = 72
 #: Asked for a yes with no keyboard to give it: a bot reads this and reruns with --yes.
 EXIT_NEEDS_CONFIRMATION = 2
+#: Seconds to wait before each new attempt at a merge that a program holding a file of the engine refused.
+MERGE_RETRY_SECONDS = (2.0, 5.0, 10.0)
+#: Only Windows refuses to replace a file another process has open.
+REFUSES_OPEN_FILES = os.name == "nt"
 REJECTED_FILE = "update-rejected.json"
 #: This machine's own unattended ceiling, written by --set-unattended-ceiling.
 CEILING_FILE = "update-unattended-ceiling"
@@ -147,6 +151,8 @@ def _run(
     own = GIT_TIMEOUT_SECONDS if args and args[0] == "git" else COMMAND_TIMEOUT_SECONDS
     timeout = updater_steps.active_limit() or own * updater_steps.timeout_scale()
     env = {**os.environ, **update_channel.NONINTERACTIVE_ENV}
+    if args and args[0] == "git":
+        env["LANGUAGE"] = "en"  # git's own messages are matched below ("unable to unlink"), whatever the person's language
     try:
         proc = subprocess.Popen(
             list(args), cwd=str(cwd), text=True, encoding="utf-8", errors="replace",
@@ -895,6 +901,32 @@ class _Mutation:
         self.journaled = False
 
 
+def _file_in_use(merge: subprocess.CompletedProcess[str]) -> bool:
+    """True when a failed merge says a program holds a file open: only Windows refuses to replace one."""
+    if not REFUSES_OPEN_FILES:
+        return False
+    text = " ".join((merge.stderr, merge.stdout)).lower()
+    return any(mark in text for mark in ("unable to unlink", "permission denied", "being used by another process"))
+
+
+def _merge_waiting_for_files(engine_repo: Path, merge_mode: str, target: update_channel.TargetPlan, previous_head: str):
+    """The merge, tried again a few times while a program holds one of the engine's files open.
+
+    An agent CLI, an MCP server started from this tree or the antivirus lets go within seconds. Each failed try is
+    put back first (`merge --abort`, then the tree it started clean from), so a retry never meets a half-new tree.
+    """
+    merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
+    for wait in MERGE_RETRY_SECONDS:
+        if merge.returncode == 0 or not _file_in_use(merge):
+            break
+        _git(engine_repo, "merge", "--abort", check=False)
+        _git(engine_repo, "reset", "--hard", previous_head, check=False)
+        print(t("A program is holding a file of the engine open; trying again in {seconds}s...", seconds=f"{wait:g}"), flush=True)
+        time.sleep(wait)
+        merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
+    return merge
+
+
 def _merge_step(
     *, args: argparse.Namespace, engine_repo: Path, data_repo: Path, state_dir: Path,
     target: update_channel.TargetPlan, split_topology: bool, merge_mode: str, mutation: _Mutation,
@@ -933,7 +965,7 @@ def _merge_step(
             target_channel=target.channel, release=target.release, pin_file=str(pin_file) if pin_file else None, step="merge",
         )
         mutation.journaled = True
-        merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
+        merge = _merge_waiting_for_files(engine_repo, merge_mode, target, previous_head)
         if merge.returncode != 0:
             _git(engine_repo, "merge", "--abort", check=False)
             ref_moved = _git(engine_repo, "rev-parse", "HEAD").stdout.strip() != previous_head
@@ -943,13 +975,20 @@ def _merge_step(
                     f"merge {merge_mode} {target.label} failed after the engine ref moved: {detail}",
                     previous_head=previous_head, engine_repo=engine_repo,
                 )
+            # The engine ref did not move, but a checkout that failed half way may have replaced some files:
+            # the tree was clean when the merge began, so putting it back is exact.
+            _git(engine_repo, "reset", "--hard", previous_head, check=False)
             _assert_clean(engine_repo, label="engine after failed merge")
             if _git(engine_repo, "rev-parse", "--quiet", "--verify", "MERGE_HEAD", check=False).returncode == 0:
                 raise UpdateError("failed merge cleanup left an active merge")
             mutation.started = False
+            hint = (
+                t(" A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.")
+                if _file_in_use(merge) else ""
+            )
             raise UpdateError(
                 f"merge {merge_mode} {target.label}: {detail}\n"
-                f"The merge was rolled back; {engine_repo} is still at {previous_head[:9]}."
+                f"The merge was rolled back; {engine_repo} is still at {previous_head[:9]}.{hint}"
             )
         return merge.stdout
     finally:
