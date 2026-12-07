@@ -22,6 +22,9 @@ Orca traspila i file quando li carica: nessun passo di build.
 
 ## Sviluppo
 
+Senza Orca installato, con Node 24, esegui `npm ci` una volta e poi `npm test`.
+I test usano un finto locale delle API Orca; quando Orca è disponibile, esegui anche il suo test kit.
+
 ```sh
 orca plugin validate .
 orca plugin test .
