@@ -60,3 +60,12 @@ def test_the_writing_language_and_style_live_in_the_profile_template() -> None:
     assert "Writing language and style" in profile
     working_style = (SKILLS / "nexgen-working-style" / "SKILL.md").read_text(encoding="utf-8")
     assert "99-INDEX/USER-PROFILE.md" in working_style
+
+
+def test_the_local_worker_adapter_is_short_and_cites_nothing_the_engine_does_not_ship() -> None:
+    text = (LAYER / "instructions" / "LOCAL-WORKER.md").read_text(encoding="utf-8")
+    assert len(text.splitlines()) <= 60
+    assert "local-model-agent" not in text
+    assert (LAYER.parents[1] / "docs" / "local-models.md").is_file()
+    assert "docs/local-models.md" in text
+    assert "nexgen local status" in text
