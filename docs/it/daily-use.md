@@ -1,0 +1,58 @@
+# Ogni giorno, dal telefono
+
+🇬🇧 [English](../daily-use.md)
+
+Scrivi a un bot in Orca, dal telefono o dal computer. Il bot è il bot Machine di quel computer. Lancia i comandi del
+motore, che non fanno mai domande e rispondono in una forma che un bot legge, e ti dice il risultato in poche righe.
+
+## Cosa chiedere, e cosa lancia il bot
+
+| Tu scrivi | Il bot lancia |
+|---|---|
+| "Come sta questo computer?" | `nexgen doctor --json --summary` |
+| "C'è qualcosa fuori linea?" | `nexgen plan --json` |
+| "Sistemalo." | `nexgen sync` |
+| "C'è una versione nuova?" | `nexgen update --check --json` |
+| "Le skill di terzi sono aggiornate?" | `nexgen skills update --check --json` |
+| "I server di terzi sono aggiornati?" | `nexgen mcp update --check --json` |
+| "Che server ha Codex?" | `nexgen mcp plan --json` |
+| "Spegni il server filesystem per Codex." | `nexgen mcp target filesystem --cli codex off --json` |
+| "Che skill ci sono?" | `nexgen skill list --json` |
+| "Spegni quella skill per OpenCode." | `nexgen skill target <nome> --cli opencode off --json` |
+| "Aggiungi questa skill." | `nexgen skill add <nome> --source vault` oppure `--source <proprietario/repo>`, prima con `--dry-run`; una tenuta ferma solo dopo il tuo sì: `--approve` |
+| "Togli quella skill." | `nexgen skill remove <nome> --json` |
+| "Aggiungi questo server." | `nexgen mcp add ...`, prima con `--dry-run` |
+| "Togli quel server." | `nexgen mcp remove <nome> --json` |
+| "Prepara Orca." | `nexgen orca plan --json`, poi ogni passo |
+| "Proponi la squadra." | `nexgen team plan --json`, poi `nexgen team offer` |
+| "Usa il modello locale." | `nexgen local use <nome> --json` |
+
+## Come va una modifica
+
+Tutto ciò che scrive procede in quattro mosse, e tu fai solo la seconda:
+
+1. Il bot mostra cosa cambierebbe, con `--dry-run` o `nexgen plan`.
+2. Tu dici sì, oppure no.
+3. Il bot lo esegue.
+4. Il bot controlla con il doctor e ti dice com'è andata.
+
+Questi vogliono un sì ogni volta: aggiornare il motore, togliere un server, creare un bot. Un bot nasce solo quando
+premi **Crea** sulla sua scheda in Orca.
+
+## Uno scambio vero
+
+> **Tu:** spegni il server filesystem per Codex
+> **Bot:** Spengo `filesystem` solo per Codex. Claude, OpenCode e Antigravity lo tengono. Lo faccio?
+> **Tu:** sì
+> **Bot:** Fatto. Doctor: tutto a posto. Codex vede il cambiamento al prossimo avvio.
+
+Dietro, il bot ha lanciato `nexgen mcp target filesystem --cli codex off --dry-run`, poi lo stesso senza `--dry-run`, poi il doctor.
+
+## I segreti
+
+Se manca una chiave, il bot dice quale, per nome. Non ti chiede mai il valore in chat: lo scrivi alla tastiera di quel
+computer. Il Vault non tiene i segreti in chiaro, vedi [SECURITY.it.md](../../SECURITY.it.md).
+
+## Senza il bot
+
+Ogni riga qui sopra funziona anche in un terminale. Aggiungi `--help` per vedere le opzioni di un comando.

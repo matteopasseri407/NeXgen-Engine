@@ -338,6 +338,65 @@ def test_status_reports_two_models_answering_together_as_a_problem(box: Box, cap
             proc.wait()
 
 
+def _start_by_hand(box: Box, *names: str) -> list:
+    """Start the fake models the way a person would: not through `nexgen local use`."""
+    procs = [subprocess.Popen([sys.executable, str(box.tmp / "fake.py"), str(box.ports[n])]) for n in names]
+    deadline = time.monotonic() + 10
+    while not all(_answers(box.ports[n]) for n in names) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    return procs
+
+
+def test_status_names_a_model_started_by_hand_outside_the_lock_with_the_remedy(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"), box.entry("beta"))
+    procs = _start_by_hand(box, "alpha")
+    try:
+        code, out = box.run(capsys, "status")
+        assert code == 0
+        assert out["safe"] is False
+        assert out["outside_the_lock"] == ["alpha"] and out["running_together"] == []
+        assert "outside the lock" in out["problems"][0] and "nexgen local use" in out["problems"][0]
+    finally:
+        for proc in procs:
+            proc.kill()
+            proc.wait()
+
+
+def test_status_flags_both_fields_when_two_models_answer_and_none_is_held(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"), box.entry("beta"))
+    procs = _start_by_hand(box, "alpha", "beta")
+    try:
+        _, out = box.run(capsys, "status")
+        assert out["safe"] is False
+        assert out["running_together"] == ["alpha", "beta"] and out["outside_the_lock"] == ["alpha", "beta"]
+    finally:
+        for proc in procs:
+            proc.kill()
+            proc.wait()
+
+
+def test_status_is_safe_when_nothing_answers_or_the_only_answering_model_is_held(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"))
+    _, idle = box.run(capsys, "status")
+    assert idle["safe"] is True and idle["outside_the_lock"] == [] and idle["problems"] == []
+    box.run(capsys, "use", "alpha")
+    _, held = box.run(capsys, "status")
+    assert held["safe"] is True and held["running_together"] == [] and held["outside_the_lock"] == []
+
+
+def test_status_text_prints_the_problem_and_its_remedy(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"))
+    procs = _start_by_hand(box, "alpha")
+    try:
+        capsys.readouterr()
+        assert cli.main(["status"]) == 0
+        assert "nexgen local use" in capsys.readouterr().out
+    finally:
+        for proc in procs:
+            proc.kill()
+            proc.wait()
+
+
 def test_status_shows_who_is_in_use_until_when(box: Box, capsys) -> None:
     box.declare(box.entry("alpha"))
     _, used = box.run(capsys, "use", "alpha")
@@ -379,3 +438,33 @@ def test_the_text_output_is_plain_without_json(box: Box, capsys) -> None:
     assert "alpha" in capsys.readouterr().out
     assert cli.main(["status"]) == 0
     assert "alpha" in capsys.readouterr().out
+
+
+# --- --dry-run: say what would happen, start and stop nothing --------------------------------------
+
+
+def test_use_dry_run_says_what_it_would_do_and_starts_nothing(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"), box.entry("beta"))
+    code, out = box.run(capsys, "use", "alpha", "--dry-run")
+    assert code == 0 and out["dry_run"] is True and out["action"] == "would-start"
+    assert out["model"] == "alpha" and out["would_stop"] == []
+    assert not _answers(box.ports["alpha"]) and not box.state_dir().exists()
+
+
+def test_use_dry_run_names_the_busy_model_like_the_real_command(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha", stop=True), box.entry("beta"))
+    box.run(capsys, "use", "alpha")
+    code, out = box.run(capsys, "use", "beta", "--dry-run")
+    assert code == 3 and out["error"] == "busy" and out["holder"] == "alpha"
+    code, out = box.run(capsys, "use", "beta", "--dry-run", "--force")
+    assert code == 0 and out["would_stop"] == ["alpha"]
+    assert _answers(box.ports["alpha"]) and not _answers(box.ports["beta"])
+
+
+def test_stop_dry_run_lists_what_answers_and_stops_nothing(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha", stop=True), box.entry("beta"))
+    box.run(capsys, "use", "alpha")
+    code, out = box.run(capsys, "stop", "--dry-run")
+    assert code == 0 and out["dry_run"] is True and out["would_stop"] == ["alpha"] and out["stopped"] == []
+    assert _answers(box.ports["alpha"])
+

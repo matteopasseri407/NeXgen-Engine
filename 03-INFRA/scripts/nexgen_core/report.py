@@ -40,6 +40,10 @@ class CheckOutcome:
     remedy: Callable[[], bool | None] | None = None
     detail: str | None = None
     remedied: bool = False
+    #: Why it happened, in plain words: the middle line of "what, why, the command".
+    why: str | None = None
+    #: A warning that is worth a line even in the plain report (a quiet one is only counted).
+    shown: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.severity, str):
@@ -55,6 +59,7 @@ class CheckOutcome:
             "detail": self.detail,
             "remedied": self.remedied,
             "has_remedy": self.remedy is not None,
+            "why": self.why,
         }
 
 
@@ -142,7 +147,16 @@ class Report:
         return 0
 
     def format_human(self, verbose: bool = False) -> str:
-        """Formats the report for human reading, following the anti-noise rules."""
+        """The plain report by default (verdict, one entry per problem); everything with `verbose`."""
+        if not verbose:
+            from nexgen_core.report_view import render_plain
+
+            return render_plain(self)
+        return self._format_verbose()
+
+    def _format_verbose(self) -> str:
+        """Every outcome, as before: the report an operator or an agent reads."""
+        verbose = True
         lines: list[str] = []
 
         # 1. Unremedied broken checks are shown first, with priority

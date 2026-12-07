@@ -106,6 +106,21 @@ def _retarget(text: str, name: str) -> str | None:
     return text[:start] + block + text[end:]
 
 
+def _choose_candidates(names: list[str] | None, pool: dict[str, Candidate], include_changed: bool,
+                       outcomes: list[Outcome]) -> list[Candidate]:
+    """Select candidates and record the reasons any requested item is held."""
+    chosen: list[Candidate] = []
+    for name in names if names else [n for n, c in pool.items() if c.status == SAME]:
+        candidate = pool.get(name)
+        if candidate is None:
+            outcomes.append(Outcome(name, False, t("not a skill the engine ships, or already followed from the engine")))
+        elif candidate.status == DIFFERS and not include_changed:
+            outcomes.append(Outcome(name, False, describe_difference(candidate) + ". " + t("Left alone: look first, then --force if the engine's is the one you want.")))
+        else:
+            chosen.append(candidate)
+    return chosen
+
+
 def _adopt_impl(
     names: list[str] | None = None,
     *,
@@ -127,15 +142,7 @@ def _adopt_impl(
 
     outcomes: list[Outcome] = []
     pool = {c.name: c for c in candidates(vault, engine)}
-    chosen: list[Candidate] = []
-    for name in names if names else [n for n, c in pool.items() if c.status == SAME]:
-        candidate = pool.get(name)
-        if candidate is None:
-            outcomes.append(Outcome(name, False, t("not a skill the engine ships, or already followed from the engine")))
-        elif candidate.status == DIFFERS and not include_changed:
-            outcomes.append(Outcome(name, False, describe_difference(candidate) + ". " + t("Left alone: look first, then --force if the engine's is the one you want.")))
-        else:
-            chosen.append(candidate)
+    chosen = _choose_candidates(names, pool, include_changed, outcomes)
     if dry_run or not chosen:
         outcomes.extend(Outcome(c.name, False, t("would follow the engine (your copy kept in a backup folder)")) for c in chosen)
         return outcomes
@@ -203,7 +210,10 @@ def main(names: list[str], *, all_: bool, force: bool, dry_run: bool) -> int:
         for candidate in found:
             note = t("identical to the engine's") if candidate.status == SAME else describe_difference(candidate)
             print(f"  {candidate.name}: {note}")
-        print(t("nexgen skills adopt --all  follows the engine for the identical ones; name a skill (with --force) for one that differs."))
+        print(t(
+            "Nothing was changed. To follow the engine for every identical copy run 'nexgen skills adopt --all'; "
+            "for one that differs run 'nexgen skills adopt <name> --force'."
+        ))
         return 0
     if all_ and names:
         print(t("Name skills or use --all, not both."), file=sys.stderr)

@@ -11,7 +11,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import git_ops  # noqa: E402
+from nexgen_core import git_ops, git_ops_run  # noqa: E402
 from nexgen_core.checks.git_checks import check_vault_remote_privacy  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
 
@@ -56,7 +56,9 @@ def test_publishing_to_the_engine_repository_is_refused_before_any_network_call(
     (vault / "note.md").write_text("# private, edited\n", encoding="utf-8")
     seen = []
     real = git_ops.run_git
-    monkeypatch.setattr(git_ops, "run_git", lambda repo, *a, **k: seen.append(a[0]) or real(repo, *a, **k))
+    record = lambda repo, *a, **k: seen.append(a[0]) or real(repo, *a, **k)  # noqa: E731
+    monkeypatch.setattr(git_ops, "run_git", record)
+    monkeypatch.setattr(git_ops_run, "run_git", record)  # the moved publish code calls it from here
     ok, message = git_ops.publish_changes(vault, "main", "origin", commit_msg="edit", files_to_commit=["note.md"])
     assert ok is False and url in message  # the wording follows the locale; the address does not
     assert "fetch" not in seen and "push" not in seen
@@ -73,7 +75,9 @@ def test_a_mirror_that_is_the_engine_repository_stops_the_publication_too(vault,
     _git(vault, "remote", "add", "backup", ENGINE_HTTPS)
     seen = []
     real = git_ops.run_git
-    monkeypatch.setattr(git_ops, "run_git", lambda repo, *a, **k: seen.append(a[0]) or real(repo, *a, **k))
+    record = lambda repo, *a, **k: seen.append(a[0]) or real(repo, *a, **k)  # noqa: E731
+    monkeypatch.setattr(git_ops, "run_git", record)
+    monkeypatch.setattr(git_ops_run, "run_git", record)  # the moved publish code calls it from here
     ok, message = git_ops.publish_changes(vault, "main", "origin", mirrors=["backup"])
     assert ok is False and "backup" in message
     assert "push" not in seen

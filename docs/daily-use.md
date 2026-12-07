@@ -1,0 +1,58 @@
+# Every day, from the phone
+
+🇮🇹 [Italiano](it/daily-use.md)
+
+You write to a bot in Orca, on the phone or on the computer. The bot is the Machine bot of that computer. It runs the
+engine's commands, which never ask questions and answer in a form a bot reads, and it tells you the result in a few lines.
+
+## What to ask, and what the bot runs
+
+| You write | The bot runs |
+|---|---|
+| "How is this computer?" | `nexgen doctor --json --summary` |
+| "Is anything out of line?" | `nexgen plan --json` |
+| "Fix it." | `nexgen sync` |
+| "Is there a new version?" | `nexgen update --check --json` |
+| "Are the third-party skills up to date?" | `nexgen skills update --check --json` |
+| "Are the third-party servers up to date?" | `nexgen mcp update --check --json` |
+| "Which servers does Codex have?" | `nexgen mcp plan --json` |
+| "Turn the filesystem server off for Codex." | `nexgen mcp target filesystem --cli codex off --json` |
+| "Which skills are installed?" | `nexgen skill list --json` |
+| "Turn that skill off for OpenCode." | `nexgen skill target <name> --cli opencode off --json` |
+| "Add this skill." | `nexgen skill add <name> --source vault` or `--source <owner/repo>`, with `--dry-run` first; a held one only after your yes: `--approve` |
+| "Remove that skill." | `nexgen skill remove <name> --json` |
+| "Add this server." | `nexgen mcp add ...`, with `--dry-run` first |
+| "Remove that server." | `nexgen mcp remove <name> --json` |
+| "Set up Orca." | `nexgen orca plan --json`, then each step |
+| "Propose the team." | `nexgen team plan --json`, then `nexgen team offer` |
+| "Use the local model." | `nexgen local use <name> --json` |
+
+## How a change goes
+
+Anything that writes goes in four moves, and you only do the second:
+
+1. The bot shows what would change, with `--dry-run` or `nexgen plan`.
+2. You say yes, or no.
+3. The bot runs it.
+4. The bot checks with the doctor and tells you.
+
+These need a yes every time: updating the engine, removing a server, creating a bot. A bot is created only when you
+press **Create** on its card in Orca.
+
+## A real exchange
+
+> **You:** turn the filesystem server off for Codex
+> **Bot:** I will turn `filesystem` off for Codex only. Claude, OpenCode and Antigravity keep it. Do it?
+> **You:** yes
+> **Bot:** Done. Doctor: all fine. Codex sees the change the next time it starts.
+
+Behind it the bot ran `nexgen mcp target filesystem --cli codex off --dry-run`, then without `--dry-run`, then the doctor.
+
+## Secrets
+
+If a key is missing, the bot says which one by name. It never asks for the value in the chat: you type it at that
+computer's keyboard. The Vault does not keep secrets in clear text, see [SECURITY.md](../SECURITY.md).
+
+## Without the bot
+
+Every line above works in a terminal. Add `--help` to see the options of a command.

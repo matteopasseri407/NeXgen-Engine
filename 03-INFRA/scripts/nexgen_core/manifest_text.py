@@ -119,3 +119,31 @@ def _enclosing_block(head: str) -> str | None:
             return None
     return None
 
+
+
+def insert_entry(text: str, parent: str, entry_lines: list[str]) -> str:
+    """The manifest text with one new entry (already indented) added at the end of the `parent:` block.
+
+    Everything else keeps its bytes: comments, other entries, blank lines and the file's line endings. An empty
+    `parent: {}` becomes a block, and a manifest with no such block gets one at the end.
+    """
+    eol = "\r\n" if "\r\n" in text else "\n"
+    block = "".join(line + eol for line in entry_lines)
+    header = re.search(rf"^{re.escape(parent)}:[ \t]*(\{{\}})?([ \t]*#[^\r\n]*)?[ \t]*\r?$", text, re.MULTILINE)
+    if header is None:
+        return text + ("" if text.endswith("\n") or not text else eol) + f"{parent}:{eol}" + block
+    if header.group(1):
+        comment = header.group(2) or ""
+        return text[: header.start()] + f"{parent}:{comment}{eol}" + block + text[header.end():].lstrip("\r\n")
+    position = header.end() + 1 if text[header.end():header.end() + 1] == "\n" else header.end()
+    cursor = position
+    for line in text[position:].splitlines(keepends=True):
+        if line.strip() and not line[0].isspace():
+            break
+        cursor += len(line)
+        if line.strip():
+            position = cursor
+    prefix = text[:position]
+    if prefix and not prefix.endswith("\n"):
+        prefix += eol
+    return prefix + block + text[position:]

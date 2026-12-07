@@ -205,19 +205,9 @@ def bump_version_files(repo_path: Path, new_version: str, notes: str = "") -> li
 PRIVATE_MARKER = "NEXGEN" "-PRIVATE-" "MAINTAINER-TOOL"
 
 
-def _preflight() -> int:
-    """The checks a maintainer would otherwise have to remember.
-
-    Each one has been forgotten at least once: a version that disagreed with
-    its tag, launchers regenerated on one machine and not committed, a lint
-    gate raised instead of respected, and — the one that matters most — a
-    private tool reaching a public repository.
-    """
+def _preflight_version(repo: Path, problems: list[str], checked: list[str]) -> None:
+    """Check VERSION and its ordering against the newest release tag."""
     import subprocess
-
-    repo = Path(__file__).resolve().parents[3]
-    problems: list[str] = []
-    checked: list[str] = []
 
     version = (repo / "VERSION").read_text(encoding="utf-8").strip()
     if not is_semver(version):
@@ -244,6 +234,36 @@ def _preflight() -> int:
             )
         else:
             checked.append(f"newer than {newest}")
+
+
+def _preflight_result(checked: list[str], problems: list[str]) -> int:
+    """Print the ordered checks and return the preflight exit status."""
+    for line in checked:
+        print(f"  ok   {line}")
+    for line in problems:
+        print(f"  ✗    {line}", file=sys.stderr)
+    if problems:
+        print(f"\n{len(problems)} thing(s) to settle before tagging.", file=sys.stderr)
+        return 1
+    print("\nReady to tag.")
+    return 0
+
+
+def _preflight() -> int:
+    """The checks a maintainer would otherwise have to remember.
+
+    Each one has been forgotten at least once: a version that disagreed with
+    its tag, launchers regenerated on one machine and not committed, a lint
+    gate raised instead of respected, and — the one that matters most — a
+    private tool reaching a public repository.
+    """
+    import subprocess
+
+    repo = Path(__file__).resolve().parents[3]
+    problems: list[str] = []
+    checked: list[str] = []
+
+    _preflight_version(repo, problems, checked)
 
     # The transitional `.sh`/`.ps1` launchers were removed in v2.3.0 after
     # every machine reported takeover complete. They must never come back:
@@ -283,15 +303,7 @@ def _preflight() -> int:
     else:
         checked.append("lint gate passes")
 
-    for line in checked:
-        print(f"  ok   {line}")
-    for line in problems:
-        print(f"  ✗    {line}", file=sys.stderr)
-    if problems:
-        print(f"\n{len(problems)} thing(s) to settle before tagging.", file=sys.stderr)
-        return 1
-    print("\nReady to tag.")
-    return 0
+    return _preflight_result(checked, problems)
 
 
 def _build_parser() -> argparse.ArgumentParser:

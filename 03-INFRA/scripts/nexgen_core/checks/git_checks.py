@@ -45,7 +45,7 @@ def check_git_alignment(vault_data: Path, expected_branch: str | None = None) ->
             id="git.alignment",
             severity=Severity.BROKEN,
             message=t("There are unsaved changes in the Vault ({count} files).", count=len(res.uncommitted_files)),
-            action=t("Stage them first ('git add <file>'), then run 'vault-push' to publish them."),
+            action=t("Stage them first ('git add <file>'), then run 'nexgen vault push' to publish them."),
             detail=", ".join(res.uncommitted_files[:5]),
         )
     elif res.state == GitState.CONFLICTED:
@@ -63,26 +63,7 @@ def check_git_alignment(vault_data: Path, expected_branch: str | None = None) ->
             action=t("Check the internet connection or the remote configuration."),
         )
     elif res.state == GitState.AHEAD:
-        oldest_ts = oldest_unpublished_commit_timestamp(vault_data, auth_remote, branch)
-        if oldest_ts is not None:
-            age_seconds = time.time() - oldest_ts
-            if age_seconds > STALE_UNPUBLISHED_SECONDS:
-                age_hours = int(age_seconds // 3600)
-                return CheckOutcome(
-                    id="git.alignment",
-                    severity=Severity.BROKEN,
-                    message=t(
-                        "There are commits unpublished in the Vault for more than {age_hours}h "
-                        "(the oldest exceeds the {threshold_hours}h threshold).",
-                        age_hours=age_hours, threshold_hours=STALE_UNPUBLISHED_SECONDS // 3600,
-                    ),
-                    action=t("Run 'vault-push' to publish them."),
-                )
-        return CheckOutcome(
-            id="git.alignment",
-            severity=Severity.OK,
-            message=t("The local Vault has new commits ready to be pushed."),
-        )
+        return _check_ahead(vault_data, auth_remote, branch)
     elif res.state == GitState.BEHIND:
         def remedy() -> bool:
             from nexgen_core.git_ops import fast_forward_merge
@@ -93,7 +74,7 @@ def check_git_alignment(vault_data: Path, expected_branch: str | None = None) ->
             id="git.alignment",
             severity=Severity.BROKEN,
             message=t("Remote {remote} has new commits not yet downloaded.", remote=auth_remote),
-            action=t("Run 'agent-sync apply' or 'agent-sync pull' to align the Vault."),
+            action=t("Run 'nexgen sync' or 'nexgen sync pull' to align the Vault."),
             remedy=remedy,
         )
     else:
@@ -101,9 +82,32 @@ def check_git_alignment(vault_data: Path, expected_branch: str | None = None) ->
             id="git.alignment",
             severity=Severity.BROKEN,
             message=t("Git misalignment in the Vault: {message}", message=res.message),
-            action=t("Run 'agent-sync apply' to check and attempt alignment."),
+            action=t("Run 'nexgen sync' to check and attempt alignment."),
         )
 
+
+
+def _check_ahead(vault_data: Path, auth_remote: str, branch: str) -> CheckOutcome:
+    oldest_ts = oldest_unpublished_commit_timestamp(vault_data, auth_remote, branch)
+    if oldest_ts is not None:
+        age_seconds = time.time() - oldest_ts
+        if age_seconds > STALE_UNPUBLISHED_SECONDS:
+            age_hours = int(age_seconds // 3600)
+            return CheckOutcome(
+                id="git.alignment",
+                severity=Severity.BROKEN,
+                message=t(
+                    "There are commits unpublished in the Vault for more than {age_hours}h "
+                    "(the oldest exceeds the {threshold_hours}h threshold).",
+                    age_hours=age_hours, threshold_hours=STALE_UNPUBLISHED_SECONDS // 3600,
+                ),
+                action=t("Run 'nexgen vault push' to publish them."),
+            )
+    return CheckOutcome(
+        id="git.alignment",
+        severity=Severity.OK,
+        message=t("The local Vault has new commits ready to be pushed."),
+    )
 
 def check_readonly_clone(
     vault_data: Path, reason: str, expected_branch: str | None = None
@@ -174,6 +178,10 @@ def check_mirror_alignment(vault_data: Path, expected_branch: str | None = None)
     if auth_remote in ("local", "none") or not mirrors:
         return []
 
+    return _check_mirrors(vault_data, branch, auth_remote, mirrors)
+
+
+def _check_mirrors(vault_data: Path, branch: str, auth_remote: str, mirrors: list[str]) -> list[CheckOutcome]:
     outcomes: list[CheckOutcome] = []
     for mirror in mirrors:
         id_ = f"git.mirror_alignment.{mirror}"

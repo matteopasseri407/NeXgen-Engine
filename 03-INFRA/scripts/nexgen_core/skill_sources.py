@@ -320,6 +320,33 @@ class SkillFetcher:
             return None
         return out
 
+    def _finish_third_party_install(
+        self, entry: SkillEntry, lib_dest: Path, discovery_dirs: tuple[Path, ...], before: dict[str, str] | None,
+    ) -> tuple[bool, str | None]:
+        """Claim installer output and persist its pin only after observing new bytes."""
+        claimed = self.claim_from_discovery(entry.name, lib_dest, discovery_dirs)
+        if not lib_dest.is_dir():
+            return False, ERROR + t(
+                "the installer for '{name}' ran but left nothing the engine could find",
+                name=entry.name,
+            )
+        after = self._tree_fingerprint(lib_dest)
+        if claimed or (after is not None and (before is None or after != before)):
+            # One completion path owns both claimed and in-place installs.
+            # New bytes without a durable pin are an incomplete update.
+            try:
+                self._record_installed_version(entry.name, entry.version or "")
+            except OSError as exc:
+                return False, ERROR + str(exc)
+            return True, t("Installed skill '{name}' at version {version}", name=entry.name, version=entry.version)
+        # The installer exited 0 but left no observable new bytes, while
+        # the library still holds the old version: recording the new
+        # version would declare the pin current on stale bytes.
+        return False, ERROR + t(
+            "the installer for '{name}' ran but left no new copy to claim: keeping the previous version",
+            name=entry.name,
+        )
+
     def _install_third_party_body(
         self, entry: SkillEntry, lib_dest: Path, discovery_dirs: tuple[Path, ...]
     ) -> tuple[bool, str | None]:
@@ -359,28 +386,7 @@ class SkillFetcher:
                 name=entry.name, reason=detail[-1] if detail else "no detail",
             )
 
-        claimed = self.claim_from_discovery(entry.name, lib_dest, discovery_dirs)
-        if not lib_dest.is_dir():
-            return False, ERROR + t(
-                "the installer for '{name}' ran but left nothing the engine could find",
-                name=entry.name,
-            )
-        after = self._tree_fingerprint(lib_dest)
-        if claimed or (after is not None and (before is None or after != before)):
-            # One completion path owns both claimed and in-place installs.
-            # New bytes without a durable pin are an incomplete update.
-            try:
-                self._record_installed_version(entry.name, entry.version or "")
-            except OSError as exc:
-                return False, ERROR + str(exc)
-            return True, t("Installed skill '{name}' at version {version}", name=entry.name, version=entry.version)
-        # The installer exited 0 but left no observable new bytes, while
-        # the library still holds the old version: recording the new
-        # version would declare the pin current on stale bytes.
-        return False, ERROR + t(
-            "the installer for '{name}' ran but left no new copy to claim: keeping the previous version",
-            name=entry.name,
-        )
+        return self._finish_third_party_install(entry, lib_dest, discovery_dirs, before)
 
     def install_third_party(
         self, entry: SkillEntry, lib_dest: Path, discovery_dirs: tuple[Path, ...]

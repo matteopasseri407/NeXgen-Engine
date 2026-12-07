@@ -32,6 +32,7 @@ from filelock import Timeout as LockTimeout
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs, windows_command_argv
 
+from . import lock_check
 from .config import lane_state_dir
 from .models_config import ModelSpec
 
@@ -181,7 +182,10 @@ def problems(responding: list[str]) -> list[str]:
 
 
 def status(specs: list[ModelSpec]) -> Outcome:
-    """Read-only: which models answer, which one is in use and until when, and what is wrong."""
+    """Read-only: which models answer, which one is in use and until when, and what is wrong.
+
+`safe` is false when two answer together or one answers outside the lock; `running_together` and
+`outside_the_lock` name them, and `problems` carries the sentence with the remedy."""
     responding = answering(specs)
     use = _active_use(set(responding))
     models = [
@@ -192,7 +196,13 @@ def status(specs: list[ModelSpec]) -> Outcome:
         }
         for spec in specs
     ]
-    return Outcome(EXIT_OK, {"ok": True, "models": models, "in_use": use, "problems": problems(responding)})
+    outside = lock_check.outside_the_lock(responding, use)
+    together = responding if len(responding) > 1 else []
+    return Outcome(EXIT_OK, {
+        "ok": True, "models": models, "in_use": use,
+        "safe": not outside and not together, "running_together": together, "outside_the_lock": outside,
+        "problems": problems(responding) + lock_check.messages(outside),
+    })
 
 
 # --- stopping -----------------------------------------------------------------------------------------
@@ -273,6 +283,11 @@ def stop(specs: list[ModelSpec]) -> Outcome:
     except LockTimeout:
         return _in_progress()
     return Outcome(EXIT_OK, {"ok": True, "stopped": stopped})
+
+
+def stop_plan(specs: list[ModelSpec]) -> Outcome:
+    """`stop --dry-run`: the models that would be stopped. Starts, stops and writes nothing."""
+    return Outcome(EXIT_OK, {"ok": True, "dry_run": True, "stopped": [], "would_stop": answering(specs)})
 
 
 # --- starting -----------------------------------------------------------------------------------------
@@ -399,4 +414,21 @@ def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bo
     return Outcome(EXIT_OK, {
         "ok": True, "action": action, "model": spec.name, "opencode_model": spec.opencode_model,
         "until": until, "stopped": stopped,
+    })
+
+
+def use_plan(specs: list[ModelSpec], name: str, minutes: int, *, force: bool) -> Outcome:
+    """`use --dry-run`: what `use` would do, decided the same way and without doing it."""
+    spec = next((s for s in specs if s.name == name), None)
+    if spec is None:
+        known = ", ".join(s.name for s in specs)
+        return Outcome.failure(EXIT_INVALID, "unknown_model", t("Unknown model '{name}'; declared: {known}", name=name, known=known))
+    responding = answering(specs)
+    holder = _active_use(set(responding))
+    if holder and holder["model"] != spec.name and not force:
+        return _busy(spec.name, holder)
+    return Outcome(EXIT_OK, {
+        "ok": True, "dry_run": True, "model": spec.name, "minutes": minutes,
+        "action": "would-renew" if spec.name in responding else "would-start",
+        "would_stop": [other.name for other in specs if other.name != spec.name and other.name in responding],
     })

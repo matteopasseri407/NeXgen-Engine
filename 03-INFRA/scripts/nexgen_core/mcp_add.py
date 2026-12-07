@@ -109,21 +109,11 @@ def _parse_env(pairs: list[str] | None) -> dict[str, str]:
     return env
 
 
-def _build_entry_impl(
-    *,
-    name: str,
-    targets: list[str],
-    command: str | None,
-    args: list[str] | None,
-    url: str | None,
-    auth_env: str | None,
-    env: dict[str, str] | None,
-    lazy: bool,
-    readonly: bool,
-) -> dict:
-    """The manifest entry, validated before anything is written."""
-    from nexgen_core.renderer_cli import _validate_stub_entry
-
+def _validate_entry_input(
+    name: str, command: str | None, url: str | None, auth_env: str | None,
+    env: dict[str, str] | None, lazy: bool, readonly: bool,
+) -> None:
+    """Reject invalid input in the same order as the add command."""
     if not SERVER_NAME_RE.fullmatch(name or ""):
         raise ValueError(t(
             "'{name}' is not a safe manifest key (letters, digits, dot, dash, underscore)",
@@ -153,6 +143,24 @@ def _build_entry_impl(
         raise ValueError(t(
             "--readonly only means something behind the gateway (the default), not with --eager",
         ))
+
+
+def _build_entry_impl(
+    *,
+    name: str,
+    targets: list[str],
+    command: str | None,
+    args: list[str] | None,
+    url: str | None,
+    auth_env: str | None,
+    env: dict[str, str] | None,
+    lazy: bool,
+    readonly: bool,
+) -> dict:
+    """The manifest entry, validated before anything is written."""
+    from nexgen_core.renderer_cli import _validate_stub_entry
+
+    _validate_entry_input(name, command, url, auth_env, env, lazy, readonly)
 
     entry: dict = {}
     # Mounted by default: an `add` that silently produced an inert entry
@@ -223,7 +231,7 @@ def add_server(
     """Adds one server to the manifest: validated, atomic, roll-backed. Lazy (behind the gateway) unless `lazy=False`.
 
     Returns (exit code, message). Nothing is rendered here on purpose: the
-    manifest is the canonical source, and the next `nexgen sync apply` (or
+    manifest is the canonical source, and the next `nexgen sync` (or
     the guard cycle) regenerates the CLIs from it — the same rule that keeps
     hand edits and adopted stubs honest.
     """
@@ -273,8 +281,7 @@ def _insert_entry_impl(
         return 2, message
     shown = targets if targets is not None else entry.get("targets") or []
     done = t(
-        "{name} added to the manifest for {targets}. Backup: {backup}. "
-        "Run 'nexgen sync apply' to render it to the CLIs, then commit.",
+        "{name} added to the manifest for {targets}. Backup: {backup}.",
         name=name, targets=", ".join(shown), backup=_backup,
     )
     if adds_gateway:
@@ -410,8 +417,7 @@ def set_server_target(
     if not ok:
         return 2, message, None
     done = t(
-        "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}. "
-        "Run 'nexgen sync' to render it to the CLIs.",
+        "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.",
         name=name, state=state, cli=cli, targets=", ".join(updated) or t("(none)"), backup=backup,
     )
     return 0, done, payload
@@ -457,7 +463,7 @@ def remove_server(
     if not ok:
         return 2, message, None
     done = t(
-        "'{name}' removed from the manifest. Backup: {backup}. Run 'nexgen sync' to stop rendering it.",
+        "'{name}' removed from the manifest. Backup: {backup}.",
         name=name, backup=backup,
     )
     return 0, done, payload

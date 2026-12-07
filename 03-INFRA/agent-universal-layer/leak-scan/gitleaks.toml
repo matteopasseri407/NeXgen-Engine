@@ -206,8 +206,8 @@ regexes = [
   # DeepSeek's generic co-author trailer, the one the cheap workers sign with.
   '''^noreply@deepseek\.com$''',
   '''^[A-Za-z0-9._%-]+@users\.noreply\.github\.com$''',
-  # A public SSH remote, not a credential.
-  '''^git@github\.com$''',
+  # A public SSH remote, not a credential. Host names are case-insensitive, so `git@GitHub.com` is the same remote.
+  '''(?i)^git@github\.com$''',
   # Placeholder home paths: documentation, the official n8n container, compose service users,
   # test fixtures, and the same path with the sentence's full stop attached.
   '''^/home/user$''',

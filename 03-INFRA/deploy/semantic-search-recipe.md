@@ -206,10 +206,8 @@ reranker, since it now sees the same content twice under different paths.
 
 Single container, CPU-only, no GPU, no external dependencies (no Redis, no
 Postgres — everything lives in one process plus a local SQLite file). This
-is the whole reason it fits comfortably inside the same free tier this repo
-already targets (see the top-level README: **Oracle Cloud Always Free**, 4
-ARM Ampere cores / 24 GB RAM / 200 GB SSD, mentioned once and reused by
-every stack in this directory).
+is the whole reason it fits comfortably inside the same small VPS the other stacks
+in this directory run on.
 
 Measured production footprint on that hardware:
 
@@ -253,7 +251,7 @@ SEMANTIC_MAX_LIMIT=10
 ```
 
 Set these wherever `vault-mcp`'s other environment is configured, restart
-it, then re-run `agent-sync` so the CLIs pick up the now-enabled
+it, then run `nexgen sync` so the CLIs pick up the now-enabled
 `semantic_search` tool.
 
 ## 9. Verifying you actually rebuilt it, not something close

@@ -134,7 +134,7 @@ def test_orca_plan_adds_the_local_models_step_when_the_file_exists(world, capsys
 
 
 def test_orca_plan_marks_the_local_models_step_done_when_the_declaration_is_usable(world, capsys, monkeypatch):
-    monkeypatch.setattr(sys, "platform", "win32")
+    # The platform stays real: shutil.which reads sys.platform, and a pretend win32 on Linux wants a PATHEXT suffix.
     declared = world.tmp_path / "local-models.yaml"
     monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(declared))
     declared.write_text(

@@ -21,12 +21,13 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import __version__  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.console import use_utf8  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.cli import deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, orca_cmds, role_cmds, skill_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import help_text  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, orca_cmds, role_cmds, secret_cmds, skill_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import set_language, t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.update_channel import DEFAULT_CHANNEL, read_channel, short_head  # noqa: E402 - sys.path shim for cloned checkout
 
 #: The verb groups, in the order they appear in the help text.
-GROUPS = (engine, vault_cmds, skill_cmds, stack_cmds, deploy_cmds, module_cmds, tool_cmds, role_cmds, team_cmds, orca_cmds, local_cmds, maintainer_cmds)
+GROUPS = (engine, vault_cmds, skill_cmds, stack_cmds, deploy_cmds, module_cmds, tool_cmds, role_cmds, team_cmds, orca_cmds, secret_cmds, local_cmds, maintainer_cmds)
 
 
 def _version_footer() -> str:
@@ -47,8 +48,15 @@ def _version_footer() -> str:
         return ""
 
 
+class _RootParser(argparse.ArgumentParser):
+    """The root parser prints the person's help page, not argparse's flat list of every verb."""
+
+    def format_help(self) -> str:
+        return help_text.render(self)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _RootParser(
         prog="nexgen",
         description=t("NeXgen Engine — keeps your machines and your assistants aligned."),
     )
@@ -62,13 +70,30 @@ def build_parser() -> argparse.ArgumentParser:
         "--version", action="version", version=f"NeXgen Engine {__version__}{_version_footer()}",
         help=t("Show the engine version and exit"),
     )
-    sub = parser.add_subparsers(dest="command", metavar="command")
+    sub = parser.add_subparsers(dest="command", metavar="command", parser_class=argparse.ArgumentParser)
     for group in GROUPS:
         group.register(sub)
     return parser
 
 
+def _print_help(argv: list[str]) -> int:
+    """`nexgen`, `--help`, `help`, `help --all` and `help <verb>`: the person's page, the full list, or one verb's page."""
+    rest = [a for a in argv[1:] if a not in ("-h", "--help")]
+    if "--all" in rest:
+        print(help_text.render(build_parser(), show_all=True), end="")
+        return 0
+    if rest and argv[0] == "help":
+        return _run_cli([*rest, "--help"])
+    print(help_text.render(build_parser()), end="")
+    return 0
+
+
 def _run_cli(argv: list[str]) -> int:
+    with help_text.argparse_in_catalog():
+        return _dispatch(argv)
+
+
+def _dispatch(argv: list[str]) -> int:
     # A `--lang` before the verb is the same command as without it: neither the
     # lane nor the release flow sees this flag, and the `release` subparser
     # here has no `func` (it exists for the help text only), so without peeling
@@ -79,11 +104,17 @@ def _run_cli(argv: list[str]) -> int:
     elif len(argv) > 1 and argv[0] == "--lang":
         set_language(argv[1])
         argv = argv[2:]
+    if argv and argv[0] in ("help", "-h", "--help"):
+        return _print_help(argv)
     # The lane has its own argparse: delegating before this parser keeps its
     # flags (and its --help) intact instead of round-tripping through
     # REMAINDER, which swallows optionals.
     if argv and argv[0] == "local":
         return local_cmds.dispatch(argv[1:])
+    if argv and argv[0] == "secrets-legacy":  # the old name `nexgen-secrets`: the Vault's own manager wins
+        from nexgen_core.secrets_store import legacy
+
+        return legacy.dispatch(argv[1:])
     if argv and argv[0] == "release":
         from nexgen_core.release import main as release_main
 
@@ -98,8 +129,7 @@ def _run_cli(argv: list[str]) -> int:
         set_language(args.lang)
 
     if not getattr(args, "command", None):
-        parser.print_help()
-        return 0
+        return _print_help([])
 
     func = getattr(args, "func", None)
     if func is None:

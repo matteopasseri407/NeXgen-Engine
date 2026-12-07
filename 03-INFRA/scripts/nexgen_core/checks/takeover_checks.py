@@ -74,5 +74,5 @@ def check_last_cycle_phases(state_dir: Path) -> CheckOutcome:
         id="guard.last_cycle",
         severity=Severity.BROKEN,
         message=t("The last guard cycle could not complete these phases: {phases}.", phases=", ".join(failed)),
-        action=t("Run 'nexgen sync apply' and read the lines marked [ERROR] to see why."),
+        action=t("Run 'nexgen sync' and read the lines marked [ERROR] to see why."),
     )

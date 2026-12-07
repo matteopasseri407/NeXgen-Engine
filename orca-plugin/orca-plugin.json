@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "nexgen",
   "name": "NeXgen",
-  "version": "0.1.0",
-  "description": "La faccia di NeXgen dentro Orca: lo stato del motore e un solo elenco di connettori e skill, con dentro cosa vede ognuna delle quattro CLI.",
+  "version": "0.3.0",
+  "description": "NeXgen inside Orca: engine status and updates, MCP servers and skill management across served CLIs.",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -14,14 +14,14 @@
     "panels": [
       {
         "id": "stato",
-        "title": "NeXgen: stato",
+        "title": "NeXgen: status",
         "icon": "activity",
         "entry": "src/panels/stato.tsx",
         "ui": "components"
       },
       {
         "id": "strumenti",
-        "title": "NeXgen: strumenti",
+        "title": "NeXgen: tools",
         "icon": "plug",
         "entry": "src/panels/strumenti.tsx",
         "ui": "components"
@@ -30,11 +30,11 @@
     "settings": [
       {
         "key": "nexgenPath",
-        "title": "Percorso di nexgen",
-        "description": "Lascia vuoto per trovarlo da solo. Compila solo se il comando non viene trovato.",
+        "title": "nexgen path",
+        "description": "Leave empty to find it automatically. Fill only if the command is not found.",
         "type": "string",
         "default": "",
-        "placeholder": "C:\\Users\\tu\\.local\\bin\\nexgen.cmd"
+        "placeholder": "C:\\Users\\you\\.local\\bin\\nexgen.cmd"
       }
     ]
   },

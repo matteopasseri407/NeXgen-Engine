@@ -30,11 +30,6 @@ _CACHE: tuple[tuple, dict[str, str]] = ((), {})
 #: The manifest the active MCP configs are rendered from, under the Vault's data root.
 MANIFEST_RELATIVE = Path("03-INFRA") / "agent-universal-layer" / "mcp" / "manifest.yaml"
 
-#: Variables the engine itself reads from its environment and that can live in the deposit.
-#: `megaphone` sends a Telegram message with this token; nothing else in the engine reads a
-#: credential from `os.environ` (the MCP servers get theirs through the manifest).
-_ENGINE_ENV_NAMES = frozenset({"TELEGRAM_BOT_TOKEN"})
-
 
 def _strings(value: Any) -> Iterator[str]:
     """Every string inside a manifest entry, at any depth."""
@@ -53,8 +48,8 @@ def _valid_name(value: Any) -> set[str]:
     return {value} if isinstance(value, str) and _NAME.fullmatch(value) else set()
 
 
-def _manifest_servers(vault_data: Path | None) -> dict[str, Any]:
-    """The manifest's servers after the machine's own state, or {} when it cannot be read."""
+def manifest_servers(vault_data: Path | None, *, strict: bool = False) -> dict[str, Any]:
+    """The manifest's servers after the machine's own state; {} when it cannot be read, or an error when `strict`."""
     from nexgen_core.config import load_mcp_manifest
     from nexgen_core.mcp_state import apply_state_overrides
 
@@ -66,8 +61,32 @@ def _manifest_servers(vault_data: Path | None) -> dict[str, Any]:
         servers = load_mcp_manifest(manifest).get("servers", {})
         servers = apply_state_overrides(servers)
     except (OSError, ValueError, TypeError):  # nexgen: allow reason="a missing or unreadable manifest loads no name, and must not stop the command the timers launch"
+        if strict:
+            raise
         return {}
     return servers if isinstance(servers, dict) else {}
+
+
+_manifest_servers = manifest_servers  # the name the module's own callers use
+
+
+def env_users(servers: dict[str, Any]) -> dict[str, list[str]]:
+    """For every name the active servers declare necessary, the servers that use it (names only, no values)."""
+    users: dict[str, set[str]] = {}
+    for server, srv in servers.items():
+        if not isinstance(srv, dict) or srv.get("enabled") is False:
+            continue
+        found: set[str] = set()
+        auth = srv.get("auth")
+        if isinstance(auth, dict):
+            found.update(_valid_name(auth.get("env")))
+        for field in ("require_env", "url_env"):
+            found.update(_valid_name(srv.get(field)))
+        for text in _strings(srv):
+            found.update(_PLACEHOLDER.findall(text))
+        for name in found:
+            users.setdefault(name, set()).add(server)
+    return {name: sorted(who) for name, who in users.items()}
 
 
 def _active(servers: dict[str, Any]):
@@ -94,13 +113,13 @@ def rendered_env_names(vault_data: Path | None = None) -> set[str]:
 
 
 def needed_env_names(vault_data: Path | None = None) -> set[str]:
-    """Every name the manifest declares necessary, plus the ones the engine reads itself.
+    """Every name the manifest declares necessary.
 
     Wider than :func:`rendered_env_names` by the `require_env` gates, the `url_env`
     names and every `${NAME}` placeholder: the commands the timers launch render the
     configs and need those to decide which server mounts and how it is addressed.
     """
-    names = set(_ENGINE_ENV_NAMES)
+    names: set[str] = set()
     for srv in _active(_manifest_servers(vault_data)):
         auth = srv.get("auth")
         if isinstance(auth, dict):
@@ -155,7 +174,7 @@ def load_deposit_into_environment() -> None:
     which systemd rejects as an invalid assignment, so a unit that named it gave the
     scheduled command nothing. The commands the timers launch therefore load it here, at
     their entry point, through the same reader every other consumer uses. Only the names
-    the manifest declares (plus the engine's own) are loaded: the deposit also holds
+    the manifest declares are loaded: the deposit also holds
     provider keys such as `ANTHROPIC_API_KEY`, and putting those in the environment
     switches a CLI from its subscription to the paid API without anyone deciding it.
     A value already in the environment wins: the unit and the person's shell are explicit.

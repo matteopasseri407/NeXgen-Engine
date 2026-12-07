@@ -1,34 +1,23 @@
-// "NeXgen: strumenti". Un solo elenco di strumenti (i server MCP) e di skill: Orca non ripete
-// più la stessa voce una volta per CLI, la ripete una volta sola con un interruttore per CLI.
-import {
-  atom,
-  Badge,
-  Box,
-  Button,
-  Callout,
-  EmptyState,
-  Heading,
-  plugin,
-  read,
-  Row,
-  set,
-  Spinner,
-  Stack,
-  Text
-} from 'orca'
-import type { SkillRow, Strumenti, ToolRow } from '../types'
+// "NeXgen: strumenti" / "NeXgen: tools".
+import { atom, Badge, Box, Button, Callout, EmptyState, env, Heading, plugin, read, Row, set, Spinner, Stack, Text } from 'orca'
+import { langOf, needsFour, pick } from '../i18n'
+import type { Lang } from '../i18n'
+import type { CliInfo, RemoveResult, SkillRow, Strumenti, ToolRow } from '../types'
 import { EngineMissing } from './engine-missing'
-import { Interruttori, ToggleNotice } from './interruttori'
+import { clearActionNotice, Interruttori, showActionNotice, ToggleNotice } from './interruttori'
+import { AddMcpSection, MissingKeysBanner } from './mcp-manage'
+import { AddSkillSection, RemoveSkill } from './skill-manage'
 
-/** L'ultima risposta del worker; null finché non arriva. */
 const data = atom<Strumenti | null>(null)
 const failure = atom<string | null>(null)
 const busy = atom(false)
+const pendingRemove = atom<{ name: string; sentence: string } | null>(null)
+const removing = atom<string | null>(null)
 
 async function load(): Promise<void> {
   set(busy, true)
   try {
-    const answer = await plugin.request('strumenti.get', undefined, { timeoutMs: 60_000 })
+    const answer = await plugin.request('strumenti.get', { locale: env.locale }, { timeoutMs: 60_000 })
     set(data, answer)
     set(failure, null)
   } catch (error) {
@@ -42,35 +31,111 @@ export function setup(): void {
   void load()
 }
 
+async function askRemove(name: string): Promise<void> {
+  const lang = langOf(env.locale)
+  clearActionNotice()
+  set(pendingRemove, null)
+  set(removing, name)
+  let answer: RemoveResult
+  try {
+    answer = await plugin.request('mcp.remove.dry', { name, locale: env.locale }, { timeoutMs: 60_000 })
+  } catch (error) {
+    answer = {
+      ok: false,
+      sentence: error instanceof Error ? error.message : String(error),
+      remedy: pick(lang, 'Chiudi e riapri il pannello.', 'Close and reopen the panel.')
+    }
+  }
+  set(removing, null)
+  if (answer.ok) set(pendingRemove, { name, sentence: answer.sentence })
+  else showActionNotice(answer)
+}
+
+async function confirmRemove(name: string): Promise<void> {
+  const lang = langOf(env.locale)
+  set(pendingRemove, null)
+  set(removing, name)
+  let answer: RemoveResult
+  try {
+    answer = await plugin.request('mcp.remove.apply', { name, locale: env.locale }, { timeoutMs: 60_000 })
+  } catch (error) {
+    answer = {
+      ok: false,
+      sentence: error instanceof Error ? error.message : String(error),
+      remedy: pick(lang, 'Chiudi e riapri il pannello.', 'Close and reopen the panel.')
+    }
+  }
+  set(removing, null)
+  showActionNotice(answer)
+  if (answer.ok) await load()
+}
+
+function noteBadge(note: string | null, lang: Lang): { tone: 'warning' | 'accent'; text: string } | null {
+  if (!note) return null
+  if (note.startsWith('serve ')) {
+    const key = note.slice(6)
+    return { tone: 'warning', text: pick(lang, `aspetta ${key}`, `needs ${key}`) }
+  }
+  if (note.startsWith('in prova')) return { tone: 'accent', text: pick(lang, 'in prova', 'trial') }
+  return null
+}
+
+function switchNote(note: string | null, lang: Lang): string | null {
+  if (!note) return null
+  if (note.includes('4.0')) return needsFour(lang)
+  return note
+}
+
+function originText(origin: string, lang: Lang): string {
+  if (origin === 'motore') return pick(lang, 'motore', 'engine')
+  if (origin === 'esterna') return pick(lang, 'esterna', 'third-party')
+  return origin
+}
+
+function stateText(state: string, lang: Lang): string {
+  if (state === 'non in libreria') return pick(lang, 'non in libreria', 'not in library')
+  if (state === 'non dichiarata') return pick(lang, 'non dichiarata', 'undeclared')
+  return state
+}
+
+function removeReasonText(row: ToolRow, lang: Lang): string | null {
+  if (!row.removeReason) return null
+  if (lang === 'en' && row.removeReason.startsWith('Server del motore')) return 'Engine server: cannot be removed here.'
+  if (lang === 'en' && row.removeReason.startsWith('Server in prova')) return 'Trial server: run nexgen mcp drop in a terminal.'
+  return row.removeReason
+}
+
 export default function StrumentiPanel() {
+  const lang = langOf(env.locale)
   const strumenti = read(data)
   const problem = read(failure)
   const loading = read(busy)
   const outside = strumenti?.skills.filter((skill) => skill.origin === 'fuori elenco') ?? []
   const skills = strumenti?.skills.filter((skill) => skill.origin !== 'fuori elenco') ?? []
+  const disabledNote = switchNote(strumenti?.switches.note ?? null, lang)
 
   return (
     <Stack gap="md">
       <Row justify="between" align="center">
-        <Heading>Strumenti e skill</Heading>
+        <Heading>{pick(lang, 'Strumenti e skill', 'Tools and skills')}</Heading>
         <Button
           size="xs"
           variant="ghost"
           icon="refresh"
-          tooltip="Rileggi l'elenco dal motore"
+          tooltip={pick(lang, "Rileggi l'elenco dal motore", 'Reload list from engine')}
           disabled={loading}
           onPress={load}
         >
-          Rileggi
+          {pick(lang, 'Rileggi', 'Refresh')}
         </Button>
       </Row>
 
-      {loading && !strumenti ? <Spinner label="Leggo il motore" /> : null}
+      {loading && !strumenti ? <Spinner label={pick(lang, 'Leggo il motore', 'Reading engine')} /> : null}
 
       {problem ? (
-        <Callout tone="danger" title="Il pannello non ha risposto">
+        <Callout tone="danger" title={pick(lang, 'Il pannello non ha risposto', 'Panel did not respond')}>
           <Text size="xs">{problem}</Text>
-          <Text size="xs">Premi Rileggi. Se non cambia, chiudi e riapri il pannello.</Text>
+          <Text size="xs">{pick(lang, 'Premi Rileggi. Se non cambia, chiudi e riapri il pannello.', 'Press Refresh. If it stays, close and reopen the panel.')}</Text>
         </Callout>
       ) : null}
 
@@ -79,51 +144,64 @@ export default function StrumentiPanel() {
       {strumenti && strumenti.engine.found ? (
         <Stack gap="md">
           <Text size="sm" muted>
-            Per ogni strumento e ogni skill scegli quali CLI la usano. Un clic ti dice cosa cambia e
-            aspetta il tuo sì.
+            {pick(
+              lang,
+              'Per ogni strumento e ogni skill scegli quali CLI la usano. Un clic ti dice cosa cambia e aspetta il tuo sì.',
+              'Choose which CLIs use each tool and skill. A click previews what changes and waits for your confirmation.'
+            )}
           </Text>
 
           <ToggleNotice />
 
           {strumenti.error ? (
-            <Callout tone="warning" title="Il motore ha risposto a metà">
+            <Callout tone="warning" title={pick(lang, 'Il motore ha risposto a metà', 'Partial engine response')}>
               <Text size="xs">{strumenti.error}</Text>
             </Callout>
           ) : null}
 
-          {!strumenti.switches.available && strumenti.switches.note ? (
-            <Callout tone="neutral" title="Gli interruttori sono spenti">
-              <Text size="xs">{strumenti.switches.note}</Text>
+          {!strumenti.switches.available && disabledNote ? (
+            <Callout tone="neutral" title={pick(lang, 'Gli interruttori sono spenti', 'Switches are disabled')}>
+              <Text size="xs">{disabledNote}</Text>
               <Text size="xs" muted>
-                L'elenco si legge lo stesso. Aggiorna il motore dal pannello Stato per poterli usare.
+                {pick(
+                  lang,
+                  "L'elenco si legge lo stesso. Aggiorna il motore dal pannello Stato per poterli usare.",
+                  'The list can still be read. Update the engine from the Status panel to use them.'
+                )}
               </Text>
             </Callout>
           ) : null}
 
           <Stack gap="sm">
             <Text size="sm" weight="semibold">
-              Strumenti
+              {pick(lang, 'Strumenti', 'Tools')}
             </Text>
+            <MissingKeysBanner missingKeys={strumenti.missingKeys} />
+            <AddMcpSection clis={strumenti.clis} available={strumenti.switches.available} reload={load} />
             {strumenti.rows.length === 0 ? (
               <EmptyState
-                title="Nessuno strumento"
-                description="Il motore non ne ha elencati. Apri un terminale e lancia nexgen mcp plan per vedere perché."
+                title={pick(lang, 'Nessuno strumento', 'No tools')}
+                description={pick(
+                  lang,
+                  'Il motore non ne ha elencati. Apri un terminale e lancia nexgen mcp plan per vedere perché.',
+                  'None listed by the engine. Run nexgen mcp plan in a terminal to see why.'
+                )}
                 icon="plug"
               />
             ) : (
               strumenti.rows.map((row) => (
-                <ToolCard key={row.name} row={row} available={strumenti.switches.available} />
+                <ToolCard key={row.name} row={row} clis={strumenti.clis} available={strumenti.switches.available} lang={lang} />
               ))
             )}
             {strumenti.trials.length > 0 ? (
               <Text size="xs" muted>
-                {`In prova su questa macchina: ${strumenti.trials.join(', ')}.`}
+                {pick(lang, `In prova su questa macchina: ${strumenti.trials.join(', ')}.`, `On trial on this machine: ${strumenti.trials.join(', ')}.`)}
               </Text>
             ) : null}
           </Stack>
 
           {strumenti.problems.length > 0 ? (
-            <Callout tone="warning" title="Il motore segnala">
+            <Callout tone="warning" title={pick(lang, 'Il motore segnala', 'Engine warnings')}>
               <Stack gap="xs">
                 {strumenti.problems.slice(0, 3).map((line) => (
                   <Text key={line} size="xs">
@@ -136,24 +214,31 @@ export default function StrumentiPanel() {
 
           <Stack gap="sm">
             <Text size="sm" weight="semibold">
-              Skill
+              {pick(lang, 'Skill', 'Skills')}
             </Text>
+            <AddSkillSection clis={strumenti.clis} available={strumenti.switches.available} reload={load} />
             {skills.length === 0 ? (
               <EmptyState
-                title="Nessuna skill"
-                description="Il motore non ne ha dichiarate. Le aggiungi con nexgen skill, dal terminale."
+                title={pick(lang, 'Nessuna skill', 'No skills')}
+                description={pick(
+                  lang,
+                  'Aggiungi una skill per iniziare.',
+                  'Add a skill to get started.'
+                )}
                 icon="puzzle"
               />
             ) : (
               skills.map((skill) => (
-                <SkillCard key={skill.name} skill={skill} available={strumenti.switches.available} />
+                <SkillCard key={skill.name} skill={skill} clis={strumenti.clis} available={strumenti.switches.available} lang={lang} />
               ))
             )}
             {outside.length > 0 ? (
               <Text size="xs" muted>
-                {`Queste skill non sono nell'elenco del motore, quindi le CLI non le ricevono: ${outside
-                  .map((skill) => skill.name)
-                  .join(', ')}.`}
+                {pick(
+                  lang,
+                  `Queste skill non sono nell'elenco del motore, quindi le CLI non le ricevono: ${outside.map((skill) => skill.name).join(', ')}.`,
+                  `These skills are outside the engine manifest, so CLIs do not receive them: ${outside.map((skill) => skill.name).join(', ')}.`
+                )}
               </Text>
             ) : null}
           </Stack>
@@ -163,39 +248,88 @@ export default function StrumentiPanel() {
   )
 }
 
-function ToolCard({ row, available }: { row: ToolRow; available: boolean }) {
+function ToolCard({ row, clis, available, lang }: { row: ToolRow; clis: readonly CliInfo[]; available: boolean; lang: Lang }) {
+  const waiting = read(pendingRemove)
+  const busyName = read(removing)
+  const mine = waiting?.name === row.name ? waiting : null
+  const reason = removeReasonText(row, lang)
+  const disabled = !available || !row.removable || busyName !== null || waiting !== null
+  const badge = noteBadge(row.note, lang)
   return (
     <Box background="card" border radius="md" padding="sm">
       <Stack gap="xs">
         <Row justify="between" align="center" gap="xs" wrap>
-          <Text weight="semibold">{row.name}</Text>
-          {row.note?.startsWith('serve ') ? (
-            <Badge tone="warning">{`aspetta ${row.note.slice(6)}`}</Badge>
-          ) : null}
-          {row.note?.startsWith('in prova') ? <Badge tone="accent">in prova</Badge> : null}
+          <Row gap="xs" align="center" wrap>
+            <Text weight="semibold">{row.name}</Text>
+            {badge ? <Badge tone={badge.tone}>{badge.text}</Badge> : null}
+          </Row>
+          <Button
+            key={`remove:${row.name}`}
+            size="xs"
+            variant="ghost"
+            tone="danger"
+            icon="delete"
+            tooltip={reason ?? pick(lang, `Togli ${row.name}`, `Remove ${row.name}`)}
+            disabled={disabled}
+            onPress={() => {
+              void askRemove(row.name)
+            }}
+          >
+            {pick(lang, 'Togli', 'Remove')}
+          </Button>
         </Row>
-        <Interruttori kind="mcp" name={row.name} cells={row.cells} available={available} reload={load} />
+        {!row.removable && reason ? (
+          <Text size="xs" muted>
+            {reason}
+          </Text>
+        ) : null}
+        {busyName === row.name ? (
+          <Text size="xs" muted>
+            {pick(lang, 'Chiedo al motore…', 'Asking the engine…')}
+          </Text>
+        ) : null}
+        {mine ? (
+          <Box background="muted" radius="md" padding="sm" border="danger">
+            <Stack gap="xs">
+              <Text size="sm">{mine.sentence}</Text>
+              <Row gap="xs">
+                <Button size="xs" tone="danger" onPress={() => confirmRemove(row.name)}>
+                  {pick(lang, 'Sì, togli', 'Yes, remove')}
+                </Button>
+                <Button size="xs" variant="ghost" onPress={() => set(pendingRemove, null)}>
+                  {pick(lang, 'Annulla', 'Cancel')}
+                </Button>
+              </Row>
+            </Stack>
+          </Box>
+        ) : null}
+        <Interruttori kind="mcp" name={row.name} clis={clis} cells={row.cells} available={available} reload={load} />
       </Stack>
     </Box>
   )
 }
 
-function SkillCard({ skill, available }: { skill: SkillRow; available: boolean }) {
+function SkillCard({ skill, clis, available, lang }: { skill: SkillRow; clis: readonly CliInfo[]; available: boolean; lang: Lang }) {
+  const modeDesc =
+    skill.mode === 'sempre'
+      ? pick(lang, 'Sempre a disposizione.', 'Always available.')
+      : pick(lang, 'La CLI la usa quando serve.', 'Loaded by the CLI on demand.')
   return (
     <Box background="card" border radius="md" padding="sm">
       <Stack gap="xs">
         <Row justify="between" align="center" gap="xs" wrap>
           <Text weight="semibold">{skill.name}</Text>
-          {skill.state !== 'pronta' ? <Badge tone="warning">{skill.state}</Badge> : null}
+          {skill.state !== 'pronta' ? <Badge tone="warning">{stateText(skill.state, lang)}</Badge> : null}
+          <RemoveSkill name={skill.name} engineOwned={skill.engineOwned === true || skill.origin === 'motore'} available={available} reload={load} />
         </Row>
         <Text size="xs" muted>
-          {`Viene da: ${skill.origin}. ${skill.mode === 'sempre' ? 'Sempre a disposizione.' : 'La CLI la usa quando serve.'}`}
+          {`${pick(lang, 'Viene da:', 'Origin:')} ${originText(skill.origin, lang)}. ${modeDesc}`}
         </Text>
         {skill.cells ? (
-          <Interruttori kind="skill" name={skill.name} cells={skill.cells} available={available} reload={load} />
+          <Interruttori kind="skill" name={skill.name} clis={clis} cells={skill.cells} available={available} reload={load} />
         ) : (
           <Text size="xs" muted>
-            Questo motore non dice per quali CLI è accesa.
+            {pick(lang, 'Questo motore non dice per quali CLI è accesa.', 'This engine version does not report per-CLI targets.')}
           </Text>
         )}
       </Stack>

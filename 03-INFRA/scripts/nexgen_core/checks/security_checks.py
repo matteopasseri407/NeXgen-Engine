@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from nexgen_core.config import load_mcp_manifest
+from nexgen_core.checks.rules_remedy import take_the_core
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
@@ -59,11 +60,7 @@ def check_engine_rules_newer(vault_data: Path, engine_root: Path | None = None) 
             "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.",
             count=len(new),
         ),
-        action=t(
-            "Copy those rules from the engine's AGENTS.md ({shipped}) into yours, and add their lines to "
-            "your required-rules.txt. The engine never rewrites your file.",
-            shipped=shipped.with_name("AGENTS.md"),
-        ),
+        action=take_the_core(canon, shipped, vault_data),
         detail=", ".join(new),
     )
 
@@ -106,6 +103,10 @@ def check_required_rules(vault_data: Path, engine_root: Path | None = None) -> C
             action=t("Restore required-rules.txt next to AGENTS.md."),
         )
 
+    return _check_missing_rules(canon, rules_file)
+
+
+def _check_missing_rules(canon: Path, rules_file: Path) -> CheckOutcome:
     try:
         missing = missing_signatures(canon, rules_file)
         if missing:
@@ -249,6 +250,27 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
             severity=Severity.UNDETERMINED,
             message=t("The MCP manifest could not be read, so the tokens were not checked ({error}).", error=type(exc).__name__),
         )
+    missing = _missing_tokens(data, home)
+
+    if missing:
+        return CheckOutcome(
+            id="env.tokens_in_env",
+            severity=Severity.BROKEN,
+            message=t(
+                "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}",
+                tokens="; ".join(missing),
+            ),
+            action=t("Set the missing env vars (see 99-SECRETS / environment.d) and rerun nexgen sync."),
+        )
+    return CheckOutcome(
+        id="env.tokens_in_env",
+        severity=Severity.OK,
+        message=t("All tokens for active MCP HTTP servers are present in the environment"),
+    )
+
+
+
+def _missing_tokens(data: dict[str, Any], home: Path | None) -> list[str]:
     missing: list[str] = []
     for name, srv in data.get("servers", {}).items():
         if not _is_http_server(srv):
@@ -267,22 +289,7 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
             continue
         missing.append(f"{name} (requires {env_name})")
 
-    if missing:
-        return CheckOutcome(
-            id="env.tokens_in_env",
-            severity=Severity.BROKEN,
-            message=t(
-                "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}",
-                tokens="; ".join(missing),
-            ),
-            action=t("Set the missing env vars (see 99-SECRETS / environment.d) and rerun agent-sync apply."),
-        )
-    return CheckOutcome(
-        id="env.tokens_in_env",
-        severity=Severity.OK,
-        message=t("All tokens for active MCP HTTP servers are present in the environment"),
-    )
-
+    return missing
 
 def _opencode_store_keys() -> dict[str, set[str]] | None:
     """The API keys OpenCode 2 actually uses, per integration, or None when they cannot be read.
@@ -337,12 +344,9 @@ def _opencode_store_issues(env_vars: dict[str, str]) -> list[str]:
 def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> CheckOutcome:
     """Verifies that secrets.env and opencode auth.json are present, have 0600 permissions,
     and their mapped provider credentials are synchronized without drift."""
-    import json
-    import shutil
-
     secrets_env = home / ".config" / "nexgen" / "secrets.env"
     # The XDG path is canonical: it is the file OpenCode rewrites and the one
-    # 'nexgen-secrets materialize' writes, on Linux and Windows alike. On
+    # 'nexgen secret set' writes, on Linux and Windows alike. On
     # Windows a stale %LOCALAPPDATA% copy can exist (and a Windows Store
     # Python even redirects that path into its own sandbox), so AppData is
     # only a fallback and must never shadow the live XDG file.
@@ -358,7 +362,7 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
 
     if not secrets_env.is_file():
         if vault_data and (vault_data / "99-SECRETS" / "secrets.yaml.age").is_file():
-            issues.append("secrets.env is missing (run 'nexgen-secrets materialize')")
+            issues.append("secrets.env is missing (run 'nexgen secret set <NAME>' for any key to write it)")
     elif os.name != "nt":
         mode = secrets_env.stat().st_mode & 0o777
         if mode & 0o077:
@@ -375,6 +379,34 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
                     env_vars[k.strip()] = v.strip().strip('"').strip("'")
         except (OSError, UnicodeDecodeError):  # nexgen: allow reason="a session file that cannot be read declares nothing, and the next file still counts"
             pass
+
+    _check_opencode_auth(opencode_auth, env_vars, issues)
+
+    issues += _opencode_store_issues(env_vars)
+
+    if issues:
+        return CheckOutcome(
+            id="security.secrets_materialized",
+            severity=Severity.WARN,
+            message=t("Secrets or provider credentials drift detected: {issues}", issues="; ".join(issues)),
+            action=t("Run 'nexgen secret set <NAME>' again for any key to rewrite the files, and check permissions with 'chmod 600'."),
+            detail=", ".join(issues),
+        )
+
+    return CheckOutcome(
+        id="security.secrets_materialized",
+        severity=Severity.OK,
+        message=t("Runtime secrets and provider credentials are properly aligned"),
+    )
+
+
+
+
+
+
+def _check_opencode_auth(opencode_auth: Path, env_vars: dict[str, str], issues: list[str]) -> None:
+    import json
+    import shutil
 
     if (shutil.which("opencode") or opencode_auth.exists()) and opencode_auth.is_file():
         if os.name != "nt":
@@ -393,26 +425,6 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
                             issues.append(f"provider key mismatch for '{provider}' between secrets.env and auth.json")
         except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             issues.append(f"opencode auth.json is not valid JSON ({exc})")
-
-    issues += _opencode_store_issues(env_vars)
-
-    if issues:
-        return CheckOutcome(
-            id="security.secrets_materialized",
-            severity=Severity.WARN,
-            message=t("Secrets or provider credentials drift detected: {issues}", issues="; ".join(issues)),
-            action=t("Run 'nexgen-secrets materialize' and verify permissions with 'chmod 600'."),
-            detail=", ".join(issues),
-        )
-
-    return CheckOutcome(
-        id="security.secrets_materialized",
-        severity=Severity.OK,
-        message=t("Runtime secrets and provider credentials are properly aligned"),
-    )
-
-
-
 
 
 def _normalized(path: Path) -> list[str]:

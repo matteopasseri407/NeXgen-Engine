@@ -5,7 +5,7 @@ import { orcaPiano, statoOk } from './fixtures'
 
 test('ogni passo ha il suo stato, e la riga da copiare solo quando tocca alla persona', async () => {
   const host = mockHost({ requests: { 'stato.get': statoOk, 'orca.get': orcaPiano } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   assert.ok(view.find({ text: 'Orca installato' }))
   assert.ok(view.find({ text: 'Fatto' }))
@@ -21,7 +21,7 @@ test('ogni passo ha il suo stato, e la riga da copiare solo quando tocca alla pe
 
 test('un motore che non sa elencare i passi lo dice e dice cosa fare', async () => {
   const host = mockHost({ requests: { 'stato.get': statoOk, 'orca.get': { ok: false, message: 'invalid choice', outdated: true } } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   assert.ok(view.find({ text: /Questo motore non sa ancora elencare i passi per Orca/ }))
   await view.unmount()
@@ -29,9 +29,19 @@ test('un motore che non sa elencare i passi lo dice e dice cosa fare', async () 
 
 test('un errore del motore è una frase, con il comando da provare a mano', async () => {
   const host = mockHost({ requests: { 'stato.get': statoOk, 'orca.get': { ok: false, message: 'Orca non risponde', outdated: false } } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   assert.ok(view.find({ text: /Orca non risponde/ }))
   assert.ok(view.find({ text: /nexgen orca plan/ }))
+  await view.unmount()
+})
+
+test('inglese: preparazione Orca mostra i testi in inglese con locale en-US', async () => {
+  const host = mockHost({ requests: { 'stato.get': statoOk, 'orca.get': orcaPiano } })
+  const view = await mount(panel, { host, locale: 'en-US' })
+  await view.settled()
+  assert.ok(view.find({ text: 'Orca setup' }))
+  assert.ok(view.find({ text: 'Orca installed' }))
+  assert.ok(view.find({ text: 'Done' }))
   await view.unmount()
 })

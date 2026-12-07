@@ -1,31 +1,15 @@
-// La sezione "Aggiornamenti" del pannello Stato: il motore, e le skill e gli strumenti di
-// terzi. Il pannello chiede e racconta; cosa si aggiorna e come lo decide il motore.
-import {
-  atom,
-  Badge,
-  Button,
-  Callout,
-  Code,
-  CodeView,
-  plugin,
-  read,
-  Row,
-  set,
-  Spinner,
-  Stack,
-  Text,
-  update
-} from 'orca'
+// La sezione "Aggiornamenti" del pannello Stato.
+import { atom, Badge, Button, Callout, Code, CodeView, env, plugin, read, Row, set, Spinner, Stack, Text, update } from 'orca'
 import type { PanelContext } from 'orca'
+import { langOf, pick } from '../i18n'
+import type { Lang } from '../i18n'
 import type { Aggiornamenti as Data, Checked, ThirdCheck, ThirdItem, ThirdResult, UpdateRun, UpdateStart, UpdateStep } from '../types'
 
 const data = atom<Data | null>(null)
 const loading = atom(false)
-/** Il motore si sta aggiornando, e i passi fatti finora. */
 const running = atom(false)
 const steps = atom<UpdateStep[]>([])
 const outcome = atom<UpdateRun | null>(null)
-/** Per ogni voce di terzi: il testo di "cosa cambia" già visto, o l'errore. */
 const seen = atom<Record<string, ThirdResult>>({})
 const approved = atom<Record<string, ThirdResult>>({})
 const working = atom<string | null>(null)
@@ -35,7 +19,7 @@ const keyOf = (item: ThirdItem): string => `${item.kind}:${item.name}`
 export async function loadAggiornamenti(): Promise<void> {
   set(loading, true)
   try {
-    set(data, await plugin.request('aggiornamenti.get', undefined, { timeoutMs: 120_000 }))
+    set(data, await plugin.request('aggiornamenti.get', { locale: env.locale }, { timeoutMs: 120_000 }))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     const down: Checked<never> = { ok: false, message, outdated: false }
@@ -45,7 +29,6 @@ export async function loadAggiornamenti(): Promise<void> {
   }
 }
 
-/** Ascolta i passi dell'aggiornamento mentre il motore lavora, e la sua fine. */
 export function listenAggiornamenti(ctx: PanelContext): void {
   ctx.subscriptions.push(
     plugin.on('aggiornamento.passo', (step) => {
@@ -60,20 +43,20 @@ export function listenAggiornamenti(ctx: PanelContext): void {
 }
 
 async function startUpdate(): Promise<void> {
+  const lang = langOf(env.locale)
   set(steps, [])
   set(outcome, null)
   set(running, true)
   let started: UpdateStart
   try {
-    started = await plugin.request('aggiornamento.avvia', undefined, { timeoutMs: 30_000 })
+    started = await plugin.request('aggiornamento.avvia', { locale: env.locale }, { timeoutMs: 30_000 })
   } catch (error) {
     started = {
       ok: false,
       sentence: error instanceof Error ? error.message : String(error),
-      remedy: 'Chiudi e riapri il pannello, poi guarda la versione qui sopra.'
+      remedy: pick(lang, 'Chiudi e riapri il pannello, poi guarda la versione qui sopra.', 'Close and reopen the panel, then check the version above.')
     }
   }
-  // Se è partito, la fine arriva con l'evento `aggiornamento.fine`.
   if (!started.ok) {
     set(outcome, { ok: false, sentence: started.sentence, remedy: started.remedy, steps: [] })
     set(running, false)
@@ -81,24 +64,34 @@ async function startUpdate(): Promise<void> {
 }
 
 async function look(item: ThirdItem): Promise<void> {
+  const lang = langOf(env.locale)
   set(working, keyOf(item))
   let answer: ThirdResult
   try {
-    answer = await plugin.request('terzi.vedi', { kind: item.kind, name: item.name }, { timeoutMs: 60_000 })
+    answer = await plugin.request('terzi.vedi', { kind: item.kind, name: item.name, locale: env.locale }, { timeoutMs: 60_000 })
   } catch (error) {
-    answer = { ok: false, sentence: error instanceof Error ? error.message : String(error), remedy: 'Chiudi e riapri il pannello.' }
+    answer = {
+      ok: false,
+      sentence: error instanceof Error ? error.message : String(error),
+      remedy: pick(lang, 'Chiudi e riapri il pannello.', 'Close and reopen the panel.')
+    }
   }
   update(seen, (all) => ({ ...all, [keyOf(item)]: answer }))
   set(working, null)
 }
 
 async function approve(item: ThirdItem): Promise<void> {
+  const lang = langOf(env.locale)
   set(working, keyOf(item))
   let answer: ThirdResult
   try {
-    answer = await plugin.request('terzi.approva', { kind: item.kind, name: item.name }, { timeoutMs: 120_000 })
+    answer = await plugin.request('terzi.approva', { kind: item.kind, name: item.name, locale: env.locale }, { timeoutMs: 120_000 })
   } catch (error) {
-    answer = { ok: false, sentence: error instanceof Error ? error.message : String(error), remedy: 'Chiudi e riapri il pannello.' }
+    answer = {
+      ok: false,
+      sentence: error instanceof Error ? error.message : String(error),
+      remedy: pick(lang, 'Chiudi e riapri il pannello.', 'Close and reopen the panel.')
+    }
   }
   update(approved, (all) => ({ ...all, [keyOf(item)]: answer }))
   set(working, null)
@@ -106,25 +99,26 @@ async function approve(item: ThirdItem): Promise<void> {
 }
 
 export function Aggiornamenti() {
+  const lang = langOf(env.locale)
   const current = read(data)
   const checking = read(loading)
   return (
     <Stack gap="sm">
       <Text size="sm" weight="semibold">
-        Aggiornamenti
+        {pick(lang, 'Aggiornamenti', 'Updates')}
       </Text>
-      {checking && !current ? <Spinner label="Cerco aggiornamenti" /> : null}
+      {checking && !current ? <Spinner label={pick(lang, 'Cerco aggiornamenti', 'Checking for updates')} /> : null}
       {current ? (
         <Stack gap="md">
-          <Motore check={current.engine} />
-          <Terzi skills={current.skills} mcp={current.mcp} />
+          <Motore check={current.engine} lang={lang} />
+          <Terzi skills={current.skills} mcp={current.mcp} lang={lang} />
         </Stack>
       ) : null}
     </Stack>
   )
 }
 
-function Motore({ check }: { check: Data['engine'] }) {
+function Motore({ check, lang }: { check: Data['engine']; lang: Lang }) {
   const isRunning = read(running)
   const done = read(outcome)
   const list = read(steps)
@@ -132,23 +126,32 @@ function Motore({ check }: { check: Data['engine'] }) {
     <Stack gap="xs">
       {!check.ok ? (
         check.outdated ? (
-          <Callout tone="neutral" title="Questo motore non sa cercare aggiornamenti">
+          <Callout tone="neutral" title={pick(lang, 'Questo motore non sa cercare aggiornamenti', 'This engine cannot check for updates')}>
             <Stack gap="xs">
-              <Text size="xs">Aggiornalo a mano: lancia questo comando in un terminale.</Text>
+              <Text size="xs">{pick(lang, 'Aggiornalo a mano: lancia questo comando in un terminale.', 'Update manually: run this command in a terminal.')}</Text>
               <Code>nexgen update</Code>
             </Stack>
           </Callout>
         ) : (
-          <Callout tone="warning" title="Non riesco a controllare il motore">
+          <Callout tone="warning" title={pick(lang, 'Non riesco a controllare il motore', 'Cannot check the engine')}>
             <Text size="xs">{check.message}</Text>
-            <Text size="xs">Premi Rileggi tra poco. Se non cambia, controlla di essere in rete.</Text>
+            <Text size="xs">{pick(lang, 'Premi Rileggi tra poco. Se non cambia, controlla di essere in rete.', 'Press Refresh shortly. Check your network connection if it persists.')}</Text>
           </Callout>
         )
       ) : check.value.available ? (
-        <Callout tone="accent" title={`C'è una versione nuova del motore${check.value.latest ? `: ${check.value.latest}` : ''}`}>
+        <Callout
+          tone="accent"
+          title={pick(
+            lang,
+            `C'è una versione nuova del motore${check.value.latest ? `: ${check.value.latest}` : ''}`,
+            `New engine version available${check.value.latest ? `: ${check.value.latest}` : ''}`
+          )}
+        >
           <Stack gap="xs">
             <Text size="xs">
-              {check.value.current ? `Su questa macchina c'è la ${check.value.current}.` : 'Non so quale versione c\'è qui.'}
+              {check.value.current
+                ? pick(lang, `Su questa macchina c'è la ${check.value.current}.`, `Installed on this machine: ${check.value.current}.`)
+                : pick(lang, "Non so quale versione c'è qui.", 'Installed version unknown.')}
             </Text>
             {check.value.notes.map((line) => (
               <Text key={line} size="xs" muted>
@@ -157,27 +160,44 @@ function Motore({ check }: { check: Data['engine'] }) {
             ))}
             <Row>
               <Button size="xs" tone="accent" disabled={isRunning} onPress={startUpdate}>
-                Aggiorna
+                {pick(lang, 'Aggiorna', 'Update')}
               </Button>
             </Row>
           </Stack>
         </Callout>
       ) : (
-        <Text size="sm">{`Il motore è all'ultima versione${check.value.current ? `: ${check.value.current}` : ''}.`}</Text>
+        <Text size="sm">
+          {pick(
+            lang,
+            `Il motore è all'ultima versione${check.value.current ? `: ${check.value.current}` : ''}.`,
+            `Engine is up to date${check.value.current ? `: ${check.value.current}` : ''}.`
+          )}
+        </Text>
       )}
 
-      {isRunning ? <Spinner label="Aggiorno il motore. Non chiudere Orca finché non finisce." /> : null}
+      {isRunning ? (
+        <Spinner label={pick(lang, 'Aggiorno il motore. Non chiudere Orca finché non finisce.', 'Updating engine. Keep Orca open until finished.')} />
+      ) : null}
       {list.length > 0 ? (
         <Stack gap="xs">
           {list.map((step, index) => (
             <Text key={`${index}:${step.label}`} size="xs" tone={step.status === 'failed' ? 'danger' : step.status === 'ok' ? 'success' : 'neutral'} muted={step.status === 'running'}>
-              {`${step.status === 'ok' ? 'Fatto' : step.status === 'failed' ? 'Non riuscito' : 'In corso'}: ${step.label}`}
+              {`${
+                step.status === 'ok'
+                  ? pick(lang, 'Fatto', 'Done')
+                  : step.status === 'failed'
+                    ? pick(lang, 'Non riuscito', 'Failed')
+                    : pick(lang, 'In corso', 'Running')
+              }: ${step.label}`}
             </Text>
           ))}
         </Stack>
       ) : null}
       {done ? (
-        <Callout tone={done.ok ? 'success' : 'danger'} title={done.ok ? 'Aggiornamento finito' : "L'aggiornamento non è finito"}>
+        <Callout
+          tone={done.ok ? 'success' : 'danger'}
+          title={done.ok ? pick(lang, 'Aggiornamento finito', 'Update finished') : pick(lang, "L'aggiornamento non è finito", 'Update did not finish')}
+        >
           <Text size="xs">{done.sentence}</Text>
           {!done.ok ? <Text size="xs">{done.remedy}</Text> : null}
         </Callout>
@@ -186,52 +206,54 @@ function Motore({ check }: { check: Data['engine'] }) {
   )
 }
 
-const STATE_WORD: Record<ThirdItem['state'], string> = {
-  ready: 'Pronta',
-  waiting: 'In attesa',
-  retired: 'Ritirata'
+function stateWord(state: ThirdItem['state'], lang: Lang): string {
+  if (state === 'ready') return pick(lang, 'Pronta', 'Ready')
+  if (state === 'waiting') return pick(lang, 'In attesa', 'Waiting')
+  return pick(lang, 'Ritirata', 'Retired')
 }
 
-function Terzi({ skills, mcp }: { skills: Data['skills']; mcp: Data['mcp'] }) {
+function Terzi({ skills, mcp, lang }: { skills: Data['skills']; mcp: Data['mcp']; lang: Lang }) {
   const open = [...(skills.ok ? skills.value.items : []), ...(mcp.ok ? mcp.value.items : [])]
   const upToDate = (skills.ok ? skills.value.unchanged : 0) + (mcp.ok ? mcp.value.unchanged : 0)
   const total = open.length + upToDate
   const down = [
-    !skills.ok ? { what: 'le skill', check: skills } : null,
-    !mcp.ok ? { what: 'gli strumenti', check: mcp } : null
+    !skills.ok ? { what: pick(lang, 'le skill', 'skills'), check: skills } : null,
+    !mcp.ok ? { what: pick(lang, 'gli strumenti', 'tools'), check: mcp } : null
   ].filter((entry): entry is { what: string; check: Extract<Checked<ThirdCheck>, { ok: false }> } => entry !== null)
   return (
     <Stack gap="xs">
       <Text size="sm" weight="medium">
-        Skill e strumenti di terzi
+        {pick(lang, 'Skill e strumenti di terzi', 'Third-party skills and tools')}
       </Text>
       {down.map(({ what, check }) => (
-        <Callout key={what} tone="neutral" title={`Non riesco a controllare ${what} di terzi`}>
+        <Callout key={what} tone="neutral" title={pick(lang, `Non riesco a controllare ${what} di terzi`, `Cannot check third-party ${what}`)}>
           <Text size="xs">
-            {check.outdated ? 'Questo motore non sa ancora farlo. Aggiornalo qui sopra, poi premi Rileggi.' : check.message}
+            {check.outdated
+              ? pick(lang, 'Questo motore non sa ancora farlo. Aggiornalo qui sopra, poi premi Rileggi.', 'This engine cannot do this yet. Update it above, then press Refresh.')
+              : check.message}
           </Text>
         </Callout>
       ))}
       {down.length < 2 && total === 0 ? (
         <Text size="xs" muted>
-          Non ci sono skill o strumenti di terzi su questa macchina.
+          {pick(lang, 'Non ci sono skill o strumenti di terzi su questa macchina.', 'No third-party skills or tools on this machine.')}
         </Text>
       ) : null}
       {total > 0 ? (
         <Text size="xs" muted>
           {open.length === 0
-            ? `Tutto aggiornato: ${upToDate} ${upToDate === 1 ? 'voce' : 'voci'}.`
-            : `${upToDate} già aggiornate, ${open.length} da guardare.`}
+            ? pick(lang, `Tutto aggiornato: ${upToDate} ${upToDate === 1 ? 'voce' : 'voci'}.`, `All up to date: ${upToDate}.`)
+            : pick(lang, `${upToDate} già aggiornate, ${open.length} da guardare.`, `${upToDate} up to date, ${open.length} to review.`)}
         </Text>
       ) : null}
       {open.map((item) => (
-        <ThirdCard key={keyOf(item)} item={item} />
+        <ThirdCard key={keyOf(item)} item={item} lang={lang} />
       ))}
     </Stack>
   )
 }
 
-function ThirdCard({ item }: { item: ThirdItem }) {
+function ThirdCard({ item, lang }: { item: ThirdItem; lang: Lang }) {
   const key = keyOf(item)
   const look_ = read(seen)[key]
   const result = read(approved)[key]
@@ -240,7 +262,7 @@ function ThirdCard({ item }: { item: ThirdItem }) {
     <Stack gap="xs">
       <Row justify="between" align="center" gap="xs" wrap>
         <Text weight="semibold">{item.name}</Text>
-        <Badge tone={item.state === 'waiting' ? 'warning' : 'neutral'}>{STATE_WORD[item.state]}</Badge>
+        <Badge tone={item.state === 'waiting' ? 'warning' : 'neutral'}>{stateWord(item.state, lang)}</Badge>
       </Row>
       {item.reason ? (
         <Text size="xs" muted>
@@ -249,38 +271,47 @@ function ThirdCard({ item }: { item: ThirdItem }) {
       ) : null}
       {item.state === 'retired' ? (
         <Text size="xs" muted>
-          Il suo autore l'ha ritirata, quindi non riceve più aggiornamenti.
+          {pick(lang, "Il suo autore l'ha ritirata, quindi non riceve più aggiornamenti.", 'Withdrawn by its author, so it no longer receives updates.')}
         </Text>
       ) : null}
       {item.state === 'ready' ? (
         <Text size="xs" muted>
-          Si aggiorna da sola al prossimo giro, oppure subito con nexgen {item.kind === 'skill' ? 'skills' : 'mcp'} update.
+          {pick(
+            lang,
+            `Si aggiorna da sola al prossimo giro, oppure subito con nexgen ${item.kind === 'skill' ? 'skills' : 'mcp'} update.`,
+            `Updates automatically on the next cycle, or now with nexgen ${item.kind === 'skill' ? 'skills' : 'mcp'} update.`
+          )}
         </Text>
       ) : null}
       {item.state === 'waiting' ? (
         <Stack gap="xs">
           <Row gap="xs">
             <Button size="xs" variant="outline" disabled={busy !== null} onPress={() => look(item)}>
-              Vedi cosa cambia
+              {pick(lang, 'Vedi cosa cambia', 'Inspect changes')}
             </Button>
             {look_ && look_.ok && item.approvable ? (
               <Button size="xs" tone="accent" disabled={busy !== null} onPress={() => approve(item)}>
-                Approva
+                {pick(lang, 'Approva', 'Approve')}
               </Button>
             ) : null}
           </Row>
-          {busy === key ? <Spinner label="Aspetto il motore" /> : null}
+          {busy === key ? <Spinner label={pick(lang, 'Aspetto il motore', 'Waiting for engine')} /> : null}
           {look_ && look_.ok ? (
-            <CodeView code={look_.text.split('\n').slice(0, 60).join('\n') || 'Il motore non ha scritto niente.'} label={`Cosa cambia in ${item.name}`} maxHeight="md" wrap />
+            <CodeView
+              code={look_.text.split('\n').slice(0, 60).join('\n') || pick(lang, 'Il motore non ha scritto niente.', 'The engine returned no diff.')}
+              label={pick(lang, `Cosa cambia in ${item.name}`, `Changes in ${item.name}`)}
+              maxHeight="md"
+              wrap
+            />
           ) : null}
           {look_ && !look_.ok ? (
-            <Callout tone="danger" title="Non riesco a mostrare cosa cambia">
+            <Callout tone="danger" title={pick(lang, 'Non riesco a mostrare cosa cambia', 'Cannot show changes')}>
               <Text size="xs">{look_.sentence}</Text>
               <Text size="xs">{look_.remedy}</Text>
             </Callout>
           ) : null}
           {result && !result.ok ? (
-            <Callout tone="danger" title="Non è stata approvata">
+            <Callout tone="danger" title={pick(lang, 'Non è stata approvata', 'Not approved')}>
               <Text size="xs">{result.sentence}</Text>
               <Text size="xs">{result.remedy}</Text>
             </Callout>

@@ -35,7 +35,7 @@ def test_install_shims_removes_the_launchers_the_engine_no_longer_generates(tmp_
     bin_dir = tmp_path / "bin"
     shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
     retired = [_engine_launcher(bin_dir, name) for name in ("council", "firecrawl-local")]
-    somebody_elses = bin_dir / f"nexgen-secrets{SUFFIX}"
+    somebody_elses = bin_dir / f"other-tool{SUFFIX}"
     somebody_elses.write_text(
         "#!/usr/bin/env sh\n# NeXgen secrets store - launcher for the vault-side tool.\nexec python3 secrets.py \"$@\"\n",
         encoding="utf-8",
@@ -61,3 +61,34 @@ def test_a_launcher_whose_header_cannot_be_read_is_left_where_it_is(tmp_path):
     shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
 
     assert unreadable.is_file()
+
+
+def test_the_agent_chrome_launcher_of_an_older_engine_is_removed(tmp_path):
+    """A home that still has the shim the CDP browser tool wrote loses it on the next sync."""
+    bin_dir = tmp_path / "bin"
+    shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
+    old_shim = bin_dir / f"agent-chrome{SUFFIX}"
+    old_shim.write_text(
+        shims._render("agent-chrome", ["tool", "chrome"], SCRIPTS_DIR / "nexgen_core" / "cli" / "__init__.py",
+                      sys.platform == "win32", bin_dir.parent / "runtime"),
+        encoding="utf-8",
+    )
+    assert "agent-chrome" not in shims.LEGACY_ALIASES
+
+    changed: list[str] = []
+    shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path, changed=changed)
+
+    assert not old_shim.exists()
+    assert changed == [str(old_shim)]
+
+
+def test_stale_powershell_launchers_are_removed_but_custom_scripts_remain(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    old = bin_dir / f"{shims.PRIMARY}.ps1"
+    old.write_text("$Target = '03-INFRA/scripts/old.ps1'\n& $Target @args", encoding="utf-8")
+    custom = bin_dir / f"{next(iter(shims.LEGACY_ALIASES))}.ps1"
+    custom.write_text("Write-Host custom", encoding="utf-8")
+    shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
+    assert not old.exists()
+    assert custom.read_text(encoding="utf-8") == "Write-Host custom"

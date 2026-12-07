@@ -51,7 +51,7 @@ def test_a3_a7_skills_no_traceback_and_safe_usage(tmp_path: Path, capsys):
     # Il testo dell'uso è localizzato: si asserisce che l'aiuto ci sia e
     # nomini i comandi, non con quale parola lo introduce.
     assert out.strip(), "senza argomenti deve stampare l'uso"
-    assert "agent-skill" in out and "skills-sync" in out
+    assert "nexgen skill" in out and "sync" in out  # the usage names the real command, not the retired launchers
 
     # Show su skill inesistente restituisce errore pulito senza traceback
     res_show = skills_main(["show", "non-existent-skill-xyz"])

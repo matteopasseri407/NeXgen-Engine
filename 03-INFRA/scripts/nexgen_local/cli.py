@@ -38,8 +38,8 @@ def _utf8_console() -> None:
     use_utf8()
 
 
-def main(argv: list[str] | None = None) -> int:
-    _utf8_console()
+def build_parser() -> argparse.ArgumentParser:
+    """The lane's parser: the verbs, their options and their handlers."""
     parser = argparse.ArgumentParser(
         prog="nexgen-local",
         description="Lane locale governata: sola lettura, tool decisi dal motore, ricevute su audit.",
@@ -74,14 +74,20 @@ def main(argv: list[str] | None = None) -> int:
     use.add_argument("model")
     use.add_argument("--minutes", type=int, default=15, help=t("how long the model stays marked in use (default 15)"))
     use.add_argument("--force", action="store_true", help=t("take the machine even if another model is in use"))
+    use.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
     use.add_argument("--json", action="store_true")
     use.set_defaults(func=cmd_use)
 
     stop = sub.add_parser("stop", help=t("stop the local model that answers and free the use"))
+    stop.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
     stop.add_argument("--json", action="store_true")
     stop.set_defaults(func=cmd_stop)
+    return parser
 
-    args = parser.parse_args(argv)
+
+def main(argv: list[str] | None = None) -> int:
+    _utf8_console()
+    args = build_parser().parse_args(argv)
     return args.func(args)
 
 

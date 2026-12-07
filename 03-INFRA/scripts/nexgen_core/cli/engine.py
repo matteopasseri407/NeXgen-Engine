@@ -48,6 +48,7 @@ def _register_sync(sub) -> None:
                    help=t("Print the plan instead of applying it (never writes, never fetches)"))
     p.add_argument("--check", action="store_true",
                    help=t("Like --dry-run, but exits non-zero when drift is found (for CI)"))
+    p.add_argument("--json", action="store_true", help=t("Output in JSON format: one object saying what changed"))
     p.set_defaults(func=cmd_sync, mode="apply")
 
     p = sub.add_parser("plan", help=t("Show what an apply would change, without changing anything"))
@@ -57,9 +58,15 @@ def _register_sync(sub) -> None:
     p.set_defaults(func=cmd_plan)
 
     p = sub.add_parser("init", help=t("First-run installer: prepares the vault and aligns this machine"))
+    p.add_argument("--yes", action="store_true", help=t("Ask nothing: use the default answer to every question"))
+    p.add_argument("--json", action="store_true",
+                   help=t("Print what was done and what is left as one JSON object (asks nothing)"))
+    p.add_argument("--advanced", action="store_true",
+                   help=t("Ask the detailed questions: how many assistants, machines, where the services live"))
     p.add_argument("--local", action="store_true",
                    help=t("Single machine: no questions, no secrets, no remote required"))
-    p.add_argument("--check", action="store_true", help=t("Checks only: no questions and no writes"))
+    p.add_argument("--check", "--dry-run", dest="check", action="store_true",
+                   help=t("Checks only: no questions and no writes"))
     p.add_argument("--root", default=None, help=t("Vault root (default: the repository folder)"))
     p.set_defaults(func=cmd_init)
 
@@ -112,7 +119,8 @@ def _register_info(sub) -> None:
     p.add_argument("--all", action="store_true", help=t("List every skill, not only the third-party and the changed ones"))
     p.set_defaults(func=cmd_info)
 
-    p = sub.add_parser("update", help=t("Update the engine, with confirmation"))
+    # The options are the updater's own: `-h` is left to it, so `nexgen update --help` lists them in one language.
+    p = sub.add_parser("update", help=t("Update the engine, with confirmation"), add_help=False)
     p.set_defaults(func=cmd_update)
 
     p = sub.add_parser("upgrades", help=t("Show me what's moved upstream"))
@@ -167,16 +175,39 @@ def cmd_sync(args) -> int:
     from nexgen_core.guard import GuardMode, GuardRunner
 
     runner = GuardRunner()
-    res = runner.run(
+    run = lambda: runner.run(  # noqa: E731 - one call, named so both outputs share it
         mode=GuardMode(args.mode),
         allow_offline=getattr(args, "allow_offline", False),
         skip_mcp=getattr(args, "skip_mcp", False),
     )
+    if getattr(args, "json", False):
+        return _sync_json(run)
+    res = run()
     for act in res.actions_taken:
         mark, text = _action_mark(act)
         print(f"  {mark} {text}")
     print(res.message)
     return res.exit_code
+
+
+def _sync_json(run) -> int:
+    """`sync --json`: what the alignment did as one object; failure carries the reason and the next command."""
+    from nexgen_core.cli import machine_out
+
+    holder: dict = {}
+
+    def go() -> int:
+        holder["res"] = run()
+        return holder["res"].exit_code
+
+    code, _out, err = machine_out.run_quietly(go)
+    res = holder["res"]
+    actions = [_action_mark(act)[1] for act in res.actions_taken]
+    payload = {"changed": bool(actions), "actions": actions, "message": res.message}
+    return machine_out.finish(
+        code, payload, error=res.message or machine_out.first_line(err),
+        remedy=t("Run 'nexgen doctor' to see what is wrong, fix it, then run 'nexgen sync' again."),
+    )
 
 
 def cmd_plan(args) -> int:
@@ -216,8 +247,9 @@ def cmd_init(args) -> int:
     if getattr(args, "check", False):
         # `init --check` used to drop the flag and run the real installation.
         argv.append("--check")
-    if getattr(args, "local", False):
-        argv.append("--local")
+    for flag in ("local", "yes", "json", "advanced"):
+        if getattr(args, flag, False):
+            argv.append(f"--{flag}")
     if getattr(args, "root", None):
         argv.extend(["--root", args.root])
     return bootstrap.main(argv)
@@ -338,8 +370,7 @@ def _set_authoritative_remote(vault_data: Path, remote: str) -> int:
         return 1
     print(t("Authoritative remote set to '{remote}'.", remote=remote.strip()))
     print(t(
-        "The vault now has uncommitted changes; publish them with "
-        "'nexgen vault push {file}'.",
+        "I saved the new setting but did not publish it. Run: nexgen vault push {file}",
         file="03-INFRA/agent-universal-layer/sync/remotes.yaml",
     ))
     return 0

@@ -16,6 +16,7 @@ from typing import Any
 import yaml
 
 from nexgen_core.errors import NexgenError
+from nexgen_core.i18n import t
 
 logger = logging.getLogger("nexgen.config")
 
@@ -229,10 +230,10 @@ def drop_retired_targets(entries: Any, keys: tuple[str, ...], path: Path) -> Non
                 found |= {name for name in names if name in RETIRED_TARGETS}
                 entry[key] = [name for name in names if name not in RETIRED_TARGETS]
     if found:
-        logger.warning(
-            "%s names retired target(s) %s: they were skipped. The engine no longer configures them; "
-            "remove them from the manifest.", path, ", ".join(sorted(found)),
-        )
+        logger.warning(t(
+            "{path} still names assistants that are no longer supported ({names}). They were skipped. "
+            "Remove them from that file, then run 'nexgen sync'.", path=path, names=", ".join(sorted(found)),
+        ))
 
 
 def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:

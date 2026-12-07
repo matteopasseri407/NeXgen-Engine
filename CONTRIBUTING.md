@@ -48,7 +48,8 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Behavior | Owner | Closest tests in `03-INFRA/agent-universal-layer/tests/` |
 | --- | --- | --- |
 | Atomic writes, backups, private artifacts | `nexgen_core/files.py` | `test_nexgen_foundations.py`, `test_nexgen_quality_regressions.py` |
-| Third-party pin updates and rollback | `nexgen_core/thirdparty_bump.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
+| Third-party updates (`nexgen skills update`, `nexgen mcp update`): what moves, what waits, approval, undo, rollback | `nexgen_core/thirdparty_update.py`; approval in `thirdparty_approve.py`, rollback in `thirdparty_snapshot.py`, undo in `thirdparty_undo.py` | `test_nexgen_tpupdate*.py` |
+| Raising one pin and the guardian that judges it | `nexgen_core/thirdparty_bump.py`, `thirdparty_guard.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
 | Sync phase ordering and failure status | `nexgen_core/guard.py` | `test_nexgen_phase3.py`, `test_nexgen_quality_regressions.py` |
 | Skill fetch, replacement and pins | `nexgen_core/skill_sources.py` | `test_nexgen_skill_fetch.py`, `test_nexgen_skill_versions.py`, `test_nexgen_lazy_skills.py`, `test_nexgen_quality_regressions.py` |
 | Skill catalog page (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py` |
@@ -60,17 +61,17 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Proposal ids, exclusive approval and durable attempts | `nexgen_local/proposals.py`; the upload gate in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
 | Third-party components inside modules (`upstream:` in the module catalog) | `nexgen_core/modules.py` (the declaration), `nexgen_core/depwatch.py` (reading the pin, asking upstream) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
 | Owned subprocess cleanup and Windows launch adapters | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
-| Vault publication and selected files | `nexgen_core/git_ops.py` | `test_nexgen_scoped_publish.py` |
+| Vault publication and selected files | `nexgen_core/git_ops_publish.py` (`git_ops.py` re-exports it) | `test_nexgen_scoped_publish.py` |
 | Standalone Vault MCP indexing and note publication | `deploy/vault-mcp/src/vault_mcp_server/vault.py` | `test_deploy_vault_mcp.py` |
 | OCR path gates and bounded image reads | `deploy/ocr/mcp/vault_ocr_mcp.py` | `test_deploy_ocr_mcp.py` |
 | MCP mount policy and private connector preservation | `nexgen_core/renderer.py`; dialect writers in `mcp_render/` | `test_nexgen_mcp_preservation.py`, `test_nexgen_phase2.py`, `test_nexgen_lazy_mcp.py` |
 | Lazy MCP deadlines, framing and reply correlation, concurrency, child environment, read/write split | `03-INFRA/agent-universal-layer/mcp/lazy-mcp.py` (see [lazy-mcp.md](docs/lazy-mcp.md)) | `test_nexgen_mcp_transport.py`, `test_nexgen_lazy_mcp.py`, `test_nexgen_lazy_mcp_serving.py` |
-| Released engine update and mechanical pin | `nexgen_core/updater.py` | `test_nexgen_update_command.py` |
-| Installed MCP servers and skills: provenance, pins, upstream state (`nexgen info`) | `nexgen_core/extensions.py`; the sections in `nexgen_core/tools/info.py` (see [whats-installed.md](docs/whats-installed.md)) | `test_nexgen_extensions.py` |
+| Released engine update and mechanical pin | `nexgen_core/updater.py`; the numbered steps and their limits in `updater_steps.py`, the one-at-a-time lock and the repair of a cut-off update in `updater_lock.py` | `test_nexgen_update_command.py`, `test_nexgen_update_json.py`, `test_nexgen_update_lock.py`, `test_nexgen_update_interrupted.py` |
+| Installed MCP servers and skills: provenance, pins, upstream state (`nexgen info`) | `nexgen_core/extensions.py`; the sections in `nexgen_core/tools/info.py` (see [what-gets-written.md](docs/what-gets-written.md#what-is-installed-and-who-owns-it)) | `test_nexgen_extensions.py` |
 | OpenCode guardrail: plugin directory, V2 hooks, legacy cleanup | `agent-universal-layer/hooks/opencode-guardrail-plugin.mjs`, `nexgen-guardrail-core.mjs`; `nexgen_core/runtimes/opencode.py` | `test_nexgen_guardrail_adapters.py`, `test_runtimes.py`, `test_nexgen_opencode_live.py` (real binary, skipped without one) |
-| Skills the engine ships, kept as frozen Vault copies (`skills adopt`, `skills.engine_copies`) | `nexgen_core/skill_adopt.py`; `check_skill_engine_copies` in `nexgen_core/checks/skill_checks.py` | `test_nexgen_skill_adopt.py` |
+| Skills the engine ships, kept as frozen Vault copies (`nexgen skill adopt`, `skills.engine_copies`) | `nexgen_core/skill_adopt.py`; `check_skill_engine_copies` in `nexgen_core/checks/skill_checks.py` | `test_nexgen_skill_adopt.py` |
 | Where a server's credential comes from (process, `environment.d`, secrets deposit) | `_declared_value` in `agent-universal-layer/mcp/lazy-mcp.py`; `nexgen_core/deposit_env.py` | `test_nexgen_mcp_credentials.py`, `test_nexgen_mcp_trim.py` |
-| Raising third-party pins, trying each MCP server before keeping the change | `nexgen_core/thirdparty_bump.py`; `verify_servers` in `nexgen_core/mcp_check.py` | `test_nexgen_bump.py`, `test_nexgen_mcp_check.py` |
+| Trying each MCP server before keeping a pin change | `verify_servers` in `nexgen_core/mcp_check.py`, called by `thirdparty_update.py` | `test_nexgen_tpupdate.py`, `test_nexgen_mcp_check.py` |
 | Contributor lanes | `nexgen_core/lanes.py` | `test_nexgen_lanes.py` |
 | Size alarm (split queue), shell and PowerShell gate, test integrity, per-commit test proofs | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
 
@@ -93,7 +94,7 @@ gateway can reach declares its stdin (`DEVNULL`), because the gateway's own stdi
 and is never automatically retried. Only matching JSON-RPC responses complete a request; notifications and replies to
 other requests do not.
 
-Engine updater commands use the same process owner, with a 120-second Git budget and a 600-second command budget.
+Engine updater commands use the same process owner, with a 120-second Git budget and a 600-second command budget, and each numbered step of an update has its own limit (`updater_steps.py`). No updater command waits for a keyboard: a child gets `stdin=DEVNULL`, and a question without a terminal is refused with the line to type.
 Failures after mutation begins retain the previous commit and the manual recovery instructions. Do not infer a rollback
 from a failed command; verify the actual ref before describing the outcome.
 
@@ -175,7 +176,7 @@ leak scan for instance, say so in the pull request instead of working around the
 - **Cross-platform is part of "done".** A runtime change needs the Linux and Windows test gates, or an explicit
   documented limit. Put shared behaviour in Python and keep shell launchers thin. See the "Definition of done
   cross-platform" rule in `03-INFRA/agent-universal-layer/instructions/AGENTS.md`.
-- **Do not hand-edit generated files.** `render.py`, `agent_sync.py` and `skills-sync.py` generate per-CLI configuration
+- **Do not hand-edit generated files.** `render.py`, `agent_sync.py` and `nexgen skill sync` generate per-CLI configuration
   from canonical manifests. If a generated dialect is wrong, fix the generator, not the output.
 
 ## Publishing

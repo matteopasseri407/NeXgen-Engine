@@ -80,18 +80,8 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(urllib.request, "urlopen", _blocked)
 
 
-def _make_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Manifest finto in tmp_path piu tre script finti mai eseguiti."""
-    _no_network(monkeypatch)
-    monkeypatch.setenv("AGENT_STATE_DIR", str(tmp_path / "state"))
-    (tmp_path / "state").mkdir(parents=True, exist_ok=True)
-
-    fake_gw = tmp_path / "fake-gateway.py"
-    fake_srv = tmp_path / "fake-srv.py"
-    fake_direct = tmp_path / "fake-direct.py"
-    for p in (fake_gw, fake_srv, fake_direct):
-        p.write_text("# finto, mai eseguito\n", encoding="utf-8")
-
+def _write_fake_manifest(tmp_path: Path, fake_gw: Path, fake_srv: Path, fake_direct: Path) -> Path:
+    """Write the three fake server declarations used by the layout."""
     manifest_path = tmp_path / "manifest.yaml"
     manifest_path.write_text(
         yaml.safe_dump(
@@ -120,6 +110,22 @@ def _make_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         ),
         encoding="utf-8",
     )
+    return manifest_path
+
+
+def _make_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Manifest finto in tmp_path piu tre script finti mai eseguiti."""
+    _no_network(monkeypatch)
+    monkeypatch.setenv("AGENT_STATE_DIR", str(tmp_path / "state"))
+    (tmp_path / "state").mkdir(parents=True, exist_ok=True)
+
+    fake_gw = tmp_path / "fake-gateway.py"
+    fake_srv = tmp_path / "fake-srv.py"
+    fake_direct = tmp_path / "fake-direct.py"
+    for p in (fake_gw, fake_srv, fake_direct):
+        p.write_text("# finto, mai eseguito\n", encoding="utf-8")
+
+    manifest_path = _write_fake_manifest(tmp_path, fake_gw, fake_srv, fake_direct)
     resolved = {
         CLI: {
             GATEWAY: {

@@ -2,7 +2,7 @@
 # SKILLS MANIFEST (example)  ·  agent-universal-layer — single source of truth
 # ----------------------------------------------------------------------------
 # Copy this file to `skills.manifest.yaml` in the same folder, then edit it to
-# declare every "chosen" skill ONCE. `skills-sync.py` materializes each entry
+# declare every "chosen" skill ONCE. `nexgen sync` materializes each entry
 # into the non-discovered library `~/.agents/skill-library/` and builds only the
 # runtime views you deliberately ask for. You choose here; the rest is synced.
 #
@@ -12,9 +12,8 @@
 # Workflow ("choose a skill once -> it's everywhere"):
 #   1. add an entry under `skills:` below
 #   2. git commit + push (so every machine sees it)
-#   3. on each machine: git pull && python3 03-INFRA/scripts/skills-sync.py --apply
-#      (Windows: py -3 03-INFRA/scripts/skills-sync.py --apply; or let
-#       `agent-sync guard` run it for you)
+#   3. on each machine: git pull && nexgen skill sync
+#      (or let the hourly check run it for you)
 #
 # RULES (these mirror the MCP manifest, mcp/manifest.yaml):
 #   origin: engine  -> shipped WITH the engine and read straight from the
@@ -44,9 +43,9 @@
 #             every sync; loading is routed by INDEX.md + on-demand reads.)
 #
 # ADDITIVE by design: unregistered legacy skills are never deleted.
-# `skills-sync.py --apply --migrate-legacy` quarantines them locally, out of the
+# `nexgen skill sync --migrate-legacy` quarantines them locally, out of the
 # discovery roots, until you promote or discard them.
-# Per-owner / team skills (only sync on their owner's machine): see docs/team.md.
+# Per-owner / team skills (only sync on their owner's machine): see docs/lazy-skills.md.
 # ============================================================================
 
 skills:
@@ -114,20 +113,62 @@ skills:
     targets: [claude, codex, antigravity, opencode]
     exposure: core
 
-  vault-doctor:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: manual
-
-  vault-update:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: manual
-
   vault-map:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
     exposure: core
+
+  # --- skills born from splitting the instruction file --------------------
+  # The core AGENTS.md keeps one line per skill; the procedure lives here and is
+  # read only when its trigger matches. Engine-owned, so an upgrade updates them.
+  nexgen-working-style:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-orchestrate:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-browser-and-web:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-layer-sync:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  vault-write-rules:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-secrets:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  # --- skills of optional modules: declared OFF (targets: []) ----------------
+  # The engine cannot tie a skill to a module, so each ships switched off. Turn
+  # one on only where its module or server is on:
+  #   nexgen skill target <name> <cli> on
+  nexgen-n8n:
+    origin: engine
+    targets: []
+    exposure: manual
+
+  nexgen-firecrawl:
+    origin: engine
+    targets: []
+    exposure: manual
+
+  nexgen-ocr:
+    origin: engine
+    targets: []
+    exposure: manual
 
   # --- example: a third-party skill, inventoried by pinned commit ------------
   # some-third-party-skill:

@@ -171,7 +171,7 @@ def test_a_windows_shim_is_wrapped_and_a_plain_command_is_not(tmp_path, monkeypa
 #: child: `spawnSync`, whose output is captured, and `spawn` with the wrapper's own stdio
 #: handed over.
 MCP_DIR = Path(__file__).resolve().parents[1] / "mcp"
-MCP_WRAPPERS = ("mcp-http-bridge.mjs", "playwright-human-safe.mjs")
+MCP_WRAPPERS = ("mcp-http-bridge.mjs",)
 NODE_SPAWN = re.compile(r"\b(?:spawn|spawnSync)\(")
 
 

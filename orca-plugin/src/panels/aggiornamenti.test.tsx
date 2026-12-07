@@ -6,7 +6,7 @@ import type { ThirdInput, ThirdResult, UpdateRun } from '../types'
 
 test('dice che c è una versione nuova e cosa porta', async () => {
   const host = mockHost({ requests: { 'stato.get': statoOk, 'aggiornamenti.get': aggiornamentiNuovo } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   assert.ok(view.find({ text: /C'è una versione nuova del motore: 4.1.0/ }))
   assert.ok(view.find({ text: /Su questa macchina c'è la 4.0.0/ }))
@@ -19,7 +19,7 @@ test('Aggiorna lancia l aggiornamento e mostra i passi mentre arrivano', async (
   const host = mockHost({
     requests: { 'stato.get': statoOk, 'aggiornamenti.get': aggiornamentiNuovo, 'aggiornamento.avvia': { ok: true } }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   await view.press({ type: 'Button', text: 'Aggiorna' })
   assert.ok(view.find({ type: 'Spinner', label: /Aggiorno il motore/ }))
@@ -42,7 +42,7 @@ test('un aggiornamento che non riesce dice la frase del motore e cosa fare', asy
       'aggiornamento.avvia': { ok: true }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   await view.press({ type: 'Button', text: 'Aggiorna' })
   await view.post('aggiornamento.fine', { ok: false, sentence: 'ci sono modifiche non salvate nel motore', remedy: 'Riprova tra poco.', steps: [] })
@@ -68,7 +68,7 @@ test('una voce in attesa: prima Vedi cosa cambia, poi Approva', async () => {
       }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   assert.ok(view.find({ text: 'seo-helper' }))
   assert.ok(view.find({ text: 'In attesa' }))
@@ -90,7 +90,7 @@ test('se il motore rifiuta l approvazione lo dice, con il rimedio', async () => 
       'terzi.approva': { ok: false, sentence: 'la voce non è più in attesa', remedy: 'Premi Rileggi.' }
     }
   })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   await view.press({ type: 'Button', text: 'Vedi cosa cambia' })
   await view.press({ type: 'Button', text: 'Approva' })
@@ -100,11 +100,21 @@ test('se il motore rifiuta l approvazione lo dice, con il rimedio', async () => 
 
 test('con un motore vecchio dice come aggiornare a mano, senza tracce', async () => {
   const host = mockHost({ requests: { 'stato.get': statoOk, 'aggiornamenti.get': aggiornamentiVecchio } })
-  const view = await mount(panel, { host })
+  const view = await mount(panel, { host, locale: 'it-IT' })
   await view.settled()
   assert.ok(view.find({ text: /Questo motore non sa cercare aggiornamenti/ }))
   assert.ok(view.find({ text: 'nexgen update' }))
   assert.ok(view.find({ text: /Questo motore non sa ancora farlo/ }))
   assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('inglese: aggiornamenti mostra testi in inglese con locale en-US', async () => {
+  const host = mockHost({ requests: { 'stato.get': statoOk, 'aggiornamenti.get': aggiornamentiNuovo } })
+  const view = await mount(panel, { host, locale: 'en-US' })
+  await view.settled()
+  assert.ok(view.find({ text: /New engine version available: 4.1.0/ }))
+  assert.ok(view.find({ type: 'Button', text: 'Update' }))
+  assert.ok(view.find({ type: 'Button', text: 'Inspect changes' }))
   await view.unmount()
 })
