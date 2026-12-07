@@ -206,6 +206,40 @@ def _remove_retired_launchers(target_bin: Path, suffix: str, changed: list[str] 
             changed.append(str(candidate))
 
 
+def _remove_stale_powershell_shims(target_bin: Path) -> None:
+    """Remove only obsolete PowerShell forwarding stubs."""
+    for name in [PRIMARY, *sorted(LEGACY_ALIASES)]:
+        stale = target_bin / f"{name}.ps1"
+        try:
+            if not stale.is_file():
+                continue
+            try:
+                text = stale.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if _is_stale_windows_ps1_shim(text):
+                stale.unlink()
+        except OSError:
+            continue
+
+
+
+def _write_launchers(
+    target_bin: Path, suffix: str, entry: Path, windows: bool, runtime_dir: Path,
+    changed: list[str] | None,
+) -> list[str]:
+    """Write and collect the current launchers."""
+    installed: list[str] = []
+    for name, prefix in [(PRIMARY, [])] + sorted(LEGACY_ALIASES.items()):
+        launcher = target_bin / f"{name}{suffix}"
+        content = _render(name, prefix, entry, windows, runtime_dir)
+        _repair_launcher(launcher, content, changed)
+        ensure_executable(launcher)
+        installed.append(str(launcher))
+
+    return installed
+
+
 def install_shims(
     scripts_dir: Path | None = None,
     bin_dir: Path | None = None,
@@ -251,31 +285,13 @@ def install_shims(
     windows = sys.platform == "win32"
     suffix = ".cmd" if windows else ""
 
-    installed: list[str] = []
-    for name, prefix in [(PRIMARY, [])] + sorted(LEGACY_ALIASES.items()):
-        launcher = target_bin / f"{name}{suffix}"
-        content = _render(name, prefix, entry, windows, runtime_dir)
-        _repair_launcher(launcher, content, changed)
-        ensure_executable(launcher)
-        installed.append(str(launcher))
+    installed = _write_launchers(target_bin, suffix, entry, windows, runtime_dir, changed)
 
     # A verb the engine dropped keeps its launcher forever otherwise: it still runs, and it answers "invalid
     # choice". Only the files this module wrote are taken back, recognised by the header; anything else in the
     # folder belongs to someone else and stays.
     _remove_retired_launchers(target_bin, suffix, changed)
 
-    for name in [PRIMARY, *sorted(LEGACY_ALIASES)]:
-        stale = target_bin / f"{name}.ps1"
-        try:
-            if not stale.is_file():
-                continue
-            try:
-                text = stale.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            if _is_stale_windows_ps1_shim(text):
-                stale.unlink()
-        except OSError:
-            continue
+    _remove_stale_powershell_shims(target_bin)
 
     return installed

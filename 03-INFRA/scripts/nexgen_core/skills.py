@@ -463,6 +463,96 @@ class SkillMaterializer:
         )
 
 
+def _cli_apply(mat: SkillMaterializer, flag_migrate: bool, ok_mark: str, err_mark: str) -> int:
+    """Handle this skill command."""
+    changes, actions = mat.materialize(apply=True)
+    failed = [a for a in actions if is_error(a)]
+    for act in actions:
+        print(f"  {err_mark if is_error(act) else ok_mark} {act}")
+    if flag_migrate:
+        for act in mat.migrate_legacy(apply=True):
+            print(f"  {ok_mark} {act}")
+    if failed:
+        print(
+            t("{failed} of {total} skills were not synced.", failed=len(failed), total=changes + len(failed)),
+            file=sys.stderr,
+        )
+        return 1
+    print(t("Skills synced successfully ({count} changes applied).", count=changes))
+    return 0
+
+
+
+
+def _cli_validate(mat: SkillMaterializer) -> int:
+    """Handle this skill command."""
+    problems = mat.validate_manifest()
+    for problem in problems:
+        print(f"  {_safe_mark('✗', sys.stderr)} {problem}", file=sys.stderr)
+    if problems:
+        print(t("Skills manifest: {count} problems.", count=len(problems)), file=sys.stderr)
+        return 1
+    print(t("Skills manifest: no problems."))
+    return 0
+
+
+
+
+def _cli_find(mat: SkillMaterializer, positional: list[str]) -> int:
+    """Handle this skill command."""
+    terms = [term.lower() for term in positional[1:] if term.strip()]
+    if not terms:
+        print(t("Usage: agent-skill find <term> [term...]"), file=sys.stderr)
+        return 2
+    found = False
+    for name, s in sorted(mat.load_manifest().items()):
+        haystack = f"{name} {s.description or ''}".lower()
+        if all(term in haystack for term in terms):
+            print(f"{name}\t{s.description or '-'}")
+            found = True
+    if not found:
+        print(t("No managed skill matches: {terms}", terms=" ".join(terms)), file=sys.stderr)
+        return 1
+    return 0
+
+
+
+
+def _cli_show(mat: SkillMaterializer, cmd: str, positional: list[str]) -> int:
+    """Handle this skill command."""
+    if len(positional) < 2:
+        print(t("Usage: agent-skill {cmd} <skill-name>", cmd=cmd), file=sys.stderr)
+        return 2
+    name = positional[1]
+    if not is_safe_skill_name(name):
+        print(
+            t(
+                "'{name}' is not a valid skill name: letters, digits, "
+                "dots, hyphens and underscores are allowed.",
+                name=name,
+            ),
+            file=sys.stderr,
+        )
+        return 2
+    body_file = mat.library_dir / name / "SKILL.md"
+    if not body_file.is_file():
+        body_file = mat.library_dir / f"{name}.md"
+    if body_file.is_file():
+        print(body_file.read_text(encoding="utf-8") if cmd == "show" else body_file)
+        return 0
+    print(_missing_skill_hint(mat, name), file=sys.stderr)
+    return 1
+
+
+
+
+def _cli_list(mat: SkillMaterializer) -> int:
+    """List the managed skills."""
+    for name, s in sorted(mat.load_manifest().items()):
+        print(f"{name}\t{s.description or '-'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entrypoint for `skills-sync` and `agent-skill`."""
     if argv is None:
@@ -490,31 +580,10 @@ def main(argv: list[str] | None = None) -> int:
     err_mark = _safe_mark("✗")
 
     if cmd in ("apply", "sync") or flag_apply:
-        changes, actions = mat.materialize(apply=True)
-        failed = [a for a in actions if is_error(a)]
-        for act in actions:
-            print(f"  {err_mark if is_error(act) else ok_mark} {act}")
-        if flag_migrate:
-            for act in mat.migrate_legacy(apply=True):
-                print(f"  {ok_mark} {act}")
-        if failed:
-            print(
-                t("{failed} of {total} skills were not synced.", failed=len(failed), total=changes + len(failed)),
-                file=sys.stderr,
-            )
-            return 1
-        print(t("Skills synced successfully ({count} changes applied).", count=changes))
-        return 0
+        return _cli_apply(mat, flag_migrate, ok_mark, err_mark)
 
     elif cmd == "validate":
-        problems = mat.validate_manifest()
-        for problem in problems:
-            print(f"  {_safe_mark('✗', sys.stderr)} {problem}", file=sys.stderr)
-        if problems:
-            print(t("Skills manifest: {count} problems.", count=len(problems)), file=sys.stderr)
-            return 1
-        print(t("Skills manifest: no problems."))
-        return 0
+        return _cli_validate(mat)
 
     elif cmd == "index" or flag_index:
         idx = mat.generate_index()
@@ -527,49 +596,13 @@ def main(argv: list[str] | None = None) -> int:
         return bump_batch()
 
     elif cmd == "list":
-        for name, s in sorted(mat.load_manifest().items()):
-            print(f"{name}\t{s.description or '-'}")
-        return 0
+        return _cli_list(mat)
 
     elif cmd == "find":
-        terms = [term.lower() for term in positional[1:] if term.strip()]
-        if not terms:
-            print(t("Usage: agent-skill find <term> [term...]"), file=sys.stderr)
-            return 2
-        found = False
-        for name, s in sorted(mat.load_manifest().items()):
-            haystack = f"{name} {s.description or ''}".lower()
-            if all(term in haystack for term in terms):
-                print(f"{name}\t{s.description or '-'}")
-                found = True
-        if not found:
-            print(t("No managed skill matches: {terms}", terms=" ".join(terms)), file=sys.stderr)
-            return 1
-        return 0
+        return _cli_find(mat, positional)
 
     elif cmd in ("show", "path"):
-        if len(positional) < 2:
-            print(t("Usage: agent-skill {cmd} <skill-name>", cmd=cmd), file=sys.stderr)
-            return 2
-        name = positional[1]
-        if not is_safe_skill_name(name):
-            print(
-                t(
-                    "'{name}' is not a valid skill name: letters, digits, "
-                    "dots, hyphens and underscores are allowed.",
-                    name=name,
-                ),
-                file=sys.stderr,
-            )
-            return 2
-        body_file = mat.library_dir / name / "SKILL.md"
-        if not body_file.is_file():
-            body_file = mat.library_dir / f"{name}.md"
-        if body_file.is_file():
-            print(body_file.read_text(encoding="utf-8") if cmd == "show" else body_file)
-            return 0
-        print(_missing_skill_hint(mat, name), file=sys.stderr)
-        return 1
+        return _cli_show(mat, cmd, positional)
 
     print(
         t(

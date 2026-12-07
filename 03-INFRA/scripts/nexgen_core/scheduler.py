@@ -26,6 +26,9 @@ from pathlib import Path
 
 from nexgen_core import scheduler_path
 from nexgen_core.scheduler_startup import _install_startup_fallback
+from nexgen_core.scheduler_templates import (
+    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE,
+)
 
 IS_WINDOWS = sys.platform == "win32"
 HOST_MUTATIONS_DISABLED_ENV = "NEXGEN_DISABLE_HOST_MUTATIONS"
@@ -38,49 +41,6 @@ HOST_MUTATIONS_DISABLED_ENV = "NEXGEN_DISABLE_HOST_MUTATIONS"
 GUARD_TIMEOUT_START = "25min"
 HEARTBEAT_TIMEOUT_START = "40min"
 
-_SYSTEMD_TIMER = """[Unit]
-Description=agent-sync guard every 30 minutes and shortly after login
-
-[Timer]
-OnStartupSec=3min
-OnUnitActiveSec=30min
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-"""
-
-_SYSTEMD_HEARTBEAT_TIMER = """[Unit]
-Description=Hourly check that the agent sync is still completing
-
-[Timer]
-OnStartupSec=5min
-OnUnitActiveSec=1h
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-"""
-
-_SYSTEMD_ALERT_TEMPLATE = """[Unit]
-Description=Tell the user that %i could not run
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/nexgen notify-failure %i
-"""
-
-_VBS_TEMPLATE = (
-    'Set shell = CreateObject("WScript.Shell")\r\n'
-    'Set processEnv = shell.Environment("PROCESS")\r\n'
-    'processEnv("AGENT_ENGINE_ROOT") = "{engine_root}"\r\n'
-    'processEnv("AGENT_VAULT_DATA") = "{vault_data}"\r\n'
-    'processEnv("KNOWLEDGE_VAULT_PATH") = "{vault}"\r\n'
-    'processEnv("KNOWLEDGE_VAULT_BRANCH") = "{branch}"\r\n'
-    'script = "{script}"\r\n'
-    'shell.Run "cmd.exe /c " & Chr(34) & script & Chr(34) '
-    '& " {mode}", 0, True\r\n'
-)
 
 
 def _systemd_env_line(key: str, value: str) -> str:
@@ -373,20 +333,8 @@ def _install_wrapper(
     return False
 
 
-def install_scheduled_task(
-    *,
-    home: Path,
-    engine_root: Path,
-    vault_data: Path,
-    vault: Path,
-    branch: str,
-    log: Callable[[str], None] = print,
-) -> bool:
-    """Creates/updates the Windows scheduled tasks (guard every 30 min + hourly heartbeat)."""
-    if _host_mutations_disabled():
-        return True
-    _remove_legacy_update_check(home, log)
-    task_name = "KnowledgeVault Agent Sync"
+def _scheduled_task_shim(home: Path, log: Callable[[str], None]) -> Path | None:
+    """Find the existing launcher or report why no task can be installed."""
     # The shim `install_shims` wrote earlier in the cycle: current launcher
     # name first, the historical alias as fallback.
     script_path = home / ".local" / "bin" / "nexgen.cmd"
@@ -399,22 +347,16 @@ def install_scheduled_task(
         )
         log(warning)
         print(warning, file=sys.stderr)
-        return False
+        return None
 
-    log_dir = home / ".local" / "state"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    wrapper_path = log_dir / "start-agent-sync-hidden.vbs"
+    return script_path
 
-    content = _render_wrapper(
-        script_path=script_path,
-        engine_root=engine_root,
-        vault_data=vault_data,
-        vault=vault,
-        branch=branch,
-        mode="guard",
-    )
-    _install_wrapper(wrapper_path, content, log=log, label="hidden wrapper updated")
 
+def _install_heartbeat_task(
+    log_dir: Path, script_path: Path, engine_root: Path, vault_data: Path,
+    vault: Path, branch: str, log: Callable[[str], None],
+) -> bool:
+    """Install the heartbeat wrapper and hourly task."""
     beat_path = log_dir / "start-agent-heartbeat-hidden.vbs"
     _install_wrapper(
         beat_path,
@@ -442,22 +384,15 @@ def install_scheduled_task(
             log(f"scheduled-task: heartbeat task failed ({r.stdout}{r.stderr}) — hourly beat will not run")
             heartbeat_ok = False
 
-    run_cmd = f'wscript.exe "{wrapper_path}"'
-    every30 = ["schtasks.exe", "/Create", "/TN", task_name, "/SC", "MINUTE", "/MO", "30", "/TR", run_cmd, "/F"]
-    logon = ["schtasks.exe", "/Create", "/TN", f"{task_name} Logon", "/SC", "ONLOGON", "/TR", run_cmd, "/F"]
-    logon_marker = log_dir / "scheduled-task-logon-attempt"
-    _content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    _previous_hash = logon_marker.read_text(encoding="utf-8").strip() if logon_marker.exists() else ""
+    return heartbeat_ok
 
-    if _scheduled_task_invokes_wrapper(task_name, wrapper_path):
-        log(f"scheduled-task: '{task_name}' already active on {wrapper_path.name}; no rewrite")
-    else:
-        r = _run_external(every30, timeout=60)
-        if r.returncode != 0:
-            log(f"scheduled-task: schtasks.exe failed for '{task_name}': {r.stdout}{r.stderr}")
-            return False
-        log(f"scheduled-task: '{task_name}' installed via schtasks.exe")
 
+def _install_logon_task(
+    task_name: str, wrapper_path: Path, logon_marker: Path, _content_hash: str,
+    _previous_hash: str, logon: list[str], content: str, heartbeat_ok: bool,
+    log: Callable[[str], None],
+) -> bool:
+    """Install the logon task or its startup fallback."""
     if _scheduled_task_invokes_wrapper(f"{task_name} Logon", wrapper_path):
         log(f"scheduled-task: '{task_name} Logon' already active; no rewrite")
         _atomic_write_text(logon_marker, _content_hash)
@@ -481,6 +416,65 @@ def install_scheduled_task(
         return heartbeat_ok
     log("scheduled-task: no logon coverage (schtasks denied and APPDATA unset)")
     return False
+
+
+
+def install_scheduled_task(
+    *,
+    home: Path,
+    engine_root: Path,
+    vault_data: Path,
+    vault: Path,
+    branch: str,
+    log: Callable[[str], None] = print,
+) -> bool:
+    """Creates/updates the Windows scheduled tasks (guard every 30 min + hourly heartbeat)."""
+    if _host_mutations_disabled():
+        return True
+    _remove_legacy_update_check(home, log)
+    task_name = "KnowledgeVault Agent Sync"
+    script_path = _scheduled_task_shim(home, log)
+    if script_path is None:
+        return False
+
+    log_dir = home / ".local" / "state"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    wrapper_path = log_dir / "start-agent-sync-hidden.vbs"
+
+    content = _render_wrapper(
+        script_path=script_path,
+        engine_root=engine_root,
+        vault_data=vault_data,
+        vault=vault,
+        branch=branch,
+        mode="guard",
+    )
+    _install_wrapper(wrapper_path, content, log=log, label="hidden wrapper updated")
+
+    heartbeat_ok = _install_heartbeat_task(
+        log_dir, script_path, engine_root, vault_data, vault, branch, log
+    )
+
+    run_cmd = f'wscript.exe "{wrapper_path}"'
+    every30 = ["schtasks.exe", "/Create", "/TN", task_name, "/SC", "MINUTE", "/MO", "30", "/TR", run_cmd, "/F"]
+    logon = ["schtasks.exe", "/Create", "/TN", f"{task_name} Logon", "/SC", "ONLOGON", "/TR", run_cmd, "/F"]
+    logon_marker = log_dir / "scheduled-task-logon-attempt"
+    _content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    _previous_hash = logon_marker.read_text(encoding="utf-8").strip() if logon_marker.exists() else ""
+
+    if _scheduled_task_invokes_wrapper(task_name, wrapper_path):
+        log(f"scheduled-task: '{task_name}' already active on {wrapper_path.name}; no rewrite")
+    else:
+        r = _run_external(every30, timeout=60)
+        if r.returncode != 0:
+            log(f"scheduled-task: schtasks.exe failed for '{task_name}': {r.stdout}{r.stderr}")
+            return False
+        log(f"scheduled-task: '{task_name}' installed via schtasks.exe")
+
+    return _install_logon_task(
+        task_name, wrapper_path, logon_marker, _content_hash, _previous_hash,
+        logon, content, heartbeat_ok, log,
+    )
 
 
 def install_scheduler(
