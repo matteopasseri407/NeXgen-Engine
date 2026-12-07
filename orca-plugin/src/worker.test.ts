@@ -16,7 +16,14 @@ async function withEngine(rules: FakeRule[], run: (ask: (name: string, input: un
   }
 }
 
-const target = (over: Partial<ToggleInput> = {}): ToggleInput => ({ kind: 'mcp', name: 'firecrawl', cli: 'codex', on: false, ...over })
+const target = (over: Partial<ToggleInput> & { locale?: string } = {}): ToggleInput & { locale?: string } => ({
+  kind: 'mcp',
+  name: 'firecrawl',
+  cli: 'codex',
+  on: false,
+  locale: 'it',
+  ...over
+})
 const answer = (value: unknown) => value as ToggleResult
 const payload = (changed: boolean, dry: boolean) =>
   JSON.stringify({ name: 'firecrawl', cli: 'codex', before: true, after: false, changed, needs_sync: changed, dry_run: dry })
@@ -102,7 +109,8 @@ test('interruttore: un nome o una CLI non validi non arrivano al motore', async 
     for (const bad of [
       target({ name: 'x; calc' }),
       target({ name: '--yes' }),
-      target({ cli: 'bash' as never }),
+      target({ cli: 'Bash' as never }),
+      target({ cli: 'codex;ls' as never }),
       target({ kind: 'altro' as never }),
       { kind: 'mcp', name: 'firecrawl' },
       'testo',
@@ -131,9 +139,219 @@ test('elenco: con la 4.0 gli interruttori sono accesi e le skill dicono le loro 
   })
 })
 
+test('elenco: legge le CLI dinamiche da plan --json (per_cli) oltre le quattro base', async () => {
+  const planSix = JSON.stringify({
+    drift: false,
+    planned_actions: [],
+    needs_attention: [],
+    per_cli: {
+      claude: { aligned: true, diff: [] },
+      codex: { aligned: true, diff: [] },
+      opencode: { aligned: true, diff: [] },
+      antigravity: { aligned: true, diff: [] },
+      openclaw: { aligned: true, diff: [] },
+      dsh: { aligned: true, diff: [] }
+    }
+  })
+  const mcpPlanSix = JSON.stringify({
+    rows: [
+      {
+        server: 'firecrawl',
+        cells: { claude: 'direct', codex: 'gateway', opencode: 'none', antigravity: 'none', openclaw: 'gateway', dsh: 'direct' },
+        problems: []
+      }
+    ],
+    problems: []
+  })
+  const infoSix = JSON.stringify({
+    version: '4.0.0',
+    host: 'PC',
+    extensions: {
+      mcp: [{ name: 'firecrawl', placement: { claude: 'direct', codex: 'gateway', opencode: 'none', antigravity: 'none', openclaw: 'gateway', dsh: 'direct' } }],
+      skills: [{ name: 'vault-save', origin: 'vault', exposure: 'lazy', in_library: true, targets: ['claude', 'openclaw'] }]
+    }
+  })
+  await withEngine(
+    [
+      { match: 'info --json', out: infoSix },
+      { match: 'mcp plan --json', out: mcpPlanSix },
+      { match: 'plan --json', out: planSix },
+      { match: 'doctor --json', out: JSON.stringify({ healthy: true, ok_count: 1, broken_count: 0, warning_count: 0, undetermined_count: 0 }) }
+    ],
+    async (ask) => {
+      const stato = (await ask('stato.get', undefined)) as import('./types').Stato
+      assert.equal(stato.perCli.length, 6)
+      assert.deepEqual(stato.perCli.map((item) => item.cli), ['claude', 'codex', 'opencode', 'antigravity', 'openclaw', 'dsh'])
+
+      const strumenti = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+      assert.equal(strumenti.clis.length, 6)
+      assert.equal(strumenti.rows[0]?.cells.openclaw, 'request')
+      assert.equal(strumenti.rows[0]?.cells.dsh, 'on')
+      assert.equal(strumenti.skills[0]?.cells?.openclaw, 'on')
+      assert.equal(strumenti.skills[0]?.cells?.dsh, 'off')
+    }
+  )
+})
+
 test('elenco: con un motore 3.x gli interruttori sono spenti con la riga "serve NeXgen 4.0"', async () => {
   await withEngine([{ match: 'info', out: JSON.stringify({ version: '3.4.0', extensions: { skills: [{ name: 'a', targets: ['claude'] }] } }) }, { match: 'mcp plan', out: MCP_PLAN }], async (ask) => {
-    const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+    const result = (await ask('strumenti.get', { locale: 'it' })) as import('./types').Strumenti
     assert.deepEqual(result.switches, { available: false, note: 'Gli interruttori servono NeXgen 4.0.' })
+  })
+})
+
+test('inglese: il worker risponde in inglese quando riceve locale en', async () => {
+  await withEngine([{ match: '--dry-run', out: payload(true, true) }], async (ask) => {
+    const result = answer(await ask('interruttore.prova', target({ locale: 'en' })))
+    assert.equal(result.ok, true)
+    if (result.ok) assert.equal(result.sentence, 'Codex will turn off the server firecrawl. Other CLIs stay unchanged.')
+  })
+})
+
+test('elenco: i server del motore risultano non rimovibili con il motivo', async () => {
+  const info = JSON.stringify({
+    version: '4.0.0',
+    host: 'PC',
+    extensions: {
+      mcp: [
+        { name: 'vault-library', provenance: 'engine', placement: {} },
+        { name: 'firecrawl', provenance: 'third-party', placement: {} }
+      ],
+      skills: []
+    }
+  })
+  const mcpPlan = JSON.stringify({
+    rows: [
+      { server: 'vault-library', cells: { claude: 'direct', codex: 'direct', opencode: 'direct', antigravity: 'direct' } },
+      { server: 'firecrawl', cells: { claude: 'gateway', codex: 'gateway', opencode: 'gateway', antigravity: 'gateway' } }
+    ],
+    problems: []
+  })
+  await withEngine([{ match: 'info', out: info }, { match: 'mcp plan', out: mcpPlan }], async (ask) => {
+    const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+    const engineRow = result.rows.find((row) => row.name === 'vault-library')
+    const userRow = result.rows.find((row) => row.name === 'firecrawl')
+    assert.equal(engineRow?.removable, false)
+    assert.ok(engineRow?.removeReason)
+    assert.equal(userRow?.removable, true)
+    assert.equal(userRow?.removeReason, null)
+  })
+})
+
+test('togli MCP: prova --dry-run poi rimuove davvero, rifiuta nomi non validi', async () => {
+  await withEngine(
+    [
+      { match: 'mcp remove firecrawl --json --dry-run', exact: true, out: JSON.stringify({ ok: true, name: 'firecrawl', removed: true, changed: true, needs_sync: false, applied: false, reason: 'dry run' }) },
+      { match: 'mcp remove firecrawl --json', exact: true, out: JSON.stringify({ ok: true, name: 'firecrawl', removed: true, changed: true, needs_sync: false, applied: true, reason: null }) }
+    ],
+    async (ask, calls) => {
+      const dry = answer(await ask('mcp.remove.dry', { name: 'firecrawl', locale: 'it' }))
+      assert.equal(dry.ok, true)
+      if (dry.ok) assert.match(dry.sentence, /firecrawl/)
+      const done = answer(await ask('mcp.remove.apply', { name: 'firecrawl', locale: 'it' }))
+      assert.equal(done.ok, true)
+      if (done.ok) {
+        assert.equal(done.applied, true)
+        assert.equal(done.needsSync, false)
+      }
+      const bad = answer(await ask('mcp.remove.apply', { name: 'x; calc' }))
+      assert.equal(bad.ok, false)
+      assert.deepEqual(calls(), ['mcp remove firecrawl --json --dry-run', 'mcp remove firecrawl --json'])
+    }
+  )
+})
+
+test('togli MCP: gestisce motore vecchio, rifiuto e JSON rotto', async () => {
+  await withEngine([], async (ask) => {
+    const old = answer(await ask('mcp.remove.dry', { name: 'firecrawl' }))
+    assert.equal(old.ok, false)
+    if (!old.ok) assert.match(old.sentence, /4\.0/)
+  })
+  await withEngine([{ match: 'mcp remove', code: 2, out: JSON.stringify({ ok: false, error: { message: "no server named 'x' in the manifest", remedy: 'Check mcp plan.' } }) }], async (ask) => {
+    const err = answer(await ask('mcp.remove.apply', { name: 'x' }))
+    assert.equal(err.ok, false)
+    if (!err.ok) assert.match(err.sentence, /no server named 'x'/)
+  })
+  await withEngine([{ match: 'mcp remove', out: '{broken' }], async (ask) => {
+    const bad = answer(await ask('mcp.remove.apply', { name: 'x', locale: 'it' }))
+    assert.equal(bad.ok, false)
+    if (!bad.ok) assert.match(bad.sentence, /non capisce/)
+  })
+})
+
+test('elenco: legge le chiavi mancanti da secret status --json (solo nomi)', async () => {
+  await withEngine(
+    [
+      { match: 'info', out: INFO_NEW },
+      { match: 'mcp plan', out: MCP_PLAN },
+      { match: 'secret status', out: JSON.stringify({ ok: true, changed: false, missing: [{ name: 'FIRECRAWL_API_KEY', used_by: ['firecrawl'] }], present: 1 }) }
+    ],
+    async (ask) => {
+      const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+      assert.deepEqual(result.missingKeys, [{ name: 'FIRECRAWL_API_KEY', usedBy: ['firecrawl'] }])
+    }
+  )
+})
+
+test('aggiungi MCP: prova --dry-run poi aggiunge davvero, passando URL e argomenti sicuri', async () => {
+  const dryOut = JSON.stringify({ ok: true, name: 'playwright', changed: false, needs_sync: false, dry_run: true, applied: false, reason: 'dry run' })
+  const applyOut = JSON.stringify({ ok: true, name: 'playwright', changed: true, needs_sync: false, dry_run: false, applied: true, reason: null })
+  await withEngine(
+    [
+      { match: 'mcp add playwright --targets claude,codex --command npx --args=-y --args=@playwright/mcp@latest --json --dry-run', exact: true, out: dryOut },
+      { match: 'mcp add playwright --targets claude,codex --command npx --args=-y --args=@playwright/mcp@latest --json', exact: true, out: applyOut },
+      { match: 'mcp add docs --targets claude --url https://mcp.example.com/mcp --auth-env DOCS_KEY --json', exact: true, out: JSON.stringify({ ok: true, name: 'docs', changed: true, needs_sync: false, dry_run: false, applied: true, reason: null }) }
+    ],
+    async (ask, calls) => {
+      const dry = answer(await ask('mcp.add.dry', {
+        name: 'playwright',
+        transport: 'command',
+        command: 'npx',
+        args: '-y @playwright/mcp@latest',
+        targets: ['claude', 'codex'],
+        locale: 'it'
+      }))
+      assert.equal(dry.ok, true)
+      if (dry.ok) assert.match(dry.sentence, /playwright/)
+
+      const done = answer(await ask('mcp.add.apply', {
+        name: 'playwright',
+        transport: 'command',
+        command: 'npx',
+        args: '-y @playwright/mcp@latest',
+        targets: ['claude', 'codex']
+      }))
+      assert.equal(done.ok, true)
+      if (done.ok) assert.equal(done.applied, true)
+
+      const http = answer(await ask('mcp.add.apply', {
+        name: 'docs',
+        transport: 'url',
+        url: 'https://mcp.example.com/mcp',
+        authEnv: 'DOCS_KEY',
+        targets: ['claude']
+      }))
+      assert.equal(http.ok, true)
+      assert.equal(calls().length, 3)
+    }
+  )
+})
+
+test('aggiungi MCP: input non validi o motore vecchio rifiutati senza eseguire comandi', async () => {
+  await withEngine([], async (ask, calls) => {
+    for (const bad of [
+      { name: 'bad;cmd', transport: 'command', command: 'npx', targets: ['claude'] },
+      { name: 'ok', transport: 'url', url: 'ftp://example.com', targets: ['claude'] },
+      { name: 'ok', transport: 'url', url: 'https://example.com', authEnv: 'sk-123', targets: ['claude'] },
+      { name: 'ok', transport: 'command', command: 'npx', targets: [] }
+    ]) {
+      const res = answer(await ask('mcp.add.dry', bad))
+      assert.equal(res.ok, false, JSON.stringify(bad))
+    }
+    assert.deepEqual(calls(), [])
+
+    const old = answer(await ask('mcp.add.dry', { name: 'ok', transport: 'command', command: 'npx', targets: ['claude'] }))
+    assert.equal(old.ok, false)
+    if (!old.ok) assert.match(old.sentence, /4\.0/)
   })
 })

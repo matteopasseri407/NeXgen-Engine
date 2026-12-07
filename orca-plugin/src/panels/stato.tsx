@@ -1,36 +1,21 @@
-// "NeXgen: stato". Sola lettura: il worker chiede al motore, il pannello racconta.
-import {
-  atom,
-  Badge,
-  Button,
-  Callout,
-  Heading,
-  KeyValue,
-  plugin,
-  read,
-  RelativeTime,
-  Row,
-  set,
-  Spinner,
-  Stack,
-  Text
-} from 'orca'
+// "NeXgen: stato" / "NeXgen: status". Sola lettura: il worker chiede al motore, il pannello racconta.
+import { atom, Badge, Button, Callout, env, Heading, KeyValue, plugin, read, RelativeTime, Row, set, Spinner, Stack, Text } from 'orca'
 import type { PanelContext } from 'orca'
+import { langOf, pick } from '../i18n'
+import type { Lang } from '../i18n'
 import type { Stato } from '../types'
 import { Aggiornamenti, listenAggiornamenti, loadAggiornamenti } from './aggiornamenti'
 import { EngineMissing } from './engine-missing'
 import { loadOrca, PreparazioneOrca } from './orca-prep'
 
-/** L'ultima risposta del worker; null finché non arriva. */
 const data = atom<Stato | null>(null)
-/** Il messaggio quando la richiesta stessa non torna. */
 const failure = atom<string | null>(null)
 const busy = atom(false)
 
 async function loadStato(): Promise<void> {
   set(busy, true)
   try {
-    const answer = await plugin.request('stato.get', undefined, { timeoutMs: 60_000 })
+    const answer = await plugin.request('stato.get', { locale: env.locale }, { timeoutMs: 60_000 })
     set(data, answer)
     set(failure, null)
   } catch (error) {
@@ -40,18 +25,17 @@ async function loadStato(): Promise<void> {
   }
 }
 
-/** Il pulsante rilegge tutto: lo stato subito, gli aggiornamenti dopo, perché sono più lenti. */
 async function load(): Promise<void> {
   await Promise.all([loadStato(), loadAggiornamenti(), loadOrca()])
 }
 
-/** Gira una volta prima del primo disegno. */
 export function setup(ctx: PanelContext): void {
   listenAggiornamenti(ctx)
   void load()
 }
 
 export default function StatoPanel() {
+  const lang = langOf(env.locale)
   const stato = read(data)
   const problem = read(failure)
   const loading = read(busy)
@@ -66,19 +50,19 @@ export default function StatoPanel() {
             size="xs"
             variant="ghost"
             icon="refresh"
-            tooltip="Rileggi lo stato dal motore"
+            tooltip={pick(lang, 'Rileggi lo stato dal motore', 'Reload status from engine')}
             disabled={loading}
             onPress={load}
           >
-            Rileggi
+            {pick(lang, 'Rileggi', 'Refresh')}
           </Button>
         </Row>
       </Row>
 
-      {loading && !stato ? <Spinner label="Leggo il motore" /> : null}
+      {loading && !stato ? <Spinner label={pick(lang, 'Leggo il motore', 'Reading engine')} /> : null}
 
       {problem ? (
-        <Callout tone="danger" title="Il pannello non ha risposto">
+        <Callout tone="danger" title={pick(lang, 'Il pannello non ha risposto', 'Panel did not respond')}>
           <Text size="xs">{problem}</Text>
         </Callout>
       ) : null}
@@ -87,71 +71,73 @@ export default function StatoPanel() {
 
       {stato && stato.engine.found ? (
         <Stack gap="md">
-          {stato.alignment ? <Alignment stato={stato} /> : null}
+          {stato.alignment ? <Alignment stato={stato} lang={lang} /> : null}
           <Aggiornamenti />
-          {stato.doctor ? <Doctor stato={stato} /> : null}
+          {stato.doctor ? <Doctor stato={stato} lang={lang} /> : null}
           {stato.error ? (
-            <Callout tone="warning" title="Il motore ha risposto a metà">
+            <Callout tone="warning" title={pick(lang, 'Il motore ha risposto a metà', 'Partial engine response')}>
               <Text size="xs">{stato.error}</Text>
             </Callout>
           ) : null}
-          <Connettori stato={stato} />
+          <Connettori stato={stato} lang={lang} />
           <PreparazioneOrca />
-          <Details stato={stato} />
+          <Details stato={stato} lang={lang} />
         </Stack>
       ) : null}
     </Stack>
   )
 }
 
-function Alignment({ stato }: { stato: Stato }) {
+function Alignment({ stato, lang }: { stato: Stato; lang: Lang }) {
   const alignment = stato.alignment
   if (!alignment) return null
   if (alignment.aligned) {
-    return <Callout tone="success" title="Tutto è allineato" />
+    return <Callout tone="success" title={pick(lang, 'Tutto è allineato', 'Everything is aligned')} />
   }
   const count = alignment.pending.length
   return (
-    <Callout tone="warning" title="Qualcosa non è allineato">
+    <Callout tone="warning" title={pick(lang, 'Qualcosa non è allineato', 'Out of sync')}>
       <Stack gap="xs">
         <Text size="xs">
           {count === 1
-            ? 'Il motore sistemerà una cosa al prossimo allineamento.'
-            : `Il motore sistemerà ${count} cose al prossimo allineamento.`}
+            ? pick(lang, 'Il motore sistemerà una cosa al prossimo allineamento.', 'The engine will fix 1 item on the next sync.')
+            : pick(lang, `Il motore sistemerà ${count} cose al prossimo allineamento.`, `The engine will fix ${count} items on the next sync.`)}
         </Text>
         {count === 0 ? (
           <Text size="xs" muted>
-            Il motore vede una differenza ma non dice quale.
+            {pick(lang, 'Il motore vede una differenza ma non dice quale.', 'The engine sees drift without details.')}
           </Text>
         ) : null}
         {alignment.attention > 0 ? (
           <Text size="xs" muted>
             {alignment.attention === 1
-              ? 'Una cosa da guardare.'
-              : `${alignment.attention} cose da guardare.`}
+              ? pick(lang, 'Una cosa da guardare.', '1 item to review.')
+              : pick(lang, `${alignment.attention} cose da guardare.`, `${alignment.attention} items to review.`)}
           </Text>
         ) : null}
         <Text size="xs" muted>
-          Per vederle adesso, lancia nexgen plan in un terminale.
+          {pick(lang, 'Per vederle adesso, lancia nexgen plan in un terminale.', 'Run nexgen plan in a terminal to see details now.')}
         </Text>
       </Stack>
     </Callout>
   )
 }
 
-function Doctor({ stato }: { stato: Stato }) {
+function Doctor({ stato, lang }: { stato: Stato; lang: Lang }) {
   const doctor = stato.doctor
   if (!doctor) return null
   return (
     <Stack gap="xs">
       <Row gap="xs" align="center" wrap>
         <Text size="sm" weight="semibold">
-          Controllo della macchina
+          {pick(lang, 'Controllo della macchina', 'Machine check')}
         </Text>
         <Badge tone={doctor.healthy ? 'success' : 'warning'}>
-          {`${doctor.ok} a posto, ${doctor.warnings} da guardare`}
+          {pick(lang, `${doctor.ok} a posto, ${doctor.warnings} da guardare`, `${doctor.ok} ok, ${doctor.warnings} warnings`)}
         </Badge>
-        {doctor.broken > 0 ? <Badge tone="danger">{`${doctor.broken} rotti`}</Badge> : null}
+        {doctor.broken > 0 ? (
+          <Badge tone="danger">{pick(lang, `${doctor.broken} rotti`, `${doctor.broken} broken`)}</Badge>
+        ) : null}
       </Row>
       {doctor.first?.message ? (
         <Text size="xs" muted>
@@ -159,23 +145,29 @@ function Doctor({ stato }: { stato: Stato }) {
         </Text>
       ) : null}
       {doctor.first?.action ? (
-        <Text size="xs">Per sistemare: {doctor.first.action}</Text>
+        <Text size="xs">
+          {pick(lang, 'Per sistemare:', 'To fix:')} {doctor.first.action}
+        </Text>
       ) : null}
     </Stack>
   )
 }
 
-function Connettori({ stato }: { stato: Stato }) {
+function Connettori({ stato, lang }: { stato: Stato; lang: Lang }) {
   return (
     <Stack gap="xs">
       <Text size="sm" weight="semibold">
-        Strumenti per ogni CLI
+        {pick(lang, 'Strumenti per ogni CLI', 'Tools per CLI')}
       </Text>
       {stato.perCli.map((row) => (
         <Row key={row.cli} justify="between" align="center" gap="xs" wrap>
           <Text weight="medium">{row.label}</Text>
           <Text size="xs" muted>
-            {`${row.on} accesi, ${row.onRequest} a richiesta, ${row.off} spenti`}
+            {pick(
+              lang,
+              `${row.on} accesi, ${row.onRequest} a richiesta, ${row.off} spenti`,
+              `${row.on} on, ${row.onRequest} on demand, ${row.off} off`
+            )}
           </Text>
         </Row>
       ))}
@@ -183,28 +175,30 @@ function Connettori({ stato }: { stato: Stato }) {
   )
 }
 
-function Details({ stato }: { stato: Stato }) {
+function Details({ stato, lang }: { stato: Stato; lang: Lang }) {
+  const notRead = pick(lang, 'non letta', 'not read')
   const items: { label: string; value: string | number | null; code?: boolean }[] = [
-    { label: 'Versione', value: stato.version ?? 'non letta' },
-    { label: 'Computer', value: stato.host ?? 'non letto' }
+    { label: pick(lang, 'Versione', 'Version'), value: stato.version ?? notRead },
+    { label: pick(lang, 'Computer', 'Machine'), value: stato.host ?? pick(lang, 'non letto', 'not read') }
   ]
   if (stato.engine.path) {
-    items.push({ label: 'Programma', value: stato.engine.path, code: true })
+    items.push({ label: pick(lang, 'Programma', 'Executable'), value: stato.engine.path, code: true })
   }
   return (
     <Stack gap="xs">
-      <KeyValue label="Dettagli" items={items} />
+      <KeyValue label={pick(lang, 'Dettagli', 'Details')} items={items} />
       <Row gap="xs" align="center">
         <Text size="xs" muted>
-          Ultimo allineamento
+          {pick(lang, 'Ultimo allineamento', 'Last sync')}
         </Text>
         {stato.lastCycle ? (
           <Text size="xs">
-            <RelativeTime at={stato.lastCycle.at} /> {`con ${stato.lastCycle.warnings} da guardare`}
+            <RelativeTime at={stato.lastCycle.at} />{' '}
+            {pick(lang, `con ${stato.lastCycle.warnings} da guardare`, `with ${stato.lastCycle.warnings} warnings`)}
           </Text>
         ) : (
           <Text size="xs" muted>
-            non leggibile
+            {pick(lang, 'non leggibile', 'unavailable')}
           </Text>
         )}
       </Row>

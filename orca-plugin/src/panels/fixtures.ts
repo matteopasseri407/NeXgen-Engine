@@ -1,5 +1,6 @@
 // Dati di prova per i test e per `orca plugin check`: sono la forma di una risposta vera,
 // accorciata a poche voci. Non contengono percorsi personali.
+import { DEFAULT_CLIS } from '../clis'
 import type { Aggiornamenti, OrcaPrep, Stato, Strumenti } from '../types'
 
 export const statoOk: Stato = {
@@ -12,7 +13,7 @@ export const statoOk: Stato = {
   },
   error: null,
   version: '3.4.0',
-  host: 'MatteoPC',
+  host: 'workstation-demo',
   lastCycle: { at: Date.now() - 11 * 60_000, version: '3.4.0', warnings: 3 },
   doctor: {
     healthy: false,
@@ -65,25 +66,33 @@ export const statoAssente: Stato = {
 export const strumentiOk: Strumenti = {
   engine: statoOk.engine,
   error: null,
+  clis: [...DEFAULT_CLIS],
   rows: [
     {
       name: 'firecrawl',
       cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
-      note: 'serve FIRECRAWL_API_KEY'
+      note: 'serve FIRECRAWL_API_KEY',
+      removable: true,
+      removeReason: null
     },
     {
       name: 'playwright',
       cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
-      note: null
+      note: null,
+      removable: true,
+      removeReason: null
     },
     {
       name: 'vault-library',
       cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on' },
-      note: null
+      note: null,
+      removable: false,
+      removeReason: 'Server del motore: non si toglie da qui.'
     }
   ],
   switches: { available: true, note: null },
   waitingKey: ['firecrawl'],
+  missingKeys: [{ name: 'FIRECRAWL_API_KEY', usedBy: ['firecrawl'] }],
   trials: [],
   problems: [],
   skills: [
@@ -108,9 +117,11 @@ export const strumentiOk: Strumenti = {
 export const strumentiAssente: Strumenti = {
   engine: statoAssente.engine,
   error: null,
+  clis: [...DEFAULT_CLIS],
   rows: [],
   switches: { available: false, note: null },
   waitingKey: [],
+  missingKeys: [],
   trials: [],
   problems: [],
   skills: [],

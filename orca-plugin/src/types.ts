@@ -1,8 +1,10 @@
 // Le forme che il worker manda ai pannelli. Stanno qui, in un file solo, perché le leggono
 // protocol.ts (il patto), il worker, i lettori del motore e i due pannelli.
 
-/** Le quattro CLI che il proprietario usa. L'ordine è quello delle colonne. */
-export type CliKey = 'claude' | 'codex' | 'opencode' | 'antigravity'
+/** Chiave di una CLI servita dal motore (letta da `plan --json`). */
+export type CliKey = string
+
+export type CliInfo = { key: CliKey; label: string }
 
 /** Cosa vede una CLI di una voce: la carica, la chiede quando serve, oppure non la prevede. */
 export type CliState = 'on' | 'request' | 'off'
@@ -55,12 +57,16 @@ export type Stato = {
   perCli: CliCounts[]
 }
 
-/** Una riga dell'elenco strumenti: un server, una volta sola, con le quattro CLI in colonna. */
+/** Una riga dell'elenco strumenti: un server, una volta sola, con le CLI in colonna. */
 export type ToolRow = {
   name: string
   cells: Record<CliKey, CliState>
   /** Per esempio "serve FIRECRAWL_API_KEY", oppure "in prova". */
   note: string | null
+  /** Vero se si può togliere dal pannello (`nexgen mcp remove`); falso per i server del motore o in prova. */
+  removable: boolean
+  /** Motivo mostrato quando `removable` è falso. */
+  removeReason: string | null
 }
 
 /** Una riga dell'elenco skill. */
@@ -76,14 +82,20 @@ export type SkillRow = {
 /** Se gli interruttori si possono usare con il motore che c'è su questa macchina. */
 export type Switches = { available: boolean; note: string | null }
 
+/** Una chiave d'ambiente richiesta da uno o più server MCP e mancante su questa macchina (solo nome). */
+export type MissingKey = { name: string; usedBy: string[] }
+
 /** La risposta del pannello "Strumenti e skill". */
 export type Strumenti = {
   engine: Engine
   error: string | null
+  clis: CliInfo[]
   rows: ToolRow[]
   switches: Switches
   /** Le voci che aspettano una variabile d'ambiente per accendersi. */
   waitingKey: string[]
+  /** Chiavi mancanti lette da `nexgen secret status --json` (solo nomi). */
+  missingKeys: MissingKey[]
   /** Le voci in prova su questa macchina, con quanto resta. */
   trials: string[]
   /** Quello che il motore dice di non riuscire a incastrare. */
@@ -95,6 +107,21 @@ export type Strumenti = {
 /** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */
 export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on: boolean }
 
+/** Cosa il pannello chiede per togliere un server MCP. */
+export type RemoveInput = { name: string }
+
+/** Cosa il pannello chiede per aggiungere un server MCP. Mai un valore segreto, solo nomi di variabili. */
+export type McpAddInput = {
+  name: string
+  transport: 'command' | 'url'
+  command?: string
+  args?: string
+  url?: string
+  authEnv?: string
+  targets: CliKey[]
+  eager?: boolean
+}
+
 /**
  * La risposta a una prova o a un'esecuzione. `sentence` è una frase già pronta da mostrare;
  * quando va male c'è anche il rimedio.
@@ -102,6 +129,8 @@ export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on
 export type ToggleResult =
   | { ok: true; changed: boolean; sentence: string; needsSync: boolean; applied: boolean | null; reason: string | null }
   | { ok: false; sentence: string; remedy: string }
+
+export type RemoveResult = ToggleResult
 
 /**
  * Quello che `mcp target` e `skill target` stampano con --json (scritto dal motore, ramo

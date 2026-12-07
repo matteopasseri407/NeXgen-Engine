@@ -114,7 +114,7 @@ async function waitForEnd(live: Awaited<ReturnType<typeof mountWorker>>): Promis
 
 test('aggiorna: le righe di avanzamento arrivano una alla volta, la fine dice la versione', async () => {
   await withEngine([{ match: 'update --yes --json', errLines: ['1/6 Cerco la versione...', '3/6 Porto il codice...', 'una riga che non è un passo'], out: JSON.stringify(UPDATE_DONE) }], async (live, calls) => {
-    const start = (await live.request('aggiornamento.avvia')) as UpdateStart
+    const start = (await live.request('aggiornamento.avvia', { locale: 'it' })) as UpdateStart
     assert.deepEqual(start, { ok: true })
     await waitForEnd(live)
     assert.deepEqual(
@@ -133,7 +133,7 @@ test('aggiorna: le righe di avanzamento arrivano una alla volta, la fine dice la
 
 test('aggiorna: niente da fare è un esito buono che lo dice', async () => {
   await withEngine([{ match: 'update --yes --json', out: JSON.stringify({ ...UPDATE_DONE, to: null, updated: false, available: false, steps: [] }) }], async (live) => {
-    await live.request('aggiornamento.avvia')
+    await live.request('aggiornamento.avvia', { locale: 'it' })
     await waitForEnd(live)
     const end = live.posts.find((post) => post.event === 'aggiornamento.fine')?.payload as { ok: boolean; sentence: string }
     assert.equal(end.ok, true)
@@ -150,7 +150,7 @@ test('aggiorna: se il motore rifiuta, la fine porta la sua frase e il suo rimedi
     error: { step: 'apply', message: 'apply ha superato il tempo', remedy: 'Rilancia con NEXGEN_UPDATE_TIMEOUT_SCALE=3.' }
   }
   await withEngine([{ match: 'update --yes', code: 1, errLines: ['5/6 Riallineo...'], out: JSON.stringify(failed) }], async (live) => {
-    await live.request('aggiornamento.avvia')
+    await live.request('aggiornamento.avvia', { locale: 'it' })
     await waitForEnd(live)
     const end = live.posts.find((post) => post.event === 'aggiornamento.fine')?.payload as { ok: boolean; sentence: string; remedy: string }
     assert.equal(end.ok, false)
@@ -199,7 +199,7 @@ test('vedi e approva: il testo del motore, e il suo rifiuto', async () => {
       { match: 'mcp update --approve maps --json', code: 1, out: JSON.stringify({ ...MCP_CHECK, ok: false, notes: ["Nothing is waiting for 'maps'."] }) }
     ],
     async (live, calls) => {
-      const shown = (await live.request('terzi.vedi', { kind: 'skill', name: 'seo-helper' })) as ThirdResult
+      const shown = (await live.request('terzi.vedi', { kind: 'skill', name: 'seo-helper', locale: 'it' })) as ThirdResult
       assert.ok(shown.ok)
       if (shown.ok) {
         assert.match(shown.text, /^seo-helper: a1b2c3d -> e4f5a6b\nlo script è cambiato\n1 file, \+2 -1 righe:\n {2}SKILL\.md {2}\+2 -1\n\n- vecchio\n\+ nuovo$/)

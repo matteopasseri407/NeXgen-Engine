@@ -1,18 +1,19 @@
-// Accendere o spegnere un server o una skill per una CLI. Un solo lavoro: chiedere al motore
-// prima a vuoto (`--dry-run`), poi davvero, e trasformare la sua risposta in una frase. Il
-// motore decide e scrive; qui non c'è nessuna regola propria.
+// Accendere o spegnere un server o una skill per una CLI.
+import { cliLabel } from './clis'
 import { COMMANDS, safeCli, safeName } from './commands'
-import { CLIS, parse, runEngine } from './nexgen'
+import { langFromInput, needsFour, pick } from './i18n'
+import type { Lang } from './i18n'
+import { parse, runEngine } from './nexgen'
 import type { Run } from './nexgen'
-import { asObject, NEEDS_FOUR, readTarget } from './readers'
+import { asObject, readTarget } from './readers'
 import type { Engine, ToggleInput, ToggleResult } from './types'
 
 /** Controlla quello che arriva dal pannello: il pannello è solo un'interfaccia, non si fida. */
-export function readToggleInput(raw: unknown): ToggleInput | null {
+export function readToggleInput(raw: unknown, allowedClis?: readonly string[]): ToggleInput | null {
   const obj = asObject(raw)
   if (!obj) return null
   const name = safeName(obj.name)
-  const cli = safeCli(obj.cli)
+  const cli = safeCli(obj.cli, allowedClis)
   if (!name || !cli || typeof obj.on !== 'boolean') return null
   if (obj.kind !== 'mcp' && obj.kind !== 'skill') return null
   return { kind: obj.kind, name, cli, on: obj.on }
@@ -22,36 +23,50 @@ function failed(sentence: string, remedy: string): ToggleResult {
   return { ok: false, sentence, remedy }
 }
 
-function engineFailure(run: Extract<Run, { ok: false }>): ToggleResult {
+function engineFailure(run: Extract<Run, { ok: false }>, lang: Lang): ToggleResult {
   if (run.outdated) {
-    return failed(NEEDS_FOUR, "Aggiorna il motore dal pannello Stato, poi riprova.")
+    return failed(
+      needsFour(lang),
+      pick(lang, 'Aggiorna il motore dal pannello Stato, poi riprova.', 'Update the engine from the Status panel, then try again.')
+    )
   }
   return failed(
     run.message,
-    'Premi Rileggi per rileggere l\'elenco. Se il problema resta, lancia nexgen doctor in un terminale.'
+    pick(
+      lang,
+      "Premi Rileggi per rileggere l'elenco. Se il problema resta, lancia nexgen doctor in un terminale.",
+      'Press Refresh to reload the list. If the problem stays, run nexgen doctor in a terminal.'
+    )
   )
 }
 
-export async function runToggle(engine: Engine, raw: unknown, dry: boolean): Promise<ToggleResult> {
-  const input = readToggleInput(raw)
+export async function runToggle(engine: Engine, raw: unknown, dry: boolean, allowedClis?: readonly string[]): Promise<ToggleResult> {
+  const lang = langFromInput(raw)
+  const input = readToggleInput(raw, allowedClis)
   if (!input) {
-    return failed('Il nome della voce o della CLI non è valido, quindi non ho cambiato niente.', 'Premi Rileggi e riprova dalla lista.')
+    return failed(
+      pick(lang, 'Il nome della voce o della CLI non è valido, quindi non ho cambiato niente.', 'The item or CLI name is invalid, so nothing changed.'),
+      pick(lang, 'Premi Rileggi e riprova dalla lista.', 'Press Refresh and try again from the list.')
+    )
   }
   if (!engine.found) {
-    return failed('Non trovo il comando nexgen.', 'Scrivi il percorso in Impostazioni, NeXgen, Percorso di nexgen.')
+    return failed(
+      pick(lang, 'Non trovo il comando nexgen.', 'Cannot find the nexgen command.'),
+      pick(lang, 'Scrivi il percorso in Impostazioni, NeXgen, Percorso di nexgen.', 'Set the path in Settings, NeXgen, nexgen path.')
+    )
   }
   const command =
     input.kind === 'mcp'
       ? dry ? COMMANDS.mcpTargetDry : COMMANDS.mcpTarget
       : dry ? COMMANDS.skillTargetDry : COMMANDS.skillTarget
-  const run = await runEngine(engine, command.build(input.name, input.cli, input.on), command.timeoutMs)
-  if (!run.ok) return engineFailure(run)
+  const run = await runEngine(engine, command.build(input.name, input.cli, input.on), command.timeoutMs, undefined, lang)
+  if (!run.ok) return engineFailure(run, lang)
 
   const payload = readTarget(parse<unknown>(run))
   if (!payload) {
     return failed(
-      'Il motore ha risposto in un modo che il pannello non capisce.',
-      'Non ho cambiato niente di cui sono sicuro: guarda con nexgen mcp plan o nexgen skill list.'
+      pick(lang, 'Il motore ha risposto in un modo che il pannello non capisce.', 'The engine returned a reply the panel does not understand.'),
+      pick(lang, 'Non ho cambiato niente di cui sono sicuro: guarda con nexgen mcp plan o nexgen skill list.', 'Check with nexgen mcp plan or nexgen skill list.')
     )
   }
   return {
@@ -60,13 +75,20 @@ export async function runToggle(engine: Engine, raw: unknown, dry: boolean): Pro
     needsSync: payload.needsSync,
     applied: payload.applied,
     reason: payload.reason,
-    sentence: sentenceFor(input, payload.changed, dry)
+    sentence: sentenceFor(input, payload.changed, dry, lang)
   }
 }
 
-function sentenceFor(input: ToggleInput, changed: boolean, dry: boolean): string {
-  const cli = CLIS.find((item) => item.key === input.cli)?.label ?? input.cli
+function sentenceFor(input: ToggleInput, changed: boolean, dry: boolean, lang: Lang): string {
+  const cli = cliLabel(input.cli)
   const skill = input.kind === 'skill'
+  if (lang === 'en') {
+    const noun = skill ? 'skill' : 'server'
+    const state = input.on ? 'on' : 'off'
+    if (!changed) return `The ${noun} ${input.name} is already ${state} for ${cli}: nothing changes.`
+    if (dry) return `${cli} will turn ${state} the ${noun} ${input.name}. Other CLIs stay unchanged.`
+    return `Done: the ${noun} ${input.name} is now ${state} for ${cli}.`
+  }
   const thing = skill ? 'la skill' : 'il server'
   const state = input.on ? (skill ? 'accesa' : 'acceso') : skill ? 'spenta' : 'spento'
   if (!changed) {

@@ -1,22 +1,33 @@
 // Quello che il pannello dice quando il comando nexgen non c'è: lo usano tutti e due i pannelli.
-import { Callout, Stack, Text } from 'orca'
+import { Callout, env, Stack, Text } from 'orca'
+import { langOf, pick } from '../i18n'
 import type { Engine } from '../types'
 
 export function EngineMissing({ engine }: { engine: Engine }) {
-  const tried = engine.tried.slice(0, 2).join(' oppure ')
+  const lang = langOf(env.locale)
+  const tried = engine.tried.slice(0, 2).join(pick(lang, ' oppure ', ' or '))
   return (
-    <Callout tone="warning" title="Il motore non risponde">
+    <Callout tone="warning" title={pick(lang, 'Il motore non risponde', 'The engine is not responding')}>
       <Stack gap="xs">
-        <Text size="sm">Non trovo il comando nexgen, quindi non c'è niente da leggere.</Text>
+        <Text size="sm">
+          {pick(
+            lang,
+            "Non trovo il comando nexgen, quindi non c'è niente da leggere.",
+            'Cannot find the nexgen command, so there is nothing to read.'
+          )}
+        </Text>
         {engine.refused ? <Text size="xs">{engine.refused}</Text> : null}
         {tried ? (
           <Text size="xs" muted>
-            Ho guardato qui: {tried}
+            {pick(lang, 'Ho guardato qui:', 'Checked:')} {tried}
           </Text>
         ) : null}
         <Text size="xs">
-          Se il motore è installato, scrivi il percorso del comando in Impostazioni, NeXgen, Percorso di
-          nexgen. Se non lo è, installalo con install.ps1 e riapri questo pannello.
+          {pick(
+            lang,
+            'Se il motore è installato, scrivi il percorso del comando in Impostazioni, NeXgen, Percorso di nexgen. Se non lo è, installalo con install.ps1 e riapri questo pannello.',
+            'If the engine is installed, set the path in Settings, NeXgen, nexgen path. Otherwise install it and reopen this panel.'
+          )}
         </Text>
       </Stack>
     </Callout>
