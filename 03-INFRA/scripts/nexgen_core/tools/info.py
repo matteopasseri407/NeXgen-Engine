@@ -302,7 +302,8 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
     out.append(f"  {C_SLATE}• Health/Doctor:{C_RESET} {C_GREEN}● {info['doctor']}{C_RESET}")
     out.append("")
     out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
-    out.append(f"  {C_DIM}Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix{C_RESET}")
+    footer = t("Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix")
+    out.append(f"  {C_DIM}{footer}{C_RESET}")
     out.append("")
 
     return "\n".join(out)

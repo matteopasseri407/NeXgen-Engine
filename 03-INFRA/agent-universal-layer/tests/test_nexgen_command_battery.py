@@ -10,6 +10,7 @@ import argparse
 import io
 import json
 import re
+import shutil
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -17,6 +18,7 @@ from pathlib import Path
 import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
+REAL_UL = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -53,7 +55,7 @@ def _paths(parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()) -> lis
 
 
 def _words(text: str) -> set[str]:
-    return set(re.findall(r"[a-zà-ù]+", re.sub(r"`[^`]*`|'[^']*'|\w+(?:-\w+)+|--?\w+", " ", text.casefold())))
+    return set(re.findall(r"[a-zà-ù]+", re.sub(r"\S*[\\/]\S*|`[^`]*`|'[^']*'|\w+(?:-\w+)+|--?\w+", " ", text.casefold())))
 
 
 def _call(argv: list[str], lang: str) -> tuple[int, str, str]:
@@ -207,3 +209,28 @@ def test_init_json_prints_nothing_for_a_person_on_stderr(sandbox, monkeypatch):
     assert err.strip() == "", err
     assert isinstance(payload["text"], list) and payload["text"], "the human text must travel inside the JSON"
     assert code in (0, 1)
+
+
+#: Read-only commands a person runs often: their output must not mix the two languages either.
+OUTPUT_COMMANDS = [
+    ["plan"], ["info"], ["inventory"], ["doctor"], ["skill", "list"], ["mcp", "list"], ["mcp", "plan"],
+    ["mcp", "add", "probe-server", "--command", "probe-cmd", "--dry-run"], ["thirdparty", "status"],
+    ["maintainer", "status"], ["vault", "lifecycle"], ["modules", "list"], ["team", "plan"], ["orca", "plan"],
+    ["role"], ["secret", "status"], ["local", "status"], ["sync", "--dry-run"],
+]
+
+
+def test_the_output_of_every_command_speaks_one_language(sandbox, monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "local")
+    engine = sandbox.home / ".nexgen-engine" / "03-INFRA" / "agent-universal-layer"
+    for folder in ("modules", "team", "trust"):  # what a real install has beside the engine
+        shutil.copytree(REAL_UL / folder, engine / folder, dirs_exist_ok=True)
+    problems = []
+    for argv in OUTPUT_COMMANDS:
+        for lang, foreign, label in (("en", ITALIAN_TELLS, "Italian"), ("it", ENGLISH_TELLS, "English")):
+            _code, out, err = _call(argv, lang)
+            mixed = sorted(_words(out + "\n" + err) & foreign)
+            if mixed:
+                lines = [ln.strip()[:110] for ln in (out + "\n" + err).splitlines() if _words(ln) & foreign]
+                problems.append(f"{' '.join(argv)} ({lang}): {label} words {mixed} in {lines[:3]}")
+    assert not problems, "\n".join(problems)

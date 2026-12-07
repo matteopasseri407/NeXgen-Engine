@@ -2399,4 +2399,306 @@ MESSAGES: dict[str, str] = {
         'I connettori che aspettano una chiave non sono stati controllati: {parts}',
     "Not offered: Orca stopped at the first refusal. Run these from a bot's chat:":
         'Non proposti: Orca si è fermato al primo rifiuto. Lancia questi comandi dalla chat di un bot:',
+    "--targets is required: a comma-separated CLI list or the literal 'all'":
+        "--targets è obbligatorio: un elenco di CLI separate da virgola oppure la parola 'all'",
+    'unknown target(s): {unknown} (known: {known})':
+        'destinazioni sconosciute: {unknown} (note: {known})',
+    '--targets selected no runtime':
+        '--targets non ha scelto nessun assistente',
+    "'{name}' is not a safe manifest key (letters, digits, dot, dash, underscore)":
+        "'{name}' non è un nome valido per il manifest (lettere, cifre, punto, trattino, sottolineatura)",
+    'give exactly one of --command/--url':
+        'indica una sola tra --command e --url',
+    '--command must be a plain string':
+        '--command deve essere un testo semplice',
+    '--url must be an http(s) URL':
+        '--url deve essere un indirizzo http(s)',
+    '--auth-env only applies to an http server: with --command it would be silently dropped. Pass credentials through --env instead.':
+        '--auth-env vale solo per un server http: con --command verrebbe ignorato in silenzio. Passa le credenziali con --env.',
+    '--env only applies to a stdio server: with --url it would be silently dropped. Pass headers via --auth-env.':
+        '--env vale solo per un server stdio: con --url verrebbe ignorato in silenzio. Passa gli header con --auth-env.',
+    '--auth-env must name a real environment variable (letters, digits, underscore)':
+        "--auth-env deve nominare una vera variabile d'ambiente (lettere, cifre, sottolineatura)",
+    '--readonly only means something behind the gateway (the default), not with --eager':
+        '--readonly ha senso solo dietro il gateway (il predefinito), non con --eager',
+    'refused: {reason}':
+        'rifiutato: {reason}',
+    "'{name}' is already declared in the manifest: edit it by hand.":
+        "'{name}' è già dichiarato nel manifest: modificalo a mano.",
+    "'{name}' is retired: remove it from retired_servers first if you really mean to bring it back.":
+        "'{name}' è ritirato: toglilo prima da retired_servers se vuoi davvero riportarlo.",
+    "dry run (nothing written). Stub to add under 'servers:':\n{stub}":
+        "prova a vuoto (non è stato scritto niente). Bozza da aggiungere sotto 'servers:':\n{stub}",
+    '--env entries must be KEY=VALUE, got {pair}':
+        'le voci di --env devono essere CHIAVE=VALORE, ricevuto {pair}',
+    '{key}=${{...}} must name a real environment variable (letters, digits, underscore)':
+        "{key}=${{...}} deve nominare una vera variabile d'ambiente (lettere, cifre, sottolineatura)",
+    'the entry {key} looks like a credential: pass an environment reference instead, {key}=${{SOME_VAR}}':
+        "la voce {key} sembra una credenziale: passa invece un riferimento a una variabile d'ambiente, {key}=${{SOME_VAR}}",
+    'cannot read the manifest ({error}); fix it before adding':
+        'non riesco a leggere il manifest ({error}); sistemalo prima di aggiungere',
+    'Launcher shims, scheduler units and modules: idempotent self-repair phases; on an aligned machine they write nothing.':
+        'Comandi, unità del pianificatore e moduli: fasi che si riparano da sole e si possono ripetere; su una macchina allineata non scrivono niente.',
+    'The vault is not a Git repository.':
+        'Il Vault non è un repository Git.',
+    'Local-Only mode: no remote to compare against.':
+        'Modalità solo locale: nessun remoto con cui confrontarsi.',
+    "Upstream state not checked (a plan never touches the network); 'nexgen sync' fetches and fast-forwards if behind.":
+        "Il remoto non è stato controllato (un piano non tocca mai la rete); 'nexgen sync' scarica e avanza se sei indietro.",
+    'Git conflict or pending operation: {msg}':
+        'Conflitto Git o operazione in sospeso: {msg}',
+    'Resolve the Git conflict (apply is blocked until then).':
+        "Risolvi il conflitto Git (finché c'è, l'allineamento è bloccato).",
+    'Detached HEAD: apply would refuse to run.':
+        "HEAD staccato: l'allineamento si rifiuterebbe di partire.",
+    'Check out a branch before applying.':
+        'Passa a un ramo prima di allineare.',
+    "Uncommitted changes on {count} tracked files (apply auto-commits the engine's own files, everything else blocks it).":
+        "Modifiche non registrate su {count} file tracciati (l'allineamento registra da solo i file del motore, tutto il resto lo blocca).",
+    'Commit or stash the pending changes.':
+        'Registra o metti da parte le modifiche in sospeso.',
+    'The vault directory does not exist; nothing else was probed.':
+        'La cartella del Vault non esiste; non è stato controllato altro.',
+    'MCP':
+        'MCP',
+    'skill':
+        'skill',
+    'plugin':
+        'plugin',
+    'Plugins installed by the harnesses (their own command updates them)':
+        'Plugin installati dagli assistenti (li aggiorna il loro comando)',
+    'No harness on this machine reports a plugin.':
+        'Nessun assistente di questa macchina riporta un plugin.',
+    "{problem}: that harness' plugins are not listed":
+        "{problem}: i plugin di quell'assistente non sono elencati",
+    '{harness}: disabled':
+        '{harness}: disattivato',
+    '~/.claude/CLAUDE.md holds your own instructions, so Claude Code reads those instead of the canonical AGENTS.md. The engine leaves that file alone.':
+        "~/.claude/CLAUDE.md contiene istruzioni tue, quindi Claude Code legge quelle invece dell'AGENTS.md canonico. Il motore non tocca quel file.",
+    "Decide which one Claude Code should read: move your own lines elsewhere and let 'nexgen sync' write the pointer to {canon}, or keep this file and accept that Claude Code does not load the canonical rules.":
+        "Decidi quale deve leggere Claude Code: sposta altrove le tue righe e lascia che 'nexgen sync' scriva il puntatore a {canon}, oppure tieni questo file e accetta che Claude Code non carichi le regole canoniche.",
+    "OpenCode's global AGENTS.md scope file points elsewhere ({scope}).":
+        'Il file AGENTS.md globale di OpenCode punta altrove ({scope}).',
+    "Run 'nexgen sync' to restore it to canonical.":
+        "Lancia 'nexgen sync' per riportarlo al canonico.",
+    '~/.claude/CLAUDE.md is missing: Claude Code reads no instructions ({claude_file}).':
+        '~/.claude/CLAUDE.md manca: Claude Code non legge nessuna istruzione ({claude_file}).',
+    "Run 'nexgen sync' to write the pointer to {canon}.":
+        "Lancia 'nexgen sync' per scrivere il puntatore a {canon}.",
+    '~/.claude/CLAUDE.md is a symlink that does not name the canonical AGENTS.md file.':
+        "~/.claude/CLAUDE.md è un collegamento che non indica l'AGENTS.md canonico.",
+    "Run 'nexgen sync' to put the pointer at that path.":
+        "Lancia 'nexgen sync' per mettere il puntatore a quel percorso.",
+    'The pointer in ~/.claude/CLAUDE.md names a path that is not the canonical AGENTS.md.':
+        "Il puntatore in ~/.claude/CLAUDE.md indica un percorso che non è l'AGENTS.md canonico.",
+    "Run 'nexgen sync' to refresh the pointer.":
+        "Lancia 'nexgen sync' per aggiornare il puntatore.",
+    "OpenCode's global AGENTS.md is a real file, not the canonical pointer (private derivative?). V2 loads this file, not the 'instructions' array.":
+        "L'AGENTS.md globale di OpenCode è un file vero, non il puntatore canonico (una derivazione privata?). La V2 carica questo file, non l'elenco 'instructions'.",
+    "Verify it references the canonical bootstrap, or restore the pointer with 'nexgen sync'.":
+        "Controlla che richiami l'avvio canonico, oppure ripristina il puntatore con 'nexgen sync'.",
+    'OpenCode is installed but its global AGENTS.md scope file is missing ({scope}).':
+        'OpenCode è installato ma manca il suo file AGENTS.md globale ({scope}).',
+    'OpenCode V2 loads the canonical AGENTS.md scope file':
+        'OpenCode V2 carica il file AGENTS.md canonico',
+    "OpenCode's global AGENTS.md scope file references the canonical bootstrap":
+        "Il file AGENTS.md globale di OpenCode richiama l'avvio canonico",
+    "Could not read OpenCode's global AGENTS.md scope file: {error}":
+        'Non riesco a leggere il file AGENTS.md globale di OpenCode: {error}',
+    'Module catalog valid with {count} modules ({external} external)':
+        'Catalogo dei moduli valido: {count} moduli ({external} esterni)',
+    "'{mid}' is declared but not in the catalog":
+        "'{mid}' è dichiarato ma non è nel catalogo",
+    "'{mid}' declares state '{state}', not supported by the catalog ({supported})":
+        "'{mid}' dichiara lo stato '{state}', che il catalogo non supporta ({supported})",
+    'The module state file declares things the catalog does not: {problems}':
+        'Il file degli stati dei moduli dichiara cose che il catalogo non ha: {problems}',
+    "Run 'nexgen modules list --all' to see the supported states and fix modules.state.yaml.":
+        "Lancia 'nexgen modules list --all' per vedere gli stati supportati e correggi modules.state.yaml.",
+    'The module catalog is invalid: {error}':
+        'Il catalogo dei moduli non è valido: {error}',
+    'Fix agent-universal-layer/modules/modules.yaml and rerun the sync.':
+        "Correggi agent-universal-layer/modules/modules.yaml e rilancia 'nexgen sync'.",
+    'The per-machine module state could not be read: {error}':
+        'Non riesco a leggere gli stati dei moduli di questa macchina: {error}',
+    'Module readiness could not be assessed: {error}':
+        'Non riesco a valutare se i moduli sono pronti: {error}',
+    "Module '{mid}' is not ready: {problems}":
+        "Il modulo '{mid}' non è pronto: {problems}",
+    "Module '{mid}': requirements met ({detail})":
+        "Modulo '{mid}': requisiti soddisfatti ({detail})",
+    "Module '{mid}' healthy: {detail}":
+        "Modulo '{mid}' in salute: {detail}",
+    "Module '{mid}' installed but not working: {detail}":
+        "Modulo '{mid}' installato ma non funziona: {detail}",
+    'Host: {host}':
+        'Macchina: {host}',
+    "Declare or change states with 'nexgen modules set <module> <state>'; possible states per module are listed by 'nexgen modules list --all'.":
+        "Dichiara o cambia gli stati con 'nexgen modules set <modulo> <stato>'; gli stati possibili per ogni modulo li elenca 'nexgen modules list --all'.",
+    "module '{module}' picked up from {repo} for host {host} ({path})":
+        "modulo '{module}' preso da {repo} per la macchina {host} ({path})",
+    'this machine only':
+        'solo questa macchina',
+    'every machine sharing the vault':
+        'ogni macchina che condivide il Vault',
+    'scope: {scope} ({note})':
+        'ambito: {scope} ({note})',
+    'It stays absent until you declare it: nexgen modules set {module} local':
+        'Resta assente finché non lo dichiari: nexgen modules set {module} local',
+    'no longer picked up: {repo} ({path})':
+        'non è più preso: {repo} ({path})',
+    "module '{module}' set to '{state}' ({path})":
+        "modulo '{module}' impostato a '{state}' ({path})",
+    'No modules found: the catalog is missing or unreadable.':
+        'Nessun modulo trovato: il catalogo manca o non si legge.',
+    '{repo} is not registered on this host':
+        '{repo} non è registrato su questa macchina',
+    "unknown module '{module}'. Known: {known}":
+        "modulo '{module}' sconosciuto. Noti: {known}",
+    "module '{module}' does not support state '{state}'. Supported: {supported}":
+        "il modulo '{module}' non supporta lo stato '{state}'. Supportati: {supported}",
+    'declared scope: host':
+        'ambito dichiarato: macchina',
+    'forced with --here':
+        'forzato con --here',
+    '(this machine only: {host} - {why})':
+        '(solo questa macchina: {host} - {why})',
+    'Could not write the state: {error}':
+        'Non riesco a scrivere lo stato: {error}',
+    "Run 'nexgen doctor' to check the engine files, then retry.":
+        "Lancia 'nexgen doctor' per controllare i file del motore, poi riprova.",
+    'The role files are not valid.':
+        'I file dei ruoli non sono validi.',
+    'Check the pack or role name and run the command again.':
+        'Controlla il nome del pacchetto o del ruolo e rilancia il comando.',
+    'The Vault folder {path} does not exist.':
+        'La cartella del Vault {path} non esiste.',
+    "Run 'nexgen init' to set this machine up, or point KNOWLEDGE_VAULT_PATH at the right folder.":
+        "Lancia 'nexgen init' per preparare questa macchina, oppure punta KNOWLEDGE_VAULT_PATH alla cartella giusta.",
+    'Fix the manifest named above (its backup sits beside it), then run the command again.':
+        'Correggi il manifest indicato sopra (il suo backup è accanto), poi rilancia il comando.',
+    'Engine environment: {detail}.':
+        'Ambiente del motore: {detail}.',
+    'Plan for {vault} (engine {version}, branch {branch}, commit {commit})':
+        'Piano per {vault} (motore {version}, ramo {branch}, commit {commit})',
+    'Every essential library can be imported.':
+        'Ogni libreria essenziale si può importare.',
+    'This engine is installed as a package: its own environment is the runtime.':
+        'Questo motore è installato come pacchetto: il suo ambiente è quello in uso.',
+    'STOP: --dry-run and --apply contradict each other; pick one.':
+        'STOP: --dry-run e --apply si contraddicono; scegline una.',
+    'DRIFT: an apply would change or unblock the following:':
+        'DIFFERENZE: un allineamento cambierebbe o sbloccherebbe questo:',
+    '  aligned: {line}':
+        '  allineato: {line}',
+    '  needs attention: {line}':
+        '  richiede attenzione: {line}',
+    '  not checked here: {line}':
+        '  non controllato qui: {line}',
+    'Missing: {names}':
+        'Mancano: {names}',
+    "The private config now has uncommitted changes; publish them with 'nexgen vault push {file}'.":
+        "La configurazione privata ha modifiche non registrate; pubblicale con 'nexgen vault push {file}'.",
+    'the private config could not be read ({path}): {error}':
+        'la configurazione privata non si riesce a leggere ({path}): {error}',
+    'the private config says maintainer: true ({path})':
+        'la configurazione privata dice maintainer: true ({path})',
+    'the private config does not say maintainer: true ({path})':
+        'la configurazione privata non dice maintainer: true ({path})',
+    "no git signing key is configured on this machine (git config user.signingkey, or the keyring's default secret key)":
+        'su questa macchina non è configurata nessuna chiave di firma git (git config user.signingkey, o la chiave segreta predefinita del portachiavi)',
+    'the signing key {key} is a listed release signer':
+        'la chiave di firma {key} è tra i firmatari delle versioni',
+    'the signing key {key} is not in {file} of the installed engine':
+        'la chiave di firma {key} non è in {file} del motore installato',
+    'Read-only KnowledgeVault lifecycle audit.':
+        'Controllo di sola lettura del ciclo di vita del KnowledgeVault.',
+    'YYYY-MM-DD, defaults to today.':
+        'AAAA-MM-GG, di default oggi.',
+    '... +{remaining} more':
+        '... +{remaining} altri',
+    'OK':
+        'OK',
+    'KnowledgeVault lifecycle audit':
+        'Controllo del ciclo di vita del KnowledgeVault',
+    'Date: {date}':
+        'Data: {date}',
+    'Markdown notes: {count}':
+        'Note Markdown: {count}',
+    'Relaxed prefixes: {names}':
+        'Prefissi con regole allentate: {names}',
+    'Generated dirs: {names}':
+        'Cartelle generate: {names}',
+    'Status counts: {counts}':
+        'Conteggio degli stati: {counts}',
+    'This is an audit list, not an automatic deletion list.':
+        'Questo è un elenco da controllare, non un elenco da cancellare in automatico.',
+    '{lines} lines':
+        '{lines} righe',
+    'Generated or bulky payloads':
+        'Contenuti generati o voluminosi',
+    'No frontmatter outside accepted generated paths':
+        'Senza intestazione fuori dai percorsi generati ammessi',
+    'Missing status':
+        'Stato mancante',
+    'Missing type outside relaxed prefixes':
+        'Tipo mancante fuori dai prefissi allentati',
+    'Missing review/update date outside relaxed prefixes':
+        'Data di revisione o aggiornamento mancante fuori dai prefissi allentati',
+    'Non-standard status outside relaxed prefixes':
+        'Stato non standard fuori dai prefissi allentati',
+    'Stale by review date':
+        'Vecchie secondo la data di revisione',
+    'Large notes':
+        'Note lunghe',
+    'Historical or superseded hints near top':
+        'Segnali di nota storica o superata in cima',
+    'Handoff notes still in the vault (delete once the task is done, per AGENTS.md)':
+        'Note di passaggio ancora nel Vault (da cancellare a lavoro finito, come dice AGENTS.md)',
+    "Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix":
+        "Lancia 'nexgen doctor' per la diagnosi completa · 'nexgen modules list' per la matrice dei moduli",
+    'No MCP servers configured outside the manifest':
+        'Nessun server MCP configurato fuori dal manifest',
+    'Every secret reference in the manifest resolves on this machine':
+        'Ogni riferimento a un segreto nel manifest si risolve su questa macchina',
+    'MCP servers configured outside the manifest (kept, never removed): {parts}':
+        'Server MCP configurati fuori dal manifest (tenuti, mai tolti): {parts}',
+    "Adopt them with 'nexgen import --from <cli>' or declare them in mcp/manifest.yaml; add them to orphans_allowlist if they are legitimate.":
+        "Adottali con 'nexgen import --from <cli>' o dichiarali in mcp/manifest.yaml; mettili in orphans_allowlist se sono voluti.",
+    'No unacknowledged MCP orphans ({count} allowlisted)':
+        'Nessun server MCP orfano non riconosciuto ({count} ammessi)',
+    'MCP servers reference secrets this machine does not provide: {parts}':
+        'Dei server MCP citano segreti che questa macchina non ha: {parts}',
+    "Wire them with 'nexgen-secrets set <name>' (shared) or 'set-host <name>' (this host), then materialize.":
+        "Collegali con 'nexgen-secrets set <nome>' (condiviso) o 'set-host <nome>' (solo questa macchina), poi materializzali.",
+    'The MCP manifest could not be read, so secret references were not checked.':
+        'Il manifest MCP non si è potuto leggere, quindi i riferimenti ai segreti non sono stati controllati.',
+    'Some declared MCP dependencies are not provisioned yet: {problems}':
+        'Alcune dipendenze MCP dichiarate non sono ancora pronte: {problems}',
+    "Git-kind dependencies are provisioned lazily at the first server load; run 'nexgen sync' once (or use the server) to provision them.":
+        "Le dipendenze di tipo git si preparano al primo caricamento del server; lancia 'nexgen sync' una volta (o usa il server) per prepararle.",
+    'Every manifest server in Claude Desktop carries the Desktop allow flag':
+        'Ogni server del manifest in Claude Desktop ha il permesso Desktop',
+    'All declared MCP dependencies are satisfied on this machine':
+        'Tutte le dipendenze MCP dichiarate sono soddisfatte su questa macchina',
+    "Claude Desktop is allowed a server that is not declared read-only (the app has no guardrail hooks): {names}. Use 'readonly: true' if it cannot write, or 'desktop_allow: write' if it must.":
+        "A Claude Desktop è permesso un server non dichiarato di sola lettura (l'app non ha ganci di protezione): {names}. Usa 'readonly: true' se non può scrivere, o 'desktop_allow: write' se deve.",
+    "Set 'readonly: true' on those entries only if they really cannot write, otherwise set 'desktop_allow: write'.":
+        "Metti 'readonly: true' su quelle voci solo se davvero non possono scrivere, altrimenti metti 'desktop_allow: write'.",
+    'Claude Desktop never launched here: no allowlist to check':
+        'Claude Desktop non è mai stato avviato qui: nessun elenco di permessi da controllare',
+    'Claude Desktop runs manifest servers without the Desktop allow flag (no guardrail hooks there): {names}':
+        'Claude Desktop usa dei server del manifest senza il permesso Desktop (lì non ci sono ganci di protezione): {names}',
+    "Set 'desktop_allow: true' with 'readonly: true' for a read-only server, 'desktop_allow: write' for one that writes, or remove them from the Desktop config with the app closed.":
+        "Metti 'desktop_allow: true' con 'readonly: true' per un server di sola lettura, 'desktop_allow: write' per uno che scrive, oppure toglili dalla configurazione di Desktop con l'app chiusa.",
+    'Write access in Claude Desktop: {names}':
+        'Accesso in scrittura in Claude Desktop: {names}',
+    'The MCP manifest could not be read, so declared dependencies were not checked.':
+        'Il manifest MCP non si è potuto leggere, quindi le dipendenze dichiarate non sono state controllate.',
+    'The MCP manifest could not be read, so the Desktop allowlist was not checked.':
+        "Il manifest MCP non si è potuto leggere, quindi l'elenco dei permessi Desktop non è stato controllato.",
+    'Could not read the Claude Desktop config: {error}':
+        'Non riesco a leggere la configurazione di Claude Desktop: {error}',
+    'no trust anchor in the installed tree ({file} is missing)':
+        "nessun punto di fiducia nell'albero installato (manca {file})",
 }

@@ -115,6 +115,9 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     # instance) reached the real `systemctl --user` of whoever ran the suite. A test
     # that really wants host mutations has to ask for them.
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
+    # The suite reads the engine's English: a maintainer's Italian system language must not decide what a test sees.
+    # A test about another language says so itself (`i18n.set_language`, or its own NEXGEN_LANG).
+    monkeypatch.setenv("NEXGEN_LANG", "en")
 
 
 @dataclass

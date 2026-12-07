@@ -49,7 +49,7 @@ def check_modules_catalog(engine_root: Path, vault_data: Path) -> CheckOutcome:
             id="modules.catalog",
             severity=Severity.WARN,
             message=t("The module state file declares things the catalog does not: {problems}", problems="; ".join(problems)),
-            action=t("Run 'nexgen modules list' to see the supported states and fix modules.state.yaml."),
+            action=t("Run 'nexgen modules list --all' to see the supported states and fix modules.state.yaml."),
         )
     external = sum(1 for m in catalog.values() if m.source)
     return CheckOutcome(
