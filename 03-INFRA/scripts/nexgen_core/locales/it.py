@@ -1948,6 +1948,8 @@ MESSAGES: dict[str, str] = {
         'Prendi anche una copia diversa da quella del motore (resta in una cartella di copie)',
     "Comma-separated CLIs ({names}) or 'all' (the default)":
         "Assistenti separati da virgola ({names}) oppure 'all' (predefinito)",
+    "Comma-separated CLIs (claude,codex,antigravity,opencode,openclaw,dsh) or 'all' (the default)":
+        "Assistenti separati da virgola (claude,codex,antigravity,opencode,openclaw,dsh) oppure 'all' (predefinito)",
     "Comma-separated CLIs or 'all' (the default)":
         "Assistenti separati da virgola oppure 'all' (predefinito)",
     "Create or repair the environment from the engine's dependency list":
