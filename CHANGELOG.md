@@ -29,6 +29,10 @@ of any engine release.
 - `nexgen orca plan` adds a `local-models` step on a machine that declares local models.
 - The `nexgen-machine-manager` skill answers third-party updates, the engine update (`--check --json`, then `--yes --json`) and local models, and a test fails when a command the skill cites does not exist in the parser.
 - The Orca panel plugin reads the engine's real JSON for the update checks, `--show` and `--approve` (all with `--json`), and shows the engine's own progress lines while it updates.
+- A short help: `nexgen --help` lists a dozen commands in eight groups (Start, See, Align, Update, Switch on and off, Team and Orca, Vault and keys, Local models) in the language of the machine; `nexgen help --all` lists the rest and the old names still work. Every command that writes has `--dry-run` (look, change nothing) and `--json`, every one that can ask has `--yes`, and a test walks the parser to keep it so. `nexgen secret status` says which keys are missing, by name and never a value, and `nexgen doctor` groups what it finds by what to do.
+- Switching a server or a skill on or off takes effect at once: `mcp target`, `skills target`, `mcp add` and `mcp remove` align what they touched and answer with `applied` (and the `reason` and the `remedy` when it is false); `--no-sync` leaves the alignment for one `nexgen sync` after several changes. The Orca panel says so and no longer asks for a sync that already happened.
+- First run in one question: `nexgen init` asks only whether you use other computers or a phone with the same assistants (`--advanced` asks the detailed ones), `--yes` asks nothing, `--json` prints one object with what was done and what is left, and `--dry-run` only checks. The README, `INIT.md`, the docs and the skills say the same commands, and a test fails when a page shows a command or an option the engine does not have.
+- The Vault MCP server is split along its jobs, moving code only; the isolation tests and the smoke test pass unchanged.
 
 ### Removed
 
@@ -61,7 +65,18 @@ of any engine release.
 
 ### Upgrading from 3.4.0
 
-This release removes commands, so a script that calls one of them stops. `nexgen council`, the `council` script and the two Council skills are gone: bots, group chats and their verdicts happen in Orca. `nexgen tool quota`, `nexgen tool usage` and `nexgen openclaw cost` are gone: plan usage and spend are shown by Orca. `nexgen models` is gone: Orca lists and quotes the models. `nexgen local sup` is gone: Orca starts and supervises workers. `nexgen openclaw` and the `dsh` runtimes are gone with their commands. Everything else keeps its name and its flags, and `nexgen doctor` says what this machine still has.
+**What is gone.** `nexgen council` and the Council skills (bots and their verdicts happen in Orca); `nexgen tool quota`, `nexgen tool usage`, `nexgen openclaw cost` and `nexgen models` (Orca shows plan usage, spend and models); `nexgen local sup` (Orca starts and supervises workers); OpenClaw and the `dsh` runtime with their commands; Unsloth Studio; the engine's own update notices; the CDP Chrome tool (`nexgen tool chrome`, the `agent-chrome` launcher). A script that calls one of them stops. Every other command keeps its name and its flags, and the old names still answer.
+
+**What is new.** A short help (`nexgen --help`); `--dry-run`, `--yes` and `--json` on every command that needs them; switches that take effect at once; `nexgen secret status`; a first run in one question (`nexgen init`); `nexgen skills update` and `nexgen mcp update` for third-party items; `nexgen local status|use|stop`; the team of bots (`nexgen team plan`, `nexgen orca plan`) and the second version of the Orca panel; the Vault MCP server for a company; the `nexgen-machine-manager` skill.
+
+**What you do when you update.**
+
+1. Run `nexgen update` (or `nexgen update --yes` from a chat). It installs the release, runs the sync and compares the doctor before and after.
+2. On each computer with a screen, install the Playwright Extension in Chrome once and approve the connection the first time an agent opens the browser (`docs/browser.md`); `nexgen doctor` reminds a machine that has not. A sync removes the old `agent-chrome` launcher and its Windows task by itself.
+3. If your manifest has a `playwright` server that points to the old Playwright CDP wrapper, replace it with `npx -y @playwright/mcp@0.0.86 --extension --background --no-webmcp`.
+4. If `targets` in your manifests still names `dsh` or `openclaw`, remove them: they load without those entries and warn once, and the doctor names the file to edit.
+5. The first time a held third-party skill or MCP server is waiting, the Orca panel and `nexgen skills update --show NAME` show what changes, and it moves only after you approve it (`--approve NAME`, or the button in the panel). Approve in Orca once per item; nothing moves on its own that the guardian held.
+6. Run `nexgen doctor` and do the same update on every other machine.
 
 ## [3.4.0] - 2026-12-06
 
