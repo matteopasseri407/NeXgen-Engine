@@ -1591,4 +1591,12 @@ MESSAGES: dict[str, str] = {
         "Un passo ha superato il tempo concesso. Se questa macchina è solo lenta, rilancia con {env}=3 (ogni limite tre volte più lungo); altrimenti scopri che cosa aspettava il passo '{step}'.",
     "Run 'nexgen doctor' to see what is wrong, then run 'nexgen update --yes' again.":
         "Lancia 'nexgen doctor' per vedere cosa non va, poi rilancia 'nexgen update --yes'.",
+    "A previous update was cut off: 'nexgen update --yes' puts the machine back and updates it.":
+        "Un aggiornamento precedente è stato interrotto: 'nexgen update --yes' rimette a posto la macchina e la aggiorna.",
+    "The previous update (pid {pid}) ended without finishing; nothing was left half done.":
+        "L'aggiornamento precedente (pid {pid}) è finito senza concludere; non ha lasciato niente a metà.",
+    "The previous update to {target} was cut off at step '{step}': putting the machine back on {previous} first.":
+        "L'aggiornamento precedente a {target} è stato interrotto al passo '{step}': prima rimetto la macchina su {previous}.",
+    "Wait for the running update to finish, then run it again.":
+        "Aspetta che l'aggiornamento in corso finisca, poi rilancialo.",
 }

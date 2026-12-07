@@ -12,7 +12,7 @@ import contextlib
 import contextvars
 import os
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -86,10 +86,14 @@ def remedy_for(step: str, exc: BaseException) -> str:
 class StepLog:
     """The numbered steps of one update run."""
 
-    def __init__(self, report: Report, *, total: int, environ: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self, report: Report, *, total: int, environ: Mapping[str, str] | None = None,
+        on_start: Callable[[str], None] | None = None,
+    ) -> None:
         self.report = report
         self.total = total
         self.environ = environ
+        self.on_start = on_start
         self._done = 0
 
     @contextlib.contextmanager
@@ -97,6 +101,8 @@ class StepLog:
         """One step: print its line, run it under its limit, record the outcome, re-raise a failure."""
         self._done += 1
         print(f"{self._done}/{self.total} {message}...", flush=True)
+        if self.on_start is not None:
+            self.on_start(name)
         limit = limit_for(name, self.environ)
         row: dict[str, Any] = {"name": name, "outcome": "running", "seconds": 0.0}
         self.report.steps.append(row)

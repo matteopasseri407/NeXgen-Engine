@@ -37,6 +37,7 @@ alert from the exit code.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import os
@@ -59,7 +60,7 @@ from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError, host_mutation  
 from nexgen_core.paths import resolve_home, resolve_state_dir  # noqa: E402
 from nexgen_core.processes import force_stop_process_tree, no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict, verify_release_tag  # noqa: E402
-from nexgen_core import update_channel, update_window, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_lock, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -457,8 +458,11 @@ def _roll_back(
     target: update_channel.TargetPlan,
     previous_label: str,
     unattended: bool,
+    cut_off: bool = False,
 ) -> int:
     """Undoes an update that failed after the engine moved, and re-applies the old tree.
+
+    `cut_off` is a rollback of an update that a previous run never finished: this run goes on to update again.
 
     Unattended updates always do this: with nobody there, leaving the engine
     half-upgraded meant the next beat read "already at the requested version"
@@ -512,6 +516,8 @@ def _roll_back(
             f"review it and run 'nexgen-update --target {target.label.removeprefix('v')}' to try again.",
             file=sys.stderr,
         )
+    elif cut_off:
+        print(f"Rolled back to {previous_label}; the update starts again from there.", file=sys.stderr)
     else:
         print(f"Rolled back to {previous_label}. Fix the failure above, then run 'nexgen-update' again.", file=sys.stderr)
     return EXIT_ROLLED_BACK
@@ -886,11 +892,13 @@ class _Mutation:
     def __init__(self) -> None:
         self.previous_head = ""
         self.started = False
+        self.journaled = False
 
 
 def _merge_step(
     *, args: argparse.Namespace, engine_repo: Path, data_repo: Path, state_dir: Path,
     target: update_channel.TargetPlan, split_topology: bool, merge_mode: str, mutation: _Mutation,
+    current: str, pin_file: Path | None,
 ) -> str | None:
     """Takes the host lock and merges the target. Returns what the merge printed.
 
@@ -917,6 +925,14 @@ def _merge_step(
         _assert_mergeable(engine_repo, data_repo, target.ref, split_topology=split_topology)
         previous_head = _git(engine_repo, "rev-parse", "HEAD").stdout.strip()
         mutation.previous_head, mutation.started = previous_head, True
+        # Written before the engine moves and removed when the machine is whole again: a run that finds it
+        # knows the one before was cut off between two steps.
+        updater_lock.write_journal(
+            state_dir, previous_head=previous_head, previous_label=_came_from_label(current, previous_head, release=target.release),
+            target_ref=target.ref, target_rev=target.rev, target_label=target.label, target_version=target.version,
+            target_channel=target.channel, release=target.release, pin_file=str(pin_file) if pin_file else None, step="merge",
+        )
+        mutation.journaled = True
         merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
         if merge.returncode != 0:
             _git(engine_repo, "merge", "--abort", check=False)
@@ -958,11 +974,42 @@ def main(
     return _update(args, env, input_fn, Report())
 
 
+def _repair_cut_off_update(
+    cut: dict[str, Any], *, entry: list[str], engine_repo: Path, data_repo: Path, state_dir: Path,
+) -> int:
+    """Puts the machine back on the version a cut-off update started from. 0 when it is whole again.
+
+    The previous run died between two steps, so the engine may be on the new tree with nothing applied. The only
+    state this run can vouch for is the old one: it goes back there, and the update then starts again, clean.
+    """
+    label, previous = str(cut.get("target_label", "?")), str(cut.get("previous_label", "?"))
+    print(t(
+        "The previous update to {target} was cut off at step '{step}': putting the machine back on {previous} first.",
+        target=label, step=cut.get("step", "?"), previous=previous,
+    ))
+    target = update_channel.TargetPlan(
+        channel=str(cut.get("target_channel", "stable")), ref=str(cut.get("target_ref", "")), rev=str(cut.get("target_rev", "")),
+        version=str(cut.get("target_version", "")), label=label, release=bool(cut.get("release", True)),
+    )
+    exc = PostMergeError(f"the previous update to {label} was cut off", previous_head=str(cut.get("previous_head", "")), engine_repo=engine_repo)
+    pin = Path(cut["pin_file"]) if cut.get("pin_file") else None
+    code = _roll_back(
+        exc, entry=entry, data_repo=data_repo, pin_file=pin, state_dir=state_dir, target=target,
+        previous_label=previous, unattended=False, cut_off=True,
+    )
+    if code == EXIT_ROLLED_BACK:
+        updater_lock.clear_journal(state_dir)
+        return 0
+    return code
+
+
 def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[str], str], report: Report) -> int:
     """One update run, step by step. `report` is filled as it goes, whatever the outcome."""
     mutation = _Mutation()
     engine_repo: Path | None = None
     pin_file: Path | None = None
+    state_dir: Path | None = None
+    holding = contextlib.ExitStack()
     try:
         engine_repo, data_repo = resolve_repositories(env)
         entry = _tree_entry(engine_repo)
@@ -970,7 +1017,24 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
         state_dir = _state_dir(env)
         current = _current_version(engine_repo)
         report.from_version = f"v{current}"
-        log = StepLog(report, total=1 if args.check else (7 if split_topology else 6), environ=env)
+        log = StepLog(
+            report, total=1 if args.check else (7 if split_topology else 6), environ=env,
+            on_start=lambda name: updater_lock.mark_step(state_dir, name),
+        )
+        if args.check and updater_lock.read_journal(state_dir):
+            print(t("A previous update was cut off: 'nexgen update --yes' puts the machine back and updates it."))
+        if not args.check:
+            # One update at a time on this machine, the hourly beat's included.
+            left_behind = holding.enter_context(updater_lock.exclusive(state_dir))
+            cut = updater_lock.read_journal(state_dir)
+            if cut:
+                repaired = _repair_cut_off_update(cut, entry=entry, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir)
+                if repaired:
+                    return repaired
+                current = _current_version(engine_repo)  # the repair moved the engine back: this is the version to leave
+                report.from_version = f"v{current}"
+            elif left_behind:
+                print(t("The previous update (pid {pid}) ended without finishing; nothing was left half done.", pid=left_behind.get("pid", "?")))
         channel = update_channel.resolve_channel(args.channel, state_dir, vault_data=data_repo)
         # Before anything is fetched or judged: an automatic update onto a moving
         # branch has no business running while the machine is in use.
@@ -1031,6 +1095,7 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
             merged = _merge_step(
                 args=args, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir,
                 target=target, split_topology=split_topology, merge_mode=merge_mode, mutation=mutation,
+                current=current, pin_file=pin_file,
             )
         if merged is None:
             return 0
@@ -1106,6 +1171,7 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
             )
         _clear_rejected(state_dir)
         _remember_channel(state_dir, target.channel)
+        updater_lock.clear_journal(state_dir)
         report.updated = True
         _report_success(target, post_fail)
         return 0
@@ -1126,16 +1192,28 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
                 f"update interrupted after the merge was started: {safe_error}",
                 previous_head=mutation.previous_head, engine_repo=engine_repo,
             )
-            return _recover_failed_update(
+            code = _recover_failed_update(
                 interrupted, args=args, entry=entry, data_repo=data_repo, pin_file=pin_file,
                 state_dir=state_dir, target=target, report=report,
                 previous_label=_came_from_label(current, mutation.previous_head, release=target.release),
             )
+            if code != EXIT_ROLLBACK_FAILED:
+                updater_lock.clear_journal(state_dir)
+            return code
+        if mutation.journaled:
+            updater_lock.clear_journal(state_dir)  # the merge failed cleanly: nothing moved, nothing to repair
         if isinstance(exc, KeyboardInterrupt):
             print("nexgen-update: interrupted before anything was changed.", file=sys.stderr)
             return 130
         print(f"nexgen-update: ERROR: {safe_error}", file=sys.stderr)
         return exc.exit_code if isinstance(exc, (UpdateRefused, ConfirmationNeeded, LockBusy)) else 1
+    except updater_lock.AlreadyRunning as busy:
+        # The hourly beat meets a manual update (or the other way round): the second one steps aside at once.
+        print(f"nexgen-update: {busy}", file=sys.stderr)
+        report.error = {"step": "lock", "message": str(busy), "remedy": t("Wait for the running update to finish, then run it again.")}
+        return 0 if args.unattended else EXIT_BUSY_MANUAL
+    finally:
+        holding.close()
 
 
 class EngineUpdater:
