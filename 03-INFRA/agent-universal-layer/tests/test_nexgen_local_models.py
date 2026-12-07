@@ -338,6 +338,65 @@ def test_status_reports_two_models_answering_together_as_a_problem(box: Box, cap
             proc.wait()
 
 
+def _start_by_hand(box: Box, *names: str) -> list:
+    """Start the fake models the way a person would: not through `nexgen local use`."""
+    procs = [subprocess.Popen([sys.executable, str(box.tmp / "fake.py"), str(box.ports[n])]) for n in names]
+    deadline = time.monotonic() + 10
+    while not all(_answers(box.ports[n]) for n in names) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    return procs
+
+
+def test_status_names_a_model_started_by_hand_outside_the_lock_with_the_remedy(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"), box.entry("beta"))
+    procs = _start_by_hand(box, "alpha")
+    try:
+        code, out = box.run(capsys, "status")
+        assert code == 0
+        assert out["safe"] is False
+        assert out["outside_the_lock"] == ["alpha"] and out["running_together"] == []
+        assert "outside the lock" in out["problems"][0] and "nexgen local use" in out["problems"][0]
+    finally:
+        for proc in procs:
+            proc.kill()
+            proc.wait()
+
+
+def test_status_flags_both_fields_when_two_models_answer_and_none_is_held(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"), box.entry("beta"))
+    procs = _start_by_hand(box, "alpha", "beta")
+    try:
+        _, out = box.run(capsys, "status")
+        assert out["safe"] is False
+        assert out["running_together"] == ["alpha", "beta"] and out["outside_the_lock"] == ["alpha", "beta"]
+    finally:
+        for proc in procs:
+            proc.kill()
+            proc.wait()
+
+
+def test_status_is_safe_when_nothing_answers_or_the_only_answering_model_is_held(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"))
+    _, idle = box.run(capsys, "status")
+    assert idle["safe"] is True and idle["outside_the_lock"] == [] and idle["problems"] == []
+    box.run(capsys, "use", "alpha")
+    _, held = box.run(capsys, "status")
+    assert held["safe"] is True and held["running_together"] == [] and held["outside_the_lock"] == []
+
+
+def test_status_text_prints_the_problem_and_its_remedy(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"))
+    procs = _start_by_hand(box, "alpha")
+    try:
+        capsys.readouterr()
+        assert cli.main(["status"]) == 0
+        assert "nexgen local use" in capsys.readouterr().out
+    finally:
+        for proc in procs:
+            proc.kill()
+            proc.wait()
+
+
 def test_status_shows_who_is_in_use_until_when(box: Box, capsys) -> None:
     box.declare(box.entry("alpha"))
     _, used = box.run(capsys, "use", "alpha")

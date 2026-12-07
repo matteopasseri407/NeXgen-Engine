@@ -19,8 +19,10 @@ ferma il processo che ha avviato), `health` (un indirizzo locale che risponde qu
 
 Tutti accettano `--json` e stampano un solo oggetto JSON valido, anche in errore. Nessuno fa domande o mette in coda.
 
-- `nexgen local status`: sola lettura. Quale modello dichiarato risponde, quale è in uso e fino a quando, e un
-  problema se due rispondono insieme.
+- `nexgen local status`: sola lettura. Quale modello dichiarato risponde, quale è in uso e fino a quando. `safe` è falso,
+  con i modelli nominati in `running_together` o `outside_the_lock` e il rimedio in `problems`, quando due rispondono
+  insieme o ne risponde uno che `nexgen local use` non tiene (avviato a mano, o con l'uso scaduto). Un bot locale lo
+  legge prima di ogni lavoro.
 - `nexgen local use <nome> [--minutes N] [--force]`: sotto un solo blocco per macchina. Se `<nome>` risponde già,
   rinnova l'uso ed esce. Altrimenti ferma il modello che risponde, avvia `<nome>` staccato dal terminale, aspetta
   `health` e lo dice. Se non parte, ferma ciò che ha avviato e mostra le ultime righe del log.

@@ -19,8 +19,10 @@ and an optional `note`. A command given as one string is refused: nothing goes t
 
 All take `--json` and print one valid JSON object, errors included. None asks a question or waits in a queue.
 
-- `nexgen local status`: read-only. Which declared model answers, which is in use and until when, and a problem
-  if two answer together.
+- `nexgen local status`: read-only. Which declared model answers, which is in use and until when. `safe` is false,
+  with the models named in `running_together` or `outside_the_lock` and the remedy in `problems`, when two answer
+  together or one answers that `nexgen local use` does not hold (started by hand, or its use expired). A local bot
+  reads this before every job.
 - `nexgen local use <name> [--minutes N] [--force]`: under one lock per machine. If `<name>` already answers it
   renews the use and returns. Otherwise it stops the model that answers, starts `<name>` detached from the terminal,
   waits for `health` and says so. If it does not come up, it stops what it started and shows the last log lines.
