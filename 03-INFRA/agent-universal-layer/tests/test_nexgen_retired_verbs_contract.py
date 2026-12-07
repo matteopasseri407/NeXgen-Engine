@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "03-INFRA" / "scripts"))
 
 from nexgen_core import i18n  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.cli import main  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import conventions, main  # noqa: E402 - sys.path shim for cloned checkout
 
 
 def _declared_removed() -> list[tuple[str, ...]]:
@@ -52,3 +52,9 @@ def test_a_removed_command_answers_with_one_line_and_exit_2(argv, extra, capsys)
     assert out == ""
     assert len(err.strip().splitlines()) == 1
     assert "removed" in err
+
+
+def test_a_removed_command_is_declared_as_one_that_changes_nothing():
+    """So a bot that previews or asks for JSON knows there is nothing to preview."""
+    for command in (("usage",), ("bootstrap-alerts",), ("mcp", "bridge"), ("tool", "quota"), ("tool", "usage")):
+        assert command in conventions.HIDDEN_READS
