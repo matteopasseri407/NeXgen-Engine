@@ -134,7 +134,8 @@ def _has_console() -> bool:
     """Whether this Windows process is on a console its children would simply inherit."""
     import ctypes
 
-    return bool(ctypes.windll.kernel32.GetConsoleWindow())
+    windll = getattr(ctypes, "windll", None)  # absent off Windows, where only a test says "nt"
+    return windll is not None and bool(windll.kernel32.GetConsoleWindow())
 
 
 def no_window_kwargs() -> dict[str, Any]:

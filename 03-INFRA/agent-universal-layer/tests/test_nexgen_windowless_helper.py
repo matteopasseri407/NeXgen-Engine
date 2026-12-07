@@ -1,6 +1,7 @@
 """The one helper: flags only for a parent without a console, never for a command typed in a terminal."""
 from __future__ import annotations
 
+import ctypes
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,3 +31,10 @@ def test_a_parent_without_a_console_gets_a_windowless_child(monkeypatch):
 def test_nothing_changes_outside_windows(monkeypatch):
     monkeypatch.setattr(processes, "os", SimpleNamespace(name="posix"))
     assert processes.no_window_kwargs() == {}
+
+
+def test_a_system_without_windll_counts_as_having_no_console(monkeypatch):
+    """A test that only says "nt" runs on Linux, where `ctypes.windll` does not exist."""
+    monkeypatch.setattr(processes, "os", SimpleNamespace(name="nt"))
+    monkeypatch.delattr(ctypes, "windll", raising=False)
+    assert processes.no_window_kwargs()["creationflags"] == 0x08000000
