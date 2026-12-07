@@ -31,6 +31,7 @@ HIDDEN_WRITES = frozenset({
     ("vault", "publish"), ("publish",), ("skills", "bump"), ("mcp", "bump"),
     ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
     ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
+    ("import",), ("stack", "down"), ("vault", "quarantine"),
 })
 HIDDEN_READS = frozenset({
     ("runtime", "check"), ("tool", "now"), ("maintainer", "status"), ("preflight",),
@@ -52,14 +53,11 @@ EXCEPTIONS = {
 
 #: Writing commands still needing a real preview and machine result; never pretend these are complete.
 TODO_WRITES = {
-    ("import",): "Apply writes manifests and needs a machine result.",
     ("config",): "An optional value changes remotes configuration.",
     ("notify",): "The test option sends a desktop alert.",
     ("heartbeat",): "The scheduled beat records liveness and runs maintenance.",
     ("notify-failure",): "Sends an alert and records its delivery state.",
     ("bootstrap-alerts",): "Diagnostics can send and record an alert.",
-    ("vault", "quarantine"): "The delete option removes a quarantine branch.",
-    ("stack", "down"): "Stops containers and needs a real preview and result.",
     ("tool", "update-notifier"): "Changes the update notification setup.",
     ("maintainer", "register"): "Changes maintainer identity and trust configuration.",
 }

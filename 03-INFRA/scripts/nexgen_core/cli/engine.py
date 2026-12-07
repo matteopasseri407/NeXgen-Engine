@@ -19,6 +19,7 @@ from nexgen_core.cli.machine_out import add_write_options
 from nexgen_core.cli.sync_registration import register_plan_and_init, register_runtime
 from nexgen_core.files import atomic_write_text
 from nexgen_core.action_notes import is_error, is_warning  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli.import_cmds import cmd_import
 from nexgen_core.i18n import t
 from nexgen_core.marks import safe_mark as _safe_mark
 from nexgen_core.marks import safe_text
@@ -69,6 +70,7 @@ def _register_sync(sub) -> None:
                    help=t("Print to stdout only (the default; accepted for explicitness)"))
     p.add_argument("--apply", action="store_true",
                    help=t("Write the stubs into the manifest (backup + validation + rollback)"))
+    p.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     p.set_defaults(func=cmd_import)
     p = sub.add_parser("guard", help=t("The recurring alignment cycle (never publishes)"))
     add_write_options(p)
@@ -288,21 +290,6 @@ def cmd_init(args) -> int:
     if getattr(args, "root", None):
         argv.extend(["--root", args.root])
     return bootstrap.main(argv)
-
-
-def cmd_import(args) -> int:
-    from nexgen_core import renderer_cli
-
-    if getattr(args, "apply", False) and getattr(args, "dry_run", False):
-        # Mutually exclusive by hand: the error must name the two flags and
-        # why, and this is where the combination is decided.
-        print(t("STOP: --dry-run and --apply contradict each other; pick one."), file=sys.stderr)
-        return 2
-    target = "claude" if args.source == "claudecode" else args.source
-    argv = ["--adopt", target]
-    if getattr(args, "apply", False):
-        argv.append("--apply")
-    return renderer_cli.main(argv)
 
 
 def cmd_doctor(args) -> int:

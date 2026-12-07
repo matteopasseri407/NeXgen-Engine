@@ -34,7 +34,7 @@ the session.
 6. If `nexgen doctor` reports a quarantine branch (`quarantine/*`), read its
    diff with `nexgen vault quarantine --diff <branch>`, reconcile the intended
    changes into the canonical files, publish with `nexgen vault push`, and remove
-   the branch with `nexgen vault quarantine --delete <branch>`.
+   the branch with `nexgen vault quarantine --delete <branch> --yes`.
 
 In Cloud-Server mode, if the `vault-library` MCP is genuinely unreachable,
 say so and stop: durable facts must not be persisted anywhere else in the
