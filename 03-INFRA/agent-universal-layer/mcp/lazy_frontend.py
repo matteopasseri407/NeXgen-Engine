@@ -35,6 +35,11 @@ MAX_CONCURRENT_REQUESTS = int(os.environ.get("LAZY_MCP_MAX_CONCURRENCY", "32"))
 
 
 def _meta_tools() -> list[dict[str, Any]]:
+    return _meta_tools_read() + _meta_tools_write()
+
+
+def _meta_tools_read() -> list[dict[str, Any]]:
+    """Describe the discovery and read-only tools."""
     return [
         {
             "name": "lazy_list",
@@ -86,6 +91,12 @@ def _meta_tools() -> list[dict[str, Any]]:
                 "additionalProperties": False,
             },
         },
+    ]
+
+
+def _meta_tools_write() -> list[dict[str, Any]]:
+    """Describe the explicit mutation tool."""
+    return [
         {
             "name": "lazy_mutate",
             "description": "Forward a call that may change state, to a lazy server's tool the manifest does not declare read-only. Needs \"confirm\": true after you reviewed the arguments. This is the tool your CLI asks the person about: do not route writes around it.",
@@ -187,6 +198,41 @@ def _error(req_id: Any, code: int, message: str, data: Any = None) -> None:
     _emit({"jsonrpc": "2.0", "id": req_id, "error": err})
 
 
+def _handle_tool(req_id: Any, params: dict[str, Any], waiter) -> None:
+    """Dispatch one requested tool and preserve its reply."""
+    name = params.get("name", "")
+    args = params.get("arguments") or {}
+    if name == "lazy_list":
+        _result(req_id, {"content": [{"type": "text", "text": json.dumps(waiter.index(), ensure_ascii=False)}]})
+        return
+    if name == "lazy_load":
+        res = waiter.load(str(args.get("server", "")), str(args.get("tool", "")))
+        if "error" in res:
+            _result(req_id, {"isError": True, "content": [{"type": "text", "text": res["error"]}]})
+            return
+        _result(req_id, {"content": [{"type": "text", "text": json.dumps(res["tool"], ensure_ascii=False)}]})
+        return
+    if name in ("lazy_call", "lazy_mutate"):
+        res = waiter.call(
+            str(args.get("server", "")), str(args.get("tool", "")),
+            args.get("arguments") or {}, bool(args.get("confirm", False)), via=name,
+        )
+        if isinstance(res, dict) and "error" in res:
+            msg = res["error"] if isinstance(res["error"], str) else res["error"].get("message", "error")
+            _result(req_id, {"isError": True, "content": [{"type": "text", "text": msg}]})
+            return
+        content = []
+        if isinstance(res, dict) and res.get("result"):
+            content = res["result"].get("content") or []
+        hint = res.get("hint") if isinstance(res, dict) else None
+        if hint:
+            content = content + [{"type": "text", "text": f"[hint] {hint}"}]
+        _result(req_id, {"content": content})
+        return
+    _result(req_id, {"isError": True, "content": [{"type": "text", "text": f"unknown tool: {name}"}]})
+    return
+
+
 def _handle(req: dict[str, Any], waiter) -> None:
     method = req.get("method")
     req_id = req.get("id")
@@ -225,37 +271,7 @@ def _handle(req: dict[str, Any], waiter) -> None:
         _result(req_id, {"tools": _meta_tools()}, ttl_ms=LIST_TTL_MS, cache_scope=LIST_CACHE_SCOPE)
         return
     if method == "tools/call":
-        params = req.get("params") or {}
-        name = params.get("name", "")
-        args = params.get("arguments") or {}
-        if name == "lazy_list":
-            _result(req_id, {"content": [{"type": "text", "text": json.dumps(waiter.index(), ensure_ascii=False)}]})
-            return
-        if name == "lazy_load":
-            res = waiter.load(str(args.get("server", "")), str(args.get("tool", "")))
-            if "error" in res:
-                _result(req_id, {"isError": True, "content": [{"type": "text", "text": res["error"]}]})
-                return
-            _result(req_id, {"content": [{"type": "text", "text": json.dumps(res["tool"], ensure_ascii=False)}]})
-            return
-        if name in ("lazy_call", "lazy_mutate"):
-            res = waiter.call(
-                str(args.get("server", "")), str(args.get("tool", "")),
-                args.get("arguments") or {}, bool(args.get("confirm", False)), via=name,
-            )
-            if isinstance(res, dict) and "error" in res:
-                msg = res["error"] if isinstance(res["error"], str) else res["error"].get("message", "error")
-                _result(req_id, {"isError": True, "content": [{"type": "text", "text": msg}]})
-                return
-            content = []
-            if isinstance(res, dict) and res.get("result"):
-                content = res["result"].get("content") or []
-            hint = res.get("hint") if isinstance(res, dict) else None
-            if hint:
-                content = content + [{"type": "text", "text": f"[hint] {hint}"}]
-            _result(req_id, {"content": content})
-            return
-        _result(req_id, {"isError": True, "content": [{"type": "text", "text": f"unknown tool: {name}"}]})
+        _handle_tool(req_id, req.get("params") or {}, waiter)
         return
     _error(req_id, -32601, f"method not found: {method}")
 
