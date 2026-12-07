@@ -12,7 +12,7 @@ what it does not. A blank is a thing the engine does not do for that assistant, 
 | Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json` | three folders it reads | end of session | no compaction event to hook |
 | OpenCode | `~/.config/opencode/AGENTS.md` | `mcp.servers` of its config | shared `~/.agents/skills` | before compaction | no end-of-turn hook |
 | OpenClaw | a marked block on top of each agent workspace's `AGENTS.md` | `mcp.servers` in `~/.openclaw/openclaw.json` | shared `~/.agents/skills` | none | its guard plugin and everything else the engine once ran for it |
-| DeepSeek Harness | `$DSH_HOME/AGENTS.md`, a link to the canonical rules | one patch per profile, see below | shared `~/.agents/skills` | none | its Claude Code hook bridge is an optional package the app does not install |
+| DeepSeek Harness | `$DSH_HOME/AGENTS.md`, a link to the canonical rules | one patch per profile, see below | shared `~/.agents/skills` | start (resumed session) and end of session, only where the profile has the optional hook bridge | no guardrail; no line before compaction (the bridge has no such event) |
 
 Nothing is written for an assistant that is not installed, and `nexgen plan` says in one line why an installed one
 carries no save reminder.
@@ -35,20 +35,73 @@ and the shared skills folder serve all of them. The three privacy switches are w
 owns a complete tree of its own and is not served; a profile the harness has not created yet is served at the first
 sync after it does.
 
-## DeepSeek Harness and OpenCode, seen from the engine
+## DeepSeek Harness: the save reminders need two packages
 
-This is what the engine carries and what the products document. It is not a measure of which answers better or costs
-less: nobody ran a model to write it.
+The app ships no hook of its own. Add the bridge to each profile you want reminded, with the exact version that
+`dsh --version` prints (npm's `latest` tag is an old release):
 
-| | OpenCode | DeepSeek Harness |
+```sh
+dsh plugin --profile headless add @deepseek-ai/dsh-hooks-claude-code@<v> @deepseek-ai/dsh-hook-protocol@<v>
+nexgen sync
+```
+
+The second package is not optional: the bridge imports it and does not bring it. The engine installs neither. It
+adds one row to the profile's patch that points the bridge at `$DSH_HOME/nexgen-hooks/hooks.json`, and takes it back
+with `save_reminders: false` or when the packages are gone. `nexgen plan` says which profiles are linked. Three limits,
+all measured on 0.2.2-rc.5 on Windows:
+
+- A hook runs inside the agent's sandbox and cannot write outside the workspace, so the reminder keeps no state: it
+  reads the session's own log. That needs a `node` on `PATH` with zstd (22.15 or later); an older one stays silent.
+- The end-of-session hook took 3 to 7 seconds to answer.
+- In `headless` the reminder is one more model turn, so the final answer printed is the reply to the reminder. A
+  caller that needs the task's answer reads the earlier `text` event of `--json`.
+
+## DeepSeek Harness through an OpenCode Go subscription
+
+The harness ships an `opencode-go` provider. This patch uses it and switches off every route that would spend the
+DeepSeek prepaid balance; pass it with `--patch`, or put the same entries in a profile's `cordis.patch.yml`:
+
+```yaml
+- id: llm-pi-ai
+  config:
+    providers:
+      opencode-go:
+        apiKeyEnv: OPENCODE_GO_API_KEY
+- id: agent-default-model
+  config: {provider: opencode-go, model: deepseek-v4.1-flash}
+- {id: llm-deepseek, disabled: true}
+- {id: llm-deepseek-account, disabled: true}
+- {id: web-search-deepseek, disabled: true}
+- {id: web-deepseek-api, disabled: true}
+- {id: session-title-llm, disabled: true}
+```
+
+The key is read by name from the environment (`headless`) or the credential store (the other profiles). Unset
+`DEEPSEEK_API_KEY` too: without the patch the default model is the prepaid one. On Windows, give a headless task on
+standard input (`dsh --profile headless - < task.txt`): the launcher is a `.cmd`, and a quoted argument broke it.
+
+Orca starts the harness as `dsh --profile acp`, so a worker needs those entries in the `acp` profile's patch; a model
+is chosen with `--model opencode-go/deepseek-v4.1-flash`, which Orca documents for Chat mode only. This was read from
+Orca's help and bundle, not tried: no worker was started.
+
+## DeepSeek Harness and OpenCode, measured
+
+One run each on 2026-12-07, Windows, `deepseek-v4.1-flash` through OpenCode Go in both, made-up home and project, the
+engine's own render, a harmless stand-in MCP server. It shows what works, not which answers better.
+
+| | OpenCode 2.4.5 | DeepSeek Harness 0.2.2-rc.5 |
 |---|---|---|
-| MCP servers from the manifest | yes | yes, in every served profile |
-| Canonical instructions | yes | yes |
-| Shared skills | yes | yes |
+| Canonical instructions reach the model | yes | yes |
+| A shared skill is visible | yes | yes |
+| An MCP tool is really called | yes, in two steps (it searches the tool first) | yes, directly |
+| One task, no screen | yes, `opencode run --standalone` | yes, `dsh --profile headless` |
+| Time and model requests for the three checks above | 40 s, 3 requests (the time includes starting a private server) | 14 s, 2 requests |
+| Save reminder fires | yes, at a compaction asked through its API (11 s, 1 request); a short worker never compacts | yes, at the end of the session (26 s, 3 requests), after the two packages above |
+| What it needed | `-m opencode-go/deepseek-v4.1-flash`, key already stored | the patch above, task on standard input |
+| Without the right setting | a `deepseek/...` model spends the prepaid balance | the default model spends the prepaid balance |
 | The engine's guardrail | yes, a native plugin | no |
-| Save reminder | before compaction | none |
-| One task, no screen, for a worker | `opencode run` | `dsh --profile headless "task"`: `--json` event stream, `--session-id` to resume, exit code 0 or 1 |
-| Listed by Orca as an agent | yes (`opencode`, `opencode2`) | yes (`dsh`), started as `dsh --profile acp` |
-| Secrets for a server | the config's own references | `${credential:NAME}`, or the launch environment in `headless` |
+| Listed by Orca as an agent | yes (`opencode`, `opencode2`) | yes (`dsh`) |
 
-What this does not settle: model quality, speed and what a task costs on the prepaid balance.
+**For cheap workers, use OpenCode**, always naming an `opencode-go/` model.
+The subscription is built in, the engine's guardrail applies, and Orca passes the model without extra files.
+The harness was quicker here, but one missing patch entry sends it to the prepaid balance.

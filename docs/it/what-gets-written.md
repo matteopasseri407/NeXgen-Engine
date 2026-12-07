@@ -123,11 +123,12 @@ e `skill-filesystem` che porta la base e i tre interruttori di privacy spenti, s
 Electron"), quindi quel profilo si legge dalla riga `mcp-manager` condivisa con `web`, non si stampa; se un server poi
 parta dentro l'app non è provato senza aprirla.
 
-DeepSeek Harness non porta promemoria di salvataggio. La sua superficie di ganci è un ponte,
-`@deepseek-ai/dsh-hooks-claude-code` (e `dsh-hooks-codex`), che rilancia per tutto il processo un file di ganci di Claude
-Code, non per sessione; l'app 0.2.2 non lo installa (è un pacchetto opzionale, aggiunto con `dsh plugin add` a un solo
-profilo), quindi non c'è nulla che il motore possa registrare. `nexgen plan` lo dice in una riga
-(`[save reminders] dsh: ...`) finché l'harness è installato. A fine sessione, salva a mano.
+DeepSeek Harness porta i promemoria di salvataggio solo in un profilo a cui hai aggiunto il ponte opzionale dei ganci e
+la libreria che il ponte importa (vedi [clis.md](clis.md)); il motore non installa né l'uno né l'altra. Lì scrive una
+riga `insert`, `nexgen-save-reminder`, nel `cordis.patch.yml` del profilo (con copia di sicurezza prima) e, in
+`$DSH_HOME/nexgen-hooks/`, `hooks.json`, i due script del promemoria, il testo del briefing e il loro file di
+impostazioni. `save_reminders: false`, o la rimozione dei pacchetti, toglie riga e file alla sync successiva. Senza i
+pacchetti non si scrive nulla, e `nexgen plan` lo dice (`[save reminders] dsh: ...`).
 
 ### Quanto del bootstrap legge ogni CLI
 
