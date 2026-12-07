@@ -1716,6 +1716,12 @@ MESSAGES: dict[str, str] = {
     "Aligning this machine with {target} (nexgen sync)": "Allineo questa macchina a {target} (nexgen sync)",
     "Rebuilding the server stacks this release moved": "Ricostruisco i servizi del server che questa versione ha toccato",
     "Checking the machine after the update": "Controllo la macchina dopo l'aggiornamento",
+    "{target} is installed, but this machine was not aligned with it yet: finishing that now.":
+        "{target} è installata, ma questa macchina non era ancora allineata: finisco adesso.",
+    "This machine is aligned with {target}; the doctor still reports {count} failures: run 'nexgen doctor'.":
+        "Questa macchina è allineata a {target}; il doctor segnala ancora {count} guasti: lancia 'nexgen doctor'.",
+    "This machine is aligned with {target}: the doctor reports no failures.":
+        "Questa macchina è allineata a {target}: il doctor non segnala guasti.",
     "A step ran out of time. If this machine is only slow, run it again with {env}=3 (every limit three times longer); otherwise find what '{step}' was waiting for.":
         "Un passo ha superato il tempo concesso. Se questa macchina è solo lenta, rilancia con {env}=3 (ogni limite tre volte più lungo); altrimenti scopri che cosa aspettava il passo '{step}'.",
     "Run 'nexgen doctor' to see what is wrong, then run 'nexgen update --yes' again.":

@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import keyboard, update_channel, update_window, updater_lock, updater_steps
+from nexgen_core import keyboard, update_channel, update_window, updater_finish, updater_lock, updater_steps
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.lock import EXIT_BUSY_MANUAL
@@ -45,6 +45,7 @@ class UpdateRun:
         self.merge_mode = ""
         self.pre_fail: int | None = None
         self.previous_head = ""
+        self.nothing_to_install = False
 
     def run(self) -> int:
         """`report` is filled as it goes, whatever the outcome."""
@@ -74,7 +75,8 @@ class UpdateRun:
             return 0
         verdict, stopped = self._fetch(channel)
         if stopped is not None:
-            return stopped
+            # Already installed is not the same as already aligned: a cut-off update leaves the second half undone.
+            return updater_finish.finish_alignment(self) if self.nothing_to_install else stopped
         if self.args.check:
             print("\n" + t("Check only. No installed files or branch were changed."))
             return 0
@@ -138,6 +140,7 @@ class UpdateRun:
             self.report.to_version = self.target.label
             u._announce(self.engine_repo, self.data_repo, self.current, self.target)
             if u._stop_if_settled(self.engine_repo, self.current, self.target, args, self.state_dir):
+                self.nothing_to_install = True
                 return None, 0
             self.report.available = True
 
@@ -256,6 +259,7 @@ class UpdateRun:
         u._clear_rejected(self.state_dir)
         u._remember_channel(self.state_dir, self.target.channel)
         updater_lock.clear_journal(self.state_dir)
+        updater_finish.record_aligned(self.state_dir, installed)
         self.report.updated = True
         u._report_success(self.report, self.target, post_fail)
 
