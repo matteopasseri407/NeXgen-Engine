@@ -13,7 +13,6 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core import i18n  # noqa: E402
 from nexgen_core import thirdparty_publish  # noqa: E402
 from nexgen_core import thirdparty_summary as summary  # noqa: E402
-from nexgen_core.depwatch import PinFinding  # noqa: E402
 from nexgen_core.thirdparty_bump import auto_apply  # noqa: E402
 from nexgen_core.thirdparty_update import beat_tiers  # noqa: E402
 
