@@ -172,7 +172,7 @@ riportare l'interruttore a `false` fa tornare i writer classici.
 
 - `~/.config/systemd/user/agent-sync.service` e `agent-sync.timer`, più `agent-heartbeat.service`,
   `agent-heartbeat.timer` e `agent-alert@.service`: timer ricorrenti a livello utente, solo su Linux con systemd.
-  `agent-sync.timer` esegue `agent-sync guard` (pull, rigenerazione dei file di runtime delle CLI, healthcheck, nessun
+  `agent-sync.timer` esegue `nexgen guard` (pull, rigenerazione dei file di runtime delle CLI, healthcheck, nessun
   push) circa ogni 30 minuti. `agent-heartbeat.timer` esegue ogni ora un passaggio di liveness, controllo dipendenze e
   self-upgrade. `agent-alert@.service` parte solo su `OnFailure` dell'unit della guardia, per lanciare un allarme quando
   la guardia ricorrente stessa smette di girare. I nomi delle unit mantengono la grafia storica `agent-sync`,

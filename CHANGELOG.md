@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Linux scheduled sync runs again: the unit written by 4.0.0 and 4.0.1 called `nexgen sync guard`, which the CLI refuses. The next `nexgen sync` or update rewrites it; a drop-in of your own is not touched.
+
 ## [4.0.1] - 2026-12-07
 
 ### Fixed
