@@ -153,6 +153,8 @@ def cmd_team_offer(args) -> int:
     todo = [o for o in offers if o["status"] == "proposed"]
     if not any(o["status"] in ("proposed", "offered", "refused", "failed") for o in offers):
         print(t("Nothing to offer: every role of the team that belongs here is already on Orca."))
+    if todo and any(o["status"] in ("refused", "failed") for o in offers):
+        print(t("Not offered: Orca stopped at the first refusal. Run these from a bot's chat:"))
     for offer in todo:
         print(shlex.join(offer["command"]))
     for offer in offers:

@@ -2397,4 +2397,6 @@ MESSAGES: dict[str, str] = {
         'Saltati (non valgono su questa macchina):',
     'Connectors that wait for a key were not checked: {parts}':
         'I connettori che aspettano una chiave non sono stati controllati: {parts}',
+    "Not offered: Orca stopped at the first refusal. Run these from a bot's chat:":
+        'Non proposti: Orca si è fermato al primo rifiuto. Lancia questi comandi dalla chat di un bot:',
 }
