@@ -56,7 +56,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core.errors import NexgenError  # noqa: E402
 from nexgen_core.files import atomic_write_text  # noqa: E402
 from nexgen_core.i18n import t  # noqa: E402
-from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError, host_mutation  # noqa: E402
+from nexgen_core.lock import EXIT_BUSY_MANUAL  # noqa: E402
 from nexgen_core.updater_errors import (  # noqa: E402,F401
     EXIT_NEEDS_CONFIRMATION, EXIT_REFUSED, EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, ConfirmationNeeded, LockBusy, PostMergeError,
     StepTimeout, UpdateError, UpdateRefused,
@@ -64,7 +64,7 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_memory, updater_repo, updater_rollback, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_memory, updater_merge, updater_repo, updater_rollback, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -469,108 +469,19 @@ def _readable(outcome: tuple, *, label: str) -> None:
         raise UpdateError(f"{label} doctor returned an inconsistent result")
 
 
-class _Mutation:
-    """Where the engine was before the merge, and whether the merge has begun: what a rollback needs."""
-
-    def __init__(self) -> None:
-        self.previous_head = ""
-        self.started = False
-        self.journaled = False
+_Mutation = updater_merge.Mutation
 
 
 def _file_in_use(merge: subprocess.CompletedProcess[str]) -> bool:
-    """True when a failed merge says a program holds a file open: only Windows refuses to replace one."""
-    if not REFUSES_OPEN_FILES:
-        return False
-    text = " ".join((merge.stderr, merge.stdout)).lower()
-    return any(mark in text for mark in ("unable to unlink", "permission denied", "being used by another process"))
+    return updater_merge.file_in_use(_host, merge)
 
 
 def _merge_waiting_for_files(engine_repo: Path, merge_mode: str, target: update_channel.TargetPlan, previous_head: str):
-    """The merge, tried again a few times while a program holds one of the engine's files open.
-
-    An agent CLI, an MCP server started from this tree or the antivirus lets go within seconds. Each failed try is
-    put back first (`merge --abort`, then the tree it started clean from), so a retry never meets a half-new tree.
-    """
-    merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
-    for wait in MERGE_RETRY_SECONDS:
-        if merge.returncode == 0 or not _file_in_use(merge):
-            break
-        _git(engine_repo, "merge", "--abort", check=False)
-        _git(engine_repo, "reset", "--hard", previous_head, check=False)
-        print(t("A program is holding a file of the engine open; trying again in {seconds}s...", seconds=f"{wait:g}"), flush=True)
-        time.sleep(wait)
-        merge = _git(engine_repo, "merge", merge_mode, target.ref, check=False)
-    return merge
+    return updater_merge.merge_waiting_for_files(_host, engine_repo, merge_mode, target, previous_head)
 
 
-def _merge_step(
-    *, args: argparse.Namespace, engine_repo: Path, data_repo: Path, state_dir: Path,
-    target: update_channel.TargetPlan, split_topology: bool, merge_mode: str, mutation: _Mutation,
-    current: str, pin_file: Path | None,
-) -> str | None:
-    """Takes the host lock and merges the target. Returns what the merge printed.
-
-    None means the unattended update gave the lock up to another sync and changed nothing.
-    """
-    lock = host_mutation("nexgen-update", state_dir=state_dir, timeout=UPDATE_LOCK_WAIT_SECONDS)
-    try:
-        lock.acquire()
-    except LockTimeoutError:
-        if args.unattended:
-            print("Another sync is running on this machine; the unattended update is retried on the next beat.")
-            return None
-        raise LockBusy(
-            f"another sync is running on this machine ({lock.lock_path}); retry in a minute"
-        ) from None
-    try:
-        # Whatever the guard did while we waited for the lock or for an
-        # answer at the prompt, the merge needs the state checked above.
-        # The lock covers ONLY the merge: pin (vault-push) and apply run
-        # as child processes that take the same host lock themselves.
-        # Holding it across them would deadlock (lock is not re-entrant
-        # across processes, see lock.host_mutation). A guard cycle racing
-        # between merge and apply is resolved by re-running apply.
-        _assert_mergeable(engine_repo, data_repo, target.ref, split_topology=split_topology)
-        previous_head = _git(engine_repo, "rev-parse", "HEAD").stdout.strip()
-        mutation.previous_head, mutation.started = previous_head, True
-        # Written before the engine moves and removed when the machine is whole again: a run that finds it
-        # knows the one before was cut off between two steps.
-        updater_lock.write_journal(
-            state_dir, previous_head=previous_head, previous_label=_came_from_label(current, previous_head, release=target.release),
-            target_ref=target.ref, target_rev=target.rev, target_label=target.label, target_version=target.version,
-            target_channel=target.channel, release=target.release, pin_file=str(pin_file) if pin_file else None, step="merge",
-        )
-        mutation.journaled = True
-        merge = _merge_waiting_for_files(engine_repo, merge_mode, target, previous_head)
-        if merge.returncode != 0:
-            _git(engine_repo, "merge", "--abort", check=False)
-            ref_moved = _git(engine_repo, "rev-parse", "HEAD").stdout.strip() != previous_head
-            detail = (merge.stderr or merge.stdout or "merge failed").strip()
-            if ref_moved:
-                raise PostMergeError(
-                    f"merge {merge_mode} {target.label} failed after the engine ref moved: {detail}",
-                    previous_head=previous_head, engine_repo=engine_repo,
-                )
-            if _file_in_use(merge):
-                # The engine ref did not move, but a checkout that failed half way has replaced some files:
-                # the tree was clean when the merge began, so putting it back is exact.
-                _git(engine_repo, "reset", "--hard", previous_head, check=False)
-            _assert_clean(engine_repo, label="engine after failed merge")
-            if _git(engine_repo, "rev-parse", "--quiet", "--verify", "MERGE_HEAD", check=False).returncode == 0:
-                raise UpdateError("failed merge cleanup left an active merge")
-            mutation.started = False
-            hint = (
-                t(" A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.")
-                if _file_in_use(merge) else ""
-            )
-            raise UpdateError(
-                f"merge {merge_mode} {target.label}: {detail}\n"
-                f"The merge was rolled back; {engine_repo} is still at {previous_head[:9]}.{hint}"
-            )
-        return merge.stdout
-    finally:
-        lock.release()
+def _merge_step(*, args: argparse.Namespace, engine_repo: Path, data_repo: Path, state_dir: Path, target: update_channel.TargetPlan, split_topology: bool, merge_mode: str, mutation: _Mutation, current: str, pin_file: Path | None) -> str | None:
+    return updater_merge.merge_step(_host, args=args, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir, target=target, split_topology=split_topology, merge_mode=merge_mode, mutation=mutation, current=current, pin_file=pin_file)
 
 
 def main(
