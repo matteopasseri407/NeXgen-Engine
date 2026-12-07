@@ -222,3 +222,11 @@ def test_the_doctor_runs_the_alignment_check(tmp_path):
     doctor_registry.environment_checks(MagicMock(), lambda name, _check: names.append(name), doc)
 
     assert "orca.alignment" in names
+
+
+def test_a_wrong_file_does_not_take_the_checklist_away_from_the_panel(world, capsys):
+    _write(world, "plugin: {}\n")
+
+    code, out = _found(world, capsys, "orca", "plan", "--json")
+
+    assert code == 0 and out["steps"] and "unknown key 'plugin'" in out["alignment"]["error"]

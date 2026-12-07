@@ -74,7 +74,7 @@ def cmd_orca_plan(args) -> int:
     state = team_plan.read_orca()
     steps = orca_plan.build_steps(core, state, resolve_vault_data(),
                                   plugin_dir=engine_root.parent / orca_plan.PLUGIN_DIRNAME)
-    found, error = _alignment()
+    found, error = _alignment()  # a wrong orca.yaml is said here, and never takes the checklist away
     if args.json:
         payload = {"orca": orca_json(state), "steps": steps}
         if found is not None:
@@ -82,13 +82,13 @@ def cmd_orca_plan(args) -> int:
         if error:
             payload["alignment"] = {"error": error}
         print(json.dumps(payload, indent=2, ensure_ascii=False))
-        return 2 if error else 0
+        return 0
     for step in steps:
         print(f"[{step['status']}] {step['id']} ({step['who']}): {step['command']}")
         if step["note"]:
             print(f"    {step['note']}")
     _print_alignment(found, error)
-    return 2 if error else 0
+    return 0
 
 
 def _run_plugin(argv: tuple[str, ...], binary: str) -> tuple[str, str]:
