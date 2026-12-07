@@ -171,7 +171,9 @@ function launch(url, shim, packagePin, env) {
   const npmCli = npmCliPath();
   const command = npmCli ? process.execPath : 'npm';
   const commandArgs = npmCli ? [npmCli, ...args] : args;
-  const child = spawn(command, commandArgs, { stdio: 'inherit', env });
+  // windowsHide matters when the MCP client started this wrapper with no console: without
+  // it Windows opens a visible one for the child. The inherited streams are unaffected.
+  const child = spawn(command, commandArgs, { stdio: 'inherit', env, windowsHide: true });
 
   const forward = (signal) => child.kill(signal);
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])

@@ -209,19 +209,10 @@ def _spawn_is_windowless(source: str, call: str) -> bool:
 
 
 @pytest.mark.parametrize("name", MCP_WRAPPERS)
-def test_the_flag_is_carried_only_where_it_takes_effect(name):
-    """`windowsHide` hides a console window, and only for a child whose stdio is not inherited.
-
-    Measured on this machine: a Node child with `stdio: 'inherit'` keeps the console it was
-    handed whatever the flag says, while a child with piped stdio and the flag gets a
-    windowless console of its own. So the flag belongs on the npm calls that capture their
-    output (`spawnSync`), and does not belong on the child whose stdio this wrapper forwards:
-    there it is a placebo that reads like a fix. The MCP client gives these wrappers pipes,
-    so a child that inherited from them has no console to show anyway.
-
-    Left as a limit rather than a change: `mcp-http-bridge.mjs` only ever starts a child with
-    inherited stdio, so it carries no flag. Hiding that child would mean taking its stdio
-    away from the MCP protocol stream, which is not this unit's to change.
+def test_every_wrapper_child_hides_its_console(name):
+    """Measured on Windows: a Node with no console opens a visible one for a child it starts
+    with inherited stdio, and `windowsHide` is what keeps it hidden. With captured output the
+    flag is needed for the same reason, so every call carries it.
     """
     source = (MCP_DIR / name).read_text(encoding="utf-8")
     captured = _node_calls(source, "spawnSync")
@@ -229,8 +220,8 @@ def test_the_flag_is_carried_only_where_it_takes_effect(name):
     assert captured or inherited, f"{name} is expected to start at least one child"
     missing = [call for call in captured if not _spawn_is_windowless(source, call)]
     assert not missing, f"{name} captures a child's output without hiding its console: {missing}"
-    placebo = [call for call in inherited if "windowsHide" in call]
-    assert not placebo, f"{name} carries windowsHide on inherited stdio, where it does nothing: {placebo}"
+    bare = [call for call in inherited if not _spawn_is_windowless(source, call)]
+    assert not bare, f"{name} starts a child that can open a console: {bare}"
 
 
 #: The bridge's own pin, and the bearer variable it reads the token from.
@@ -302,9 +293,7 @@ def test_the_flags_really_give_a_child_a_windowless_console(tmp_path):
 def test_the_bridge_still_starts_its_child_unchanged(tmp_path):
     """A real launch through the wrapper itself, with no package and no network.
 
-    The wrapper is untouched by this unit on purpose: it only starts a child with its own
-    stdio, where a console flag does nothing. This smoke is what says leaving it alone was a
-    decision and not an oversight: `npm_execpath` points at a stand-in npm, the child writes
+    The console flag must not take the child's streams away: `npm_execpath` points at a stand-in npm, the child writes
     down the arguments it was given, and the bridge's shim only listens on loopback.
     """
     node = shutil.which("node")
