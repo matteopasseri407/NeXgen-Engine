@@ -68,7 +68,7 @@ def write_auth_json(payload: dict) -> str:
 def _opencode(binary: str, args: list[str], stdin_text: str = ""):
     """Run `opencode auth ...`; None when it cannot run. Its exit code is not trusted, a fresh export decides."""
     try:
-        return subprocess.run([binary, "auth", *args], input=stdin_text, capture_output=True, text=True,
+        return subprocess.run([binary, "auth", *args], input=stdin_text, capture_output=True, text=True, encoding="utf-8",
                               timeout=_TIMEOUT, check=False)
     except (OSError, subprocess.SubprocessError):  # nexgen: allow reason="an OpenCode that cannot run is reported as skipped, never as a failure of the store"
         return None
