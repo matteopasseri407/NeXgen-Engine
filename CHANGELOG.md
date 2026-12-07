@@ -10,6 +10,13 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `orca.yaml`, beside the MCP manifest, names the Orca plugins and bots each computer should have, by computer or role.
+- `nexgen orca apply` brings this computer to it as far as no person is needed; it never approves a plugin that runs code, never removes anything, and only offers bots.
+- `nexgen orca plan` lists what is missing, extra or different, and `nexgen sync` and `nexgen doctor` say it in one line.
+- `nexgen doctor` says what the bots do not see when the Orca service has a configuration folder of its own (`XDG_CONFIG_HOME`), and prints the links.
+
 ## [4.0.1] - 2026-12-07
 
 ### Fixed
