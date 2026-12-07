@@ -7,14 +7,23 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import i18n  # noqa: E402
 from nexgen_core.cli import build_parser
 from nexgen_core.cli.engine import cmd_info  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402
 from nexgen_core.tools.info import get_engine_info, render_info
+
+
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    """The dashboard titles are translated: these tests read the English ones on any machine."""
+    monkeypatch.setattr(i18n, "_language", "en")
 
 
 def test_get_engine_info_structure():
