@@ -1012,7 +1012,8 @@ def test_doctor_summary_with_failures_survives_a_cp850_console(monkeypatch):
     for outcome in broken:
         report.add(outcome)
     monkeypatch.setattr(doctor_mod, "Doctor",
-                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report))
+                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report,
+                                                vault_data=Path("absent"), engine_root=Path("absent")))
     buf = io.BytesIO()
     out = io.TextIOWrapper(buf, encoding="cp850")
     monkeypatch.setattr(sys, "stdout", out)
@@ -1034,7 +1035,8 @@ def test_doctor_human_report_survives_a_cp850_console(monkeypatch):
     report.add(CheckOutcome(id="prova", severity=Severity.BROKEN,
                             message="controllo fallito — da sistemare"))
     monkeypatch.setattr(doctor_mod, "Doctor",
-                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report))
+                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report,
+                                                vault_data=Path("absent"), engine_root=Path("absent")))
     buf = io.BytesIO()
     out = io.TextIOWrapper(buf, encoding="cp850")
     monkeypatch.setattr(sys, "stdout", out)
@@ -1056,7 +1058,8 @@ def test_engine_doctor_command_survives_a_cp850_console(monkeypatch):
     report.add(CheckOutcome(id="prova", severity=Severity.BROKEN,
                             message="controllo fallito — da sistemare"))
     monkeypatch.setattr("nexgen_core.doctor.Doctor",
-                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report))
+                        lambda: SimpleNamespace(run_diagnostics=lambda **k: report,
+                                                vault_data=Path("absent"), engine_root=Path("absent")))
     buf = io.BytesIO()
     out = io.TextIOWrapper(buf, encoding="cp850")
     monkeypatch.setattr(sys, "stdout", out)
