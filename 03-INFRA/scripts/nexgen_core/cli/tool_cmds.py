@@ -112,6 +112,7 @@ def _register_mcp_add(msub) -> None:
     a.add_argument("--eager", action="store_true", help=t("Mount it directly in every CLI instead: for the few servers that must always be there"))
     a.add_argument("--readonly", action="store_true", help=t("Allowlist every tool of this (lazy) server as read-only"))
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Print the stub instead of writing"))
+    a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     a.set_defaults(func=cmd_mcp_add)
 
 
@@ -127,12 +128,12 @@ def _register_mcp_trials(msub) -> None:
         p.add_argument("--targets", default="all", help=t("Comma-separated CLIs or 'all' (the default)"))
         p.add_argument("--readonly", action="store_true", help=t("Allowlist every tool of this server as read-only"))
 
-    a = msub.add_parser("try", help=t("Try a server on this machine only: served by the gateway, not synced, gone by itself after --for hours"))
+    a = msub.add_parser("try", description=t("Try a server on this machine only: served by the gateway, not synced, gone by itself after --for hours"))
     _server_args(a)
     a.add_argument("--for", dest="hours", type=float, default=24.0, help=t("How many hours the trial lasts (default 24, at most 168)"))
     a.set_defaults(func=cmd_mcp_try)
 
-    a = msub.add_parser("trials", help=t("Read-only: the servers on trial here and how long they have left"))
+    a = msub.add_parser("trials", description=t("Read-only: the servers on trial here and how long they have left"))
     a.set_defaults(func=lambda args: __import__("nexgen_core.mcp_trials", fromlist=["cmd_trials"]).cmd_trials())
 
 
@@ -140,15 +141,15 @@ def _register_mcp_inspection(msub) -> None:
     """Read-only views, and the two that start a backend to compare what a CLI serves."""
     from nexgen_core.mcp_placement import CLIS
 
-    a = msub.add_parser("promote", help=t("Keep a trial: write it into the manifest, where it syncs to every machine"))
+    a = msub.add_parser("promote", description=t("Keep a trial: write it into the manifest, where it syncs to every machine"))
     a.add_argument("name")
     a.set_defaults(func=cmd_mcp_promote)
 
-    a = msub.add_parser("drop", help=t("End a trial now"))
+    a = msub.add_parser("drop", description=t("End a trial now"))
     a.add_argument("name")
     a.set_defaults(func=cmd_mcp_drop)
 
-    a = msub.add_parser("list", help=t("Read-only: the servers per CLI as they would render now"))
+    a = msub.add_parser("list", description=t("Read-only: the servers per CLI as they would render now"))
     a.set_defaults(func=cmd_mcp_list)
 
     a = msub.add_parser("plan", help=t("Read-only: which server is mounted directly, behind the gateway, or absent, per CLI, and why"))
@@ -169,7 +170,7 @@ def _register_mcp_inspection(msub) -> None:
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
     a.set_defaults(func=cmd_mcp_remove)
 
-    a = msub.add_parser("check", help=t("Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)"))
+    a = msub.add_parser("check", description=t("Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)"))
     a.add_argument("--cli", choices=CLIS, help=t("Only this CLI"))
     a.add_argument("--timeout", type=float, default=90.0, help=t("Seconds to wait for the gateway's index (backends are started to build it)"))
     a.add_argument("--direct", action="store_true", help=t("Instead: measure the directly mounted servers (tools and weight of what a CLI loads up front)"))
@@ -267,6 +268,14 @@ def cmd_mcp_add(args) -> int:
         readonly=getattr(args, "readonly", False),
         dry_run=getattr(args, "dry_run", False),
     )
+    if getattr(args, "json", False):
+        from nexgen_core.cli import machine_out
+
+        dry = getattr(args, "dry_run", False)
+        return machine_out.finish(
+            code, {"name": args.name, "changed": not dry, "dry_run": dry, "message": message},
+            error=message, remedy=t("Fix what the message says, then run the same command again; 'nexgen doctor' checks the rest."),
+        )
     print(message)
     return code
 

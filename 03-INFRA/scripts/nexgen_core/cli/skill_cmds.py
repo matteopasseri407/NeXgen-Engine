@@ -29,23 +29,23 @@ def register(sub) -> None:
     q.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
     q.set_defaults(func=cmd_skill_target)
 
-    q = ssub.add_parser("find", help=t("Search for a skill by name or description"))
+    q = ssub.add_parser("find", description=t("Search for a skill by name or description"))
     q.add_argument("terms", nargs="+", help=t("One or more terms, ANDed together"))
     q.set_defaults(func=lambda a: _forward(["find", *a.terms]))
 
-    q = ssub.add_parser("show", help=t("Show a skill's body"))
+    q = ssub.add_parser("show", description=t("Show a skill's body"))
     q.add_argument("name")
     q.set_defaults(func=lambda a: _forward(["show", a.name]))
 
-    q = ssub.add_parser("path", help=t("Print a skill's file path"))
+    q = ssub.add_parser("path", description=t("Print a skill's file path"))
     q.add_argument("name")
     q.set_defaults(func=lambda a: _forward(["path", a.name]))
 
-    q = ssub.add_parser("sync", aliases=["apply"], help=t("Materialize the declared skills"))
+    q = ssub.add_parser("sync", aliases=["apply"], description=t("Materialize the declared skills"))
     q.add_argument("--migrate-legacy", action="store_true", help=t("Quarantine the inherited views"))
     q.set_defaults(func=lambda a: _forward(["apply"] + (["--migrate-legacy"] if a.migrate_legacy else [])))
 
-    q = ssub.add_parser("adopt", help=t("Follow the engine for the skills it ships, instead of keeping frozen copies in the Vault"))
+    q = ssub.add_parser("adopt", description=t("Follow the engine for the skills it ships, instead of keeping frozen copies in the Vault"))
     q.add_argument("names", nargs="*", help=t("Skills to adopt (default: list them)"))
     q.add_argument("--all", action="store_true", help=t("Every copy identical to the engine's"))
     q.add_argument("--force", action="store_true", help=t("Also adopt a copy that differs (it is kept in a backup folder)"))
@@ -53,10 +53,10 @@ def register(sub) -> None:
     q.set_defaults(func=lambda a: __import__("nexgen_core.skill_adopt", fromlist=["main"]).main(
         a.names, all_=a.all, force=a.force, dry_run=a.dry_run))
 
-    q = ssub.add_parser("validate", help=t("Check the manifest without writing anything"))
+    q = ssub.add_parser("validate", description=t("Check the manifest without writing anything"))
     q.set_defaults(func=lambda a: _forward(["validate"]))
 
-    q = ssub.add_parser("index", help=t("Regenerate the skill catalog"))
+    q = ssub.add_parser("index", description=t("Regenerate the skill catalog"))
     q.set_defaults(func=lambda a: _forward(["index"]))
 
     # Third-party updates: `update`, and the older `bump` kept as a hidden alias of it.

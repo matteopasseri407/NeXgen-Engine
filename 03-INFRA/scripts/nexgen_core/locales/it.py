@@ -2149,4 +2149,42 @@ MESSAGES: dict[str, str] = {
         "'nexgen <comando> --help' spiega un comando.",
     'Every command, for whoever works on the engine itself:':
         'Ogni comando, per chi mette le mani nel motore:',
+    'Check and deliberately install a released NeXgen Engine tag.':
+        'Controlla e installa con consapevolezza una versione pubblicata di NeXgen Engine.',
+    'check and show release notes without moving the installed branch':
+        'controlla e mostra le note di versione, senza spostare il motore installato',
+    'confirm the displayed update plan non-interactively':
+        'conferma il piano mostrato, senza fare domande',
+    'install even when the release signature cannot be verified (explicit opt-in, never default)':
+        'installa anche se la firma della versione non si può verificare (solo se lo chiedi tu, mai predefinito)',
+    'apply a released update without a confirmation prompt, but only a patch-level jump (same major.minor); refuses a minor or major release instead of asking':
+        'applica un aggiornamento senza chiedere conferma, ma solo un salto piccolo (stessa major.minor); rifiuta una versione maggiore invece di chiedere',
+    'print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr':
+        "stampa un solo oggetto JSON (from, to, updated, steps, rolled_back, doctor, error); il testo va sull'errore standard",
+    'install this released tag instead of the newest one':
+        "installa questa versione invece dell'ultima",
+    'which NeXgen Engine this machine follows: stable (released tags, the default), nightly (the tip of developer, signed and green on the CI gates it requires) or beta (the newest signed commit the full nightly suite proved). The nightly and beta channels are closed on an installation whose private config does not open them. The choice is remembered; without the flag the remembered channel is used':
+        "quale NeXgen Engine segue questa macchina: stable (versioni pubblicate, predefinito), nightly (la punta di developer, firmata e verde nei controlli richiesti) o beta (l'ultimo commit firmato che la prova notturna completa ha superato). Nightly e beta sono chiusi su un'installazione la cui configurazione privata non li apre. La scelta viene ricordata; senza l'opzione si usa il canale ricordato",
+    'remember on this machine how large a jump --unattended may take (a major one never), then exit':
+        'ricorda su questa macchina quanto grande può essere il salto di --unattended (mai una versione maggiore), poi esce',
+    'Apply without asking (it never asks; accepted so a bot can say it)':
+        'Applica senza chiedere (non chiede mai; si accetta perché un bot possa dirlo)',
+    'List what would be published, publish nothing':
+        'Elenca cosa verrebbe pubblicato, senza pubblicare niente',
+    'Output in JSON format: one object saying what changed':
+        'Uscita in JSON: un solo oggetto che dice cosa è cambiato',
+    "Preview only, even with 'apply'":
+        "Solo anteprima, anche con 'apply'",
+    "Run 'nexgen doctor' to see what is wrong, fix it, then run 'nexgen sync' again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va, correggilo, poi rilancia 'nexgen sync'.",
+    'Would publish {count} file(s):':
+        'Pubblicherei {count} file:',
+    'Nothing to publish: the Vault has no unsaved changes.':
+        'Niente da pubblicare: il Vault non ha modifiche non salvate.',
+    "Run 'nexgen doctor' to see what blocks the Vault, then run 'nexgen vault push' again.":
+        "Lancia 'nexgen doctor' per vedere cosa blocca il Vault, poi rilancia 'nexgen vault push'.",
+    "Run 'nexgen vault groom' to preview what it would do, and 'nexgen doctor' if it still fails.":
+        "Lancia 'nexgen vault groom' per vedere cosa farebbe, e 'nexgen doctor' se continua a fallire.",
+    "Fix what the message says, then run the same command again; 'nexgen doctor' checks the rest.":
+        "Correggi ciò che dice il messaggio, poi rilancia lo stesso comando; 'nexgen doctor' controlla il resto.",
 }

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import re
 
 from nexgen_core.i18n import t
 
@@ -102,3 +103,32 @@ def _every_verb(parser: argparse.ArgumentParser) -> list[tuple[str, str]]:
             for choice in action._choices_actions:
                 rows.append((choice.metavar or choice.dest, choice.help or ""))
     return rows
+
+
+def visible_commands(root: argparse.ArgumentParser) -> list[tuple[tuple[str, ...], argparse.ArgumentParser]]:
+    """Every command a person can reach from the help pages, as (path, parser).
+
+    A verb is visible when the page lists it: the top-level ones are those of `person_groups`, and below a
+    visible verb every sub-verb that has a help line (a verb registered without one is hidden, which is how
+    `bump` and the old names stay out of the way). `skill` and `skills` are one command, named `skills`.
+    """
+    top = {name.split()[0] for _title, rows in person_groups() for name, _ in rows} | {"vault", "secret", "skills", "mcp"}
+    found: list[tuple[tuple[str, ...], argparse.ArgumentParser]] = []
+
+    def walk(parser, path):
+        for action in parser._actions:
+            if not isinstance(action, argparse._SubParsersAction):
+                continue
+            listed = {n for a in action._choices_actions for n in re.split(r"[ ()]+", a.metavar or a.dest) if n}
+            done: set[int] = set()
+            for name, child in action.choices.items():
+                if name not in listed or id(child) in done or (not path and name not in top):
+                    continue
+                done.add(id(child))
+                sub = (*path, "skills" if name == "skill" else name)
+                walk(child, sub)
+                if not any(isinstance(a, argparse._SubParsersAction) for a in child._actions):
+                    found.append((sub, child))
+
+    walk(root, ())
+    return found

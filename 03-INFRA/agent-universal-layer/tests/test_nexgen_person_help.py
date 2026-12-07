@@ -128,3 +128,112 @@ def test_a_verb_help_is_also_italian_in_italian(capsys):
     text = capsys.readouterr().out
     for english in ("usage:", "options:", "show this help message and exit"):
         assert english not in text
+
+
+# --- The names: the new one is in the help, the old one still works and is not listed -------------
+
+@pytest.mark.parametrize("old,new", [
+    (["publish", "--help"], ["vault", "push", "--help"]),
+    (["preflight", "--help"], ["plan", "--help"]),
+    (["skills", "bump", "--help"], ["skills", "update", "--help"]),
+    (["mcp", "bump", "--help"], ["mcp", "update", "--help"]),
+])
+def test_an_old_name_reaches_a_real_command(old, new, capsys):
+    i18n.set_language("en")
+    for argv in (old, new):
+        try:
+            code = main(argv)
+        except SystemExit as exit_:
+            code = exit_.code
+        assert code in (0, None), argv
+    capsys.readouterr()
+
+
+def test_upgrades_is_the_same_command_as_update_check():
+    parser = build_parser()
+    parsed = parser.parse_known_args(["upgrades"])[0]
+    assert parsed.func.__name__ == "cmd_upgrades"
+
+
+def test_vault_help_lists_push_and_not_its_old_name(capsys):
+    i18n.set_language("en")
+    with pytest.raises(SystemExit):
+        main(["vault", "--help"])
+    out = capsys.readouterr().out
+    assert "push" in out
+    assert "publish" not in out.replace("Publish the durable work", "")
+
+
+def test_update_help_lists_the_options_in_one_language_and_dry_run(capsys):
+    i18n.set_language("it")
+    with pytest.raises(SystemExit):
+        main(["update", "--help"])
+    out = capsys.readouterr().out
+    assert "--dry-run" in out and "--yes" in out and "--json" in out
+    assert "confirm the displayed" not in out
+
+
+def test_skill_and_skills_are_both_valid_everywhere():
+    parser = build_parser()
+    for plural, singular in (("skills", "skill"),):
+        assert parser.parse_known_args([plural, "list"])[0].func is parser.parse_known_args([singular, "list"])[0].func
+
+
+# --- One convention: --dry-run to look, --yes to not be asked, --json for a machine -----------------
+
+from nexgen_core.cli import conventions  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli.help_text import visible_commands  # noqa: E402 - sys.path shim for cloned checkout
+
+
+def _options(path, parser) -> set[str]:
+    sources = [parser, conventions.forwarded_options().get(path)]
+    return {opt for source in sources if source is not None for a in source._actions for opt in a.option_strings}
+
+
+def _visible():
+    i18n.set_language("en")
+    return {path: parser for path, parser in visible_commands(build_parser())}
+
+
+def test_every_visible_command_is_classified():
+    known = conventions.WRITES | conventions.READS
+    unlisted = sorted(" ".join(p) for p in _visible() if p not in known and p[0] not in ("local",))
+    assert not unlisted, f"classify these in cli/conventions.py (or hide them): {unlisted}"
+
+
+def test_every_listed_command_is_really_visible():
+    visible = _visible()
+    missing = sorted(" ".join(p) for p in (conventions.WRITES | conventions.READS) if p not in visible)
+    assert not missing, missing
+
+
+@pytest.mark.parametrize("path", sorted(conventions.WRITES))
+def test_a_visible_command_that_writes_can_look_first_and_speak_json(path):
+    options = _options(path, _visible()[path])
+    assert "--dry-run" in options, path
+    assert "--json" in options, path
+
+
+@pytest.mark.parametrize("path", sorted(conventions.ASKS))
+def test_a_visible_command_that_can_ask_has_a_yes(path):
+    assert "--yes" in _options(path, _visible()[path]), path
+
+
+@pytest.mark.parametrize("path", sorted(p for p in conventions.READS if p != ("team", "offer")))
+def test_a_visible_command_that_prints_a_result_speaks_json(path):
+    visible = _visible()
+    if path not in visible:
+        pytest.skip("not registered yet")
+    assert "--json" in _options(path, visible[path]), path
+
+
+def test_only_the_known_commands_read_the_keyboard():
+    """A command that waits for an answer needs a `--yes` and a no-keyboard exit; these are the only readers."""
+    engine = SCRIPTS_DIR / "nexgen_core"
+    readers = sorted(
+        str(path.relative_to(engine)).replace("\\", "/") for path in engine.rglob("*.py")
+        if "locales" not in path.parts and any(word in path.read_text(encoding="utf-8") for word in (" input(", "sys.stdin.read", "input_fn("))
+    )
+    # init's questions are guarded by a terminal check; the updater has --yes and exits when there is no keyboard;
+    # thirdparty_bump's prompt is only reached by the old `skills-sync` entry and returns on end of input.
+    assert readers == ["bootstrap_secrets.py", "thirdparty_bump.py", "updater.py"], readers

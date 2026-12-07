@@ -578,23 +578,23 @@ def _confirm(input_fn: Callable[[str], str], *, current: str, target: str) -> bo
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nexgen-update",
-        description="Check and deliberately install a released NeXgen Engine tag.",
+        description=t("Check and deliberately install a released NeXgen Engine tag."),
     )
     parser.add_argument(
-        "--check",
+        "--check", "--dry-run", dest="check",
         action="store_true",
-        help="check and show release notes without moving the installed branch",
+        help=t("check and show release notes without moving the installed branch"),
     )
-    parser.add_argument("--yes", action="store_true", help="confirm the displayed update plan non-interactively")
+    parser.add_argument("--yes", action="store_true", help=t("confirm the displayed update plan non-interactively"))
     parser.add_argument(
         "--allow-unverified",
         action="store_true",
-        help="install even when the release signature cannot be verified (explicit opt-in, never default)",
+        help=t("install even when the release signature cannot be verified (explicit opt-in, never default)"),
     )
     parser.add_argument(
         "--unattended",
         action="store_true",
-        help=(
+        help=t(
             "apply a released update without a confirmation prompt, but only a "
             "patch-level jump (same major.minor); refuses a minor or major "
             "release instead of asking"
@@ -602,14 +602,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--json", action="store_true",
-        help="print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr",
+        help=t("print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr"),
     )
-    parser.add_argument("--target", metavar="vX.Y.Z", help="install this released tag instead of the newest one")
+    parser.add_argument("--target", metavar="vX.Y.Z", help=t("install this released tag instead of the newest one"))
     parser.add_argument(
         "--channel",
         choices=update_channel.CHANNELS,
         default=None,
-        help=(
+        help=t(
             "which NeXgen Engine this machine follows: stable (released tags, the default), "
             "nightly (the tip of developer, signed and green on the CI gates it "
             "requires) or beta (the newest signed commit the full nightly suite proved). "
@@ -620,7 +620,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--set-unattended-ceiling",
         choices=CEILINGS,
-        help="remember on this machine how large a jump --unattended may take (a major one never), then exit",
+        help=t("remember on this machine how large a jump --unattended may take (a major one never), then exit"),
     )
     return parser
 
