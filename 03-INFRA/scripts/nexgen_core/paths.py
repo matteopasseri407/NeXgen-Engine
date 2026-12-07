@@ -393,6 +393,26 @@ def antigravity_configs(home: Path | None = None) -> list[Path]:
     ]
 
 
+def openclaw_config(home: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
+    """OpenClaw's own configuration file, which also carries its MCP servers.
+
+    Precedence follows OpenClaw itself: `$OPENCLAW_CONFIG_PATH` (a file),
+    then `$OPENCLAW_STATE_DIR/openclaw.json`, finally `~/.openclaw/openclaw.json`.
+    The file holds everything OpenClaw knows (models, channels, gateway
+    settings), so the renderer only ever touches the `mcp.servers` table.
+
+    ``env`` is the environment a caller was given: detection and its tests.
+    """
+    values = os.environ if env is None else env
+    explicit = values.get("OPENCLAW_CONFIG_PATH")
+    if explicit:
+        return Path(explicit).expanduser()
+    state_dir = values.get("OPENCLAW_STATE_DIR")
+    if state_dir:
+        return Path(state_dir).expanduser() / "openclaw.json"
+    return resolve_home(home) / ".openclaw" / "openclaw.json"
+
+
 def dsh_home(home: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
     """DeepSeek Harness's home: `$DSH_HOME` wins when set, else `~/.dsh` under `home`.
 

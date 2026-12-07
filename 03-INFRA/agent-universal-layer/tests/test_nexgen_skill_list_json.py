@@ -47,7 +47,7 @@ def test_no_targets_declared_means_every_cli(sandbox):
 
     rows = {row["name"]: row for row in list_payload(home=sandbox.home, vault_data=sandbox.vault)["skills"]}
 
-    assert rows["fake-no-targets"]["targets"] == ["claude", "codex", "antigravity", "opencode"]
+    assert rows["fake-no-targets"]["targets"] == ["claude", "codex", "antigravity", "opencode", "openclaw", "dsh"]
 
 
 def test_a_materialized_skill_says_so(sandbox):

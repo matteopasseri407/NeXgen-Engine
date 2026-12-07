@@ -55,7 +55,7 @@ RETIRED_VERBS: dict[str, str] = {
     "council": "The 'council' verb was removed in NeXgen Engine 4.0: use Orca for a council of bots.",
     "quota": "The 'quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.",
     "models": "The 'models' verb was removed in NeXgen Engine 4.0: Orca lists the models.",
-    "openclaw": "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: OpenClaw is no longer supported.",
+    "openclaw": "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: the engine no longer sets OpenClaw up, and still serves its MCP servers, skills and instructions on every sync.",
 }
 
 

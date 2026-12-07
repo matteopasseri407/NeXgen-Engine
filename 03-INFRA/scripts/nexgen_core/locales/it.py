@@ -1601,8 +1601,8 @@ MESSAGES: dict[str, str] = {
         "Il verbo 'models' è stato tolto nella 4.0 di NeXgen Engine: i modelli li elenca Orca.",
     "The 'chrome' verb was removed: the browser now attaches to your own Chrome through the Playwright Extension (see docs/browser.md).":
         "Il verbo 'chrome' è stato rimosso: il browser ora si collega al tuo Chrome tramite l'estensione Playwright (vedi docs/it/browser.md).",
-    "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: OpenClaw is no longer supported.":
-        "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
+    "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: the engine no longer sets OpenClaw up, and still serves its MCP servers, skills and instructions on every sync.":
+        "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: il motore non prepara più OpenClaw, e a ogni sync ne serve ancora server MCP, skill e istruzioni.",
     "Removed '{name}' from modules.state.yaml: the module catalog does not declare it.":
         "Tolto '{name}' da modules.state.yaml: il catalogo dei moduli non lo dichiara.",
     # --- La squadra di bot --------------------------------------------------
@@ -2334,6 +2334,32 @@ MESSAGES: dict[str, str] = {
     "Would keep {model} running": "Lascerei acceso {model}",
     " and stop: {names}": " e fermerei: {names}",
     # --- DeepSeek Harness and OpenClaw, served again ---
+    'OpenClaw configuration updated':
+        'Configurazione di OpenClaw aggiornata',
+    'OpenClaw configuration not present: nothing rendered for it':
+        'Configurazione di OpenClaw assente: non ho generato nulla per lui',
+    'OpenClaw instructions aligned in {path}':
+        'Istruzioni di OpenClaw allineate in {path}',
+    'OpenClaw instructions at {path} left untouched ({error})':
+        'Istruzioni di OpenClaw in {path} lasciate come sono ({error})',
+    "OpenClaw instructions at {path}: the managed block's markers are incomplete, left untouched":
+        'Istruzioni di OpenClaw in {path}: i segnaposto del blocco gestito sono incompleti, lasciate come sono',
+    'OpenClaw instructions at {path} left untouched: safety backup failed ({error})':
+        'Istruzioni di OpenClaw in {path} lasciate come sono: la copia di sicurezza non è riuscita ({error})',
+    'OpenClaw reads the canonical AGENTS.md from {count} agent workspace(s)':
+        "OpenClaw legge l'AGENTS.md canonico da {count} spazi di lavoro di agenti",
+    "OpenClaw's AGENTS.md is not aligned in {count} workspace(s): {paths}.":
+        "L'AGENTS.md di OpenClaw non è allineato in {count} spazi di lavoro: {paths}.",
+    "OpenClaw declares workspace folder(s) that don't exist yet: {paths}.":
+        'OpenClaw dichiara cartelle di lavoro che non esistono ancora: {paths}.',
+    "Open OpenClaw once on each agent: it creates the folder, and the next 'nexgen sync' adds the block.":
+        "Apri OpenClaw una volta su ogni agente: crea la cartella, e il prossimo 'nexgen sync' aggiunge il blocco.",
+    "Could not read OpenClaw's instructions at {path}: {error}":
+        'Non riesco a leggere le istruzioni di OpenClaw in {path}: {error}',
+    "Workspace folders OpenClaw declares but don't exist yet: {paths}":
+        'Cartelle di lavoro che OpenClaw dichiara ma non esistono ancora: {paths}',
+    'OpenClaw has no hook the engine registers: its guardrail plugin was removed, and the reminder went with it. Save by hand at the end of a session':
+        'OpenClaw non ha un gancio che il motore registri: il suo plugin di guardia è stato tolto e il promemoria con lui. Salva a mano a fine sessione',
     "Move your own lines elsewhere and let 'nexgen sync' link {canon}, or keep this file and accept that "
     "{cli_name} does not load the canonical rules.":
         "Sposta altrove le tue righe e lascia che 'nexgen sync' colleghi {canon}, oppure tieni questo file e "
@@ -2346,4 +2372,8 @@ MESSAGES: dict[str, str] = {
         'Puntatore istruzioni {path} non allineato ({error}): {cli} legge le regole canoniche solo attraverso un symlink, e una copia smetterebbe di seguirle',
     "{cli_name}'s user-global instructions ({pointer_file}) are a real file, so {cli_name} reads those instead of the canonical AGENTS.md. The engine leaves it alone.":
         "Le istruzioni user-global di {cli_name} ({pointer_file}) sono un file vero, quindi {cli_name} legge quelle invece degli AGENTS.md canonici. Il motore lo lascia com'è.",
+    # --- Restored with the DeepSeek Harness / OpenClaw runtimes ---
+    "Run 'nexgen sync' to rewrite the managed block; the text outside it is yours and is never touched.":
+        "Lancia 'nexgen sync' per riscrivere il blocco gestito; il testo fuori dal blocco e' tuo e non viene mai toccato.",
+    # --- Restored with the DeepSeek Harness / OpenClaw runtimes ---
 }

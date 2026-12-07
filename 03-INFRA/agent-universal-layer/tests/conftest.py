@@ -90,6 +90,7 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     for key in (
         "XDG_CONFIG_HOME", "XDG_STATE_HOME", "CODEX_HOME", "NEXGEN_HOME",
         "CLAUDE_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "DSH_HOME", "ANTIGRAVITY_HOME",
+        "OPENCLAW_CONFIG_PATH", "OPENCLAW_STATE_DIR",
         "AGENT_STATE_DIR", "AGENT_VAULT_DATA", "AGENT_ENGINE_ROOT",
         "KNOWLEDGE_VAULT_PATH", "AGENT_SYNC_LOCK_FILE", "APPDATA", "LOCALAPPDATA",
         # A maintainer's own vault remote won over the remotes.yaml a fixture wrote.

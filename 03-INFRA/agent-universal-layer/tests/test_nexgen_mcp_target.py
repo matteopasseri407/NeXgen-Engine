@@ -102,7 +102,7 @@ def test_target_off_on_an_entry_without_targets_writes_the_explicit_others(sandb
 
     assert code == 0, message
     entry = _entry(sandbox, "fake-no-targets")
-    assert entry["targets"] == ["claude", "antigravity", "opencode"]
+    assert entry["targets"] == ["claude", "antigravity", "opencode", "openclaw", "dsh"]
     assert entry["command"] == "fake-cmd", "the rest of the entry is untouched"
     assert payload["before"] is True, "an absent targets list means every CLI"
 
