@@ -291,6 +291,49 @@ def test_a_transient_denial_is_retried_and_a_persistent_one_surfaces(monkeypatch
     assert clock[0] <= files_mod._RETRY_BUDGET_SECONDS
 
 
+def _busy_target(monkeypatch, refusals: int) -> list[int]:
+    """`os.replace` answering "access denied" that many times, on a clock only the waits move."""
+    import nexgen_core.files as files_mod
+
+    clock, attempts, real = [0.0], [], os.replace
+    monkeypatch.setattr(files_mod.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(files_mod.time, "sleep", lambda delay: clock.__setitem__(0, clock[0] + delay))
+
+    def contended(source, destination):
+        attempts.append(1)
+        if len(attempts) <= refusals:
+            denied = PermissionError(13, "Access is denied")
+            denied.winerror = 5
+            raise denied
+        real(source, destination)
+
+    monkeypatch.setattr(files_mod.os, "replace", contended)
+    return attempts
+
+
+def test_a_write_outlasts_a_target_that_many_writers_keep_busy(tmp_path: Path, monkeypatch):
+    """A swarm of writers on one file: the replace is refused many times in a row, then goes through."""
+    target = tmp_path / "cfg.json"
+    target.write_text("old", encoding="utf-8")
+    attempts = _busy_target(monkeypatch, refusals=19)
+
+    atomic_write_text(target, "new")
+
+    assert len(attempts) == 20 and target.read_text(encoding="utf-8") == "new"
+
+
+def test_a_denial_that_never_clears_still_fails_and_leaves_the_file(tmp_path: Path, monkeypatch):
+    target = tmp_path / "cfg.json"
+    target.write_text("old", encoding="utf-8")
+    _busy_target(monkeypatch, refusals=10_000)
+
+    with pytest.raises(PermissionError):
+        atomic_write_text(target, "new")
+
+    assert target.read_text(encoding="utf-8") == "old"
+    assert [entry.name for entry in tmp_path.iterdir()] == ["cfg.json"]
+
+
 def test_a_symlink_is_followed_and_a_link_to_the_source_is_not(tmp_path: Path):
     """One rule, two callers: ~/CLAUDE.md and each workspace's AGENTS.md."""
     target = tmp_path / "dotfiles" / "AGENTS.md"
