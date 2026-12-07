@@ -1,0 +1,17 @@
+exit: 1
+--- calls
+docker [compose] [version]
+id [-u]
+sudo [ufw] [allow] [OpenSSH]
+sudo [sshd] [-T]
+sudo [ufw] [default] [deny] [incoming]
+sudo [ufw] [default] [allow] [outgoing]
+sudo [ufw] [--force] [enable]
+--- stdout
+==> Host firewall (ufw baseline)
+  ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
+  This is a minimum baseline, not a substitute for per-service hardening.
+missing: .env (cp .env.example .env, then fill in secrets)
+--- stderr
+--- .env
+(no .env)

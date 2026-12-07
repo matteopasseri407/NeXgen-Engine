@@ -12,9 +12,7 @@ before any write, revalidated after, and only then materialized.
 """
 from __future__ import annotations
 
-import shutil
 import sys
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -22,19 +20,29 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.action_notes import ERROR, is_error  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.action_notes import is_error  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.files import atomic_write_text as _atomic_write  # noqa: E402
+from nexgen_core.files import atomic_write_text as _atomic_write  # noqa: E402,F401 - tests replace it here
 from nexgen_core.paths import (  # noqa: E402
-    mcp_manifest,
     resolve_engine_root,
     resolve_home,
     resolve_state_dir,
     resolve_vault_data,
-    skills_manifest,
 )
 
+from nexgen_core.thirdparty_bump_apply import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    _schedule_item,
+    moved_pins,
+    read_manifests,
+    replace_pins,
+    schedule_changes,
+)
+from nexgen_core.thirdparty_bump_finish import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    _rematerialize,
+    install_pins,
+    verify_pins,
+)
 from nexgen_core.thirdparty_bump_plan import (  # noqa: E402,F401 - moved out; re-exported for every caller
     _replace_in_entries,
     _target_of,
@@ -47,6 +55,13 @@ from nexgen_core.thirdparty_bump_record import (  # noqa: E402,F401 - moved out;
     _record_applied,
     _short_name,
 )
+from nexgen_core.thirdparty_bump_write import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    _backup,
+    _restore,
+    _revalidate,
+    _rollback_bump,
+    _write_bump,
+)
 from nexgen_core.thirdparty_bump_verdicts import (  # noqa: E402,F401 - moved out; re-exported for every caller
     GUARD_FILE_NAME,
     GUARD_FRESH_HOURS,
@@ -56,143 +71,6 @@ from nexgen_core.thirdparty_bump_verdicts import (  # noqa: E402,F401 - moved ou
     read_guard_payload,
     refresh_verdicts,
 )
-
-def _backup(path: Path) -> Path | None:
-    if not path.is_file():
-        return None
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    backup = path.with_name(f"{path.name}.bak-{stamp}")
-    n = 2
-    while backup.exists():
-        backup = path.with_name(f"{path.name}.bak-{stamp}-{n}")
-        n += 1
-    try:
-        shutil.copy2(path, backup)
-        return backup
-    except OSError:
-        return None
-
-
-def _restore(path: Path, backup: Path) -> bool:
-    """Restores path from backup without ever truncating it.
-
-    Goes through a temp file plus rename like every other write here:
-    with a full disk a plain copy could truncate the manifest mid-restore
-    and destroy the only good copy left.
-    """
-    try:
-        content = backup.read_text(encoding="utf-8")
-    except OSError:
-        return False
-    try:
-        _atomic_write(path, content)
-        return True
-    except OSError:
-        return False
-
-
-def _schedule_item(
-    planned: dict,
-    notes: list[str],
-    is_approved: Callable[[tuple, str, str | None], bool],
-    item: dict,
-    where: str,
-    old: str,
-    new: str,
-    carriers: list,
-    field: str | None,
-) -> bool:
-    # Approval compares versions (what the verdicts judged); old/new
-    # are replacement strings (SHAs or pkg@version tokens).
-    vold, vnew = str(item.get("pinned") or ""), str(item.get("upstream") or "")
-    kind = str((_target_of(item)).get("kind") or "")
-    blocked = [n for (n, f) in carriers if not is_approved((kind, vold, vnew), n, f)]
-    if blocked:
-        other = blocked[0]
-        notes.append(t("'{what}': held back, '{other}' shares the pin and is not approved",
-                       what=item.get("what"), other=other))
-        return False
-    key = (str((_target_of(item)).get("kind") or ""), where, old, new, field)
-    group = planned.setdefault(key, {"items": [], "carriers": []})
-    group["items"].append(item)
-    for carrier in carriers:
-        if carrier not in group["carriers"]:
-            group["carriers"].append(carrier)
-    return True
-
-
-def _write_bump(
-    skills_path: Path,
-    mcp_path: Path,
-    skills_text: str,
-    mcp_text: str,
-    new_skills: str,
-    new_mcp: str,
-    vault_data: Path,
-    home: Path | None,
-) -> tuple[int, list[str], dict[str, Path]]:
-    backups: dict[str, Path] = {}
-    if new_skills != skills_text:
-        backup = _backup(skills_path)
-        if backup is None:
-            return 0, [ERROR + t("cannot back up {path}, nothing written", path=skills_path)], {}
-        backups["skills"] = backup
-    if new_mcp != mcp_text and mcp_path.is_file():
-        backup = _backup(mcp_path)
-        if backup is None:
-            return 0, [ERROR + t("cannot back up {path}, nothing written", path=mcp_path)], {}
-        backups["mcp"] = backup
-    try:
-        # Atomic writes: temp file plus rename, so a failure (full
-        # disk included) leaves the original intact instead of truncated.
-        # If the second write fails, the first is restored: half a plan
-        # is never left applied.
-        if "skills" in backups:
-            _atomic_write(skills_path, new_skills)
-        if "mcp" in backups:
-            try:
-                _atomic_write(mcp_path, new_mcp)
-            except OSError as exc:
-                restore_notes = []
-                if "skills" in backups and not _restore(skills_path, backups["skills"]):
-                    restore_notes.append(t("could not restore {path} from {backup}",
-                                           path=skills_path, backup=backups["skills"]))
-                return 0, ([ERROR + t("write failed ({error}), manifests restored from backups",
-                                            error=exc)]
-                           + [f"{ERROR}{note}" for note in restore_notes]), {}
-    except OSError as exc:
-        return 0, [ERROR + t("write failed ({error}), manifests untouched",
-                                   error=exc)], {}
-    problems = _revalidate(vault_data, home)
-    if problems:
-        restore_failures = []
-        for key, backup in backups.items():
-            if not _restore(skills_path if key == "skills" else mcp_path, backup):
-                restore_failures.append(t("could not restore {path} from {backup}",
-                                          path=skills_path if key == "skills" else mcp_path,
-                                          backup=backup))
-        restored = t("edits rolled back, manifests restored from {backups}",
-                     backups=", ".join(str(b) for b in backups.values()))
-        return 0, [ERROR + restored, *problems,
-                   *(f"{ERROR}{note}" for note in restore_failures)], {}
-    return 1, [t("Backups kept next to the manifests: {backups}",
-                 backups=", ".join(str(b) for b in backups.values()))], backups
-
-
-def _rollback_bump(skills_path: Path, mcp_path: Path, backups: dict[str, Path]) -> list[str]:
-    """Restores both manifests from backup. A failed restore is
-    reported loudly: claiming a rollback that did not happen would
-    be worse than the failure itself."""
-    failures = []
-    for key in ("skills", "mcp"):
-        backup = backups.get(key)
-        if backup is not None and not _restore(
-                skills_path if key == "skills" else mcp_path, backup):
-            failures.append(t("could not restore {path} from {backup}",
-                              path=skills_path if key == "skills" else mcp_path,
-                              backup=backup))
-    return failures
-
 
 def apply_plan(
     raisable: list[dict], vault_data: Path, *, sync: bool = True,
@@ -209,255 +87,33 @@ def apply_plan(
     so two parallel bumps can never compute on the same text and have
     the second silently undo the first.
     """
-    skills_path = skills_manifest(vault_data)
-    mcp_path = mcp_manifest(vault_data)
-    try:
-        skills_text = skills_path.read_text(encoding="utf-8")
-    except OSError as exc:
-        return 0, [f"{ERROR}cannot read {skills_path}: {exc}"], []
-    try:
-        mcp_text = mcp_path.read_text(encoding="utf-8") if mcp_path.is_file() else ""
-    except OSError as exc:
-        return 0, [f"{ERROR}cannot read {mcp_path}: {exc}"], []
-
-    try:
-        from nexgen_core.config import load_mcp_manifest, load_skills_manifest
-
-        skills_raw = load_skills_manifest(skills_path).get("skills", {})
-        mcp_raw = load_mcp_manifest(mcp_path).get("servers", {}) if mcp_path.is_file() else {}
-    except Exception as exc:  # noqa: BLE001 - bump failure is reported, never raises
-        return 0, [f"{ERROR}cannot parse manifests, refusing to bump on corrupt config ({type(exc).__name__})"], []
-
-    def _approved(change: tuple, name: str, field: str | None) -> bool:
-        """This carrier approves exactly this change (kind, old, new).
-
-        Git pins approve per field: a commit approval never covers a
-        deps.rev with the same SHA. Npm approvals cover the whole entry:
-        install token and deps spec name the same package upgrade.
-        """
-        kind, old, new = change
-        for cand in raisable:
-            target = cand.get("target") or {}
-            if (target.get("kind") != kind
-                    or str(cand.get("pinned") or "") != old
-                    or str(cand.get("upstream") or "") != new
-                    or (target.get("skill") != name and target.get("server") != name)):
-                continue
-            if field in ("commit", "deps.rev") and target.get("field") != field:
-                continue
-            return True
-        return False
-
-    def _skill_carriers_of_sha(sha: str) -> list[tuple[str, str]]:
-        """(entry, field) pairs pinned to this SHA, by commit or git dep."""
-        carriers = []
-        for n, e in skills_raw.items():
-            if not isinstance(e, dict):
-                continue
-            if e.get("origin") == "github" and e.get("commit") == sha:
-                carriers.append((n, "commit"))
-            deps = e.get("deps") or {}
-            if (isinstance(deps, dict) and deps.get("kind") == "git"
-                    and str(deps.get("rev") or "") == sha):
-                carriers.append((n, "deps.rev"))
-        return carriers
-
-    def _skill_carriers_of_token(token: str) -> list[str]:
-        carriers = []
-        for n, e in skills_raw.items():
-            if not isinstance(e, dict):
-                continue
-            install = e.get("install") or []
-            tokens = [str(x) for x in install] if isinstance(install, list) else []
-            deps = e.get("deps") or {}
-            spec = str(deps.get("spec") or "") if isinstance(deps, dict) else ""
-            if token in tokens or token == spec:
-                carriers.append(n)
-        return carriers
-
-    def _mcp_carriers_of_token(token: str) -> list[str]:
-        from nexgen_core.depwatch import _command_tokens  # noqa: E402
-
-        carriers = []
-        for n, srv in mcp_raw.items():
-            if isinstance(srv, dict) and token in _command_tokens(srv):
-                carriers.append(n)
-        return carriers
-
-    notes: list[str] = []
-    planned: dict[tuple, dict] = {}
-
-    def _schedule(item: dict, where: str, old: str, new: str,
-                  carriers: list, field: str | None) -> bool:
-        return _schedule_item(planned, notes, _approved, item, where, old, new, carriers, field)
-
-    for item in raisable:
-        target = _target_of(item)
-        old, new = str(item.get("pinned") or ""), str(item.get("upstream") or "")
-        if not old or not new or old == new:
-            continue
-        kind = str(target.get("kind") or "")
-        if kind == "git-commit":
-            # One field per change: a commit approval never touches a
-            # deps.rev with the same SHA, even in the same entry.
-            field = str(target.get("field") or "commit")
-            carriers = [(n, f) for (n, f) in _skill_carriers_of_sha(old) if f == field]
-            if not carriers:
-                notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
-                continue
-            _schedule(item, "skills", old, new, carriers, field)
-        elif kind == "npm-version":
-            package = str(target.get("package") or "")
-            token_old, token_new = f"{package}@{old}", f"{package}@{new}"
-            if target.get("manifest") == "mcp":
-                carriers = [(n, None) for n in _mcp_carriers_of_token(token_old)]
-                if not carriers:
-                    notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
-                    continue
-                _schedule(item, "mcp", token_old, token_new, carriers, None)
-            else:
-                entry = skills_raw.get(str(target.get("skill") or "")) or {}
-                if entry.get("origin") == "upstream":
-                    # The bytes come from the vendor's own installer, never
-                    # from this pin: rewriting the spec alone would claim a
-                    # version that isn't installed. Held for the installer.
-                    notes.append(t("'{what}': upstream-owned, update it with its installer",
-                                   what=item.get("what")))
-                    continue
-                carriers = [(n, None) for n in _skill_carriers_of_token(token_old)]
-                if not carriers:
-                    notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
-                    continue
-                _schedule(item, "skills", token_old, token_new, carriers, None)
-        else:
-            notes.append(t("'{what}': no precise target, skipped", what=item.get("what")))
-
+    manifests, problem = read_manifests(vault_data)
+    if manifests is None:
+        return 0, problem, []
+    planned, notes = schedule_changes(raisable, manifests)
     if not planned:
         return 0, notes, []
 
-    # Field-scoped replacements: only the approved carriers' own pin lines
-    # change. A comment mentioning the same string, or a held field with
-    # the same SHA, can never be dragged along.
-    new_skills, new_mcp = skills_text, mcp_text
-    for (kind, where, old, new, field), group in planned.items():
-        if where == "skills":
-            new_skills, replaced = _replace_in_entries(new_skills, group["carriers"], old, new)
-        else:
-            new_mcp, replaced = _replace_in_entries(new_mcp, group["carriers"], old, new)
-        group["replaced"] = replaced
-        if not replaced:
-            for item in group["items"]:
-                notes.append(t("'{what}': pin already moved, skipped", what=item.get("what")))
-
-    def _write_phase() -> tuple[int, list[str], dict[str, Path]]:
-        return _write_bump(skills_path, mcp_path, skills_text, mcp_text,
-                           new_skills, new_mcp, vault_data, home)
-
-    phase_ok, phase_notes, phase_backups = _write_phase()
+    new_skills, new_mcp = replace_pins(planned, manifests, notes)
+    phase_ok, phase_notes, backups = _write_bump(
+        manifests.skills_path, manifests.mcp_path, manifests.skills_text, manifests.mcp_text,
+        new_skills, new_mcp, vault_data, home)
     notes.extend(phase_notes)
     if not phase_ok:
         return 0, notes, []
 
-    # Pins are written but the bytes aren't installed yet. If the
-    # materialization fails, the pins go back too: a manifest claiming a
-    # version nobody installed would never retry the install.
-
     def _rollback_pins() -> list[str]:
-        return _rollback_bump(skills_path, mcp_path, phase_backups)
+        # Pins are written but the bytes aren't installed yet: if that fails, the pins go back too.
+        return _rollback_bump(manifests.skills_path, manifests.mcp_path, backups)
 
-    bumps = 0
-    moved: list[dict] = []
-    for (kind, where, old, new, _field), group in planned.items():
-        if not group.get("replaced"):
-            continue
-        for item in group["items"]:
-            bumps += 1
-            moved.append(item)
-            if kind == "git-commit":
-                notes.append(t("'{what}': pin {old} -> {new}",
-                               what=item.get("what"), old=old[:9], new=new[:9]))
-            else:
-                notes.append(t("'{what}': {old} -> {new}",
-                               what=item.get("what"), old=old, new=new))
+    bumps, moved = moved_pins(planned, notes)
 
     if sync:
-        try:
-            sync_notes = _rematerialize(vault_data, home,
-                                        any(w == "skills" for _, w, _, _, _ in planned),
-                                        any(w == "mcp" for _, w, _, _, _ in planned))
-        except Exception as exc:  # noqa: BLE001 - bump failure is reported, never raises
-            sync_notes = [f"{ERROR}materialization failed ({exc})"]
-        failed = [n for n in sync_notes if is_error(n)]
-        notes.extend(sync_notes)
+        failed = (install_pins(vault_data, home, planned, notes, _rollback_pins)
+                  or verify_pins(vault_data, home, planned, verify, _rollback_pins))
         if failed:
-            restore_failures = _rollback_pins()
-            rolled = t("install failed, pins rolled back to retry next round")
-            return 0, [f"{ERROR}{note}" if is_error(note) else note
-                       for note in failed] + [rolled] + [
-                f"{ERROR}{note}" for note in restore_failures], []
-        servers = sorted({carrier[0] for (_k, where, _o, _n, _f), group in planned.items()
-                          if where == "mcp" and group.get("replaced") for carrier in group["carriers"]})
-        if verify is not None and servers:
-            try:
-                broken = verify(servers)
-            except Exception as exc:  # noqa: BLE001 - a check that cannot run cannot vouch for the update
-                broken = [t("could not try {names}: {error}", names=", ".join(servers), error=exc)]
-            if broken:
-                restore_failures = _rollback_pins()
-                try:
-                    _rematerialize(vault_data, home, any(w == "skills" for _, w, _, _, _ in planned), True)
-                except Exception as exc:  # noqa: BLE001 - reported below, never raised
-                    restore_failures.append(t("could not regenerate the configurations ({error})", error=exc))
-                return 0, [f"{ERROR}{problem}" for problem in broken] + [
-                    t("the new version did not work: every pin is back where it was and the configurations regenerated"),
-                ] + [f"{ERROR}{note}" for note in restore_failures], []
+            return failed
     return bumps, notes, moved
-
-
-def _revalidate(vault_data: Path, home: Path | None) -> list[str]:
-    from nexgen_core.config import ConfigError, load_mcp_manifest, load_skills_manifest
-    from nexgen_core.skills import SkillMaterializer
-
-    problems: list[str] = []
-    try:
-        load_skills_manifest(skills_manifest(vault_data))
-    except ConfigError as exc:
-        problems.append(str(exc))
-    try:
-        load_mcp_manifest(mcp_manifest(vault_data))
-    except ConfigError as exc:
-        problems.append(str(exc))
-    if not problems:
-        mat = SkillMaterializer(vault_data=vault_data, home=home)
-        problems.extend(mat.validate_manifest())
-    return problems
-
-
-def _rematerialize(vault_data: Path, home: Path | None, skills: bool, mcp: bool) -> list[str]:
-    from nexgen_core.paths import resolve_engine_root as _engine_root
-
-    notes: list[str] = []
-    engine_root = _engine_root(home)
-    if skills:
-        from nexgen_core.skills import SkillMaterializer
-
-        mat = SkillMaterializer(vault_data=vault_data, engine_root=engine_root, home=home)
-        _, actions = mat.materialize(apply=True)
-        notes.extend(actions)
-    if mcp:
-        from nexgen_core.renderer import McpRenderer
-
-        rend = McpRenderer(vault_data=vault_data, engine_root=engine_root, home=home)
-        results = rend.render_all(write=True)
-        # Same rule as the guard: success only when every target made it.
-        failed = sorted(cli for cli, ok in results.items() if not ok)
-        if failed:
-            notes.append(ERROR + t("MCP render failed for: {clis}", clis=", ".join(
-                f"{cli} ({rend.last_errors[cli]})" if rend.last_errors.get(cli) else cli for cli in failed
-            )))
-        else:
-            notes.append(t("MCP configurations regenerated for every CLI"))
-    return notes
 
 
 def _live_verifier(home: Path, vault_data: Path) -> Callable[[list[str]], list[str]]:
@@ -472,6 +128,53 @@ def _live_verifier(home: Path, vault_data: Path) -> Callable[[list[str]], list[s
         return verify_servers(renderer, names)
 
     return verify
+
+
+def _print_items(items: list[dict]) -> None:
+    for item in items:
+        print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+
+
+def _load_verdicts(home: Path, vault_data: Path, state_dir: Path) -> dict:
+    """Step 1: the guardian's verdicts, recomputed when stale or missing."""
+    payload = _read_guard(state_dir)
+    if not _guard_fresh(payload):
+        print(t("Verdicts are stale or missing, recomputing them now (bounded network checks)..."))
+        payload = refresh_verdicts(home, vault_data, state_dir)
+    return payload
+
+
+def _show_proposal(raisable: list[dict], held: list[dict]) -> None:
+    """Step 3: every pin that would move, in plain words, and the ones that stay held."""
+    print(safe_text(t("These {count} updates passed the deterministic checks:", count=len(raisable))))
+    for item in raisable:
+        print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+        print(f"    {item.get('pinned')} -> {item.get('upstream')}")
+    if held:
+        print(safe_text(t("{held} items stay held (never touched by this command):", held=len(held))))
+        _print_items(held)
+
+
+def _apply_locked(home: Path, vault_data: Path, state_dir: Path, raisable: list[dict],
+                  sync: bool, verify: Callable[[list[str]], list[str]] | None) -> list[str]:
+    """Step 5: apply under the bump and host locks, then commit and record what moved."""
+    from nexgen_core.lock import HostLock, host_mutation  # noqa: E402
+
+    # The bump rewrites manifests and re-materializes skills, which is
+    # exactly what a guard cycle does: it takes the host lock too.
+    with HostLock(lock_path=state_dir / "third-party-bump.lock",
+                  timeout=30, command_name="third-party-bump"),             host_mutation("third-party-bump", state_dir=state_dir, timeout=30):
+        _bumps, notes, moved = apply_plan(
+            raisable, vault_data, sync=sync, home=home,
+            verify=verify if verify is not None else (_live_verifier(home, vault_data) if sync else None),
+        )
+        if moved:
+            # Same finalization as the silent path: without the commit
+            # the next updater stops on a dirty tree, and without the
+            # record the shell lane never announces the interactive bump.
+            _commit_manifests(vault_data, moved, auto=False)
+            _record_applied(state_dir, moved)
+    return notes
 
 
 def bump_batch(
@@ -490,10 +193,7 @@ def bump_batch(
     resolved_vault = resolve_vault_data(resolved_home, override=vault_data)
     resolved_state = resolve_state_dir(resolved_home, override=state_dir)
 
-    payload = _read_guard(resolved_state)
-    if not _guard_fresh(payload):
-        print(t("Verdicts are stale or missing, recomputing them now (bounded network checks)..."))
-        payload = refresh_verdicts(resolved_home, resolved_vault, resolved_state)
+    payload = _load_verdicts(resolved_home, resolved_vault, resolved_state)
     if not payload:
         print(t("No verdicts available right now (offline?). Nothing moved."), file=sys.stderr)
         return 1
@@ -502,24 +202,14 @@ def bump_batch(
     if auto:
         print(safe_text(t("{count} identical-bytes pins already moved on their own:",
                 count=len(auto))))
-        for item in auto:
-            print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+        _print_items(auto)
     raisable = batch
     if not raisable:
         print(safe_text(t("Nothing vetted to raise. {held} items stay held.", held=len(held))))
-        for item in held:
-            print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+        _print_items(held)
         return 0
 
-    print(safe_text(t("These {count} updates passed the deterministic checks:", count=len(raisable))))
-    for item in raisable:
-        print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
-        print(f"    {item.get('pinned')} -> {item.get('upstream')}")
-    if held:
-        print(safe_text(t("{held} items stay held (never touched by this command):", held=len(held))))
-        for item in held:
-            print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
-
+    _show_proposal(raisable, held)
     try:
         answer = input_fn(safe_text(t("Raise these {count} pins? [s/N] ", count=len(raisable))))
     except EOFError:
@@ -528,24 +218,10 @@ def bump_batch(
         print(t("Nothing moved."))
         return 0
 
-    from nexgen_core.lock import EXIT_BUSY_MANUAL, HostLock, LockTimeoutError, host_mutation  # noqa: E402
+    from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError  # noqa: E402
 
     try:
-        # The bump rewrites manifests and re-materializes skills, which is
-        # exactly what a guard cycle does: it takes the host lock too.
-        with HostLock(lock_path=resolved_state / "third-party-bump.lock",
-                      timeout=30, command_name="third-party-bump"), \
-                host_mutation("third-party-bump", state_dir=resolved_state, timeout=30):
-            bumps, notes, moved = apply_plan(
-                raisable, resolved_vault, sync=sync, home=resolved_home,
-                verify=verify if verify is not None else (_live_verifier(resolved_home, resolved_vault) if sync else None),
-            )
-            if moved:
-                # Same finalization as the silent path: without the commit
-                # the next updater stops on a dirty tree, and without the
-                # record the shell lane never announces the interactive bump.
-                _commit_manifests(resolved_vault, moved, auto=False)
-                _record_applied(resolved_state, moved)
+        notes = _apply_locked(resolved_home, resolved_vault, resolved_state, raisable, sync, verify)
     except LockTimeoutError:
         print(t("Another bump is already running, retry in a minute."))
         return EXIT_BUSY_MANUAL

@@ -156,6 +156,104 @@ def _scope_shape_problem(
     return None
 
 
+def _check_skill_history(finding, work, pinned, head):
+    """Check both revisions and ancestry before reading the diff."""
+    for rev in (pinned, head):
+        probe = _run_git(["rev-parse", "--verify", f"{rev}^{{commit}}"], cwd=work)
+        if probe.returncode != 0:
+            finding.reasons.append(f"rev {rev[:9]} not reachable, cannot verify")
+            finding.plain = "Non torna qualcosa nei numeri di versione: da guardare prima."
+            return finding
+    ancestor = _run_git(["merge-base", "--is-ancestor", pinned, head], cwd=work)
+    if ancestor.returncode != 0:
+        finding.reasons.append("HEAD is not a descendant of the pin: history rewritten")
+        finding.plain = "La storia del progetto è stata riscritta: strano, da guardare prima."
+        return finding
+
+    return None
+
+
+def _check_skill_main_file(finding, work, head, scope, _ok):
+    """Apply one ordered rule for a changed skill."""
+    skill_md = "SKILL.md" if scope in (".", "") else f"{scope}/SKILL.md"
+    tree = _run_git(["ls-tree", head, skill_md], cwd=work)
+    if not _ok(tree, "ls-tree"):
+        return finding
+    if not tree.stdout.strip():
+        finding.reasons.append("SKILL.md missing at HEAD in the vendored scope")
+        finding.plain = "Sparisce il file principale della skill: da guardare prima."
+        return finding
+    return None
+
+
+def _check_skill_added_files(finding, scoped):
+    """Apply one ordered rule for a changed skill."""
+    for name in (name for flag, name in scoped if flag == "A"):
+        if violation := _added_file_violation(name):
+            finding.reasons.append(violation[0])
+            finding.plain = violation[1]
+            return finding
+    return None
+
+
+def _check_skill_hooks(finding, scoped):
+    """Apply one ordered rule for a changed skill."""
+    touched_hooks = [
+        name for _, name in scoped
+        if Path(name).name in HOOK_NAMES or "/hooks/" in name
+    ]
+    if touched_hooks:
+        finding.reasons.append(f"hook wiring touched: {', '.join(touched_hooks[:5])}")
+        finding.plain = f"Tocca i collegamenti automatici ({', '.join(touched_hooks[:2])}): da guardare prima."
+        return finding
+    return None
+
+
+def _check_skill_prose(finding, scoped):
+    """Apply one ordered rule for a changed skill."""
+    foreign = [name for _, name in scoped if Path(name).suffix.lower() not in PROSE_SUFFIXES]
+    if foreign:
+        finding.reasons.append(f"non-prose files touched: {', '.join(foreign[:5])}")
+        finding.plain = f"Cambia file che non sono testi ({', '.join(foreign[:2])}): da guardare prima."
+        return finding
+    return None
+
+
+def _check_skill_size(finding, work, pinned, head, scope_arg, _ok):
+    """Apply one ordered rule for a changed skill."""
+    numstat = _run_git(["diff", "--numstat", f"{pinned}..{head}", *scope_arg], cwd=work)
+    if not _ok(numstat, "diff"):
+        return finding
+    files, lines = 0, 0
+    for line in numstat.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+            files += 1
+            lines += int(parts[0]) + int(parts[1])
+    if files > BATCH_MAX_FILES or lines > BATCH_MAX_LINES:
+        finding.reasons.append(f"too big to batch blindly ({files} files, {lines} lines)")
+        finding.plain = f"Cambia troppa roba in una volta ({files} file): da guardare prima."
+        return finding
+
+    finding.verdict = BATCH
+    finding.reasons.append(f"prose-only, {files} files, {lines} lines")
+    finding.plain = f"Solo testi ritoccati ({files} file): nessun programma nuovo, stesso autore."
+    return finding
+
+
+def _judge_skill_changes(finding, work, pinned, head, scope, scope_arg, scoped, _ok):
+    """Apply the file rules in their original order."""
+    if _check_skill_main_file(finding, work, head, scope, _ok) is not None:
+        return finding
+    if _check_skill_added_files(finding, scoped) is not None:
+        return finding
+    if _check_skill_hooks(finding, scoped) is not None:
+        return finding
+    if _check_skill_prose(finding, scoped) is not None:
+        return finding
+    return _check_skill_size(finding, work, pinned, head, scope_arg, _ok)
+
+
 def judge_github_skill(
     what: str, repo: str, pinned: str, head: str, scope: str = ".",
 ) -> GuardFinding:
@@ -177,16 +275,7 @@ def judge_github_skill(
             finding.reasons.append("cannot clone for inspection")
             finding.plain = "Non sono riuscita a scaricarlo per controllarlo: ci riprovo da sola al prossimo giro."
             return finding
-        for rev in (pinned, head):
-            probe = _run_git(["rev-parse", "--verify", f"{rev}^{{commit}}"], cwd=work)
-            if probe.returncode != 0:
-                finding.reasons.append(f"rev {rev[:9]} not reachable, cannot verify")
-                finding.plain = "Non torna qualcosa nei numeri di versione: da guardare prima."
-                return finding
-        ancestor = _run_git(["merge-base", "--is-ancestor", pinned, head], cwd=work)
-        if ancestor.returncode != 0:
-            finding.reasons.append("HEAD is not a descendant of the pin: history rewritten")
-            finding.plain = "La storia del progetto è stata riscritta: strano, da guardare prima."
+        if _check_skill_history(finding, work, pinned, head) is not None:
             return finding
 
         scope_arg = _scope_pathspec(scope)
@@ -208,54 +297,7 @@ def judge_github_skill(
             finding.plain = plain
             return finding
 
-        skill_md = "SKILL.md" if scope in (".", "") else f"{scope}/SKILL.md"
-        tree = _run_git(["ls-tree", head, skill_md], cwd=work)
-        if not _ok(tree, "ls-tree"):
-            return finding
-        if not tree.stdout.strip():
-            finding.reasons.append("SKILL.md missing at HEAD in the vendored scope")
-            finding.plain = "Sparisce il file principale della skill: da guardare prima."
-            return finding
-
-        for name in (name for flag, name in scoped if flag == "A"):
-            if violation := _added_file_violation(name):
-                finding.reasons.append(violation[0])
-                finding.plain = violation[1]
-                return finding
-
-        touched_hooks = [
-            name for _, name in scoped
-            if Path(name).name in HOOK_NAMES or "/hooks/" in name
-        ]
-        if touched_hooks:
-            finding.reasons.append(f"hook wiring touched: {', '.join(touched_hooks[:5])}")
-            finding.plain = f"Tocca i collegamenti automatici ({', '.join(touched_hooks[:2])}): da guardare prima."
-            return finding
-
-        foreign = [name for _, name in scoped if Path(name).suffix.lower() not in PROSE_SUFFIXES]
-        if foreign:
-            finding.reasons.append(f"non-prose files touched: {', '.join(foreign[:5])}")
-            finding.plain = f"Cambia file che non sono testi ({', '.join(foreign[:2])}): da guardare prima."
-            return finding
-
-        numstat = _run_git(["diff", "--numstat", f"{pinned}..{head}", *scope_arg], cwd=work)
-        if not _ok(numstat, "diff"):
-            return finding
-        files, lines = 0, 0
-        for line in numstat.stdout.splitlines():
-            parts = line.split()
-            if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
-                files += 1
-                lines += int(parts[0]) + int(parts[1])
-        if files > BATCH_MAX_FILES or lines > BATCH_MAX_LINES:
-            finding.reasons.append(f"too big to batch blindly ({files} files, {lines} lines)")
-            finding.plain = f"Cambia troppa roba in una volta ({files} file): da guardare prima."
-            return finding
-
-        finding.verdict = BATCH
-        finding.reasons.append(f"prose-only, {files} files, {lines} lines")
-        finding.plain = f"Solo testi ritoccati ({files} file): nessun programma nuovo, stesso autore."
-        return finding
+        return _judge_skill_changes(finding, work, pinned, head, scope, scope_arg, scoped, _ok)
     except (OSError, subprocess.TimeoutExpired) as exc:
         finding.reasons.append(f"inspection failed: {exc}")
         finding.plain = "Il controllo si è interrotto a metà: resta fermo, ci riprovo da sola."

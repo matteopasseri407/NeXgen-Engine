@@ -388,10 +388,27 @@ def requested_protocol_version(req: dict[str, Any]) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
-def handle(req: dict[str, Any]) -> None:
-    method = req.get("method")
-    req_id = req.get("id")
+def _handle_tool_call(req: dict[str, Any], req_id: Any) -> None:
+    """Dispatch one OCR tool and return its result or tool error."""
+    params = req.get("params") or {}
+    name = params.get("name")
+    args = params.get("arguments") or {}
+    try:
+        if name == "ocr_healthcheck":
+            payload = request_json(f"{API_URL}/health")
+            result(req_id, {"content": [text_content(json.dumps(payload, ensure_ascii=False, indent=2))]})
+        elif name == "ocr_extract_image":
+            result(req_id, extract_image(args))
+        elif name == "ocr_extract_batch":
+            result(req_id, extract_batch(args))
+        else:
+            raise ValueError(f"unknown tool: {name}")
+    except Exception as exc:
+        result(req_id, {"content": [text_content(f"OCR tool error: {exc}")], "isError": True})
 
+
+def _accept_protocol(req: dict[str, Any], req_id: Any, method: Any) -> bool:
+    """Reject unsupported protocol versions before dispatching requests."""
     requested = requested_protocol_version(req)
     if requested is not None and requested not in SUPPORTED_PROTOCOL_VERSIONS:
         debug("unsupported_protocol_version", requested=requested, method=method)
@@ -402,6 +419,15 @@ def handle(req: dict[str, Any]) -> None:
                 f"unsupported protocol version: {requested}",
                 {"supported": list(SUPPORTED_PROTOCOL_VERSIONS), "requested": requested},
             )
+        return False
+    return True
+
+
+def handle(req: dict[str, Any]) -> None:
+    method = req.get("method")
+    req_id = req.get("id")
+
+    if not _accept_protocol(req, req_id, method):
         return
 
     if method == "server/discover":
@@ -445,21 +471,7 @@ def handle(req: dict[str, Any]) -> None:
         result(req_id, {"tools": TOOLS}, ttl_ms=LIST_TTL_MS, cache_scope=LIST_CACHE_SCOPE)
         return
     if method == "tools/call":
-        params = req.get("params") or {}
-        name = params.get("name")
-        args = params.get("arguments") or {}
-        try:
-            if name == "ocr_healthcheck":
-                payload = request_json(f"{API_URL}/health")
-                result(req_id, {"content": [text_content(json.dumps(payload, ensure_ascii=False, indent=2))]})
-            elif name == "ocr_extract_image":
-                result(req_id, extract_image(args))
-            elif name == "ocr_extract_batch":
-                result(req_id, extract_batch(args))
-            else:
-                raise ValueError(f"unknown tool: {name}")
-        except Exception as exc:
-            result(req_id, {"content": [text_content(f"OCR tool error: {exc}")], "isError": True})
+        _handle_tool_call(req, req_id)
         return
     if req_id is not None:
         error(req_id, METHOD_NOT_FOUND, f"method not found: {method}")

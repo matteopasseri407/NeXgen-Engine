@@ -27,10 +27,10 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | update third-party skills or servers | `nexgen skills update --json` (or `nexgen mcp update --json`); a held one only after a yes: `--approve <name>` |
 | which MCP servers, and where | `nexgen mcp plan --json` |
 | turn an MCP server on or off for a CLI | `nexgen mcp target <name> --cli <cli> on\|off --json` |
-| add an MCP server | `nexgen mcp add ... --dry-run --json` first, then without `--dry-run` |
-| remove an MCP server | `nexgen mcp remove <name> --json` |
+| add or remove an MCP server | `nexgen mcp add ... --dry-run --json` first, then without `--dry-run`; `nexgen mcp remove <name> --json` |
 | which skills, and where | `nexgen skills list --json` |
 | turn a skill on or off for a CLI | `nexgen skills target <name> --cli <cli> on\|off --json` |
+| add or remove a skill | `nexgen skill add <name> --source vault` (or `--source <owner/repo>`) `--dry-run --json` first, then without it; if it answers `waiting`, only after a yes add `--approve`; `nexgen skill remove <name> --json` (an engine skill: `skill target` instead) |
 | which keys are missing | `nexgen secret status --json` |
 | publish the Vault | `nexgen vault push --dry-run --json`, then `nexgen vault push --json` after a yes |
 | tidy the notes | `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
