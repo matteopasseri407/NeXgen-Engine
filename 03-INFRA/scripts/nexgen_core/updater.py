@@ -63,9 +63,9 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 )
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.paths import resolve_home, resolve_state_dir  # noqa: E402
-from nexgen_core.processes import force_stop_process_tree, no_window_kwargs  # noqa: E402
+from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict, verify_release_tag  # noqa: E402
-from nexgen_core import update_channel, update_window, updater_lock, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -112,59 +112,7 @@ def _run(
 ) -> subprocess.CompletedProcess[str]:
     own = GIT_TIMEOUT_SECONDS if args and args[0] == "git" else COMMAND_TIMEOUT_SECONDS
     timeout = updater_steps.active_limit() or own * updater_steps.timeout_scale()
-    env = {**os.environ, **update_channel.NONINTERACTIVE_ENV}
-    if args and args[0] == "git":
-        env["LANGUAGE"] = "en"  # git's own messages are matched below ("unable to unlink"), whatever the person's language
-    try:
-        proc = subprocess.Popen(
-            list(args), cwd=str(cwd), text=True, encoding="utf-8", errors="replace",
-            # Nobody types into an update: a child that asks (a passphrase, a password) sees the end of
-            # input and fails, instead of holding the terminal until its time limit.
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE if capture else updater_steps.child_stdout(),
-            stderr=subprocess.PIPE if capture else None,
-            start_new_session=os.name == "posix",
-            env=env,
-            # Without these, a console child of a parent that has no console (the
-            # hourly heartbeat) opens a window on every git call of an update.
-            **no_window_kwargs(),
-        )
-    except OSError as exc:
-        raise UpdateError(f"cannot launch update command ({type(exc).__name__})") from exc
-    group = proc.pid if os.name == "posix" else None
-    # Success leaves grandchildren alone: killing the process group after a
-    # successful communicate() risks SIGKILL on a reused PGID, and would take
-    # down legitimately daemonized helpers. Only a still-running child (poll
-    # is None: timeout, interrupt) is stopped via force_stop_process_tree.
-    try:
-        try:
-            out, err = proc.communicate(timeout=timeout)
-            group = None
-        except subprocess.TimeoutExpired as exc:
-            stopped = force_stop_process_tree(proc, process_group=group)
-            if stopped:
-                group = None
-            try:
-                proc.communicate(timeout=1)
-            except subprocess.TimeoutExpired:
-                stopped = False
-            suffix = "" if stopped else "; process cleanup not confirmed"
-            raise StepTimeout(
-                f"update command timeout after {timeout:g}s{suffix}; outcome may be unknown", waited=timeout,
-            ) from exc
-        result = subprocess.CompletedProcess(list(args), proc.returncode, out, err)
-    except OSError as exc:
-        raise UpdateError(f"update command I/O failed ({type(exc).__name__})") from exc
-    except BaseException:  # interrupted updater must not leave its command running
-        force_stop_process_tree(proc, process_group=group)
-        raise
-    finally:
-        if proc.poll() is None:
-            force_stop_process_tree(proc, process_group=group)
-    if check and result.returncode != 0:
-        detail = (result.stderr or result.stdout or "command failed").strip()
-        raise UpdateError(f"{' '.join(args)}: {detail}")
-    return result
+    return updater_exec.run_command(args, cwd=cwd, check=check, capture=capture, timeout=timeout, no_window=no_window_kwargs())
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
