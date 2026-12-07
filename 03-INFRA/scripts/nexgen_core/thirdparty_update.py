@@ -130,23 +130,31 @@ def inspect_upstream(home: Path, vault: Path, state: Path, *,
     return read_guard_payload(state) or {}, list(result.findings)
 
 
-def _select(payload: dict, findings: list[PinFinding], scope: str | None, names: tuple[str, ...]) -> tuple[list, list]:
+def _entries(payload: dict) -> list[tuple[str, dict]]:
+    """Every verdict as (tier, item), through the bump's own split: an item with no precise target is a hold."""
+    from nexgen_core import thirdparty_bump
+
+    auto, batch, held = thirdparty_bump.collect_plan(payload)
+    return ([("auto", item) for item in auto] + [("batch", item) for item in batch]
+            + [("hold", item) for item in held])
+
+
+def _select(entries: list[tuple[str, dict]], findings: list[PinFinding], scope: str | None,
+            names: tuple[str, ...]) -> tuple[list, list]:
     """The verdict items and findings this run is about: only skills and MCP servers, only the asked scope and names."""
     def wanted(kind: str, name: str) -> bool:
         return kind in ("skill", "mcp") and scope in (None, kind) and (not names or name in names)
 
-    items = [(tier, item) for tier in ("auto", "batch", "hold") for item in payload.get(tier) or []
-             if isinstance(item, dict) and wanted(_kind(item), short_name(item.get("what")))]
+    items = [(tier, item) for tier, item in entries if wanted(_kind(item), short_name(item.get("what")))]
     seen = [f for f in findings if wanted("mcp" if f.what.startswith("MCP server") else
                                           "module" if f.what.startswith("module ") else "skill",
                                           short_name(f.what))]
     return items, seen
 
 
-def _check_names(names: tuple[str, ...], payload: dict, findings: list[PinFinding], scope: str | None) -> None:
+def _check_names(names: tuple[str, ...], entries: list[tuple[str, dict]], findings: list[PinFinding]) -> None:
     """A name nobody declared is a mistake worth saying out loud, not an empty success."""
-    known = {short_name(i.get("what")) for tier in ("auto", "batch", "hold") for i in payload.get(tier) or []
-             if isinstance(i, dict)} | {short_name(f.what) for f in findings}
+    known = {short_name(item.get("what")) for _tier, item in entries} | {short_name(f.what) for f in findings}
     for name in names:
         if name not in known:
             raise ValueError(t("No third-party item called '{name}' is declared on this machine.", name=name))
@@ -238,15 +246,15 @@ def process(payload: dict, findings: list[PinFinding], machine: Machine, *, scop
     """One run over the verdicts in `payload`; returns the summary, and saves it unless this is only a look."""
     now = time.time() if now is None else now
     run = summary.empty(now)
-    _check_names(tuple(names) + tuple(approve), payload, findings, scope)
+    entries = _entries(payload)
+    _check_names(tuple(names) + tuple(approve), entries, findings)
     state = summary.read_state(machine.state)
-    items, seen = _select(payload, findings, scope, tuple(names) + (tuple(approve) if names else ()))
+    items, seen = _select(entries, findings, scope, tuple(names) + (tuple(approve) if names else ()))
     raisable: list[dict] = []
     tier_of: dict[str, str] = {}
     approved_by: dict[str, str] = {}
     for tier, item in items:
         name, what = short_name(item.get("what")), str(item.get("what"))
-        tier = tier if isinstance(item.get("target"), dict) else "hold"
         asked = name in approve
         held_back = summary.is_held_back(state["held_back"], name, str(item.get("upstream")))
         moves, refusal = _decide(tier, item, asked, held_back and not asked, tiers)
@@ -343,7 +351,7 @@ def beat_update(payload: dict, vault_data: Path | None, home: Path | None, state
     from nexgen_core.lock import LockTimeoutError
 
     try:
-        if not any(payload.get(tier) for tier in ("auto", "batch", "hold")):
+        if not _entries(payload):
             return {"ok": True, "applied": 0}
         machine = machine_for(home, vault_data, state_dir, sync=sync)
         run = process(payload, _findings_from_watch(machine.state), machine, scope=None, tiers=beat_tiers())
