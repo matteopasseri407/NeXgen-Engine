@@ -14,6 +14,8 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
+#: The file the lock lives in, inside the Git directory. provision-vault-repo.sh names the same one.
+LOCK_FILE_NAME = "nexgen-write.lock"
 #: How long a Windows writer waits for its turn before it is told to retry.
 WINDOWS_WAIT_SECONDS = 60.0
 WINDOWS_RETRY_SECONDS = 0.05

@@ -3,7 +3,7 @@
 The order inside each tool is the contract: write enabled, then the path
 (`_resolve_write_path`, which holds the spaces file and the client's write
 space), then the lock, a clean tree and the compare-and-swap hash, then the
-atomic file write and the commit.
+atomic file write and the commit, which moves the branch only from where the check found it.
 """
 
 from __future__ import annotations
@@ -35,11 +35,11 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(note_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             if target_path.exists():
                 raise FileExistsError(f"Note already exists: {rel_path}")
             self._write_note_file(target_path, content)
-            result = self._commit_note(rel_path, message or f"vault: create {rel_path}", action="created")
+            result = self._commit_note(rel_path, message or f"vault: create {rel_path}", action="created", base=base)
             result["unresolved_links"] = self._link_advisory(content, rel_path)
             return result
 
@@ -51,7 +51,7 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(note_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             previous = target_path.read_text(encoding="utf-8") if target_path.exists() else ""
             old_hash = _hash_text(previous) if previous else None
             clean_append = self._normalize_write_content(content)
@@ -61,7 +61,7 @@ class WritesMixin:
             else:
                 new_content = clean_append
             self._write_note_file(target_path, new_content, already_validated=True)
-            result = self._commit_note(rel_path, message or f"vault: append {rel_path}", action="appended")
+            result = self._commit_note(rel_path, message or f"vault: append {rel_path}", action="appended", base=base)
             result["old_content_hash"] = old_hash
             result["unresolved_links"] = self._link_advisory(clean_append, rel_path)
             return result
@@ -83,7 +83,7 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(record.rel_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             current = target_path.read_text(encoding="utf-8")
             current_hash = _hash_text(current)
             if expected_hash.strip().lower() != current_hash:
@@ -93,7 +93,7 @@ class WritesMixin:
                     "Call read_note and retry with the content_hash it returns."
                 )
             self._write_note_file(target_path, content)
-            result = self._commit_note(rel_path, message or f"vault: update {rel_path}", action="updated")
+            result = self._commit_note(rel_path, message or f"vault: update {rel_path}", action="updated", base=base)
             result["old_content_hash"] = current_hash
             result["unresolved_links"] = self._link_advisory(content, rel_path)
             return result
@@ -119,7 +119,7 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(record.rel_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             current = target_path.read_text(encoding="utf-8")
             sections = _parse_sections(current)
             if not sections:
@@ -145,6 +145,7 @@ class WritesMixin:
                 rel_path,
                 message or f"vault: update section {section.text} in {rel_path}",
                 action="updated_section",
+                base=base,
             )
             result["section"] = section.heading
             result["old_section_hash"] = span_hash
@@ -185,8 +186,9 @@ class WritesMixin:
 
 
     def _write_lock(self):
-        uid_suffix = f"-{os.getuid()}" if hasattr(os, "getuid") else f"-{os.environ.get('USERNAME', 'user')}"
-        return write_lock.held(Path(tempfile.gettempdir()) / f"vault-write{uid_suffix}.lock")
+        # In the repository, not in /tmp: the checkout hook of a push runs on the host and has to take
+        # the same lock as this server in its container (provision-vault-repo.sh).
+        return write_lock.held(Path(self._settings.git_dir) / write_lock.LOCK_FILE_NAME)
 
 
     def _resolve_write_path(self, note_path: str) -> tuple[Path, str]:

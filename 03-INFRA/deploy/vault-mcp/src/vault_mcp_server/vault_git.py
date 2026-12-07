@@ -27,7 +27,13 @@ class GitMixin:
         return name.startswith(".") and name.endswith(".tmp")
 
 
-    def _ensure_git_clean(self) -> None:
+    def _ensure_git_clean(self) -> str:
+        """Refuse a dirty tree, and answer the commit it was found clean on ("" before the first one).
+
+        The commit is read first: a push that lands after it makes the tree look dirty here, or makes the
+        branch move refuse in `_commit_staged`.
+        """
+        base = self._run_git_raw(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.strip()
         # -z: NUL-separated and unquoted, so a path with spaces or accents is one entry.
         status = self._run_git_raw(["status", "--porcelain", "-z"])
         if status.returncode != 0:
@@ -38,9 +44,10 @@ class GitMixin:
                 "Vault Git working tree has uncommitted changes. Nothing was written: wait for the "
                 "other writer to commit, or ask the operator to commit the vault, then retry."
             )
+        return base
 
 
-    def _commit_note(self, rel_path: str, message: str, *, action: str) -> dict[str, Any]:
+    def _commit_note(self, rel_path: str, message: str, *, action: str, base: str) -> dict[str, Any]:
         safe_message = self._normalize_commit_message(message)
         self._run_git(["add", "--", rel_path], check=True)
 
@@ -60,9 +67,7 @@ class GitMixin:
         if diff.returncode != 1:
             raise RuntimeError(diff.stderr.strip() or "git diff --cached failed")
 
-        _, trailers = self._policy.commit_identity(self._settings.git_author_name)
-        self._run_git(["commit", "-m", safe_message, "-m", trailers, "--", rel_path], check=True)
-        commit = self._run_git(["rev-parse", "HEAD"], check=True)
+        commit = self._commit_staged(rel_path, safe_message, base)
         current_text = (self.root / rel_path).read_text(encoding="utf-8")
         self._cached_index = None
         return {
@@ -73,6 +78,33 @@ class GitMixin:
             "content_hash": _hash_text(current_text),
             "message": safe_message,
         }
+
+
+    def _commit_staged(self, rel_path: str, message: str, base: str) -> str:
+        """Commit the index and move the branch from `base` to it, only if it is still at `base`.
+
+        `git commit` would stack the write on whatever the branch holds now, silently undoing a push that
+        landed since the note was read. The expected old value makes that a refusal.
+        """
+        _, trailers = self._policy.commit_identity(self._settings.git_author_name)
+        tree = self._run_git(["write-tree"], check=True)
+        parents = ["-p", base] if base else []
+        commit = self._run_git(["commit-tree", tree, *parents, "-m", message, "-m", trailers], check=True)
+        moved = self._run_git_raw(["update-ref", "-m", f"commit: {message}", "HEAD", commit, base])
+        if moved.returncode != 0:
+            self._abandon_write(rel_path)
+            raise RuntimeError(
+                "The vault changed while this note was being written. Nothing was written: "
+                "call read_note and retry."
+            )
+        return commit
+
+
+    def _abandon_write(self, rel_path: str) -> None:
+        """Put the one path this write touched back to what the branch holds now."""
+        self._run_git_raw(["reset", "-q", "HEAD", "--", rel_path])
+        if self._run_git_raw(["checkout", "-q", "HEAD", "--", rel_path]).returncode != 0:
+            (self.root / rel_path).unlink(missing_ok=True)
 
 
     def _normalize_commit_message(self, message: str) -> str:

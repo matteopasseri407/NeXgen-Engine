@@ -30,6 +30,7 @@ OWNER_GID="$(id -g)"
 OWNER_SPEC="${OWNER_UID}:${OWNER_GID}"
 
 command -v git >/dev/null 2>&1 || { echo "missing: git"; exit 1; }
+command -v flock >/dev/null 2>&1 || { echo "missing: flock (util-linux)"; exit 1; }
 
 # Escalation only where needed (default paths live under /opt): mirror the
 # graceful SUDO handling of bootstrap-vps.sh — root needs none, sudo if
@@ -78,7 +79,8 @@ cat > "$HOOK" <<EOF
 # every push. Failing loudly here is correct: a failed checkout means the
 # worktree is stale even though the push succeeded.
 set -euo pipefail
-GIT_WORK_TREE="$WORKTREE_DIR" GIT_DIR="$BARE_DIR" git checkout -f "$BRANCH"
+# Under the server's write lock: a checkout never lands in the middle of a note write.
+GIT_WORK_TREE="$WORKTREE_DIR" GIT_DIR="$BARE_DIR" flock "$BARE_DIR/nexgen-write.lock" git checkout -f "$BRANCH"
 EOF
 chmod +x "$HOOK"
 echo "  post-receive hook installed ($HOOK)"

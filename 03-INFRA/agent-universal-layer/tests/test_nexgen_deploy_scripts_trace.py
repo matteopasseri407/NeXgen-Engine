@@ -36,7 +36,7 @@ BODIES = {
            '[ "$1" != "--git-dir=$VAULT_BARE_DIR" ] || [ -n "${FAKE_GIT_HAS_BRANCH:-}" ] || exit 1',
 }
 FAKES = ["docker", "git", "openssl", "sudo", "ufw", "sshd", "id", "find", "date", "curl", "tailscale",
-         "apt-get", "systemctl", "chown"]
+         "apt-get", "systemctl", "chown", "flock"]
 PLUMBING = ["dirname", "basename", "cat", "chmod", "grep", "tail", "cut", "awk", "mktemp", "mv", "ls", "mkdir",
             "tr", "rm", "env", "sed", "head", "sort", "touch", "bash", "sh", "stat", "readlink", "uname"]
 
