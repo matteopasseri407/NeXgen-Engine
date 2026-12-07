@@ -115,7 +115,8 @@ export const strumentiOk: Strumenti = {
       cells: { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off', dsh: 'off', openclaw: 'off' }
     }
   ],
-  skillsOutside: 0
+  skillsOutside: 0,
+  checked: true
 }
 
 export const strumentiAssente: Strumenti = {
@@ -129,7 +130,8 @@ export const strumentiAssente: Strumenti = {
   trials: [],
   problems: [],
   skills: [],
-  skillsOutside: 0
+  skillsOutside: 0,
+  checked: true
 }
 
 /** Un motore di una versione che non ha ancora gli interruttori. */

@@ -103,6 +103,7 @@ def _register_info(sub) -> None:
     p = sub.add_parser("info", aliases=["status"], help=t("Visual system status and architecture dashboard"))
     p.add_argument("--json", action="store_true", help=t("Output in JSON format"))
     p.add_argument("--all", action="store_true", help=t("List every skill, not only the third-party and the changed ones"))
+    p.add_argument("--no-doctor", dest="no_doctor", action="store_true", help=t("With --json: skip the machine check, for a quick read"))
     p.set_defaults(func=cmd_info)
 
     # The options are the updater's own: `-h` is left to it, so `nexgen update --help` lists them in one language.
@@ -432,8 +433,11 @@ def cmd_inventory(args) -> int:
 
 
 def cmd_info(args) -> int:
-    """Renders the visual system dashboard."""
-    from nexgen_core.tools.info import render_info
+    """Renders the visual system dashboard, or its JSON with or without the machine check."""
+    from nexgen_core.tools.info import quick_info_json, render_info
     as_json = getattr(args, "json", False)
+    if as_json and getattr(args, "no_doctor", False):
+        print(safe_text(quick_info_json()))
+        return 0
     print(safe_text(render_info(as_json=as_json, show_all=getattr(args, "all", False))))
     return 0

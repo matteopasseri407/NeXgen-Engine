@@ -14,8 +14,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 SCRIPT_NAME = "nexgen-save-reminder.mjs"
 CONFIG_NAME = "nexgen-save-reminder.config.json"
 CHECKPOINT_NAME = "claude-vault-checkpoint.mjs"
@@ -39,6 +37,8 @@ def read_settings(vault_data: Path) -> ReminderSettings:
     not what it should be, means the default: the reminders are part of the product, so a broken file
     never silently turns them off.
     """
+    import yaml  # not at the top: the installer reads the runtimes before the engine's environment exists
+
     manifest = vault_data / "03-INFRA" / "agent-universal-layer" / "permissions" / "manifest.yaml"
     try:
         raw = yaml.safe_load(manifest.read_text(encoding="utf-8"))

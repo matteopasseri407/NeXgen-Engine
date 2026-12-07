@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from nexgen_core.errors import NexgenError
-from nexgen_core.processes import ShimEntryError, force_stop_process_tree, windows_command_argv
+from nexgen_core.processes import ShimEntryError, force_stop_process_tree, no_window_kwargs, windows_command_argv
 
 DEFAULT_TIMEOUT_SECONDS = 20 * 60
 
@@ -74,6 +74,7 @@ def _run_streaming(
             stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace",
             start_new_session=True,
+            **no_window_kwargs(),
         )
     except (OSError, ShimEntryError) as exc:
         raise RunnerError(f"vault-groom: could not start '{cmd[0]}': {exc}") from exc

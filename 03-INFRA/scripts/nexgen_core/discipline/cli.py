@@ -15,6 +15,8 @@ from .sizes import split_queue
 from .scaffold import init_project
 from .violations import CODE_EXT, SHELL_EXT
 
+from nexgen_core.processes import no_window_kwargs
+
 
 def _staged_base(root: Path) -> str:
     """HEAD, or the empty tree before the first commit."""
@@ -106,7 +108,7 @@ def cmd_ci(args: argparse.Namespace) -> int:
 
 
 def _object_exists(root: Path, sha: str) -> bool:
-    return subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True).returncode == 0
+    return subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True, **no_window_kwargs()).returncode == 0
 
 
 def build_parser() -> argparse.ArgumentParser:

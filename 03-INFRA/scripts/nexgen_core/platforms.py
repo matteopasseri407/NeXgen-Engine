@@ -84,7 +84,7 @@ RUNTIMES: tuple[Support, ...] = (
     Support(
         "DeepSeek Harness",
         "complete",
-        "instructions, MCP connectors, skills; no save reminder, the harness has no native hook for it",
+        "instructions, MCP connectors, skills; save reminders where its optional hook bridge is added to a profile",
     ),
 )
 

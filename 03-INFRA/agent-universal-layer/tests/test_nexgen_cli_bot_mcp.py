@@ -59,7 +59,7 @@ def test_try_previews_without_writing_then_writes(env, capsys):
     before = _files(env)
     code, answer = _bot(capsys, *TRY, "--dry-run")
 
-    assert code == 0 and answer["ok"] and answer["dry_run"] and answer["changed"] is False
+    assert code == 0 and answer["ok"] and answer["dry_run"] and answer["changed"] is True  # it would change
     assert answer["name"] == "probe" and answer["hours"] == 24
     assert _files(env) == before
 
@@ -83,7 +83,7 @@ def test_promote_and_drop_preview_without_writing_then_act(env, capsys, verb):
     before = _files(env)
 
     code, answer = _bot(capsys, "mcp", verb, "probe", "--dry-run")
-    assert code == 0 and answer["dry_run"] and answer["changed"] is False
+    assert code == 0 and answer["dry_run"] and answer["changed"] is True
     assert _files(env) == before
 
     code, answer = _bot(capsys, "mcp", verb, "probe")
@@ -123,3 +123,12 @@ def test_check_stops_at_its_time_limit(env, capsys, monkeypatch):
 def test_these_commands_are_declared_for_the_bot():
     assert {("mcp", "try"), ("mcp", "promote"), ("mcp", "drop")} <= conventions.HIDDEN_WRITES
     assert ("mcp", "check") in conventions.HIDDEN_READS
+
+
+def test_add_preview_says_it_would_change_and_writes_nothing(env, capsys):
+    before = _files(env)
+
+    code, answer = _bot(capsys, "mcp", "add", "preview-me", "--command", "npx", "--targets", "claude", "--dry-run")
+
+    assert code == 0 and answer["dry_run"] and answer["changed"] is True and answer["applied"] is False
+    assert _files(env) == before

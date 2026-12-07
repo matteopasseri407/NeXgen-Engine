@@ -30,6 +30,7 @@ from nexgen_core import guard_git, guard_instructions, guard_permissions
 from nexgen_core.action_notes import ERROR, WARN, is_error, is_warning  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.beat import Heartbeat
 from nexgen_core.errors import AlignmentError
+from nexgen_core import browser_mode  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.config import load_mcp_manifest, load_skills_manifest
 from nexgen_core.git_ops import get_current_branch, resolve_remotes
 from nexgen_core.guard_instructions import _same_file  # noqa: F401 - kept importable from this module
@@ -191,6 +192,8 @@ class GuardRunner:
         if abort is not None:
             return abort
 
+        if mode == GuardMode.APPLY:  # before the render, and before the launchers phase removes the 3.4.0 trace
+            actions += browser_mode.choose_on_upgrade(self.vault_data, self.home)
         failed = self._run_phases(actions, branch, skip_mcp)
         self._phase_liveness(actions, is_guard, mode, failed)
         return self._cycle_result(mode, actions, failed)

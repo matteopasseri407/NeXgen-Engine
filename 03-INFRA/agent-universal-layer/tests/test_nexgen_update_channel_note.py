@@ -7,6 +7,7 @@ next question, months later, would have been "why is this server not updating?".
 """
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,7 +17,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core import i18n, updater  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.update_notes import tree_off_release  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.update_notes import say_if_tree_off_release, tree_off_release  # noqa: E402 - sys.path shim for cloned checkout
 
 
 def _target() -> SimpleNamespace:
@@ -24,7 +25,9 @@ def _target() -> SimpleNamespace:
 
 
 def _fake_git(head: str, released: str):
-    def fake(repo, *args):
+    def fake(repo, *args, check=True):
+        if args and args[0] == "merge-base":  # these trees do not hold the release
+            return SimpleNamespace(stdout="", returncode=1)
         if args and args[-1] == "HEAD":
             return SimpleNamespace(stdout=head + "\n", returncode=0)
         return SimpleNamespace(stdout=released + "\n", returncode=0)
@@ -54,3 +57,26 @@ def test_the_update_prints_that_note_and_still_settles(monkeypatch, capsys):
     printed = capsys.readouterr().out
     assert "already at the requested released version" in printed
     assert "not on v2.21.2" in printed
+
+
+def test_own_commits_on_top_of_the_release_are_not_a_branch(tmp_path, capsys):
+    """The person who keeps commits of their own has HEAD above the tag: the release is installed."""
+    def git(repo, *args, check=True):
+        return subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
+            capture_output=True, text=True, check=check, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", "release")
+    git(tmp_path, "tag", "v2.21.2")
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", "a note of mine")
+
+    say_if_tree_off_release(tmp_path, "v2.21.2", git)
+
+    assert capsys.readouterr().out == ""
+    git(tmp_path, "checkout", "-q", "--orphan", "elsewhere")
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", "unrelated")
+    say_if_tree_off_release(tmp_path, "v2.21.2", git)
+    assert "not on v2.21.2" in capsys.readouterr().out

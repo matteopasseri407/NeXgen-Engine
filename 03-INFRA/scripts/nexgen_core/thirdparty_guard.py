@@ -35,6 +35,7 @@ from pathlib import Path
 from nexgen_core.i18n import t
 from nexgen_core.files import atomic_write_text
 from nexgen_core.depwatch import PinFinding
+from nexgen_core.processes import no_window_kwargs
 
 from nexgen_core.thirdparty_guard_scope import (  # noqa: E402,F401 - moved out; re-exported for every caller
     APPROVED_MODE,
@@ -77,6 +78,7 @@ def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         ["git", *args], cwd=str(cwd),
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
         timeout=GIT_TIMEOUT_SECONDS,
+        **no_window_kwargs(),
     )
 
 

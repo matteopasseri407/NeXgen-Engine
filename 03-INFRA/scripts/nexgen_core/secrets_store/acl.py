@@ -12,13 +12,15 @@ import re
 import subprocess
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 _ACE = re.compile(r"^(?P<principal>.+?):(?P<ace>(?:\([^)]*\))+)\s*$")
 _ALLOWED = {"s-1-5-18", "nt authority\\system", "system", "s-1-5-32-544", "builtin\\administrators"}
 
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess | None:
     try:
-        return subprocess.run(cmd, capture_output=True, check=False, timeout=30)
+        return subprocess.run(cmd, capture_output=True, check=False, timeout=30, **no_window_kwargs())
     except (OSError, subprocess.SubprocessError):  # nexgen: allow reason="a program that cannot run is reported by the caller as an unreadable ACL"
         return None
 

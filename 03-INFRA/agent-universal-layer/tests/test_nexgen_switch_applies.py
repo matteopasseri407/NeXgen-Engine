@@ -68,6 +68,9 @@ def test_dry_run_changes_and_aligns_nothing(sandbox, capsys):
 
 
 def test_a_request_that_changes_nothing_aligns_nothing(sandbox, capsys):
+    manifest = sandbox.mcp_dir / "manifest.yaml"
+    manifest.write_text(manifest.read_text(encoding="utf-8").replace(
+        "  fake-stdio-tool:\n", "  fake-stdio-tool:\n    enabled: true\n"), encoding="utf-8")
     code, reply = _run(capsys, "mcp", "target", "fake-stdio-tool", "--cli", "codex", "on")
     assert code == 0
     assert reply["changed"] is False
