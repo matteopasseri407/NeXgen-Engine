@@ -41,6 +41,7 @@ A removed verb answers with one line saying where it went, and an upgrade remove
 - **The Orca panel** (0.3.0): one card per server and skill with a switch for each CLI, add and remove, updates to review and approve, and the steps that prepare Orca.
 - **One local model at a time**: `nexgen local status|use|stop` (`docs/local-models.md`).
 - **A Vault server for a company**: one key per machine, spaces that decide who reads and writes what, and an author on every commit (`docs/vault-company-access.md`).
+- **A browser mode per computer.** `nexgen browser mode [extension|headless|off]`: `headless` runs Playwright's own browser on a server with no screen, `--persistent` keeps its sign-ins. A Linux with no screen gets `headless` at `nexgen init` and when updating from 3.4.0 (`docs/browser.md`).
 
 ### Changed
 
@@ -50,6 +51,7 @@ A removed verb answers with one line saying where it went, and an upgrade remove
 - The commands the timers start load only the keys the MCP manifest declares, so a provider key no longer switches Claude from the subscription to the paid API.
 - A third-party update is published to your other machines only when nothing else would travel with it.
 - Large modules were split along their steps, moving code only.
+- A computer with no screen still on the extension now gets a doctor warning, which names the command, instead of silence.
 
 ### Fixed
 
