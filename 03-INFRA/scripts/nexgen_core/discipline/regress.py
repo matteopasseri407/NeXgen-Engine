@@ -4,7 +4,8 @@ Critical code never ships without a test in the same commit, and a commit titled
 show its tests failing on the parent's code and passing on its own, so a test that passes by construction (or
 never runs) is caught. The title is the trigger for the proof; the critical-code rule applies whatever the title
 says. A change that only touches comments, docstrings or blank lines changes no behaviour, so it is not a code
-change here and asks for no test.
+change here and asks for no test. A proof that came out green is remembered (see `memory`), so the same two
+trees are not run again at the next push.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from ..files import atomic_write_text
+from . import memory
 from .config import Config
 from .essence import differs_in_code
 from .gitutil import git, show
@@ -92,8 +94,16 @@ def _tail(done: subprocess.CompletedProcess) -> str:
     return " | ".join((done.stdout + done.stderr).strip().splitlines()[-3:])
 
 
+def _failed_for_sure(done: subprocess.CompletedProcess) -> bool:
+    """The tests themselves failed, or could not be collected: not a run that was interrupted or killed."""
+    return done.returncode == 1 or (done.returncode == 2 and "during collection" in done.stdout)
+
+
 def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> str | None:
     """None when the tests fail before the change and pass after it; otherwise why that was not shown."""
+    key = memory.proof_key(root, commit, tests, command)
+    if key and memory.remembers(key):
+        return None
     try:
         after = _run(root, commit, tests, command, commit)
         if after.returncode == NO_TESTS_RAN:
@@ -105,6 +115,8 @@ def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> s
         return f"could not run `{command}` ({err})"
     if before.returncode == 0:
         return "its tests also pass on the code before the fix, so they prove nothing about the bug. Write a test that fails without the fix"
+    if key and _failed_for_sure(before):  # any other exit is accepted as before, and asked again next time
+        memory.remember(key)
     return None
 
 
