@@ -42,6 +42,7 @@ A removed verb answers with one line saying where it went, and an upgrade remove
 - **One local model at a time**: `nexgen local status|use|stop` (`docs/local-models.md`).
 - **A Vault server for a company**: one key per machine, spaces that decide who reads and writes what, and an author on every commit (`docs/vault-company-access.md`).
 - **A browser mode per computer.** `nexgen browser mode [extension|headless|off]`: `headless` runs Playwright's own browser on a server with no screen, `--persistent` keeps its sign-ins. A Linux with no screen gets `headless` at `nexgen init` and when updating from 3.4.0 (`docs/browser.md`).
+- `nexgen doctor` names old-form tasks, a double start and backups in the Startup folder.
 
 ### Changed
 
@@ -59,6 +60,8 @@ A removed verb answers with one line saying where it went, and an upgrade remove
 - Backups keep the newest three per file and never touch a hand-made copy.
 - Antigravity's end-of-session reminder now runs and sees the saves already made.
 - A removed or mistyped option is named instead of being swallowed.
+- Windows: nothing the engine starts in the background opens a console window, including the MCP HTTP bridge.
+- Windows: one hidden start at sign-in; wrappers are no longer rewritten and backed up on every cycle.
 - `nexgen mcp target ... on` turns on a server that was listed but disabled or inert, for that CLI only.
 - The installer starts on a Python that has none of the engine's libraries.
 - `nexgen secret set` and every other question no longer hang when there is no keyboard.
