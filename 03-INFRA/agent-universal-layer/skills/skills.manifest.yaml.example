@@ -118,6 +118,58 @@ skills:
     targets: [claude, codex, antigravity, opencode]
     exposure: core
 
+  # --- skills born from splitting the instruction file --------------------
+  # The core AGENTS.md keeps one line per skill; the procedure lives here and is
+  # read only when its trigger matches. Engine-owned, so an upgrade updates them.
+  nexgen-working-style:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-orchestrate:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-browser-and-web:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-layer-sync:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  vault-write-rules:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  nexgen-secrets:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
+  # --- skills of optional modules: declared OFF (targets: []) ----------------
+  # The engine cannot tie a skill to a module, so each ships switched off. Turn
+  # one on only where its module or server is on:
+  #   nexgen skill target <name> <cli> on
+  nexgen-n8n:
+    origin: engine
+    targets: []
+    exposure: manual
+
+  nexgen-firecrawl:
+    origin: engine
+    targets: []
+    exposure: manual
+
+  nexgen-ocr:
+    origin: engine
+    targets: []
+    exposure: manual
+
   # --- example: a third-party skill, inventoried by pinned commit ------------
   # some-third-party-skill:
   #   origin: github
