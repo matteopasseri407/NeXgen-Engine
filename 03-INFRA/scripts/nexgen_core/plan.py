@@ -60,6 +60,8 @@ class SyncPlan:
     not_checked: list[str] = field(default_factory=list)
     #: Per CLI: whether its own files match, and the lines that say what differs (`nexgen plan --json`).
     per_cli: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: Which CLIs get this machine's local models; empty when none is declared.
+    local_models: list[str] = field(default_factory=list)
 
     @property
     def drift(self) -> bool:
@@ -80,6 +82,7 @@ class SyncPlan:
             "needs_attention": list(self.needs_attention),
             "not_checked": list(self.not_checked),
             "per_cli": self.per_cli,
+            **({"local_models": list(self.local_models)} if self.local_models else {}),
         }
 
 
@@ -322,6 +325,9 @@ def _build_sync_plan_impl(
     # must — state it as what an apply would do.
     plan.planned_actions.extend(_missing_config_actions(vault, home_dir))
     plan.per_cli = _per_cli_alignment(vault, home_dir, engine)
+    from nexgen_core.mcp_render.local_providers import coverage
+
+    plan.local_models = coverage(home_dir)
 
     plan.not_checked.extend(_plan_limits(home_dir, vault))
     return plan

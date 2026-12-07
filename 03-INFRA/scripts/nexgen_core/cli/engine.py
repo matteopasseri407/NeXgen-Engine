@@ -265,6 +265,8 @@ def cmd_plan(args) -> int:
             print(t("  needs attention: {line}", line=line))
         for line in plan.not_checked:
             print(t("  not checked here: {line}", line=line))
+        for line in plan.local_models:
+            print(t("  local models: {line}", line=line))
     if getattr(args, "check", False) and plan.drift:
         return 1
     return 0
