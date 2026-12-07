@@ -2239,4 +2239,34 @@ MESSAGES: dict[str, str] = {
         'Mancano {count} chiavi:',
     '{name}: used by {servers}':
         '{name}: la usano {servers}',
+    "{path} still names assistants that are no longer supported ({names}). They were skipped. Remove them from that file, then run 'nexgen sync'.":
+        "{path} nomina ancora assistenti che non sono più supportati ({names}). Sono stati saltati. Toglili da quel file, poi lancia 'nexgen sync'.",
+    '{message} ({count} times)':
+        '{message} ({count} volte)',
+    '({count} times)':
+        '({count} volte)',
+    '({count} times: {names}{more})':
+        '({count} volte: {names}{more})',
+    ' and more':
+        ' e altri',
+    'Why:':
+        'Perché:',
+    'Fix:':
+        'Rimedio:',
+    '{count} notice':
+        '{count} avviso',
+    '{count} notices':
+        '{count} avvisi',
+    'Nothing to fix, {notices}.':
+        'Niente da sistemare, {notices}.',
+    '{count} thing to fix':
+        '{count} cosa da sistemare',
+    '{count} things to fix':
+        '{count} cose da sistemare',
+    'To fix:':
+        'Da sistemare:',
+    'Worth knowing:':
+        'Da sapere:',
+    'Could not be checked right now:':
+        'Non si è potuto controllare adesso:',
 }
