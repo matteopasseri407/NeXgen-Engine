@@ -9,7 +9,7 @@ import os
 import sys
 from pathlib import Path
 
-from nexgen_core import notify, retired_claude_plugin, retired_openclaw
+from nexgen_core import notify, retired_claude_plugin, retired_openclaw, retired_shell_hook
 from nexgen_core.checks import security_checks
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
@@ -31,6 +31,7 @@ def register(run, doc) -> None:
     run("alerts.channel", lambda: check_alert_channel(home))
     run("retired.sudo_grant", lambda: check_sudo_grant(state))
     run("retired.claude_plugin", lambda: check_claude_plugin(state))
+    run("retired.shell_hook", lambda: check_shell_hooks(home))
 
 
 def check_openclaw_leftovers(home: Path, state_dir: Path) -> CheckOutcome | None:
@@ -128,4 +129,18 @@ def check_claude_plugin(state_dir: Path) -> CheckOutcome | None:
         message=t("Claude Code may still load the old NeXgen plugin, so the guard, servers and skills run twice."),
         action=t("Run 'nexgen sync'. If this line stays, run: {commands}; then delete {path}.",
                  commands=commands, path=retired_claude_plugin.tree(state_dir)),
+    )
+
+
+def check_shell_hooks(home: Path) -> CheckOutcome | None:
+    """Startup files that still run the retired notice (a changed block the sync would not touch)."""
+    left = [str(path) for path in retired_shell_hook.profiles(home)
+            if retired_shell_hook.COMMAND.strip() in (retired_shell_hook.read(path) or "")]
+    if not left:
+        return None
+    return CheckOutcome(
+        id="retired.shell_hook", severity=Severity.WARN,
+        message=t("Every new shell still starts the engine for the retired update notice: {paths}.",
+                  paths=", ".join(left)),
+        action=t("Delete the lines that run 'nexgen tool update-notifier' from those files."),
     )

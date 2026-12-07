@@ -117,6 +117,12 @@ MESSAGES: dict[str, str] = {
         "Il comando 'mcp bridge' è stato tolto in NeXgen Engine 4.0 e niente lo sostituisce: ogni CLI avvia i suoi server MCP.",
     "The 'local sup' verb was removed in NeXgen Engine 4.0: use Orca to supervise workers.":
         "Il comando 'local sup' è stato tolto in NeXgen Engine 4.0: per sorvegliare i worker usa Orca.",
+    'Removed the old update notice from {path} (a copy of the file is beside it)':
+        "Tolto il vecchio avviso di aggiornamento da {path} (accanto c'è una copia del file)",
+    'Every new shell still starts the engine for the retired update notice: {paths}.':
+        "Ogni nuova shell avvia ancora il motore per l'avviso di aggiornamento ritirato: {paths}.",
+    "Delete the lines that run 'nexgen tool update-notifier' from those files.":
+        "Cancella da quei file le righe che lanciano 'nexgen tool update-notifier'.",
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":

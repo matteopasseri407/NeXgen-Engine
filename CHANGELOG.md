@@ -17,6 +17,7 @@ of any engine release.
 - The 3.x server role installed `/etc/sudoers.d/nexgen-agents` and 4.0 dropped the code without saying so. The engine does not remove it (that takes root): `nexgen doctor` names it with the `sudo rm` command to run.
 - Where 3.x had `plugins.claude.enabled` on, the native `nexgen@nexgen-engine` Claude Code plugin stayed installed beside the classic registrations, so each ran twice. The sync uninstalls it with Claude Code's own commands, and `nexgen doctor` gives them if it cannot.
 - `usage`, `tool quota`, `tool usage`, `bootstrap-alerts`, `mcp bridge` and `local sup` now answer with one line, as every removed verb should, instead of "invalid choice".
+- The update notice 3.x added to bash, zsh, fish and PowerShell startup files is removed, after a copy of the file; only that block changes. A block you edited stays and `nexgen doctor` names it.
 
 ## [4.0.1] - 2026-12-07
 
