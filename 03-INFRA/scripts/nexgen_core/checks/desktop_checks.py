@@ -126,25 +126,45 @@ def _has_screen() -> bool:
     return sys.platform in ("win32", "darwin") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
+def _no_screen_for_the_extension(server: dict, home: Path | None) -> CheckOutcome | None:
+    """A machine without a screen left on the extension has a browser that cannot work: name the command."""
+    from nexgen_core.mcp_state import apply_state_overrides
+
+    if apply_state_overrides({"playwright": server}, home=home)["playwright"].get("enabled") is False:
+        return None
+    return CheckOutcome(
+        id="desktop.browser_extension",
+        severity=Severity.WARN,
+        message=t("The browser is set to your own Chrome through the Playwright Extension, and this computer has no screen."),
+        action=t("Run 'nexgen browser mode headless' (or 'nexgen browser mode off')."),
+    )
+
+
 def check_browser_extension_token(vault_data: Path, home: Path | None = None) -> CheckOutcome | None:
     """Tells a machine with a screen what to do once for the browser, when the optional token is not set.
 
     The Playwright server attaches to the person's own Chrome through the "Playwright Extension" and asks
     for approval on the first connection. The token only saves approving every time, so its absence is a
     reminder, never a failure. Only the name is looked up, never the value. A server without a screen has
-    no Chrome to attach to, so the check says nothing there, and nothing when the server is switched off.
+    no Chrome to attach to, so there it names the command that changes the browser mode. Nothing is said when
+    the server is switched off or this machine runs another mode.
     """
+    from nexgen_core import browser_mode
     from nexgen_core.checks.security_checks import _token_present
     from nexgen_core.config import load_mcp_manifest
 
-    if not _has_screen():
+    if browser_mode.mode(home) != "extension":
         return None
     manifest = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     try:
         server = load_mcp_manifest(manifest).get("servers", {}).get("playwright")
     except Exception:  # noqa: BLE001  # nexgen: allow reason="mcp.manifest_valid owns reporting a broken manifest; a reminder has nothing to add"
         return None
-    if not isinstance(server, dict) or server.get("enabled") is False or _token_present(server, EXTENSION_TOKEN, home):
+    if not isinstance(server, dict) or server.get("enabled") is False:
+        return None
+    if not _has_screen():
+        return _no_screen_for_the_extension(server, home) if browser_mode.runs_extension(server) else None
+    if _token_present(server, EXTENSION_TOKEN, home):
         return None
     return CheckOutcome(
         id="desktop.browser_extension",
