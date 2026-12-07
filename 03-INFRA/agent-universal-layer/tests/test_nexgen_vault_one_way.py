@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from nexgen_core import git_ops, roles, vault_readonly
+from nexgen_core import git_ops, git_ops_run, roles, vault_readonly
 from nexgen_core.checks.git_checks import check_readonly_clone
 from nexgen_core.doctor import _git_checks
 from nexgen_core.git_ops import list_quarantine_branches
@@ -69,6 +69,7 @@ def _recorder(monkeypatch) -> list[tuple[str, ...]]:
         return real(repo, *args, **kwargs)
 
     monkeypatch.setattr(git_ops, "run_git", record)
+    monkeypatch.setattr(git_ops_run, "run_git", record)  # the moved git code calls it from here
     return calls
 
 

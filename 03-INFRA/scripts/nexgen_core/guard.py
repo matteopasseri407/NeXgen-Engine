@@ -131,61 +131,7 @@ class GuardRunner:
             with host_mutation(
                 f"agent-sync-{mode.value}", state_dir=self.state_dir, is_guard=is_guard,
             ):
-                auth_remote, _ = resolve_remotes(self.vault_data)
-                branch = get_current_branch(self.vault_data) or "main"
-
-                abort = self._phase_git(mode, allow_offline, auth_remote, branch, actions)
-                if abort is not None:
-                    return abort
-
-                # Pull downloads without regenerating derived files, by
-                # contract (`nexgen pull` help). The pulled content is still
-                # validated read-only, and the message says apply is next:
-                # otherwise the user believes they are synchronized while
-                # every CLI still runs yesterday's configs.
-                if mode == GuardMode.PULL:
-                    abort = self._phase_preflight(mode)
-                    if abort is not None:
-                        return abort
-                    return GuardResult(
-                        success=True, mode=mode,
-                        message=t("Pull completed (derived files not regenerated: run apply next)"),
-                        exit_code=0, actions_taken=actions,
-                    )
-
-                abort = self._phase_preflight(mode)
-                if abort is not None:
-                    return abort
-
-                failed = self._run_phases(actions, branch, skip_mcp)
-                self._phase_liveness(actions, is_guard, mode, failed)
-
-                if failed:
-                    return GuardResult(
-                        success=False,
-                        mode=mode,
-                        message=t(
-                            "Alignment ran every phase, but these failed: {phases} (see actions above)",
-                            phases=", ".join(failed),
-                        ),
-                        exit_code=1,
-                        actions_taken=actions,
-                    )
-                if any(is_warning(action) for action in actions):
-                    return GuardResult(
-                        success=True,
-                        mode=mode,
-                        message=t("Alignment completed with warnings (see actions above)"),
-                        exit_code=0,
-                        actions_taken=actions,
-                    )
-                return GuardResult(
-                    success=True,
-                    mode=mode,
-                    message=t("Alignment completed successfully"),
-                    exit_code=0,
-                    actions_taken=actions,
-                )
+                return self._run_locked(mode, allow_offline, skip_mcp, is_guard, actions)
 
         except LockTimeoutError as exc:
             return GuardResult(
@@ -205,6 +151,74 @@ class GuardRunner:
                 # was already written before the cycle stopped.
                 actions_taken=actions,
             )
+
+    def _run_locked(
+        self,
+        mode: GuardMode,
+        allow_offline: bool,
+        skip_mcp: bool,
+        is_guard: bool,
+        actions: list[str],
+    ) -> GuardResult:
+        """The cycle itself, run while the host-wide lock is held."""
+        auth_remote, _ = resolve_remotes(self.vault_data)
+        branch = get_current_branch(self.vault_data) or "main"
+
+        abort = self._phase_git(mode, allow_offline, auth_remote, branch, actions)
+        if abort is not None:
+            return abort
+
+        # Pull downloads without regenerating derived files, by
+        # contract (`nexgen pull` help). The pulled content is still
+        # validated read-only, and the message says apply is next:
+        # otherwise the user believes they are synchronized while
+        # every CLI still runs yesterday's configs.
+        if mode == GuardMode.PULL:
+            abort = self._phase_preflight(mode)
+            if abort is not None:
+                return abort
+            return GuardResult(
+                success=True, mode=mode,
+                message=t("Pull completed (derived files not regenerated: run apply next)"),
+                exit_code=0, actions_taken=actions,
+            )
+
+        abort = self._phase_preflight(mode)
+        if abort is not None:
+            return abort
+
+        failed = self._run_phases(actions, branch, skip_mcp)
+        self._phase_liveness(actions, is_guard, mode, failed)
+        return self._cycle_result(mode, actions, failed)
+
+    def _cycle_result(self, mode: GuardMode, actions: list[str], failed: list[str]) -> GuardResult:
+        """Turns the finished phases into the one result: failed, warned or clean."""
+        if failed:
+            return GuardResult(
+                success=False,
+                mode=mode,
+                message=t(
+                    "Alignment ran every phase, but these failed: {phases} (see actions above)",
+                    phases=", ".join(failed),
+                ),
+                exit_code=1,
+                actions_taken=actions,
+            )
+        if any(is_warning(action) for action in actions):
+            return GuardResult(
+                success=True,
+                mode=mode,
+                message=t("Alignment completed with warnings (see actions above)"),
+                exit_code=0,
+                actions_taken=actions,
+            )
+        return GuardResult(
+            success=True,
+            mode=mode,
+            message=t("Alignment completed successfully"),
+            exit_code=0,
+            actions_taken=actions,
+        )
 
     def _phase_align(self, actions: list[str], skip_mcp: bool) -> list[str]:
         """First alignment block: skills, then MCP rendering.
