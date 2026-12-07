@@ -24,4 +24,10 @@ Without `orca.yaml`, or without Orca, nothing happens. It works on a server with
 
 An update that asks for no new access keeps its earlier approval, so `apply` can bring it in. That is Orca's rule.
 
+## A server whose Orca keeps its own configuration folder
+
+If the service that runs Orca sets `XDG_CONFIG_HOME`, its bots read that folder instead of `~/.config`: they miss
+your GitHub sign-in (`gh`), your git and OpenCode configuration and the files in `environment.d`. `nexgen doctor`
+names what is missing and prints the links that give it to them. It creates none: you chose that folder.
+
 A bot's own memory is never copied between computers: what must be shared goes in the Vault. The file holds no secret.

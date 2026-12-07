@@ -3197,4 +3197,7 @@ MESSAGES: dict[str, str] = {
     'Orca could not run every command.': 'Orca non è riuscito a eseguire tutti i comandi.',
     "Read the message of each failed entry, then run 'nexgen orca apply' again.": "Leggi il messaggio di ogni voce fallita, poi esegui di nuovo 'nexgen orca apply'.",
     "Bring Orca's plugins and bots here to what orca.yaml wants, as far as no person is needed": 'Porta plugin e bot di Orca qui a quanto chiede orca.yaml, per quanto non serva una persona',
+    'The Orca service has its own configuration folder, and its bots find there what you have.': 'Il servizio Orca ha una sua cartella di configurazione, e i suoi bot ci trovano quello che hai tu.',
+    'The Orca service ({unit}) keeps its configuration in {service}, not in {user}, so its bots do not see: {names}.': 'Il servizio Orca ({unit}) tiene la configurazione in {service}, non in {user}, quindi i suoi bot non vedono: {names}.',
+    'Run: {commands}. Then start a new bot chat.': 'Esegui: {commands}. Poi apri una nuova chat del bot.',
 }

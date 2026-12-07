@@ -34,6 +34,8 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     # An Orca account copies no plugin and no bot between computers: one line compares this one with `orca.yaml`.
     run("orca.alignment", lambda: __import__("nexgen_core.orca_align",
                                              fromlist=["check_orca_alignment"]).check_orca_alignment(vault))
+    run("orca.config_home", lambda: __import__("nexgen_core.checks.orca_config_home",
+                                               fromlist=["check_orca_config_home"]).check_orca_config_home(home))
     # The unit Orca runs as never loads `~/.config/nexgen/secrets.env` by itself:
     # the bots it starts then answer 401 from the Vault. Linux/systemd only.
     run("orca.secrets_deposit",

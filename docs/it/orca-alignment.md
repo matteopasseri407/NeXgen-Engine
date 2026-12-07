@@ -24,4 +24,10 @@ Senza `orca.yaml`, o senza Orca, non succede niente. Funziona anche su un server
 
 Un aggiornamento che non chiede nuovi accessi conserva l'approvazione data, quindi `apply` può portarlo. È la regola di Orca.
 
+## Un server il cui Orca ha una sua cartella di configurazione
+
+Se il servizio che esegue Orca imposta `XDG_CONFIG_HOME`, i suoi bot leggono quella cartella invece di `~/.config`:
+non vedono il tuo accesso a GitHub (`gh`), la tua configurazione di git e di OpenCode e i file in `environment.d`.
+`nexgen doctor` dice cosa manca e stampa i collegamenti che glielo danno. Non ne crea: quella cartella l'hai scelta tu.
+
 La memoria di un bot non si copia fra computer: ciò che va condiviso sta nel Vault. Il file non contiene segreti.
