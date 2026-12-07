@@ -1,5 +1,5 @@
 // "Preparazione di Orca" / "Orca setup": i passi che il motore elenca.
-import { atom, Badge, Callout, Code, env, plugin, read, Row, set, Spinner, Stack, Text } from 'orca'
+import { atom, Badge, Button, Callout, Code, env, plugin, read, Row, set, Spinner, Stack, Text } from 'orca'
 import { langOf, pick } from '../i18n'
 import type { Lang } from '../i18n'
 import type { OrcaPrep, OrcaStep } from '../types'
@@ -10,7 +10,7 @@ const loading = atom(false)
 export async function loadOrca(): Promise<void> {
   set(loading, true)
   try {
-    set(data, await plugin.request('orca.get', { locale: env.locale }, { timeoutMs: 60_000 }))
+    set(data, await plugin.request('orca.get', { locale: env.locale }, { timeoutMs: 120_000 }))
   } catch (error) {
     set(data, { ok: false, message: error instanceof Error ? error.message : String(error), outdated: false })
   } finally {
@@ -52,7 +52,14 @@ export function PreparazioneOrca() {
       <Text size="sm" weight="semibold">
         {pick(lang, 'Preparazione di Orca', 'Orca setup')}
       </Text>
-      {checking && !prep ? <Spinner label={pick(lang, 'Leggo i passi', 'Loading steps')} /> : null}
+      {checking ? <Spinner label={pick(lang, 'Leggo i passi', 'Loading steps')} /> : null}
+      {!prep ? (
+        <Row>
+          <Button size="xs" disabled={checking} onPress={loadOrca}>
+            {pick(lang, 'Mostra i passi per Orca', 'Show Orca setup steps')}
+          </Button>
+        </Row>
+      ) : null}
       {prep && !prep.ok ? (
         prep.outdated ? (
           <Text size="xs" muted>

@@ -5,6 +5,7 @@
 import { CLIS, clisFromPlan } from './clis'
 import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
 import { findEngine, readLastCycle, stateDir } from './engine-locate'
+import { oneAtATime, remembered } from './engine-queue'
 import { pick } from './i18n'
 import { planLaunch, start, stopTree } from './launch'
 import type { Lang } from './i18n'
@@ -61,7 +62,8 @@ export function runEngine(
   if (!isEngineFile(path, IS_WIN) || !argumentsAreSafe(args)) {
     return refuse(pick(l, 'il comando non è sicuro da lanciare', 'the command is not safe to run'))
   }
-  return new Promise((resolve) => {
+  // Uno alla volta: il tetto di tempo parte quando il comando parte, non quando si mette in coda.
+  return oneAtATime(() => new Promise<Run>((resolve) => {
     const env = lang ? { ...process.env, NEXGEN_LANG: lang } : { ...process.env }
     const child = start(planLaunch(path, args, IS_WIN, env))
     let out = ''
@@ -102,7 +104,13 @@ export function runEngine(
       const first = (err.trim() || out.trim()).split(/\r?\n/).find((line) => line.trim()) ?? ''
       finish({ ok: false, message: reasonIn(out) ?? (first || pick(l, 'il comando non ha risposto', 'the command returned no output')), outdated: OUTDATED.test(err), text: out })
     })
-  })
+  }))
+}
+
+/** Una lettura: dalla memoria se è recente, altrimenti dal motore. `fresh` la rifà. */
+export function readEngine(engine: Engine, command: { build: () => string[]; timeoutMs: number }, lang?: Lang, fresh = false): Promise<Run> {
+  const args = command.build()
+  return remembered(`${engine.path}|${lang ?? ''}|${args.join(' ')}`, fresh, () => runEngine(engine, args, command.timeoutMs, undefined, lang))
 }
 
 /** Con `--json` il perché di un errore sta nell'oggetto su stdout: `error.message` oppure la prima nota. */
@@ -140,6 +148,7 @@ type InfoJson = {
     mcp?: {
       name?: string
       provenance?: string
+      state?: string
       placement?: Record<string, string>
     }[]
     skills?: {
@@ -151,6 +160,7 @@ type InfoJson = {
       targets?: string[]
     }[]
     skills_outside_manifest?: string[]
+    errors?: string[]
   }
 }
 
@@ -183,6 +193,21 @@ type McpPlanJson = {
 
 // --- Tradurre per i pannelli -------------------------------------------------
 
+/** Le CLI che `info` nomina per i suoi server; senza server non se ne inventa nessuna. */
+function placements(info: InfoJson | null): Record<string, string> | undefined {
+  const named = Object.assign({}, ...(info?.extensions?.mcp ?? []).map((server) => server.placement ?? {})) as Record<string, string>
+  return Object.keys(named).length > 0 ? named : undefined
+}
+
+/** Senza `mcp plan` le righe vengono da `info`: stesse CLI, senza le chiavi mancanti. */
+function rowsFromInfo(info: InfoJson | null, lang: Lang): NonNullable<McpPlanJson['rows']> {
+  return (info?.extensions?.mcp ?? []).map((server) => ({
+    server: server.name,
+    cells: server.placement,
+    trial: server.state === 'trial' ? pick(lang, 'su questa macchina', 'on this machine') : null
+  }))
+}
+
 export function buildStato(input: {
   engine: Engine
   info: InfoJson | null
@@ -194,7 +219,7 @@ export function buildStato(input: {
   const { engine, info, doctor, plan, lastCycle } = input
   const servers = info?.extensions?.mcp ?? []
 
-  const clis = clisFromPlan(plan?.per_cli)
+  const clis = clisFromPlan(plan?.per_cli ?? placements(info))
   const perCli: CliCounts[] = clis.map(({ key, label }) => {
     let on = 0
     let onRequest = 0
@@ -261,12 +286,12 @@ export function buildStrumenti(input: {
 }): Strumenti {
   const { engine, info, mcpPlan, plan, secretStatus } = input
   const lang: Lang = input.lang ?? 'it'
-  const clis = clisFromPlan(plan?.per_cli)
+  const clis = clisFromPlan(plan?.per_cli ?? placements(info))
   const provenanceByServer = new Map<string, string>()
   for (const item of info?.extensions?.mcp ?? []) {
     if (item.name && item.provenance) provenanceByServer.set(item.name, item.provenance)
   }
-  const servers = [...(mcpPlan?.rows ?? [])]
+  const servers = [...(mcpPlan?.rows ?? rowsFromInfo(info, lang))]
     .map((row): ToolRow | null => {
       const name = row.server?.trim()
       if (!name) return null
@@ -319,7 +344,8 @@ export function buildStrumenti(input: {
     trials: servers
       .filter((row) => row.note?.startsWith('in prova, '))
       .map((row) => `${row.name} (${row.note?.replace(/^in prova, /, '')})`),
-    problems: (mcpPlan?.problems ?? []).filter((problem) => Boolean(problem)),
+    checked: mcpPlan !== null,
+    problems: (mcpPlan?.problems ?? info?.extensions?.errors ?? []).filter((problem) => Boolean(problem)),
     skills,
     skillsOutside: outside.length
   }
@@ -377,44 +403,41 @@ function originOf(origin: string | undefined): string {
 }
 
 // --- Le due letture ----------------------------------------------------------
+// All'apertura ognuna lancia un comando solo e leggero, lo stesso per i due pannelli. Il resto
+// parte quando la persona lo chiede: `check` (controllo della macchina) e `details` (chiavi).
 
-export async function loadStato(engine: Engine, lang?: Lang): Promise<Stato> {
+export type ReadOptions = { fresh?: boolean; check?: boolean; details?: boolean }
+
+export async function loadStato(engine: Engine, lang?: Lang, options: ReadOptions = {}): Promise<Stato> {
   if (!engine.found) {
     return buildStato({ engine, info: null, doctor: null, plan: null, lastCycle: null, failures: [] })
   }
-  const [infoRun, doctorRun, planRun] = await Promise.all([
-    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.doctor.build(), COMMANDS.doctor.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs, undefined, lang)
-  ])
+  const infoRun = await readEngine(engine, COMMANDS.info, lang, options.fresh)
+  const doctorRun = options.check ? await readEngine(engine, COMMANDS.doctor, lang, true) : null
+  const planRun = options.check ? await readEngine(engine, COMMANDS.plan, lang, true) : null
   return buildStato({
     engine,
     info: parse<InfoJson>(infoRun),
-    doctor: parse<DoctorJson>(doctorRun),
-    plan: parse<PlanJson>(planRun),
+    doctor: doctorRun ? parse<DoctorJson>(doctorRun) : null,
+    plan: planRun ? parse<PlanJson>(planRun) : null,
     lastCycle: readLastCycle(),
-    failures: [failure(infoRun, 'info'), failure(doctorRun, 'doctor'), failure(planRun, 'plan')]
+    failures: [failure(infoRun, 'info'), doctorRun && failure(doctorRun, 'doctor'), planRun && failure(planRun, 'plan')]
   })
 }
 
-export async function loadStrumenti(engine: Engine, lang?: Lang): Promise<Strumenti> {
+export async function loadStrumenti(engine: Engine, lang?: Lang, options: ReadOptions = {}): Promise<Strumenti> {
   if (!engine.found) {
     return buildStrumenti({ engine, info: null, mcpPlan: null, plan: null, secretStatus: null, failures: [], lang })
   }
-  const [infoRun, mcpRun, planRun, secretRun] = await Promise.all([
-    runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.mcpPlan.build(), COMMANDS.mcpPlan.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs, undefined, lang),
-    runEngine(engine, COMMANDS.secretStatus.build(), COMMANDS.secretStatus.timeoutMs, undefined, lang)
-  ])
+  const infoRun = await readEngine(engine, COMMANDS.info, lang, options.fresh)
+  const mcpRun = options.details ? await readEngine(engine, COMMANDS.mcpPlan, lang, options.fresh) : null
+  const secretRun = options.details ? await readEngine(engine, COMMANDS.secretStatus, lang, options.fresh) : null
   return buildStrumenti({
     engine,
     info: parse<InfoJson>(infoRun),
-    mcpPlan: parse<McpPlanJson>(mcpRun),
-    plan: parse<PlanJson>(planRun),
-    secretStatus: parse<unknown>(secretRun),
-    failures: [failure(infoRun, 'info'), failure(mcpRun, pick(lang ?? 'it', 'elenco connettori', 'connector list'))],
+    mcpPlan: mcpRun ? parse<McpPlanJson>(mcpRun) : null,
+    secretStatus: secretRun ? parse<unknown>(secretRun) : null,
+    failures: [failure(infoRun, 'info'), mcpRun && failure(mcpRun, pick(lang ?? 'it', 'elenco connettori', 'connector list'))],
     lang
   })
 }
-

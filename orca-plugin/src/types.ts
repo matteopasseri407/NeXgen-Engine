@@ -103,6 +103,8 @@ export type Strumenti = {
   problems: string[]
   skills: SkillRow[]
   skillsOutside: number
+  /** Vero dopo che la persona ha chiesto chiavi mancanti e prove (`mcp plan`, `secret status`). */
+  checked: boolean
 }
 
 /** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */

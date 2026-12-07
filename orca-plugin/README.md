@@ -9,6 +9,12 @@ Due pannelli nella barra laterale destra di Orca, e un worker che parla con il m
 
 La versione 0.3.0 richiede una nuova approvazione in Orca. Version 0.3.0 requires a new approval in Orca.
 
+## Quanto pesa
+
+All'apertura ogni pannello lancia un solo comando leggero (`nexgen info --json --no-doctor`), lo stesso per i due.
+Controllo della macchina, aggiornamenti in rete, passi per Orca e chiavi mancanti partono solo con il loro bottone.
+I comandi vanno uno alla volta, ognuno con un tetto di tempo, e le letture restano in memoria cinque minuti; **Rileggi** le rifà.
+
 L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una volta sola, con le CLI in colonna.
 
 ## Come è fatto
@@ -45,7 +51,7 @@ I nomi di server, skill e CLI che arrivano dal motore vengono controllati prima 
 
 Comandi che leggono soltanto:
 
-    nexgen info --json
+    nexgen info --json --no-doctor
     nexgen doctor --json --summary
     nexgen plan --json
     nexgen mcp plan --json
@@ -84,9 +90,9 @@ Sostituisci i segnaposto con i dati reali, senza scrivere valori segreti in chat
 
 | Azione del pannello | Frase da scrivere al bot | Comando |
 | --- | --- | --- |
-| Stato e controllo macchina | Mostrami stato e controllo NeXgen. | `nexgen info --json`, `nexgen doctor --json --summary`, `nexgen plan --json` |
+| Stato e controllo macchina | Mostrami stato e controllo NeXgen. | `nexgen info --json --no-doctor`, `nexgen doctor --json --summary`, `nexgen plan --json` |
 | Preparazione Orca | Mostrami i passi per preparare Orca. | `nexgen orca plan --json` |
-| Elenco strumenti e chiavi mancanti | Mostrami server, skill e nomi delle chiavi mancanti. | `nexgen mcp plan --json`, `nexgen info --json`, `nexgen secret status --json` |
+| Elenco strumenti e chiavi mancanti | Mostrami server, skill e nomi delle chiavi mancanti. | `nexgen info --json --no-doctor`, `nexgen mcp plan --json`, `nexgen secret status --json` |
 | Accendi o spegni un server | Anteprima, poi chiedimi conferma per accendere o spegnere NOME su CLI. | `nexgen mcp target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
 | Accendi o spegni una skill | Anteprima, poi chiedimi conferma per accendere o spegnere la skill NOME su CLI. | `nexgen skill target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
 | Aggiungi un server MCP | Prepara il server NOME con comando o indirizzo e CLI indicate, mostrami l'anteprima e chiedimi conferma. | `nexgen mcp add NOME --targets CLI --command COMANDO --json --dry-run`, poi senza `--dry-run`; per HTTP usa `--url INDIRIZZO` |

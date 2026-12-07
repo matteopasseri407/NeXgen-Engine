@@ -36,7 +36,10 @@ if (rule.out) process.stdout.write(rule.out)
 if (rule.err) process.stderr.write(rule.err)
 if (rule.sleepMs) {
   fs.writeFileSync(__dirname + '/pid', String(process.pid))
-  setTimeout(() => process.exit(rule.code || 0), rule.sleepMs)
+  setTimeout(() => {
+    fs.appendFileSync(__dirname + '/calls.log', 'fine ' + line + '\\n')
+    process.exit(rule.code || 0)
+  }, rule.sleepMs)
 } else process.exit(rule.code || 0)
 `
 

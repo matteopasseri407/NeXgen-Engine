@@ -149,6 +149,7 @@ MESSAGES: dict[str, str] = {
     'List everything that was checked': 'Elenca tutto ciò che è stato controllato',
     'Also treat undetermined results as failures': 'Tratta come guasto anche ciò che non si può verificare',
     'Output in JSON format': 'Output in formato JSON',
+    'With --json: skip the machine check, for a quick read': 'Con --json: salta il controllo della macchina, per una lettura veloce',
     'A one-line summary': 'Una riga di riepilogo',
     'Apply the available automatic remedies': 'Applica i rimedi automatici disponibili',
     'Update the engine, with confirmation': 'Aggiorna il motore, con conferma',
