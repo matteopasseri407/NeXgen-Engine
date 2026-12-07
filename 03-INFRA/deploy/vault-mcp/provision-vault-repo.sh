@@ -87,22 +87,21 @@ echo "  post-receive hook installed ($HOOK)"
 
 # --- single write door -------------------------------------------------------
 # Memory spaces only (VAULT_SINGLE_DOOR=1, set by `nexgen deploy vault-mcp`): the notes server commits
-# straight into this repository, so a push always comes from somewhere else and is refused. The owner's
-# emergency way needs a shell on this server: touch nexgen-allow-push in the bare repository, push within
-# 15 minutes, remove the file. Without the variable no hook is installed or removed.
+# straight into this repository, so a push of notes comes from somewhere else and is refused.
+# VAULT_DOOR_ALLOWS (set for the `common` space: "03-INFRA/") names the one folder a push may still
+# change, so `nexgen vault push` keeps delivering the manifest and the registry. The emergency way needs
+# a shell on this server: touch nexgen-allow-push in the bare repository, push within 15 minutes,
+# remove the file. Without VAULT_SINGLE_DOOR no hook is installed or removed.
 if [ "${VAULT_SINGLE_DOOR:-}" = "1" ]; then
   DOOR="$BARE_DIR/hooks/pre-receive"
-  cat > "$DOOR" <<HOOKEND
+  cat > "$DOOR" <<HOOKHEAD
 #!/usr/bin/env bash
-# Installed by provision-vault-repo.sh: this repository is written by the vault server, not by pushes.
-if [ -n "\$(find "$BARE_DIR/nexgen-allow-push" -mmin -15 2>/dev/null)" ]; then
-  echo "nexgen: push accepted through the owner's emergency door" >&2
-  exit 0
-fi
-echo "nexgen: push refused. Notes are written through the vault server, never pushed." >&2
-echo "nexgen: owner's emergency way, on the server: touch $BARE_DIR/nexgen-allow-push, push within 15 minutes, remove it." >&2
-exit 1
-HOOKEND
+# Installed by provision-vault-repo.sh: the notes of this repository are written by the vault server.
+BARE="$BARE_DIR"
+BRANCH="$BRANCH"
+ALLOWS="${VAULT_DOOR_ALLOWS:-}"
+HOOKHEAD
+  cat "$(dirname "${BASH_SOURCE[0]}")/single-door-hook.sh" >> "$DOOR"
   chmod +x "$DOOR"
   echo "  single write door installed ($DOOR)"
 fi

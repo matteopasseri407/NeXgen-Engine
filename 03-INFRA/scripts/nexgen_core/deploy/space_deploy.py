@@ -48,10 +48,15 @@ def plan(engine_root: Path, vault_data: Path, only: str | None = None) -> list[d
 
 
 def _provision(engine_root: Path, item: space_units.Instance, runner: Callable, *, single_door: bool) -> None:
-    """The space's repository and hooks. The door closes only once the instance that writes it answers."""
+    """The space's repository and hooks. The door closes only once the instance that writes it answers.
+
+    The `common` space still takes pushes that change `03-INFRA/` alone: the manifest and the registry
+    travel by `nexgen vault push`.
+    """
     env = {"VAULT_BARE_DIR": item.bare, "VAULT_WORKTREE_DIR": item.worktree}
     if single_door:
         env["VAULT_SINGLE_DOOR"] = "1"
+        env["VAULT_DOOR_ALLOWS"] = "03-INFRA/" if item.space.name == COMMON else ""
     script = vault_mcp.engine_tree(engine_root) / "provision-vault-repo.sh"
     done = runner(["bash", str(script)], env=env)
     if done.returncode != 0:

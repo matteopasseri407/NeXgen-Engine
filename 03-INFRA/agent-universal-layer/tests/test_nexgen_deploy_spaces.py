@@ -116,6 +116,17 @@ def test_the_repository_is_prepared_first_and_its_single_door_closed_after(tmp_p
     assert not (engine / "deploy" / "spaces" / "common").exists()
 
 
+def test_only_the_common_door_lets_the_infrastructure_folder_through(tmp_path):
+    engine, vault = _install(tmp_path)
+    programs = Programs()
+
+    _deploy(engine, vault, tmp_path, programs)
+
+    allows = {env["VAULT_BARE_DIR"]: env["VAULT_DOOR_ALLOWS"] for env in programs.envs if env.get("VAULT_SINGLE_DOOR")}
+    assert allows["/opt/knowledge-vault.git"] == "03-INFRA/"
+    assert allows["/opt/vault-administration.git"] == ""
+
+
 def test_what_the_deploy_writes_is_what_the_token_command_reads_and_a_redeploy_keeps_it(tmp_path):
     engine, vault = _install(tmp_path)
     _deploy(engine, vault, tmp_path, Programs())

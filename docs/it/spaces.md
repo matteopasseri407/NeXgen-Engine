@@ -56,7 +56,7 @@ resta sul server. I ruoli li scrive una persona nel file.
 Un bot non crea, non riceve e non mostra mai un token. Dopo aver dato un accesso, una persona:
 
 1. pubblica il Vault con `nexgen vault push`, così il server ha il registro nuovo (un server già a spazi
-   rifiuta i push: prima si apre la sua [porta di emergenza](vault-company-access.md));
+   lo accetta su `common` finché cambia solo `03-INFRA/`: [una porta sola per scrivere](vault-company-access.md));
 2. sul server esegue `nexgen deploy vault-mcp --space administration` per uno spazio nuovo, poi crea il token
    del computer (da `03-INFRA/deploy/vault-mcp/src`:
    `python3 -m vault_mcp_server.admin add --space administration --id office-3`);

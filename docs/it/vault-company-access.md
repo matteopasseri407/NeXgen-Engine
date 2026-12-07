@@ -102,11 +102,20 @@ Un token revocato smette di funzionare alla richiesta successiva.
 
 ### Una porta sola per scrivere
 
-Nel repository di uno spazio scrive solo il suo server: un hook `pre-receive` rifiuta ogni push, anche
-`nexgen vault push`. La via di emergenza del proprietario richiede una shell sul server:
-`touch <repo>.git/nexgen-allow-push`, push entro 15 minuti, poi si rimuove il file. Il checkout che segue un
-push accettato aspetta il lock di scrittura del server, e una scrittura partita da un commit non più attuale
-viene rifiutata ("rileggi e riprova").
+Le note di uno spazio le scrive solo il suo server: un hook `pre-receive` rifiuta il push. Sullo spazio
+`common` un tipo di push passa ancora, così `nexgen vault push` continua a consegnare manifest e registro:
+il ramo avanza (nessuna riscrittura, nessun altro ramo) e cambiano solo file sotto `03-INFRA/`, in ogni commit.
+Gli altri spazi non accettano nessun push.
+
+**Primo allineamento di un computer nuovo** che ha note che il server non ha ancora: il suo push è rifiutato,
+e il rifiuto stampa questi tre passi. Li fa una persona, con una shell sul server:
+
+1. sul server: `touch <repo>.git/nexgen-allow-push`;
+2. su quel computer, entro 15 minuti: `nexgen vault push`;
+3. sul server: `rm <repo>.git/nexgen-allow-push`.
+
+La stessa porta è la via di emergenza del proprietario. Il checkout che segue un push accettato aspetta il lock
+di scrittura del server, e una scrittura partita da un commit non più attuale viene rifiutata ("rileggi e riprova").
 
 ### Un server senza Docker, su un computer
 

@@ -100,9 +100,19 @@ A revoked token stops working on the next request.
 
 ### One door for writing
 
-The repository of a space is written by its server only: a `pre-receive` hook refuses every push, including
-`nexgen vault push`. The owner's emergency way needs a shell on the server: `touch <repo>.git/nexgen-allow-push`,
-push within 15 minutes, remove the file. The checkout that follows an accepted push waits for the server's
+The notes of a space are written by its server only: a `pre-receive` hook refuses the push. On the `common`
+space one kind of push still passes, so `nexgen vault push` keeps delivering the manifest and the registry:
+the branch moves forward (no rewrite, no other branch) and only files under `03-INFRA/` change, in every commit.
+The other spaces take no push at all.
+
+**First alignment of a new computer** that holds notes the server does not have yet: its push is refused, and
+the refusal prints these three steps. A person does them, with a shell on the server:
+
+1. on the server: `touch <repo>.git/nexgen-allow-push`;
+2. on that computer, within 15 minutes: `nexgen vault push`;
+3. on the server: `rm <repo>.git/nexgen-allow-push`.
+
+The same door is the owner's emergency way. The checkout that follows an accepted push waits for the server's
 write lock, and a write based on a commit that is no longer current is refused ("read and retry").
 
 ### A server without Docker, on one computer
