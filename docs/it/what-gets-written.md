@@ -74,7 +74,10 @@ autenticate di Antigravity usano `mcp-http-bridge.mjs`, di proprietà del motore
 della variabile d'ambiente del bearer, mai il suo valore. Un server HTTP autorizzato sull'app Claude Desktop passa dallo
 stesso bridge, quindi anche `claude_desktop_config.json` contiene solo il nome di quella variabile.
 
-Lo stesso file conserva il modo del browser di questo computer (vedi [il browser](browser.md)); il profilo headless
+Il gateway annota anche i nomi degli strumenti di ogni server che elenca in `lazy-mcp-tools.json`, accanto al suo
+registro `lazy-mcp-audit.jsonl`: solo nomi, locali alla macchina, letti da `nexgen mcp plan --inside`, cancellabili
+senza danni.
+`mcp-state.json` conserva anche il modo del browser di questo computer (vedi [il browser](browser.md)); il profilo headless
 persistente, se richiesto, è la cartella `browser-profile` accanto.
 
 \* `~/.gemini/config/mcp_config.json` è il file canonico che il renderer genera: è il percorso che la documentazione

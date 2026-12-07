@@ -4,6 +4,7 @@ import { langOf, needsFour, pick } from '../i18n'
 import type { Lang } from '../i18n'
 import type { CliInfo, RemoveResult, SkillRow, Strumenti, ToolRow } from '../types'
 import { EngineMissing, EngineOutdated } from './engine-missing'
+import { behindGateway, canGoBehind, DirectSwitch, GatewayHeader, openRows, refreshInside, ServerFacts } from './gateway'
 import { clearActionNotice, Interruttori, showActionNotice, ToggleNotice } from './interruttori'
 import { AddMcpSection, MissingKeysBanner } from './mcp-manage'
 import { AddSkillSection, RemoveSkill } from './skill-manage'
@@ -23,6 +24,7 @@ async function load(fresh = false): Promise<void> {
     const answer = await plugin.request('strumenti.get', { locale: env.locale, fresh, details: read(details) }, { timeoutMs: 120_000 })
     set(data, answer)
     set(failure, null)
+    await refreshInside(fresh)
   } catch (error) {
     set(failure, error instanceof Error ? error.message : String(error))
   } finally {
@@ -216,9 +218,7 @@ export default function StrumentiPanel() {
                 icon="plug"
               />
             ) : (
-              strumenti.rows.map((row) => (
-                <ToolCard key={row.name} row={row} clis={strumenti.clis} available={strumenti.switches.available} lang={lang} />
-              ))
+              <ToolList strumenti={strumenti} lang={lang} />
             )}
             {strumenti.trials.length > 0 ? (
               <Text size="xs" muted>
@@ -275,7 +275,57 @@ export default function StrumentiPanel() {
   )
 }
 
-function ToolCard({ row, clis, available, lang }: { row: ToolRow; clis: readonly CliInfo[]; available: boolean; lang: Lang }) {
+/** Un elenco solo; con lazy-mcp presente, i server dietro il gateway stanno nel suo gruppo. */
+function ToolList({ strumenti, lang }: { strumenti: Strumenti; lang: Lang }) {
+  const { rows, clis } = strumenti
+  const available = strumenti.switches.available
+  const grouped = rows.some((row) => row.name === 'lazy-mcp')
+  const hidden = grouped ? rows.filter(behindGateway) : []
+  const reload = () => load()
+  const card = (row: ToolRow, extra?: unknown) => (
+    <ToolCard key={row.name} row={row} clis={clis} available={available} lang={lang} extra={extra} />
+  )
+  return (
+    <Stack gap="sm">
+      {rows
+        .filter((row) => !hidden.includes(row))
+        .map((row) => {
+          if (!grouped) return card(row)
+          if (row.name !== 'lazy-mcp') {
+            return card(row, canGoBehind(row) ? <DirectSwitch name={row.name} direct available={available} reload={reload} /> : null)
+          }
+          return (
+            <Stack key={row.name} gap="sm">
+              {card(row, <GatewayHeader size={hidden.length} />)}
+              {openRows(hidden).map((inner) =>
+                card(
+                  inner,
+                  <Stack gap="xs">
+                    <ServerFacts name={inner.name} />
+                    <DirectSwitch name={inner.name} direct={false} available={available} reload={reload} />
+                  </Stack>
+                )
+              )}
+            </Stack>
+          )
+        })}
+    </Stack>
+  )
+}
+
+function ToolCard({
+  row,
+  clis,
+  available,
+  lang,
+  extra
+}: {
+  row: ToolRow
+  clis: readonly CliInfo[]
+  available: boolean
+  lang: Lang
+  extra?: unknown
+}) {
   const waiting = read(pendingRemove)
   const busyName = read(removing)
   const mine = waiting?.name === row.name ? waiting : null
@@ -330,6 +380,7 @@ function ToolCard({ row, clis, available, lang }: { row: ToolRow; clis: readonly
             </Stack>
           </Box>
         ) : null}
+        {extra}
         <Interruttori kind="mcp" name={row.name} clis={clis} cells={row.cells} available={available} reload={() => load()} />
       </Stack>
     </Box>

@@ -1,7 +1,7 @@
 // Dati di prova per i test e per `orca plugin check`: sono la forma di una risposta vera,
 // accorciata a poche voci. Non contengono percorsi personali.
 import { DEFAULT_CLIS } from '../clis'
-import type { Aggiornamenti, OrcaPrep, Stato, Strumenti } from '../types'
+import type { Aggiornamenti, CliState, Gateway, OrcaPrep, Stato, Strumenti, ToolRow } from '../types'
 
 export const statoOk: Stato = {
   engine: {
@@ -138,6 +138,31 @@ export const strumentiAssente: Strumenti = {
 export const strumentiVecchio: Strumenti = {
   ...strumentiOk,
   switches: { available: false, note: 'Gli interruttori servono NeXgen 4.0.' }
+}
+
+const everywhere = (state: CliState): ToolRow['cells'] => Object.fromEntries(DEFAULT_CLIS.map((cli) => [cli.key, state]))
+const engineRow = (name: string): ToolRow => ({ name, cells: everywhere('on'), note: null, removable: false, removeReason: 'Server del motore: non si toglie da qui.' })
+
+/** Come su una macchina vera: lazy-mcp c'è, due server stanno dietro, uno è diretto e spostabile. */
+export const strumentiConGateway: Strumenti = {
+  ...strumentiOk,
+  rows: [
+    { name: 'drive', cells: everywhere('on'), note: null, removable: true, removeReason: null },
+    strumentiOk.rows[0],
+    engineRow('lazy-mcp'),
+    strumentiOk.rows[1],
+    engineRow('vault-library')
+  ],
+  skills: []
+}
+
+export const gatewayDentro: Gateway = {
+  ok: true,
+  since: '2026-08-30',
+  servers: [
+    { name: 'playwright', purpose: null, calls: 12, loads: 3, lastUsed: '2026-12-05', missingEnv: [], tools: ['browser_click', 'browser_navigate'], toolsSource: 'listed', directClis: [] },
+    { name: 'firecrawl', purpose: 'Legge le pagine web', calls: 0, loads: 0, lastUsed: null, missingEnv: ['FIRECRAWL_API_KEY'], tools: [], toolsSource: null, directClis: [] }
+  ]
 }
 
 export const aggiornamentiNuovo: Aggiornamenti = {

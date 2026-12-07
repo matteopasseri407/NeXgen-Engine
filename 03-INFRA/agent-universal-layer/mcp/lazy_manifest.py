@@ -157,6 +157,16 @@ def expand_env_value(value: str, ctx: dict[str, str], credentials: lazy_env.Cred
     return credentials.expand(text, ctx)
 
 
+def platform_entry(srv: dict[str, Any]) -> dict[str, Any]:
+    """The entry as this operating system reads it: the `windows` block laid over the shared fields."""
+    entry = dict(srv)
+    if sys.platform == "win32" and "windows" in entry:
+        win_override = entry.pop("windows")
+        if isinstance(win_override, dict):
+            entry.update(win_override)
+    return entry
+
+
 def prepare_entry(name: str, srv: dict[str, Any], ctx: dict[str, str], credentials: lazy_env.Credentials,
                   expand_templates: Callable[[str], str]) -> dict[str, Any] | None:
     """A manifest entry ready to spawn: platform override applied, placeholders and templates expanded.
@@ -164,11 +174,7 @@ def prepare_entry(name: str, srv: dict[str, Any], ctx: dict[str, str], credentia
     Carries `_unavailable` (why it cannot work in this session) instead of being dropped, so the index can say
     "needs VERCEL_API_TOKEN" rather than leave the server out in silence. None when the entry is unusable.
     """
-    entry = {k: v for k, v in srv.items()}
-    if sys.platform == "win32" and "windows" in entry:
-        win_override = entry.pop("windows")
-        if isinstance(win_override, dict):
-            entry.update(win_override)
+    entry = platform_entry(srv)
     entry.setdefault("readonly", False)
     entry.setdefault("readonly_tools", [])
     missing = missing_credentials(entry, credentials)

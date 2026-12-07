@@ -66,7 +66,9 @@ longer declares. The engine remembers the names it declared at its last real ren
 `mcp-state.json`, so a removal reaches every CLI even when nobody writes a tombstone. A name the engine never declared
 is never touched, and a running trial or an `orphans_allowlist` entry keeps its name alive. `nexgen doctor` reports a
 stale entry of the second kind as engine debris that the next `nexgen sync` removes, never as something to adopt.
-The same file keeps this computer's browser mode (see [the browser](browser.md)); a persistent headless profile, when
+The gateway also notes the tool names of each server it lists in `lazy-mcp-tools.json`, beside its log
+`lazy-mcp-audit.jsonl`: names only, machine-local, read by `nexgen mcp plan --inside`, safe to delete.
+`mcp-state.json` also keeps this computer's browser mode (see [the browser](browser.md)); a persistent headless profile, when
 asked for, is the `browser-profile` folder next to it.
 Authenticated Antigravity HTTP entries use the engine-owned `mcp-http-bridge.mjs`; the generated JSON stores only the
 bearer environment variable name, never its value. An allowlisted HTTP server on the Claude Desktop app is mounted

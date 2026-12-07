@@ -169,7 +169,16 @@ def _register_mcp_inspection(msub) -> None:
 
     a = msub.add_parser("plan", help=t("Read-only: which server is mounted directly, behind the gateway, or absent, per CLI, and why"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    a.add_argument("--inside", action="store_true",
+                   help=t("Instead: the servers behind the gateway, one line each, with their use on this machine"))
     a.set_defaults(func=cmd_mcp_plan)
+
+    a = msub.add_parser("exposure", help=t("Mount a server directly (eager) or serve it through the gateway (lazy)"))
+    a.add_argument("name", help=t("Server name in the manifest"))
+    a.add_argument("exposure", choices=["eager", "lazy"], help=t("eager or lazy"))
+    machine_out.add_write_options(a)
+    switch.add_no_sync(a)
+    a.set_defaults(func=cmd_mcp_exposure)
 
     a = msub.add_parser("target", help=t("Turn one server on or off for one CLI, in the manifest"))
     a.add_argument("name", help=t("Server name in the manifest"))
@@ -287,9 +296,21 @@ def cmd_mcp_add(args) -> int:
 
 
 def cmd_mcp_plan(args) -> int:
-    from nexgen_core import mcp_plan
+    from nexgen_core import mcp_inside, mcp_plan
 
-    return mcp_plan.main(as_json=getattr(args, "json", False))
+    view = mcp_inside if getattr(args, "inside", False) else mcp_plan
+    return view.main(as_json=getattr(args, "json", False))
+
+
+def cmd_mcp_exposure(args) -> int:
+    from nexgen_core.mcp_exposure import set_server_exposure
+
+    code, message, payload = set_server_exposure(args.name, args.exposure, dry_run=getattr(args, "dry_run", False))
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(None),
+        what=t("the connectors of every assistant"),
+        error_remedy=t("See the server names with 'nexgen mcp plan', then run the command again."),
+    )
 
 
 def cmd_mcp_target(args) -> int:
