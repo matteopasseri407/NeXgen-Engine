@@ -2833,4 +2833,7 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen stack status' to see the services and Docker.": "Lancia 'nexgen stack status' per vedere i servizi e Docker.",
     'Some services did not stop: {names}': 'Alcuni servizi non si sono fermati: {names}',
     'Would stop: {names}. Nothing was changed.': 'Fermerebbe: {names}. Non è stato cambiato niente.',
+    "Run 'nexgen config authoritative_remote <name>' with the name of a Git remote of the Vault.": "Lancia 'nexgen config authoritative_remote <nome>' con il nome di un remoto Git del Vault.",
+    'The remote name is empty.': 'Il nome del remoto è vuoto.',
+    "The authoritative remote would be '{remote}' (now: {previous}). Nothing was written.": "Il remoto autorevole diventerebbe '{remote}' (ora: {previous}). Non è stato scritto niente.",
 }
