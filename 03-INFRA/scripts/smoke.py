@@ -14,6 +14,7 @@ BUDGET_SECONDS it fails and says so, rather than quietly costing minutes.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from nexgen_core.paths import resolve_vault_data
 from nexgen_core.processes import no_window_kwargs
 
 BUDGET_SECONDS = 30
@@ -44,9 +46,17 @@ CASES: tuple[tuple[tuple[str, ...], frozenset[int]], ...] = (
 )
 
 
+def _environment(argv: list[str]) -> dict[str, str] | None:
+    """`plan` and `preflight` refuse a Vault that is not there. A machine without one (CI, a fresh
+    clone) gives them this checkout, which has the Vault's shape, so they still run to the end."""
+    if not {"plan", "preflight"} & set(argv) or resolve_vault_data().is_dir():
+        return None
+    return {**os.environ, "KNOWLEDGE_VAULT_PATH": str(ROOT)}
+
+
 def _once(argv: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          timeout=COMMAND_TIMEOUT, stdin=subprocess.DEVNULL, **no_window_kwargs())
+                          timeout=COMMAND_TIMEOUT, stdin=subprocess.DEVNULL, env=_environment(argv), **no_window_kwargs())
 
 
 def run(argv: list[str]) -> subprocess.CompletedProcess:
