@@ -203,7 +203,10 @@ def main(names: list[str], *, all_: bool, force: bool, dry_run: bool) -> int:
         for candidate in found:
             note = t("identical to the engine's") if candidate.status == SAME else describe_difference(candidate)
             print(f"  {candidate.name}: {note}")
-        print(t("nexgen skills adopt --all  follows the engine for the identical ones; name a skill (with --force) for one that differs."))
+        print(t(
+            "Nothing was changed. To follow the engine for every identical copy run 'nexgen skills adopt --all'; "
+            "for one that differs run 'nexgen skills adopt <name> --force'."
+        ))
         return 0
     if all_ and names:
         print(t("Name skills or use --all, not both."), file=sys.stderr)

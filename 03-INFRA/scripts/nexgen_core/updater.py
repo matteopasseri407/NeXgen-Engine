@@ -353,13 +353,13 @@ def _commit_split_pin(
         capture=False,
     )
     if result.returncode != 0:
-        raise UpdateError("vault-push could not commit and publish the updated engine pin")
+        raise UpdateError("nexgen vault push could not commit and publish the updated engine pin")
     try:
         published_pin = pin_file.read_text(encoding="utf-8").strip()
     except OSError as exc:
         raise UpdateError(f"cannot verify engine pin {pin_file}: {exc}") from exc
     if published_pin != target_head:
-        raise UpdateError("engine pin does not match the installed release after vault-push")
+        raise UpdateError("engine pin does not match the installed release after nexgen vault push")
     _assert_clean(data_repo, label="data")
 
 
@@ -480,7 +480,7 @@ def _roll_back(
     memory: only an unattended rollback marks the release as rejected, since
     a person who asked for it can decide to try again.
     """
-    print(f"nexgen-update: ERROR: {exc}", file=sys.stderr)
+    print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
     print(f"The {'unattended ' if unattended else ''}update to {target.label} failed; going back to {previous_label}.", file=sys.stderr)
     try:
         with host_mutation("nexgen-update-rollback", state_dir=state_dir, timeout=UPDATE_LOCK_WAIT_SECONDS):
@@ -491,7 +491,7 @@ def _roll_back(
             _git(exc.engine_repo, "reset", "--hard", exc.previous_head)
     except (LockTimeoutError, UpdateError, OSError) as rollback_exc:
         print(
-            f"nexgen-update: the rollback itself failed "
+            f"nexgen update: the rollback itself failed "
             f"({rollback_exc if isinstance(rollback_exc, UpdateError) else type(rollback_exc).__name__}). "
             f"The engine is left as it is. By hand:\n  git -C {exc.engine_repo} reset --hard {exc.previous_head}",
             file=sys.stderr,
@@ -510,24 +510,24 @@ def _roll_back(
     try:
         realigned = _run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
     except (UpdateError, OSError) as apply_exc:
-        notes.append(f"agent-sync apply from the restored tree could not run ({type(apply_exc).__name__})")
+        notes.append(f"nexgen sync from the restored tree could not run ({type(apply_exc).__name__})")
     else:
         if realigned.returncode != 0:
-            notes.append("agent-sync apply from the restored tree also failed")
+            notes.append("nexgen sync from the restored tree also failed")
     if unattended:
         _record_rejected(state_dir, target.ref, str(exc))
     for note in notes:
-        print(f"nexgen-update: WARNING: {note}", file=sys.stderr)
+        print(f"nexgen update: WARNING: {note}", file=sys.stderr)
     if unattended:
         print(
             f"Rolled back to {previous_label}. Unattended updates will skip {target.label}; "
-            f"review it and run 'nexgen-update --target {target.label.removeprefix('v')}' to try again.",
+            f"review it and run 'nexgen update --target {target.label.removeprefix('v')}' to try again.",
             file=sys.stderr,
         )
     elif cut_off:
         print(f"Rolled back to {previous_label}; the update starts again from there.", file=sys.stderr)
     else:
-        print(f"Rolled back to {previous_label}. Fix the failure above, then run 'nexgen-update' again.", file=sys.stderr)
+        print(f"Rolled back to {previous_label}. Fix the failure above, then run 'nexgen update' again.", file=sys.stderr)
     return EXIT_ROLLED_BACK
 
 
@@ -562,7 +562,7 @@ def _assert_within_unattended_ceiling(current: str, target: str, ceiling: str = 
         raise UpdateError(
             f"unattended update refuses the jump from v{current} to {target} "
             f"({kind} version change, this machine's ceiling is {ceiling}); recover by running "
-            f"'nexgen-update --target {target.removeprefix('v')}' interactively "
+            f"'nexgen update --target {target.removeprefix('v')}' interactively "
             "to review the release notes and confirm it by hand"
         )
 
@@ -571,30 +571,33 @@ def _confirm(input_fn: Callable[[str], str], *, current: str, target: str) -> bo
     try:
         answer = input_fn(f"Upgrade NeXgen Engine from v{current} to {target}? [y/N] ")
     except EOFError:
-        raise UpdateError("confirmation required; review the plan, then rerun with --yes") from None
+        raise UpdateError(t(
+            "A confirmation is needed and there is no keyboard to ask. "
+            "Look at the plan with 'nexgen update --check', then run 'nexgen update --yes'."
+        )) from None
     return answer.strip().lower() in {"y", "yes"}
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nexgen-update",
-        description="Check and deliberately install a released NeXgen Engine tag.",
+        description=t("Check and deliberately install a released NeXgen Engine tag."),
     )
     parser.add_argument(
-        "--check",
+        "--check", "--dry-run", dest="check",
         action="store_true",
-        help="check and show release notes without moving the installed branch",
+        help=t("check and show release notes without moving the installed branch"),
     )
-    parser.add_argument("--yes", action="store_true", help="confirm the displayed update plan non-interactively")
+    parser.add_argument("--yes", action="store_true", help=t("confirm the displayed update plan non-interactively"))
     parser.add_argument(
         "--allow-unverified",
         action="store_true",
-        help="install even when the release signature cannot be verified (explicit opt-in, never default)",
+        help=t("install even when the release signature cannot be verified (explicit opt-in, never default)"),
     )
     parser.add_argument(
         "--unattended",
         action="store_true",
-        help=(
+        help=t(
             "apply a released update without a confirmation prompt, but only a "
             "patch-level jump (same major.minor); refuses a minor or major "
             "release instead of asking"
@@ -602,14 +605,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--json", action="store_true",
-        help="print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr",
+        help=t("print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr"),
     )
-    parser.add_argument("--target", metavar="vX.Y.Z", help="install this released tag instead of the newest one")
+    parser.add_argument("--target", metavar="vX.Y.Z", help=t("install this released tag instead of the newest one"))
     parser.add_argument(
         "--channel",
         choices=update_channel.CHANNELS,
         default=None,
-        help=(
+        help=t(
             "which NeXgen Engine this machine follows: stable (released tags, the default), "
             "nightly (the tip of developer, signed and green on the CI gates it "
             "requires) or beta (the newest signed commit the full nightly suite proved). "
@@ -620,13 +623,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--set-unattended-ceiling",
         choices=CEILINGS,
-        help="remember on this machine how large a jump --unattended may take (a major one never), then exit",
+        help=t("remember on this machine how large a jump --unattended may take (a major one never), then exit"),
     )
     return parser
 
 
 def _report_post_merge_error(exc: PostMergeError, pin_file: Path | None) -> int:
-    print(f"nexgen-update: ERROR: {exc}", file=sys.stderr)
+    print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
     print(
         "The automatic rollback could not be completed. The recoverable rollback by hand is:\n"
         f"  git -C {exc.engine_repo} reset --hard {exc.previous_head}",
@@ -637,7 +640,7 @@ def _report_post_merge_error(exc: PostMergeError, pin_file: Path | None) -> int:
             "Resetting the engine is only half the recovery: generated configs and views "
             "may already be half-new. Re-run provisioning from the restored tree afterwards:\n"
             "  python3 {entry} apply\n"
-            "  agent-doctor --summary",
+            "  nexgen doctor --summary",
             entry=f"{exc.engine_repo}/03-INFRA/scripts/nexgen_core/cli/__init__.py",
         ),
         file=sys.stderr,
@@ -645,7 +648,7 @@ def _report_post_merge_error(exc: PostMergeError, pin_file: Path | None) -> int:
     if pin_file:
         print(
             "If 99-INDEX/ENGINE-PIN.txt moved, realign it to the same commit "
-            "through vault-push before running agent-sync again.",
+            "through nexgen vault push before running nexgen sync again.",
             file=sys.stderr,
         )
     return 1
@@ -759,7 +762,7 @@ def _remember_channel(state_dir: Path, channel: str) -> None:
     try:
         update_channel.write_channel(state_dir, channel)
     except OSError as exc:  # nexgen: allow reason="a state file that cannot be written must not undo an update that already worked"
-        print(f"nexgen-update: WARNING: the channel choice was not recorded ({exc})", file=sys.stderr)
+        print(f"nexgen update: WARNING: the channel choice was not recorded ({exc})", file=sys.stderr)
 
 
 def _gate_on_signature(args: argparse.Namespace, target: update_channel.TargetPlan, verdict: TagVerdict) -> None:
@@ -777,7 +780,7 @@ def _gate_on_signature(args: argparse.Namespace, target: update_channel.TargetPl
     if args.unattended and not verdict.no_verifier:
         raise UpdateError(
             f"unattended update refuses {target.ref}: its signature could not be verified "
-            f"({verdict.detail}); recover by running 'nexgen-update --target {target.ref.removeprefix('v')}' "
+            f"({verdict.detail}); recover by running 'nexgen update --target {target.ref.removeprefix('v')}' "
             "--allow-unverified interactively once you have checked the release"
         )
     if args.allow_unverified or verdict.no_verifier:
@@ -820,7 +823,7 @@ def _rolled_back_before(state_dir: Path, target: str) -> bool:
         return False
     print(
         f"{target} was rolled back after a failed unattended update; unattended updates skip it. "
-        f"Review it, then run 'nexgen-update --target {target.removeprefix('v')}' to try again."
+        f"Review it, then run 'nexgen update --target {target.removeprefix('v')}' to try again."
     )
     return True
 
@@ -1133,11 +1136,11 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
         print(f"  1. git merge {merge_mode} {target.label}")
         step = 2
         if pin_file:
-            print(f"  {step}. update 99-INDEX/ENGINE-PIN.txt through vault-push")
+            print(f"  {step}. update 99-INDEX/ENGINE-PIN.txt through nexgen vault push")
             step += 1
-        print(f"  {step}. agent-sync apply")
+        print(f"  {step}. nexgen sync")
         step += 1
-        print(f"  {step}. agent-doctor --summary")
+        print(f"  {step}. nexgen doctor --summary")
 
         if not (args.yes or args.unattended) and input_fn is input and not sys.stdin.isatty():
             raise ConfirmationNeeded(
@@ -1181,11 +1184,11 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
                         engine_repo=engine_repo,
                     ) from exc
 
-        with log.step("apply", t("Aligning this machine with {target} (agent-sync apply)", target=target.label)):
+        with log.step("apply", t("Aligning this machine with {target} (nexgen sync)", target=target.label)):
             provision = _run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
             if provision.returncode != 0:
                 raise PostMergeError(
-                    "engine tag merged, but agent-sync apply failed",
+                    "engine tag merged, but nexgen sync failed",
                     previous_head=previous_head,
                     engine_repo=engine_repo,
                 )
@@ -1242,7 +1245,7 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
         # release this install cannot trust keeps exit 70, which the heartbeat
         # turns into an alert: a commit still waiting for its gates or its
         # signature comes back every hour and must stay quiet.
-        print(f"nexgen-update: ERROR: {exc}", file=sys.stderr)
+        print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
         updater_steps.record_failure(report, exc, "fetch")
         loud = isinstance(exc, update_channel.ChannelRefused) and not isinstance(exc, update_channel.ChannelNotProved)
         return EXIT_REFUSED if loud else 1
@@ -1266,13 +1269,13 @@ def _update(args: argparse.Namespace, env: dict[str, str], input_fn: Callable[[s
         if mutation.journaled:
             updater_lock.clear_journal(state_dir)  # the merge failed cleanly: nothing moved, nothing to repair
         if isinstance(exc, KeyboardInterrupt):
-            print("nexgen-update: interrupted before anything was changed.", file=sys.stderr)
+            print("nexgen update: interrupted before anything was changed.", file=sys.stderr)
             return 130
-        print(f"nexgen-update: ERROR: {safe_error}", file=sys.stderr)
+        print(f"nexgen update: ERROR: {safe_error}", file=sys.stderr)
         return exc.exit_code if isinstance(exc, (UpdateRefused, ConfirmationNeeded, LockBusy)) else 1
     except updater_lock.AlreadyRunning as busy:
         # The hourly beat meets a manual update (or the other way round): the second one steps aside at once.
-        print(f"nexgen-update: {busy}", file=sys.stderr)
+        print(f"nexgen update: {busy}", file=sys.stderr)
         report.error = {"step": "lock", "message": str(busy), "remedy": t("Wait for the running update to finish, then run it again.")}
         return 0 if args.unattended else EXIT_BUSY_MANUAL
     finally:

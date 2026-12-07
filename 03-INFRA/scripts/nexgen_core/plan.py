@@ -139,7 +139,7 @@ def _git_probe(vault_data: Path) -> tuple[list[str], list[str]]:
             "{count} new infra files never committed ({files}): stage and publish them, or they stay local-only.",
             count=len(untracked_infra), files=shown,
         ))
-        actions.append(t("Stage the new infra files with vault-push."))
+        actions.append(t("Stage the new infra files with nexgen vault push."))
 
     return notes, actions
 

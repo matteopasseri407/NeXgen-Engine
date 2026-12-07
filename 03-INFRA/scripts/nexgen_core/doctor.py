@@ -117,6 +117,7 @@ from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkou
     resolve_state_dir,
     resolve_vault_data,
 )
+from nexgen_core.doctor_logs import capture_log_warnings  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.report import CheckOutcome, Report, Severity  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.vault_readonly import readonly_reason  # noqa: E402 - sys.path shim for cloned checkout
 
@@ -410,7 +411,12 @@ def diagnose(*, summary: bool = False, fix: bool = False) -> Report:
     """Run every check the way the caller asked: no deadline, or the summary's."""
     doctor = Doctor()
     doctor.deadline_seconds = summary_budget(summary=summary, fix=fix)
-    return doctor.run_diagnostics(apply_remedies=fix)
+    with capture_log_warnings() as logged:
+        report = doctor.run_diagnostics(apply_remedies=fix)
+    for message, count in logged:
+        shown = message if count < 2 else t("{message} ({count} times)", message=message, count=count)
+        report.add(CheckOutcome(id="log.warning", severity=Severity.WARN, message=shown, shown=True))
+    return report
 
 
 def _print_timings(report: Report) -> None:

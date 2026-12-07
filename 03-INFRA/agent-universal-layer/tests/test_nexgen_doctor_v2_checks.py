@@ -563,7 +563,7 @@ def test_git_alignment_broken_for_stale_unpublished_commit(tmp_path: Path, monke
 
     outcome = git_checks.check_git_alignment(work, expected_branch="main")
     assert outcome.severity == Severity.BROKEN
-    assert outcome.action and "vault-push" in outcome.action
+    assert outcome.action and "vault push" in outcome.action
 
 
 # ---------------------------------------------------------------------------

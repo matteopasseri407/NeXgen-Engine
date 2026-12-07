@@ -86,9 +86,9 @@ MESSAGES: dict[str, str] = {
     "Nothing to publish": "Niente da pubblicare",
     "Could not reach {remote} for publishing": "Non riesco a raggiungere {remote} per pubblicare",
     (
-        "{remote} unreachable: the commit stays local, publish it later with 'vault-push'"
+        "{remote} unreachable: the commit stays local, publish it later with 'nexgen vault push'"
     ): (
-        "{remote} non raggiungibile: il commit resta qui, ripubblicalo più tardi con 'vault-push'"
+        "{remote} non raggiungibile: il commit resta qui, ripubblicalo più tardi con 'nexgen vault push'"
     ),
 
     # --- Allineare la macchina ----------------------------------------------
@@ -234,7 +234,6 @@ MESSAGES: dict[str, str] = {
     "Analyze notes' freshness and lifecycle": 'Analizza freschezza e ciclo di vita delle note',
     "Publish the durable work (alias for 'vault push')": "Pubblica il lavoro durevole (alias di 'vault push')",
     'MCP and Skill configurations valid': 'Configurazioni MCP e Skill valide',
-    'Preflight failed: {error}': 'Preflight fallito: {error}',
     'Updated instruction pointer {path}': 'Aggiornato puntatore istruzioni {path}',
     '{label} instructions restored to canonical': 'Istruzioni di {label} riportate al canonico',
     'opencode instructions restored to canonical': 'Istruzioni di opencode riportate al canonico',
@@ -243,7 +242,6 @@ MESSAGES: dict[str, str] = {
     'local-model: installed wrapper {name}': 'local-model: installato wrapper {name}',
     'runtime-permissions: could not read {path} ({error})': 'runtime-permissions: impossibile leggere {path} ({error})',
     'runtime-permissions: the root of {path} is not a map': 'runtime-permissions: la radice di {path} non è una mappa',
-    'runtime-permissions: {name} escapes permissions/, guardrail rejected': 'runtime-permissions: {name} esce da permissions/, guardrail rifiutato',
     'runtime-permissions: guardrail body missing ({path})': 'runtime-permissions: corpo del guardrail mancante ({path})',
     'Operation blocked by Git: {reason}': 'Operazione bloccata da Git: {reason}',
     'Error during automatic update: {reason}': "Errore durante l'aggiornamento automatico: {reason}",
@@ -277,7 +275,6 @@ MESSAGES: dict[str, str] = {
     'Push after rebase failed: {error}': 'Push dopo rebase fallito: {error}',
     'Failed to create quarantine branch {branch}: {error}': 'Creazione branch di quarantena {branch} fallita: {error}',
     'Created {q_branch}, but reset to {remote}/{branch} failed: {error}': 'Creato {q_branch}, ma il reset su {remote}/{branch} è fallito: {error}',
-    'Skill materialization failed (see the [ERROR] lines above).': 'La materializzazione delle skill è fallita (vedi le righe [ERROR] qui sopra).',
     'MCP rendering failed ({error}): fix the CLI config and re-run': 'Il rendering MCP è fallito ({error}): correggi la config della CLI e rilancia',
     "Phase '{phase}' failed: {error}": "La fase '{phase}' è fallita: {error}",
     'Alignment ran every phase, but these failed: {phases} (see actions above)': "L'allineamento ha eseguito tutte le fasi, ma queste sono fallite: {phases} (vedi le azioni qui sopra)",
@@ -305,7 +302,6 @@ MESSAGES: dict[str, str] = {
     "'{name}': unknown runtimes {runtimes}": "'{name}': runtime sconosciuti {runtimes}",
     "'{name}': github origin without 'repo'": "'{name}': origine github senza 'repo'",
     "'{name}': github origin without 'commit'": "'{name}': origine github senza 'commit'",
-    "'{name}': pin '{commit}' is not a full 40-character commit": "'{name}': il pin '{commit}' non è un commit completo a 40 caratteri",
     "'{name}': installer origin without 'version'": "'{name}': origine installer senza 'version'",
     "'{name}': missing SKILL.md file under {path}": "'{name}': manca il file SKILL.md sotto {path}",
     "Linked skill '{name}' into the library": "Collegata skill '{name}' alla libreria",
@@ -320,19 +316,19 @@ MESSAGES: dict[str, str] = {
     '{prefix}: destination already exists, view left untouched': '{prefix}: destinazione già esistente, vista lasciata intatta',
     '{prefix}: would be quarantined outside the discovery roots': '{prefix}: sarebbe messa in quarantena fuori dalle root discovery',
     '{prefix}: quarantined outside the discovery roots': '{prefix}: messa in quarantena fuori dalle root discovery',
-    'Usage: agent-skill [list|find|show|path] <arguments>\n       skills-sync [apply|index|validate] [--migrate-legacy]': 'Uso: agent-skill [list|find|show|path] <argomenti>\n     skills-sync [apply|index|validate] [--migrate-legacy]',
+    'Usage: nexgen skills [list|find|show|path] <arguments>\n       nexgen skills [apply|index|validate] [--migrate-legacy]': 'Uso: nexgen skills [list|find|show|path] <argomenti>\n     nexgen skills [apply|index|validate] [--migrate-legacy]',
     '{failed} of {total} skills were not synced.': '{failed} skill su {total} non sono state sincronizzate.',
     'Skills synced successfully ({count} changes applied).': 'Skill sincronizzate con successo ({count} modifiche applicate).',
     'Skills manifest: {count} problems.': 'Manifest delle skill: {count} problemi.',
     'Skills manifest: no problems.': 'Manifest delle skill: nessun problema.',
     'Index generated at {path}': 'Indice generato in {path}',
-    'Usage: agent-skill find <term> [term...]': 'Uso: agent-skill find <termine> [termine...]',
+    'Usage: nexgen skills find <term> [term...]': 'Uso: nexgen skills find <termine> [termine...]',
     'No managed skill matches: {terms}': 'Nessuna skill gestita corrisponde a: {terms}',
-    'Usage: agent-skill {cmd} <skill-name>': 'Uso: agent-skill {cmd} <nome-skill>',
+    'Usage: nexgen skills {cmd} <skill-name>': 'Uso: nexgen skills {cmd} <nome-skill>',
     "'{name}' is not a valid skill name: letters, digits, dots, hyphens and underscores are allowed.": "'{name}' non è un nome di skill valido: sono ammessi lettere, cifre, punto, trattino e trattino basso.",
-    'Unrecognized command: {cmd}\nUsage: agent-skill [list|find|show|path] or skills-sync [apply|index|validate] [--migrate-legacy]': 'Comando non riconosciuto: {cmd}\nUso: agent-skill [list|find|show|path] o skills-sync [apply|index|validate] [--migrate-legacy]',
+    'Unrecognized command: {cmd}\nUsage: nexgen skills [list|find|show|path] or nexgen skills [apply|index|validate] [--migrate-legacy]': 'Comando non riconosciuto: {cmd}\nUso: nexgen skills [list|find|show|path] o nexgen skills [apply|index|validate] [--migrate-legacy]',
     "Skill '{name}' not available: the skills manifest doesn't exist yet ({path}). Align this machine first.": "Skill '{name}' non disponibile: il manifest delle skill non esiste ancora ({path}). Esegui prima l'allineamento di questa macchina.",
-    "Skill '{name}' is declared in the manifest but hasn't been materialized yet. Run 'skills-sync apply'.": "Skill '{name}' è dichiarata nel manifest ma non è ancora stata materializzata. Esegui 'skills-sync apply'.",
+    "Skill '{name}' is declared in the manifest but hasn't been materialized yet. Run 'nexgen sync'.": "Skill '{name}' è dichiarata nel manifest ma non è ancora stata materializzata. Esegui 'nexgen sync'.",
     "Skill '{name}' is not declared in the skills manifest.": "Skill '{name}' non è dichiarata nel manifest delle skill.",
     '{name} not present: nothing to restore for {cli}.': '{name} non presente: niente da ripristinare per {cli}.',
     'no backup {pattern} found: nothing to restore.': 'nessun backup {pattern} trovato: niente da ripristinare.',
@@ -341,7 +337,7 @@ MESSAGES: dict[str, str] = {
     'RESTORED {name} from {source}.': 'RIPRISTINATO {name} da {source}.',
     '{cli}: {name} not present -- already clean, nothing to reset.': "{cli}: {name} non presente -- gia' pulito, niente da resettare.",
     "{cli}'s writer can't recreate {name} from scratch if it gets removed; you'd reset with no way back short of render.py --revert {cli}. Nothing is touched.": "il writer di {cli} non puo' ricreare {name} da zero se viene rimosso; resetteresti senza via di ritorno se non render.py --revert {cli}. Niente viene toccato.",
-    'RESET {cli}: removed {name} (backup {backup}). Undo with: render.py --revert {cli}. Reprovision clean with: agent-sync apply (or render.py --write {cli}).': 'RESET {cli}: rimosso {name} (backup {backup}). Undo con: render.py --revert {cli}. Riprovisiona pulito con: agent-sync apply (o render.py --write {cli}).',
+    'RESET {cli}: removed {name} (backup {backup}). Undo with: render.py --revert {cli}. Reprovision clean with: nexgen sync (or render.py --write {cli}).': 'RESET {cli}: rimosso {name} (backup {backup}). Undo con: render.py --revert {cli}. Riprovisiona pulito con: nexgen sync (o render.py --write {cli}).',
     '{name} is not valid JSON/TOML ({error}). Restore a .bak-* backup before retrying.': "{name} non e' JSON/TOML valido ({error}). Ripristina un backup .bak-* prima di riprovare.",
     'invalid MCP manifest ({error}).': 'manifest MCP non valido ({error}).',
     '{cli} config not present (not installed, or never launched): nothing to adopt.': '{cli} config non presente (non installata, o mai avviata): niente da adottare.',
@@ -367,11 +363,11 @@ MESSAGES: dict[str, str] = {
     "'{name}' is already {state} for {cli}: nothing written.": "'{name}' e' gia' {state} per {cli}: non ho scritto niente.",
     "dry run (nothing written): '{name}' would be {state} for {cli} (targets: {targets}).": "prova a vuoto (non ho scritto niente): '{name}' sarebbe {state} per {cli} (destinazioni: {targets}).",
     "cannot edit '{name}' safely: its 'targets' field is not a list this command owns; edit it by hand.": "non posso modificare '{name}' in sicurezza: il suo campo 'targets' non e' una lista che questo comando sappia riscrivere; correggilo a mano.",
-    "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}. Run 'nexgen sync' to render it to the CLIs.": "'{name}' ora e' {state} per {cli} (destinazioni: {targets}). Backup: {backup}. Lancia 'nexgen sync' per scriverlo nelle CLI.",
+    "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.": "'{name}' ora è {state} per {cli} (destinazioni: {targets}). Copia di sicurezza: {backup}.",
     "Remove one server from the manifest, with a backup": "Togli un server dal manifest, con un backup",
     "dry run (nothing written): '{name}' would be removed from the manifest.": "prova a vuoto (non ho scritto niente): '{name}' sarebbe tolto dal manifest.",
     "cannot find the block of '{name}' in the manifest; remove it by hand.": "non trovo il blocco di '{name}' nel manifest; toglilo a mano.",
-    "'{name}' removed from the manifest. Backup: {backup}. Run 'nexgen sync' to stop rendering it.": "'{name}' tolto dal manifest. Backup: {backup}. Lancia 'nexgen sync' per smettere di scriverlo nelle CLI.",
+    "'{name}' removed from the manifest. Backup: {backup}.": "'{name}' tolto dal manifest. Copia di sicurezza: {backup}.",
     "Turn one skill on or off for one CLI, in the skills manifest": "Accendi o spegni una skill per una sola CLI, nel manifest delle skill",
     "Skill name in the manifest": "Nome della skill nel manifest",
     "cannot read the skills manifest ({error}); fix it first": "non riesco a leggere il manifest delle skill ({error}); sistemalo prima",
@@ -385,7 +381,7 @@ MESSAGES: dict[str, str] = {
     "could not read the skills manifest ({error}).": "impossibile leggere il manifest delle skill ({error}).",
     "the new skills manifest would not load ({error}); nothing was written.": "il nuovo manifest delle skill non si carica ({error}); non ho scritto niente.",
     "could not write the skills manifest ({error}); nothing changed.": "impossibile scrivere il manifest delle skill ({error}); non e' cambiato niente.",
-    "skill '{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}. Run 'nexgen sync' to write the views.": "la skill '{name}' ora e' {state} per {cli} (destinazioni: {targets}). Backup: {backup}. Lancia 'nexgen sync' per scrivere le viste.",
+    "skill '{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.": "la skill '{name}' ora è {state} per {cli} (destinazioni: {targets}). Copia di sicurezza: {backup}.",
     "not checked: the vault directory does not exist": "non verificato: la cartella del Vault non esiste",
     '(none)': '(nessuno)',
     "Usage: render.py [--write CLI|--revert CLI|--reset CLI|--adopt CLI [--apply]|--inventory]\n  --write CLI      regenerate the CLI's MCP section from the manifest\n  --revert CLI     restore the CLI's config from its most recent backup\n  --reset CLI      backup + remove the config (antigravity/opencode only)\n  --adopt CLI      manifest stub for live servers outside the manifest (--apply to apply)\n  --inventory      list the MCP servers per CLI (read-only)": "Uso: render.py [--write CLI|--revert CLI|--reset CLI|--adopt CLI [--apply]|--inventory]\n  --write CLI      rigenera la sezione MCP della CLI dal manifest\n  --revert CLI     ripristina la config della CLI dal backup piu' recente\n  --reset CLI      backup + rimozione della config (solo antigravity/opencode)\n  --adopt CLI      stub manifest per i server vivi fuori manifest (--apply per applicare)\n  --inventory      elenca i server MCP per CLI (read-only)",
@@ -496,18 +492,18 @@ MESSAGES: dict[str, str] = {
     # --- checks/git_checks.py ---
     "Data state aligned ({message})": "Stato dati allineato ({message})",
     "There are unsaved changes in the Vault ({count} files).": "Ci sono modifiche non salvate nel Vault ({count} file).",
-    "Stage them first ('git add <file>'), then run 'vault-push' to publish them.": "Prima mettile in stage ('git add <file>'), poi esegui 'vault-push' per pubblicarle.",
+    "Stage them first ('git add <file>'), then run 'nexgen vault push' to publish them.": "Prima mettile in stage ('git add <file>'), poi esegui 'nexgen vault push' per pubblicarle.",
     "There is an interrupted merge or rebase in the Vault.": "C'è un'operazione di merge o rebase interrotta nel Vault.",
     "Run 'git rebase --abort' or 'git merge --abort' inside the Vault.": "Esegui 'git rebase --abort' oppure 'git merge --abort' dentro il Vault.",
     "Could not check alignment with the remote server: {message}": "Non riesco a verificare l'allineamento con il server remoto: {message}",
     "Check the internet connection or the remote configuration.": "Controlla la connessione internet o la configurazione del remoto.",
     "There are commits unpublished in the Vault for more than {age_hours}h (the oldest exceeds the {threshold_hours}h threshold).": "Ci sono commit non pubblicati nel Vault da più di {age_hours}h (il più vecchio supera la soglia di {threshold_hours}h).",
-    "Run 'vault-push' to publish them.": "Esegui 'vault-push' per pubblicarli.",
+    "Run 'nexgen vault push' to publish them.": "Esegui 'nexgen vault push' per pubblicarli.",
     "The local Vault has new commits ready to be pushed.": "Il Vault locale ha nuovi commit pronti per essere inviati.",
     "Remote {remote} has new commits not yet downloaded.": "Il remoto {remote} ha nuovi commit non ancora scaricati.",
-    "Run 'agent-sync apply' or 'agent-sync pull' to align the Vault.": "Esegui 'agent-sync apply' oppure 'agent-sync pull' per allineare il Vault.",
+    "Run 'nexgen sync' or 'nexgen sync pull' to align the Vault.": "Esegui 'nexgen sync' oppure 'nexgen sync pull' per allineare il Vault.",
     "Git misalignment in the Vault: {message}": "Disallineamento Git nel Vault: {message}",
-    "Run 'agent-sync apply' to check and attempt alignment.": "Esegui 'agent-sync apply' per verificare e tentare l'allineamento.",
+    "Run 'nexgen sync' to check and attempt alignment.": "Esegui 'nexgen sync' per verificare e tentare l'allineamento.",
     "Could not check the alignment of mirror '{mirror}': the authoritative remote '{remote}' is unreachable.": "Non riesco a verificare l'allineamento del mirror '{mirror}': il remoto autoritativo '{remote}' non è raggiungibile.",
     "Mirror '{mirror}' is unreachable, so its alignment could not be checked.": "Il mirror '{mirror}' non è raggiungibile, quindi non è stato possibile verificarne l'allineamento.",
     "Mirror '{mirror}' aligned with authoritative remote '{remote}'": "Mirror '{mirror}' allineato al remoto autoritativo '{remote}'",
@@ -540,10 +536,10 @@ MESSAGES: dict[str, str] = {
     "~/.claude/CLAUDE.md correctly points to the canonical AGENTS.md file": "~/.claude/CLAUDE.md punta correttamente al file canonico AGENTS.md",
     "{cli_name} points to the canonical AGENTS.md file": "{cli_name} punta al file canonico AGENTS.md",
     "{cli_name}'s instructions ({pointer_file}) do not point to the canonical AGENTS.md file.": "Le istruzioni di {cli_name} ({pointer_file}) non puntano al file canonico AGENTS.md.",
-    "Run 'agent-sync apply' to recreate the pointer.": "Esegui 'agent-sync apply' per ricreare il puntatore.",
+    "Run 'nexgen sync' to recreate the pointer.": "Esegui 'nexgen sync' per ricreare il puntatore.",
     "{cli_name} is installed but doesn't have the pointer to the canonical instructions yet ({pointer_file}).": "{cli_name} è installato ma non ha ancora il puntatore alle istruzioni canoniche ({pointer_file}).",
-    "Run 'agent-sync apply' to generate the pointer.": "Esegui 'agent-sync apply' per generare il puntatore.",
-    "Run 'agent-sync apply' to generate it.": "Esegui 'agent-sync apply' per generarlo.",
+    "Run 'nexgen sync' to generate the pointer.": "Esegui 'nexgen sync' per generare il puntatore.",
+    "Run 'nexgen sync' to generate it.": "Esegui 'nexgen sync' per generarlo.",
     "The AGENTS.md bootstrap is {size} bytes, over the {budget} budget.": "Il bootstrap AGENTS.md pesa {size} byte, oltre il budget di {budget}.",
     "Move task-specific content into a load-on-demand note, pulled in only when needed.": "Sposta il contenuto specifico di un compito in una nota caricata on-demand, richiamata solo quando serve.",
     "AGENTS.md bootstrap within budget ({size}/{budget} bytes)": "Bootstrap AGENTS.md entro il budget ({size}/{budget} byte)",
@@ -593,8 +589,7 @@ MESSAGES: dict[str, str] = {
     "The MCP manifest contains errors: {error}": "Il manifest MCP contiene errori: {error}",
     "Fix the syntax of mcp/manifest.yaml.": "Correggi la sintassi di mcp/manifest.yaml.",
     "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}": "Le config MCP di alcuni assistenti non hanno tutti i server attesi dal manifest: {parts}",
-    "Run 'agent-sync apply' to regenerate them.": "Esegui 'agent-sync apply' per rigenerarle.",
-    "Some CLIs have not been started yet on this machine, so their MCP config could not be checked: {parts}": "Alcuni assistenti non risultano ancora avviati su questa macchina, quindi non è stato possibile verificarne la config MCP: {parts}",
+    "Run 'nexgen sync' to regenerate them.": "Esegui 'nexgen sync' per rigenerarle.",
     "MCP configuration files generated and aligned for all active CLIs": "File di configurazione MCP generati e allineati per tutti gli assistenti attivi",
     "MCP entries outside the manifest: {retired} were retired by the engine, {orphans} were added by hand.": "Voci MCP fuori dal manifest: {retired} sono state ritirate dal motore, {orphans} sono state aggiunte a mano.",
     "Adopt only the hand-added ones with 'nexgen import --from <cli>' or declare them in mcp/manifest.yaml; the next 'nexgen sync' removes the retired entries.": "Adotta solo quelle aggiunte a mano con 'nexgen import --from <cli>' o dichiarale in mcp/manifest.yaml; il prossimo 'nexgen sync' rimuove le voci ritirate.",
@@ -634,7 +629,7 @@ MESSAGES: dict[str, str] = {
     "Copy those rules from the engine's AGENTS.md ({shipped}) into yours, and add their lines to your required-rules.txt. The engine never rewrites your file.": "Copia quelle regole dall'AGENTS.md del motore ({shipped}) nel tuo e aggiungi le loro righe al tuo required-rules.txt. Il motore non riscrive mai il tuo file.",
     "MCP manifest missing, could not check the tokens.": "Manifest MCP assente, non è stato possibile verificare i token.",
     "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}": "Token richiesti dai server HTTP MCP attivi assenti dall'ambiente: {tokens}",
-    "Set the missing env vars (see 99-SECRETS / environment.d) and rerun agent-sync apply.": "Imposta le variabili d'ambiente mancanti (vedi 99-SECRETS / environment.d) e riesegui agent-sync apply.",
+    "Set the missing env vars (see 99-SECRETS / environment.d) and rerun nexgen sync.": "Imposta le variabili d'ambiente mancanti (vedi 99-SECRETS / environment.d) e riesegui nexgen sync.",
     "All tokens for active MCP HTTP servers are present in the environment": "Tutti i token dei server HTTP MCP attivi sono presenti nell'ambiente",
 
     # --- checks/skill_checks.py ---
@@ -644,23 +639,23 @@ MESSAGES: dict[str, str] = {
     "The skills manifest contains errors: {error}": "Il manifest delle skill contiene errori: {error}",
     "Fix the syntax of skills.manifest.yaml.": "Correggi la sintassi di skills.manifest.yaml.",
     "The skill catalog (~/.agents/skills/INDEX.md) is not present.": "Il catalogo delle skill (~/.agents/skills/INDEX.md) non è presente.",
-    "Run 'agent-sync apply' to materialize the skills and regenerate the index.": "Esegui 'agent-sync apply' per materializzare le skill e rigenerare l'indice.",
+    "Run 'nexgen sync' to materialize the skills and regenerate the index.": "Esegui 'nexgen sync' per materializzare le skill e rigenerare l'indice.",
     "Skill catalog present and aligned": "Catalogo delle skill presente e allineato",
     "Skill library entry/entries with a broken or self-referential symlink: {entries}.": "Voce/i della libreria skill con symlink rotto o auto-referenziale: {entries}.",
-    "Run 'agent-sync apply' (skills-sync) to regenerate the library; remove the entries manually if they stay broken.": "Esegui 'agent-sync apply' (skills-sync) per rigenerare la libreria; se restano rotte, rimuovi le voci a mano.",
+    "Run 'nexgen sync' to regenerate the library; remove the entries manually if they stay broken.": "Esegui 'nexgen sync' per rigenerare la libreria; se restano rotte, rimuovi le voci a mano.",
     "No broken symlinks in the skill library": "Nessun symlink rotto nella libreria skill",
     "Skill views that no longer hold the bytes of their library entry: {views}.": "Viste delle skill che non contengono più i byte della loro voce in libreria: {views}.",
-    "Run 'agent-sync apply' (skills-sync): it rewrites the view from the library, and a copy with an edit of yours is set aside with a backup first.": "Esegui 'agent-sync apply' (skills-sync): riscrive la vista dalla libreria, e una copia con una tua modifica viene prima messa da parte con un backup.",
+    "Run 'nexgen sync': it rewrites the view from the library, and a copy with an edit of yours is set aside with a backup first.": "Esegui 'nexgen sync': riscrive la vista dalla libreria, e una copia con una tua modifica viene prima messa da parte con un backup.",
     "Every skill view holds the bytes of its library entry": "Ogni vista delle skill contiene i byte della sua voce in libreria",
     "Skills materialized but not declared in the manifest: {skills}.": "Skill materializzate ma non dichiarate nel manifest: {skills}.",
     "Adopt the useful skills by adding them to skills.manifest.yaml, or remove them manually from the library (the sync won't delete them on its own).": "Adotta le skill utili aggiungendole a skills.manifest.yaml, oppure rimuovile a mano dalla libreria (il sync non le cancella da solo).",
     "No out-of-manifest skills to reconcile": "Nessuna skill fuori manifest da riconciliare",
     "Skills declared in the manifest but not materialized: {skills}.": "Skill dichiarate nel manifest ma non materializzate: {skills}.",
-    "Run 'agent-sync apply' (skills-sync) to materialize them.": "Esegui 'agent-sync apply' (skills-sync) per materializzarle.",
+    "Run 'nexgen sync' to materialize them.": "Esegui 'nexgen sync' per materializzarle.",
     "All skills declared in the manifest are materialized": "Tutte le skill dichiarate nel manifest sono materializzate",
     "No engine starter commands declared in the manifest": "Nessun comando starter del motore dichiarato nel manifest",
     "Engine starter command(s) not materialized as an active view: {commands}.": "Comando/i starter del motore non materializzati come vista attiva: {commands}.",
-    "Run 'agent-sync apply' (skills-sync) to regenerate the views.": "Esegui 'agent-sync apply' (skills-sync) per rigenerare le viste.",
+    "Run 'nexgen sync' to regenerate the views.": "Esegui 'nexgen sync' per rigenerare le viste.",
     "All engine starter commands are materialized as an active view": "Tutti i comandi starter del motore sono materializzati come vista attiva",
     "{count} problem(s) in the skills manifest.": "{count} problema/i nel manifest delle skill.",
     "Fix the entries listed: {entries}": "Correggi le voci indicate: {entries}",
@@ -687,8 +682,8 @@ MESSAGES: dict[str, str] = {
     "full machine-readable output": "output completo leggibile da una macchina",
     "one summary line + broken list; always exit 0": "una riga di riepilogo + l'elenco dei link rotti; esce sempre con 0",
     "hubs to show in the human report": "hub da mostrare nel referto leggibile da un umano",
-    "vault-map: not a directory: {vault}": "vault-map: non è una cartella: {vault}",
-    "vault-map: {notes} notes, {links} links": "vault-map: {notes} note, {links} collegamenti",
+    "nexgen vault map: not a directory: {vault}": "nexgen vault map: non è una cartella: {vault}",
+    "nexgen vault map: {notes} notes, {links} links": "nexgen vault map: {notes} note, {links} collegamenti",
     "broken links ({count}):": "collegamenti rotti ({count}):",
     "  (probably moved to: {hint})": "  (probabilmente spostato in: {hint})",
     "orphan notes ({count}):": "note orfane ({count}):",
@@ -705,11 +700,11 @@ MESSAGES: dict[str, str] = {
     "Error: could not find a command to open the file manager (gio or xdg-open).": "Errore: non trovo un comando per aprire il file manager (gio o xdg-open).",
     "Error opening folder: {error}": "Errore nell'apertura della cartella: {error}",
     "Folder opened: {resolved}": "Cartella aperta: {resolved}",
-    "Usage: agent-open-folder <absolute-folder-path>\n\nOpens a local folder in the default file manager.": "Uso: agent-open-folder <percorso-assoluto-cartella>\n\nApre una cartella locale nel file manager predefinito.",
+    "Usage: nexgen tool open <absolute-folder-path>\n\nOpens a local folder in the default file manager.": "Uso: nexgen tool open <percorso-assoluto-cartella>\n\nApre una cartella locale nel file manager predefinito.",
 
     # --- vault/gate.py ---
-    "vault-groom: the vault's working tree is not clean ({repo}) -- commit or stash them first. Aborting: the temp-clone gate needs a clean HEAD to clone from, zero writes made.": "vault-groom: l'albero di lavoro del vault non è pulito ({repo}) -- fai prima il commit o lo stash. Interrompo: il cancello del clone temporaneo ha bisogno di un HEAD pulito da cui clonare, zero scritture effettuate.",
-    "vault-groom: plan record changed after approval (expected {expected}, got {current}) -- aborting, zero writes. Re-run and re-approve.": "vault-groom: il piano registrato è cambiato dopo l'approvazione (atteso {expected}, trovato {current}) -- interrompo, zero scritture. Riesegui e riapprova.",
+    "nexgen vault groom: the vault's working tree is not clean ({repo}) -- commit or stash them first. Aborting: the temp-clone gate needs a clean HEAD to clone from, zero writes made.": "nexgen vault groom: l'albero di lavoro del vault non è pulito ({repo}) -- fai prima il commit o lo stash. Interrompo: il cancello del clone temporaneo ha bisogno di un HEAD pulito da cui clonare, zero scritture effettuate.",
+    "nexgen vault groom: plan record changed after approval (expected {expected}, got {current}) -- aborting, zero writes. Re-run and re-approve.": "nexgen vault groom: il piano registrato è cambiato dopo l'approvazione (atteso {expected}, trovato {current}) -- interrompo, zero scritture. Riesegui e riapprova.",
     " Proposed tranche (sha256 {short_hash}...) -- read it before confirming": " Tranche proposta (sha256 {short_hash}...) -- leggila prima di confermare",
     "Type exactly 'yes' to execute THIS tranche as-is.": "Digita esattamente 'yes' per eseguire QUESTA tranche così com'è.",
     "Any other answer cancels: no changes to the vault.": "Qualunque altra risposta annulla: nessuna modifica al vault.",
@@ -717,7 +712,7 @@ MESSAGES: dict[str, str] = {
 
     # --- vault/groom.py ---
     (
-        "usage: vault-groom [preview|apply]\n"
+        "usage: nexgen vault groom [preview|apply]\n"
         "\n"
         "  (default / preview)  read-only: proposes one grooming tranche and stops.\n"
         "                        Never prompts, never writes -- always safe to run.\n"
@@ -737,7 +732,7 @@ MESSAGES: dict[str, str] = {
         "                     (default: ~/.local/state/vault-groom)\n"
         "  AGENT_VAULT_DATA / KNOWLEDGE_VAULT_PATH   where the vault lives\n"
     ): (
-        "uso: vault-groom [preview|apply]\n"
+        "uso: nexgen vault groom [preview|apply]\n"
         "\n"
         "  (predefinito / preview)  sola lettura: propone una tranche di pulizia e si ferma.\n"
         "                        Non chiede mai conferma, non scrive mai -- sempre sicuro da eseguire.\n"
@@ -759,12 +754,12 @@ MESSAGES: dict[str, str] = {
     ),
     "log: {log_path}": "log: {log_path}",
     "audit record: {record_path}": "referto di audit: {record_path}",
-    "vault-groom: vault = {vault}": "vault-groom: vault = {vault}",
-    "vault-groom: empty proposal, nothing to review -- aborting.": "vault-groom: proposta vuota, niente da revisionare -- interrompo.",
-    "vault-groom: cancelled, no changes to the vault.": "vault-groom: annullato, nessuna modifica al vault.",
-    "vault-groom: unknown mode '{mode}'\n\n{usage}": "vault-groom: modalità sconosciuta '{mode}'\n\n{usage}",
-    "vault-groom: the vault does not exist or is not a folder: {vault}": "vault-groom: il vault non esiste o non è una cartella: {vault}",
-    "vault-groom: could not prepare the temp clone: {error}": "vault-groom: non riesco a preparare il clone temporaneo: {error}",
+    "nexgen vault groom: vault = {vault}": "nexgen vault groom: vault = {vault}",
+    "nexgen vault groom: empty proposal, nothing to review -- aborting.": "nexgen vault groom: proposta vuota, niente da revisionare -- interrompo.",
+    "nexgen vault groom: cancelled, no changes to the vault.": "nexgen vault groom: annullato, nessuna modifica al vault.",
+    "nexgen vault groom: unknown mode '{mode}'\n\n{usage}": "nexgen vault groom: modalità sconosciuta '{mode}'\n\n{usage}",
+    "nexgen vault groom: the vault does not exist or is not a folder: {vault}": "nexgen vault groom: il vault non esiste o non è una cartella: {vault}",
+    "nexgen vault groom: could not prepare the temp clone: {error}": "nexgen vault groom: non riesco a preparare il clone temporaneo: {error}",
 
     # --- vault/audit_cli.py ---
     "the REAL vault -- never touched until promotion": "il vault REALE -- mai toccato fino alla promozione",
@@ -804,8 +799,6 @@ MESSAGES: dict[str, str] = {
         "Solo 'authoritative_remote' si imposta da riga di comando; i mirror si modificano in remotes.yaml.",
     "Could not write {path}: {error}":
         "Impossibile scrivere {path}: {error}",
-    "The vault now has uncommitted changes; publish them with 'nexgen vault push {file}'.":
-        "Il vault ora ha modifiche non committate; pubblicale con 'nexgen vault push {file}'.",
     "Remotes already declared: left untouched.":
         "Remoti già dichiarati: lasciati com'erano.",
     "Skill manifest seeded from the example; it is yours to edit.":
@@ -900,21 +893,21 @@ MESSAGES: dict[str, str] = {
             "Nessun reset eseguito; torna indietro a mano e riprova."
         ),
     (
-        "{remote} unreachable or without branch {branch}: the commit stays local, publish it later with 'vault-push'"
+        "{remote} unreachable or without branch {branch}: the commit stays local, publish it later with 'nexgen vault push'"
     ):
         (
             "{remote} non raggiungibile o senza branch {branch}: il commit resta qui, "
-            "ripubblicalo più tardi con 'vault-push'"
+            "ripubblicalo più tardi con 'nexgen vault push'"
         ),
     "Could not resolve {remote}/{branch} for publishing":
         "Non riesco a risolvere {remote}/{branch} per pubblicare",
     (
-        "Rebase succeeded but restoring the stashed changes failed: resolve the conflict, then push with 'vault-push'. "
+        "Rebase succeeded but restoring the stashed changes failed: resolve the conflict, then push with 'nexgen vault push'. "
         "Nothing was pushed; the work is in 'git stash list'."
     ):
         (
             "Rebase riuscito ma non riesco a ripristinare le modifiche accantonate: risolvi il conflitto, "
-            "poi pusha con 'vault-push'. Non ho pushato niente; il lavoro è in 'git stash list'."
+            "poi pusha con 'nexgen vault push'. Non ho pushato niente; il lavoro è in 'git stash list'."
         ),
     (
         "Rebase failed and could not be aborted cleanly: resolve the state by hand "
@@ -926,11 +919,11 @@ MESSAGES: dict[str, str] = {
         ),
     (
         "Rebase aborted and stashed changes could not be restored: resolve the conflict, "
-        "then push with 'vault-push'. Nothing was pushed; the work is in 'git stash list'."
+        "then push with 'nexgen vault push'. Nothing was pushed; the work is in 'git stash list'."
     ):
         (
             "Rebase abortito ma non riesco a ripristinare le modifiche accantonate: risolvi il conflitto, "
-            "poi pusha con 'vault-push'. Non ho pushato niente; il lavoro è in 'git stash list'."
+            "poi pusha con 'nexgen vault push'. Non ho pushato niente; il lavoro è in 'git stash list'."
         ),
     "a git cherry-pick is in progress in the vault: resolve it before continuing":
         "c'è un cherry-pick a metà nel Vault: sistemalo prima di continuare",
@@ -945,13 +938,13 @@ MESSAGES: dict[str, str] = {
             "{count} file infra nuovi mai committati ({files}): mettili in stage e pubblicali, "
             "o restano solo qui."
         ),
-    "Stage the new infra files with vault-push.":
-        "Metti in stage i nuovi file infra con vault-push.",
+    "Stage the new infra files with nexgen vault push.":
+        "Metti in stage i nuovi file infra con nexgen vault push.",
     (
-        "New infra files never committed ({count}): stage them with vault-push, or they stay local-only."
+        "New infra files never committed ({count}): stage them with nexgen vault push, or they stay local-only."
     ):
         (
-            "File infra nuovi mai committati ({count}): mettili in stage con vault-push, "
+            "File infra nuovi mai committati ({count}): mettili in stage con nexgen vault push, "
             "o restano solo qui."
         ),
     "Could not prepare the lock directory '{path}' ({error}).":
@@ -996,12 +989,12 @@ MESSAGES: dict[str, str] = {
         "l'installer di '{name}' è andato ma non ha lasciato copie nuove da prendere: tengo la versione precedente",
     "Third-party skills materialized at an older pin than the manifest: {skills}.":
         "Skill terze materializzate a un pin più vecchio del manifest: {skills}.",
-    "Run 'agent-sync apply' (skills-sync) to fetch the declared pins.":
-        "Lancia 'agent-sync apply' (skills-sync) per scaricare i pin dichiarati.",
+    "Run 'nexgen sync' to fetch the declared pins.":
+        "Lancia 'nexgen sync' per scaricare i pin dichiarati.",
     "Third-party skills with no recorded pin (freshness unknown until the next sync): {skills}.":
         "Skill terze senza pin registrato (freschezza ignota fino al prossimo sync): {skills}.",
-    "Run 'agent-sync apply' (skills-sync) once to record the materialized pins.":
-        "Lancia una volta 'agent-sync apply' (skills-sync) per registrare i pin materializzati.",
+    "Run 'nexgen sync' once to record the materialized pins.":
+        "Lancia una volta 'nexgen sync' per registrare i pin materializzati.",
     "All pinned third-party skills match the manifest":
         "Tutte le skill terze pinnate corrispondono al manifest",
     "Skill '{name}' removed with its library entry for {target}":
@@ -1022,13 +1015,13 @@ MESSAGES: dict[str, str] = {
         "Resetting the engine is only half the recovery: generated configs and views "
         "may already be half-new. Re-run provisioning from the restored tree afterwards:\n"
         "  python3 {entry} apply\n"
-        "  agent-doctor --summary"
+        "  nexgen doctor --summary"
     ):
         (
             "Resettare il motore è metà del recupero: config generate e viste "
             "potrebbero essere già mezze nuove. Rilancia il provisioning dall'albero ripristinato:\n"
             "  python3 {entry} apply\n"
-            "  agent-doctor --summary"
+            "  nexgen doctor --summary"
         ),
 
     # --- Agent lanes: un solo workflow per gli agenti -----------------------
@@ -1074,14 +1067,12 @@ MESSAGES: dict[str, str] = {
     "Move the work to developer and run the engine test gate.": "Porta il lavoro su developer ed esegui il gate dei test dell'Engine.",
     "Engine checkout on developer; development commits and local edits are allowed.": "Checkout dell'Engine su developer; commit di sviluppo e modifiche locali sono consentiti.",
     "Engine branch check failed: {detail}": "Controllo del ramo Engine fallito: {detail}",
-    'their require_env is unset in this process':
-        'la loro require_env non è impostata in questo processo',
     'settings outside the server list':
         "impostazioni fuori dall'elenco dei server",
     'Some CLI configurations no longer match what the manifest would write: {parts}':
         'Alcune configurazioni delle CLI non coincidono più con quello che il manifest scriverebbe: {parts}',
-    "Run 'agent-sync apply' to regenerate them (the guard cycle does it on its own too).":
-        "Esegui 'agent-sync apply' per rigenerarle (lo fa da solo anche il ciclo di guardia).",
+    "Run 'nexgen sync' to regenerate them (the guard cycle does it on its own too).":
+        "Esegui 'nexgen sync' per rigenerarle (lo fa da solo anche il ciclo di guardia).",
     'Could not compare these CLI configurations with the manifest: {parts}':
         'Impossibile confrontare queste configurazioni delle CLI con il manifest: {parts}',
     'Every CLI configuration matches what the manifest would write':
@@ -1319,8 +1310,6 @@ MESSAGES: dict[str, str] = {
         "Niente da fare: nel tuo Vault nessuna skill è una copia di una che il motore porta con sé.",
     "Skills the engine ships and your Vault keeps its own copy of (the copy runs, so it does not follow engine updates):":
         "Skill che il motore porta con sé e di cui il tuo Vault tiene una copia (gira la copia, quindi non segue gli aggiornamenti del motore):",
-    "nexgen skills adopt --all  follows the engine for the identical ones; name a skill (with --force) for one that differs.":
-        "nexgen skills adopt --all  fa seguire il motore a quelle identiche; per una diversa nominala e aggiungi --force.",
     "Name skills or use --all, not both.": "Nomina le skill oppure usa --all, non tutte e due.",
     "Commit and publish with 'nexgen vault push' so the other machines follow too.":
         "Salva e pubblica con 'nexgen vault push' così le altre macchine ti seguono.",
@@ -1380,8 +1369,8 @@ MESSAGES: dict[str, str] = {
         'mancante',
     'Antigravity reads its MCP servers from folders that no longer match the canonical file: {parts}':
         'Antigravity legge i server MCP da cartelle che non corrispondono più al file canonico: {parts}',
-    "Run 'agent-sync apply' to point every folder back at the canonical file.":
-        "Esegui 'agent-sync apply' per far puntare di nuovo ogni cartella al file canonico.",
+    "Run 'nexgen sync' to point every folder back at the canonical file.":
+        "Esegui 'nexgen sync' per far puntare di nuovo ogni cartella al file canonico.",
     "Antigravity's MCP configuration is the same in every folder it reads from":
         'La configurazione MCP di Antigravity è la stessa in ogni cartella da cui legge',
     # Rilevamento
@@ -1691,7 +1680,7 @@ MESSAGES: dict[str, str] = {
     "Checking the machine before the update": "Controllo la macchina prima dell'aggiornamento",
     "Installing {target}": "Installo {target}",
     "Publishing the engine pin": "Pubblico il riferimento di versione del motore",
-    "Aligning this machine with {target} (agent-sync apply)": "Allineo questa macchina a {target} (agent-sync apply)",
+    "Aligning this machine with {target} (nexgen sync)": "Allineo questa macchina a {target} (nexgen sync)",
     "Rebuilding the server stacks this release moved": "Ricostruisco i servizi del server che questa versione ha toccato",
     "Checking the machine after the update": "Controllo la macchina dopo l'aggiornamento",
     "A step ran out of time. If this machine is only slow, run it again with {env}=3 (every limit three times longer); otherwise find what '{step}' was waiting for.":
@@ -1916,4 +1905,384 @@ MESSAGES: dict[str, str] = {
         "Lancia `nexgen local stop`, poi `nexgen local use <nome>`",
     "Fix {path}; docs/local-models.md shows a valid example":
         "Correggi {path}; docs/local-models.md mostra un esempio valido",
+    'Add and inspect MCP connectors':
+        'Aggiungi e guarda i connettori MCP',
+    'Add one server to the manifest: validated, atomic, with backup':
+        'Aggiungi un server al manifest: controllato, scritto in un colpo solo, con copia di sicurezza',
+    'Additional Chrome arguments or URLs':
+        'Altri argomenti o indirizzi per Chrome',
+    'Allowlist every tool of this (lazy) server as read-only':
+        'Ammetti ogni strumento di questo server (lazy) come sola lettura',
+    'Allowlist every tool of this server as read-only':
+        'Ammetti ogni strumento di questo server come sola lettura',
+    'Also adopt a copy that differs (it is kept in a backup folder)':
+        'Prendi anche una copia diversa da quella del motore (resta in una cartella di copie)',
+    "Comma-separated CLIs (claude,codex,antigravity,opencode) or 'all' (the default)":
+        "Assistenti separati da virgola (claude,codex,antigravity,opencode) oppure 'all' (predefinito)",
+    "Comma-separated CLIs or 'all' (the default)":
+        "Assistenti separati da virgola oppure 'all' (predefinito)",
+    "Create or repair the environment from the engine's dependency list":
+        "Crea o ripara l'ambiente dall'elenco delle dipendenze del motore",
+    'Days before a note is considered stale':
+        'Giorni dopo i quali una nota è considerata vecchia',
+    "Declare one module's state (absent|local|remote)":
+        'Dichiara lo stato di un modulo (absent|local|remote)',
+    'Delete a reconciled quarantine branch':
+        'Cancella un ramo di quarantena già riconciliato',
+    'End a trial now':
+        'Chiudi subito una prova',
+    'Environment entry KEY=VALUE for a stdio server; secret-shaped values must be ${VAR} references':
+        'Voce di ambiente CHIAVE=VALORE per un server stdio; i valori che sembrano segreti devono essere riferimenti ${VAR}',
+    'Environment entry KEY=VALUE for a stdio server; values must be ${VAR} references when secret-shaped':
+        'Voce di ambiente CHIAVE=VALORE per un server stdio; i valori che sembrano segreti devono essere riferimenti ${VAR}',
+    "Every copy identical to the engine's":
+        'Ogni copia identica a quella del motore',
+    'Exit 0 if CDP port is open, otherwise launch Chrome':
+        'Esce con 0 se la porta CDP è aperta, altrimenti avvia Chrome',
+    'Exit non-zero when an essential library cannot be imported':
+        'Esce con errore se una libreria essenziale non si importa',
+    'Exit non-zero when drift is found':
+        'Esce con errore se trova differenze',
+    'First-run installer: prepares the vault and aligns this machine':
+        'Primo avvio: prepara il Vault e allinea questa macchina',
+    'Folder path to open':
+        'Percorso della cartella da aprire',
+    'Follow the engine for the skills it ships, instead of keeping frozen copies in the Vault':
+        'Segui il motore per le skill che porta, invece di tenere copie ferme nel Vault',
+    'Force the declaration onto every machine that shares the vault.':
+        'Imponi la dichiarazione a ogni macchina che condivide il Vault.',
+    'Force the declaration to this machine only, whatever the module declares.':
+        'Imponi la dichiarazione solo a questa macchina, qualunque cosa dica il modulo.',
+    'Force the language of the messages (for example: it, en)':
+        'Forza la lingua dei messaggi (per esempio: it, en)',
+    'Generate manifest stubs from a live CLI config (read-only, on stdout)':
+        'Genera bozze di manifest dalla configurazione viva di un assistente (sola lettura, a schermo)',
+    'Governed local-model lane (read-only, optional)':
+        'Modelli locali governati (sola lettura, facoltativo)',
+    'Graph distance for --context':
+        'Distanza nel grafo per --context',
+    'How many hours the trial lasts (default 24, at most 168)':
+        'Quante ore dura la prova (predefinito 24, al massimo 168)',
+    'Inspect or clean up quarantine branches':
+        'Guarda o pulisci i rami di quarantena',
+    'Instead: measure the directly mounted servers (tools and weight of what a CLI loads up front)':
+        'Invece: misura i server montati direttamente (strumenti e peso di ciò che un assistente carica subito)',
+    'Inventory: every module and its state on this machine':
+        'Elenco: ogni modulo e il suo stato su questa macchina',
+    'Keep a trial: write it into the manifest, where it syncs to every machine':
+        'Tieni una prova: scrivila nel manifest, da dove arriva su ogni macchina',
+    'Like --dry-run, but exits non-zero when drift is found (for CI)':
+        'Come --dry-run, ma esce con errore se trova differenze (per la CI)',
+    'Lines before a note is considered large':
+        'Righe oltre le quali una nota è considerata lunga',
+    'List every skill, not only the third-party and the changed ones':
+        'Elenca ogni skill, non solo quelle di terzi e quelle cambiate',
+    "Maintainers: ship a release in one command ('nexgen release ship --help')":
+        "Per chi mantiene il motore: pubblica una versione con un comando ('nexgen release ship --help')",
+    'Maximum neighbours for --context':
+        'Massimo di note vicine per --context',
+    'Maximum rows per section':
+        'Massimo di righe per sezione',
+    "Module id from 'modules list'":
+        "Nome del modulo da 'modules list'",
+    'Mount it directly in every CLI instead: for the few servers that must always be there':
+        'Montalo invece direttamente in ogni assistente: per i pochi server che devono esserci sempre',
+    'Name of the env var carrying the bearer token':
+        'Nome della variabile che porta il token',
+    'Name of the env var carrying the bearer token (the manifest never stores the token)':
+        'Nome della variabile che porta il token (il manifest non conserva mai il token)',
+    'New value; writes remotes.yaml':
+        'Nuovo valore; scrive remotes.yaml',
+    'One argument per flag; repeatable. Use --args=-value for values starting with a dash':
+        'Un argomento per opzione; si ripete. Usa --args=-valore per i valori che iniziano con un trattino',
+    'One-line summary check for doctor/CI':
+        'Controllo in una riga, per il doctor e la CI',
+    'Only this CLI':
+        'Solo questo assistente',
+    'Output in JSON format, with provenance':
+        'Uscita in JSON, con la provenienza',
+    "Path previously given to 'modules add'":
+        "Percorso dato prima a 'modules add'",
+    'Path to the module repository':
+        'Percorso del repository del modulo',
+    'Pick up a repository that declares itself a module':
+        'Prendi un repository che si dichiara modulo',
+    'Preview proposed changes (default) or apply them':
+        'Anteprima delle modifiche (predefinito) oppure applicale',
+    'Print the plan instead of applying it (never writes, never fetches)':
+        'Mostra il piano invece di applicarlo (non scrive e non scarica niente)',
+    'Print the stub instead of writing':
+        'Mostra la bozza invece di scrivere',
+    'Print to stdout only (the default; accepted for explicitness)':
+        'Mostra solo a schermo (predefinito; accettato per chiarezza)',
+    'Read-only: the servers on trial here and how long they have left':
+        'Sola lettura: i server in prova qui e quanto tempo resta loro',
+    'Read-only: the servers per CLI as they would render now':
+        'Sola lettura: i server di ogni assistente come verrebbero scritti ora',
+    'Read-only: which server is mounted directly, behind the gateway, or absent, per CLI, and why':
+        'Sola lettura: quale server è montato direttamente, dietro il gateway o assente, per ogni assistente, e perché',
+    'Rebuild the stack this machine runs from the engine it just updated':
+        'Ricostruisci i servizi di questa macchina dal motore appena aggiornato',
+    'Rebuild the vault write door, probe it, and roll it back if it fails':
+        'Ricostruisci la porta di scrittura del Vault, provala e torna indietro se non funziona',
+    'Restart Chrome if process exists without CDP port':
+        'Riavvia Chrome se il processo esiste senza la porta CDP',
+    "Seconds to wait for the gateway's index (backends are started to build it)":
+        "Secondi di attesa per l'indice del gateway (per costruirlo si avviano i server)",
+    'Serve through the gateway (this is the default; accepted for older scripts)':
+        'Servi tramite il gateway (è il predefinito; accettato per gli script vecchi)',
+    'Server name':
+        'Nome del server',
+    'Server name in the manifest':
+        'Nome del server nel manifest',
+    'Show diff against main for a quarantine branch':
+        'Mostra le differenze di un ramo di quarantena rispetto a main',
+    'Show what an apply would change, without changing anything':
+        'Mostra cosa cambierebbe un allineamento, senza cambiare niente',
+    'Show what would change, change nothing':
+        'Mostra cosa cambierebbe, senza cambiare niente',
+    'Single machine: no questions, no secrets, no remote required':
+        'Una sola macchina: niente domande, niente segreti, nessun remoto richiesto',
+    'Skills to adopt (default: list them)':
+        'Skill da prendere (predefinito: elencale)',
+    "Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)":
+        'Avvia il gateway di ogni assistente come lo farebbe lui e confronta ciò che serve con il piano (avvia i server)',
+    'Stdio command (e.g. npx); mutually exclusive with --url':
+        'Comando stdio (per esempio npx); non insieme a --url',
+    'Stop picking up an external module on this machine':
+        'Smetti di prendere un modulo esterno su questa macchina',
+    'The CLI whose live config to read':
+        "L'assistente di cui leggere la configurazione viva",
+    "The directory the container is built from, when it is not this engine's own deploy/vault-mcp":
+        'La cartella da cui si costruisce il contenitore, se non è il deploy/vault-mcp del motore',
+    "The engine's modules: what is installed where":
+        'I moduli del motore: cosa è installato dove',
+    'The neighbourhood of one note instead of the whole map':
+        'Le note vicine a una nota, invece di tutta la mappa',
+    'The state to declare':
+        'Lo stato da dichiarare',
+    'Try a server on this machine only: served by the gateway, not synced, gone by itself after --for hours':
+        'Prova un server solo su questa macchina: servito dal gateway, non sincronizzato, sparisce da solo dopo --for ore',
+    'Update the third-party MCP servers that are safe to move, and say what happened':
+        'Aggiorna i server MCP di terzi che si possono muovere senza rischi, e dì cosa è successo',
+    'Update the third-party skills that are safe to move, and say what happened':
+        'Aggiorna le skill di terzi che si possono muovere senza rischi, e dì cosa è successo',
+    'Visual system status and architecture dashboard':
+        "Stato della macchina e del motore, a colpo d'occhio",
+    'Write the stubs into the manifest (backup + validation + rollback)':
+        'Scrivi le bozze nel manifest (copia, controllo e ritorno indietro)',
+    'http(s) URL of a streamable-http server; mutually exclusive with --command':
+        'Indirizzo http(s) di un server streamable-http; non insieme a --command',
+    'show this help message and exit':
+        'mostra questo aiuto ed esci',
+    'usage: ':
+        'uso: ',
+    'positional arguments':
+        'argomenti',
+    'options':
+        'opzioni',
+    'the following arguments are required: %s':
+        'mancano questi argomenti: %s',
+    'unrecognized arguments: %s':
+        'argomenti non riconosciuti: %s',
+    'invalid choice: %(value)r (choose from %(choices)s)':
+        'scelta non valida: %(value)r (scegli tra %(choices)s)',
+    'expected one argument':
+        'serve un argomento',
+    'ambiguous option: %(option)s could match %(matches)s':
+        'opzione ambigua: %(option)s può essere %(matches)s',
+    'usage: nexgen <command> [options]':
+        'uso: nexgen <comando> [opzioni]',
+    'See':
+        'Vedere',
+    'Align':
+        'Allineare',
+    'Update':
+        'Aggiornare',
+    'Switch on and off':
+        'Accendere e spegnere',
+    'Team and Orca':
+        'Squadra e Orca',
+    'Vault and keys':
+        'Vault e chiavi',
+    'Local models':
+        'Modelli locali',
+    'Show what sync would change, without changing anything':
+        'Mostra cosa cambierebbe sync, senza cambiare niente',
+    'Tell me if something is wrong, and how to fix it':
+        'Dimmi se qualcosa non va, e come rimediare',
+    'Show what this machine has':
+        "Mostra cosa c'è su questa macchina",
+    'Align this machine with the Vault now':
+        'Allinea adesso questa macchina al Vault',
+    'Update the engine (look first with --check)':
+        'Aggiorna il motore (guarda prima con --check)',
+    'Move third-party skills or MCP servers to their newest safe version':
+        "Porta le skill o i server MCP di terzi all'ultima versione sicura",
+    'Turn a server or a skill on or off for one assistant':
+        'Accendi o spegni un server o una skill per un assistente',
+    'See the team of bots here, and propose the missing ones':
+        'Guarda la squadra di bot qui e proponi quelli che mancano',
+    'List the steps that prepare Orca on this machine':
+        'Elenca i passi che preparano Orca su questa macchina',
+    'Publish the work saved in the Vault':
+        'Pubblica il lavoro salvato nel Vault',
+    'Say which keys are missing, by name (never a value)':
+        'Dì quali chiavi mancano, per nome (mai un valore)',
+    'Local models, only if you use them':
+        'Modelli locali, solo se li usi',
+    'Options:':
+        'Opzioni:',
+    "Everything else still works: 'nexgen help --all' lists it. 'nexgen <command> --help' explains one command.":
+        "Tutto il resto funziona ancora: 'nexgen help --all' lo elenca. 'nexgen <comando> --help' spiega un comando.",
+    "'nexgen <command> --help' explains one command.":
+        "'nexgen <comando> --help' spiega un comando.",
+    'Every command, for whoever works on the engine itself:':
+        'Ogni comando, per chi mette le mani nel motore:',
+    'Check and deliberately install a released NeXgen Engine tag.':
+        'Controlla e installa con consapevolezza una versione pubblicata di NeXgen Engine.',
+    'check and show release notes without moving the installed branch':
+        'controlla e mostra le note di versione, senza spostare il motore installato',
+    'confirm the displayed update plan non-interactively':
+        'conferma il piano mostrato, senza fare domande',
+    'install even when the release signature cannot be verified (explicit opt-in, never default)':
+        'installa anche se la firma della versione non si può verificare (solo se lo chiedi tu, mai predefinito)',
+    'apply a released update without a confirmation prompt, but only a patch-level jump (same major.minor); refuses a minor or major release instead of asking':
+        'applica un aggiornamento senza chiedere conferma, ma solo un salto piccolo (stessa major.minor); rifiuta una versione maggiore invece di chiedere',
+    'print one JSON object on stdout (from, to, updated, steps, rolled_back, doctor, error); the text goes to stderr':
+        "stampa un solo oggetto JSON (from, to, updated, steps, rolled_back, doctor, error); il testo va sull'errore standard",
+    'install this released tag instead of the newest one':
+        "installa questa versione invece dell'ultima",
+    'which NeXgen Engine this machine follows: stable (released tags, the default), nightly (the tip of developer, signed and green on the CI gates it requires) or beta (the newest signed commit the full nightly suite proved). The nightly and beta channels are closed on an installation whose private config does not open them. The choice is remembered; without the flag the remembered channel is used':
+        "quale NeXgen Engine segue questa macchina: stable (versioni pubblicate, predefinito), nightly (la punta di developer, firmata e verde nei controlli richiesti) o beta (l'ultimo commit firmato che la prova notturna completa ha superato). Nightly e beta sono chiusi su un'installazione la cui configurazione privata non li apre. La scelta viene ricordata; senza l'opzione si usa il canale ricordato",
+    'remember on this machine how large a jump --unattended may take (a major one never), then exit':
+        'ricorda su questa macchina quanto grande può essere il salto di --unattended (mai una versione maggiore), poi esce',
+    'Apply without asking (it never asks; accepted so a bot can say it)':
+        'Applica senza chiedere (non chiede mai; si accetta perché un bot possa dirlo)',
+    'List what would be published, publish nothing':
+        'Elenca cosa verrebbe pubblicato, senza pubblicare niente',
+    'Output in JSON format: one object saying what changed':
+        'Uscita in JSON: un solo oggetto che dice cosa è cambiato',
+    "Preview only, even with 'apply'":
+        "Solo anteprima, anche con 'apply'",
+    "Run 'nexgen doctor' to see what is wrong, fix it, then run 'nexgen sync' again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va, correggilo, poi rilancia 'nexgen sync'.",
+    'Would publish {count} file(s):':
+        'Pubblicherei {count} file:',
+    'Nothing to publish: the Vault has no unsaved changes.':
+        'Niente da pubblicare: il Vault non ha modifiche non salvate.',
+    "Run 'nexgen doctor' to see what blocks the Vault, then run 'nexgen vault push' again.":
+        "Lancia 'nexgen doctor' per vedere cosa blocca il Vault, poi rilancia 'nexgen vault push'.",
+    "Run 'nexgen vault groom' to preview what it would do, and 'nexgen doctor' if it still fails.":
+        "Lancia 'nexgen vault groom' per vedere cosa farebbe, e 'nexgen doctor' se continua a fallire.",
+    "Fix what the message says, then run the same command again; 'nexgen doctor' checks the rest.":
+        "Correggi ciò che dice il messaggio, poi rilancia lo stesso comando; 'nexgen doctor' controlla il resto.",
+    "Change the manifest only; align later with 'nexgen sync'":
+        "Cambia solo il manifest; allinea dopo con 'nexgen sync'",
+    "Run 'nexgen sync' to align it now.":
+        "Lancia 'nexgen sync' per allinearlo adesso.",
+    'Aligned: {what}.':
+        'Allineato: {what}.',
+    'Not aligned yet ({reason}). {remedy}':
+        'Non ancora allineato ({reason}). {remedy}',
+    'dry run':
+        'prova a vuoto',
+    'nothing changed':
+        'non è cambiato niente',
+    "Run 'nexgen sync' when you are done to align it.":
+        "Quando hai finito lancia 'nexgen sync' per allineare.",
+    'the connectors of {who}':
+        'i connettori di {who}',
+    'every assistant':
+        'ogni assistente',
+    'the connectors of every assistant':
+        'i connettori di ogni assistente',
+    'the skills of every assistant':
+        'le skill di ogni assistente',
+    "'{cli}' has no connector file the engine writes.":
+        "'{cli}' non ha un file di connettori che il motore scrive.",
+    'could not write: {clis}':
+        'non sono riuscito a scrivere: {clis}',
+    '{cli} was not written':
+        '{cli} non è stato scritto',
+    "See the server names with 'nexgen mcp plan', then run the command again.":
+        "Guarda i nomi dei server con 'nexgen mcp plan', poi rilancia il comando.",
+    "See the skill names with 'nexgen skills list', then run the command again.":
+        "Guarda i nomi delle skill con 'nexgen skills list', poi rilancia il comando.",
+    '{name} added to the manifest for {targets}. Backup: {backup}.':
+        '{name} aggiunto al manifest per {targets}. Copia di sicurezza: {backup}.',
+    'The keys the connectors need: which are missing, by name':
+        'Le chiavi che servono ai connettori: quali mancano, per nome',
+    'Say which keys are missing and who uses each (never a value)':
+        'Dì quali chiavi mancano e chi usa ciascuna (mai un valore)',
+    "Run 'nexgen doctor' to see what is wrong with the MCP manifest, then ask again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va nel manifest MCP, poi richiedi.",
+    'The MCP manifest could not be read, so what is missing cannot be said ({error}).':
+        'Il manifest MCP non si legge, quindi non posso dire cosa manca ({error}).',
+    "At this machine's keyboard, run: nexgen-secrets set <NAME>":
+        'Dalla tastiera di questa macchina, lancia: nexgen-secrets set <NOME>',
+    "At this machine's keyboard, run: nexgen-secrets set {name}":
+        'Dalla tastiera di questa macchina, lancia: nexgen-secrets set {name}',
+    'No key is missing ({count} present).':
+        'Nessuna chiave manca ({count} presenti).',
+    '{count} key(s) missing:':
+        'Mancano {count} chiavi:',
+    '{name}: used by {servers}':
+        '{name}: la usano {servers}',
+    "{path} still names assistants that are no longer supported ({names}). They were skipped. Remove them from that file, then run 'nexgen sync'.":
+        "{path} nomina ancora assistenti che non sono più supportati ({names}). Sono stati saltati. Toglili da quel file, poi lancia 'nexgen sync'.",
+    '{message} ({count} times)':
+        '{message} ({count} volte)',
+    '({count} times)':
+        '({count} volte)',
+    '({count} times: {names}{more})':
+        '({count} volte: {names}{more})',
+    ' and more':
+        ' e altri',
+    'Why:':
+        'Perché:',
+    'Fix:':
+        'Rimedio:',
+    '{count} notice':
+        '{count} avviso',
+    '{count} notices':
+        '{count} avvisi',
+    'Nothing to fix, {notices}.':
+        'Niente da sistemare, {notices}.',
+    '{count} thing to fix':
+        '{count} cosa da sistemare',
+    '{count} things to fix':
+        '{count} cose da sistemare',
+    'To fix:':
+        'Da sistemare:',
+    'Worth knowing:':
+        'Da sapere:',
+    'Could not be checked right now:':
+        'Non si è potuto controllare adesso:',
+    '{cli} has not used the guardrail yet.':
+        '{cli} non ha ancora usato il guardrail.',
+    'Either nothing has been run in {cli} since the guardrail was installed, or {cli} is not calling it.':
+        'O in {cli} non è stato lanciato niente da quando il guardrail è installato, oppure {cli} non lo chiama.',
+    "Open {cli}, run any shell command, then run 'nexgen doctor' again. If this stays, the guardrail is not connected to {cli}: run 'nexgen sync'.":
+        "Apri {cli}, lancia un comando qualsiasi, poi rilancia 'nexgen doctor'. Se resta così, il guardrail non è collegato a {cli}: lancia 'nexgen sync'.",
+    'a key it needs is not set in this process':
+        'una chiave che gli serve non è impostata in questo processo',
+    'Some assistants were not running, so I could not check their connectors: {parts}':
+        'Alcuni assistenti non erano avviati, quindi non ho potuto controllare i loro connettori: {parts}',
+    "Start the assistants named above, then run 'nexgen doctor' again.":
+        "Avvia gli assistenti elencati sopra, poi rilancia 'nexgen doctor'.",
+    "The configuration is not valid, so nothing was aligned: {error}. Fix the file named, then run 'nexgen plan' to see what would change.":
+        "La configurazione non è valida, quindi non ho allineato niente: {error}. Correggi il file indicato, poi lancia 'nexgen plan' per vedere cosa cambierebbe.",
+    "The skills were not installed. The first [ERROR] line above says which one: fix it, then run 'nexgen sync' again.":
+        "Non ho installato le skill. La prima riga [ERROR] qui sopra dice quale: correggila, poi rilancia 'nexgen sync'.",
+    "The guardrail refused {name}: it points outside permissions/. Move it inside permissions/, then run 'nexgen sync'.":
+        "Il guardrail ha rifiutato {name}: punta fuori da permissions/. Spostalo dentro permissions/, poi lancia 'nexgen sync'.",
+    "'{name}': the pin '{commit}' is not a full 40-character commit. Put the full commit id in skills.manifest.yaml.":
+        "'{name}': il pin '{commit}' non è un commit completo a 40 caratteri. Metti l'id completo del commit in skills.manifest.yaml.",
+    "Nothing was changed. To follow the engine for every identical copy run 'nexgen skills adopt --all'; for one that differs run 'nexgen skills adopt <name> --force'.":
+        "Non è cambiato niente. Per far seguire il motore a ogni copia identica lancia 'nexgen skills adopt --all'; per una che differisce lancia 'nexgen skills adopt <nome> --force'.",
+    "A confirmation is needed and there is no keyboard to ask. Look at the plan with 'nexgen update --check', then run 'nexgen update --yes'.":
+        "Serve una conferma e qui non c'è una tastiera per chiedertela. Guarda il piano con 'nexgen update --check', poi lancia 'nexgen update --yes'.",
+    'I saved the new setting but did not publish it. Run: nexgen vault push {file}':
+        "Ho salvato la nuova impostazione ma non l'ho pubblicata. Lancia: nexgen vault push {file}",
 }

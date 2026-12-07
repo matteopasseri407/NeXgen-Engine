@@ -45,7 +45,7 @@ def _auto_commit_and_report(vault_data: Path, actions: list[str]) -> None:
     untracked_infra = get_untracked_infra_files(vault_data)
     if untracked_infra:
         actions.append(t(
-            "New infra files never committed ({count}): stage them with vault-push, or they stay local-only.",
+            "New infra files never committed ({count}): stage them with nexgen vault push, or they stay local-only.",
             count=len(untracked_infra),
         ))
 

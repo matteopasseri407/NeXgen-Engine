@@ -6,9 +6,10 @@ stays its own module: this is just the hook into the dispatcher.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 
+from nexgen_core import apply_change
+from nexgen_core.cli import switch
 from nexgen_core.i18n import t
 
 
@@ -43,7 +44,7 @@ def _register_utilities(sub) -> None:
 
 def _register_update_notifier(tsub) -> None:
     """A retired verb that stays as a no-op: shell hooks and boot tasks written by older engines still call it."""
-    q = tsub.add_parser("update-notifier", help=argparse.SUPPRESS)
+    q = tsub.add_parser("update-notifier")
     q.set_defaults(func=lambda args: 0)
 
 
@@ -116,6 +117,8 @@ def _register_mcp_add(msub) -> None:
     a.add_argument("--eager", action="store_true", help=t("Mount it directly in every CLI instead: for the few servers that must always be there"))
     a.add_argument("--readonly", action="store_true", help=t("Allowlist every tool of this (lazy) server as read-only"))
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Print the stub instead of writing"))
+    a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    switch.add_no_sync(a)
     a.set_defaults(func=cmd_mcp_add)
 
 
@@ -131,12 +134,12 @@ def _register_mcp_trials(msub) -> None:
         p.add_argument("--targets", default="all", help=t("Comma-separated CLIs or 'all' (the default)"))
         p.add_argument("--readonly", action="store_true", help=t("Allowlist every tool of this server as read-only"))
 
-    a = msub.add_parser("try", help=t("Try a server on this machine only: served by the gateway, not synced, gone by itself after --for hours"))
+    a = msub.add_parser("try", description=t("Try a server on this machine only: served by the gateway, not synced, gone by itself after --for hours"))
     _server_args(a)
     a.add_argument("--for", dest="hours", type=float, default=24.0, help=t("How many hours the trial lasts (default 24, at most 168)"))
     a.set_defaults(func=cmd_mcp_try)
 
-    a = msub.add_parser("trials", help=t("Read-only: the servers on trial here and how long they have left"))
+    a = msub.add_parser("trials", description=t("Read-only: the servers on trial here and how long they have left"))
     a.set_defaults(func=lambda args: __import__("nexgen_core.mcp_trials", fromlist=["cmd_trials"]).cmd_trials())
 
 
@@ -144,15 +147,15 @@ def _register_mcp_inspection(msub) -> None:
     """Read-only views, and the two that start a backend to compare what a CLI serves."""
     from nexgen_core.mcp_placement import CLIS
 
-    a = msub.add_parser("promote", help=t("Keep a trial: write it into the manifest, where it syncs to every machine"))
+    a = msub.add_parser("promote", description=t("Keep a trial: write it into the manifest, where it syncs to every machine"))
     a.add_argument("name")
     a.set_defaults(func=cmd_mcp_promote)
 
-    a = msub.add_parser("drop", help=t("End a trial now"))
+    a = msub.add_parser("drop", description=t("End a trial now"))
     a.add_argument("name")
     a.set_defaults(func=cmd_mcp_drop)
 
-    a = msub.add_parser("list", help=t("Read-only: the servers per CLI as they would render now"))
+    a = msub.add_parser("list", description=t("Read-only: the servers per CLI as they would render now"))
     a.set_defaults(func=cmd_mcp_list)
 
     a = msub.add_parser("plan", help=t("Read-only: which server is mounted directly, behind the gateway, or absent, per CLI, and why"))
@@ -165,15 +168,17 @@ def _register_mcp_inspection(msub) -> None:
     a.add_argument("state", choices=["on", "off"], help=t("on or off"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    switch.add_no_sync(a)
     a.set_defaults(func=cmd_mcp_target)
 
     a = msub.add_parser("remove", help=t("Remove one server from the manifest, with a backup"))
     a.add_argument("name", help=t("Server name in the manifest"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    switch.add_no_sync(a)
     a.set_defaults(func=cmd_mcp_remove)
 
-    a = msub.add_parser("check", help=t("Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)"))
+    a = msub.add_parser("check", description=t("Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)"))
     a.add_argument("--cli", choices=CLIS, help=t("Only this CLI"))
     a.add_argument("--timeout", type=float, default=90.0, help=t("Seconds to wait for the gateway's index (backends are started to build it)"))
     a.add_argument("--direct", action="store_true", help=t("Instead: measure the directly mounted servers (tools and weight of what a CLI loads up front)"))
@@ -245,6 +250,7 @@ def cmd_mcp_add(args) -> int:
         print(t("--eager and --lazy contradict each other: pick one (lazy is the default)"))
         return 2
 
+    dry = getattr(args, "dry_run", False)
     code, message = add_server(
         args.name,
         args.targets,
@@ -255,10 +261,16 @@ def cmd_mcp_add(args) -> int:
         env_pairs=list(args.env or []),
         lazy=not getattr(args, "eager", False),
         readonly=getattr(args, "readonly", False),
-        dry_run=getattr(args, "dry_run", False),
+        dry_run=dry,
     )
-    print(message)
-    return code
+    listed = [name.strip() for name in str(args.targets or "all").split(",") if name.strip()]
+    only = listed[0] if len(listed) == 1 and listed[0] != "all" else None
+    payload = {"name": args.name, "changed": code == 0 and not dry, "dry_run": dry, "message": message} if code == 0 else None
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(only),
+        what=t("the connectors of {who}", who=only or t("every assistant")),
+        error_remedy=t("Fix what the message says, then run the same command again; 'nexgen doctor' checks the rest."),
+    )
 
 
 def cmd_mcp_try(args) -> int:
@@ -295,15 +307,6 @@ def cmd_mcp_plan(args) -> int:
     return mcp_plan.main(as_json=getattr(args, "json", False))
 
 
-def _emit_result(code: int, message: str, payload: dict | None, as_json: bool) -> int:
-    """One answer shape for the bot-facing verbs: JSON on success, the sentence on failure."""
-    if as_json and payload is not None:
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
-        return code
-    print(message, file=sys.stderr if code else sys.stdout)
-    return code
-
-
 def cmd_mcp_target(args) -> int:
     from nexgen_core.mcp_add import set_server_target
 
@@ -311,14 +314,22 @@ def cmd_mcp_target(args) -> int:
         args.name, args.cli, args.state == "on",
         dry_run=getattr(args, "dry_run", False),
     )
-    return _emit_result(code, message, payload, getattr(args, "json", False))
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(args.cli),
+        what=t("the connectors of {who}", who=args.cli),
+        error_remedy=t("See the server names with 'nexgen mcp plan', then run the command again."),
+    )
 
 
 def cmd_mcp_remove(args) -> int:
     from nexgen_core.mcp_add import remove_server
 
     code, message, payload = remove_server(args.name, dry_run=getattr(args, "dry_run", False))
-    return _emit_result(code, message, payload, getattr(args, "json", False))
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(None),
+        what=t("the connectors of every assistant"),
+        error_remedy=t("See the server names with 'nexgen mcp plan', then run the command again."),
+    )
 
 
 def cmd_mcp_check(args) -> int:

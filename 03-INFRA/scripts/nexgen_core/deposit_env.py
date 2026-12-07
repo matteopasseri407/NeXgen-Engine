@@ -53,8 +53,8 @@ def _valid_name(value: Any) -> set[str]:
     return {value} if isinstance(value, str) and _NAME.fullmatch(value) else set()
 
 
-def _manifest_servers(vault_data: Path | None) -> dict[str, Any]:
-    """The manifest's servers after the machine's own state, or {} when it cannot be read."""
+def manifest_servers(vault_data: Path | None, *, strict: bool = False) -> dict[str, Any]:
+    """The manifest's servers after the machine's own state; {} when it cannot be read, or an error when `strict`."""
     from nexgen_core.config import load_mcp_manifest
     from nexgen_core.mcp_state import apply_state_overrides
 
@@ -66,8 +66,32 @@ def _manifest_servers(vault_data: Path | None) -> dict[str, Any]:
         servers = load_mcp_manifest(manifest).get("servers", {})
         servers = apply_state_overrides(servers)
     except (OSError, ValueError, TypeError):  # nexgen: allow reason="a missing or unreadable manifest loads no name, and must not stop the command the timers launch"
+        if strict:
+            raise
         return {}
     return servers if isinstance(servers, dict) else {}
+
+
+_manifest_servers = manifest_servers  # the name the module's own callers use
+
+
+def env_users(servers: dict[str, Any]) -> dict[str, list[str]]:
+    """For every name the active servers declare necessary, the servers that use it (names only, no values)."""
+    users: dict[str, set[str]] = {}
+    for server, srv in servers.items():
+        if not isinstance(srv, dict) or srv.get("enabled") is False:
+            continue
+        found: set[str] = set()
+        auth = srv.get("auth")
+        if isinstance(auth, dict):
+            found.update(_valid_name(auth.get("env")))
+        for field in ("require_env", "url_env"):
+            found.update(_valid_name(srv.get(field)))
+        for text in _strings(srv):
+            found.update(_PLACEHOLDER.findall(text))
+        for name in found:
+            users.setdefault(name, set()).add(server)
+    return {name: sorted(who) for name, who in users.items()}
 
 
 def _active(servers: dict[str, Any]):
