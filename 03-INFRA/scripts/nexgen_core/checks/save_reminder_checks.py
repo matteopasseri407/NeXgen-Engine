@@ -32,8 +32,8 @@ def _no_reminder_reasons() -> dict[str, str]:
             "with it. Save by hand at the end of a session"
         ),
         "dsh": t(
-            "DeepSeek Harness has no native hook for it (only an experimental bridge that replays a Claude Code "
-            "hook file for the whole process), so the engine registers none: save by hand at the end of a session"
+            "DeepSeek Harness 0.2.2 ships no hook the engine can register: its Claude Code hook bridge is an optional "
+            "package that the app does not install, so the engine registers none: save by hand at the end of a session"
         ),
     }
 

@@ -2364,10 +2364,15 @@ MESSAGES: dict[str, str] = {
     "{cli_name} does not load the canonical rules.":
         "Sposta altrove le tue righe e lascia che 'nexgen sync' colleghi {canon}, oppure tieni questo file e "
         "accetta che {cli_name} non carichi le regole canoniche.",
-    "DeepSeek Harness has no native hook for it (only an experimental bridge that replays a Claude Code hook file "
-    "for the whole process), so the engine registers none: save by hand at the end of a session":
-        "DeepSeek Harness non ha un gancio proprio per questo (solo un ponte sperimentale che rilancia un file di "
-        "ganci di Claude Code per tutto il processo): il motore non ne registra, quindi salva a mano a fine sessione",
+    "DeepSeek Harness 0.2.2 ships no hook the engine can register: its Claude Code hook bridge is an optional "
+    "package that the app does not install, so the engine registers none: save by hand at the end of a session":
+        "DeepSeek Harness 0.2.2 non ha un gancio che il motore possa registrare: il suo ponte per i ganci di Claude "
+        "Code è un pacchetto opzionale che l'app non installa, quindi il motore non ne registra: salva a mano a fine sessione",
+    "served: {served}": "serviti: {served}",
+    "not created yet: {missing} (served at the first sync after the harness creates them)":
+        "non ancora creati: {missing} (serviti alla prima sync dopo che la harness li crea)",
+    "sdk-minimal owns a complete tree of its own and is not served":
+        "sdk-minimal ha un albero tutto suo e non viene servito",
     'instruction pointer {path} not aligned ({error}): {cli} reads the canonical rules only through a symlink, and a copy would stop following them':
         'Puntatore istruzioni {path} non allineato ({error}): {cli} legge le regole canoniche solo attraverso un symlink, e una copia smetterebbe di seguirle',
     "{cli_name}'s user-global instructions ({pointer_file}) are a real file, so {cli_name} reads those instead of the canonical AGENTS.md. The engine leaves it alone.":

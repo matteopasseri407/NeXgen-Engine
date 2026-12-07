@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from nexgen_core.i18n import t
 from nexgen_core.mcp_render import merge_entry
 from nexgen_core.paths import dsh_profile_patch
 
@@ -78,6 +79,20 @@ def served_patches(home: Path) -> list[tuple[str, Path]]:
         if patch.is_file():
             found.append((profile, patch))
     return found
+
+
+def profile_note(home: Path) -> str | None:
+    """One line for `plan`: the profiles served on this machine and the ones the harness has not created yet."""
+    from nexgen_core.runtimes.dsh import DshRuntime
+
+    if not DshRuntime().is_installed(home):
+        return None
+    served = [profile for profile, _patch in served_patches(home)]
+    missing = [profile for profile in PROFILE_MODES if profile not in served]
+    note = t("served: {served}", served=", ".join(served) or t("none"))
+    if missing:
+        note += "; " + t("not created yet: {missing} (served at the first sync after the harness creates them)", missing=", ".join(missing))
+    return note + "; " + t("sdk-minimal owns a complete tree of its own and is not served")
 
 
 def _from_environment(value: Any) -> Any:

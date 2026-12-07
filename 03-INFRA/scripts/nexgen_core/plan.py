@@ -297,6 +297,10 @@ def _build_sync_plan_impl(
     from nexgen_core.checks.save_reminder_checks import reminder_gaps
 
     plan.not_checked.extend(f"[save reminders] {line}" for line in reminder_gaps(home_dir, vault))
+    from nexgen_core.mcp_render.dsh_profiles import profile_note
+
+    if note := profile_note(home_dir):
+        plan.not_checked.append(f"[profiles] dsh: {note}")
 
     # A config file that does not exist yet, for a CLI the manifest expects
     # to configure, is the clearest planned action there is: the renderer

@@ -132,3 +132,33 @@ def test_the_drift_check_reads_the_patch_only_where_the_harness_is(sandbox):
     drift = check_mcp_content_drift(sandbox.vault, sandbox.home)
     assert "dsh" in drift.message, drift.message
     assert patch.read_text(encoding="utf-8").count("fake-stdio-tool") == 0
+
+
+def test_the_plan_says_which_profiles_are_served_and_which_do_not_exist_yet(sandbox):
+    patch = _install_dsh(sandbox)
+    acp = patch.parent.parent / "acp" / "cordis.patch.yml"
+    acp.parent.mkdir()
+    acp.write_text("[]\n", encoding="utf-8")
+
+    payload = build_sync_plan(home=sandbox.home, vault_data=sandbox.vault).to_dict()
+
+    lines = [line for line in payload["not_checked"] if line.startswith("[profiles] dsh:")]
+    assert len(lines) == 1
+    assert "served: desktop, acp" in lines[0]
+    assert "not created yet: web, sdk, headless" in lines[0]
+    assert "sdk-minimal" in lines[0]
+
+
+def test_a_machine_without_the_harness_gets_no_profile_line(sandbox):
+    payload = build_sync_plan(home=sandbox.home, vault_data=sandbox.vault).to_dict()
+
+    assert not [line for line in payload["not_checked"] if "[profiles]" in line]
+
+
+def test_the_reminder_line_says_why_the_harness_has_no_hook(sandbox):
+    _install_dsh(sandbox)
+
+    payload = build_sync_plan(home=sandbox.home, vault_data=sandbox.vault).to_dict()
+
+    line = next(line for line in payload["not_checked"] if line.startswith("[save reminders] dsh:"))
+    assert "optional package" in line and "save by hand" in line
