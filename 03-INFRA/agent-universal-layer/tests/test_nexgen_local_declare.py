@@ -56,7 +56,7 @@ def test_add_creates_the_file_and_removing_the_last_model_leaves_it_valid(box: B
 def test_add_declares_a_strata_profile_by_the_name_of_its_key_variable(box: Box, capsys):
     code, out = box.run(capsys, "add", "big", "--engine", "strata", "--profile", "app-1", "--api-key-env", "STRATA_KEY")
     assert code == 0 and out["model"] == {
-        "name": "big", "engine": "strata", "port": 8080, "profile": "app-1", "api_key_env": "STRATA_KEY"}
+        "name": "big", "engine": "strata", "profile": "app-1", "api_key_env": "STRATA_KEY"}
 
 
 @pytest.mark.parametrize(("argv", "error"), [

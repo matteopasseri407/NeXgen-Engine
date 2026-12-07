@@ -3121,24 +3121,84 @@ MESSAGES: dict[str, str] = {
         '{name}: il programma {program} non è stato trovato',
     '{name} declares {need} GB of video memory and the card has {card} GB':
         '{name} dichiara {need} GB di memoria video e la scheda ne ha {card}',
-    'port on 127.0.0.1 (llama.cpp default: the first free from 8080; Strata: 8080)':
-        'porta su 127.0.0.1 (llama.cpp: la prima libera da 8080; Strata: 8080)',
-    'llama-server or strata to run (default: the one on PATH)':
-        'llama-server o strata da eseguire (predefinito: quello nel PATH)',
-    'declare a model served by llama.cpp or Strata on this machine':
-        'dichiara un modello servito da llama.cpp o da Strata su questa macchina',
-    'Install the engine, or give the full path of llama-server or strata in `program`':
-        'Installa il motore, oppure indica in `program` il percorso completo di llama-server o strata',
     'who serves the model (default llama.cpp)':
         'chi serve il modello (predefinito llama.cpp)',
-    'llama.cpp: the GGUF file; Strata: the model name its server reports':
-        'llama.cpp: il file GGUF; Strata: il nome del modello che il suo server dichiara',
     'Strata: the saved profile to start (`strata profile list`)':
         'Strata: il profilo salvato da avviare (`strata profile list`)',
     '`profile` is required: `strata profile list` shows the saved ones':
         '`profile` è obbligatorio: `strata profile list` mostra quelli salvati',
     '`api_key_env` is the NAME of an environment variable, never the key itself':
         "`api_key_env` è il NOME di una variabile d'ambiente, mai la chiave",
-    "Strata: NAME of the variable holding the server's key":
-        'Strata: NOME della variabile che contiene la chiave del server',
+    "{name}: the declaration says {key} {declared}, the program's own settings say {actual} ({source})":
+        '{name}: la dichiarazione dice {key} {declared}, le impostazioni del programma dicono {actual} ({source})',
+    '{name} context {ctx} from {source}':
+        '{name} contesto {ctx} da {source}',
+    "Save the model's settings in Strata or Unsloth Studio, and check {path}":
+        'Salva le impostazioni del modello in Strata o Unsloth Studio e controlla {path}',
+    "Take those fields out of {path}: the program's own settings are used":
+        'Togli quei campi da {path}: valgono le impostazioni del programma',
+    'No Unsloth API key in the environment for: {names}':
+        "Nessuna chiave API di Unsloth nell'ambiente per: {names}",
+    'Create an API key in Unsloth Studio and set it in the variable named by `api_key_env`':
+        'Crea una chiave API in Unsloth Studio e mettila nella variabile indicata da `api_key_env`',
+    'Pins the bot to {model}. Write nothing private to it before this is done.':
+        'Fissa il bot su {model}. Non scrivergli niente di privato prima che sia fatto.',
+    '{name} ({engine}): context {ctx} tokens, from {source}':
+        '{name} ({engine}): contesto {ctx} token, da {source}',
+    '{names}: no CLI gets a provider; talk to them in Strata or Unsloth Studio':
+        '{names}: nessuna CLI riceve un fornitore; si parla con loro in Strata o Unsloth Studio',
+    '{names}: OpenCode only carries the chat (adapter, tools off, never the default); Codex gets none':
+        '{names}: OpenCode porta solo la chat (adattatore, strumenti spenti, mai predefinito); Codex non riceve nulla',
+    "--ctx, --gpu-layers, --preset and --arg are llama.cpp's: {engine} runs with the settings saved in its own program":
+        '--ctx, --gpu-layers, --preset e --arg sono di llama.cpp: {engine} gira con le impostazioni salvate nel suo programma',
+    'declare a model served by llama.cpp, Strata or Unsloth on this machine':
+        'dichiara un modello servito da llama.cpp, Strata o Unsloth su questa macchina',
+    'llama.cpp: the GGUF file; Unsloth: repo:QUANT as Studio lists it; Strata: leave out':
+        'llama.cpp: il file GGUF; Unsloth: repo:QUANT come lo elenca Studio; Strata: ometti',
+    "port on 127.0.0.1 (llama.cpp: the first free from 8080; Strata: the profile's; Unsloth: 8888)":
+        'porta su 127.0.0.1 (llama.cpp: la prima libera da 8080; Strata: quella del profilo; Unsloth: 8888)',
+    "Strata, Unsloth: NAME of the variable holding the server's key":
+        'Strata, Unsloth: NOME della variabile che contiene la chiave del server',
+    'llama-server, strata or unsloth to run (default: the one on PATH)':
+        'llama-server, strata o unsloth da eseguire (predefinito: quello nel PATH)',
+    ', context {ctx} from {source}':
+        ', contesto {ctx} da {source}',
+    'Install the engine, or give the full path of llama-server, strata or unsloth in `program`':
+        'Installa il motore, oppure indica in `program` il percorso completo di llama-server, strata o unsloth',
+    "Open Strata or Unsloth Studio, save the model's settings there, and check `profile` or `model`":
+        'Apri Strata o Unsloth Studio, salva lì le impostazioni del modello e controlla `profile` o `model`',
+    '{name} is still loaded after Unsloth was asked to unload it':
+        '{name} è ancora caricato dopo la richiesta di scaricarlo a Unsloth',
+    'Unsloth answered the load but {name} is not loaded':
+        'Unsloth ha risposto al caricamento ma {name} non è caricato',
+    '{name} could not be loaded by Unsloth: {error}':
+        'Unsloth non ha potuto caricare {name}: {error}',
+    "Model '{name}': `chat` can only be `{value}`":
+        "Modello '{name}': `chat` può essere solo `{value}`",
+    "Model '{name}': `bot` must be the name of the bot, as text":
+        "Modello '{name}': `bot` deve essere il nome del bot, in testo",
+    '{name}: the variable {variable} with the Unsloth API key is not set':
+        '{name}: la variabile {variable} con la chiave API di Unsloth non è impostata',
+    "Strata profile '{profile}' cannot be read from {path} ({error})":
+        "Il profilo Strata '{profile}' non si legge da {path} ({error})",
+    'Unsloth Studio has no readable saved settings for {model} in {path} ({error})':
+        'Unsloth Studio non ha impostazioni salvate leggibili per {model} in {path} ({error})',
+    '`model` is required: the repository and quant as Unsloth Studio lists them, `repo:QUANT`':
+        '`model` è obbligatorio: repository e quantizzazione come li elenca Unsloth Studio, `repo:QUANT`',
+    'Unsloth refused the load (HTTP {code})':
+        'Unsloth ha rifiutato il caricamento (HTTP {code})',
+    'The Unsloth server exited with code {code}':
+        'Il server di Unsloth è uscito con codice {code}',
+    'The Unsloth server did not answer within {seconds} seconds':
+        'Il server di Unsloth non ha risposto entro {seconds} secondi',
+    '{bot} was last answered by {model}, which is not a model of this computer':
+        'A {bot} ha risposto per ultimo {model}, che non è un modello di questo computer',
+    '{bot} has no model pinned in its folder: OpenCode may pick a cloud model':
+        '{bot} non ha un modello fissato nella sua cartella: OpenCode può sceglierne uno in cloud',
+    '{bot}: the provider rules in {path} let other providers back in':
+        '{bot}: le regole sui fornitori in {path} riammettono altri fornitori',
+    'Keep private data out of those bots; declare `chat: opencode-adapter` and run `nexgen sync` (docs/local-models.md)':
+        'Non dare dati privati a quei bot; dichiara `chat: opencode-adapter` ed esegui `nexgen sync` (docs/local-models.md)',
+    '{count} local bots, each pinned to a model of this computer':
+        '{count} bot locali, ognuno fissato su un modello di questo computer',
 }

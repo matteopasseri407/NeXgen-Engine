@@ -3,10 +3,12 @@
 One job: say whether `~/.config/nexgen/local-models.yaml` is usable. It speaks only when the file
 exists (most machines declare no local model), and then checks what breaks a bot's first step: the
 file parses, every start program and model file is found, no other program sits on a model's port,
-and the models that answer together fit the card.
+the models that answer together fit the card, and for Strata and Unsloth models the program's own
+settings can be read and the declaration does not contradict them.
 """
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -20,9 +22,29 @@ def _warn(message: str, action: str) -> CheckOutcome:
     return CheckOutcome(id=CHECK_ID, severity=Severity.WARN, message=message, action=action)
 
 
+def _own_settings(specs: list, path: Path) -> CheckOutcome | None:
+    """A Strata or Unsloth model whose settings cannot be read, or a declaration that says otherwise."""
+    from nexgen_local import unsloth_engine
+
+    unread = [spec.source_problem for spec in specs if spec.source_problem]
+    if unread:
+        return _warn(unread[0], t("Save the model's settings in Strata or Unsloth Studio, and check {path}", path=path))
+    drift = [t("{name}: the declaration says {key} {declared}, the program's own settings say {actual} ({source})",
+               name=spec.name, key=key, declared=declared, actual=actual, source=spec.ctx_source)
+             for spec in specs for key, declared, actual in spec.drift]
+    if drift:
+        return _warn("; ".join(drift), t("Take those fields out of {path}: the program's own settings are used", path=path))
+    keyless = [spec.name for spec in specs
+               if spec.engine == unsloth_engine.ENGINE and not os.environ.get(spec.api_key_env)]
+    if keyless:
+        return _warn(t("No Unsloth API key in the environment for: {names}", names=", ".join(keyless)),
+                     t("Create an API key in Unsloth Studio and set it in the variable named by `api_key_env`"))
+    return None
+
+
 def _broken(specs: list, path: Path, responding: list[str]) -> CheckOutcome | None:
     """The first thing that would make a start fail, or None."""
-    from nexgen_local import preflight
+    from nexgen_local import preflight, unsloth_engine
 
     missing = [f"{spec.name} ({spec.start[0]})" for spec in specs if shutil.which(spec.start[0]) is None]
     if missing:
@@ -35,7 +57,8 @@ def _broken(specs: list, path: Path, responding: list[str]) -> CheckOutcome | No
                      t("Correct the `model` path of those models in {path}", path=path))
     served = {spec.port for spec in specs if spec.name in responding}
     taken = [f"{spec.name} ({spec.port})" for spec in specs
-             if spec.engine and spec.port not in served and preflight.listening(spec.port)]
+             if spec.engine and spec.port not in served and preflight.listening(spec.port)
+             and not (spec.engine == unsloth_engine.ENGINE and unsloth_engine.server_up(spec.port))]
     if taken:
         return _warn(t("The port of these models is taken by something else: {names}", names=", ".join(taken)),
                      t("Free the port, or give the model another `port` in {path}", path=path))
@@ -55,7 +78,7 @@ def check_local_models() -> CheckOutcome | None:
     except ModelsConfigError as exc:
         return _warn(exc.message, t("Fix {path}; docs/local-models.md shows a valid example", path=path))
     responding = model_slot.answering(specs)
-    problem = _broken(specs, path, responding)
+    problem = _broken(specs, path, responding) or _own_settings(specs, path)
     if problem is not None:
         return problem
     together = model_slot.problems(responding, specs)
@@ -65,4 +88,7 @@ def check_local_models() -> CheckOutcome | None:
                if len(responding) < 2 else
                t("{count} local models declared, {running} answer and fit the card together",
                  count=len(specs), running=len(responding)))
+    contexts = [t("{name} context {ctx} from {source}", name=spec.name, ctx=spec.ctx, source=spec.ctx_source)
+                for spec in specs if spec.ctx_source]
+    message = "; ".join([message, *contexts])
     return CheckOutcome(id=CHECK_ID, severity=Severity.OK, message=message)

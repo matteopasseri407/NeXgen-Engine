@@ -1,7 +1,8 @@
 """A model served by Strata: what an `engine: strata` declaration means.
 
 One job: turn its fields into the two commands Strata takes (`runtime start` and `runtime stop` of a
-saved profile) and say whether the server on a port is Strata serving that model. `runtime start`
+saved profile) and say whether the server on a port is Strata serving that model. The context, the port
+and the model name are the profile's own (`own_config`); a declared one is only compared with them. `runtime start`
 leaves a background service behind and returns, so its process is not the server. Nothing here ever
 asks Strata to configure a client (`strata connect`): only the engine writes the CLIs' files.
 """
@@ -22,7 +23,7 @@ DEFAULT_PORT = 8080
 #: A large model takes minutes to load; `runtime stop` drains the requests in flight first.
 DEFAULT_START_TIMEOUT = 900
 STOP_SECONDS = 360
-KEYS = frozenset({"name", "engine", "program", "profile", "model", "port", "vram_gb", "note", "start_timeout_seconds", "api_key_env"})
+KEYS = frozenset({"name", "engine", "program", "profile", "model", "port", "ctx", "vram_gb", "note", "start_timeout_seconds", "api_key_env", "chat", "bot"})
 
 
 def fields(row: dict) -> dict[str, Any]:
@@ -38,7 +39,7 @@ def fields(row: dict) -> dict[str, Any]:
         raise ValueError(t("`api_key_env` is the NAME of an environment variable, never the key itself"))
     return {
         "api_key_env": key, "engine": ENGINE, "program": text(row, "program", DEFAULT_PROGRAM) or DEFAULT_PROGRAM, "profile": profile,
-        "port": whole(row, "port", 1, 65535) or DEFAULT_PORT, "served_model": text(row, "model"),
+        "port": whole(row, "port", 1, 65535), "served_model": text(row, "model"), "ctx": whole(row, "ctx", 128, 4_000_000),
     }
 
 

@@ -14,7 +14,7 @@ from typing import Any
 
 from nexgen_core.processes import no_window_kwargs
 
-from . import llama_cpp, strata_engine
+from . import llama_cpp, strata_engine, unsloth_engine
 from .models_config import ModelSpec
 
 PROBE_SECONDS = 2.0
@@ -39,6 +39,8 @@ def probe(spec: ModelSpec) -> bool:
         return healthy
     if spec.engine == strata_engine.ENGINE:
         return strata_engine.serves(spec.port, spec.served_model)
+    if spec.engine == unsloth_engine.ENGINE:
+        return unsloth_engine.serves(spec.port, spec.served_model, spec.api_key_env)
     return llama_cpp.serves(spec.port, spec.name)
 
 

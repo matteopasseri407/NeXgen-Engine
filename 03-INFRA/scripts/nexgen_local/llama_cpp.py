@@ -71,7 +71,7 @@ def fields(row: dict) -> dict[str, Any]:
     if unknown:
         raise ValueError(t("unknown fields: {fields}", fields=", ".join(map(str, unknown))))
     if row.get("engine") != ENGINE:
-        raise ValueError(t("`engine` must be {engine}", engine="llama.cpp, strata"))
+        raise ValueError(t("`engine` must be {engine}", engine="llama.cpp, strata, unsloth"))
     port = whole(row, "port", 1, 65535)
     model = text(row, "model")
     if port is None or not model:

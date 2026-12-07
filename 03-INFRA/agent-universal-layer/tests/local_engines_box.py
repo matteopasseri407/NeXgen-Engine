@@ -1,13 +1,15 @@
-"""A throwaway machine with a pretend `llama-server` and a pretend `strata`, for the local-model tests.
+"""A throwaway machine with a pretend `llama-server`, `strata` and `unsloth`, for the local-model tests.
 
 The pretend programs are real programs on disk (a batch file on Windows, a script elsewhere) that open a
-local port and answer what the real ones answer to the engine's questions. Nothing real is started.
+local port and answer what the real ones answer to the engine's questions. Strata's saved profile and
+Unsloth's database are pretend too, in the places those programs' own variables name. Nothing real is started.
 """
 from __future__ import annotations
 
 import json
 import os
 import socket
+import sqlite3
 import sys
 import time
 import urllib.request
@@ -54,6 +56,39 @@ if action == "start":
 else:
     urllib.request.urlopen(f"http://127.0.0.1:{port}/quit", timeout=5).read()
 '''
+#: `unsloth studio --api-only --port N`: health for anyone, status, load and unload only with the key.
+UNSLOTH = '''
+import http.server, json, sys, threading
+from pathlib import Path
+here = Path(__file__).parent
+port = int(sys.argv[sys.argv.index("--port") + 1])
+loaded = {}
+class H(http.server.BaseHTTPRequestHandler):
+    def reply(self, body, code=200):
+        self.send_response(code); self.end_headers(); self.wfile.write(json.dumps(body).encode())
+    def known(self):
+        return self.headers.get("Authorization") == "Bearer pretend-key"
+    def do_GET(self):
+        if self.path == "/quit":
+            self.reply({}); threading.Thread(target=self.server.shutdown).start(); return
+        if self.path in ("/health", "/api/health"):
+            return self.reply({"status": "healthy", "service": "Unsloth UI Backend"})
+        if not self.known():
+            return self.reply({"detail": "no key"}, 401)
+        self.reply({"model_identifier": loaded.get("model_path"), "gguf_variant": loaded.get("gguf_variant")})
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if not self.known():
+            return self.reply({"detail": "no key"}, 401)
+        with open(here / "unsloth-calls.txt", "a") as calls:
+            calls.write(self.path + " " + json.dumps(body, sort_keys=True) + chr(10))
+        loaded.clear()
+        if self.path.endswith("/load"):
+            loaded.update(body)
+        self.reply({"status": "ok"})
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", port), H).serve_forever()
+'''
 CRASH_OOM = 'import sys; print("ggml_vulkan: failed to allocate buffer: out of memory"); sys.exit(1)'
 
 
@@ -86,6 +121,11 @@ class Box:
         (tmp_path / "server.py").write_text(SERVER, encoding="utf-8")
         (tmp_path / "strata.py").write_text(STRATA, encoding="utf-8")
         (tmp_path / "oom.py").write_text(CRASH_OOM, encoding="utf-8")
+        (tmp_path / "unsloth.py").write_text(UNSLOTH, encoding="utf-8")
+        monkeypatch.setenv("STRATA_PROFILE_DIR", str(tmp_path / "strata-profiles"))
+        monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path / "studio"))
+        monkeypatch.setenv("UNSLOTH_API_KEY", "pretend-key")
+        self.unsloth = self.program("unsloth", "unsloth.py")
         self.llama = self.program("llama-server", "server.py")
         self.strata = self.program("strata", "strata.py")
         self.gguf = tmp_path / "tiny.gguf"
@@ -112,9 +152,41 @@ class Box:
         return {"name": name, "engine": "llama.cpp", "program": self.llama, "model": self.gguf.as_posix(),
                 "port": port or self.port(), **more}
 
+    def strata_source(self, profile: str, port: int, served: str, ctx: int = 262144) -> Path:
+        """What Strata keeps: a saved profile naming the run config it serves."""
+        run = self.tmp / f"run-{profile}.json"
+        run.write_text(json.dumps({"args": ["--max-context", str(ctx), "--kv", "int8"], "port": port,
+                                   "model_name": served, "api_key": "never-shown"}), encoding="utf-8")
+        profiles = self.tmp / "strata-profiles"
+        profiles.mkdir(exist_ok=True)
+        (profiles / f"{profile}.json").write_text(
+            json.dumps({"schema_version": 1, "id": profile, "source_config": str(run), "overrides": {}}), encoding="utf-8")
+        return run
+
+    def unsloth_source(self, rows: dict, chat: dict | None = None) -> Path:
+        """What Unsloth Studio keeps: the saved run settings of each model, in its database."""
+        database = self.tmp / "studio" / "studio.db"
+        database.parent.mkdir(exist_ok=True)
+        connection = sqlite3.connect(database)
+        connection.execute("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value_json TEXT)")
+        connection.execute("INSERT OR REPLACE INTO app_settings VALUES (?, ?)",
+                           ("openai_api_auto_switch_overrides", json.dumps(rows)))
+        connection.execute("CREATE TABLE IF NOT EXISTS chat_settings (key TEXT PRIMARY KEY, value_json TEXT)")
+        for key, value in (chat or {}).items():
+            connection.execute("INSERT OR REPLACE INTO chat_settings VALUES (?, ?)", (key, json.dumps(value)))
+        connection.commit()
+        connection.close()
+        return database
+
+    def unsloth_row(self, name: str, model: str = "Org/Model-GGUF:Q4_K_M", ctx: int = 131000, **more) -> dict:
+        self.unsloth_source({model: {"custom_context_length": ctx, "kv_cache_dtype": "q8_0"}})
+        return {"name": name, "engine": "unsloth", "program": self.unsloth, "model": model,
+                "port": self.port(), "start_timeout_seconds": 30, **more}
+
     def strata_row(self, name: str, profile: str, served: str, **more) -> dict:
         port = self.port()
         (self.tmp / f"{profile}.json").write_text(json.dumps([port, served]), encoding="utf-8")
+        self.strata_source(profile, port, served)
         return {"name": name, "engine": "strata", "program": self.strata, "profile": profile, "model": served,
                 "port": port, "start_timeout_seconds": 30, **more}
 

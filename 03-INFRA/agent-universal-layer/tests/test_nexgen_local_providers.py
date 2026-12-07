@@ -22,6 +22,7 @@ CODEX = ('model = "gpt-main"\nmodel_provider = "openai"\n\n[model_providers.mine
 MODELS = """models:
   - {name: tiny, engine: llama.cpp, model: /m/tiny.gguf, port: 8081, ctx: 32768}
   - {name: big, engine: strata, profile: app-1, model: qwen-big, port: 8080, api_key_env: STRATA_KEY}
+  - {name: open, engine: unsloth, model: "Org/Model-GGUF:Q4_K_M"}
   - {name: own, start: [x], health: "http://127.0.0.1:8099/h", opencode_model: local/own}
 """
 
@@ -56,6 +57,8 @@ class Machine:
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
     monkeypatch.delenv("NEXGEN_LOCAL_MODELS", raising=False)
+    monkeypatch.setenv("STRATA_PROFILE_DIR", str(tmp_path / "no-strata"))
+    monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path / "no-studio"))
     monkeypatch.setattr(opencode, "supports_v2", lambda: True)
     i18n.set_language("en")
     yield Machine(tmp_path)
@@ -80,22 +83,27 @@ def test_each_engine_model_is_a_local_provider_and_never_the_default(machine):
     machine.declare(MODELS)
     opencode_file, codex_file = machine.render()
     assert opencode_file["model"] == "anthropic/claude" and "default_model" not in opencode_file
-    assert sorted(opencode_file["providers"]) == ["mine", "nexgen-local-big", "nexgen-local-tiny"]
+    assert sorted(opencode_file["providers"]) == ["mine", "nexgen-local-tiny"]  # Strata and Unsloth get none
     assert opencode_file["providers"]["nexgen-local-tiny"] == {
         "name": "tiny (llama.cpp, this computer)", "package": "@opencode/ai/providers/openai-compatible",
         "settings": {"baseURL": "http://127.0.0.1:8081/v1"},
         "models": {"tiny": {"name": "tiny", "limit": {"context": 32768, "output": 8192}}}}
-    assert opencode_file["providers"]["nexgen-local-big"]["settings"] == {
-        "baseURL": "http://127.0.0.1:8080/v1", "apiKey": "{env:STRATA_KEY}"}
-    assert list(opencode_file["providers"]["nexgen-local-big"]["models"]) == ["qwen-big"]
+    assert "nexgen-local-big" not in opencode_file["providers"]
+    assert "nexgen-local-open" not in opencode_file["providers"]
     assert "// mine" in machine.opencode.read_text(encoding="utf-8")
     assert (codex_file["model"], codex_file["model_provider"]) == ("gpt-main", "openai")
     assert "profiles" not in codex_file and "profile" not in codex_file
-    assert codex_file["model_providers"]["nexgen-local-big"] == {
-        "name": "big (strata, this computer)", "base_url": "http://127.0.0.1:8080/v1",
-        "wire_api": "responses", "env_key": "STRATA_KEY"}
+    assert sorted(codex_file["model_providers"]) == ["mine", "nexgen-local-tiny"]
+    assert codex_file["model_providers"]["nexgen-local-tiny"] == {
+        "name": "tiny (llama.cpp, this computer)", "base_url": "http://127.0.0.1:8081/v1", "wire_api": "responses"}
     assert codex_file["model_providers"]["mine"]["name"] == "kept"
     assert machine.renderer.pending_changes("opencode") == {} == machine.renderer.pending_changes("codex")
+
+
+def test_a_provider_an_earlier_engine_wrote_for_a_strata_model_is_taken_out(machine):
+    machine.opencode.write_text('{"providers": {"nexgen-local-big": {"name": "old"}}}\n', encoding="utf-8")
+    machine.declare(MODELS)
+    assert sorted(machine.render()[0]["providers"]) == ["nexgen-local-tiny"]
 
 
 def test_a_file_with_no_default_model_is_not_given_one(machine):
@@ -132,8 +140,12 @@ def test_a_broken_declaration_leaves_the_providers_as_they_are(machine):
 
 def test_the_plan_says_which_clis_get_the_models_and_which_do_not(machine):
     machine.declare(MODELS.replace("ctx: 32768", "ctx: 8192"))
-    lines = local_providers.coverage(machine.home)
-    assert lines[0].startswith("opencode: yes") and "nexgen-local-big/qwen-big" in lines[0]
+    everything = local_providers.coverage(machine.home)
+    own, lines = everything[:3], everything[3:]
+    assert "big" in own[0] and "open" in own[1]  # their settings cannot be read on this pretend machine
+    assert own[2].startswith("big, open: no CLI gets a provider")
+    assert lines[0].startswith("opencode: yes") and "nexgen-local-tiny/tiny" in lines[0]
+    assert "big" not in lines[0]
     assert lines[1].startswith("codex: yes")
     assert lines[2].startswith("codex: tiny") and "25000" in lines[2]
     assert [line.split(":")[0] for line in lines[3:]] == ["claude, claude-desktop", "antigravity", "openclaw, dsh"]

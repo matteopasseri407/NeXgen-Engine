@@ -25,7 +25,7 @@ from filelock import Timeout as LockTimeout
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs, windows_command_argv
 
-from . import lock_check, preflight, slot_state, strata_engine, video_memory
+from . import lock_check, preflight, slot_state, strata_engine, unsloth_engine, video_memory
 from .model_process import kill_tree, pid_alive, probe
 from .models_config import ModelSpec
 from .slot_state import clock
@@ -130,8 +130,25 @@ def _run_stop_command(spec: ModelSpec) -> None:
         pass
 
 
+def _stop_unsloth(spec: ModelSpec) -> str | None:
+    """Unload the model through Unsloth, then end the server only when nexgen started it."""
+    try:
+        unsloth_engine.unload(spec.port, spec.served_model, spec.api_key_env)
+    except (OSError, ValueError):  # nexgen: allow reason="an unload that fails is judged by whether the model still answers"
+        pass
+    pid = slot_state.started_pid(spec.name)
+    if pid:
+        kill_tree(pid)
+    if _wait_down(spec, STOP_WAIT_SECONDS):
+        slot_state.drop_started(spec.name)
+        return None
+    return t("{name} is still loaded after Unsloth was asked to unload it", name=spec.name)
+
+
 def stop_model(spec: ModelSpec) -> str | None:
     """Stop a model that answers; None when it is down, else why it could not be stopped."""
+    if spec.engine == unsloth_engine.ENGINE:
+        return _stop_unsloth(spec)
     # Strata's start command returns at once: its process id is not the server's, and may be anyone's by now.
     pid = None if spec.engine == strata_engine.ENGINE else slot_state.started_pid(spec.name)
     if spec.stop is None and not pid:
@@ -244,8 +261,33 @@ def _abort_start(spec: ModelSpec, proc: subprocess.Popen) -> None:
     slot_state.drop_started(spec.name)
 
 
+def _start_unsloth(spec: ModelSpec) -> Outcome | None:
+    """Unsloth's server (when none is up) and its load with the saved settings."""
+    launched: list[subprocess.Popen] = []
+
+    def server() -> subprocess.Popen:
+        launched.append(_spawn(spec))
+        slot_state.record_started(spec.name, launched[0].pid)
+        return launched[0]
+
+    try:
+        unsloth_engine.bring_up(spec.port, spec.served_model, spec.api_key_env, spec.start_timeout, server)
+        if probe(spec):
+            return None
+        reason = t("Unsloth answered the load but {name} is not loaded", name=spec.name)
+    except (OSError, ValueError, RuntimeError) as exc:
+        reason = t("{name} could not be loaded by Unsloth: {error}", name=spec.name, error=exc)
+    if launched:
+        _abort_start(spec, launched[0])
+    tail = _log_tail(spec.name) if launched else []
+    error = "insufficient_memory" if preflight.out_of_memory([*tail, reason]) else "start_failed"
+    return Outcome.failure(EXIT_FAILED, error, reason, log_tail=tail)
+
+
 def start_model(spec: ModelSpec) -> Outcome | None:
     """Start the model and wait for it; None on success, else the failure outcome with the log's tail."""
+    if spec.engine == unsloth_engine.ENGINE:
+        return _start_unsloth(spec)
     try:
         proc = _spawn(spec)
     except OSError as exc:

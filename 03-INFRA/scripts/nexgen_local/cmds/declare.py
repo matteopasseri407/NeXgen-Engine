@@ -12,9 +12,9 @@ from pathlib import Path
 
 from nexgen_core.i18n import t
 
-from .. import llama_cpp, model_slot, models_edit, preflight, strata_engine
+from .. import llama_cpp, model_slot, models_edit, preflight, strata_engine, unsloth_engine
 from ..model_slot import Outcome
-from ..models_config import NAME, ModelsConfigError, ModelSpec, load_models, models_file
+from ..models_config import NAME, OWN_PROGRAMS, ModelsConfigError, ModelSpec, load_models, models_file
 from ..presets import PRESETS
 from .models import emit
 
@@ -48,6 +48,9 @@ def _wrong(args: argparse.Namespace, specs: list[ModelSpec]) -> Outcome | None:
         if not args.model or not Path(args.model).expanduser().is_file():
             return _refuse("model_file_missing",
                            t("{name}: the model file {path} does not exist", name=args.name, path=args.model or "--model"))
+    if args.engine in OWN_PROGRAMS and any((args.ctx, args.gpu_layers, args.preset, args.arg)):
+        return _refuse("invalid_value", t("--ctx, --gpu-layers, --preset and --arg are llama.cpp's: {engine} runs with the "
+                                          "settings saved in its own program", engine=args.engine))
     if args.preset and args.preset not in PRESETS:
         return _refuse("unknown_preset", t("Unknown preset '{name}'; presets: {known}", name=args.preset, known=", ".join(PRESETS)))
     return None
@@ -56,9 +59,8 @@ def _wrong(args: argparse.Namespace, specs: list[ModelSpec]) -> Outcome | None:
 def _row(args: argparse.Namespace, specs: list[ModelSpec]) -> dict:
     """The entry to write: only what was asked, plus the port and the preset's sampling values."""
     row: dict = {"name": args.name, "engine": args.engine}
-    if args.engine == strata_engine.ENGINE:
-        row["port"] = args.port if args.port is not None else strata_engine.DEFAULT_PORT
-        asked = {"profile": args.profile, "model": args.model, "api_key_env": args.api_key_env}
+    if args.engine in OWN_PROGRAMS:
+        asked = {"profile": args.profile, "model": args.model, "api_key_env": args.api_key_env, "port": args.port}
     else:
         row["model"] = Path(args.model).expanduser().resolve().as_posix()
         row["port"] = args.port if args.port is not None else _free_port(specs)
@@ -80,14 +82,13 @@ def _add(args: argparse.Namespace) -> Outcome:
         return refusal
     row = _row(args, specs)
     try:
-        (strata_engine if args.engine == strata_engine.ENGINE else llama_cpp).fields(row)
+        OWN_PROGRAMS.get(args.engine, llama_cpp).fields(row)
     except ValueError as exc:
         return _refuse("invalid_value", str(exc))
     text = models_edit.appended(path.read_text(encoding="utf-8") if path.is_file() else "", row)
     if not args.dry_run:
         models_edit.save(path, text, [spec.name for spec in specs] + [args.name])
-    engine = strata_engine if args.engine == strata_engine.ENGINE else llama_cpp
-    program = row.get("program", engine.DEFAULT_PROGRAM)
+    program = row.get("program", OWN_PROGRAMS.get(args.engine, llama_cpp).DEFAULT_PROGRAM)
     return Outcome(model_slot.EXIT_OK, {
         "ok": True, "changed": not args.dry_run, "dry_run": args.dry_run, "model": row, "file": str(path),
         "program_found": shutil.which(program) is not None,
@@ -116,13 +117,19 @@ def _list(args: argparse.Namespace) -> Outcome:
     path = models_file()
     rows = [{"name": s.name, "engine": s.engine or "own commands", "port": s.port, "model": s.model_file,
              "ctx": s.ctx, "gpu_layers": s.gpu_layers, "vram_gb": s.vram_gb, "preset": s.preset,
-             "opencode_model": s.opencode_model, "note": s.note} for s in load_models(path)]
+             "opencode_model": s.opencode_model, "note": s.note, "ctx_source": s.ctx_source,
+             "source_problem": s.source_problem} for s in load_models(path)]
     return Outcome(model_slot.EXIT_OK, {"ok": True, "file": str(path), "models": rows})
 
 
 def _text(payload: dict) -> str:
     if "models" in payload:
-        lines = [f"{row['name']}: {row['engine']}, port {row['port']}" for row in payload["models"]]
+        lines = []
+        for row in payload["models"]:
+            line = f"{row['name']}: {row['engine']}, port {row['port']}"
+            if row["ctx_source"]:
+                line += t(", context {ctx} from {source}", ctx=row["ctx"], source=row["ctx_source"])
+            lines.append(line + (f". {row['source_problem']}" if row["source_problem"] else ""))
         return "\n".join(lines) or t("No local models are declared.")
     name = payload["model"]["name"] if isinstance(payload["model"], dict) else payload["model"]
     if payload["dry_run"]:
@@ -148,19 +155,19 @@ def _writes(parser: argparse.ArgumentParser) -> None:
 
 def register(sub: argparse._SubParsersAction) -> None:
     """The three verbs and their options."""
-    add = sub.add_parser("add", help=t("declare a model served by llama.cpp or Strata on this machine"))
+    add = sub.add_parser("add", help=t("declare a model served by llama.cpp, Strata or Unsloth on this machine"))
     add.add_argument("name")
-    add.add_argument("--engine", choices=(llama_cpp.ENGINE, strata_engine.ENGINE), default=llama_cpp.ENGINE,
+    add.add_argument("--engine", choices=(llama_cpp.ENGINE, strata_engine.ENGINE, unsloth_engine.ENGINE), default=llama_cpp.ENGINE,
                      help=t("who serves the model (default llama.cpp)"))
-    add.add_argument("--model", help=t("llama.cpp: the GGUF file; Strata: the model name its server reports"))
+    add.add_argument("--model", help=t("llama.cpp: the GGUF file; Unsloth: repo:QUANT as Studio lists it; Strata: leave out"))
     add.add_argument("--profile", help=t("Strata: the saved profile to start (`strata profile list`)"))
-    add.add_argument("--port", type=int, help=t("port on 127.0.0.1 (llama.cpp default: the first free from 8080; Strata: 8080)"))
+    add.add_argument("--port", type=int, help=t("port on 127.0.0.1 (llama.cpp: the first free from 8080; Strata: the profile's; Unsloth: 8888)"))
     add.add_argument("--ctx", type=int, help=t("context size in tokens"))
     add.add_argument("--gpu-layers", dest="gpu_layers", type=int, help=t("layers kept on the video card"))
-    add.add_argument("--api-key-env", dest="api_key_env", help=t("Strata: NAME of the variable holding the server's key"))
+    add.add_argument("--api-key-env", dest="api_key_env", help=t("Strata, Unsloth: NAME of the variable holding the server's key"))
     add.add_argument("--vram-gb", dest="vram_gb", type=float, help=t("video memory the model takes, in GB"))
     add.add_argument("--preset", help=t("sampling values of a model family: {known}", known=", ".join(PRESETS)))
-    add.add_argument("--program", help=t("llama-server or strata to run (default: the one on PATH)"))
+    add.add_argument("--program", help=t("llama-server, strata or unsloth to run (default: the one on PATH)"))
     add.add_argument("--arg", action="append", help=t("one more argument for llama-server (repeatable: --arg=--flag)"))
     _writes(add)
     add.set_defaults(func=_command(_add))

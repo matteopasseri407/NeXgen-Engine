@@ -19,10 +19,15 @@ models:
   - name: big
     engine: strata                       # `strata runtime start|stop` of a saved profile
     program: strata                      # a full path when it is not on PATH
-    profile: app-1                       # `strata profile list`
-    model: my-model-name                 # optional: the name the server reports at /health
-    port: 8080                           # the port the profile serves on
+    profile: app-1                       # `strata profile list`; context, port and model name are read from it
     api_key_env: STRATA_API_KEY          # optional: the NAME of the variable, never the key
+    # chat: opencode-adapter             # optional: OpenCode carries the chat, pinned to this model, no tools
+    # bot: My local chat                 # optional: the Orca bot that uses it (default: Local big)
+  - name: open
+    engine: unsloth                      # Unsloth Studio, loaded with the settings you saved there
+    program: unsloth                     # a full path when it is not on PATH
+    model: org/model-GGUF:Q4_K_M         # as Studio lists it; never restate the context here
+    api_key_env: UNSLOTH_API_KEY         # the NAME of the variable holding a key you created in Studio
   - name: own-launcher                   # your own commands
     start: ["my-start-script", "big"]
     stop: ["my-stop-script", "big"]      # optional: without it, nexgen ends the process it started

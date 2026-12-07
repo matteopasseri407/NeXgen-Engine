@@ -4,23 +4,37 @@
 
 I modelli locali servono per i dati delicati che non devono uscire dall'azienda e per i lavori leggeri che non devono
 consumare un piano. Una scheda video ne tiene pochi, di solito uno, e Orca non lo sa. `nexgen local` dichiara i
-modelli di un computer, li accende e li spegne, e li porta nelle CLI come fornitori locali.
+modelli di un computer, li accende e li spegne, e porta nelle CLI, come fornitori locali, quelli llama.cpp.
 
 ## Dichiarare un modello
 
 Un file per computer, fuori dal repository e dal Vault: `~/.config/nexgen/local-models.yaml`
 (`NEXGEN_LOCAL_MODELS` indica un altro file). L'esempio commentato è
-`03-INFRA/agent-universal-layer/templates/local-models.yaml.example`. Tre tipi di voce:
+`03-INFRA/agent-universal-layer/templates/local-models.yaml.example`. Quattro tipi di voce:
 
 - llama.cpp: `nexgen local add piccolo --model ~/models/piccolo.gguf --ctx 32768 --vram-gb 6 --preset qwen4`
-- Strata: `nexgen local add grande --engine strata --profile app-1 --port 18500`
-  (`strata profile list` elenca i profili; la porta la decide il profilo)
+- Strata: `nexgen local add grande --engine strata --profile app-1` (`strata profile list` elenca i profili)
+- Unsloth Studio: `nexgen local add aperto --engine unsloth --model <repo>:<QUANT>`, come Studio elenca il modello
 - comandi tuoi: scrivi a mano nel file `start`, `stop`, `health` e `opencode_model`.
 
-`--program` indica il percorso completo di `llama-server` o `strata` quando non è nel PATH. `--preset` copia nel tuo
+`--program` indica il percorso completo di `llama-server`, `strata` o `unsloth` quando non è nel PATH. `--preset` copia nel tuo
 file i valori di campionamento, che poi cambi; ognuno viene da una pagina della documentazione Unsloth, elencata in
-`03-INFRA/scripts/nexgen_local/presets.py`. Un client può sostituirli a ogni richiesta. Se un server Strata chiede una
-chiave, dai solo il NOME della variabile: `--api-key-env`. `nexgen local list` e `remove <nome>` completano l'insieme.
+`03-INFRA/scripts/nexgen_local/presets.py`. Un client può sostituirli a ogni richiesta.
+Se un server Strata o Unsloth chiede una chiave, dai solo il NOME della variabile: `--api-key-env`.
+`nexgen local list` e `remove <nome>` completano l'insieme.
+
+## Strata e Unsloth tengono le loro impostazioni
+
+Valgono le impostazioni che hai regolato dentro quei programmi; la dichiarazione non le ripete mai.
+Il contesto (e per Strata porta e nome del modello) viene riletto dal programma ogni volta, e `list`, `plan` e il
+doctor lo mostrano con il file e il campo da cui arriva.
+Un `ctx`, `port` o `model` nel tuo file che dica altro viene segnalato dal doctor.
+Se le impostazioni non si leggono, il modello non parte.
+
+- Strata: il profilo salvato, acceso e spento con `strata runtime start|stop`.
+- Unsloth Studio: `unsloth studio --api-only` più un caricamento con le impostazioni salvate; `stop` lo scarica.
+  Crea una chiave API in Studio e mettila in `UNSLOTH_API_KEY` (o nella variabile indicata da `api_key_env`).
+  `unsloth studio stop` non viene mai usato: chiude tutti i server di Studio, compresa l'app che hai aperta.
 
 ## Accendere e spegnere
 
@@ -43,18 +57,58 @@ della scheda non viene avviato. Con poca memoria riduci `ctx` o `gpu_layers`.
 
 ## Nelle CLI
 
-Dopo `nexgen sync`, ogni modello llama.cpp o Strata è un fornitore `nexgen-local-<nome>` su 127.0.0.1. Non diventa mai
+Dopo `nexgen sync`, ogni modello llama.cpp è un fornitore `nexgen-local-<nome>` su 127.0.0.1. Non diventa mai
 il predefinito. `nexgen plan` dice quali CLI lo ricevono: OpenCode e Codex sì (a Codex serve un contesto di almeno
 25000 token: `codex -c model_provider=nexgen-local-<nome> -m <modello>`); Claude, Antigravity, OpenClaw e dsh no.
 Non eseguire mai `strata connect ... --write`: rende il modello locale il predefinito di una CLI. Le voci con comandi
 tuoi tengono il fornitore che hai configurato tu.
+I modelli Strata e Unsloth non ricevono nessun fornitore: si parla con loro nella loro app, a meno di dichiarare
+l'adattatore di chat.
+
+## Adattatore di chat per Strata e Unsloth (spento se non dichiarato)
+
+Aggiungi `chat: opencode-adapter` alla voce, e `bot: <nome>` per usare un bot che esiste già (predefinito
+`Local <nome del modello>`).
+OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
+
+- Fornitore: contesto dalla fonte, campionamento salvato di Unsloth (temperature, top-p, top-k, min-p, penalità) in
+  ogni richiesta, chiave per nome di variabile (`STRATA_API_KEY` per Strata se non dici altro).
+  La variabile deve esistere nell'ambiente in cui gira OpenCode.
+  Il limite della risposta è un quarto del contesto, al massimo 8192 token.
+  Il prompt di sistema salvato in Studio non viene copiato.
+- `nexgen sync` scrive `.opencode/opencode.json` nella cartella del bot: quel modello fissato, ogni altro fornitore
+  vietato (`policies`), un solo agente spoglio con un prompt di una riga, ogni strumento, server MCP, skill e ricerca
+  web vietati.
+  A server spento la chat fallisce: non ha dove ripiegare.
+  I campi sono quelli della documentazione OpenCode su [config](https://opencode.ai/docs/config),
+  [policies](https://opencode.ai/docs/policies), [agents](https://opencode.ai/docs/agents) e
+  [permissions](https://opencode.ai/docs/permissions).
+- Limiti: il modello risponde dentro OpenCode, che aggiunge comunque i file `AGENTS.md` che trova (quello globale e
+  quello del bot), la data e l'ambiente ([instructions](https://opencode.ai/docs/instructions)).
+  Il lavoro da agente pieno di Strata resta nella sua app, finché Orca non accetta agenti personalizzati
+  (issue 2284 di stablyai/orca).
+- Un bot nuovo non ha cartella prima che tu prema Create, e Orca manda subito il primo turno, senza modello:
+  OpenCode allora ne sceglie uno da sé, anche in cloud.
+  Non scrivergli niente di privato finché `nexgen sync` non è passato e il doctor non è verde.
+  Un modello scelto prima nella chat e diverso da quello fissato ora fallisce: scegli quello fissato.
+- Le `policies` di un file più ampio (la tua configurazione globale, o quella di sistema) vincono su quelle della
+  cartella: un `allow` lì riammette un fornitore, e il doctor lo dice.
 
 ## Dal telefono: un bot per modello
 
-`nexgen orca plan` propone un bot per ogni modello dichiarato, come scheda che approvi; sulla scheda scegli il modello.
-Il bot controlla `nexgen local status`, accende il suo modello con `nexgen local use <nome>`, salva nel Vault i fatti
+`nexgen orca plan` propone un bot per ogni modello llama.cpp o con comandi tuoi, come scheda che approvi; sulla scheda
+scegli il modello.
+Un modello Strata o Unsloth riceve una scheda solo con l'adattatore di chat (un bot senza strumenti, poi un passo
+`nexgen sync` che lo fissa); Orca fa girare i bot solo su un suo elenco fisso di agenti.
+Il bot llama.cpp controlla `nexgen local status`, accende il suo modello con `nexgen local use <nome>`, salva nel Vault i fatti
 duraturi e non chiede mai segreti in chat. Un bot la cui chat gira SU un modello spento non può rispondere: prima chiedi
 al bot Macchina (che gira su un piano) di "accendere <nome>", poi parla con il bot del modello.
 
-Il doctor controlla il file quando esiste: programmi, file dei modelli, porte occupate da altri, memoria.
+Il doctor controlla il file quando esiste: programmi, file dei modelli, porte occupate da altri, memoria, impostazioni
+diverse da quelle del programma.
+FALLISCE per un bot il cui nome o cartella dice `local`/`locale` (o indicato dall'adattatore) quando nessun
+`opencode.json` nella sua cartella fissa un modello di questo computer e vieta gli altri fornitori, o quando dopo di
+allora gli ha risposto un modello in cloud.
+Per un bot llama.cpp scrivi tu quel file: `model`, e sotto `policies` un `provider.use` deny di `*` seguito da un
+allow del suo fornitore.
 Log: `~/.local/state/nexgen/local-lane/models/<nome>.log`.

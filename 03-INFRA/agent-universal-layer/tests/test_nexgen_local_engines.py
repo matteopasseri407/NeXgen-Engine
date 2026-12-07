@@ -122,7 +122,7 @@ def test_strata_is_started_and_stopped_by_its_own_runtime_commands_only(box: Box
     row = box.strata_row("big", "app-1", "qwen-big")
     box.declare(row)
     code, out = box.run(capsys, "use", "big")
-    assert (code, out["action"], out["opencode_model"]) == (0, "started", "nexgen-local-big/qwen-big")
+    assert (code, out["action"], out["opencode_model"]) == (0, "started", "")  # no adapter declared
     assert box.run(capsys, "stop")[1]["stopped"] == ["big"] and not answers(row["port"])
     calls = (box.tmp / "strata-calls.txt").read_text().splitlines()
     assert calls == ["runtime start --profile app-1 --wait 30 --json", "runtime stop --profile app-1 --json"]

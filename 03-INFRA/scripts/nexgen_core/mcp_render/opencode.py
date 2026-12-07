@@ -8,6 +8,7 @@ from typing import Any
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc, remove_jsonc_top_level_value, set_jsonc_top_level_value
 from nexgen_core.mcp_render import local_providers, merge_entry
+from nexgen_core import local_chat
 from nexgen_core.opencode_compat import supports_v2
 
 #: The per-server keys this renderer writes. Anything else in an existing entry is the
@@ -275,4 +276,5 @@ def render(renderer, write: bool = False) -> tuple[bool, str]:
         drop_v2_permissions=drop_v2_permissions,
         providers=providers,
     )
+    local_chat.write_locks(renderer, supports_v2(), write)
     return True, t("OpenCode configuration updated")
