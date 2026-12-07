@@ -47,6 +47,20 @@ def test_coverage_missing_plan_is_dirty(tmp_path):
     assert out["coverage_status"] == "dirty"
 
 
+def test_coverage_accepts_only_archive_moves_for_archive_targets(tmp_path):
+    from nexgen_core.vault.coverage import check_coverage
+
+    plan = tmp_path / "plan.txt"
+    plan.write_text("| `notes/old.md` | archive | old |\n", encoding="utf-8")
+    result = check_coverage(
+        str(plan), ["notes/old.md", "archive/old-2026.md", "else/old.md"],
+        {"archive/old-2026.md", "else/old.md"}, "archive",
+    )
+    assert result["matched_by_archive_move"] == ["archive/old-2026.md"]
+    assert result["out_of_scope_targets"] == ["else/old.md"]
+    assert result["coverage_status"] == "dirty"
+
+
 def test_codex_collision_raises(tmp_path):
     from nexgen_core.renderer import McpRenderer
 

@@ -131,6 +131,43 @@ def _materialize_best_effort(script: Path) -> bool:
         return False
 
 
+def _wire_missing(script, refs, missing, recipients):
+    """Ask where each missing value belongs and record the outcome."""
+    wired, skipped, external = [], [], []
+    for name in missing:
+        servers = refs[name]
+        if len(servers) > 1:
+            print("  " + t("warning: {name} is referenced by {count} servers ({servers}): "
+                            "one value will serve all of them.",
+                            name=name, count=len(servers), servers=", ".join(servers)))
+            if not _ask(t("use one value anyway?"), "y / N").startswith("y"):
+                skipped.append(name)
+                continue
+        choice = _ask(
+            t("{name}: save for this host, all hosts, externally managed, or skip?", name=name),
+            t("H=host (default) / A=all {hosts} / E=external / S=skip",
+              hosts=f"{recipients} enrolled hosts" if recipients > 0 else "enrolled hosts"),
+        )
+        if choice.startswith("e"):
+            external.append(name)
+            continue
+        if choice.startswith("s"):
+            skipped.append(name)
+            continue
+        value = None
+        if choice.startswith("a") or choice.startswith("h") or choice == "":
+            value = _read_secret_value(t("value for {name} (hidden, empty skips)", name=name))
+        if value is None:
+            skipped.append(name)
+            continue
+        if _store_set(script, name, value, host_only=not choice.startswith("a")):
+            wired.append(name)
+        else:
+            print("  " + t("could not store {name}: skipped.", name=name))
+            skipped.append(name)
+    return wired, skipped, external
+
+
 def _wire_absorbed_secrets_impl(root: Path, refs: dict[str, list[str]], masked: list[str] | None = None) -> None:
     """Guided wiring for the ${NAME}s absorbed entries reference.
 
@@ -167,38 +204,7 @@ def _wire_absorbed_secrets_impl(root: Path, refs: dict[str, list[str]], masked: 
                                 "run 'nexgen-secrets materialize' by hand."))
         _print_manual_fix(masked)
         return
-    wired, skipped, external = [], [], []
-    for name in missing:
-        servers = refs[name]
-        if len(servers) > 1:
-            print("  " + t("warning: {name} is referenced by {count} servers ({servers}): "
-                            "one value will serve all of them.",
-                            name=name, count=len(servers), servers=", ".join(servers)))
-            if not _ask(t("use one value anyway?"), "y / N").startswith("y"):
-                skipped.append(name)
-                continue
-        choice = _ask(
-            t("{name}: save for this host, all hosts, externally managed, or skip?", name=name),
-            t("H=host (default) / A=all {hosts} / E=external / S=skip",
-              hosts=f"{recipients} enrolled hosts" if recipients > 0 else "enrolled hosts"),
-        )
-        if choice.startswith("e"):
-            external.append(name)
-            continue
-        if choice.startswith("s"):
-            skipped.append(name)
-            continue
-        value = None
-        if choice.startswith("a") or choice.startswith("h") or choice == "":
-            value = _read_secret_value(t("value for {name} (hidden, empty skips)", name=name))
-        if value is None:
-            skipped.append(name)
-            continue
-        if _store_set(script, name, value, host_only=not choice.startswith("a")):
-            wired.append(name)
-        else:
-            print("  " + t("could not store {name}: skipped.", name=name))
-            skipped.append(name)
+    wired, skipped, external = _wire_missing(script, refs, missing, recipients)
     materialized = _materialize_best_effort(script)
     print("  " + t("wired: {names}.", names=", ".join(wired) if wired else t("none")))
     if not materialized:

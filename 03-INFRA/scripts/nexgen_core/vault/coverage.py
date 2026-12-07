@@ -29,6 +29,24 @@ def _under_archive_root(path: str, archive_root: str) -> bool:
     return p == root or root in p.parents
 
 
+def _is_archived_shape(name: str, basenames: set[str], stems: set[str]) -> bool:
+    """Recognize an archive target by its original or renamed basename."""
+    if name in basenames:
+        return True
+    return any(name.startswith(stem + "-") for stem in stems)
+
+
+def _archive_moves(added_paths: set[str], archive_root: str, targets: set[str]) -> list[str]:
+    """Find added archive paths corresponding to approved archive targets."""
+    basenames = {Path(target).name for target in targets}
+    stems = {Path(target).stem for target in targets}
+    return sorted(
+        path for path in added_paths
+        if _under_archive_root(path, archive_root)
+        and _is_archived_shape(Path(path).name, basenames, stems)
+    )
+
+
 def extract_action_targets(tranche_text: str) -> tuple[set[str], set[str], bool]:
     """Extracts the files the approved tranche commits to touching.
 
@@ -100,18 +118,7 @@ def check_coverage(
     touched_set = set(files_touched)
     unaddressed = sorted(target for target in targets if target not in touched_set)
 
-    archive_target_basenames = {Path(target).name for target in archive_targets}
-    archive_target_stems = {Path(target).stem for target in archive_targets}
-
-    def _is_archived_shape(name: str) -> bool:
-        if name in archive_target_basenames:
-            return True
-        return any(name.startswith(stem + "-") for stem in archive_target_stems)
-
-    matched_by_archive_move = sorted(
-        path for path in added_paths
-        if _under_archive_root(path, archive_root) and _is_archived_shape(Path(path).name)
-    )
+    matched_by_archive_move = _archive_moves(added_paths, archive_root, archive_targets)
     sanctioned = set(matched_by_archive_move)
     out_of_scope = sorted(
         touched for touched in files_touched
