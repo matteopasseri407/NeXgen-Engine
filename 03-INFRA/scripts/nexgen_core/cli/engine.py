@@ -6,6 +6,7 @@ made exactly once, at the edge, in `__init__.py`.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -49,6 +50,8 @@ def _register_sync(sub) -> None:
     p.add_argument("--check", action="store_true",
                    help=t("Like --dry-run, but exits non-zero when drift is found (for CI)"))
     p.add_argument("--json", action="store_true", help=t("Output in JSON format: one object saying what changed"))
+    # `nexgen sync apply` is how the first-run installer and older launchers have always called it.
+    p.add_argument("legacy_word", nargs="?", choices=["apply"], help=argparse.SUPPRESS)
     p.set_defaults(func=cmd_sync, mode="apply")
 
     p = sub.add_parser("plan", help=t("Show what an apply would change, without changing anything"))
@@ -240,7 +243,9 @@ def _sync_json(run) -> int:
     code, _out, err = machine_out.run_quietly(go)
     res = holder["res"]
     actions = [_action_mark(act)[1] for act in res.actions_taken]
-    payload = {"changed": bool(actions), "actions": actions, "message": res.message}
+    # A warning or an error is something the cycle reported, not something it changed.
+    changed = any(not (is_error(act) or is_warning(act)) for act in res.actions_taken)
+    payload = {"changed": changed, "actions": actions, "message": res.message}
     return machine_out.finish(
         code, payload, error=res.message or machine_out.first_line(err),
         remedy=t("Run 'nexgen doctor' to see what is wrong, fix it, then run 'nexgen sync' again."),

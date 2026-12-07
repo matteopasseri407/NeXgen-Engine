@@ -2391,4 +2391,6 @@ MESSAGES: dict[str, str] = {
         'server MCP stdio: Drive per tutti gli agenti',
     'A directory containing {manifest} is a module. Adding it registers it for THIS machine only, because a checkout exists where it exists.':
         'Una cartella che contiene {manifest} è un modulo. Aggiungerla la registra solo per QUESTA macchina, perché una copia esiste dove si trova.',
+    "No skill named {names} is shipped by the engine: see the list with 'nexgen skills adopt'.":
+        "Il motore non include nessuna skill chiamata {names}: guarda l'elenco con 'nexgen skills adopt'.",
 }

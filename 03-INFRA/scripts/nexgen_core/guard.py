@@ -334,6 +334,9 @@ class GuardRunner:
             actions.append(WARN + t("MCP trials could not be tidied: {error}", error=exc))
         try:
             rend = McpRenderer(vault_data=self.vault_data, engine_root=self.engine_root, home=self.home)
+            # Said only when a file differs: the renderer leaves identical files alone, so a cycle on an
+            # aligned machine has nothing to announce (and `sync --json` must not call that a change).
+            changing = _mcp_would_change(rend)
             results = rend.render_all(write=True)
         except Exception as exc:  # noqa: BLE001 - phase failure is recorded, never raises
             # A corrupt live config aborts the cycle here: skills already
@@ -342,7 +345,8 @@ class GuardRunner:
             raise RuntimeError(t("MCP rendering failed ({error}): fix the CLI config and re-run", error=exc)) from exc
         failed = sorted(cli for cli, ok in results.items() if not ok)
         if not failed:
-            actions.append(t("MCP configurations regenerated for every CLI"))
+            if changing:
+                actions.append(t("MCP configurations regenerated for every CLI"))
             return []
         # Success is claimed only when every target made it. The failing
         # ones are named with their error, so the line tells the user what
@@ -381,16 +385,21 @@ class GuardRunner:
 
     def _phase_scheduler(self, actions: list[str], branch: str) -> None:
         """Startup self-alignment installation (systemd / scheduled task)."""
+        logged: list[str] = []
         sched_ok = install_scheduler(
             home=self.home,
             engine_root=self.engine_root,
             vault_data=self.vault_data,
             vault=self.vault_data,
             branch=branch,
-            log=lambda msg: actions.append(msg),
+            log=logged.append,
         )
+        # What the scheduler says about a task that was already in place is not something it did.
+        news = [line for line in logged if "already active" not in line]
+        actions.extend(news)
         if sched_ok:
-            actions.append(t("Startup self-alignment configured"))
+            if news:
+                actions.append(t("Startup self-alignment configured"))
         else:
             actions.append(WARN + t("Startup self-alignment reported no success and no error; verify with `nexgen doctor`"))
 
@@ -431,7 +440,6 @@ class GuardRunner:
                 )
             return
         if host_mutations_disabled():
-            actions.append(t("Engine environment not provisioned (host mutations are disabled)"))
             return
         checkout = self.engine_root.parent
         if not (checkout / "pyproject.toml").is_file():
@@ -448,4 +456,11 @@ class GuardRunner:
         if is_guard or mode == GuardMode.APPLY:
             warns = sum(1 for action in actions if is_warning(action))
             self.heartbeat.record_liveness(warnings=warns, failed_phases=failed or ())
-            actions.append(t("Liveness recorded successfully"))
+
+
+def _mcp_would_change(renderer: McpRenderer) -> bool:
+    """True when rendering would change a file of any CLI, or when that cannot be told (then it is announced)."""
+    try:
+        return any(renderer.pending_changes(cli) for cli in ("claude", "claude-desktop", "antigravity", "opencode", "codex"))
+    except Exception:  # noqa: BLE001 - nexgen: allow reason="a preview that cannot run only means the announcement is made as before"
+        return True

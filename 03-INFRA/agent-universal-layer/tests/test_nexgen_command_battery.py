@@ -154,3 +154,21 @@ def test_a_command_that_rewrites_the_manifest_reports_a_repeated_key(sandbox, ar
     code, payload = _json_of(argv)
     assert code == 0, payload
     assert any("fake-stdio-tool.command" in note for note in payload["warnings"])
+
+
+def test_a_second_sync_on_an_aligned_machine_changes_nothing(sandbox, monkeypatch):
+    """The cycle used to narrate its phases every time (MCP regenerated, scheduler configured, liveness), so
+    `changed` was true forever. Only a file that differs, or a scheduler task that was set up, is announced."""
+    monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "local")
+    _json_of(["sync", "--json"], "en")
+    _code, second = _json_of(["sync", "--json"], "en")
+    narration = ("MCP configurations regenerated", "Startup self-alignment configured", "Liveness recorded",
+                 "Engine environment not provisioned (host")
+    assert [a for a in second["actions"] if a.startswith(narration)] == []
+    assert second["changed"] is False
+
+
+@pytest.mark.parametrize("lang", ["en", "it"])
+def test_adopting_a_skill_that_does_not_exist_fails(sandbox, lang):
+    code, _out, err = _call(["skill", "adopt", "no-such-skill"], lang)
+    assert code != 0 and "no-such-skill" in err
