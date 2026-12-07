@@ -12,15 +12,17 @@ from pathlib import Path
 
 from nexgen_core.deploy import space_units, vault_mcp
 from nexgen_core.i18n import t
+from nexgen_core.spaces import COMMON, Space, SpacesError, env_names
 from nexgen_core.stack import secrets
 
 
-def _selected(vault_data: Path, only: str | None) -> list[space_units.Space]:
+def _selected(vault_data: Path, only: str | None) -> list[Space]:
     """The spaces to deploy: all of the registry, or the one named."""
     try:
-        spaces = space_units._read_registry(vault_data)
-    except space_units.RegistryError as exc:
+        registry = space_units.read_registry(vault_data)
+    except SpacesError as exc:
         raise vault_mcp.DeployError(str(exc)) from exc
+    spaces = registry.spaces if registry else {}
     if only is None:
         return list(spaces.values())
     if only not in spaces:
@@ -32,7 +34,7 @@ def _selected(vault_data: Path, only: str | None) -> list[space_units.Space]:
 
 def _instances(engine_root: Path, vault_data: Path, only: str | None) -> list[space_units.Instance]:
     main_env = secrets.read_env_file(vault_mcp.env_path(engine_root))
-    return [space_units.instance_of(engine_root, space, main_env) for space in _selected(vault_data, only)]
+    return [space_units.instance_of(engine_root, vault_data, space, main_env) for space in _selected(vault_data, only)]
 
 
 def plan(engine_root: Path, vault_data: Path, only: str | None = None) -> list[dict]:
@@ -40,7 +42,7 @@ def plan(engine_root: Path, vault_data: Path, only: str | None = None) -> list[d
     return [{
         "space": item.space.name, "container": item.container, "port": item.space.port,
         "repository": item.bare, "worktree": item.worktree, "compose": str(item.compose),
-        "url_variable": item.space.variable("URL"), "token_variable": item.space.variable("TOKEN"),
+        "url_variable": env_names(item.space.name)[0], "token_variable": env_names(item.space.name)[1],
     } for item in _instances(engine_root, vault_data, only)]
 
 
@@ -63,7 +65,7 @@ def _unit(engine_root: Path, item: space_units.Instance, base: Path, token: str,
     main_env = vault_mcp.env_path(engine_root)
     env_files = (main_env, item.env_file)
     rollback = (previous, env_files) if previous else (item.compose, env_files)
-    if previous is None and item.space.name == space_units.COMMON:
+    if previous is None and item.space.name == COMMON:
         # The first time, what ran before is the single instance of the shipped compose file.
         rollback = (base / vault_mcp.COMPOSE_FILE, (main_env,))
     return vault_mcp.Unit(

@@ -1,16 +1,14 @@
-# Memory spaces of a company. Copy to spaces.yaml, beside manifest.yaml, in the company's own Vault.
-# No spaces.yaml means one instance of the notes server, as always.
+# Memory spaces: which computers read and write which notes.
+# Copy it to `spaces.yaml` beside the MCP manifest of your Vault. Without that file there is one Vault for every
+# computer, as before. See docs/spaces.md.
 #
-# One space is one instance of the server: its own container, repository, port and tokens. The unit of
-# access is the computer. The `common` space keeps today's variable names (VAULT_LIBRARY_URL and
-# VAULT_LIBRARY_TOKEN); every other space uses VAULT_<SPACE>_URL and VAULT_<SPACE>_TOKEN, upper case
-# with '-' written '_'. Moving a server that already runs: keep for `common` the port it answers on
-# today (8081 for the stack this engine ships).
+# A space is one instance of the note server (container, repository, port). Each computer has its own token for
+# each space it gets, in the variables VAULT_<SPACE>_URL and VAULT_<SPACE>_TOKEN (`common` uses VAULT_LIBRARY_*).
 spaces:
-  common:                      # the company's shared brain
+  common:                      # the company brain
     title: Company knowledge
-    connector: vault-library   # name of the MCP connector on the computers
-    repo: knowledge-vault      # repository on the server
+    connector: vault-library
+    repo: knowledge-vault
     port: 8787
     nodes: all                 # every computer, or a list
   administration:
@@ -18,5 +16,24 @@ spaces:
     connector: vault-administration
     repo: vault-administration
     port: 8788
-    nodes: [office-1, server]  # these computers only
+    nodes: [office-1, server]  # only these computers write
     read_only_nodes: [office-2]
+  client-nda:
+    title: Client under NDA
+    connector: vault-client-nda
+    repo: vault-client-nda
+    port: 8789
+    nodes: []                  # reached through the role below
+
+# Optional. A role carries spaces, MCP servers and skills. `mcp` or `skills` left out: not narrowed.
+roles:
+  project-lead:
+    spaces:
+      read: [administration]
+      write: [client-nda]
+    mcp: [vault-library, playwright]
+    skills: [vault-save, vault-close]
+
+# Optional. Which role each computer has (the name it prints with `hostname`).
+nodes:
+  design-1: project-lead

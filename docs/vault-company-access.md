@@ -94,8 +94,8 @@ python3 -m vault_mcp_server.admin revoke --space administration --id office-2
 
 `add` prints the token once, with the name of the variable that holds it on that computer
 (`VAULT_ADMINISTRATION_TOKEN`; `VAULT_LIBRARY_TOKEN` for `common`). Type it there, then clear the screen.
-A computer the registry does not list for the space is refused, and one in `read_only_nodes` gets a
-read-only token. A read-only token reads everything and every write tool tells it why it was refused.
+Who may have a token, and in which mode, is what [the registry](spaces.md) answers, roles included and
+ignoring case; the command stores the computer's name in lowercase. A read-only token reads everything and every write tool tells it why it was refused.
 A revoked token stops working on the next request.
 
 ### One door for writing

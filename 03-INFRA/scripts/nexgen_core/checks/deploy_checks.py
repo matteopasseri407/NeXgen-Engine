@@ -20,6 +20,7 @@ from nexgen_core import roles
 from nexgen_core.deploy import alignment, space_units
 from nexgen_core.i18n import t
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.spaces import SpacesError
 
 CHECK_ID = "deploy.alignment"
 
@@ -39,7 +40,7 @@ def check_deploy_alignment(
     try:
         on_server = roles.declared_role(home=home, vault_root=vault_data) == roles.SERVER_ROLE
         spaces = {} if mcp_address else space_units.addresses(vault_data, os.environ, on_server=on_server)
-    except space_units.RegistryError as exc:
+    except SpacesError as exc:
         return CheckOutcome(id=CHECK_ID, severity=Severity.BROKEN, message=str(exc),
                             action=t("Fix spaces.yaml in the Vault, then run '{command}' on the server.", command=REMEDY))
     if spaces:

@@ -177,6 +177,8 @@ def _add(args: argparse.Namespace, path: Path, space: SpaceAccess | None) -> tup
 
 def _run(args: argparse.Namespace) -> tuple[dict, str]:
     space = load_space(args.space, Path(args.spaces_dir)) if args.space else None
+    if space and args.command != "list":
+        args.id = args.id.casefold()  # the registry ignores case, and so does a space's token name
     path = space.clients_file if space else Path(args.file)
     if args.command == "add":
         return _add(args, path, space)

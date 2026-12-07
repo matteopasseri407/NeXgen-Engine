@@ -15,8 +15,9 @@ from nexgen_core.checks import deploy_checks  # noqa: E402 - sys.path shim for c
 from nexgen_core.deploy import alignment, space_units  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.report import Severity  # noqa: E402 - sys.path shim for cloned checkout
 
-REGISTRY = ("spaces:\n  common: {repo: knowledge-vault, port: 8787, nodes: all}\n"
-            "  administration: {repo: vault-administration, port: 8788, nodes: [office-1]}\n")
+REGISTRY = ("spaces:\n  common: {title: C, connector: vault-library, repo: knowledge-vault, port: 8787, nodes: all}\n"
+            "  administration: {title: A, connector: vault-administration, repo: vault-administration, port: 8788,"
+            " nodes: [office-1]}\n")
 CURRENT = alignment.Alignment(engine="abc123456", pin="abc123456", deployed="abc123456", answered=True)
 BEHIND = alignment.Alignment(engine="abc123456", pin="abc123456", deployed="def789012", answered=True)
 

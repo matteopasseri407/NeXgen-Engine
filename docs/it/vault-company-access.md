@@ -96,8 +96,8 @@ python3 -m vault_mcp_server.admin revoke --space administration --id office-2
 
 `add` stampa il token una volta sola, con il nome della variabile che lo contiene su quel computer
 (`VAULT_ADMINISTRATION_TOKEN`; `VAULT_LIBRARY_TOKEN` per `common`). Scrivilo lì, poi pulisci lo schermo.
-Un computer che il registro non elenca per quello spazio viene rifiutato, e uno in `read_only_nodes` riceve un
-token di sola lettura. Con quel token si legge tutto e ogni strumento di scrittura spiega perché rifiuta.
+Chi può avere un token, e in quale modalità, lo dice [il registro](spaces.md), ruoli compresi e senza badare
+alle maiuscole; il comando salva il nome del computer in minuscolo. Con quel token si legge tutto e ogni strumento di scrittura spiega perché rifiuta.
 Un token revocato smette di funzionare alla richiesta successiva.
 
 ### Una porta sola per scrivere

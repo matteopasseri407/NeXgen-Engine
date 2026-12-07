@@ -86,7 +86,7 @@ def test_each_space_gets_its_own_container_port_repository_and_access(tmp_path):
 
     done = _deploy(engine, vault, tmp_path, programs)
 
-    assert [name for name, _ in done] == ["common", "administration"]
+    assert [name for name, _ in done] == ["common", "administration", "client-nda"]
     common, admin_space = _compose(engine, "common"), _compose(engine, "administration")
     service = admin_space["services"]["vault-mcp"]
     assert (admin_space["name"], service["container_name"]) == ("vault-mcp-administration",) * 2
@@ -100,7 +100,7 @@ def test_each_space_gets_its_own_container_port_repository_and_access(tmp_path):
     assert kept["volumes"][0] == "/opt/knowledge-vault:/vault:rw"
     assert kept["environment"]["VAULT_TOKEN"] == "${VAULT_LIBRARY_TOKEN:-}"
     builds = [call for call in programs.calls if "build" in call]
-    assert [call.count("--env-file") for call in builds] == [2, 2]
+    assert [call.count("--env-file") for call in builds] == [2, 2, 2]
 
 
 def test_the_repository_is_prepared_first_and_its_single_door_closed_after(tmp_path):
@@ -126,8 +126,10 @@ def test_what_the_deploy_writes_is_what_the_token_command_reads_and_a_redeploy_k
 
     _deploy(engine, vault, tmp_path, Programs())
 
-    assert (access.token_variable, access.nodes, access.read_only_nodes) == (
-        "VAULT_ADMINISTRATION_TOKEN", ("office-1", "server"), ("office-2",))
+    assert (access.token_variable, access.registry) == (
+        "VAULT_ADMINISTRATION_TOKEN", (vault / space_units.REGISTRY_RELATIVE).resolve())
+    assert [access.mode_for(name, False) for name in ("office-1", "office-2", "design-1")] == [
+        "read-write", "read", "read"]
     assert load_space("common", engine / "deploy" / "spaces").token_variable == "VAULT_LIBRARY_TOKEN"
     assert (folder / "instance.env").read_text(encoding="utf-8") == first and "VAULT_PROBE_TOKEN=" in first
     assert "kept" in access.clients_file.read_text(encoding="utf-8")
@@ -172,12 +174,17 @@ def test_a_failed_redeploy_keeps_the_compose_file_that_worked(tmp_path):
     assert compose.read_bytes() == worked
 
 
+def _entry(name: str, repo: str, port: int, nodes: str = "all") -> str:
+    return f"  {name}: {{title: T, connector: vault-{port}-{repo[:1]}, repo: '{repo}', port: {port}, nodes: {nodes}}}\n"
+
+
 @pytest.mark.parametrize("registry, said", [
-    ("spaces:\n  Bad Name:\n    repo: a\n    port: 1\n    nodes: all\n", "not a valid space"),
-    ("spaces:\n  a:\n    repo: ../x\n    port: 1\n    nodes: all\n", "'repo' name"),
-    ("spaces:\n  a:\n    repo: a\n    port: 1\n    nodes: some\n", "'nodes: all'"),
-    ("spaces:\n  a: {repo: a, port: 1, nodes: all}\n  b: {repo: b, port: 1, nodes: all}\n", "share one 'port'"),
-    ("not: a registry\n", "cannot be read"),
+    ("spaces:\n" + _entry("Bad Name", "a", 1), "not a space name"),
+    ("spaces:\n" + _entry("1st", "a", 1), "not a space name"),
+    ("spaces:\n" + _entry("a", "../x", 1), "not a repository name"),
+    ("spaces:\n" + _entry("a", "a", 1, "some"), "list of names"),
+    ("spaces:\n" + _entry("a", "a", 1) + _entry("b", "b", 1), "same port"),
+    ("not: a registry\n", "unknown key"),
 ])
 def test_a_registry_that_cannot_be_trusted_deploys_nothing(tmp_path, registry, said):
     engine, vault = _install(tmp_path, registry=registry)
@@ -221,7 +228,8 @@ def test_the_dry_run_lists_every_instance_and_writes_nothing(tmp_path, monkeypat
 
     assert code == 0 and answer["dry_run"] and answer["changed"] is False
     assert [(s["space"], s["port"], s["token_variable"]) for s in answer["spaces"]] == [
-        ("common", 8787, "VAULT_LIBRARY_TOKEN"), ("administration", 8788, "VAULT_ADMINISTRATION_TOKEN")]
+        ("common", 8787, "VAULT_LIBRARY_TOKEN"), ("administration", 8788, "VAULT_ADMINISTRATION_TOKEN"),
+        ("client-nda", 8789, "VAULT_CLIENT_NDA_TOKEN")]
     assert sorted(path.relative_to(tmp_path) for path in tmp_path.rglob("*")) == before
 
 

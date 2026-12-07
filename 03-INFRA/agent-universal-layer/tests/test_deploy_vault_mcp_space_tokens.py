@@ -18,14 +18,37 @@ from vault_mcp_server import admin  # noqa: E402
 from vault_mcp_server.clients import fingerprint  # noqa: E402
 
 
-def _space(tmp_path: Path, **extra) -> tuple[list[str], Path]:
+REGISTRY = """\
+spaces:
+  administration:
+    title: Administration
+    connector: vault-administration
+    repo: vault-administration
+    port: 8788
+    nodes: [Office-1, server]
+    read_only_nodes: [office-2]
+roles:
+  project-lead:
+    spaces:
+      read: [administration]
+  bookkeeper:
+    spaces:
+      write: [administration]
+nodes:
+  design-1: project-lead
+  Books-1: bookkeeper
+"""
+
+
+def _space(tmp_path: Path) -> tuple[list[str], Path]:
     """A deployed space as `nexgen deploy vault-mcp` leaves it, and the arguments that name it."""
     folder = tmp_path / "spaces" / "administration"
     folder.mkdir(parents=True)
     clients = folder / "access" / "clients.json"
+    registry = tmp_path / "spaces.yaml"
+    registry.write_text(REGISTRY, encoding="utf-8")
     (folder / "space.json").write_text(json.dumps({
-        "clients_file": str(clients), "token_variable": "VAULT_ADMINISTRATION_TOKEN",
-        "nodes": ["office-1", "server"], "read_only_nodes": ["office-2"], **extra,
+        "clients_file": str(clients), "token_variable": "VAULT_ADMINISTRATION_TOKEN", "registry": str(registry),
     }), encoding="utf-8")
     return ["--space", "administration", "--spaces-dir", str(tmp_path / "spaces")], clients
 
@@ -59,8 +82,35 @@ def test_the_registry_decides_who_may_have_a_token_and_in_which_mode(tmp_path, m
     code, stranger = _run(capsys, monkeypatch, "add", *where, "--id", "warehouse")
 
     assert code == 2 and stranger["ok"] is False and stranger["remedy"]
-    assert "not listed for space 'administration'" in stranger["error"]
+    assert "not given space 'administration'" in stranger["error"]
     assert "warehouse" not in clients.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("computer, mode", [
+    ("design-1", "read"),        # through its role
+    ("books-1", "read-write"),   # through its role, written 'Books-1' in the registry
+    ("OFFICE-1", "read-write"),  # listed as 'Office-1'
+    ("Office-2", "read"),        # listed read only
+])
+def test_the_engine_s_one_reader_decides_by_role_and_without_minding_case(tmp_path, monkeypatch, capsys, computer, mode):
+    where, clients = _space(tmp_path)
+
+    code, added = _run(capsys, monkeypatch, "add", *where, "--id", computer)
+
+    assert (code, added["mode"], added["computer"]) == (0, mode, computer.casefold())
+    code, again = _run(capsys, monkeypatch, "add", *where, "--id", computer.swapcase())
+    assert code == 2 and "already exists" in again["error"]
+    code, revoked = _run(capsys, monkeypatch, "revoke", *where, "--id", computer)
+    assert (code, json.loads(clients.read_text(encoding="utf-8"))) == (0, {"clients": []})
+
+
+def test_a_registry_that_is_not_valid_hands_out_nothing(tmp_path, monkeypatch, capsys):
+    where, clients = _space(tmp_path)
+    (tmp_path / "spaces.yaml").write_text(REGISTRY.replace("read_only_nodes", "read_only_node"), encoding="utf-8")
+
+    code, refused = _run(capsys, monkeypatch, "add", *where, "--id", "office-1")
+
+    assert code == 2 and "read_only_node" in refused["error"] and not clients.exists()
 
 
 def test_dry_run_writes_nothing_and_shows_no_token(tmp_path, monkeypatch, capsys):

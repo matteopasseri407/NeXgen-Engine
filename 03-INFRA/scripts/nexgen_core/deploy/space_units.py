@@ -11,44 +11,20 @@ A Vault with no registry has no spaces: nothing here runs and the single instanc
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
-from nexgen_core.errors import NexgenError
 from nexgen_core.files import atomic_write_text, write_private_text
-from nexgen_core.i18n import t
+from nexgen_core.spaces import COMMON, Registry, Space, env_names, load
 from nexgen_core.stack import secrets
 
 REGISTRY_RELATIVE = Path("03-INFRA") / "agent-universal-layer" / "mcp" / "spaces.yaml"
-#: The company-wide space. It keeps today's variable names, container and repository.
-COMMON = "common"
 PROBE_VARIABLE = "VAULT_PROBE_TOKEN"
 #: Where the repositories of the spaces live on the server, unless `VAULT_SPACES_ROOT` says otherwise.
 DEFAULT_REPOS_ROOT = "/opt"
-_SPACE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
-_REPO_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-
-
-class RegistryError(NexgenError, RuntimeError):
-    """The spaces registry cannot be trusted, so nothing is deployed from it."""
-
-
-@dataclass(frozen=True)
-class Space:
-    name: str
-    repo: str
-    port: int
-    nodes: tuple[str, ...] | None  # None: every computer
-    read_only_nodes: tuple[str, ...]
-
-    def variable(self, kind: str) -> str:
-        """The name of this space's `URL` or `TOKEN` variable on the computers."""
-        stem = "LIBRARY" if self.name == COMMON else self.name.upper().replace("-", "_")
-        return f"VAULT_{stem}_{kind}"
 
 
 @dataclass(frozen=True)
@@ -61,6 +37,7 @@ class Instance:
     bare: str
     clients_file: Path
     legacy_token: bool
+    registry: Path
 
     @property
     def container(self) -> str:
@@ -75,35 +52,9 @@ class Instance:
         return self.directory / "instance.env"
 
 
-def _space_from(name: object, entry: object) -> Space:
-    """One registry entry, checked: its names become folders and container names."""
-    if not isinstance(name, str) or not _SPACE_NAME.match(name) or not isinstance(entry, dict):
-        raise RegistryError(t("spaces.yaml: {name} is not a valid space", name=repr(name)))
-    repo, port = entry.get("repo"), entry.get("port")
-    nodes, read_only = entry.get("nodes"), entry.get("read_only_nodes", [])
-    if not isinstance(repo, str) or not _REPO_NAME.match(repo) or type(port) is not int or not 0 < port < 65536:
-        raise RegistryError(t("spaces.yaml: space {name} needs a 'repo' name and a 'port' number", name=name))
-    lists = [read_only] if nodes == "all" else [read_only, nodes]
-    if not all(isinstance(item, list) and all(isinstance(node, str) for node in item) for item in lists):
-        raise RegistryError(t("spaces.yaml: space {name} needs 'nodes: all' or a list of computers", name=name))
-    return Space(name, repo, port, None if nodes == "all" else tuple(nodes), tuple(read_only))
-
-
-def _read_registry(vault_data: Path) -> dict[str, Space]:
-    """The Vault's spaces, or {} when it has no registry. To be replaced by the computer side's reader."""
-    path = Path(vault_data) / REGISTRY_RELATIVE
-    if not path.is_file():
-        return {}
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        entries = data["spaces"].items()
-    except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, TypeError, AttributeError) as exc:
-        raise RegistryError(t("{path} cannot be read as a spaces registry", path=path)) from exc
-    spaces = {space.name: space for space in (_space_from(name, entry) for name, entry in entries)}
-    for field in ("port", "repo"):
-        if len({getattr(space, field) for space in spaces.values()}) != len(spaces):
-            raise RegistryError(t("spaces.yaml: two spaces share one '{field}'", field=field))
-    return spaces
+def read_registry(vault_data: Path) -> Registry | None:
+    """The Vault's registry through its one reader; None when there is no file. Raises `SpacesError`."""
+    return load(Path(vault_data) / REGISTRY_RELATIVE)
 
 
 def addresses(vault_data: Path, environ: Mapping[str, str], *, on_server: bool) -> dict[str, str]:
@@ -112,8 +63,9 @@ def addresses(vault_data: Path, environ: Mapping[str, str], *, on_server: bool) 
     The server asks its own ports. A computer asks only the spaces it has an address for.
     """
     found: dict[str, str] = {}
-    for name, space in _read_registry(vault_data).items():
-        url = f"http://127.0.0.1:{space.port}/mcp" if on_server else environ.get(space.variable("URL"), "")
+    registry = read_registry(vault_data)
+    for name, space in (registry.spaces if registry else {}).items():
+        url = f"http://127.0.0.1:{space.port}/mcp" if on_server else environ.get(env_names(name)[0], "")
         if url:
             found[name] = url
     return found
@@ -123,7 +75,7 @@ def instances_root(engine_root: Path) -> Path:
     return Path(engine_root) / "deploy" / "spaces"
 
 
-def instance_of(engine_root: Path, space: Space, main_env: Mapping[str, str]) -> Instance:
+def instance_of(engine_root: Path, vault_data: Path, space: Space, main_env: Mapping[str, str]) -> Instance:
     """The folders of one space. The common space keeps the repository and keys this server already has."""
     directory = instances_root(engine_root) / space.name
     root = main_env.get("VAULT_SPACES_ROOT") or DEFAULT_REPOS_ROOT
@@ -137,7 +89,7 @@ def instance_of(engine_root: Path, space: Space, main_env: Mapping[str, str]) ->
         # Computers that still hold the single token keep working until the owner turns it off. A server
         # that already issued keys had turned it off unless it said otherwise, and stays that way.
         legacy = (main_env.get("VAULT_MCP_ALLOW_LEGACY_TOKEN") or str(not existing)).strip().lower() == "true"
-    return Instance(space, directory, worktree, bare, clients, legacy)
+    return Instance(space, directory, worktree, bare, clients, legacy, Path(vault_data).resolve() / REGISTRY_RELATIVE)
 
 
 def render_compose(base: Path, instance: Instance) -> str:
@@ -182,12 +134,10 @@ def write_instance(base: Path, instance: Instance) -> str:
         (PROBE_VARIABLE, token), ("VAULT_MCP_PORT", instance.space.port),
         ("VAULT_WORKTREE_DIR", instance.worktree), ("VAULT_BARE_DIR", instance.bare),
     )))
-    space = instance.space
     atomic_write_text(instance.directory / "space.json", json.dumps({
         "clients_file": str(instance.clients_file),
-        "token_variable": space.variable("TOKEN"),
-        "nodes": "all" if space.nodes is None else list(space.nodes),
-        "read_only_nodes": list(space.read_only_nodes),
+        "token_variable": env_names(instance.space.name)[1],
+        "registry": str(instance.registry),
     }, indent=2) + "\n")
     atomic_write_text(instance.compose, render_compose(base, instance))
     return token

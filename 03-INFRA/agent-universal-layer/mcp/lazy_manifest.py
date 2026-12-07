@@ -20,7 +20,7 @@ import lazy_env
 PURE_REFERENCE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-)?\}$")
 
 
-def machine_manifest(data: dict[str, Any]) -> dict[str, Any]:
+def machine_manifest(data: dict[str, Any], manifest_path: Path | None = None) -> dict[str, Any]:
     """The manifest this load must see: the servers on trial here, then this machine's own switches.
 
     Both are machine state read through the same engine package, and this is the order the renderer applies
@@ -39,6 +39,8 @@ def machine_manifest(data: dict[str, Any]) -> dict[str, Any]:
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     servers = dict(data.get("servers") or {})
+    if manifest_path is not None:
+        servers = _of_this_computer(servers, manifest_path)
     try:
         from nexgen_core import mcp_trials
 
@@ -52,6 +54,17 @@ def machine_manifest(data: dict[str, Any]) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - the gateway must serve without the engine package
         print(f"[lazy-mcp] machine-local MCP state ignored ({type(exc).__name__})", file=sys.stderr)
     return {**data, "servers": servers}
+
+
+def _of_this_computer(servers: dict[str, Any], manifest_path: Path) -> dict[str, Any]:
+    """The spaces and the role of this computer (`spaces.yaml` beside the manifest), the renderer's own answer."""
+    try:
+        from nexgen_core.spaces import node as spaces_node
+
+        return spaces_node.effective(servers, manifest_path)
+    except Exception as exc:  # noqa: BLE001 - a broken registry must never take the gateway down
+        print(f"[lazy-mcp] spaces registry ignored ({type(exc).__name__}); run 'nexgen doctor'", file=sys.stderr)
+        return servers
 
 
 def placement_module():
