@@ -34,6 +34,9 @@ COMMANDS = [
     "nexgen mcp check --json", "nexgen skills sync", "nexgen skills index", "nexgen skills adopt",
     "nexgen stack down", "nexgen import --from <cli>", "nexgen vault quarantine",
     "nexgen config authoritative_remote",
+    "nexgen doctor --fix --dry-run --json", "nexgen secret status --json", "nexgen secret list --json",
+    "nexgen skill add", "nexgen skill remove", "nexgen vault map --json", "nexgen info --json",
+    "nexgen pull", "nexgen vault publish", "nexgen modules set", "nexgen stack up",
 ]
 
 
