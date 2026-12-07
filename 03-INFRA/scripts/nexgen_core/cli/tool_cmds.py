@@ -6,9 +6,10 @@ stays its own module: this is just the hook into the dispatcher.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 
+from nexgen_core import apply_change
+from nexgen_core.cli import switch
 from nexgen_core.i18n import t
 
 
@@ -113,6 +114,7 @@ def _register_mcp_add(msub) -> None:
     a.add_argument("--readonly", action="store_true", help=t("Allowlist every tool of this (lazy) server as read-only"))
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Print the stub instead of writing"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    switch.add_no_sync(a)
     a.set_defaults(func=cmd_mcp_add)
 
 
@@ -162,12 +164,14 @@ def _register_mcp_inspection(msub) -> None:
     a.add_argument("state", choices=["on", "off"], help=t("on or off"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    switch.add_no_sync(a)
     a.set_defaults(func=cmd_mcp_target)
 
     a = msub.add_parser("remove", help=t("Remove one server from the manifest, with a backup"))
     a.add_argument("name", help=t("Server name in the manifest"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     a.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    switch.add_no_sync(a)
     a.set_defaults(func=cmd_mcp_remove)
 
     a = msub.add_parser("check", description=t("Start each CLI's gateway as that CLI would and compare what it serves with the plan (starts the backends)"))
@@ -256,6 +260,7 @@ def cmd_mcp_add(args) -> int:
         print(t("--eager and --lazy contradict each other: pick one (lazy is the default)"))
         return 2
 
+    dry = getattr(args, "dry_run", False)
     code, message = add_server(
         args.name,
         args.targets,
@@ -266,18 +271,16 @@ def cmd_mcp_add(args) -> int:
         env_pairs=list(args.env or []),
         lazy=not getattr(args, "eager", False),
         readonly=getattr(args, "readonly", False),
-        dry_run=getattr(args, "dry_run", False),
+        dry_run=dry,
     )
-    if getattr(args, "json", False):
-        from nexgen_core.cli import machine_out
-
-        dry = getattr(args, "dry_run", False)
-        return machine_out.finish(
-            code, {"name": args.name, "changed": not dry, "dry_run": dry, "message": message},
-            error=message, remedy=t("Fix what the message says, then run the same command again; 'nexgen doctor' checks the rest."),
-        )
-    print(message)
-    return code
+    listed = [name.strip() for name in str(args.targets or "all").split(",") if name.strip()]
+    only = listed[0] if len(listed) == 1 and listed[0] != "all" else None
+    payload = {"name": args.name, "changed": code == 0 and not dry, "dry_run": dry, "message": message} if code == 0 else None
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(only),
+        what=t("the connectors of {who}", who=only or t("every assistant")),
+        error_remedy=t("Fix what the message says, then run the same command again; 'nexgen doctor' checks the rest."),
+    )
 
 
 def cmd_mcp_try(args) -> int:
@@ -314,15 +317,6 @@ def cmd_mcp_plan(args) -> int:
     return mcp_plan.main(as_json=getattr(args, "json", False))
 
 
-def _emit_result(code: int, message: str, payload: dict | None, as_json: bool) -> int:
-    """One answer shape for the bot-facing verbs: JSON on success, the sentence on failure."""
-    if as_json and payload is not None:
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
-        return code
-    print(message, file=sys.stderr if code else sys.stdout)
-    return code
-
-
 def cmd_mcp_target(args) -> int:
     from nexgen_core.mcp_add import set_server_target
 
@@ -330,14 +324,22 @@ def cmd_mcp_target(args) -> int:
         args.name, args.cli, args.state == "on",
         dry_run=getattr(args, "dry_run", False),
     )
-    return _emit_result(code, message, payload, getattr(args, "json", False))
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(args.cli),
+        what=t("the connectors of {who}", who=args.cli),
+        error_remedy=t("See the server names with 'nexgen mcp plan', then run the command again."),
+    )
 
 
 def cmd_mcp_remove(args) -> int:
     from nexgen_core.mcp_add import remove_server
 
     code, message, payload = remove_server(args.name, dry_run=getattr(args, "dry_run", False))
-    return _emit_result(code, message, payload, getattr(args, "json", False))
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(None),
+        what=t("the connectors of every assistant"),
+        error_remedy=t("See the server names with 'nexgen mcp plan', then run the command again."),
+    )
 
 
 def cmd_mcp_check(args) -> int:

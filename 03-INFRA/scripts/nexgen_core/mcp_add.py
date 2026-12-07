@@ -273,8 +273,7 @@ def _insert_entry_impl(
         return 2, message
     shown = targets if targets is not None else entry.get("targets") or []
     done = t(
-        "{name} added to the manifest for {targets}. Backup: {backup}. "
-        "Run 'nexgen sync apply' to render it to the CLIs, then commit.",
+        "{name} added to the manifest for {targets}. Backup: {backup}.",
         name=name, targets=", ".join(shown), backup=_backup,
     )
     if adds_gateway:
@@ -410,8 +409,7 @@ def set_server_target(
     if not ok:
         return 2, message, None
     done = t(
-        "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}. "
-        "Run 'nexgen sync' to render it to the CLIs.",
+        "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.",
         name=name, state=state, cli=cli, targets=", ".join(updated) or t("(none)"), backup=backup,
     )
     return 0, done, payload
@@ -457,7 +455,7 @@ def remove_server(
     if not ok:
         return 2, message, None
     done = t(
-        "'{name}' removed from the manifest. Backup: {backup}. Run 'nexgen sync' to stop rendering it.",
+        "'{name}' removed from the manifest. Backup: {backup}.",
         name=name, backup=backup,
     )
     return 0, done, payload

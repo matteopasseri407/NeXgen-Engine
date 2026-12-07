@@ -368,11 +368,11 @@ MESSAGES: dict[str, str] = {
     "'{name}' is already {state} for {cli}: nothing written.": "'{name}' e' gia' {state} per {cli}: non ho scritto niente.",
     "dry run (nothing written): '{name}' would be {state} for {cli} (targets: {targets}).": "prova a vuoto (non ho scritto niente): '{name}' sarebbe {state} per {cli} (destinazioni: {targets}).",
     "cannot edit '{name}' safely: its 'targets' field is not a list this command owns; edit it by hand.": "non posso modificare '{name}' in sicurezza: il suo campo 'targets' non e' una lista che questo comando sappia riscrivere; correggilo a mano.",
-    "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}. Run 'nexgen sync' to render it to the CLIs.": "'{name}' ora e' {state} per {cli} (destinazioni: {targets}). Backup: {backup}. Lancia 'nexgen sync' per scriverlo nelle CLI.",
+    "'{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.": "'{name}' ora è {state} per {cli} (destinazioni: {targets}). Copia di sicurezza: {backup}.",
     "Remove one server from the manifest, with a backup": "Togli un server dal manifest, con un backup",
     "dry run (nothing written): '{name}' would be removed from the manifest.": "prova a vuoto (non ho scritto niente): '{name}' sarebbe tolto dal manifest.",
     "cannot find the block of '{name}' in the manifest; remove it by hand.": "non trovo il blocco di '{name}' nel manifest; toglilo a mano.",
-    "'{name}' removed from the manifest. Backup: {backup}. Run 'nexgen sync' to stop rendering it.": "'{name}' tolto dal manifest. Backup: {backup}. Lancia 'nexgen sync' per smettere di scriverlo nelle CLI.",
+    "'{name}' removed from the manifest. Backup: {backup}.": "'{name}' tolto dal manifest. Copia di sicurezza: {backup}.",
     "Turn one skill on or off for one CLI, in the skills manifest": "Accendi o spegni una skill per una sola CLI, nel manifest delle skill",
     "Skill name in the manifest": "Nome della skill nel manifest",
     "cannot read the skills manifest ({error}); fix it first": "non riesco a leggere il manifest delle skill ({error}); sistemalo prima",
@@ -386,7 +386,7 @@ MESSAGES: dict[str, str] = {
     "could not read the skills manifest ({error}).": "impossibile leggere il manifest delle skill ({error}).",
     "the new skills manifest would not load ({error}); nothing was written.": "il nuovo manifest delle skill non si carica ({error}); non ho scritto niente.",
     "could not write the skills manifest ({error}); nothing changed.": "impossibile scrivere il manifest delle skill ({error}); non e' cambiato niente.",
-    "skill '{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}. Run 'nexgen sync' to write the views.": "la skill '{name}' ora e' {state} per {cli} (destinazioni: {targets}). Backup: {backup}. Lancia 'nexgen sync' per scrivere le viste.",
+    "skill '{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.": "la skill '{name}' ora è {state} per {cli} (destinazioni: {targets}). Copia di sicurezza: {backup}.",
     "not checked: the vault directory does not exist": "non verificato: la cartella del Vault non esiste",
     '(none)': '(nessuno)',
     "Usage: render.py [--write CLI|--revert CLI|--reset CLI|--adopt CLI [--apply]|--inventory]\n  --write CLI      regenerate the CLI's MCP section from the manifest\n  --revert CLI     restore the CLI's config from its most recent backup\n  --reset CLI      backup + remove the config (antigravity/opencode only)\n  --adopt CLI      manifest stub for live servers outside the manifest (--apply to apply)\n  --inventory      list the MCP servers per CLI (read-only)": "Uso: render.py [--write CLI|--revert CLI|--reset CLI|--adopt CLI [--apply]|--inventory]\n  --write CLI      rigenera la sezione MCP della CLI dal manifest\n  --revert CLI     ripristina la config della CLI dal backup piu' recente\n  --reset CLI      backup + rimozione della config (solo antigravity/opencode)\n  --adopt CLI      stub manifest per i server vivi fuori manifest (--apply per applicare)\n  --inventory      elenca i server MCP per CLI (read-only)",
@@ -2187,4 +2187,38 @@ MESSAGES: dict[str, str] = {
         "Lancia 'nexgen vault groom' per vedere cosa farebbe, e 'nexgen doctor' se continua a fallire.",
     "Fix what the message says, then run the same command again; 'nexgen doctor' checks the rest.":
         "Correggi ciò che dice il messaggio, poi rilancia lo stesso comando; 'nexgen doctor' controlla il resto.",
+    "Change the manifest only; align later with 'nexgen sync'":
+        "Cambia solo il manifest; allinea dopo con 'nexgen sync'",
+    "Run 'nexgen sync' to align it now.":
+        "Lancia 'nexgen sync' per allinearlo adesso.",
+    'Aligned: {what}.':
+        'Allineato: {what}.',
+    'Not aligned yet ({reason}). {remedy}':
+        'Non ancora allineato ({reason}). {remedy}',
+    'dry run':
+        'prova a vuoto',
+    'nothing changed':
+        'non è cambiato niente',
+    "Run 'nexgen sync' when you are done to align it.":
+        "Quando hai finito lancia 'nexgen sync' per allineare.",
+    'the connectors of {who}':
+        'i connettori di {who}',
+    'every assistant':
+        'ogni assistente',
+    'the connectors of every assistant':
+        'i connettori di ogni assistente',
+    'the skills of every assistant':
+        'le skill di ogni assistente',
+    "'{cli}' has no connector file the engine writes.":
+        "'{cli}' non ha un file di connettori che il motore scrive.",
+    'could not write: {clis}':
+        'non sono riuscito a scrivere: {clis}',
+    '{cli} was not written':
+        '{cli} non è stato scritto',
+    "See the server names with 'nexgen mcp plan', then run the command again.":
+        "Guarda i nomi dei server con 'nexgen mcp plan', poi rilancia il comando.",
+    "See the skill names with 'nexgen skills list', then run the command again.":
+        "Guarda i nomi delle skill con 'nexgen skills list', poi rilancia il comando.",
+    '{name} added to the manifest for {targets}. Backup: {backup}.':
+        '{name} aggiunto al manifest per {targets}. Copia di sicurezza: {backup}.',
 }

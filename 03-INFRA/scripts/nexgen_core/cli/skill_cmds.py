@@ -6,8 +6,9 @@ a capability exists but can't be searched, it might as well not exist.
 from __future__ import annotations
 
 import json
-import sys
 
+from nexgen_core import apply_change
+from nexgen_core.cli import switch
 from nexgen_core.config import SKILL_TARGETS
 from nexgen_core.i18n import t
 
@@ -27,6 +28,7 @@ def register(sub) -> None:
     q.add_argument("state", choices=["on", "off"], help=t("on or off"))
     q.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     q.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
+    switch.add_no_sync(q)
     q.set_defaults(func=cmd_skill_target)
 
     q = ssub.add_parser("find", description=t("Search for a skill by name or description"))
@@ -87,11 +89,11 @@ def cmd_skill_target(args) -> int:
     code, message, payload = set_skill_target(
         args.name, args.cli, args.state == "on", dry_run=getattr(args, "dry_run", False),
     )
-    if getattr(args, "json", False) and payload is not None:
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
-        return code
-    print(message, file=sys.stderr if code else sys.stdout)
-    return code
+    return switch.settle(
+        args, code, message, payload, apply_change.align_skills,
+        what=t("the skills of every assistant"),
+        error_remedy=t("See the skill names with 'nexgen skills list', then run the command again."),
+    )
 
 
 def _forward(argv: list[str]) -> int:
