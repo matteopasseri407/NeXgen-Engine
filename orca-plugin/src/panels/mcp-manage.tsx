@@ -1,6 +1,6 @@
 // Modulo corto per aggiungere un server MCP dal pannello e avviso per le chiavi mancanti.
 // Non c'è mai un campo per inserire un segreto: al massimo il NOME della variabile d'ambiente,
-// mentre il valore si scrive sempre alla tastiera della macchina con `nexgen-secrets set`.
+// mentre il valore si scrive sempre alla tastiera della macchina con `nexgen secret set`.
 import { atom, Box, Button, Callout, Checkbox, Code, env, Input, plugin, RadioGroup, read, Row, set, Stack, Text } from 'orca'
 import { langOf, pick } from '../i18n'
 import type { CliInfo, McpAddInput, MissingKey, RemoveResult } from '../types'
@@ -121,7 +121,7 @@ export function MissingKeysBanner({ missingKeys }: { missingKeys: readonly Missi
             <Text size="xs" weight="semibold">
               {item.usedBy.length > 0 ? `${item.name} (${item.usedBy.join(', ')})` : item.name}
             </Text>
-            <Code>{`nexgen-secrets set ${item.name}`}</Code>
+            <Code>{`nexgen secret set ${item.name}`}</Code>
           </Stack>
         ))}
       </Stack>

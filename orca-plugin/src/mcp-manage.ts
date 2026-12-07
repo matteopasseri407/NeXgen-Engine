@@ -105,7 +105,7 @@ function readAddInput(
         ok: false,
         error: failed(
           pick(lang, 'Il campo chiave accetta solo il nome della variabile (es. FIRECRAWL_API_KEY), mai il valore segreto.', 'The key field only accepts the variable name (e.g. FIRECRAWL_API_KEY), never the secret value.'),
-          pick(lang, 'Scrivi il nome della variabile; il valore si inserisce poi con nexgen-secrets set alla tastiera.', 'Enter the variable name; set its value later with nexgen-secrets set at the keyboard.')
+          pick(lang, 'Scrivi il nome della variabile; il valore si inserisce poi con nexgen secret set alla tastiera.', 'Enter the variable name; set its value later with nexgen secret set at the keyboard.')
         )
       }
     }

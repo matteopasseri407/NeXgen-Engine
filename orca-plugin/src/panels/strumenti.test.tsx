@@ -226,7 +226,7 @@ test('mostra il nome della chiave mancante e come inserirla alla tastiera, mai u
 
   assert.ok(view.find({ text: /Chiavi mancanti/ }))
   assert.ok(view.find({ text: /FIRECRAWL_API_KEY/ }))
-  assert.ok(view.find({ text: 'nexgen-secrets set FIRECRAWL_API_KEY' }))
+  assert.ok(view.find({ text: 'nexgen secret set FIRECRAWL_API_KEY' }))
   assert.equal(view.findAll({ type: 'Input' }).every((input) => input.props.type !== 'password'), true)
   await view.unmount()
 })
