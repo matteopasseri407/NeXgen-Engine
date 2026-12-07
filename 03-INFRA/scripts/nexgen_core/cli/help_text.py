@@ -40,6 +40,9 @@ def argparse_in_catalog():
 def person_groups() -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
     """The commands a person types, by what they want to do."""
     return (
+        (t("Start"), (
+            ("init", t("Set this machine up the first time (one question, or none with --yes)")),
+        )),
         (t("See"), (
             ("plan", t("Show what sync would change, without changing anything")),
             ("doctor", t("Tell me if something is wrong, and how to fix it")),
@@ -113,6 +116,7 @@ def visible_commands(root: argparse.ArgumentParser) -> list[tuple[tuple[str, ...
     `bump` and the old names stay out of the way). `skill` and `skills` are one command, named `skills`.
     """
     top = {name.split()[0] for _title, rows in person_groups() for name, _ in rows} | {"vault", "secret", "skills", "mcp"}
+    from nexgen_local.cli import build_parser as lane_parser
     found: list[tuple[tuple[str, ...], argparse.ArgumentParser]] = []
 
     def walk(parser, path):
@@ -131,4 +135,8 @@ def visible_commands(root: argparse.ArgumentParser) -> list[tuple[tuple[str, ...
                     found.append((sub, child))
 
     walk(root, ())
+    # `local` hands its words to the lane's own parser: its three verbs are the visible commands.
+    lane = next(a for a in lane_parser()._actions if isinstance(a, argparse._SubParsersAction))
+    found = [item for item in found if item[0] != ("local",)]
+    found += [(("local", name), lane.choices[name]) for name in ("status", "use", "stop")]
     return found

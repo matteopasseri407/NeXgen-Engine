@@ -24,7 +24,9 @@ REPO = SCRIPTS_DIR.parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import updater  # noqa: E402
 from nexgen_core.cli import build_parser  # noqa: E402
+from nexgen_local.cli import build_parser as lane_parser  # noqa: E402
 
 SKILLS = REPO / "03-INFRA" / "agent-universal-layer" / "skills"
 
@@ -38,11 +40,8 @@ PAGES = sorted(
     + [SKILLS / "skills.manifest.yaml.example"]
 )
 
-#: `nexgen local ...` has its own parser (it lives outside the main one); `update` hands its flags on.
-LOCAL_VERBS = {"status", "use", "stop", "drive-propose", "drive-upload", "drive-mcp"}
-UPDATE_OPTIONS = {
-    "--check", "--yes", "--json", "--target", "--channel", "--unattended", "--set-unattended-ceiling", "--help", "-h",
-}
+#: `nexgen local ...` has its own parser (it lives outside the main one) and `update` hands its flags on:
+#: both are read from the parser that owns them, not from a list kept here.
 
 #: What the engine removed. A page names one only in a history it labels as history, listed here.
 RETIRED = {
@@ -95,9 +94,10 @@ def _check(command: str) -> str | None:
             break
         if word == "release":  # maintainers' own parser, delegated before this one
             return None
-        if word == "local":
-            verb = words[index + 1] if index + 1 < len(words) else ""
-            return None if verb in LOCAL_VERBS or verb.startswith(("-", "<", "[")) or not verb else f"no 'local {verb}'"
+        if word == "local" and index == 0:
+            parser = lane_parser()
+            index += 1
+            continue
         sub = next((a for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)
         if sub is None or word not in sub.choices:
             if sub is None:
@@ -106,7 +106,7 @@ def _check(command: str) -> str | None:
         parser = sub.choices[word]
         index += 1
     verb_path = words[:index]
-    allowed = UPDATE_OPTIONS if verb_path == ["update"] else _options(parser)
+    allowed = _options(updater.build_parser()) if verb_path == ["update"] else _options(parser)
     for word in words[index:]:
         if word.startswith("--") and "=" not in word and word.rstrip(",.;") not in allowed:
             return f"'{' '.join(['nexgen', *verb_path])}' takes no {word}"

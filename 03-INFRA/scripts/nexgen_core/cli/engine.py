@@ -65,7 +65,8 @@ def _register_sync(sub) -> None:
                    help=t("Ask the detailed questions: how many assistants, machines, where the services live"))
     p.add_argument("--local", action="store_true",
                    help=t("Single machine: no questions, no secrets, no remote required"))
-    p.add_argument("--check", action="store_true", help=t("Checks only: no questions and no writes"))
+    p.add_argument("--check", "--dry-run", dest="check", action="store_true",
+                   help=t("Checks only: no questions and no writes"))
     p.add_argument("--root", default=None, help=t("Vault root (default: the repository folder)"))
     p.set_defaults(func=cmd_init)
 

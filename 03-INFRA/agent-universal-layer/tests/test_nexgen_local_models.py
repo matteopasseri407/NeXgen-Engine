@@ -379,3 +379,33 @@ def test_the_text_output_is_plain_without_json(box: Box, capsys) -> None:
     assert "alpha" in capsys.readouterr().out
     assert cli.main(["status"]) == 0
     assert "alpha" in capsys.readouterr().out
+
+
+# --- --dry-run: say what would happen, start and stop nothing --------------------------------------
+
+
+def test_use_dry_run_says_what_it_would_do_and_starts_nothing(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha"), box.entry("beta"))
+    code, out = box.run(capsys, "use", "alpha", "--dry-run")
+    assert code == 0 and out["dry_run"] is True and out["action"] == "would-start"
+    assert out["model"] == "alpha" and out["would_stop"] == []
+    assert not _answers(box.ports["alpha"]) and not box.state_dir().exists()
+
+
+def test_use_dry_run_names_the_busy_model_like_the_real_command(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha", stop=True), box.entry("beta"))
+    box.run(capsys, "use", "alpha")
+    code, out = box.run(capsys, "use", "beta", "--dry-run")
+    assert code == 3 and out["error"] == "busy" and out["holder"] == "alpha"
+    code, out = box.run(capsys, "use", "beta", "--dry-run", "--force")
+    assert code == 0 and out["would_stop"] == ["alpha"]
+    assert _answers(box.ports["alpha"]) and not _answers(box.ports["beta"])
+
+
+def test_stop_dry_run_lists_what_answers_and_stops_nothing(box: Box, capsys) -> None:
+    box.declare(box.entry("alpha", stop=True), box.entry("beta"))
+    box.run(capsys, "use", "alpha")
+    code, out = box.run(capsys, "stop", "--dry-run")
+    assert code == 0 and out["dry_run"] is True and out["would_stop"] == ["alpha"] and out["stopped"] == []
+    assert _answers(box.ports["alpha"])
+

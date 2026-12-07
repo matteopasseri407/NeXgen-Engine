@@ -275,6 +275,11 @@ def stop(specs: list[ModelSpec]) -> Outcome:
     return Outcome(EXIT_OK, {"ok": True, "stopped": stopped})
 
 
+def stop_plan(specs: list[ModelSpec]) -> Outcome:
+    """`stop --dry-run`: the models that would be stopped. Starts, stops and writes nothing."""
+    return Outcome(EXIT_OK, {"ok": True, "dry_run": True, "stopped": [], "would_stop": answering(specs)})
+
+
 # --- starting -----------------------------------------------------------------------------------------
 
 
@@ -399,4 +404,21 @@ def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bo
     return Outcome(EXIT_OK, {
         "ok": True, "action": action, "model": spec.name, "opencode_model": spec.opencode_model,
         "until": until, "stopped": stopped,
+    })
+
+
+def use_plan(specs: list[ModelSpec], name: str, minutes: int, *, force: bool) -> Outcome:
+    """`use --dry-run`: what `use` would do, decided the same way and without doing it."""
+    spec = next((s for s in specs if s.name == name), None)
+    if spec is None:
+        known = ", ".join(s.name for s in specs)
+        return Outcome.failure(EXIT_INVALID, "unknown_model", t("Unknown model '{name}'; declared: {known}", name=name, known=known))
+    responding = answering(specs)
+    holder = _active_use(set(responding))
+    if holder and holder["model"] != spec.name and not force:
+        return _busy(spec.name, holder)
+    return Outcome(EXIT_OK, {
+        "ok": True, "dry_run": True, "model": spec.name, "minutes": minutes,
+        "action": "would-renew" if spec.name in responding else "would-start",
+        "would_stop": [other.name for other in specs if other.name != spec.name and other.name in responding],
     })

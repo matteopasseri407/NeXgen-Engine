@@ -2329,4 +2329,12 @@ MESSAGES: dict[str, str] = {
     "Unrecognized command: {cmd}\nUsage: nexgen skill [list|find|show|path|sync|index|validate] [--migrate-legacy]":
         "Comando non riconosciuto: {cmd}\nUso: nexgen skill [list|find|show|path|sync|index|validate] [--migrate-legacy]",
     "Local install": "Installazione locale",
+    "Start": "Iniziare",
+    "Set this machine up the first time (one question, or none with --yes)":
+        "Prepara questa macchina la prima volta (una domanda, o nessuna con --yes)",
+    "Would stop: {names}": "Fermerei: {names}",
+    "nothing is running": "niente è acceso",
+    "Would start {model}": "Avvierei {model}",
+    "Would keep {model} running": "Lascerei acceso {model}",
+    " and stop: {names}": " e fermerei: {names}",
 }

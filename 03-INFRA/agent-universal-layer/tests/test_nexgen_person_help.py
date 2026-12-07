@@ -44,12 +44,20 @@ def _entries(text: str) -> list[str]:
     return [line for line in body.splitlines() if line.startswith("  ") and line.strip()]
 
 
-def test_the_default_help_has_at_most_a_dozen_entries(capsys):
+def test_the_default_help_has_at_most_thirteen_entries(capsys):
+    """A dozen to work with, and `init` above them: the one line a person who just installed needs first."""
     text = _help(capsys, "--help")
-    assert 8 <= len(_entries(text)) <= 12, text
+    assert 8 <= len(_entries(text)) <= 13, text
 
 
-@pytest.mark.parametrize("command", ["plan", "doctor", "info", "sync", "update", "skills update", "mcp update",
+def test_the_default_help_starts_with_init(capsys):
+    text = _help(capsys, "--help")
+    first = [line for line in _entries(text)][0]
+    assert first.split()[0] == "init", text
+    assert text.index("Start") < text.index("See"), text
+
+
+@pytest.mark.parametrize("command", ["init", "plan", "doctor", "info", "sync", "update", "skills update", "mcp update",
                                      "mcp target", "skill target", "team", "orca plan", "vault push",
                                      "secret status", "local"])
 def test_the_help_names_each_command_a_person_needs(capsys, command):
@@ -197,7 +205,7 @@ def _visible():
 
 def test_every_visible_command_is_classified():
     known = conventions.WRITES | conventions.READS
-    unlisted = sorted(" ".join(p) for p in _visible() if p not in known and p[0] not in ("local",))
+    unlisted = sorted(" ".join(p) for p in _visible() if p not in known)
     assert not unlisted, f"classify these in cli/conventions.py (or hide them): {unlisted}"
 
 

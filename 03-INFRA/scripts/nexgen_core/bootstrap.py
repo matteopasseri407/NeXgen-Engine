@@ -289,7 +289,7 @@ def _parse_bootstrap_args(argv: list[str] | None) -> argparse.Namespace:
         prog="nexgen-bootstrap",
         description=t("Checks prerequisites, prepares the vault, and says what the next step is."),
     )
-    parser.add_argument("--check", action="store_true",
+    parser.add_argument("--check", "--dry-run", dest="check", action="store_true",
                         help=t("Checks only: no questions and no writes"))
     parser.add_argument("--yes", action="store_true",
                         help=t("Ask nothing: use the default answer to every question"))
