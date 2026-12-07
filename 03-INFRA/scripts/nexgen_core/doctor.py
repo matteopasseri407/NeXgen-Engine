@@ -116,7 +116,7 @@ from nexgen_core.checks.manifest_duplicates import check_duplicate_entries  # no
 from nexgen_core.checks.thirdparty_checks import check_thirdparty_last_update, check_thirdparty_updates  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.lock import LockTimeoutError, host_mutation  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.modules import prune_undeclared_modules  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.modules import external_paths, load_catalog, load_state_file, prune_undeclared_modules  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkout
     resolve_engine_root,
     resolve_home,
@@ -208,6 +208,28 @@ class Doctor:
                 *manifest_repairs.add_missing_engine_skills(self.vault_data, self.engine_root, dry_run=dry_run),
             ]
         except Exception:  # nexgen: allow reason="an unreadable manifest is reported by its own check; --fix must still print its report"
+            return []
+
+    def preview_fix(self) -> tuple[list[dict], list[dict]]:
+        """What `--fix` would do, read without writing: the edits to the person's files, then the remedies."""
+        repairs: list[dict] = []
+        if not readonly_reason(self.vault_data, home=self.home, engine_root=self.engine_root):
+            repairs = [{"file": "modules.state.yaml", "module": name} for name in self._undeclared_modules()]
+            repairs += self.manifest_repairs(dry_run=True)
+        report = self._diagnose(False)
+        remedies = [
+            {"id": item.id, "message": item.message} for item in report.outcomes
+            if (item.remedy and item.severity == Severity.BROKEN)
+            or (item.id == "orca.secrets_deposit" and item.severity in (Severity.WARN, Severity.BROKEN))
+        ]
+        return repairs, remedies
+
+    def _undeclared_modules(self) -> list[str]:
+        """The names `--fix` would drop from modules.state.yaml."""
+        try:
+            catalog = load_catalog(self.engine_root, external=external_paths(self.vault_data))
+            return sorted(name for name in load_state_file(self.vault_data) if name not in catalog)
+        except Exception:  # nexgen: allow reason="an unreadable state file is reported by the modules catalog check"
             return []
 
     def _diagnose(self, apply_remedies: bool) -> Report:
@@ -303,6 +325,9 @@ def _run_instruction_checks(run, vault: Path, home: Path) -> None:
 
 def describe_repair(item: dict) -> str:
     """One line for a manifest repair: what changed in which file, in the language of the person."""
+    if "module" in item:
+        return t("Would remove '{name}' from modules.state.yaml: the module catalog does not declare it.",
+                 name=item["module"])
     if "added" in item:
         return t("Added the engine skill '{name}' to {file}, with the targets of the example.",
                  name=item["added"], file=item["file"])

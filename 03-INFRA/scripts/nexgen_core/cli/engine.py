@@ -94,7 +94,7 @@ def _register_doctor(sub) -> None:
     p.add_argument("--timings", action="store_true",
                    help=t("Print how long each check took, slowest first"))
     p.add_argument("--dry-run", dest="dry_run", action="store_true",
-                   help=t("With --fix: list the manifest lines it would change and write nothing"))
+                   help=t("With --fix: list what it would change and write nothing"))
     p.set_defaults(func=cmd_doctor)
 
 
@@ -292,7 +292,9 @@ def cmd_doctor(args) -> int:
     from nexgen_core.doctor import Doctor, diagnose, render_report
 
     if getattr(args, "dry_run", False):
-        return _doctor_dry_run(Doctor().manifest_repairs(dry_run=True), as_json=args.json)
+        if not getattr(args, "fix", False):
+            return _refuse_dry_run(as_json=args.json)
+        return _doctor_dry_run(*Doctor().preview_fix(), as_json=args.json)
     report = diagnose(summary=args.summary, fix=args.fix)
     return render_report(
         report,
@@ -304,18 +306,34 @@ def cmd_doctor(args) -> int:
     )
 
 
-def _doctor_dry_run(repairs: list[dict], *, as_json: bool) -> int:
-    """`nexgen doctor --dry-run`: the manifest lines `--fix` would change, listed and not written."""
+def _refuse_dry_run(*, as_json: bool) -> int:
+    """A plain `doctor` only reads, so there is nothing to preview: say so instead of ignoring the option."""
+    error = t("'--dry-run' previews '--fix': without it the doctor only reads, so there is nothing to preview.")
+    remedy = t("Run 'nexgen doctor --fix --dry-run', or 'nexgen doctor' to read.")
+    if as_json:
+        from nexgen_core.cli import machine_out
+
+        machine_out.emit(machine_out.failure(error, remedy))
+    else:
+        print(error, remedy, sep=chr(10), file=sys.stderr)
+    return 2
+
+
+def _doctor_dry_run(repairs: list[dict], remedies: list[dict], *, as_json: bool) -> int:
+    """`nexgen doctor --fix --dry-run`: what `--fix` would change, listed and not written."""
     from nexgen_core.doctor import describe_repair
 
     if as_json:
-        print(json.dumps({"dry_run": True, "repairs": repairs}, ensure_ascii=False, indent=2))
+        print(json.dumps({"ok": True, "changed": False, "dry_run": True, "repairs": repairs, "remedies": remedies},
+                         ensure_ascii=False, indent=2))
         return 0
-    if not repairs:
-        print(t("Nothing in the manifests needs repair."))
+    if not repairs and not remedies:
+        print(t("'--fix' would change nothing."))
         return 0
     for item in repairs:
-        print(describe_repair(item))
+        print(safe_text(describe_repair(item)))
+    for item in remedies:
+        print(safe_text(t("Automatic remedy for [{id}]: {message}", id=item["id"], message=item["message"])))
     print(t("Nothing was written. Run 'nexgen doctor --fix' to make these changes."))
     return 0
 

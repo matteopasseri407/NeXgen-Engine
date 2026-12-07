@@ -185,12 +185,12 @@ def test_doctor_dry_run_lists_the_lines_and_the_json_has_them(tmp_path, monkeypa
                             state_dir=tmp_path / "state")
     monkeypatch.setattr(doctor_mod, "Doctor", lambda: doc)
 
-    assert engine.cmd_doctor(type("A", (), {"dry_run": True, "json": False})()) == 0
+    assert engine.cmd_doctor(type("A", (), {"dry_run": True, "fix": True, "json": False})()) == 0
     said = capsys.readouterr().out
     assert "gone-cli" in said and "line 7" in said and "nothing was written" in said.lower()
     assert _mcp(vault).read_text(encoding="utf-8") == MCP
 
-    assert engine.cmd_doctor(type("A", (), {"dry_run": True, "json": True})()) == 0
+    assert engine.cmd_doctor(type("A", (), {"dry_run": True, "fix": True, "json": True})()) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["dry_run"] is True and any(item["file"] == "mcp/manifest.yaml" for item in data["repairs"])
     i18n.set_language(None)

@@ -2265,9 +2265,6 @@ MESSAGES: dict[str, str] = {
         "Tolto {names} da '{key}' in {file}, riga {line}: il motore non li supporta più.",
     "Removed the row '{name}' from {file}: this engine no longer ships that skill.":
         "Tolta la riga '{name}' da {file}: questo motore non spedisce più quella skill.",
-    "With --fix: list the manifest lines it would change and write nothing":
-        "Con --fix: elenca le righe dei manifest che cambierebbe e non scrive niente",
-    "Nothing in the manifests needs repair.": "Nei manifest non c'è niente da riparare.",
     "Nothing was written. Run 'nexgen doctor --fix' to make these changes.":
         "Non ho scritto niente. Lancia 'nexgen doctor --fix' per fare queste modifiche.",
     '{message} ({count} times)':
@@ -2985,4 +2982,10 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen doctor --fix --dry-run' to see the change, then 'nexgen doctor --fix' and 'nexgen sync'.": "Lancia 'nexgen doctor --fix --dry-run' per vedere cosa cambia, poi 'nexgen doctor --fix' e 'nexgen sync'.",
     "Added the engine skill '{name}' to {file}, with the targets of the example.": "Aggiunta la skill del motore '{name}' a {file}, con i bersagli dell'esempio.",
     "'{owner}' is on and its skill '{skill}' is off. To turn it on: nexgen skill target {skill} --cli claude on (repeat for each CLI you use).": "'{owner}' è acceso e la sua skill '{skill}' è spenta. Per accenderla: nexgen skill target {skill} --cli claude on (ripeti per ogni CLI che usi).",
+    'With --fix: list what it would change and write nothing': 'Con --fix: elenca cosa cambierebbe e non scrive niente',
+    "'--dry-run' previews '--fix': without it the doctor only reads, so there is nothing to preview.": "'--dry-run' è l'anteprima di '--fix': senza, il doctor legge soltanto e non c'è niente da vedere in anteprima.",
+    "Run 'nexgen doctor --fix --dry-run', or 'nexgen doctor' to read.": "Lancia 'nexgen doctor --fix --dry-run', oppure 'nexgen doctor' per leggere.",
+    "'--fix' would change nothing.": "'--fix' non cambierebbe niente.",
+    'Automatic remedy for [{id}]: {message}': 'Rimedio automatico per [{id}]: {message}',
+    "Would remove '{name}' from modules.state.yaml: the module catalog does not declare it.": "Toglierei '{name}' da modules.state.yaml: il catalogo dei moduli non lo dichiara.",
 }
