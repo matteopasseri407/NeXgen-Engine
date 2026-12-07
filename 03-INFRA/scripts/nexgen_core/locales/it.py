@@ -56,6 +56,84 @@ MESSAGES: dict[str, str] = {
     "This is how an alert from the engine looks on this screen.":
         "Ecco come appare un avviso del motore su questo schermo.",
 
+    # --- Quello che la 4.0 ha ritirato e un aggiornamento toglie o nomina --
+    'OpenClaw: removed the hourly job {name}, which ran a command the engine no longer has':
+        'OpenClaw: tolto il job orario {name}, che lanciava un comando che il motore non ha più',
+    "OpenClaw: removed the engine's old plugin from {path}; restart the OpenClaw gateway if it is running":
+        'OpenClaw: tolto il vecchio plugin del motore da {path}; se il gateway di OpenClaw è acceso, riavvialo',
+    "OpenClaw: removed the engine's old plugin folder {path}":
+        'OpenClaw: tolta la vecchia cartella del plugin del motore {path}',
+    'Could not remove what an older version left for {name} ({error})':
+        'Non sono riuscito a togliere quello che una versione vecchia ha lasciato per {name} ({error})',
+    "{path} does not say it is the engine's plugin, so it was left in place":
+        "{path} non risulta essere il plugin del motore, quindi è rimasto dov'è",
+    "If you did not put it there, delete {path} and its 'nexgen' lines under plugins in {config}.":
+        "Se non l'hai messo tu, cancella {path} e le sue righe 'nexgen' sotto plugins in {config}.",
+    '{path} could not be read, so the old plugin was not removed':
+        '{path} non si legge, quindi il vecchio plugin non è stato tolto',
+    "Remove 'nexgen' from plugins.allow and plugins.entries in {config}, then run 'nexgen sync'.":
+        "Togli 'nexgen' da plugins.allow e plugins.entries in {config}, poi lancia 'nexgen sync'.",
+    'the old NeXgen plugin is still installed':
+        'il vecchio plugin di NeXgen è ancora installato',
+    "Run 'nexgen sync', then restart the OpenClaw gateway.":
+        "Lancia 'nexgen sync', poi riavvia il gateway di OpenClaw.",
+    'the hourly job {name} could not be removed ({reason})':
+        'il job orario {name} non è stato tolto ({reason})',
+    "Run 'openclaw cron list --all', then 'openclaw cron rm <id>' for the job {name}.":
+        "Lancia 'openclaw cron list --all', poi 'openclaw cron rm <id>' per il job {name}.",
+    'OpenClaw still carries pieces of an older NeXgen: {items}.':
+        'OpenClaw ha ancora pezzi di un NeXgen vecchio: {items}.',
+    'OpenClaw carries nothing from an older NeXgen':
+        'OpenClaw non ha niente di un NeXgen vecchio',
+    'Alerts have a webhook to go to':
+        'Gli avvisi hanno un webhook a cui andare',
+    'Set {name} to your webhook address as an environment variable of this user (Linux: a line in ~/.config/environment.d/nexgen.conf; Windows: setx), then sign in again.':
+        "Metti in {name} l'indirizzo del tuo webhook, come variabile d'ambiente di questo utente (Linux: una riga in ~/.config/environment.d/nexgen.conf; Windows: setx), poi rientra nella sessione.",
+    '{names} still set, but the engine no longer sends to Telegram and there is no webhook.':
+        "{names} ancora impostate, ma il motore non manda più a Telegram e non c'è un webhook.",
+    'Alerts from this machine reach nobody: it has no webhook and no desktop.':
+        'Gli avvisi di questa macchina non arrivano a nessuno: non ha né webhook né desktop.',
+    'Alerts show on this desktop':
+        'Gli avvisi compaiono su questo desktop',
+    'An older NeXgen server install left a sudo grant in {path}: some docker, apt, systemctl and journalctl commands still run as root without a password.':
+        'Una vecchia installazione server di NeXgen ha lasciato un permesso sudo in {path}: alcuni comandi docker, apt, systemctl e journalctl girano ancora come root senza password.',
+    'Remove it yourself: sudo rm {path}':
+        'Toglilo tu: sudo rm {path}',
+    'Claude Code: removed the old NeXgen plugin, which registered the guard, servers and skills twice':
+        'Claude Code: tolto il vecchio plugin di NeXgen, che registrava due volte guardia, server e skill',
+    'Claude Code may still load the old NeXgen plugin, so the guard, servers and skills run twice.':
+        'Claude Code potrebbe ancora caricare il vecchio plugin di NeXgen: guardia, server e skill girano due volte.',
+    "Run 'nexgen sync'. If this line stays, run: {commands}; then delete {path}.":
+        "Lancia 'nexgen sync'. Se la riga resta, lancia: {commands}; poi cancella {path}.",
+    "The 'usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.":
+        "Il comando 'usage' è stato tolto in NeXgen Engine 4.0: consumo e spesa dei piani li mostra Orca.",
+    "The 'bootstrap-alerts' verb was removed in NeXgen Engine 4.0, and nothing replaces it: nothing called it.":
+        "Il comando 'bootstrap-alerts' è stato tolto in NeXgen Engine 4.0 e niente lo sostituisce: non lo chiamava nessuno.",
+    "The 'tool quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.":
+        "Il comando 'tool quota' è stato tolto in NeXgen Engine 4.0: le quote dei provider le mostra Orca.",
+    "The 'tool usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.":
+        "Il comando 'tool usage' è stato tolto in NeXgen Engine 4.0: consumo e spesa dei piani li mostra Orca.",
+    "The 'mcp bridge' verb was removed in NeXgen Engine 4.0, and nothing replaces it: each CLI starts its own MCP servers.":
+        "Il comando 'mcp bridge' è stato tolto in NeXgen Engine 4.0 e niente lo sostituisce: ogni CLI avvia i suoi server MCP.",
+    "The 'local sup' verb was removed in NeXgen Engine 4.0: use Orca to supervise workers.":
+        "Il comando 'local sup' è stato tolto in NeXgen Engine 4.0: per sorvegliare i worker usa Orca.",
+    'Removed the old update notice from {path} (a copy of the file is beside it)':
+        "Tolto il vecchio avviso di aggiornamento da {path} (accanto c'è una copia del file)",
+    'Every new shell still starts the engine for the retired update notice: {paths}.':
+        "Ogni nuova shell avvia ancora il motore per l'avviso di aggiornamento ritirato: {paths}.",
+    "Delete the lines that run 'nexgen tool update-notifier' from those files.":
+        "Cancella da quei file le righe che lanciano 'nexgen tool update-notifier'.",
+    'Removed state files of retired features: {names}':
+        'Tolti i file di stato di funzioni ritirate: {names}',
+    "Recorded this machine's role as workstation: '{role}' no longer exists":
+        "Il ruolo di questa macchina ora è workstation: '{role}' non esiste più",
+    'The MCP server {names} still starts {wrapper}, which no longer exists.':
+        'Il server MCP {names} avvia ancora {wrapper}, che non esiste più.',
+    "In {path}, replace its command and args with: {command} (see docs/browser.md), then run 'nexgen sync'.":
+        "In {path} sostituisci il suo command e i suoi args con: {command} (vedi docs/it/browser.md), poi lancia 'nexgen sync'.",
+    'Removed {path}: it pointed at a script that no longer exists':
+        'Tolto {path}: puntava a uno script che non esiste più',
+
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":
         "Mostrami come appare un avviso su questo schermo",
