@@ -2930,7 +2930,7 @@ MESSAGES: dict[str, str] = {
     'Configuration': 'Configurazione',
     'Memory': 'Memoria',
     'AGENTS.md canonical bootstrap (universal rules)': 'AGENTS.md, le regole universali',
-    '4 Target Runtimes ({runtimes})': '4 assistenti di destinazione ({runtimes})',
+    '{count} Target Runtimes ({runtimes})': '{count} assistenti di destinazione ({runtimes})',
     'KnowledgeVault (CAS per-section lock, Git versioned)': 'KnowledgeVault (blocco per sezione, versionato in Git)',
     'MODULES (CATALOG & PER-MACHINE STATE)': 'MODULI (CATALOGO E STATO DI QUESTA MACCHINA)',
     'Active': 'Attivi',

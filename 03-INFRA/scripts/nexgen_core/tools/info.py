@@ -300,7 +300,7 @@ def _planes(info: dict[str, Any]) -> list[str]:
     # Section 1: The Three Planes
     out.append(f"  {C_EMERALD}{C_BOLD}{t('PLANES & RUNTIMES')}{C_RESET}")
     runtimes_str = ", ".join(info["runtimes"])
-    configured = t("4 Target Runtimes ({runtimes})", runtimes=f"{C_WHITE}{runtimes_str}{C_RESET}")
+    configured = t("{count} Target Runtimes ({runtimes})", count=len(info["runtimes"]), runtimes=f"{C_WHITE}{runtimes_str}{C_RESET}")
     out.append(f"  {_cell('Behavior')}{t('AGENTS.md canonical bootstrap (universal rules)')}")
     out.append(f"  {_cell('Configuration')}{configured}")
     out.append(f"  {_cell('Memory')}{t('KnowledgeVault (CAS per-section lock, Git versioned)')}")
