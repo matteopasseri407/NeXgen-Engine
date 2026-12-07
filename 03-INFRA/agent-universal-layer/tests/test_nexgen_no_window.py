@@ -31,10 +31,16 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import mcp_check, scheduler  # noqa: E402
+from nexgen_core import mcp_check, processes, scheduler  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="hidden consoles are a Windows behavior")
+
+
+@pytest.fixture(autouse=True)
+def _a_parent_without_a_console(monkeypatch):
+    """The case the flags exist for. Pytest usually has a console, where nothing is added."""
+    monkeypatch.setattr(processes, "_has_console", lambda: False)
 
 
 def test_no_window_kwargs_match_the_platform():
