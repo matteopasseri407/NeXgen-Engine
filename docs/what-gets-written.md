@@ -176,7 +176,7 @@ nothing to do.
 
 - OpenClaw: the hourly `nexgen-context-guard` job (with `openclaw cron rm`), `nexgen` in `plugins.allow` and
   `plugins.entries` of `openclaw.json` (a backup first), and `extensions/nexgen` only when its manifest says it is the
-  engine's. Restart the OpenClaw gateway afterwards.
+  engine's. Restart OpenClaw afterwards.
 - Claude Code: the `nexgen@nexgen-engine` plugin 3.x installed with `plugins.claude.enabled`, through `claude plugin`.
 - The update notice in `~/.bashrc`, `~/.zshrc`, `config.fish` and the PowerShell profile under `~/.config/powershell`:
   only the exact block, after a copy of the file.
@@ -186,7 +186,7 @@ nothing to do.
 
 `nexgen doctor` names what was left, with what to do about it. It also names what the engine never changes by itself:
 `/etc/sudoers.d/nexgen-agents` (removing it takes root), a manifest that still starts `playwright-human-safe.mjs`, and
-a machine whose alerts reach nobody (Telegram is gone; set `AGENT_ALERT_WEBHOOK_URL`).
+a machine whose alerts reach nobody (set `AGENT_ALERT_WEBHOOK_URL`).
 
 ## MULTI profile only: additional writes by the guard cycle (`nexgen sync`, `nexgen guard`, aliases `agent-sync apply`, `agent-sync guard`)
 

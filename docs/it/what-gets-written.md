@@ -159,7 +159,7 @@ toccata, e un secondo giro non trova niente da fare.
 
 - OpenClaw: il job orario `nexgen-context-guard` (con `openclaw cron rm`), `nexgen` in `plugins.allow` e
   `plugins.entries` di `openclaw.json` (prima una copia), ed `extensions/nexgen` solo quando il suo manifest dice che è
-  del motore. Dopo, riavvia il gateway di OpenClaw.
+  del motore. Dopo, riavvia OpenClaw.
 - Claude Code: il plugin `nexgen@nexgen-engine` che la 3.x installava con `plugins.claude.enabled`, tramite
   `claude plugin`.
 - L'avviso di aggiornamento in `~/.bashrc`, `~/.zshrc`, `config.fish` e nel profilo PowerShell sotto
@@ -170,7 +170,7 @@ toccata, e un secondo giro non trova niente da fare.
 
 `nexgen doctor` nomina ciò che è rimasto, con cosa fare. Nomina anche ciò che il motore non cambia mai da solo:
 `/etc/sudoers.d/nexgen-agents` (per toglierlo serve root), un manifest che avvia ancora `playwright-human-safe.mjs`, e
-una macchina i cui avvisi non arrivano a nessuno (Telegram non c'è più; imposta `AGENT_ALERT_WEBHOOK_URL`).
+una macchina i cui avvisi non arrivano a nessuno (imposta `AGENT_ALERT_WEBHOOK_URL`).
 
 ## Solo profilo MULTI: scritture aggiuntive del ciclo di guardia (`nexgen sync`, `nexgen guard`, alias `agent-sync apply`, `agent-sync guard`)
 
