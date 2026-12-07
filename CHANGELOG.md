@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-12-08
+
 ### Added
 
 - `nexgen mcp plan --inside` lists the servers behind `lazy-mcp`, one short line each: calls and last use on this machine, missing variables by name, and what each is for. `--json` adds the known tool names. No server is started.
