@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -113,5 +114,45 @@ def check_codex_desktop_skew() -> CheckOutcome | None:
             "ChatGPT desktop bundles Codex {desktop} but the codex CLI is {cli}; both read the same ~/.codex, "
             "so each may run settings the other does not understand.",
             desktop=bundled_version, cli=cli_version,
+        ),
+    )
+
+
+EXTENSION_TOKEN = "PLAYWRIGHT_MCP_EXTENSION_TOKEN"
+
+
+def _has_screen() -> bool:
+    """Whether this machine has a desktop a browser can open on: any Windows or Mac, a Linux with a display."""
+    return sys.platform in ("win32", "darwin") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
+def check_browser_extension_token(vault_data: Path, home: Path | None = None) -> CheckOutcome | None:
+    """Tells a machine with a screen what to do once for the browser, when the optional token is not set.
+
+    The Playwright server attaches to the person's own Chrome through the "Playwright Extension" and asks
+    for approval on the first connection. The token only saves approving every time, so its absence is a
+    reminder, never a failure. Only the name is looked up, never the value. A server without a screen has
+    no Chrome to attach to, so the check says nothing there, and nothing when the server is switched off.
+    """
+    from nexgen_core.checks.security_checks import _token_present
+    from nexgen_core.config import load_mcp_manifest
+
+    if not _has_screen():
+        return None
+    manifest = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+    try:
+        server = load_mcp_manifest(manifest).get("servers", {}).get("playwright")
+    except Exception:  # noqa: BLE001  # nexgen: allow reason="mcp.manifest_valid owns reporting a broken manifest; a reminder has nothing to add"
+        return None
+    if not isinstance(server, dict) or server.get("enabled") is False or _token_present(server, EXTENSION_TOKEN, home):
+        return None
+    return CheckOutcome(
+        id="desktop.browser_extension",
+        severity=Severity.WARN,
+        message=t("The browser attaches to your own Chrome through the Playwright Extension, and no token for it is set."),
+        action=t(
+            "Once per computer: install the \"Playwright Extension\" in Chrome, and approve the connection the first "
+            "time the agent opens the browser. The token ({name}) is optional: it only saves approving every time.",
+            name=EXTENSION_TOKEN,
         ),
     )

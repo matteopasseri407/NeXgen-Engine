@@ -1330,6 +1330,12 @@ MESSAGES: dict[str, str] = {
         'Non riesco a leggere la versione di Codex di {which}, quindi app desktop e CLI non sono stati confrontati.',
     'the one bundled in ChatGPT desktop':
         'quella inclusa in ChatGPT desktop',
+    "The browser attaches to your own Chrome through the Playwright Extension, and no token for it is set.":
+        "Il browser si collega al tuo Chrome tramite l'estensione Playwright, e non c'è nessun token impostato.",
+    "Once per computer: install the \"Playwright Extension\" in Chrome, and approve the connection the first "
+    "time the agent opens the browser. The token ({name}) is optional: it only saves approving every time.":
+        "Una volta per computer: installa l'estensione \"Playwright Extension\" in Chrome e approva la connessione "
+        "la prima volta che l'agente apre il browser. Il token ({name}) è facoltativo: serve solo a non approvare ogni volta.",
     'the codex CLI':
         'la CLI codex',
     'ChatGPT desktop and the codex CLI run the same Codex version ({version})':
