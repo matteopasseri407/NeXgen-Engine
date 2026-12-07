@@ -26,6 +26,7 @@ from pathlib import Path
 
 from nexgen_core import scheduler_path
 from nexgen_core.i18n import t
+from nexgen_core.retired_update_check import remove_update_check_files
 from nexgen_core.scheduler_startup import _install_startup_fallback
 from nexgen_core.scheduler_templates import (
     _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE,
@@ -489,6 +490,7 @@ def install_scheduler(
     log: Callable[[str], None] = print,
 ) -> bool:
     """Cross-platform dispatcher: systemd on POSIX, scheduled task on Windows."""
+    remove_update_check_files(home, log)
     if IS_WINDOWS:
         return install_scheduled_task(
             home=home, engine_root=engine_root, vault_data=vault_data, vault=vault, branch=branch, log=log
