@@ -304,6 +304,7 @@ def _scheduled_task_invokes_wrapper(task_name: str, wrapper_path: Path) -> bool:
 #: stub that does nothing, so both are debris a sync removes when it finds them.
 LEGACY_UPDATE_CHECK_TASK = "NeXgen Engine Update Check"
 LEGACY_UPDATE_CHECK_WRAPPER = "nexgen-update-check-hidden.vbs"
+LEGACY_CHROME_TASK = "NeXgen Agent Chrome"  # the on-demand task the retired agent-chrome created
 
 
 def _delete_scheduled_task(task_name: str) -> bool:
@@ -318,7 +319,9 @@ def _delete_scheduled_task(task_name: str) -> bool:
 
 
 def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
-    """Drops the retired update-check task and the VBS it launched, if either is here."""
+    """Drops the retired update-check task and the VBS it launched, and the retired Chrome task, if any is here."""
+    if _delete_scheduled_task(LEGACY_CHROME_TASK):
+        log(f"scheduled-task: removed the retired '{LEGACY_CHROME_TASK}' task")
     removed_task = _delete_scheduled_task(LEGACY_UPDATE_CHECK_TASK)
     wrapper = home / ".local" / "state" / LEGACY_UPDATE_CHECK_WRAPPER
     if wrapper.is_file() or wrapper.is_symlink():

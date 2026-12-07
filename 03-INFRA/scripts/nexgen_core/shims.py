@@ -31,7 +31,6 @@ LEGACY_ALIASES: dict[str, list[str]] = {
     "vault-map": ["vault", "map"],
     "agent-now": ["tool", "now"],
     "agent-open-folder": ["tool", "open"],
-    "agent-chrome": ["tool", "chrome"],
     "nexgen-update": ["update"],
     "skills-sync": ["skill"],
     "agent-skill": ["skill"],

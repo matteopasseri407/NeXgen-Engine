@@ -272,7 +272,6 @@ def _copy_engine_scripts(sandbox: Sandbox) -> None:
         "agent-sync.sh", "agent-sync.ps1", "agent_sync.py", "agent-skill.py", "skills-sync.py",
         "check_required_rules.py",
         "agent-doctor.sh", "agent-doctor.ps1",
-        "agent-chrome.sh", "agent-chrome.ps1",
         "vault-push.sh", "vault-push.ps1", "vault-groom.sh", "vault-groom.ps1",
         "vault_groom_audit.py", "agent-now.sh", "agent-now.ps1", "agent-open-folder.sh", "agent-open-folder.ps1",
         "nexgen-update.sh", "nexgen-update.ps1",
