@@ -1,13 +1,14 @@
 // Dati di prova per i test e per `orca plugin check`: sono la forma di una risposta vera,
 // accorciata a poche voci. Non contengono percorsi personali.
-import type { Stato, Strumenti } from '../types'
+import type { Aggiornamenti, OrcaPrep, Stato, Strumenti } from '../types'
 
 export const statoOk: Stato = {
   engine: {
     found: true,
     path: 'C:\\Users\\esempio\\.local\\bin\\nexgen.cmd',
     how: 'launcher',
-    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd']
+    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd'],
+    refused: null
   },
   error: null,
   version: '3.4.0',
@@ -44,7 +45,8 @@ export const statoAssente: Stato = {
     found: false,
     path: null,
     how: null,
-    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd', 'C:\\Users\\esempio\\.local\\bin\\nexgen.exe']
+    tried: ['C:\\Users\\esempio\\.local\\bin\\nexgen.cmd', 'C:\\Users\\esempio\\.local\\bin\\nexgen.exe'],
+    refused: null
   },
   error: null,
   version: null,
@@ -80,12 +82,25 @@ export const strumentiOk: Strumenti = {
       note: null
     }
   ],
+  switches: { available: true, note: null },
   waitingKey: ['firecrawl'],
   trials: [],
   problems: [],
   skills: [
-    { name: 'agent-layer-sync', origin: 'motore', mode: 'sempre', state: 'pronta' },
-    { name: 'vault-save', origin: 'vault', mode: 'a richiesta', state: 'pronta' }
+    {
+      name: 'agent-layer-sync',
+      origin: 'motore',
+      mode: 'sempre',
+      state: 'pronta',
+      cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on' }
+    },
+    {
+      name: 'vault-save',
+      origin: 'vault',
+      mode: 'a richiesta',
+      state: 'pronta',
+      cells: { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off' }
+    }
   ],
   skillsOutside: 0
 }
@@ -94,9 +109,53 @@ export const strumentiAssente: Strumenti = {
   engine: statoAssente.engine,
   error: null,
   rows: [],
+  switches: { available: false, note: null },
   waitingKey: [],
   trials: [],
   problems: [],
   skills: [],
   skillsOutside: 0
+}
+
+/** Un motore di una versione che non ha ancora gli interruttori. */
+export const strumentiVecchio: Strumenti = {
+  ...strumentiOk,
+  switches: { available: false, note: 'Gli interruttori servono NeXgen 4.0.' }
+}
+
+export const aggiornamentiNuovo: Aggiornamenti = {
+  engine: {
+    ok: true,
+    value: {
+      current: '4.0.0',
+      latest: '4.1.0',
+      available: true,
+      notes: ['Cambiato: il pannello ora governa gli interruttori.']
+    }
+  },
+  skills: {
+    ok: true,
+    value: [
+      { kind: 'skill', name: 'pdf-tools', state: 'current', reason: null },
+      { kind: 'skill', name: 'seo-helper', state: 'waiting', reason: 'Lo script è cambiato dopo l\'ultima approvazione.' },
+      { kind: 'skill', name: 'old-notes', state: 'retired', reason: null }
+    ]
+  },
+  mcp: { ok: true, value: [{ kind: 'mcp', name: 'maps', state: 'current', reason: null }] }
+}
+
+export const aggiornamentiVecchio: Aggiornamenti = {
+  engine: { ok: false, message: 'invalid choice', outdated: true },
+  skills: { ok: false, message: 'invalid choice', outdated: true },
+  mcp: { ok: false, message: 'invalid choice', outdated: true }
+}
+
+export const orcaPiano: OrcaPrep = {
+  ok: true,
+  steps: [
+    { id: 'orca', status: 'done', who: 'person', command: 'Install Orca from https://orca.dev and open it once', note: 'Orca 1.4.248' },
+    { id: 'server-secrets', status: 'not-applicable', who: 'person', command: 'nexgen doctor --json --summary', note: '' },
+    { id: 'panel', status: 'todo', who: 'person', command: 'orca plugin install nexgen.panel', note: 'Orca chiede alla persona di approvarlo.' },
+    { id: 'team', status: 'todo', who: 'bot', command: 'nexgen team offer', note: '' }
+  ]
 }

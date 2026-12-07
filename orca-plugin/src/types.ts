@@ -15,6 +15,8 @@ export type Engine = {
   how: string | null
   /** Ogni percorso provato, in ordine. Serve a dire cosa fare quando non si trova. */
   tried: string[]
+  /** Perché il percorso scritto in Impostazioni non è stato usato, se non è un file `nexgen`. */
+  refused: string | null
 }
 
 /** Un giro di guardia completato: è l'ultimo momento in cui la macchina è stata allineata. */
@@ -67,13 +69,19 @@ export type SkillRow = {
   origin: string
   mode: string
   state: string
+  /** Cosa vede ogni CLI della skill; null quando il motore non lo dice. */
+  cells: Record<CliKey, CliState> | null
 }
+
+/** Se gli interruttori si possono usare con il motore che c'è su questa macchina. */
+export type Switches = { available: boolean; note: string | null }
 
 /** La risposta del pannello "Strumenti e skill". */
 export type Strumenti = {
   engine: Engine
   error: string | null
   rows: ToolRow[]
+  switches: Switches
   /** Le voci che aspettano una variabile d'ambiente per accendersi. */
   waitingKey: string[]
   /** Le voci in prova su questa macchina, con quanto resta. */
@@ -83,3 +91,97 @@ export type Strumenti = {
   skills: SkillRow[]
   skillsOutside: number
 }
+
+/** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */
+export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on: boolean }
+
+/**
+ * La risposta a una prova o a un'esecuzione. `sentence` è una frase già pronta da mostrare;
+ * quando va male c'è anche il rimedio.
+ */
+export type ToggleResult =
+  | { ok: true; changed: boolean; sentence: string; needsSync: boolean }
+  | { ok: false; sentence: string; remedy: string }
+
+/**
+ * Quello che `mcp target` e `skill target` stampano con --json (scritto dal motore, ramo
+ * interruttori). Il lettore in readers.ts accetta anche una risposta a cui manca qualcosa.
+ */
+export type TargetPayload = {
+  name: string
+  cli: string
+  before: boolean | null
+  after: boolean | null
+  changed: boolean
+  needsSync: boolean
+}
+
+// --- Aggiornamenti ---------------------------------------------------------------------
+// Le forme di `update --check --json`, `skills update --check --json` e `mcp update --check
+// --json` non sono ancora scritte da nessun ramo del motore. Il pannello conosce solo queste
+// tre, e le legge con i lettori tolleranti di readers.ts: se il motore le fissa in un altro
+// modo, si cambia quel file e questi tipi.
+
+/** Il motore: la versione che c'è e, se c'è, quella nuova. */
+export type EngineUpdate = {
+  current: string | null
+  latest: string | null
+  available: boolean
+  /** Le righe del registro delle modifiche, se il motore le manda (al massimo otto). */
+  notes: string[]
+}
+
+/** Aggiornata, in attesa di un sì, ritirata dal suo autore; `unknown` quando il motore dice altro. */
+export type ThirdState = 'current' | 'waiting' | 'retired' | 'unknown'
+
+/** Una skill o un server di terzi. */
+export type ThirdItem = {
+  kind: 'skill' | 'mcp'
+  name: string
+  state: ThirdState
+  /** Il motivo scritto dal motore, per esempio perché aspetta. */
+  reason: string | null
+}
+
+/** Il risultato di un controllo che può fallire da solo, senza fermare gli altri. */
+export type Checked<T> = { ok: true; value: T } | { ok: false; message: string; outdated: boolean }
+
+/** La risposta della sezione "Aggiornamenti". */
+export type Aggiornamenti = {
+  engine: Checked<EngineUpdate>
+  skills: Checked<ThirdItem[]>
+  mcp: Checked<ThirdItem[]>
+}
+
+/** Un passo dell'aggiornamento del motore, mentre avanza. */
+export type UpdateStep = { label: string; status: 'running' | 'ok' | 'failed' }
+
+/** La risposta al clic su "Aggiorna": l'aggiornamento parte in secondo piano e dura più di una richiesta. */
+export type UpdateStart = { ok: true } | { ok: false; sentence: string; remedy: string }
+
+export type UpdateRun =
+  | { ok: true; sentence: string; steps: UpdateStep[] }
+  | { ok: false; sentence: string; remedy: string; steps: UpdateStep[] }
+
+/** Cosa si chiede a proposito di una voce di terzi. */
+export type ThirdInput = { kind: 'skill' | 'mcp'; name: string }
+
+/** Il testo di "cosa cambia", oppure l'esito di "approva". */
+export type ThirdResult =
+  | { ok: true; text: string }
+  | { ok: false; sentence: string; remedy: string }
+
+// --- Preparazione di Orca ------------------------------------------------------------
+
+/** Un passo di `nexgen orca plan --json`. */
+export type OrcaStep = {
+  id: string
+  status: 'done' | 'todo' | 'not-applicable'
+  who: 'bot' | 'person'
+  command: string
+  note: string
+}
+
+export type OrcaPrep =
+  | { ok: true; steps: OrcaStep[] }
+  | { ok: false; message: string; outdated: boolean }

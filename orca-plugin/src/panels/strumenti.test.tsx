@@ -1,32 +1,131 @@
 // `orca plugin test .` esegue questo file in Node, con lo stesso runtime che usa Orca.
-import { assert, mockHost, mount, test } from 'orca/testing'
+import { assert, hostError, mockHost, mount, test } from 'orca/testing'
 import * as panel from './strumenti'
-import { strumentiAssente, strumentiOk } from './fixtures'
+import { strumentiAssente, strumentiOk, strumentiVecchio } from './fixtures'
+import type { ToggleInput, ToggleResult } from '../types'
 
-test('una riga per server, con le quattro CLI', async () => {
+const switchOf = (kind: string, name: string, cli: string) => ({ testId: `${kind}:${name}:${cli}` })
+
+test('una scheda per strumento e per skill, con un interruttore per CLI', async () => {
   const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
   const view = await mount(panel, { host })
 
-  assert.ok(view.find({ text: '3 voci' }))
-  const tables = view.findAll({ type: 'Table' })
-  assert.equal(tables.length, 2)
-
-  const server = tables[0]?.props.rows as { key: string; cells: Record<string, unknown> }[]
-  assert.equal(server.length, 3)
-  assert.equal(server[0]?.cells.name, 'firecrawl')
-  assert.equal(server[0]?.cells.claude, 'richiesta')
-  assert.equal(server[2]?.cells.claude, 'acceso')
-  assert.equal(server[0]?.cells.antigravity, 'richiesta')
-
-  assert.ok(view.find({ text: /Aspettano una chiave: firecrawl/ }))
-
-  const skills = tables[1]?.props.rows as { key: string; cells: Record<string, unknown> }[]
-  assert.equal(skills.length, 2)
-  assert.equal(skills[0]?.cells.origin, 'motore')
-  assert.equal(skills[1]?.cells.mode, 'a richiesta')
-
+  assert.equal(view.findAll({ type: 'Switch' }).length, (3 + 2) * 4)
+  assert.equal(view.findAll({ type: 'Table' }).length, 0, 'niente tabelle larghe')
+  assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'claude')), true)
+  assert.equal(view.valueOf(switchOf('skill', 'vault-save', 'opencode')), false)
+  assert.ok(view.find({ text: 'aspetta FIRECRAWL_API_KEY' }))
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('un clic prova a vuoto, dice cosa cambia, e solo dopo il sì scrive', async () => {
+  const seen: string[] = []
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'interruttore.prova': (input: ToggleInput): ToggleResult => {
+        seen.push(`prova ${input.kind} ${input.name} ${input.cli} ${input.on}`)
+        return { ok: true, changed: true, needsSync: true, sentence: 'Codex spegnerà il server firecrawl. Le altre CLI restano come sono.' }
+      },
+      'interruttore.applica': (input: ToggleInput): ToggleResult => {
+        seen.push(`applica ${input.kind} ${input.name} ${input.cli} ${input.on}`)
+        return { ok: true, changed: true, needsSync: true, sentence: 'Fatto: il server firecrawl ora è spento per Codex.' }
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+
+  await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
+  assert.deepEqual(seen, ['prova mcp firecrawl codex false'])
+  assert.ok(view.find({ text: /Codex spegnerà il server firecrawl/ }))
+  assert.equal(view.find(switchOf('mcp', 'firecrawl', 'codex'))?.props.checked, true, 'non cambia finché non confermi')
+
+  await view.press({ type: 'Button', text: 'Sì, spegni' })
+  assert.deepEqual(seen, ['prova mcp firecrawl codex false', 'applica mcp firecrawl codex false'])
+  assert.ok(view.find({ text: /Fatto: il server firecrawl ora è spento per Codex/ }))
+  assert.ok(view.find({ text: 'nexgen sync' }), 'dice come averlo subito')
+  assert.equal(host.callsOf('plugin.request').length, 4, 'prova, applica, e due letture dell elenco')
+  await view.unmount()
+})
+
+test('annullare non scrive niente', async () => {
+  let wrote = false
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'interruttore.prova': { ok: true, changed: true, needsSync: true, sentence: 'Claude accenderà la skill vault-save.' },
+      'interruttore.applica': () => {
+        wrote = true
+        return { ok: true, changed: true, needsSync: true, sentence: '' }
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+  await view.toggle(switchOf('skill', 'vault-save', 'opencode'))
+  await view.press({ type: 'Button', text: 'Annulla' })
+  assert.equal(wrote, false)
+  assert.equal(view.find({ text: 'Sì, accendi' }), null)
+  await view.unmount()
+})
+
+test('quando il motore rifiuta, il pannello dice la sua frase e il rimedio', async () => {
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'interruttore.prova': {
+        ok: false,
+        sentence: "nessun server chiamato 'firecrawl' nel manifest",
+        remedy: 'Premi Rileggi per rileggere l\'elenco.'
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+  await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
+  assert.ok(view.find({ text: "nessun server chiamato 'firecrawl' nel manifest" }))
+  assert.ok(view.find({ text: /Premi Rileggi per rileggere/ }))
+  assert.equal(view.find({ text: 'Sì, spegni' }), null)
+  await view.unmount()
+})
+
+test('già così: lo dice e non chiede conferma', async () => {
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'interruttore.prova': { ok: true, changed: false, needsSync: false, sentence: 'Il server firecrawl è già spento per Codex: non cambia niente.' }
+    }
+  })
+  const view = await mount(panel, { host })
+  await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
+  assert.ok(view.find({ text: /già spento per Codex/ }))
+  assert.equal(view.find({ text: /^Sì,/ }), null)
+  await view.unmount()
+})
+
+test('se la richiesta al plugin salta, non resta una traccia: una frase e cosa fare', async () => {
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'interruttore.prova': () => {
+        throw hostError('action_failed', 'il plugin è fermo')
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+  await view.toggle(switchOf('mcp', 'firecrawl', 'codex'))
+  assert.ok(view.find({ text: /il plugin è fermo/ }))
+  assert.ok(view.find({ text: /Chiudi e riapri il pannello/ }))
+  await view.unmount()
+})
+
+test('con un motore vecchio gli interruttori restano spenti e la riga dice perché', async () => {
+  const host = mockHost({ requests: { 'strumenti.get': strumentiVecchio } })
+  const view = await mount(panel, { host })
+  assert.ok(view.find({ text: 'Gli interruttori servono NeXgen 4.0.' }))
+  const switches = view.findAll({ type: 'Switch' })
+  assert.equal(switches.length, 20)
+  assert.ok(switches.every((item) => item.disabled))
   await view.unmount()
 })
 

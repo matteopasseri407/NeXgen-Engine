@@ -2,28 +2,44 @@
 // quindi qui bastano le firme. Il worker gira in Node, con l'accesso dell'utente.
 declare const process: {
   platform: string
+  execPath: string
+  cwd(): string
   env: Record<string, string | undefined>
 }
 
 declare module 'node:fs' {
   export function existsSync(path: string): boolean
   export function readFileSync(path: string, encoding: 'utf8'): string
+  // Solo per i test: la cartella temporanea con il `nexgen` finto.
+  export function mkdtempSync(prefix: string): string
+  export function writeFileSync(path: string, data: string, options?: { mode?: number }): void
+  export function rmSync(path: string, options: { recursive: boolean; force: boolean }): void
+}
+
+declare module 'node:os' {
+  export function tmpdir(): string
+}
+
+declare module 'node:path' {
+  export function join(...parts: string[]): string
 }
 
 declare module 'node:child_process' {
-  export function execFile(
+  type Stream = { on(event: 'data', handler: (chunk: unknown) => void): unknown }
+  type Child = {
+    stdout: Stream
+    stderr: Stream
+    kill(): unknown
+    on(event: 'error', handler: (error: Error) => void): unknown
+    on(event: 'close', handler: (code: number | null) => void): unknown
+  }
+  /** Mai con una shell: il file e gli argomenti vanno separati. */
+  export function spawn(
     file: string,
     args: readonly string[],
-    options: {
-      timeout?: number
-      maxBuffer?: number
-      windowsHide?: boolean
-    },
-    callback: (error: Error | null, stdout: string, stderr: string) => void
-  ): unknown
-  export function exec(
-    command: string,
-    options: { timeout?: number; maxBuffer?: number; windowsHide?: boolean },
-    callback: (error: Error | null, stdout: string, stderr: string) => void
-  ): unknown
+    options: { windowsHide?: boolean; windowsVerbatimArguments?: boolean }
+  ): Child
 }
+
+declare function setTimeout(handler: () => void, ms: number): unknown
+declare function clearTimeout(handle: unknown): void

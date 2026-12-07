@@ -8,15 +8,11 @@ test('racconta versione, allineamento e doctor', async () => {
   const view = await mount(panel, { host })
 
   assert.ok(view.find({ text: '3.4.0' }), 'la versione del motore')
-  assert.ok(view.find({ text: /rifarebbe una cosa/ }), 'le cose da rifare')
-  assert.ok(view.find({ text: /53 passati, 13 avvisi/ }), 'il verdetto del doctor')
-  assert.equal(view.find({ type: 'Callout' })?.props.title, "C'è qualcosa da rifare")
-
-  // La tabella la disegna Orca: le righe stanno nelle props, non nel testo.
-  const table = view.find({ type: 'Table' })
-  const rows = table?.props.rows as { key: string; cells: Record<string, unknown> }[]
-  assert.equal(rows.length, 4)
-  assert.equal(rows[0]?.cells.cli, 'Claude')
+  assert.ok(view.find({ text: /sistemerà una cosa/ }), 'le cose da sistemare')
+  assert.ok(view.find({ text: /53 a posto, 13 da guardare/ }), 'il verdetto del controllo')
+  assert.equal(view.findAll({ type: 'Table' }).length, 0, 'niente tabelle larghe')
+  assert.ok(view.find({ text: 'Claude' }))
+  assert.ok(view.find({ text: '2 accesi, 24 a richiesta, 0 spenti' }))
 
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])
