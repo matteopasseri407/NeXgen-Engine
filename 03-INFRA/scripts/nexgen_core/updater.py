@@ -44,7 +44,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -64,7 +63,7 @@ from nexgen_core.updater_errors import (  # noqa: E402,F401
 from nexgen_core.updater_view import ModuleView  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
-from nexgen_core import update_channel, update_window, updater_exec, updater_lock, updater_memory, updater_merge, updater_repo, updater_rollback, updater_steps  # noqa: E402
+from nexgen_core import update_channel, update_window, updater_checks, updater_exec, updater_lock, updater_memory, updater_merge, updater_repo, updater_rollback, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report, StepLog  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
@@ -181,15 +180,7 @@ def _roll_back(exc: PostMergeError, *, entry: list[str], data_repo: Path, pin_fi
 
 
 def _doctor(entry: list[str], *, data_repo: Path) -> tuple[int | None, int]:
-    result = _run([*entry, "doctor", "--summary"], cwd=data_repo, check=False)
-    if result.stdout:
-        print(result.stdout.rstrip())
-    if result.stderr:
-        print(result.stderr.rstrip(), file=sys.stderr)
-    text = f"{result.stdout}\n{result.stderr}"
-    counts = {name: re.search(rf"\b{name}=(\d+)\b", text) for name in ("FAIL", "OK", "WARN")}
-    number = {name: int(found.group(1)) if found else None for name, found in counts.items()}
-    return DoctorOutcome(number["FAIL"], result.returncode, number["OK"], number["WARN"])
+    return updater_checks.doctor(_host, entry, data_repo=data_repo)
 
 
 def _assert_within_unattended_ceiling(current: str, target: str, ceiling: str = 'patch') -> None:
@@ -391,52 +382,11 @@ def _rolled_back_before(state_dir: Path, target: str) -> bool:
 
 
 def _report_success(report: Report, target: update_channel.TargetPlan, post_fail: int | None) -> None:
-    """The end of a good update, in five lines at most: where from and to, how long, what changed, the doctor."""
-    if post_fail == 0:
-        print(f"\nNeXgen Engine {target.label} installed: doctor reports no failures.")
-    else:
-        print(f"\nNeXgen Engine {target.label} installed with no new doctor failures ({post_fail} pre-existing).")
-    seconds = round(time.monotonic() - report.started)
-    print(t("From {origin} to {target} in {seconds}s.", origin=report.from_version, target=target.label, seconds=seconds))
-    if report.rollback_command:
-        print(t("To go back to the commit before this update: {command}", command=report.rollback_command))
-    for note in report.notes:
-        print(note)
-    after, before = report.doctor.get("after"), report.doctor.get("before")
-    if after and before:
-        print(t(
-            "Doctor: {fail} fail, {ok} ok, {warn} warn (before: {before_fail} fail).",
-            fail=after["fail"], ok=after["ok"], warn=after["warn"], before_fail=before["fail"],
-        ))
+    return updater_checks.report_success(_host, report, target, post_fail)
 
 
-def _redeploy_stacks(
-    *,
-    engine_repo: Path,
-    data_repo: Path,
-    state_dir: Path,
-    previous_head: str,
-    target: update_channel.TargetPlan,
-) -> list[str]:
-    """Rebuilds the deployed stack this update moved, on the machine that runs it.
-
-    It runs before the final doctor on purpose. The doctor measures the deployed
-    commit, so a stack that did not rebuild is a failure of *this* update and is
-    undone with it, engine and container together: a machine that serves new
-    code from an engine it then rolled back would be the half-new machine the
-    updater exists to prevent. The deploy has already put its own container back
-    on the image that worked when it fails, so the rollback below starts from a
-    consistent server.
-    """
-    from nexgen_core.deploy import after_update
-
-    deployed = after_update.deploy_after_update(
-        engine_repo=engine_repo, vault_data=data_repo, state_dir=state_dir,
-        previous_head=previous_head or target.rev, target_rev=target.rev,
-    )
-    if deployed:
-        print(f"\nRedeployed on this server: {', '.join(deployed)}.")
-    return deployed
+def _redeploy_stacks(*, engine_repo: Path, data_repo: Path, state_dir: Path, previous_head: str, target: update_channel.TargetPlan) -> list[str]:
+    return updater_checks.redeploy_stacks(_host, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir, previous_head=previous_head, target=target)
 
 
 def _line_buffered() -> None:
@@ -446,27 +396,15 @@ def _line_buffered() -> None:
         reconfigure(line_buffering=True)
 
 
-class DoctorOutcome(tuple):
-    """`(fail, returncode)` as the doctor step has always returned it, plus the other two counts it printed."""
-
-    def __new__(cls, fail: int | None, returncode: int, ok: int | None = None, warn: int | None = None):
-        outcome = super().__new__(cls, (fail, returncode))
-        outcome.ok, outcome.warn = ok, warn
-        return outcome
+DoctorOutcome = updater_checks.DoctorOutcome
 
 
 def _doctor_counts(outcome: tuple) -> dict[str, int | None]:
-    """The `fail`, `ok` and `warn` numbers of a doctor run, for the report."""
-    return {"fail": outcome[0], "ok": getattr(outcome, "ok", None), "warn": getattr(outcome, "warn", None)}
+    return updater_checks.doctor_counts(_host, outcome)
 
 
 def _readable(outcome: tuple, *, label: str) -> None:
-    """A doctor summary the update can reason about, or the refusal that says why not."""
-    fail, returncode = outcome
-    if fail is None:
-        raise UpdateError(f"{label} doctor did not return a readable FAIL summary")
-    if returncode != 0 and fail == 0:
-        raise UpdateError(f"{label} doctor returned an inconsistent result")
+    return updater_checks.readable(_host, outcome, label=label)
 
 
 _Mutation = updater_merge.Mutation
