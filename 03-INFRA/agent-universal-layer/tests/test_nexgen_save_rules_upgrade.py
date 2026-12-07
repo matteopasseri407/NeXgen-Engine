@@ -99,5 +99,5 @@ def test_the_remedy_also_names_the_skills_an_old_manifest_does_not_declare(tmp_p
     _write(vault / "03-INFRA" / _INSTR / "required-rules.txt", _OLD_SIGNATURES)
     _write(vault / "03-INFRA" / _INSTR.parent / "skills" / "skills.manifest.yaml", "skills:\n  vault-save:\n    origin: engine\n")
     action = check_engine_rules_newer(vault, engine).action
-    assert "skills.manifest.yaml.example" in action
-    assert "nexgen-working-style" in action
+    assert "skills.manifest.yaml does not declare" in action
+    assert "'nexgen doctor --fix' to add them, then 'nexgen sync'" in action
