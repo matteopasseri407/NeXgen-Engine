@@ -12,6 +12,10 @@ of any engine release.
 
 ### Fixed
 
+- An upgrade also disables and removes the 3.4.0 update-check timer, which stayed because its file names the notice only in Italian.
+- When Windows refuses to delete the retired `NeXgen Engine Update Check` task, the engine disables it if allowed and says which command removes it.
+- Menu entries that ran the removed `agent-chrome` launcher are rewritten to start Chrome itself, with the same profile and no debug port; the old file is kept beside it.
+- `nexgen doctor` names menu entries and Windows shortcuts that still point at a removed launcher, and the retired update-check task if it is still registered.
 - The Linux scheduled sync runs again: the unit written by 4.0.0 and 4.0.1 called `nexgen sync guard`, which the CLI refuses. The next `nexgen sync` or update rewrites it; a drop-in of your own is not touched.
 - `nexgen doctor` fails when the last scheduled sync failed (Linux) or none has completed for more than 2.5 hours (Linux and Windows), and warns about a drop-in that replaces the command of an engine unit.
 - The hidden Windows wrapper passes on the command's exit code, so the scheduled task's last result is no longer always 0.

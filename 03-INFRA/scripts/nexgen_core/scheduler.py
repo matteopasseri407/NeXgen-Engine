@@ -295,6 +295,20 @@ def _delete_scheduled_task(task_name: str) -> bool:
     return deleted.returncode == 0
 
 
+def _neutralise_refused_task(wrapper: Path, log: Callable[[str], None]) -> None:
+    """The task cannot be deleted without an administrator: switch it off if Windows allows, and leave it a
+    script that does nothing, because wscript shows an error box at sign-in for a missing one. Said once.
+    """
+    _run_external(["schtasks.exe", "/Change", "/TN", LEGACY_UPDATE_CHECK_TASK, "/DISABLE"], timeout=30)
+    stub = "' retired by NeXgen Engine: this does nothing\n"
+    if wrapper.is_file() and wrapper.read_text(encoding="utf-8", errors="replace") == stub:
+        return
+    wrapper.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write_text(wrapper, stub)
+    log(f"scheduled-task: Windows refused to delete the retired '{LEGACY_UPDATE_CHECK_TASK}' task; from an "
+        f'administrator terminal run: schtasks /Delete /TN "{LEGACY_UPDATE_CHECK_TASK}" /F')
+
+
 def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
     """Drops the retired update-check task and the VBS it launched, and the retired Chrome task, if any is here."""
     if _delete_scheduled_task(LEGACY_CHROME_TASK):
@@ -302,10 +316,7 @@ def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
     removed_task = _delete_scheduled_task(LEGACY_UPDATE_CHECK_TASK)
     wrapper = home / ".local" / "state" / LEGACY_UPDATE_CHECK_WRAPPER
     if not removed_task and _run_external(["schtasks.exe", "/Query", "/TN", LEGACY_UPDATE_CHECK_TASK]).returncode == 0:
-        # The task cannot be deleted without an administrator, and wscript shows an error
-        # box at sign-in for a missing script: leave it one that does nothing.
-        wrapper.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write_text(wrapper, "' retired by NeXgen Engine: this does nothing\n")
+        _neutralise_refused_task(wrapper, log)
         return
     if wrapper.is_file() or wrapper.is_symlink():
         try:
@@ -520,7 +531,8 @@ def install_scheduler(
     log: Callable[[str], None] = print,
 ) -> bool:
     """Cross-platform dispatcher: systemd on POSIX, scheduled task on Windows."""
-    remove_update_check_files(home, log)
+    systemctl = None if IS_WINDOWS or _host_mutations_disabled() else _resolve_cmd("systemctl")
+    remove_update_check_files(home, log, systemctl, _run_external)
     if IS_WINDOWS:
         return install_scheduled_task(
             home=home, engine_root=engine_root, vault_data=vault_data, vault=vault, branch=branch, log=log
