@@ -47,6 +47,11 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
                                                   fromlist=["check_own_manager"]).check_own_manager(vault))
     run("host.timers", u.check_timers_armed)
     run("host.unit_engine_root", lambda: u.check_unit_engine_root(home))
+    # Armed and pointing at a real folder is not the same as working: how the last run ended, and any override.
+    run("host.scheduled_run", lambda: __import__("nexgen_core.checks.scheduled_run",
+                                                 fromlist=["check_scheduled_run"]).check_scheduled_run(home, state))
+    run("host.unit_override", lambda: __import__("nexgen_core.checks.scheduled_run",
+                                                 fromlist=["check_unit_override"]).check_unit_override(home))
     run("host.launchers", lambda: u.check_launchers(home))
     run("host.windows_forms", lambda: __import__("nexgen_core.checks.windows_forms",
                                                  fromlist=["check_windows_forms"]).check_windows_forms(home))
