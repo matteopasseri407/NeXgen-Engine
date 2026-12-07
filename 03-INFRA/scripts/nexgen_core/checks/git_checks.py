@@ -433,6 +433,12 @@ def check_engine_lane(engine_root: Path) -> CheckOutcome | None:
             message=t("Could not check the engine lane: missing ref {ref}", ref=required),
             action=t("Fetch the engine repository's remote branches and run doctor again."),
         )
+    if branch == "main" and resolve_revision(repo, "developer") is None and resolve_revision(repo, "origin/developer") is None:
+        # An install follows main only: the update merges a release into it, and there is no developer line to compare.
+        return CheckOutcome(
+            id="git.engine_lane", severity=Severity.OK,
+            message=t("Engine installed from releases on 'main'; the maintainer lane does not apply."),
+        )
     ok, problems = check_ref(repo, branch)
     return CheckOutcome(
         id="git.engine_lane", severity=Severity.OK if ok else Severity.WARN,
