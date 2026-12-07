@@ -376,6 +376,7 @@ class GuardRunner:
         """The commands themselves. A deleted or stale launcher
         after an update is drift like any other, and fixing it
         silently is the job: asking the user to do it isn't."""
+        from nexgen_core import retired_launchers
         from nexgen_core.shims import install_shims
 
         # install_shims says what it rewrote. This used to hash every file in
@@ -385,6 +386,8 @@ class GuardRunner:
         install_shims(home=self.home, changed=repaired)
         if repaired:
             actions.append(t("Commands realigned ({count})", count=len(repaired)))
+        # A menu entry that ran a launcher just removed (or removed earlier) would stay hidden.
+        retired_launchers.repair_desktop_entries(self.home, actions.append)
 
     def _phase_scheduler(self, actions: list[str], branch: str) -> None:
         """Startup self-alignment installation (systemd / scheduled task)."""

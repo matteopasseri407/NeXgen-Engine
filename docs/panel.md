@@ -9,7 +9,7 @@ tells you, in one place, and they use the same commands: nothing the panel does 
 
 `nexgen orca plan` has a `panel` step. It is the one step you approve yourself: Orca asks, you decide. The plugin is the
 `orca-plugin/` folder of the engine. It needs `nexgen` installed on the same computer; if the panel cannot find it,
-write its path in the plugin setting "Percorso di nexgen".
+write its path in the plugin setting "nexgen path".
 
 ## NeXgen: stato
 

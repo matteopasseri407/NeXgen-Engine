@@ -191,10 +191,11 @@ writers.
 
 - `~/.config/systemd/user/agent-sync.service` and `agent-sync.timer`, plus `agent-heartbeat.service`,
   `agent-heartbeat.timer` and `agent-alert@.service`: recurring user-level timers, only on Linux with systemd.
-  `agent-sync.timer` runs `agent-sync guard` (pull, regenerate the CLI runtime files, healthcheck, no push) roughly
+  `agent-sync.timer` runs `nexgen guard` (pull, regenerate the CLI runtime files, healthcheck, no push) roughly
   every 30 minutes. `agent-heartbeat.timer` runs an hourly liveness, dependency-watch and self-upgrade pass.
   `agent-alert@.service` fires only on `OnFailure` of the guard unit, to raise an alert when the recurring guard itself
-  stops running. The unit names keep their historical `agent-sync`, `agent-heartbeat` and `agent-alert` spelling even
+  stops running. `nexgen doctor` also fails when the last scheduled run failed or none has completed for more than 2.5
+  hours, and warns about a drop-in of yours that replaces a unit's command. The unit names keep their historical `agent-sync`, `agent-heartbeat` and `agent-alert` spelling even
   though the command underneath is `nexgen`: renaming a systemd unit on an installed machine is its own migration.
 - Before overwriting the content of a file it merges into (a CLI's instruction pointer, its permissions file, or a
   guardrail hook registration), the cycle copies the previous version alongside, with a
