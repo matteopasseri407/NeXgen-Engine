@@ -18,7 +18,7 @@ def entry_span(text: str, name: str) -> tuple[int, int] | None:
     a quoted key is the same entry, not a missing one.
     """
     key = rf"(?:{re.escape(name)}|\"{re.escape(name)}\"|'{re.escape(name)}')"
-    match = re.search(rf"^  {key}:\s*\n", text, re.MULTILINE)
+    match = re.search(rf"^  {key}:[ \t]*(?:#[^\n]*)?\r?\n", text, re.MULTILINE)
     if not match:
         return None
     end = match.end()
@@ -30,14 +30,15 @@ def entry_span(text: str, name: str) -> tuple[int, int] | None:
     return match.start(), end
 
 
-def set_entry_list(text: str, name: str, key: str, values: list[str]) -> str | None:
+def set_entry_list(text: str, name: str, key: str, values: list[str], *, quote: bool = True) -> str | None:
     """The manifest text with one list field of one entry set, or None if it cannot be done safely.
 
     Only that line (and a block-style list beneath it) is replaced: the entry's
     other fields, comments outside it and every other entry keep their bytes.
     A field declared in a shape this writer does not own -- a scalar, a nested
     map -- is refused instead of guessed at, and the caller sends the person to
-    edit it by hand. A missing field is inserted at the end of the entry.
+    edit it by hand. A missing field is inserted at the end of the entry. The
+    comment written beside the field stays; `quote=False` writes plain words bare.
     """
     span = entry_span(text, name)
     if span is None:
@@ -55,20 +56,33 @@ def set_entry_list(text: str, name: str, key: str, values: list[str]) -> str | N
         while stop < len(lines) and lines[stop].startswith("      "):
             stop += 1
         ending = "\r\n" if line.endswith("\r\n") else "\n"
-        lines[index:stop] = [f"    {key}: {_flow_list(values)}{ending}"]
+        lines[index:stop] = [f"    {key}: {_flow_list(values, quote)}{_comment_of(match.group(1))}{ending}"]
         return text[:start] + "".join(lines) + text[end:]
     insert_at = len(lines)
-    while insert_at > 1 and lines[insert_at - 1].strip() == "":
+    while insert_at > 1 and (lines[insert_at - 1].strip() == "" or re.match(r"^  #", lines[insert_at - 1])):
         insert_at -= 1
     if not lines[insert_at - 1].endswith(("\n", "\r")):
         lines[insert_at - 1] += "\n"
-    lines.insert(insert_at, f"    {key}: {_flow_list(values)}\n")
+    lines.insert(insert_at, f"    {key}: {_flow_list(values, quote)}\n")
     return text[:start] + "".join(lines) + text[end:]
 
 
-def _flow_list(values: list[str]) -> str:
-    """A YAML flow list of plain strings, quoted the way json.dumps writes them."""
-    return "[" + ", ".join(json.dumps(value, ensure_ascii=False) for value in values) + "]"
+def _comment_of(rest: str) -> str:
+    """The comment written after a flow list (or alone after the key), with the space that sets it apart."""
+    found = re.search(r"(?:^|\])[ \t]*(#.*)$", rest)
+    return f"  {found.group(1)}" if found else ""
+
+
+def _flow_list(values: list[str], quote: bool = True) -> str:
+    """A YAML flow list of plain strings, quoted the way json.dumps writes them unless a bare word is safe."""
+    return "[" + ", ".join(value if not quote and _bare(value) else json.dumps(value, ensure_ascii=False)
+                           for value in values) + "]"
+
+
+def _bare(value: str) -> bool:
+    """Whether YAML reads this word back as the same string without quotes."""
+    words = ("y", "n", "yes", "no", "on", "off", "true", "false", "null")
+    return bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*", value)) and value.lower() not in words
 
 
 def _delete_span(text: str, name: str) -> tuple[int, int] | None:
