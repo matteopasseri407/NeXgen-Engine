@@ -10,6 +10,7 @@ import sys
 
 from nexgen_core import apply_change
 from nexgen_core.cli import switch
+from nexgen_core.config import RUNTIMES
 from nexgen_core.i18n import t
 
 
@@ -106,7 +107,7 @@ def _register_mcp_add(msub) -> None:
     a = msub.add_parser("add", help=t("Add one server to the manifest: validated, atomic, with backup"))
     a.add_argument("name", help=t("Server name in the manifest"))
     a.add_argument("--targets", default="all",
-                   help=t("Comma-separated CLIs (claude,codex,antigravity,opencode) or 'all' (the default)"))
+                   help=t("Comma-separated CLIs ({names}) or 'all' (the default)", names=",".join(RUNTIMES)))
     a.add_argument("--command", dest="server_command",
                    help=t("Stdio command (e.g. npx); mutually exclusive with --url"))
     a.add_argument("--args", action="append", help=t("One argument per flag; repeatable. Use --args=-value for values starting with a dash"))

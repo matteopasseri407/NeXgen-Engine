@@ -24,6 +24,28 @@ EXPECTED_EVENTS = {
 }
 
 
+def _no_reminder_reasons() -> dict[str, str]:
+    """The served CLIs that carry no reminder, and why: `plan` says so in one line instead of staying silent."""
+    return {
+        "dsh": t(
+            "DeepSeek Harness has no native hook for it (only an experimental bridge that replays a Claude Code "
+            "hook file for the whole process), so the engine registers none: save by hand at the end of a session"
+        ),
+    }
+
+
+def reminder_gaps(home: Path, vault_data: Path) -> list[str]:
+    """One line per installed CLI that cannot carry a save reminder; none when the reminders are off."""
+    if not read_settings(vault_data).enabled:
+        return []
+    reasons = _no_reminder_reasons()
+    return [
+        f"{runtime.name}: {reasons[runtime.name]}"
+        for runtime in REGISTRY.values()
+        if runtime.name in reasons and runtime.is_installed(home)
+    ]
+
+
 def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
     """The switch first, then one outcome per installed CLI when it is on."""
     settings = read_settings(vault_data)

@@ -238,6 +238,7 @@ def _build_sync_plan_impl(
     # rather than reimplemented. Subset, not all: reachability and anything
     # needing the network stay doctor-only, and the plan says so below
     # instead of printing a "no drift" that nobody verified.
+    from nexgen_core.checks.dsh_instructions import check_dsh_instructions
     from nexgen_core.checks.instructions_checks import (
         check_claude_pointer,
         check_cli_instruction_pointers,
@@ -268,6 +269,7 @@ def _build_sync_plan_impl(
         ("instructions", lambda: check_claude_pointer(vault, home_dir)),
         ("instructions", lambda: check_cli_instruction_pointers(vault, home_dir)),
         ("instructions", lambda: check_opencode_instructions(vault, home_dir)),
+        ("instructions", lambda: check_dsh_instructions(vault, home_dir)),
     ]
 
     for domain, probe in probes:
@@ -291,6 +293,10 @@ def _build_sync_plan_impl(
             if probed:
                 bucket, line = probed
                 buckets[bucket].append(f"[{domain}] {line}")
+
+    from nexgen_core.checks.save_reminder_checks import reminder_gaps
+
+    plan.not_checked.extend(f"[save reminders] {line}" for line in reminder_gaps(home_dir, vault))
 
     # A config file that does not exist yet, for a CLI the manifest expects
     # to configure, is the clearest planned action there is: the renderer

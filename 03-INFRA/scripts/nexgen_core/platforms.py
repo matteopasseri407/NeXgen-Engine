@@ -76,6 +76,11 @@ RUNTIMES: tuple[Support, ...] = (
         "complete",
         "instructions, MCP connectors, skills",
     ),
+    Support(
+        "DeepSeek Harness",
+        "complete",
+        "instructions, MCP connectors, skills; no save reminder, the harness has no native hook for it",
+    ),
 )
 
 @dataclass(frozen=True)
