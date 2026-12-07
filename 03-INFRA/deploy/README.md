@@ -24,6 +24,7 @@ shared team infra.
 ```
 deploy/
 ├── bootstrap-vps.sh        # one-command deploy on the VPS
+├── bootstrap-vps-*.sh      # its phases (firewall, .env secrets, stacks), loaded by bootstrap-vps.sh
 ├── backup-restore.sh       # volume backup/restore + image-pin rollback
 ├── .env.example            # copy to .env, fill in secrets
 ├── semantic-search-recipe.md  # spec to build a semantic_search backend (no compose file, see below)
