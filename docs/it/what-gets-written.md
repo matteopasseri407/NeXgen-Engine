@@ -151,22 +151,26 @@ del limite di quella CLI e segnala un allineamento rotto quando lo supera; una C
 ancora un file di istruzioni, non viene riportata. I numeri applicati stanno in `INSTRUCTION_READERS`, in
 `03-INFRA/scripts/nexgen_core/checks/instruction_limits_checks.py`.
 
-## Claude Code come plugin nativo (facoltativo, spento di default)
+## Cosa toglie un aggiornamento dalla 3.x
 
-`plugins.claude.enabled: true` nella configurazione privata dell'installazione
-(`03-INFRA/agent-universal-layer/sync/remotes.yaml`) sposta i tre artefatti di Claude Code in un'unica cartella di
-plugin che il motore genera nella sua cartella di stato (`plugins/claude/`) e installa con i comandi di Claude Code
-stesso: `claude plugin validate`, `claude plugin marketplace add <cartella> --scope user`, `claude plugin install
-nexgen@nexgen-engine --scope user`. L'albero generato è un marketplace (`.claude-plugin/marketplace.json`) con dentro un
-plugin: `.claude-plugin/plugin.json`, l'hook del guardrail in `hooks/hooks.json` che lancia lo stesso adattatore
-fail-closed tramite `${CLAUDE_PLUGIN_ROOT}`, i server in `.mcp.json` e le skill con `claude` nei `targets`. I segreti non
-finiscono lì: un `${VAR}` che una voce server leggerebbe dall'ambiente diventa un'opzione `userConfig` con
-`"sensitive": true`, quindi Claude Code tiene il valore nel portachiavi di sistema. Le tre righe qui sopra per Claude
-Code non vengono più scritte solo dopo che Claude Code ha accettato l'albero generato, mai solo perché l'interruttore è
-acceso: il motore toglie il proprio hook da `~/.claude/settings.json`, i server che il plugin monta da `~/.claude.json`
-e i propri collegamenti in `~/.claude/skills`, così niente è registrato due volte e un'installazione che continua a
-fallire non lascia mai Claude Code senza guardrail. `claude plugin uninstall nexgen@nexgen-engine` lo rimuove, e
-riportare l'interruttore a `false` fa tornare i writer classici.
+Alla fine di ogni ciclo di `nexgen sync` e `nexgen guard` il motore rimuove ciò che le versioni vecchie avevano
+installato e che la 4.0 non ha più. Ogni pezzo viene riconosciuto come del motore, una macchina che non ce l'ha non viene
+toccata, e un secondo giro non trova niente da fare.
+
+- OpenClaw: il job orario `nexgen-context-guard` (con `openclaw cron rm`), `nexgen` in `plugins.allow` e
+  `plugins.entries` di `openclaw.json` (prima una copia), ed `extensions/nexgen` solo quando il suo manifest dice che è
+  del motore. Dopo, riavvia il gateway di OpenClaw.
+- Claude Code: il plugin `nexgen@nexgen-engine` che la 3.x installava con `plugins.claude.enabled`, tramite
+  `claude plugin`.
+- L'avviso di aggiornamento in `~/.bashrc`, `~/.zshrc`, `config.fish` e nel profilo PowerShell sotto
+  `~/.config/powershell`: solo il blocco esatto, dopo una copia del file.
+- I file di stato del vecchio codice di quote, spesa, adozione e avvisi, per nome esatto; un ruolo `standalone` o `node`
+  diventa `workstation`.
+- Un collegamento `~/.local/bin/agent-sync` che punta al cancellato `agent-sync.ps1`.
+
+`nexgen doctor` nomina ciò che è rimasto, con cosa fare. Nomina anche ciò che il motore non cambia mai da solo:
+`/etc/sudoers.d/nexgen-agents` (per toglierlo serve root), un manifest che avvia ancora `playwright-human-safe.mjs`, e
+una macchina i cui avvisi non arrivano a nessuno (Telegram non c'è più; imposta `AGENT_ALERT_WEBHOOK_URL`).
 
 ## Solo profilo MULTI: scritture aggiuntive del ciclo di guardia (`nexgen sync`, `nexgen guard`, alias `agent-sync apply`, `agent-sync guard`)
 
