@@ -226,6 +226,20 @@ def _creation_failure(uv: str | None, base_python: str | None, tail: str) -> str
     return f"could not create the engine environment ({tail}). {remedy}"
 
 
+def _create_runtime(uv: str | None, base_python: str | None, runtime_dir: Path, *,
+                    run: Runner, log: Callable[[str], None]) -> None:
+    """Makes the empty environment, with uv when there is one."""
+    runtime_dir.parent.mkdir(parents=True, exist_ok=True)
+    log(f"runtime: creating {runtime_dir}" + (" with uv" if uv else ""))
+    try:
+        made = run(_create_environment(uv, base_python, runtime_dir),
+                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
+    except OSError as exc:
+        raise RuntimeProvisionError(_creation_failure(uv, base_python, str(exc))) from exc
+    if made.returncode != 0:
+        raise RuntimeProvisionError(_creation_failure(uv, base_python, _tail(made)))
+
+
 def ensure_runtime(
     runtime_dir: Path,
     engine_clone: Path,
@@ -246,15 +260,7 @@ def ensure_runtime(
 
     uv = uv_executable()
     if not python.exists():
-        runtime_dir.parent.mkdir(parents=True, exist_ok=True)
-        log(f"runtime: creating {runtime_dir}" + (" with uv" if uv else ""))
-        try:
-            made = run(_create_environment(uv, base_python, runtime_dir),
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
-        except OSError as exc:
-            raise RuntimeProvisionError(_creation_failure(uv, base_python, str(exc))) from exc
-        if made.returncode != 0:
-            raise RuntimeProvisionError(_creation_failure(uv, base_python, _tail(made)))
+        _create_runtime(uv, base_python, runtime_dir, run=run, log=log)
     # A stamp from an older provisioning must not vouch for a half-rebuilt environment.
     (runtime_dir / STAMP_NAME).unlink(missing_ok=True)
 
