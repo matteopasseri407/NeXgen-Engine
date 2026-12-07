@@ -7,7 +7,7 @@ Due pannelli nella barra laterale destra di Orca, e un worker che parla con il m
   C'è anche la Preparazione di Orca: i passi di `nexgen orca plan`, ognuno fatto, da fare o non necessario qui, con la riga da copiare quando tocca alla persona. Nessun bottone crea bot: i bot nascono solo dalla scheda di Orca.
 - `NeXgen: strumenti` mostra un elenco di server MCP e skill, con un interruttore per ogni CLI restituita dal motore. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
 
-La versione 0.3.0 richiede una nuova approvazione in Orca. Version 0.3.0 requires a new approval in Orca.
+La versione 0.3.1 richiede una nuova approvazione in Orca. Version 0.3.1 requires a new approval in Orca.
 
 ## Quanto pesa
 
