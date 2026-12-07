@@ -42,7 +42,7 @@ def finish_alignment(run) -> int:
         return 0
     if aligned_version(run.state_dir) == run.current or not update_notes.carries(run.engine_repo, target.ref, u._git):
         return 0
-    print("\n" + t("{target} is installed, but this machine was not aligned with it yet: finishing that now.", target=target.label))
+    print("\n" + t("{target} is installed, with no record that this machine finished aligning with it: running that once now.", target=target.label))
     pin_file = run.data_repo / "99-INDEX" / "ENGINE-PIN.txt" if run.split_topology else None
     log = StepLog(run.report, total=4 if pin_file else 3, environ=run.env)
     head = u._git(run.engine_repo, "rev-parse", "HEAD").stdout.strip()

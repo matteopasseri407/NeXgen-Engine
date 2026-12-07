@@ -1716,8 +1716,8 @@ MESSAGES: dict[str, str] = {
     "Aligning this machine with {target} (nexgen sync)": "Allineo questa macchina a {target} (nexgen sync)",
     "Rebuilding the server stacks this release moved": "Ricostruisco i servizi del server che questa versione ha toccato",
     "Checking the machine after the update": "Controllo la macchina dopo l'aggiornamento",
-    "{target} is installed, but this machine was not aligned with it yet: finishing that now.":
-        "{target} è installata, ma questa macchina non era ancora allineata: finisco adesso.",
+    "{target} is installed, with no record that this machine finished aligning with it: running that once now.":
+        "{target} è installata, ma non risulta che questa macchina abbia finito di allinearsi: lo faccio adesso, una volta sola.",
     "This machine is aligned with {target}; the doctor still reports {count} failures: run 'nexgen doctor'.":
         "Questa macchina è allineata a {target}; il doctor segnala ancora {count} guasti: lancia 'nexgen doctor'.",
     "This machine is aligned with {target}: the doctor reports no failures.":

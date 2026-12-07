@@ -25,12 +25,12 @@ def test_a_release_already_merged_but_never_aligned_is_finished_once(tmp_path, m
 
     out = capsys.readouterr().out
     assert (marker / "applied").read_text(encoding="utf-8").split() == ["0.2.0"], out
-    assert "was not aligned with it yet" in out and "the doctor reports no failures" in out
+    assert "no record that this machine finished aligning" in out and "the doctor reports no failures" in out
     assert "nightly" not in out
 
     assert updater.main(["--yes", "--allow-unverified"], environ=env) == 0
     assert (marker / "applied").read_text(encoding="utf-8").split() == ["0.2.0"], "an aligned machine is left alone"
-    assert "was not aligned" not in capsys.readouterr().out
+    assert "no record" not in capsys.readouterr().out
 
 
 def test_a_check_never_aligns(tmp_path, monkeypatch):
