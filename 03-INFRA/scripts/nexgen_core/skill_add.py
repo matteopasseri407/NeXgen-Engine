@@ -143,10 +143,24 @@ def _write(name: str, manifest, state_dir, lines: list[str], payload: dict) -> R
     return 0, t("skill '{name}' added to the skills manifest. Backup: {backup}.", name=name, backup=backup), payload
 
 
+def _kept_folder(vault, name: str, payload: dict) -> str:
+    """A skill written in the Vault is the person's content: its folder stays, and the answer says so.
+
+    Returns the sentence for the person, empty when there is no folder; the same goes into the payload.
+    """
+    folder = vault / "03-INFRA" / "agent-universal-layer" / "skills" / name
+    if payload["origin"] != "vault" or not folder.is_dir():
+        return ""
+    note = t("The folder stays ({path}): delete it yourself if you do not need it.", path=folder)
+    payload.update(kept_folder=str(folder), note=note)
+    return " " + note
+
+
 def remove_skill(name: str, *, dry_run: bool = False, home=None, vault_data=None) -> Result:
     """Takes one skill's entry out of the manifest: only its own lines go, the engine's skills stay."""
     home_dir = resolve_home(home)
-    manifest = skills_manifest(resolve_vault_data(home_dir, vault_data))
+    vault = resolve_vault_data(home_dir, vault_data)
+    manifest = skills_manifest(vault)
     skills, problem = _declared(manifest)
     if skills is None:
         return 2, problem, None
@@ -157,8 +171,9 @@ def remove_skill(name: str, *, dry_run: bool = False, home=None, vault_data=None
         return 2, t("'{name}' ships with the engine and cannot be removed: turn it off for a CLI with 'nexgen skill target {name} --cli <cli> off'", name=name), None
     payload = {"name": name, "before": True, "after": False, "changed": True, "needs_sync": True,
                "dry_run": dry_run, "origin": entry.get("origin", "vault")}
+    kept = _kept_folder(vault, name, payload)
     if dry_run:
-        return 0, t("dry run (nothing written): skill '{name}' would be removed from the skills manifest.", name=name), payload
+        return 0, t("dry run (nothing written): skill '{name}' would be removed from the skills manifest.", name=name) + kept, payload
 
     def edit(raw_text: str):
         new_text = delete_entry(raw_text, name)
@@ -169,4 +184,4 @@ def remove_skill(name: str, *, dry_run: bool = False, home=None, vault_data=None
     ok, message, backup = _edit_manifest(manifest, resolve_state_dir(home_dir), edit)
     if not ok:
         return 2, message, None
-    return 0, t("skill '{name}' removed from the skills manifest. Backup: {backup}.", name=name, backup=backup), payload
+    return 0, t("skill '{name}' removed from the skills manifest. Backup: {backup}.", name=name, backup=backup) + kept, payload

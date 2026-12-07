@@ -2433,6 +2433,8 @@ MESSAGES: dict[str, str] = {
     "dry run (nothing written): skill '{name}' would be removed from the skills manifest.": "prova a vuoto (non ho scritto niente): la skill '{name}' sarebbe tolta dal manifest delle skill.",
     "cannot find the block of '{name}' in the skills manifest; remove it by hand.": "non trovo il blocco di '{name}' nel manifest delle skill: toglilo a mano.",
     "skill '{name}' removed from the skills manifest. Backup: {backup}.": "skill '{name}' tolta dal manifest delle skill. Backup: {backup}.",
+    "The folder stays ({path}): delete it yourself if you do not need it.":
+        "La cartella resta ({path}): cancellala tu se non ti serve.",
     'I could not check it properly: it stays where it is and I will try again by myself.':
         'Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola.',
     'Nothing new: it stays where it is.':
