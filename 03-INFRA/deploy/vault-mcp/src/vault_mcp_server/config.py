@@ -86,6 +86,40 @@ def _get_clients_file(vault_root: Path) -> Path | None:
     return path
 
 
+def _environment_vault() -> tuple[Path, str | None, bool, Path | None, Path | None]:
+    raw_root = os.getenv("VAULT_ROOT")
+    if not raw_root:
+        raise ValueError("VAULT_ROOT is required")
+
+    vault_root = Path(raw_root).expanduser().resolve()
+    if not vault_root.exists():
+        raise ValueError(f"VAULT_ROOT does not exist: {vault_root}")
+    if not vault_root.is_dir():
+        raise ValueError(f"VAULT_ROOT is not a directory: {vault_root}")
+
+    vault_token = os.getenv("VAULT_TOKEN", "").strip() or None
+    write_enabled = _get_bool("VAULT_WRITE_ENABLED", False)
+    raw_git_dir = os.getenv("VAULT_GIT_DIR", "").strip()
+    git_dir = Path(raw_git_dir).expanduser().resolve() if raw_git_dir else None
+
+    clients_file = _get_clients_file(vault_root)
+
+    if write_enabled:
+        if vault_token is None and clients_file is None:
+            # The README has always said a write-enabled server never runs open; only the
+            # compose file enforced it. A bare-metal run with VAULT_WRITE_ENABLED=true and
+            # no VAULT_TOKEN served anyone who could reach the port a way to edit the vault.
+            raise ValueError("VAULT_TOKEN is required when VAULT_WRITE_ENABLED=true")
+        if git_dir is None:
+            raise ValueError("VAULT_GIT_DIR is required when VAULT_WRITE_ENABLED=true")
+        if not git_dir.exists():
+            raise ValueError(f"VAULT_GIT_DIR does not exist: {git_dir}")
+        if not git_dir.is_dir():
+            raise ValueError(f"VAULT_GIT_DIR is not a directory: {git_dir}")
+
+    return vault_root, vault_token, write_enabled, git_dir, clients_file
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     vault_root: Path
@@ -119,35 +153,7 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        raw_root = os.getenv("VAULT_ROOT")
-        if not raw_root:
-            raise ValueError("VAULT_ROOT is required")
-
-        vault_root = Path(raw_root).expanduser().resolve()
-        if not vault_root.exists():
-            raise ValueError(f"VAULT_ROOT does not exist: {vault_root}")
-        if not vault_root.is_dir():
-            raise ValueError(f"VAULT_ROOT is not a directory: {vault_root}")
-
-        vault_token = os.getenv("VAULT_TOKEN", "").strip() or None
-        write_enabled = _get_bool("VAULT_WRITE_ENABLED", False)
-        raw_git_dir = os.getenv("VAULT_GIT_DIR", "").strip()
-        git_dir = Path(raw_git_dir).expanduser().resolve() if raw_git_dir else None
-
-        clients_file = _get_clients_file(vault_root)
-
-        if write_enabled:
-            if vault_token is None and clients_file is None:
-                # The README has always said a write-enabled server never runs open; only the
-                # compose file enforced it. A bare-metal run with VAULT_WRITE_ENABLED=true and
-                # no VAULT_TOKEN served anyone who could reach the port a way to edit the vault.
-                raise ValueError("VAULT_TOKEN is required when VAULT_WRITE_ENABLED=true")
-            if git_dir is None:
-                raise ValueError("VAULT_GIT_DIR is required when VAULT_WRITE_ENABLED=true")
-            if not git_dir.exists():
-                raise ValueError(f"VAULT_GIT_DIR does not exist: {git_dir}")
-            if not git_dir.is_dir():
-                raise ValueError(f"VAULT_GIT_DIR is not a directory: {git_dir}")
+        vault_root, vault_token, write_enabled, git_dir, clients_file = _environment_vault()
 
         default_search_limit = _get_int("DEFAULT_SEARCH_LIMIT", 10)
         max_search_limit = _get_int(
