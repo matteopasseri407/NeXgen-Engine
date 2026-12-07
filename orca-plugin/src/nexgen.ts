@@ -2,11 +2,11 @@
 // traduce la risposta nelle forme che i pannelli leggono. I comandi che il plugin può lanciare
 // stanno tutti in commands.ts; qui si legge soltanto, più il file che dice quando è finito
 // l'ultimo giro.
-import { spawn } from 'node:child_process'
 import { CLIS, clisFromPlan } from './clis'
 import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
 import { findEngine, readLastCycle, stateDir } from './engine-locate'
 import { pick } from './i18n'
+import { planLaunch, start, stopTree } from './launch'
 import type { Lang } from './i18n'
 import { asObject, readSecretStatus, switchesFor } from './readers'
 import type {
@@ -41,8 +41,7 @@ const MAX_OUTPUT = 8 * 1024 * 1024
 
 /**
  * Lancia il motore e aspetta. Gli argomenti arrivano da commands.ts e sono controllati ancora
- * qui. Su Windows un launcher `.cmd` non parte senza cmd.exe: la riga che gli si passa è fatta
- * solo dal percorso, già ripulito da ogni carattere speciale, e da argomenti di lettere e cifre.
+ * qui; come si avvia il programma, senza finestre, lo decide launch.ts.
  * `onLine` riceve ogni riga che il comando scrive su stderr man mano che la scrive: con `--json`
  * è lì che il motore racconta l'avanzamento, mentre stdout resta l'unico oggetto finale.
  */
@@ -63,15 +62,8 @@ export function runEngine(
     return refuse(pick(l, 'il comando non è sicuro da lanciare', 'the command is not safe to run'))
   }
   return new Promise((resolve) => {
-    const viaCmd = IS_WIN && /\.(cmd|bat)$/i.test(path)
-    const options = {
-      windowsHide: true,
-      windowsVerbatimArguments: viaCmd,
-      ...(lang ? { env: { ...process.env, NEXGEN_LANG: lang } } : {})
-    }
-    const child = viaCmd
-      ? spawn('cmd.exe', ['/d', '/s', '/c', `""${path}" ${args.join(' ')}"`], options)
-      : spawn(path, args, options)
+    const env = lang ? { ...process.env, NEXGEN_LANG: lang } : { ...process.env }
+    const child = start(planLaunch(path, args, IS_WIN, env))
     let out = ''
     let err = ''
     let pending = ''
@@ -83,7 +75,7 @@ export function runEngine(
       resolve(run)
     }
     const timer = setTimeout(() => {
-      child.kill()
+      stopTree(child, IS_WIN)
       finish({ ok: false, message: pick(l, 'il comando ci mette troppo a rispondere', 'the command took too long to respond'), outdated: false })
     }, timeoutMs)
     child.stdout.on('data', (chunk) => {

@@ -16,6 +16,7 @@ L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una
 - `orca-plugin.json`: manifest, due pannelli e una impostazione (`nexgenPath`).
 - `src/worker.ts`: `export default function activate(orca)`; risponde alle richieste dei pannelli.
 - `src/nexgen.ts`: trova l'eseguibile `nexgen`, lancia i comandi del motore con un timeout e legge la loro risposta JSON.
+- `src/launch.ts`: l'unico punto che avvia un processo. Su Windows salta il `nexgen.cmd` e avvia il Python del motore con la console nascosta; allo scadere del tetto di tempo ferma anche i figli.
 - `src/panels/*.tsx`: i due pannelli, con i componenti di Orca.
 - `src/protocol.ts`: le forme delle richieste, condivise da pannelli e worker.
 - `src/*.test.ts(x)`, `src/panels/*.check.ts`: test e scenari di resa.
