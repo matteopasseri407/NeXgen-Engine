@@ -190,7 +190,7 @@ def classify_ssh_result(returncode: int, output: str) -> TagVerdict:
 def _no_window_kwargs() -> dict:
     """The rule of `processes.no_window_kwargs`, repeated here: this file runs alone from a copy."""
     windll = getattr(ctypes, "windll", None)
-    if os.name != "nt" or (windll is not None and windll.kernel32.GetConsoleWindow()):
+    if os.name != "nt" or (windll is not None and windll.kernel32.GetConsoleCP()):
         return {}
     return {"creationflags": 0x08000000}
 

@@ -130,9 +130,21 @@ function dshLog(sessions, id) {
   if (!sessions || typeof id !== "string" || !/^[A-Za-z0-9._-]+$/.test(id) || !zlib.zstdDecompressSync) return "";
   for (const project of readdirSync(sessions)) {
     const file = join(sessions, project, id, "session.v4.jsonl.zstd");
-    if (existsSync(file)) return zlib.zstdDecompressSync(readFileSync(file)).toString("utf8");
+    if (existsSync(file)) return zstdText(readFileSync(file));
   }
   return "";
+}
+
+// The log is frames appended one after another, and Node 22 stops at the end of the first: one call per frame.
+function zstdText(data) {
+  const parts = [];
+  for (let at = 0; at < data.length;) {
+    const { buffer, engine } = zlib.zstdDecompressSync(data.subarray(at), { info: true });
+    parts.push(buffer);
+    if (!engine.bytesWritten) break;
+    at += engine.bytesWritten;
+  }
+  return Buffer.concat(parts).toString("utf8");
 }
 
 function dshStop(config, payload, sessions) {
