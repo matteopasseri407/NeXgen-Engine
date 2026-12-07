@@ -1,4 +1,6 @@
-# Aggiornare il motore
+# Aggiornare il motore: i dettagli
+
+La versione breve per una persona è [updating.md](updating.md). Questa pagina è il riferimento.
 
 🇬🇧 [English](../upgrade.md)
 
@@ -60,8 +62,12 @@ nexgen update
 
 Il primo comando scarica i tag rilasciati e stampa il changelog senza spostare il ramo né cambiare file installati. Il
 secondo ripete i controlli, verifica che sia il clone del motore sia il clone separato dei dati siano puliti, mostra il
-piano di merge, provisioning e doctor, e chiede conferma. In automazione, `nexgen update --yes` è la conferma esplicita,
-e `nexgen update --unattended` in più rifiuta ogni salto più grande di una release patch. Una macchina da maintainer può
+piano di merge, provisioning e doctor, e chiede conferma. `nexgen update --yes` è la conferma esplicita (e l'unica che
+hanno un bot o uno script: senza `--yes` e senza un terminale il comando si ferma subito con codice di uscita 2 e la
+riga da scrivere; non aspetta mai una tastiera). `--json` stampa un solo oggetto su stdout, mentre i passi numerati
+("3/6 Installo v4.0.0...") vanno su stderr. Ogni passo ha il suo tempo massimo, e `NEXGEN_UPDATE_TIMEOUT_SCALE=3` li
+allunga tutti di tre volte. Su una macchina gira un solo aggiornamento alla volta: un secondo esce subito (codice 75) e
+dice quale processo tiene il blocco. Un aggiornamento interrotto a metà lo ripara il giro dopo. Oltre a questo, `nexgen update --unattended` in più rifiuta ogni salto più grande di una release patch. Una macchina da maintainer può
 alzare il tetto alle release minor con `nexgen update --set-unattended-ceiling minor`, salvato nella directory di stato
 di questa macchina; `patch` lo riporta indietro. Una release major non viene mai presa in automatico.
 
@@ -229,3 +235,157 @@ Il motore esegue i pacchetti MCP locali con versioni `npx` esatte. I pin stanno 
 Non sostituire un pin con `latest`. Prova un aggiornamento di pacchetto in un setup usa e getta, esegui i controlli del
 motore, poi pubblica il cambiamento del motore. Se il nuovo pacchetto causa una regressione, riporta il clone al tag
 precedente come descritto sopra.
+
+## Skill e server fatti da altri
+
+`nexgen skills update [nome...]` e `nexgen mcp update [nome...]` controllano subito cosa c'è a monte, applicano ogni
+aggiornamento che il guardiano ha autorizzato e stampano cosa è successo: cosa si è mosso (da, a), cosa aspetta una
+persona con il comando esatto che lo muove, cosa ha ritirato chi pubblica, cosa è stato rimesso com'era e perché, e se
+le altre macchine hanno ricevuto il cambio. Non fanno mai domande, quindi un bot in chat può lanciarli. `--json` stampa
+lo stesso riepilogo in JSON, `--check` guarda soltanto e non scrive niente, `--show <nome>` stampa cosa cambierebbe per
+una voce (versioni, file, righe e testo della modifica), `--approve <nome>` applica anche una voce ferma dopo il sì di
+una persona (e registra chi, quando e da quale versione a quale), `--undo <nome>` riporta una voce alla versione prima
+dell'ultimo aggiornamento. `bump` funziona ancora, nascosto, come lo stesso comando.
+
+Un'approvazione toglie un blocco che chiede di leggere: uno script toccato, una modifica più grande, una minor o una
+major. Non toglie mai ciò che indica una manomissione: un commit non raggiungibile, una storia riscritta, un link o un
+file eseguibile dentro la skill, uno script o un collegamento automatico nuovo. Resta un rifiuto, con il motivo, e se lo
+vuoi lo stesso lo modifichi a mano.
+
+Il controllo orario fa lo stesso per ciò che il guardiano ha autorizzato (`auto` e `batch`) e scrive lo stesso riepilogo
+in `third-party-last-update.json`, accanto agli altri file di stato; `nexgen info --json` e il doctor lo leggono. Una
+sola impostazione, `NEXGEN_THIRDPARTY_AUTO`, sceglie cosa si muove da solo: `all` (predefinito), `auto` (solo le
+modifiche a byte identici) oppure `off`. Non manda notifiche: chi lo chiede legge il riepilogo. Dopo un aggiornamento i
+due manifest vengono pubblicati con la stessa via di `nexgen vault push`, così le altre macchine ricevono il pin;
+`NEXGEN_THIRDPARTY_PUBLISH=0` lo spegne. Se la pubblicazione fallisce l'aggiornamento resta e il riepilogo dice
+`published: false` e come finire.
+
+Prima e dopo aver mosso i pin si fotografano i controlli del doctor su skill e MCP: se uno peggiora, ogni pin torna
+indietro e la voce risulta rimessa com'era, senza ritentare finché una persona non la approva.
+
+Per i server MCP fa una cosa in più prima di tenere il cambio: avvia ogni server il cui pin si è mosso, esattamente
+come farebbero le CLI, e controlla che elenchi i suoi tool. Se uno non funziona, ogni pin torna dov'era e le
+configurazioni delle CLI vengono rigenerate da quelle vecchie; non si committa niente. Dietro il gateway, un server a
+cui in questa sessione manca solo una credenziale non conta contro l'aggiornamento.
+### Cosa si aggiorna da solo e cosa aspetta te
+
+Ogni voce di terzi segue una di cinque strade, e `nexgen thirdparty status` stampa, una riga per voce, quale vale per
+quella voce, a che versione è ferma, quale è la più recente a monte, quando è stata controllata l'ultima volta e il
+comando esatto che la muove. Chiedi prima quel comando.
+
+| Politica stampata | Cosa significa | Come si muove |
+| --- | --- | --- |
+| `si alza da sola` | I byte sono identici fra la versione vecchia e la nuova, quindi niente può cambiare. | La alza il controllo orario e committa. Non devi fare niente. |
+| `aspetta il tuo sì` | Solo prosa, un commit discendente, o una patch npm: forma sicura e piccola. | `nexgen skills update` / `nexgen mcp update`; lo applica anche il controllo orario, salvo `NEXGEN_THIRDPARTY_AUTO`. |
+| `da guardare prima` | Uno script nuovo, un hook toccato, una minor o una major, una storia riscritta, o una versione ritirata da chi pubblica. | Leggila con `update --show <nome>`, poi `update --approve <nome>`. Un segno di manomissione resta rifiutato: modifica il pin nel file che la riga nomina. |
+| `a mano, dove gira` | Un componente dentro un modulo: l'immagine n8n. | Si sostituisce dove gira, dopo averlo provato. Il motore non li riscrive mai. |
+| `fluttuante, senza pin` | Un server `npx` senza `package@versione`, o un endpoint servito da altri (`mcp.vercel.com`). | Già adesso cambia senza che qui nessuno decida. Lo aggiorna chi lo serve, oppure fissi una versione per riprenderti la scelta. |
+
+Tre cose che sorprendono:
+
+- **Con `nexgen sync` non si aggiorna niente.** Il sync materializza il pin scritto nel manifest. Una skill o un
+  server bloccato a una versione sono identici prima e dopo il sync, qualunque cosa abbia pubblicato chi sta a monte.
+- **Una versione più nuova non è un aggiornamento approvato.** Il controllo delle dipendenze dice solo che qualcosa si
+  è mosso; il guardiano decide se il movimento è banale. `nexgen info` conta quello che si è mosso, quindi il suo
+  numero può essere più grande di quante cose aspettano te.
+- **`nexgen skills update` che non fa niente è una risposta, non un guasto.** Elenca cosa resta fermo e il comando per
+  ciascuna, e `nexgen thirdparty status` dice cosa serve a ogni voce.
+
+`nexgen doctor` porta una riga per tutto questo: quante cose sono già approvate e aspettano un sì (con il comando che
+le applica), oppure quante vanno guardate prima. Non diventa rosso per un aggiornamento in attesa, e `doctor -v` la
+stampa.
+
+### Da dove vengono queste meccaniche
+
+Il motore decide cosa governa una voce e tiene il manifest; la meccanica di una certa sorgente è sempre più spesso di
+qualcun altro, ed è voluto: un progetto mantenuto che si occupa di installare una cosa sola se ne accorge prima di
+questo motore.
+
+- **Una skill da github** la scarica la [CLI `skills`](https://github.com/vercel-labs/skills) (MIT, fissata a
+  npm `skills@1.8.1`) quando Node è installato: risolve il commit scritto nel manifest e scarica quella sola cartella
+  invece di tutto il repository, e la cartella che lascia è quella che il motore copia in libreria. Il controllo di
+  integrità è il suo `skills-lock.json`, che deve nominare il commit fissato e un hash del contenuto, altrimenti i byte
+  vengono rifiutati. Una macchina senza Node clona il repository al pin, esattamente come prima; una CLI assente, che
+  fallisce o che risponde con un altro commit non costa niente, perché il clone segue. Il suo `update` non viene usato:
+  muove le proprie installazioni e le proprie cartelle delle CLI, quindi sarebbe un secondo scrittore degli stessi byte.
+  A muovere resta `nexgen skills update`.
+- **Un plugin** appartiene alla CLI che lo ha installato, e il motore lo riporta invece di copiarne l'aggiornamento:
+  `nexgen thirdparty status` finisce con i plugin che Claude Code, Codex e Antigravity elencano con il proprio
+  `plugin list --json`, ognuno con il comando che lo muove (`claude plugin update <plugin>`,
+  `codex plugin marketplace upgrade`, `agy plugin install <plugin>`). Niente di tutto questo viene eseguito dal motore.
+- **La versione di un server MCP** si legge da npm e da nessun'altra parte. Il registry ufficiale MCP è stato misurato
+  contro npm ed è stato rifiutato: è indietro (il server di un publisher era quattordici release dietro), e due dei
+  server fissati su questa macchina non sono elencati sotto il nome del loro pacchetto, quindi leggerlo avrebbe nascosto
+  proprio le release che il controllo esiste per riportare.
+
+## Pacchetti di rilascio
+
+Cosa pubblica una release taggata e firmata, cosa parte da solo e cosa richiede una decisione del maintainer. Ogni
+affermazione qui sotto è imposta da un passo del workflow oppure è dichiarata come lacuna.
+
+### Pubblicato a ogni release (nessun segreto richiesto)
+
+Ogni tag produce tre asset:
+
+- `nexgen_engine-X.Y.Z.tar.gz`, l'sdist che installano pipx e uv
+- `nexgen_engine-X.Y.Z-py3-none-any.whl`, la wheel
+- `SHA256SUMS`, lo sha256 di ogni asset, così qualsiasi installer può verificare
+
+Sono l'unica fonte di byte per i canali a valle: la formula Homebrew punta all'asset sdist e ne porta lo sha256, e
+PyPI riceve gli stessi file. Un artefatto, un hash, verificato ovunque.
+
+### Tap Homebrew (automatico, richiede una configurazione iniziale)
+
+Il passo "Update the Homebrew tap" gira a ogni release e spinge una `Formula/nexgen.rb` generata verso
+`matteopasseri407/homebrew-nexgen`. È vincolato al segreto `HOMEBREW_TAP_TOKEN`: finché quel segreto non esiste, il
+passo appare come skip visibile e non fa fallire la release.
+
+Configurazione, una volta sola:
+
+1. Crea il repository pubblico `homebrew-nexgen` (anche vuoto va bene; contiene solo formule generate).
+2. Crea un token fine-grained limitato a quel repository con il solo permesso `contents: read/write` e registralo come
+   segreto `HOMEBREW_TAP_TOKEN` su NeXgen-Engine.
+3. La release firmata successiva genera la formula e la spinge. Il generatore è
+   `03-INFRA/scripts/release_packages.py`, che fissa come risorsa Homebrew ogni dipendenza dichiarata dal pacchetto
+   (quelle a runtime e il build backend), al digest che PyPI dichiara al momento della build.
+4. Lacuna nota: la formula porta le dipendenze dichiarate, non la loro chiusura transitiva, che Homebrew di solito
+   risolve con `brew update-python-resources`. Nessuno ha mai installato dal tap, perché il passo del workflow è uno
+   skip finché il token non esiste.
+
+Poi: `brew install matteopasseri407/nexgen/nexgen`.
+
+### PyPI (automatico, richiede una configurazione iniziale)
+
+Registra un token API di PyPI come segreto `PYPI_API_TOKEN` e il passo "Publish to PyPI" carica gli stessi sdist e
+wheel a ogni release. Fino a quel momento `uv tool install nexgen-engine` non risolve niente, ed è per questo che il
+README installa dall'URL git.
+
+### Macchine da maintainer
+
+Alcuni comandi pubblicano il motore invece di usarlo: `nexgen release ...`, la scansione delle fughe del repo del
+motore, gli hook di disciplina di quel repo e ogni strumento privato che il motore lancia. Girano solo su una macchina
+registrata come maintainer, e una registrazione sono due fatti, nessuno dei due in questo repository:
+
+- `maintainer: true` nella configurazione privata dell'installazione, `sync/remotes.yaml` nel Vault, il file che il
+  cancello dei canali di update legge già.
+- una chiave di firma git che questa macchina userebbe (`git config user.signingkey`, oppure la chiave con cui firma il
+  suo portachiavi), elencata in `03-INFRA/agent-universal-layer/trust/release-signers.txt`.
+
+`nexgen maintainer status` dice quale metà manca; `nexgen maintainer register` scrive il flag in quella configurazione
+privata e la lascia non committata, quindi pubblicarla è un `nexgen vault push` a parte. Il flag da solo non autorizza
+niente: senza una chiave elencata l'installazione non è un maintainer, e ogni comando protetto lo dice in una riga.
+Tutto quello che serve a una persona resta fuori da questo cancello, la disciplina nei suoi progetti compresa.
+
+**Non è un confine di sicurezza.** Quello che ferma un estraneo sono i permessi di GitHub: `main` è protetto e
+richiede i controlli verdi, i tag di release devono essere firmati, e il proprietario è l'unico collaboratore. La
+registrazione tiene gli strumenti di chi pubblica fuori dai piedi di un'installazione che non se ne fa niente; una
+macchina che mettesse il flag senza una chiave elencata non avrebbe comunque niente con cui fare push, tag o release.
+
+### Windows: cosa esiste, cosa è una decisione
+
+- `install.ps1 -Check` nella radice del repo è la strada Windows di oggi, versionata insieme al repo.
+- La firma Authenticode è una lacuna nota: richiede un certificato di code signing (uno OV costa circa 100-400 €
+  all'anno, uno EV di più) e una decisione personale su quale identità firma. Finché non succede, nel repo niente
+  finge di essere firmato.
+- I manifest `winget` e `scoop` richiedono un artefatto di installazione vero (un exe portabile o un MSI), non un
+  sdist Python. È una decisione di packaging, PyInstaller in file singolo oppure MSI, deliberatamente non presa qui.

@@ -65,12 +65,29 @@ def cmd_status(args: argparse.Namespace) -> int:
     return _run(args, model_slot.status, _status_text)
 
 
+def _plan_text(payload: dict) -> str:
+    """One line for a dry run: what would happen, nothing happened."""
+    if "model" not in payload:
+        return t("Would stop: {names}", names=", ".join(payload["would_stop"]) or t("nothing is running"))
+    if payload["action"] == "would-start":
+        line = t("Would start {model}", model=payload["model"])
+    else:
+        line = t("Would keep {model} running", model=payload["model"])
+    if payload["would_stop"]:
+        line += t(" and stop: {names}", names=", ".join(payload["would_stop"]))
+    return line
+
+
 def cmd_use(args: argparse.Namespace) -> int:
     if not 1 <= args.minutes <= 1440:
         outcome = Outcome.failure(model_slot.EXIT_INVALID, "invalid_minutes", t("--minutes must be from 1 to 1440"))
         return _emit(args, outcome, lambda payload: "")
+    if getattr(args, "dry_run", False):
+        return _run(args, lambda specs: model_slot.use_plan(specs, args.model, args.minutes, force=args.force), _plan_text)
     return _run(args, lambda specs: model_slot.use(specs, args.model, args.minutes, force=args.force), _use_text)
 
 
 def cmd_stop(args: argparse.Namespace) -> int:
+    if getattr(args, "dry_run", False):
+        return _run(args, model_slot.stop_plan, _plan_text)
     return _run(args, model_slot.stop, lambda payload: t("Stopped: {names}", names=", ".join(payload["stopped"]) or t("nothing was running")))

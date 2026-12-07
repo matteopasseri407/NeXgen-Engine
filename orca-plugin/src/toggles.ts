@@ -54,7 +54,14 @@ export async function runToggle(engine: Engine, raw: unknown, dry: boolean): Pro
       'Non ho cambiato niente di cui sono sicuro: guarda con nexgen mcp plan o nexgen skill list.'
     )
   }
-  return { ok: true, changed: payload.changed, needsSync: payload.needsSync, sentence: sentenceFor(input, payload.changed, dry) }
+  return {
+    ok: true,
+    changed: payload.changed,
+    needsSync: payload.needsSync,
+    applied: payload.applied,
+    reason: payload.reason,
+    sentence: sentenceFor(input, payload.changed, dry)
+  }
 }
 
 function sentenceFor(input: ToggleInput, changed: boolean, dry: boolean): string {

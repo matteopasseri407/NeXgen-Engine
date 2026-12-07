@@ -83,9 +83,10 @@ cambiano da CLI a CLI mentre istruzioni semplici si comportano allo stesso modo 
 Il motore distribuisce alcuni comandi iniziali, registrati in `skills.manifest.yaml.example`. Copia quel file in
 `skills.manifest.yaml` nella stessa cartella per averli su un'installazione nuova. Il motore non riscrive mai un
 manifest esistente, quindi svuotarlo a `skills: {}` è un'uscita definitiva. I comandi iniziali sono `nexgen-doctor`,
-`vault-close`, `vault-save`, `nexgen-discipline`, `vault-groom`, `nexgen-update` e `vault-map`. Ogni
-corpo riporta il runbook documentato dello strumento che avvolge, così i flussi protetti restano protetti. I nomi
-precedenti `vault-doctor` e `vault-update` risolvono ancora come alias deprecati.
+`vault-close`, `vault-save`, `nexgen-discipline`, `vault-groom`, `nexgen-update`, `nexgen-machine-manager` e `vault-map`.
+Ogni corpo riporta il runbook documentato dello strumento che avvolge, così i flussi protetti restano protetti. Un
+comando iniziale che il motore smette di distribuire viene ritirato dal sync successivo: la sua voce è lasciata fuori
+dal manifest letto, e il suo collegamento nella libreria e le sue viste spariscono.
 
 `/nexgen-update` è la skill pensata per la chat. Il suo lavoro protetto passa dal comando multipiattaforma
 `nexgen update` (nome storico `nexgen-update`, ancora installato), quindi i due punti di ingresso condividono un solo

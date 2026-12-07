@@ -351,7 +351,7 @@ def _ensure_deps_impl(deps: dict[str, Any], state_dir: Path, install: bool = Fal
             return verified, None
         if not install:
             return {}, t(
-                "server '{server}' depends on '{repo}' at rev '{rev}', which is not provisioned yet on this machine. The first lazy load will provision it; to check that git can reach it, run agent-sync apply.",
+                "server '{server}' depends on '{repo}' at rev '{rev}', which is not provisioned yet on this machine. The first lazy load will provision it; to check that git can reach it, run nexgen sync.",
                 server=server, repo=deps.get("repo", "?"), rev=deps.get("rev", "?"),
             )
         return _provision_git(deps, state_dir, server), None

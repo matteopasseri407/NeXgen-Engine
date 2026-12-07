@@ -8,7 +8,7 @@ import type { CliKey, CliState, ToggleInput, ToggleResult } from '../types'
 /** La domanda in attesa del sì: la frase del motore e cosa succede se si conferma. */
 type Pending = { input: ToggleInput; sentence: string }
 /** L'esito dell'ultima azione, in una frase, con il rimedio se è andata male. */
-type Notice = { ok: boolean; sentence: string; remedy: string | null; needsSync: boolean }
+type Notice = { ok: boolean; sentence: string; remedy: string | null; needsSync: boolean; applied?: boolean; reason?: string | null }
 
 const pending = atom<Pending | null>(null)
 const notice = atom<Notice | null>(null)
@@ -58,7 +58,14 @@ async function confirm(reload: () => Promise<void>): Promise<void> {
   const answer = await ask(waiting.input, 'interruttore.applica')
   set(working, null)
   if (answer.ok) {
-    set(notice, { ok: true, sentence: answer.sentence, remedy: null, needsSync: answer.needsSync })
+    set(notice, {
+      ok: true,
+      sentence: answer.sentence,
+      remedy: null,
+      needsSync: answer.needsSync,
+      applied: answer.applied === true,
+      reason: answer.reason
+    })
     await reload()
   } else {
     set(notice, { ok: false, sentence: answer.sentence, remedy: answer.remedy, needsSync: false })
@@ -74,8 +81,18 @@ export function ToggleNotice() {
       <Stack gap="xs">
         <Text size="sm">{current.sentence}</Text>
         {current.remedy ? <Text size="xs">{current.remedy}</Text> : null}
+        {current.applied && !current.needsSync ? (
+          <Text size="xs" muted>
+            Il motore l'ha già allineato su questa macchina: non serve altro.
+          </Text>
+        ) : null}
         {current.needsSync ? (
           <Stack gap="xs">
+            {current.reason ? (
+              <Text size="xs" muted>
+                {`Non è ancora allineato: ${current.reason}`}
+              </Text>
+            ) : null}
             <Text size="xs" muted>
               Le CLI se ne accorgono al prossimo allineamento. Per averlo subito, lancia in un terminale:
             </Text>

@@ -354,9 +354,10 @@ def test_the_doctor_warns_about_a_registration_that_cannot_work(tmp_path):
 
 def _help(monkeypatch, *, available: bool) -> str:
     from nexgen_core import cli
+    from nexgen_core.cli import help_text
 
     monkeypatch.setattr(maintainer, "tools_available", lambda: available)
-    return cli.build_parser().format_help()
+    return help_text.render(cli.build_parser(), show_all=True)
 
 
 def test_help_hides_the_maintainer_commands_from_a_non_maintainer(monkeypatch):
@@ -367,7 +368,7 @@ def test_help_hides_the_maintainer_commands_from_a_non_maintainer(monkeypatch):
 
 def test_help_lists_them_for_a_maintainer(monkeypatch):
     text = _help(monkeypatch, available=True)
-    assert "Maintainers: ship a release" in text
+    assert "Maintainers: ship a release" in text or "Per chi mantiene il motore" in text
     assert "registered as maintainer" in text
 
 

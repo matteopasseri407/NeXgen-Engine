@@ -33,6 +33,36 @@ def _has_remote(vault: Path, remote: str) -> bool:
     return listed.returncode == 0 and remote in listed.stdout.split()
 
 
+def _unsafe_to_publish(vault: Path, remote: str, files: list[Path]) -> str:
+    """Why publishing now would send out more than this update, or "" when it would send only the manifests.
+
+    The publication pushes the whole branch, so it runs only when the local branch is ahead of the remote
+    by commits that touch nothing but the two manifests, and the remote has nothing the branch lacks.
+    """
+    from nexgen_core.git_ops import run_git
+
+    top = run_git(vault, "rev-parse", "--show-toplevel")
+    branch = run_git(vault, "rev-parse", "--abbrev-ref", "HEAD")
+    if top.returncode != 0 or branch.returncode != 0 or branch.stdout.strip() in ("", "HEAD"):
+        return t("the Vault is not on a branch")
+    root, name = Path(top.stdout.strip()).resolve(), branch.stdout.strip()
+    ours = {f.resolve().relative_to(root).as_posix() for f in files}
+    if run_git(vault, "fetch", remote, name, timeout=120).returncode != 0:
+        return t("the remote could not be read")
+    theirs = f"{remote}/{name}"
+    behind = run_git(vault, "rev-list", "--count", f"HEAD..{theirs}")
+    ahead = run_git(vault, "rev-list", "--reverse", f"{theirs}..HEAD")
+    if behind.returncode != 0 or ahead.returncode != 0:
+        return t("the remote branch could not be compared")
+    if behind.stdout.strip() != "0":
+        return t("the remote has commits this machine does not have yet")
+    for sha in ahead.stdout.split():
+        changed = run_git(vault, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha)
+        if changed.returncode != 0 or not set(changed.stdout.split()) <= ours:
+            return t("this Vault has other commits not published yet")
+    return ""
+
+
 def publish_manifests(vault: Path, files: list[Path], message: str) -> tuple[bool, str]:
     """(published, why not): the real publication of these files from this Vault."""
     from nexgen_core.git_ops import resolve_remotes
@@ -41,6 +71,9 @@ def publish_manifests(vault: Path, files: list[Path], message: str) -> tuple[boo
     remote, _mirrors = resolve_remotes(vault)
     if remote in ("local", "none") or not _has_remote(vault, remote):
         return False, t("This Vault has no remote, so there is nothing to publish to.")
+    unsafe = _unsafe_to_publish(vault, remote, files)
+    if unsafe:
+        return False, unsafe
     code, text = Publisher(vault).publish(message=message, files=[str(f) for f in files])
     first_line = (text or "").strip().splitlines()[0] if (text or "").strip() else ""
     return code == 0, secret_shapes.redact(first_line)

@@ -49,14 +49,14 @@ def check_guardrail_consulted(home: Path) -> list[CheckOutcome]:
             outcomes.append(CheckOutcome(
                 id=check_id,
                 severity=Severity.UNDETERMINED,
-                message=t(
-                    "{cli}: the guardrail is installed but has never been consulted. Either nothing has been "
-                    "run in {cli} since it was installed, or {cli} is not calling it.",
+                message=t("{cli} has not used the guardrail yet.", cli=runtime.name),
+                why=t(
+                    "Either nothing has been run in {cli} since the guardrail was installed, or {cli} is not calling it.",
                     cli=runtime.name,
                 ),
                 action=t(
-                    "Run a shell command in {cli} and check again. If this stays, {cli} is not reaching the "
-                    "guardrail and its shell commands are not being checked.",
+                    "Open {cli}, run any shell command, then run 'nexgen doctor' again. If this stays, the guardrail "
+                    "is not connected to {cli}: run 'nexgen sync'.",
                     cli=runtime.name,
                 ),
             ))

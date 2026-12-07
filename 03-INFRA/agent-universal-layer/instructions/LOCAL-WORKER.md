@@ -49,7 +49,7 @@ Essential MCP/tooling and operational skills are part of the local-worker system
 - search a narrow path
 - provide a log excerpt
 - verify a local state
-- inspect a local/web page with Playwright, headless browser, Chrome DevTools/CDP, or the dedicated agent Chrome profile
+- inspect a local/web page with Playwright, headless browser, or Chrome DevTools
 - extract readable text, page images, tables, metadata, or screenshots from a PDF
 
 For code or operational work, you may propose exact commands, patches, checks, or file paths. The orchestrating agent decides whether to run them.
@@ -62,7 +62,7 @@ Essential tool categories for local-worker-assisted work:
 - Mechanical work: bulk classification, find/replace planning, format conversion, deduplication, normalization, table cleanup, JSON/CSV/Markdown reshaping, and repetitive edits where rules are clear.
 - Python scripting: small local scripts for parsing, transforming, validating, summarizing, or generating files. Prefer simple, reviewable scripts; the orchestrator runs them and reports results.
 - Browser inspection: Playwright for repeatable checks; visible agent Chrome/Chrome DevTools when the user needs shared browser state or visual inspection.
-- Web form filling: propose field mappings, normalized values, validation fixes, and DOM/Playwright/CDP actions. The orchestrator performs the browser interaction and confirms the result.
+- Web form filling: propose field mappings, normalized values, validation fixes, and DOM/Playwright actions. The orchestrator performs the browser interaction and confirms the result.
 - PDF reading: extracted text first; page screenshots/images only when layout, scans, signatures, or visual evidence matter.
 - Shell checks: small, bounded, non-destructive commands with summarized output.
 

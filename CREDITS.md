@@ -10,7 +10,7 @@ license; this file gives credit and points to the source.
 |---|---|---|---|
 | **n8n** | https://github.com/n8n-io/n8n | Sustainable Use License | Workflow automation engine |
 | **RapidOCR** | https://github.com/RapidAI/RapidOCR | Apache-2.0 | OCR engine (used in Vault OCR) |
-| **Playwright MCP** | https://github.com/microsoft/playwright-mcp | Apache-2.0 | Browser automation over CDP |
+| **Playwright MCP** | https://github.com/microsoft/playwright-mcp | Apache-2.0 | Browser automation through the Playwright Extension |
 | **FastAPI** | https://github.com/tiangolo/fastapi | MIT | Vault OCR API framework |
 | **uvicorn** | https://github.com/encode/uvicorn | BSD-3-Clause | ASGI server |
 
@@ -32,11 +32,9 @@ vendored in this repo under `03-INFRA/agent-universal-layer/skills/`:
 |---|---|---|---|
 | **nexgen-update** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-close** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-doctor** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-groom** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-map** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-save** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-update** | Matteo Passeri (this repo) | — | This repo's LICENSE (deprecated alias for `nexgen-update`, kept so an existing manifest keeps resolving) |
 
 Third-party skills are not vendored: the manifest example only inventories
 them by pinned commit (`origin: github`), so none ship inside this repo

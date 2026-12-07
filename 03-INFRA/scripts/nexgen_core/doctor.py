@@ -28,10 +28,7 @@ from nexgen_core.checks.git_checks import (  # noqa: E402 - sys.path shim for cl
     check_remotes_config,
     check_vault_remote_privacy,
 )
-from nexgen_core.checks.desktop_checks import (  # noqa: E402 - sys.path shim for cloned checkout
-    check_codex_desktop_skew,
-    check_shared_browser_desktop,
-)
+from nexgen_core.checks.desktop_checks import check_browser_extension_token, check_codex_desktop_skew  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.identity_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_agent_self,
     check_agent_self_metadata,
@@ -120,6 +117,7 @@ from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkou
     resolve_state_dir,
     resolve_vault_data,
 )
+from nexgen_core.doctor_logs import capture_log_warnings  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.report import CheckOutcome, Report, Severity  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.vault_readonly import readonly_reason  # noqa: E402 - sys.path shim for cloned checkout
 
@@ -370,9 +368,7 @@ def _identity_and_secret_checks(run, doc: Doctor) -> None:
     run("security.leak_patterns_twin", lambda: check_leak_patterns_twin(vault, engine_root))
     # Desktop apps that share a config with their CLI.
     run("desktop.codex_version_skew", check_codex_desktop_skew)
-    # A Chrome answering on 9222 from a sandbox desktop has no window the user
-    # can see; the doctor reports it so `agent-chrome --heal` can fix it.
-    run("desktop.shared_browser", check_shared_browser_desktop)
+    run("desktop.browser_extension", lambda: check_browser_extension_token(vault, home))
 
 
 def _run_harness_checks(run, home: Path, engine_root: Path, vault: Path) -> None:
@@ -415,7 +411,12 @@ def diagnose(*, summary: bool = False, fix: bool = False) -> Report:
     """Run every check the way the caller asked: no deadline, or the summary's."""
     doctor = Doctor()
     doctor.deadline_seconds = summary_budget(summary=summary, fix=fix)
-    return doctor.run_diagnostics(apply_remedies=fix)
+    with capture_log_warnings() as logged:
+        report = doctor.run_diagnostics(apply_remedies=fix)
+    for message, count in logged:
+        shown = message if count < 2 else t("{message} ({count} times)", message=message, count=count)
+        report.add(CheckOutcome(id="log.warning", severity=Severity.WARN, message=shown, shown=True))
+    return report
 
 
 def _print_timings(report: Report) -> None:

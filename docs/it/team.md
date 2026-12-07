@@ -1,54 +1,53 @@
-# La squadra di bot
+# Squadra e azienda
 
 🇬🇧 [English](../team.md)
 
-NeXgen porta le stesse skill, gli stessi server MCP, le stesse istruzioni, gli stessi segreti e la stessa memoria (il Vault) su ogni CLI e su ogni macchina.
-Orca sta davanti: bot, chat, worker e un'app per il telefono. La squadra è l'insieme di base di bot che NeXgen propone, per governare una macchina da una chat.
-
-Niente nasce senza di te. Il motore propone una scheda per ogni bot, e il bot esiste quando premi **Crea**.
+La squadra è l'insieme base di bot che NeXgen propone, così puoi governare ogni computer da una chat. Niente nasce senza
+di te: il motore propone una scheda per ogni bot, e il bot esiste quando premi **Crea** in Orca.
 
 ## I ruoli
 
-Un file YAML per ruolo in `03-INFRA/agent-universal-layer/team/roles/`, elencati in `team.yaml`.
-Un ruolo ha un `id`, un `name` neutro, uno scopo di una frase (`purpose`), dove vive (`lives`: `server`, `every-machine`, `any`), una fascia (`tier`: `frontier`, `standard`, `light`, `local`, mai un fornitore o un modello), le regole del bot (`soul`), le `skill` e i server `mcp` che si aspetta, gli `spaces` del Vault che legge e scrive, e le `automations` facoltative.
-
-Ogni `soul` dice le stesse tre cose: non cambiare niente fuori dalla chat finché la persona non lo dice, salvare nel Vault i fatti durevoli senza che venga chiesto, mai un segreto in chat.
-
 | Pacchetto | Ruolo | Cosa fa |
 |---|---|---|
-| core | Coordinator | La porta d'ingresso, sul server: smista le richieste e riferisce. |
-| core | Developer | Il codice: dirige i worker, non pubblica senza un sì. |
-| core | Machine | Uno per computer: governa NeXgen su quella macchina dal telefono. |
-| automations | Automations | Costruisce e mantiene flussi e automazioni. |
-| mail | Mail | Legge solo ciò che le regole non sistemano; non risponde e non cancella senza un sì. |
-| council | Council | Tre consiglieri di fornitori diversi, solo su richiesta, costo detto prima. |
-| local | Local | Dati delicati e lavori leggeri con il modello di questo computer, un solo modello locale alla volta. |
+| core | Coordinator | La porta d'ingresso, sul server: smista le richieste e riporta. |
+| core | Developer | Il codice: dirige i worker, non pubblica mai senza un sì. |
+| core | Machine | Uno per computer: governa NeXgen su quel computer dal telefono. |
+| automations | Automations | Costruisce e mantiene flussi e automazioni programmate. |
+| mail | Mail | Legge solo ciò che le regole non hanno risolto; non risponde né cancella senza un sì. |
+| council | Council | Tre consiglieri di fornitori diversi, solo su richiesta, con il costo detto prima. |
+| local | Local | Dati delicati e lavori leggeri sul modello di questo computer. |
 
-## Tre comandi
+I ruoli sono file in `03-INFRA/agent-universal-layer/team/roles/`. Ogni ruolo lavora allo stesso modo: non cambia niente
+fuori dalla chat finché non lo dici, salva nel Vault i fatti durevoli senza che glielo si chieda, e non mette mai un
+segreto in chat.
 
-```bash
-nexgen team plan [--pack <nome>]... [--json]     # sola lettura: per ruolo, dove va, se Orca ce l'ha, cosa manca qui
-nexgen team offer [--pack <nome>]... [--role <id>]... [--run] [--json]
-nexgen orca plan [--json]                        # sola lettura: i passi che preparano Orca, con stato e chi li lancia
-```
+## Mettere su un'azienda, in ordine
 
-`team plan` valida i file dei ruoli, poi dice per ogni ruolo dove va (da `nexgen role` e da `lives`), se Orca ha già un bot per quello scopo, e quali skill, server MCP e spazi del Vault mancano su questa macchina.
-Un bot si riconosce da un marcatore all'inizio del suo scopo, `[nexgen-role:<id>]` (`@<computer>` per il ruolo Machine).
-`team offer` stampa il comando esatto `orca bot create --offer ...` per ogni ruolo che Orca non ha; con `--run` lo passa a Orca.
-Orca accetta una proposta solo dalla chat di un bot: fuori da lì il motore lo dice in una riga.
-Una seconda esecuzione non ripropone ciò che esiste. Senza Orca installato, ogni comando lo dice e si ferma senza errore.
-Su una macchina che dichiara modelli locali (`~/.config/nexgen/local-models.yaml`), `orca plan` aggiunge un passo `local-models`, `done` quando la dichiarazione è usabile.
+1. **Il computer.** Installalo come in [first-start.md](first-start.md). Controllo: `nexgen doctor` non mostra errori.
+2. **Il suo ruolo.** Il computer sempre acceso è il server: `nexgen role set server`. Ogni altro è `nexgen role set workstation`.
+   Un server legge soltanto il Vault e pubblica passando dal Vault MCP; una workstation fa commit e pubblica le sue note.
+3. **Orca.** Installalo, aprilo una volta, abbina il telefono. Controllo: `nexgen orca plan` mostra il passo `orca` come fatto.
+4. **La squadra.** `nexgen team plan` mostra cosa verrebbe proposto (aggiungi `--pack mail`, `--pack automations` o
+   `--pack council` per i pacchetti facoltativi). Chiedi a un bot di lanciare `nexgen team offer --run`, poi premi **Crea**
+   su ogni scheda. Un secondo giro non propone niente di ciò che esiste già.
+5. **Il bot Machine.** Chiedigli lo stato: una riga, poi al massimo cinque righe di numeri. Chiedigli di preparare Orca e
+   percorre `nexgen orca plan`, chiedendo prima di ogni passo.
 
-## Dal telefono, in cinque passi
+Per ogni altro computer ripeti i passi da 1 a 3 e il 5. Il Coordinator sta sul server, quindi a una workstation vengono
+offerti il Developer e un bot Machine col nome di quel computer.
 
-1. Sulla macchina: installa il motore e Orca, poi `nexgen role set server` se è quella sempre accesa.
-2. Nella chat di un bot qualsiasi scrivi: "prepara Orca". Il bot legge `nexgen orca plan --json` e procede passo per passo, chiedendo prima di ognuno.
-3. Lancia `nexgen team offer --run`. Premi **Crea** su ogni scheda dal telefono.
-4. Chiedi lo stato al bot Machine. Risponde in una riga, poi al massimo cinque righe di numeri.
-5. Chiedi una modifica ("spegni quel server MCP per Codex"). Mostra cosa cambierebbe, aspetta il tuo sì, esegue e controlla con il doctor.
+## Chi può leggere cosa
 
-## Cosa la squadra non fa oggi
+Di norma il Vault ha una sola chiave e chiunque la abbia legge e scrive tutto. Per dare a ogni computer la sua chiave,
+registrare chi ha scritto ogni nota e tenere alcune cartelle solo ad alcuni computer, si impostano le regole di accesso
+sul server del Vault: vedi [vault-company-access.md](vault-company-access.md). Controlla solo la porta MCP del Vault.
+Chi può leggere il repository del Vault o il server legge tutto quello che c'è dentro.
 
-Il modello di sicurezza e di identità resta mono-utente: un profilo e un token del Vault per tutti, nessun segreto per persona, nessun audit per persona.
-Leggi [org-deployment.md](org-deployment.md) e [SECURITY.it.md](../../SECURITY.it.md) prima di condividere un Vault fra più persone.
-La licenza è PolyForm Noncommercial 1.0.0 e non esiste una licenza commerciale ([COMMERCIAL.md](../../COMMERCIAL.md)): valutarlo internamente va bene, usarlo in un lavoro pagato non è coperto.
+## I limiti di oggi
+
+- Il modello è un profilo e un Vault per persona, o per una piccola squadra che si fida del tutto: niente segreti per
+  persona, niente registro per persona. Più persone su un solo server condiviso vuol dire fiducia reciproca totale. Vedi [SECURITY.it.md](../../SECURITY.it.md).
+- La licenza è PolyForm Noncommercial 1.0.0 e non si offre una licenza commerciale ([COMMERCIAL.md](../../COMMERCIAL.md)).
+  Provarlo dentro un'azienda va bene; usarlo dentro un lavoro pagato non è coperto.
+- Il vecchio elenco "Team members" in `99-INDEX/USER-PROFILE.md` (di chi sono le skill, con `AGENT_TEAM_MEMBER`)
+  funziona ancora ed è descritto in [lazy-skills.md](lazy-skills.md). Smista le skill; non è un confine di sicurezza.

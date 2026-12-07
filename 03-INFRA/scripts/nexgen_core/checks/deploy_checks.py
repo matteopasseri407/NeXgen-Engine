@@ -57,6 +57,10 @@ def check_deploy_alignment(
             action=t("On the server run '{command}': it rebuilds the service and stamps the commit it built.",
                      command=REMEDY),
         )
+    return _check_measured_alignment(state)
+
+
+def _check_measured_alignment(state: alignment.Alignment) -> CheckOutcome:
     if state.aligned:
         return CheckOutcome(
             id=CHECK_ID,

@@ -24,7 +24,7 @@ def register_update(sub, scope: str) -> None:
         kwargs = {"help": help_text} if help_text else {}
         parser = sub.add_parser(verb, **kwargs)
         parser.add_argument("names", nargs="*", help=t("Only these items (default: all)"))
-        parser.add_argument("--check", action="store_true", help=t("Only look: write nothing, apply nothing"))
+        parser.add_argument("--check", "--dry-run", dest="check", action="store_true", help=t("Only look: write nothing, apply nothing"))
         parser.add_argument("--json", action="store_true", help=t("Machine-readable summary"))
         parser.add_argument("--approve", action="append", default=[], metavar="NAME",
                             help=t("Also apply this held item, after a person said yes (repeatable)"))

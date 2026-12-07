@@ -57,3 +57,13 @@ def test_the_removed_verb_still_answers_when_arguments_follow(capsys):
 def test_a_real_verb_is_unaffected(capsys):
     assert nexgen_main(["tool", "update-notifier"]) == 0
     assert capsys.readouterr().err == ""
+
+
+def test_the_old_chrome_tool_verb_says_where_the_browser_went_and_exits_2(capsys):
+    """`agent-chrome --heal` ran `nexgen tool chrome --heal`: a launcher an older engine left behind still gets one line."""
+    assert nexgen_main(["tool", "chrome", "--heal"]) == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    lines = captured.err.strip().splitlines()
+    assert len(lines) == 1 and "Playwright Extension" in lines[0]

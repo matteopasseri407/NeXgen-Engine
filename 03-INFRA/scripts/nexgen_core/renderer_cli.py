@@ -179,7 +179,7 @@ def cmd_reset(cli: str) -> int:
     path.unlink()
     print(">>> " + t(
         "RESET {cli}: removed {name} (backup {backup}). Undo with: render.py --revert {cli}. "
-        "Reprovision clean with: agent-sync apply (or render.py --write {cli}).",
+        "Reprovision clean with: nexgen sync (or render.py --write {cli}).",
         cli=cli, name=path.name, backup=bak.name,
     ))
     return 0

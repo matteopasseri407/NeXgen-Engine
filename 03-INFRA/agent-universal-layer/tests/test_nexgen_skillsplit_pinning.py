@@ -113,3 +113,26 @@ def test_skill_outside_manifest_reported_not_deleted(tmp_path: Path):
     outcome = check_skills_out_of_manifest(vault, home)
     assert "orphan-skill" in outcome.message
     assert orphan.is_dir()
+
+
+def test_cli_apply_validate_and_show(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    from nexgen_core import skills
+
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / "SKILL.md").write_text("hello", encoding="utf-8")
+    fake = SimpleNamespace(
+        library_dir=tmp_path,
+        materialize=lambda apply: (1, []),
+        validate_manifest=lambda: [],
+    )
+    monkeypatch.setattr(skills, "SkillMaterializer", lambda: fake)
+    assert skills.main(["apply"]) == 0
+    assert "1" in capsys.readouterr().out
+    assert skills.main(["validate"]) == 0
+    assert capsys.readouterr().out
+    assert skills.main(["show", "demo"]) == 0
+    assert capsys.readouterr().out.strip() == "hello"
+    assert skills.main(["path", "demo"]) == 0
+    assert capsys.readouterr().out.strip() == str(folder / "SKILL.md")

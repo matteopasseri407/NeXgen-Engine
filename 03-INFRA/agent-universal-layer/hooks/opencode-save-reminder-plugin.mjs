@@ -7,9 +7,10 @@
 // saved. Whether it is on lives in the sidecar `nexgen-save-reminder.config.json` beside it, read
 // on every call.
 //
-// The compaction hook's payload is not documented beyond its name (`ctx.session.hook("compaction")`),
-// so the line is added to whichever list or text the payload carries, and a hook that does not take
-// it, or a ctx without that method, leaves the session exactly as it was. It never throws.
+// In OpenCode V2, `ctx.session.hook("compaction", (event) => ...)` receives a single mutable
+// SessionContextHook event whose `system` is an array of `{ type: "text", text }` parts (verified
+// against OpenCode 2.4.5 and opencode.ai/docs/build/plugins/server). Fallback keys (`context`,
+// `instructions`, `prompt`) remain for older V1-shaped callers. It never throws.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,10 +29,14 @@ function enabled() {
   }
 }
 
-// The payload may be the event, or an (input, output) pair whose output is what OpenCode reads.
+// The payload may be the V2 event (`event.system`), or an (input, output) pair from older shapes.
 export function addReminder(...args) {
   for (const target of [args[1], args[0]]) {
     if (!target || typeof target !== "object") continue;
+    if (Array.isArray(target.system)) {
+      target.system.push({ type: "text", text: TEXT });
+      return true;
+    }
     for (const key of ["context", "instructions"]) {
       if (Array.isArray(target[key])) {
         target[key].push(TEXT);

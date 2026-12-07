@@ -137,7 +137,7 @@ def check_mcp_deps(manifest_path: Path, state_dir: Path) -> CheckOutcome:
         id="mcp.deps",
         severity=Severity.WARN,
         message=t("Some declared MCP dependencies are not provisioned yet: {problems}", problems="; ".join(problems)),
-        detail=t("Git-kind dependencies are provisioned lazily at the first server load; run 'agent-sync apply' once (or use the server) to provision them."),
+        detail=t("Git-kind dependencies are provisioned lazily at the first server load; run 'nexgen sync' once (or use the server) to provision them."),
     )
 
 
@@ -199,6 +199,10 @@ def check_desktop_allowlist(vault_data: Path, home: Path) -> CheckOutcome:
             action=t("Set 'readonly: true' on those entries only if they really cannot write, otherwise set 'desktop_allow: write'."),
         )
 
+    return _check_live_desktop_allowlist(path, raw, DESKTOP_ALLOW_KEY, DESKTOP_ALLOW_WRITE)
+
+
+def _check_live_desktop_allowlist(path, raw, DESKTOP_ALLOW_KEY, DESKTOP_ALLOW_WRITE):
     if not path.is_file():
         return CheckOutcome(
             id="mcp.desktop_allowlist",

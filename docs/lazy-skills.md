@@ -82,9 +82,9 @@ instructions behave the same everywhere.
 The engine ships starter commands, registered in `skills.manifest.yaml.example`. Copy that file to
 `skills.manifest.yaml` in the same folder to get them on a fresh install. The engine never rewrites an existing
 manifest, so emptying it to `skills: {}` is a permanent opt-out. The starters are `nexgen-doctor`, `vault-close`,
-`vault-save`, `nexgen-discipline`, `vault-groom`, `nexgen-update` and `vault-map`. Each body encodes
-the documented runbook of the tool it wraps, so the guarded flows stay guarded. The earlier names `vault-doctor` and
-`vault-update` still resolve as deprecated aliases.
+`vault-save`, `nexgen-discipline`, `vault-groom`, `nexgen-update`, `nexgen-machine-manager` and `vault-map`. Each body
+encodes the documented runbook of the tool it wraps, so the guarded flows stay guarded. A starter the engine stops
+shipping is retired by the next sync: its entry is left out of the manifest as read and its library link and views go.
 
 `/nexgen-update` is the chat-facing skill. Its guarded work runs through the cross-platform `nexgen update` command
 (historical name `nexgen-update`, still installed), so both entry points share one updater.

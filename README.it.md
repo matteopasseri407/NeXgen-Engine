@@ -16,112 +16,62 @@
 </p>
 
 <p align="center">
-  <a href="README.md">🇬🇧 English</a> · <a href="#guida-rapida">Guida rapida</a> · <a href="#confronto">Perché NeXgen</a> · <a href="docs/it/architecture-contract.md">Architettura</a> · <a href="CHANGELOG.md">Changelog</a>
+  <a href="README.md">🇬🇧 English</a> · <a href="docs/it/README.md">Guide</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-**Fai lavorare come una sola squadra gli abbonamenti AI che paghi già, su tutte le tue macchine.**
+NeXgen Engine è il kit che sta sotto Orca. Orca è la porta d'ingresso: bot, chat, worker e un'app per il telefono.
+NeXgen porta le stesse skill, gli stessi server MCP, le stesse istruzioni, gli stessi segreti e la stessa memoria (il
+Vault) su ogni CLI e su ogni computer che usi.
 
-NeXgen Engine è un unico repository Git che configura Claude Code, Codex, OpenCode e Antigravity da una sola sorgente, e li tiene allineati su ogni PC che usi.
+È per chi paga più abbonamenti AI e per le piccole aziende che vogliono lo stesso assetto su ogni computer senza farlo a
+mano. Questa parte Orca non la fa: tiene Claude Code, Codex, OpenCode e Antigravity configurati allo stesso modo,
+controlla che lo siano ancora, tiene i segreti in un posto solo e ricorda in file semplici che puoi leggere.
 
-Orca è la porta d'ingresso: bot, chat, worker e quote dei piani stanno lì. NeXgen è il kit che sta sotto. Porta le stesse skill, gli stessi server MCP, le stesse istruzioni e gli stessi segreti su ogni CLI e su ogni macchina, con il Vault come memoria comune. Il nucleo del motore funziona anche dove l'app Orca non c'è, su un server o nei test.
-
-## Cosa ottieni
-
-
-
-- Connettori e skill configurati una volta sola. Un manifest MCP e un manifest delle skill nel Vault vengono resi nel formato nativo di ogni CLI da `nexgen sync`. L'unione è additiva, quindi un server che hai aggiunto a mano resta. Claude Desktop fa eccezione: riceve solo i connettori che abiliti con `desktop_allow: true` (server in sola lettura) o `desktop_allow: write` (un server che scrive, se lo accetti esplicitamente lì). Vedi [sync-contract.md](docs/it/sync-contract.md) e [what-gets-written.md](docs/it/what-gets-written.md).
-
-- Più PC da una sola sorgente. `nexgen sync` applica la configurazione su ogni macchina e `nexgen doctor` segnala cosa si è scostato. I segreti stanno in un unico file cifrato con age, con una chiave per ogni macchina registrata, e i token OAuth sono conservati per host, così un token che ruota su un PC non rompe un altro.
-
-- Memoria che puoi leggere e confrontare. Il KnowledgeVault è Markdown dentro Git: note, decisioni, stato dei progetti. Le scritture passano dal server MCP del Vault, che controlla prima l'hash della nota o della sezione e rifiuta una sostituzione basata su una versione vecchia. Vedi [architecture-contract.md](docs/it/architecture-contract.md).
-
-
-## Demo
-
-```bash
-nexgen info    # dashboard: versione del motore, runtime, moduli, server MCP e skill installati, segreti
-nexgen doctor  # controlli: allineamento git, raggiungibilità MCP, moduli e skill, segreti e relativi permessi
-```
-
-<p align="center">
-  <picture>
-    <source srcset="assets/nexgen-info-demo.webp" type="image/webp">
-    <img src="assets/nexgen-info-demo.png" alt="dashboard di nexgen info su Windows: Host, Vault, Planes & Runtimes, Moduli e Sicurezza e Diagnostica in un colpo d'occhio" width="100%">
-  </picture>
-  <br><em><code>nexgen info</code> su Windows, con host, Vault, runtime, moduli e diagnostica. Per il rapporto completo lancia <code>nexgen doctor</code>.</em>
-</p>
-
-## Come funziona
-
-Il motore tiene separate tre cose, ognuna con una sola sorgente nel Vault:
-
-1. Comportamento: regole operative, prompt e guardrail in `AGENTS.md`, collegati in ogni runtime.
-2. Configurazione: manifest astratti di MCP e skill, compilati nel formato nativo di ogni CLI da `nexgen sync`.
-3. Memoria: il KnowledgeVault in Markdown, versionato in Git, con scritture controllate per hash.
-
-```
-                         ┌──────────────┐
-                         │  AGENTS.md   │ ──► [ COMPORTAMENTO ]
-                         └──────┬───────┘
-                                │
-   ┌────────────────────────────┼────────────────────────────┐
-   │                            ▼                            │
-   │                    ┌───────────────┐                    │
-   │                    │ neXgen Engine │                    │
-   │                    └───────┬───────┘                    │
-   │                            │                            │
-   ▼                            ▼                            ▼
-[ CONFIGURAZIONE ]        [ SEGRETI ]                    [ MEMORIA ]
-Manifest MCP / Skill      Archivio age multi-destinatario KnowledgeVault
-Claude · Codex ·          Zero passphrase (0600)         Note Git con blocco CAS
-OpenCode · Antigravity    Slot OAuth per host            Mappa dei link
-```
-
-Ogni file che questi comandi creano è elencato in [what-gets-written.md](docs/it/what-gets-written.md).
-
-## Guida rapida
-
-### Opzione A, installato (consigliata per l'uso quotidiano)
-
-Il pacchetto non è ancora su PyPI, quindi l'installazione parte da questo repository:
-
-```bash
-uv tool install git+https://github.com/matteopasseri407/NeXgen-Engine   # oppure: pipx install git+https://github.com/matteopasseri407/NeXgen-Engine
-nexgen info
-nexgen doctor
-```
-
-Un'installazione come pacchetto porta con sé tutto il motore (il proxy MCP, gli hook, i template) e lascia i launcher al gestore di pacchetti. Non ha una cartella di repository, quindi il Vault arriva dal repository template:
-
-```bash
-git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
-nexgen init --local --root ~/KnowledgeVault          # aggiungi --check per guardare prima di scrivere
-```
-
-Aggiorna l'installazione con il gestore che l'ha creata. Le release pubblicano un archivio sorgente, una wheel e `SHA256SUMS`; PyPI e Homebrew sono documentati ma non ancora attivi, vedi [release-packages.md](docs/it/release-packages.md).
-
-### Opzione B, clonato (consigliata per lavorare sul motore)
+## Per cominciare
 
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
 cd ~/KnowledgeVault
-sh install.sh        # Windows PowerShell: .\install.ps1
+sh install.sh        # Windows PowerShell: .\install.ps1. Lancia nexgen init, che fa una domanda.
+nexgen orca plan     # i passi che preparano Orca qui
 ```
 
-L'installer esegue il bootstrap. Verificalo, poi allinea e controlla ogni volta che cambi qualcosa:
+Poi scrivi al tuo bot in Orca. `nexgen init --yes` non chiede niente. Gli altri modi di installare sono in [docs/it/first-start.md](docs/it/first-start.md).
 
-```bash
-nexgen sync
-nexgen doctor --verbose
-```
+## Tre cose da sapere
 
-Su un clone Git, `nexgen update` chiede conferma; il battito pianificato può applicare le patch release senza intervento. Vedi [upgrade.md](docs/it/upgrade.md).
+1. **Scrivi al tuo bot.** Di' cosa vuoi con parole tue. Il bot lancia i comandi del motore e risponde in poche righe.
+2. **Guarda le schede.** Quando il bot propone qualcosa, per esempio un bot nuovo o un aggiornamento, Orca lo mostra come scheda.
+3. **Rispondi sì o no.** Niente che cambi il tuo assetto succede prima del tuo sì.
 
-### Configura il tuo ambiente
+## I comandi, per quello che vuoi fare
 
-Apri `INIT.md` e incollalo nella CLI che usi già: Claude Code, Codex, OpenCode o Antigravity. Ti guida nella scelta del profilo e dei moduli.
+Li lancia il tuo bot. Puoi lanciarli anche tu.
 
-## Piattaforme supportate
+| Vuoi | Comando |
+|---|---|
+| Sapere se va tutto bene | `nexgen doctor` |
+| Vedere cosa è fuori linea | `nexgen plan` |
+| Sistemarlo | `nexgen sync` |
+| Vedere cosa è installato e di chi è | `nexgen info` |
+| Aggiornare il motore | `nexgen update` |
+| Aggiornare skill o server di terzi | `nexgen skills update`, `nexgen mcp update` |
+| Spegnere un server o una skill per una sola CLI | `nexgen mcp target`, `nexgen skill target` |
+| Aggiungere o togliere un server | `nexgen mcp add`, `nexgen mcp remove` |
+| Preparare Orca e la squadra di bot | `nexgen orca plan`, `nexgen team plan` |
+| Usare un modello che gira su questo computer | `nexgen local status`, `nexgen local use` |
+| Passare le tue note agli altri computer | `nexgen vault push` |
+
+`--dry-run` mostra senza cambiare niente, `--yes` non fa domande, `--json` serve a un bot. Aggiungi `--help` a ogni comando.
+
+## Guide
+
+[Primo avvio](docs/it/first-start.md) · [Ogni giorno, dal telefono](docs/it/daily-use.md) · [Aggiornare](docs/it/updating.md) ·
+[Squadra e azienda](docs/it/team.md) · [Salvataggio](docs/it/auto-save.md) · [Browser](docs/it/browser.md) ·
+[Modelli locali](docs/it/local-models.md) · [Il pannello in Orca](docs/it/panel.md) · [Tutte le pagine](docs/it/README.md) ·
+[Sicurezza](SECURITY.it.md) · [Contribuire](CONTRIBUTING.it.md) · [Disinstallare](docs/it/uninstall.md)
+
+## Dove gira
 
 | Sistema | Stato | Su quale evidenza |
 |---|---|---|
@@ -136,34 +86,7 @@ Apri `INIT.md` e incollalo nella CLI che usi già: Claude Code, Codex, OpenCode 
 | OpenCode | **completo** | istruzioni nei file di scope, connettori MCP, plugin e permessi nativi, skill |
 | Antigravity | **completo** | istruzioni, connettori MCP, skill |
 
-## Confronto
-
-|  | Una cartella di dotfiles | NeXgen Engine |
-|---|---|---|
-| Cosa modifichi | i file che ogni CLI legge | un Vault: `AGENTS.md`, il manifest MCP, il manifest delle skill, il file dei segreti |
-| Cosa riceve ogni CLI | lo stesso testo, copiato | il proprio formato nativo, generato da `nexgen sync` |
-| Scostamenti | te ne accorgi, prima o poi | `nexgen doctor` esce con codice diverso da zero e elenca cosa si è rotto |
-| Segreti | nei dotfiles, o a memoria | un file cifrato con age, una chiave per macchina |
-| Un secondo PC | un'altra copia da tenere allineata | la stessa sorgente, applicata su ogni macchina |
-| Memoria | nessuna | Markdown in Git, con scritture controllate per hash |
-
-Il motore scrive configurazione, legge quello che gli harness lasciano su disco e avvia una CLI quando glielo chiedi. Non si mette fra una CLI e il suo modello. I contratti completi sono in [architecture-contract.md](docs/it/architecture-contract.md) e [sync-contract.md](docs/it/sync-contract.md).
-
-## Domande frequenti
-
-**Posso usarlo per lavoro?**
-Il repository usa PolyForm Noncommercial 1.0.0. I termini sono in [LICENSE](LICENSE); se ti serve una licenza commerciale, vedi [COMMERCIAL.md](COMMERCIAL.md).
-
-**Funziona con i server MCP che ho già?**
-Sì. La sincronizzazione è additiva: un server presente nella configurazione di una CLI che il manifest non conosce viene conservato e lasciato lì, perché può essere tuo.
-
-**Cosa succede quando doctor non riesce a controllare qualcosa?**
-Lo dichiara indeterminato e lo tiene distinto da un guasto. Aggiungi `--strict` se vuoi che anche un controllo non verificabile faccia fallire l'esecuzione.
-
-## Sviluppo
-
-Lo sviluppo avviene su `developer`; le release arrivano su `main` con una pull request verificata. Chi mantiene il progetto pubblica con `nexgen release ship`, che esegue in un solo comando il bump, la pull request, i controlli, il tag firmato e la sincronizzazione. Il [contratto dei rami](docs/it/agent-lanes.md) copre il lavoro in parallelo e il riallineamento automatico con `main`. Proprietari dei moduli e test richiesti sono in [CONTRIBUTING.it.md](CONTRIBUTING.it.md).
-
 ## Licenza
 
-PolyForm Noncommercial License 1.0.0. Uso, modifica e installazioni self-hosted liberi per scopi non commerciali. I termini sono in `LICENSE`; per l'uso commerciale vedi `COMMERCIAL.md`.
+PolyForm Noncommercial License 1.0.0: uso, modifica e self-hosting liberi per scopi non commerciali. Usarlo dentro un
+lavoro pagato non è coperto, e per quel caso [COMMERCIAL.md](COMMERCIAL.md) dice cosa fare. I termini sono in [LICENSE](LICENSE).

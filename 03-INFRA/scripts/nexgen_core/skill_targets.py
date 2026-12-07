@@ -142,8 +142,7 @@ def set_skill_target(
     if not ok:
         return 2, message, None
     done = t(
-        "skill '{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}. "
-        "Run 'nexgen sync' to write the views.",
+        "skill '{name}' is now {state} for {cli} (targets: {targets}). Backup: {backup}.",
         name=name, state=state, cli=cli, targets=", ".join(updated) or t("(none)"), backup=backup,
     )
     return 0, done, payload

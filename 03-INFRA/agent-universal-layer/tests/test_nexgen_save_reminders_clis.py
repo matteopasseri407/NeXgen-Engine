@@ -220,3 +220,39 @@ def test_the_opencode_plugin_adds_one_line_to_the_compaction_and_nothing_when_of
     assert "save to the Vault" in _compact(plugin, '{"prompt": "summarize"}')
     assert _compact(plugin, '{"context": []}', enabled=False) == '{"context": []}'
     assert _compact(plugin, '{"other": 1}') == '{"other": 1}'  # a payload it cannot take stays as it was
+
+
+def test_the_opencode_plugin_appends_a_system_part_on_v2_compaction_event(tmp_path):
+    home, plugin = _opencode_home(tmp_path)
+    OpenCodeRuntime().install_save_reminders(home, HOOKS, ON)
+    script = (
+        "const mod = await import(process.argv[1]);\n"
+        "let hook;\n"
+        "await mod.default.setup({ session: { hook: async (name, fn) => { hook = [name, fn]; } } });\n"
+        "const event = JSON.parse(process.argv[2]);\n"
+        "await hook[1](event);\n"
+        "console.log(JSON.stringify(event));\n"
+    )
+    payload = json.dumps({
+        "sessionID": "ses_1",
+        "system": [{"type": "text", "text": "base"}],
+        "messages": [],
+        "options": {},
+        "tools": {},
+    })
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script, (plugin / "index.mjs").as_uri(), payload],
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    system = json.loads(done.stdout)["system"]
+    assert len(system) == 2
+    assert system[1]["type"] == "text" and "save to the Vault" in system[1]["text"]
+
+    (plugin / "nexgen-save-reminder.config.json").write_text(json.dumps({"enabled": False}), encoding="utf-8")
+    off = subprocess.run(
+        [NODE, "--input-type=module", "-e", script, (plugin / "index.mjs").as_uri(), payload],
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+    )
+    assert off.returncode == 0, off.stderr
+    assert len(json.loads(off.stdout)["system"]) == 1

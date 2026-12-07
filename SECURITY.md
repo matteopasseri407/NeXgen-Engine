@@ -18,10 +18,10 @@ If one of these is already committed, treat it as a leak: rotate the credential 
 
 ## Trust boundaries
 
-- The Vault is plain files. Any agent CLI with filesystem access can read and write all of it, and your OS permissions are the only per-file control. If more than one person would share a Cloud-Server backend, `docs/org-deployment.md` describes what that means in practice.
-- `nexgen sync` and `nexgen doctor` (the old `agent-sync` and `agent-doctor` names still work) run with your user's permissions. They read and patch CLI config files (see `docs/what-gets-written.md`) and, in the MULTI profile, install a systemd user timer on Linux or a Task Scheduler entry on Windows. Neither uses sudo. The server role is the exception: it installs the agents' sudo policy at `/etc/sudoers.d/nexgen-agents`, a fixed list of fifteen commands, and `docs/roles.md` describes it.
+- The Vault is plain files. Any agent CLI with filesystem access can read and write all of it, and your OS permissions are the only per-file control. If more than one person would share a Cloud-Server backend, `docs/team.md` describes what that means in practice.
+- `nexgen sync` and `nexgen doctor` (the old `agent-sync` and `agent-doctor` names still work) run with your user's permissions. They read and patch CLI config files (see `docs/what-gets-written.md`) and, in the MULTI profile, install a systemd user timer on Linux or a Task Scheduler entry on Windows. Neither uses sudo, and the engine installs no sudo policy.
 - MCP servers run as local processes or connect to your own VPS. No tool in the default manifest sends Vault content to a third-party model or SaaS API in normal operation. Semantic search, OCR and scraping are self-hosted on infrastructure you deploy (`03-INFRA/deploy/`), not a service this project runs for you. A hosted MCP server you add yourself brings its own privacy and security terms.
-- The browser MCP attaches to a real, visible Chrome window over the DevTools protocol. An agent that launches a headless browser behind your back is a bug.
+- The browser MCP attaches to your own, visible Chrome through the Playwright Extension: you approve the connection and choose the tabs it may use, and no debug port is opened. An agent that launches a headless browser behind your back is a bug.
 - Cloud-Server mode reaches your VPS over an SSH tunnel you configure. Tunnel ports and credentials live in your own `99-INDEX/USER-PROFILE.md` and `99-SECRETS/`, not in this repository.
 
 ## Two leak scans, two audiences

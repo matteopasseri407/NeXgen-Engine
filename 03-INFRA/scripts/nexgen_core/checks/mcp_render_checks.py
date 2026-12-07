@@ -44,7 +44,48 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
         renderer.render_all(write=True)
         return True
 
-    cli_paths = {
+    cli_paths = _rendered_paths(renderer, home)
+
+    broken_parts: list[str] = []
+    undetermined_parts: list[str] = []
+    extra_parts: list[str] = []
+
+    _collect_rendered_drift(renderer, cli_paths, broken_parts, undetermined_parts, extra_parts)
+
+    if broken_parts:
+        return CheckOutcome(
+            id="mcp.rendered_configs",
+            severity=Severity.BROKEN,
+            message=t(
+                "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}",
+                parts="; ".join(broken_parts),
+            ),
+            action=t("Run 'nexgen sync' to regenerate them."),
+            remedy=remedy,
+            detail=("Extra servers (not in the manifest, additively preserved): " + "; ".join(extra_parts)) if extra_parts else None,
+        )
+    if undetermined_parts:
+        return CheckOutcome(
+            id="mcp.rendered_configs",
+            severity=Severity.UNDETERMINED,
+            message=t(
+                "Some assistants were not running, so I could not check their connectors: {parts}",
+                parts="; ".join(undetermined_parts),
+            ),
+            action=t("Start the assistants named above, then run 'nexgen doctor' again."),
+        )
+
+    return CheckOutcome(
+        id="mcp.rendered_configs",
+        severity=Severity.OK,
+        message=t("MCP configuration files generated and aligned for all active CLIs"),
+    )
+
+
+
+
+def _rendered_paths(renderer: McpRenderer, home: Path) -> dict[str, Path]:
+    return {
         "claude": claude_config(home),
         # The Desktop app owns this file's preferences: a missing file only
         # means the app never launched here, same as any other CLI.
@@ -60,10 +101,11 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
         "opencode": renderer.opencode_config_path(),
     }
 
-    broken_parts: list[str] = []
-    undetermined_parts: list[str] = []
-    extra_parts: list[str] = []
 
+def _collect_rendered_drift(
+    renderer: McpRenderer, cli_paths: dict[str, Path], broken_parts: list[str],
+    undetermined_parts: list[str], extra_parts: list[str],
+) -> None:
     for cli, path in cli_paths.items():
         error, expected, rendered = expected_and_rendered(renderer, cli, path)
         if error and error.startswith("template:"):
@@ -87,40 +129,12 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
         extra = rendered - set(norm_expected) - set(gated)
         unknowable = sorted(gated[n] for n in set(gated) - rendered)
         if unknowable:
-            undetermined_parts.append(f"{cli}: {', '.join(unknowable)} (" + t("their require_env is unset in this process") + ")")
+            undetermined_parts.append(f"{cli}: {', '.join(unknowable)} (" + t("a key it needs is not set in this process") + ")")
 
         if missing:
             broken_parts.append(f"{cli}: missing {', '.join(sorted(missing))}")
         if extra:
             extra_parts.append(f"{cli}: {', '.join(sorted(extra))}")
-
-    if broken_parts:
-        return CheckOutcome(
-            id="mcp.rendered_configs",
-            severity=Severity.BROKEN,
-            message=t(
-                "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}",
-                parts="; ".join(broken_parts),
-            ),
-            action=t("Run 'agent-sync apply' to regenerate them."),
-            remedy=remedy,
-            detail=("Extra servers (not in the manifest, additively preserved): " + "; ".join(extra_parts)) if extra_parts else None,
-        )
-    if undetermined_parts:
-        return CheckOutcome(
-            id="mcp.rendered_configs",
-            severity=Severity.UNDETERMINED,
-            message=t(
-                "Some CLIs have not been started yet on this machine, so their MCP config could not be checked: {parts}",
-                parts="; ".join(undetermined_parts),
-            ),
-        )
-
-    return CheckOutcome(
-        id="mcp.rendered_configs",
-        severity=Severity.OK,
-        message=t("MCP configuration files generated and aligned for all active CLIs"),
-    )
 
 
 # ---- Content-drift helpers (server tables) -----------------------------------
@@ -212,7 +226,7 @@ def check_antigravity_fanout(vault_data: Path, home: Path) -> CheckOutcome:
             "Antigravity reads its MCP servers from folders that no longer match the canonical file: {parts}",
             parts=", ".join(diverged),
         ),
-        action=t("Run 'agent-sync apply' to point every folder back at the canonical file."),
+        action=t("Run 'nexgen sync' to point every folder back at the canonical file."),
         remedy=remedy,
     )
 
@@ -242,6 +256,39 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
     }
     drifted: list[str] = []
     skipped: list[str] = []
+    _collect_content_drift(renderer, paths, drifted, skipped)
+
+    def remedy() -> bool:
+        renderer.render_all(write=True)
+        return True
+
+    if drifted:
+        return CheckOutcome(
+            id="mcp.rendered_content",
+            severity=Severity.WARN,
+            message=t(
+                "Some CLI configurations no longer match what the manifest would write: {parts}",
+                parts="; ".join(drifted),
+            ),
+            action=t("Run 'nexgen sync' to regenerate them (the guard cycle does it on its own too)."),
+            remedy=remedy,
+        )
+    if skipped:
+        return CheckOutcome(
+            id="mcp.rendered_content",
+            severity=Severity.UNDETERMINED,
+            message=t("Could not compare these CLI configurations with the manifest: {parts}", parts="; ".join(skipped)),
+        )
+    return CheckOutcome(
+        id="mcp.rendered_content",
+        severity=Severity.OK,
+        message=t("Every CLI configuration matches what the manifest would write"),
+    )
+
+
+def _collect_content_drift(
+    renderer: McpRenderer, paths: dict[str, Path], drifted: list[str], skipped: list[str],
+) -> None:
     for cli, path in paths.items():
         if not path.is_file():
             continue
@@ -256,29 +303,3 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
             continue
         drifted.append(f"{cli}: {', '.join(names)}" if names else f"{cli}: " + t("settings outside the server list"))
 
-    def remedy() -> bool:
-        renderer.render_all(write=True)
-        return True
-
-    if drifted:
-        return CheckOutcome(
-            id="mcp.rendered_content",
-            severity=Severity.WARN,
-            message=t(
-                "Some CLI configurations no longer match what the manifest would write: {parts}",
-                parts="; ".join(drifted),
-            ),
-            action=t("Run 'agent-sync apply' to regenerate them (the guard cycle does it on its own too)."),
-            remedy=remedy,
-        )
-    if skipped:
-        return CheckOutcome(
-            id="mcp.rendered_content",
-            severity=Severity.UNDETERMINED,
-            message=t("Could not compare these CLI configurations with the manifest: {parts}", parts="; ".join(skipped)),
-        )
-    return CheckOutcome(
-        id="mcp.rendered_content",
-        severity=Severity.OK,
-        message=t("Every CLI configuration matches what the manifest would write"),
-    )
