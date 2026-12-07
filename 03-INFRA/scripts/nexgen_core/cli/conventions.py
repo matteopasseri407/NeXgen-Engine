@@ -30,6 +30,7 @@ HIDDEN_WRITES = frozenset({
     ("modules", "remove"), ("stack", "up"), ("pull",), ("guard",), ("runtime", "ensure"),
     ("vault", "publish"), ("publish",), ("skills", "bump"), ("mcp", "bump"),
     ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
+    ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
 })
 HIDDEN_READS = frozenset({
     ("runtime", "check"), ("tool", "now"), ("maintainer", "status"), ("preflight",),
@@ -58,9 +59,6 @@ TODO_WRITES = {
     ("notify-failure",): "Sends an alert and records its delivery state.",
     ("bootstrap-alerts",): "Diagnostics can send and record an alert.",
     ("vault", "quarantine"): "The delete option removes a quarantine branch.",
-    ("skills", "sync"): "Materializes views and can quarantine legacy paths.",
-    ("skills", "adopt"): "Changes managed skill copies; preview exists but JSON does not.",
-    ("skills", "index"): "Regenerates a skill index.",
     ("stack", "down"): "Stops containers and needs a real preview and result.",
     ("tool", "update-notifier"): "Changes the update notification setup.",
     ("maintainer", "register"): "Changes maintainer identity and trust configuration.",

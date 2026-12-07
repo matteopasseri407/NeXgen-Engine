@@ -2813,4 +2813,13 @@ MESSAGES: dict[str, str] = {
     'Stopped at the time limit of {seconds:g}s with checks left.': 'Fermato al tetto di tempo di {seconds:g} secondi con controlli ancora da fare.',
     "{count} check(s) failed: see 'results'.": "{count} controlli falliti: vedi 'results'.",
     'With --json: the most the whole check may take (default 300 seconds)': "Con --json: il tempo massimo dell'intero controllo (predefinito 300 secondi)",
+    "would materialize '{name}' into the library": "materializzerebbe '{name}' nella libreria",
+    "would create the view of '{name}' for {target}": "creerebbe la vista di '{name}' per {target}",
+    "would remove the view of '{name}' from {folder}": "toglierebbe la vista di '{name}' da {folder}",
+    'would regenerate the skill index': "rigenererebbe l'indice delle skill",
+    "Run 'nexgen doctor' to see what is wrong with the skills manifest, then run the command again.": "Lancia 'nexgen doctor' per vedere cosa non va nel manifest delle skill, poi rilancia il comando.",
+    'Nothing would change.': 'Non cambierebbe niente.',
+    "{count} skill(s) were not synced: see 'actions'.": "{count} skill non sincronizzate: vedi 'actions'.",
+    "See the list with 'nexgen skills adopt --json', then run the command again.": "Guarda l'elenco con 'nexgen skills adopt --json', poi rilancia il comando.",
+    'The engine ships no skill named {names}.': 'Il motore non distribuisce nessuna skill chiamata {names}.',
 }
