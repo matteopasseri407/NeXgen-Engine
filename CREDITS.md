@@ -32,11 +32,9 @@ vendored in this repo under `03-INFRA/agent-universal-layer/skills/`:
 |---|---|---|---|
 | **nexgen-update** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-close** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-doctor** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-groom** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-map** | Matteo Passeri (this repo) | — | This repo's LICENSE |
 | **vault-save** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-update** | Matteo Passeri (this repo) | — | This repo's LICENSE (deprecated alias for `nexgen-update`, kept so an existing manifest keeps resolving) |
 
 Third-party skills are not vendored: the manifest example only inventories
 them by pinned commit (`origin: github`), so none ship inside this repo

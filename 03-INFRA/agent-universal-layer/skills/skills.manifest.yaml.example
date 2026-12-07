@@ -2,7 +2,7 @@
 # SKILLS MANIFEST (example)  ·  agent-universal-layer — single source of truth
 # ----------------------------------------------------------------------------
 # Copy this file to `skills.manifest.yaml` in the same folder, then edit it to
-# declare every "chosen" skill ONCE. `skills-sync.py` materializes each entry
+# declare every "chosen" skill ONCE. `nexgen sync` materializes each entry
 # into the non-discovered library `~/.agents/skill-library/` and builds only the
 # runtime views you deliberately ask for. You choose here; the rest is synced.
 #
@@ -12,9 +12,8 @@
 # Workflow ("choose a skill once -> it's everywhere"):
 #   1. add an entry under `skills:` below
 #   2. git commit + push (so every machine sees it)
-#   3. on each machine: git pull && python3 03-INFRA/scripts/skills-sync.py --apply
-#      (Windows: py -3 03-INFRA/scripts/skills-sync.py --apply; or let
-#       `agent-sync guard` run it for you)
+#   3. on each machine: git pull && nexgen skill sync
+#      (or let the hourly check run it for you)
 #
 # RULES (these mirror the MCP manifest, mcp/manifest.yaml):
 #   origin: engine  -> shipped WITH the engine and read straight from the
@@ -44,9 +43,9 @@
 #             every sync; loading is routed by INDEX.md + on-demand reads.)
 #
 # ADDITIVE by design: unregistered legacy skills are never deleted.
-# `skills-sync.py --apply --migrate-legacy` quarantines them locally, out of the
+# `nexgen skill sync --migrate-legacy` quarantines them locally, out of the
 # discovery roots, until you promote or discard them.
-# Per-owner / team skills (only sync on their owner's machine): see docs/team.md.
+# Per-owner / team skills (only sync on their owner's machine): see docs/lazy-skills.md.
 # ============================================================================
 
 skills:
@@ -113,16 +112,6 @@ skills:
     origin: engine
     targets: [claude, codex, antigravity, opencode]
     exposure: core
-
-  vault-doctor:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: manual
-
-  vault-update:
-    origin: engine
-    targets: [claude, codex, antigravity, opencode]
-    exposure: manual
 
   vault-map:
     origin: engine
