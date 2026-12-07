@@ -111,6 +111,10 @@ def _dispatch(argv: list[str]) -> int:
     # REMAINDER, which swallows optionals.
     if argv and argv[0] == "local":
         return local_cmds.dispatch(argv[1:])
+    if argv and argv[0] == "secrets-legacy":  # the old name `nexgen-secrets`: the Vault's own manager wins
+        from nexgen_core.secrets_store import legacy
+
+        return legacy.dispatch(argv[1:])
     if argv and argv[0] == "release":
         from nexgen_core.release import main as release_main
 

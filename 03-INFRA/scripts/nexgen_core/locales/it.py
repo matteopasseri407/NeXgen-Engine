@@ -2382,4 +2382,5 @@ MESSAGES: dict[str, str] = {
     "At this machine's keyboard, run 'nexgen secret set <NAME>' for each (add --this-host to keep it for this machine only).": "Dalla tastiera di questa macchina, lancia 'nexgen secret set <NOME>' per ciascuna (aggiungi --this-host per tenerla solo per questa macchina).",
     "Run 'nexgen secret set <NAME>' again for any key to rewrite the files, and check permissions with 'chmod 600'.": "Rilancia 'nexgen secret set <NOME>' per una chiave qualsiasi per riscrivere i file, e controlla i permessi con 'chmod 600'.",
     "{names} answer(s) outside the lock (started by hand, or its use expired): run `nexgen local use <name>` to take it under the lock, or `nexgen local stop` to free the card": "{names}: risponde fuori dal blocco (avviato a mano, o con l'uso scaduto): lancia `nexgen local use <nome>` per metterlo sotto il blocco, o `nexgen local stop` per liberare la scheda",
+    "This machine uses the manager of its own Vault ({path}) under the old name; the engine's is `nexgen secret`.": "Questa macchina usa sotto il vecchio nome il gestore del proprio Vault ({path}); quello del motore è `nexgen secret`.",
 }

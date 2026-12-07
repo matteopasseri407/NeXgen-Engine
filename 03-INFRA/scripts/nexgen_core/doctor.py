@@ -263,6 +263,8 @@ def _environment_checks(run, doc: Doctor, apply_remedies: bool = False) -> None:
     # Speaks only on a machine that declares local models: the file, the start programs, two answering at once.
     run("local.models", lambda: __import__("nexgen_core.checks.local_models_checks",
                                            fromlist=["check_local_models"]).check_local_models())
+    run("secrets.own_manager", lambda: __import__("nexgen_core.checks.secrets_manager_checks",
+                                                  fromlist=["check_own_manager"]).check_own_manager(vault))
     run("host.timers", check_timers_armed)
     run("host.unit_engine_root", lambda: check_unit_engine_root(home))
     run("host.launchers", lambda: check_launchers(home))

@@ -206,7 +206,7 @@ def test_dry_run_changes_nothing_and_does_not_ask(isolated, capsys, monkeypatch)
 
 
 def test_the_old_name_is_an_alias_of_the_new_command():
-    assert shims.LEGACY_ALIASES["nexgen-secrets"] == ["secret"]
+    assert shims.LEGACY_ALIASES["nexgen-secrets"] == ["secrets-legacy"]
     assert callable(entrypoints.nexgen_secrets)
 
 
