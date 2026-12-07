@@ -213,3 +213,47 @@ test('togli server MCP: prova a vuoto, chiede conferma e poi rimuove; server del
   assert.ok(view.find({ text: /già allineato su questa macchina/ }))
   await view.unmount()
 })
+
+test('mostra il nome della chiave mancante e come inserirla alla tastiera, mai un campo segreto', async () => {
+  const host = mockHost({ requests: { 'strumenti.get': strumentiOk } })
+  const view = await mount(panel, { host })
+
+  assert.ok(view.find({ text: /Chiavi mancanti/ }))
+  assert.ok(view.find({ text: /FIRECRAWL_API_KEY/ }))
+  assert.ok(view.find({ text: 'nexgen-secrets set FIRECRAWL_API_KEY' }))
+  assert.equal(view.findAll({ type: 'Input' }).every((input) => input.props.type !== 'password'), true)
+  await view.unmount()
+})
+
+test('aggiungi server MCP: modulo corto con anteprima --dry-run e conferma', async () => {
+  const seen: string[] = []
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'mcp.add.dry': (input: { name: string; command?: string; targets: string[] }) => {
+        seen.push(`dry ${input.name} ${input.command} ${input.targets.join(',')}`)
+        return { ok: true, changed: false, needsSync: false, applied: false, reason: null, sentence: `Il server ${input.name} verrà aggiunto per ${input.targets.join(', ')}.` }
+      },
+      'mcp.add.apply': (input: { name: string }) => {
+        seen.push(`apply ${input.name}`)
+        return { ok: true, changed: true, needsSync: false, applied: true, reason: null, sentence: `Fatto: il server ${input.name} è stato aggiunto.` }
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+
+  await view.press({ testId: 'add-mcp:open' })
+  assert.equal(view.findAll({ type: 'Input' }).every((input) => input.props.type !== 'password'), true, 'mai un campo per un segreto')
+  await view.type({ testId: 'add-mcp:name' }, 'playwright')
+  await view.type({ testId: 'add-mcp:command' }, 'npx')
+  await view.type({ testId: 'add-mcp:args' }, '-y @playwright/mcp@latest')
+  await view.press({ testId: 'add-mcp:preview' })
+
+  assert.deepEqual(seen, ['dry playwright npx claude,codex,opencode,antigravity'])
+  assert.ok(view.find({ text: /Il server playwright verrà aggiunto/ }))
+
+  await view.press({ testId: 'add-mcp:confirm' })
+  assert.deepEqual(seen, ['dry playwright npx claude,codex,opencode,antigravity', 'apply playwright'])
+  assert.ok(view.find({ text: /Fatto: il server playwright è stato aggiunto/ }))
+  await view.unmount()
+})

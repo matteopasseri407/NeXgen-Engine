@@ -19,6 +19,7 @@ import {
 import type { CliInfo, RemoveResult, SkillRow, Strumenti, ToolRow } from '../types'
 import { EngineMissing } from './engine-missing'
 import { clearActionNotice, Interruttori, showActionNotice, ToggleNotice } from './interruttori'
+import { AddMcpSection, MissingKeysBanner } from './mcp-manage'
 
 /** L'ultima risposta del worker; null finché non arriva. */
 const data = atom<Strumenti | null>(null)
@@ -106,6 +107,8 @@ export default function StrumentiPanel() {
             <Text size="sm" weight="semibold">
               Strumenti
             </Text>
+            <MissingKeysBanner missingKeys={strumenti.missingKeys} />
+            <AddMcpSection clis={strumenti.clis} available={strumenti.switches.available} reload={load} />
             {strumenti.rows.length === 0 ? (
               <EmptyState
                 title="Nessuno strumento"

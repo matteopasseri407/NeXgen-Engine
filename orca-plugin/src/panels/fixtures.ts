@@ -92,6 +92,7 @@ export const strumentiOk: Strumenti = {
   ],
   switches: { available: true, note: null },
   waitingKey: ['firecrawl'],
+  missingKeys: [{ name: 'FIRECRAWL_API_KEY', usedBy: ['firecrawl'] }],
   trials: [],
   problems: [],
   skills: [
@@ -120,6 +121,7 @@ export const strumentiAssente: Strumenti = {
   rows: [],
   switches: { available: false, note: null },
   waitingKey: [],
+  missingKeys: [],
   trials: [],
   problems: [],
   skills: [],

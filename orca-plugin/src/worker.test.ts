@@ -263,3 +263,79 @@ test('togli MCP: gestisce motore vecchio, rifiuto e JSON rotto', async () => {
     if (!bad.ok) assert.match(bad.sentence, /non capisce/)
   })
 })
+
+test('elenco: legge le chiavi mancanti da secret status --json (solo nomi)', async () => {
+  await withEngine(
+    [
+      { match: 'info', out: INFO_NEW },
+      { match: 'mcp plan', out: MCP_PLAN },
+      { match: 'secret status', out: JSON.stringify({ ok: true, changed: false, missing: [{ name: 'FIRECRAWL_API_KEY', used_by: ['firecrawl'] }], present: 1 }) }
+    ],
+    async (ask) => {
+      const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+      assert.deepEqual(result.missingKeys, [{ name: 'FIRECRAWL_API_KEY', usedBy: ['firecrawl'] }])
+    }
+  )
+})
+
+test('aggiungi MCP: prova --dry-run poi aggiunge davvero, passando URL e argomenti sicuri', async () => {
+  const dryOut = JSON.stringify({ ok: true, name: 'playwright', changed: false, needs_sync: false, dry_run: true, applied: false, reason: 'dry run' })
+  const applyOut = JSON.stringify({ ok: true, name: 'playwright', changed: true, needs_sync: false, dry_run: false, applied: true, reason: null })
+  await withEngine(
+    [
+      { match: 'mcp add playwright --targets claude,codex --command npx --args=-y --args=@playwright/mcp@latest --json --dry-run', exact: true, out: dryOut },
+      { match: 'mcp add playwright --targets claude,codex --command npx --args=-y --args=@playwright/mcp@latest --json', exact: true, out: applyOut },
+      { match: 'mcp add docs --targets claude --url https://mcp.example.com/mcp --auth-env DOCS_KEY --json', exact: true, out: JSON.stringify({ ok: true, name: 'docs', changed: true, needs_sync: false, dry_run: false, applied: true, reason: null }) }
+    ],
+    async (ask, calls) => {
+      const dry = answer(await ask('mcp.add.dry', {
+        name: 'playwright',
+        transport: 'command',
+        command: 'npx',
+        args: '-y @playwright/mcp@latest',
+        targets: ['claude', 'codex']
+      }))
+      assert.equal(dry.ok, true)
+      if (dry.ok) assert.match(dry.sentence, /playwright/)
+
+      const done = answer(await ask('mcp.add.apply', {
+        name: 'playwright',
+        transport: 'command',
+        command: 'npx',
+        args: '-y @playwright/mcp@latest',
+        targets: ['claude', 'codex']
+      }))
+      assert.equal(done.ok, true)
+      if (done.ok) assert.equal(done.applied, true)
+
+      const http = answer(await ask('mcp.add.apply', {
+        name: 'docs',
+        transport: 'url',
+        url: 'https://mcp.example.com/mcp',
+        authEnv: 'DOCS_KEY',
+        targets: ['claude']
+      }))
+      assert.equal(http.ok, true)
+      assert.equal(calls().length, 3)
+    }
+  )
+})
+
+test('aggiungi MCP: input non validi o motore vecchio rifiutati senza eseguire comandi', async () => {
+  await withEngine([], async (ask, calls) => {
+    for (const bad of [
+      { name: 'bad;cmd', transport: 'command', command: 'npx', targets: ['claude'] },
+      { name: 'ok', transport: 'url', url: 'ftp://example.com', targets: ['claude'] },
+      { name: 'ok', transport: 'url', url: 'https://example.com', authEnv: 'sk-123', targets: ['claude'] },
+      { name: 'ok', transport: 'command', command: 'npx', targets: [] }
+    ]) {
+      const res = answer(await ask('mcp.add.dry', bad))
+      assert.equal(res.ok, false, JSON.stringify(bad))
+    }
+    assert.deepEqual(calls(), [])
+
+    const old = answer(await ask('mcp.add.dry', { name: 'ok', transport: 'command', command: 'npx', targets: ['claude'] }))
+    assert.equal(old.ok, false)
+    if (!old.ok) assert.match(old.sentence, /4\.0/)
+  })
+})

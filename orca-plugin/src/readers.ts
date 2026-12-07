@@ -1,7 +1,7 @@
 // I lettori delle risposte del motore che nessun ramo ha ancora fissato del tutto. Tutta la
 // tolleranza sta qui: se il motore cambia un nome di campo, si cambia questo file e le forme
 // in types.ts, e nient'altro.
-import type { EngineUpdate, OrcaStep, Switches, TargetPayload, ThirdCheck, ThirdItem, UpdateStep } from './types'
+import type { EngineUpdate, MissingKey, OrcaStep, Switches, TargetPayload, ThirdCheck, ThirdItem, UpdateStep } from './types'
 
 type Obj = Record<string, unknown>
 
@@ -65,6 +65,23 @@ export function readManifestChange(json: unknown): {
     reason: firstString(obj, ['reason']),
     message: firstString(obj, ['message'])
   }
+}
+
+/** La risposta di `nexgen secret status --json`: solo nomi mancanti e chi li usa. */
+export function readSecretStatus(json: unknown): MissingKey[] | null {
+  const obj = asObject(json)
+  if (!obj || !Array.isArray(obj.missing)) return null
+  const out: MissingKey[] = []
+  for (const entry of obj.missing) {
+    const item = asObject(entry)
+    const name = item ? firstString(item, ['name']) : null
+    if (!item || !name) continue
+    const usedBy = Array.isArray(item.used_by)
+      ? item.used_by.filter((srv): srv is string => typeof srv === 'string' && srv.trim() !== '')
+      : []
+    out.push({ name, usedBy })
+  }
+  return out
 }
 
 /** La major di una versione come "4.0.1" o "v3.4.0"; null se non si legge. */

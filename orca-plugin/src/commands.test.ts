@@ -38,6 +38,37 @@ test('un nome non sicuro non arriva mai in un argomento', () => {
   assert.deepEqual(COMMANDS.mcpRemove.build('firecrawl'), [
     'mcp', 'remove', 'firecrawl', '--json'
   ])
+  assert.deepEqual(COMMANDS.secretStatus.build(), ['secret', 'status', '--json'])
+  assert.deepEqual(
+    COMMANDS.mcpAddDry.build({
+      name: 'playwright',
+      transport: 'command',
+      command: 'npx',
+      args: ['-y', '@playwright/mcp@latest'],
+      targets: ['claude', 'codex']
+    }),
+    ['mcp', 'add', 'playwright', '--targets', 'claude,codex', '--command', 'npx', '--args=-y', '--args=@playwright/mcp@latest', '--json', '--dry-run']
+  )
+  assert.deepEqual(
+    COMMANDS.mcpAdd.build({
+      name: 'docs',
+      transport: 'url',
+      url: 'https://mcp.example.com/mcp',
+      authEnv: 'DOCS_API_KEY',
+      targets: ['claude'],
+      eager: true
+    }),
+    ['mcp', 'add', 'docs', '--targets', 'claude', '--url', 'https://mcp.example.com/mcp', '--auth-env', 'DOCS_API_KEY', '--eager', '--json']
+  )
+  assert.throws(() =>
+    COMMANDS.mcpAdd.build({ name: 'bad', transport: 'command', command: 'npx;calc', targets: ['claude'] })
+  )
+  assert.throws(() =>
+    COMMANDS.mcpAdd.build({ name: 'bad', transport: 'url', url: 'https://a.b/?x=1&y=2', targets: ['claude'] })
+  )
+  assert.throws(() =>
+    COMMANDS.mcpAdd.build({ name: 'bad', transport: 'url', url: 'https://a.b', authEnv: 'sk-secret-value', targets: ['claude'] })
+  )
   assert.deepEqual(COMMANDS.mcpTarget.build('firecrawl', 'codex', false), [
     'mcp', 'target', 'firecrawl', '--cli', 'codex', 'off', '--json'
   ])

@@ -82,6 +82,9 @@ export type SkillRow = {
 /** Se gli interruttori si possono usare con il motore che c'è su questa macchina. */
 export type Switches = { available: boolean; note: string | null }
 
+/** Una chiave d'ambiente richiesta da uno o più server MCP e mancante su questa macchina (solo nome). */
+export type MissingKey = { name: string; usedBy: string[] }
+
 /** La risposta del pannello "Strumenti e skill". */
 export type Strumenti = {
   engine: Engine
@@ -91,6 +94,8 @@ export type Strumenti = {
   switches: Switches
   /** Le voci che aspettano una variabile d'ambiente per accendersi. */
   waitingKey: string[]
+  /** Chiavi mancanti lette da `nexgen secret status --json` (solo nomi). */
+  missingKeys: MissingKey[]
   /** Le voci in prova su questa macchina, con quanto resta. */
   trials: string[]
   /** Quello che il motore dice di non riuscire a incastrare. */
@@ -104,6 +109,18 @@ export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on
 
 /** Cosa il pannello chiede per togliere un server MCP. */
 export type RemoveInput = { name: string }
+
+/** Cosa il pannello chiede per aggiungere un server MCP. Mai un valore segreto, solo nomi di variabili. */
+export type McpAddInput = {
+  name: string
+  transport: 'command' | 'url'
+  command?: string
+  args?: string
+  url?: string
+  authEnv?: string
+  targets: CliKey[]
+  eager?: boolean
+}
 
 /**
  * La risposta a una prova o a un'esecuzione. `sentence` è una frase già pronta da mostrare;

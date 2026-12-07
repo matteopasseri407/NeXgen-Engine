@@ -9,8 +9,11 @@ export const CLI_KEYS: readonly CliKey[] = DEFAULT_CLIS.map((cli) => cli.key)
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const CLI_KEY = /^[a-z0-9][a-z0-9-]{0,31}$/
-/** Ogni argomento che arriva a un processo: lettere, cifre, punto, trattino, trattino basso. */
-const ARGUMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$|^--[a-z][a-z-]*$/
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+/** Ogni argomento che arriva a un processo: nessun carattere di controllo, spazio o metacarattere da shell. */
+const UNSAFE_ARG = /[\s\x00-\x1f\x7f"'`&|<>^%!;()*?~]/
+const SAFE_VALUE = /^[A-Za-z0-9@._:/\\,+=-]+$/
+const ENV_REF_PAIR = /^[A-Za-z_][A-Za-z0-9_]*=\$\{[A-Za-z_][A-Za-z0-9_]*\}$/
 const ENGINE_FILES = ['nexgen', 'nexgen.cmd', 'nexgen.exe', 'nexgen.bat']
 /** Caratteri che cmd.exe leggerebbe come comandi: un percorso che li contiene non si usa. */
 const SHELL_CHARS = /["%^&|<>!\r\n`$;]/
@@ -18,6 +21,26 @@ const SHELL_CHARS = /["%^&|<>!\r\n`$;]/
 /** Un nome di server o di skill arrivato dal motore, oppure null se non è sicuro da usare. */
 export function safeName(value: unknown): string | null {
   return typeof value === 'string' && NAME.test(value) ? value : null
+}
+
+export function safeEnvName(value: unknown): string | null {
+  return typeof value === 'string' && ENV_NAME.test(value) ? value : null
+}
+
+export function safeToken(value: unknown): string | null {
+  if (typeof value !== 'string' || !value) return null
+  return !UNSAFE_ARG.test(value) && SAFE_VALUE.test(value) ? value : null
+}
+
+export function safeHttpUrl(value: unknown): string | null {
+  const token = safeToken(value)
+  if (!token || (!token.startsWith('http://') && !token.startsWith('https://'))) return null
+  try {
+    const parsed = new URL(token)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? token : null
+  } catch {
+    return null
+  }
 }
 
 export function safeCli(value: unknown, allowed?: readonly string[]): CliKey | null {
@@ -28,7 +51,9 @@ export function safeCli(value: unknown, allowed?: readonly string[]): CliKey | n
 
 /** Vero quando ogni argomento è fatto solo di caratteri innocui. */
 export function argumentsAreSafe(args: readonly string[]): boolean {
-  return args.every((arg) => ARGUMENT.test(arg))
+  return args.every(
+    (arg) => arg.length > 0 && !UNSAFE_ARG.test(arg) && (SAFE_VALUE.test(arg) || ENV_REF_PAIR.test(arg))
+  )
 }
 
 /** Il file si chiama davvero nexgen: è l'unica cosa che `nexgenPath` può indicare. */
@@ -77,6 +102,45 @@ function cliOf(value: string): string {
   return ok
 }
 
+export type McpAddSpecInput = {
+  name: string
+  transport: 'command' | 'url'
+  command?: string
+  args?: readonly string[]
+  url?: string
+  authEnv?: string
+  targets: readonly string[]
+  eager?: boolean
+}
+
+function buildMcpAddArgs(input: McpAddSpecInput, dry: boolean): string[] {
+  const targets = input.targets.map(cliOf)
+  if (targets.length === 0) throw new Error('CLI mancanti')
+  const out = ['mcp', 'add', named(input.name, 'nome'), '--targets', targets.join(',')]
+  const envName = input.authEnv ? safeEnvName(input.authEnv) : null
+  if (input.authEnv && !envName) throw new Error('nome variabile non valido')
+  if (input.transport === 'url') {
+    const url = safeHttpUrl(input.url)
+    if (!url) throw new Error('indirizzo HTTP non valido')
+    out.push('--url', url)
+    if (envName) out.push('--auth-env', envName)
+  } else {
+    const cmd = safeToken(input.command)
+    if (!cmd) throw new Error('comando non valido')
+    out.push('--command', cmd)
+    for (const arg of input.args ?? []) {
+      const clean = safeToken(arg)
+      if (!clean) throw new Error('argomento non valido')
+      out.push(`--args=${clean}`)
+    }
+    if (envName) out.push('--env', `${envName}=\${${envName}}`)
+  }
+  if (input.eager) out.push('--eager')
+  out.push('--json')
+  if (dry) out.push('--dry-run')
+  return out
+}
+
 const MIN = 60_000
 
 export const COMMANDS = {
@@ -99,6 +163,7 @@ export const COMMANDS = {
     '--json'
   ]),
   orcaPlan: spec('nexgen orca plan --json', false, 20_000, () => ['orca', 'plan', '--json']),
+  secretStatus: spec('nexgen secret status --json', false, 15_000, () => ['secret', 'status', '--json']),
   skillsShow: spec('nexgen skills update --show NOME --json', false, 30_000, (name: string) => [
     'skills',
     'update',
@@ -141,6 +206,9 @@ export const COMMANDS = {
     '--json',
     '--dry-run'
   ]),
+  mcpAddDry: spec('nexgen mcp add NOME ... --json --dry-run', false, 30_000, (input: McpAddSpecInput) =>
+    buildMcpAddArgs(input, true)
+  ),
   // Scritture: partono solo dopo il sì della persona.
   mcpTarget: spec('nexgen mcp target NOME --cli CLI on|off --json', true, 30_000, (name: string, cli: string, on: boolean) => [
     'mcp',
@@ -166,6 +234,9 @@ export const COMMANDS = {
     named(name, 'nome'),
     '--json'
   ]),
+  mcpAdd: spec('nexgen mcp add NOME ... --json', true, 30_000, (input: McpAddSpecInput) =>
+    buildMcpAddArgs(input, false)
+  ),
   skillsApprove: spec('nexgen skills update --approve NOME --json', true, 110_000, (name: string) => [
     'skills',
     'update',
