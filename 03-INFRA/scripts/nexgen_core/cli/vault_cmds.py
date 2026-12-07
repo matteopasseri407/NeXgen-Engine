@@ -121,17 +121,8 @@ def cmd_groom(args) -> int:
     if not getattr(args, "json", False):
         return groom_main(argv)
     before = _head()
-    def _run_groom() -> int:
-        try:
-            return groom_main(argv)
-        except Exception as exc:  # noqa: BLE001 - --json always prints one JSON failure object instead of crashing
-            import sys
-            print(str(exc), file=sys.stderr)
-            return 1
-
-    code, out, err = machine_out.run_quietly(_run_groom)
-    err_lines = [ln.strip() for ln in err.splitlines() if ln.strip()]
-    error_line = err_lines[-1] if err_lines else machine_out.first_line(out)
+    code, out, err = machine_out.run_quietly(lambda: groom_main(argv))
+    error_line = machine_out.first_line(err, out)
     payload = {"mode": mode or "preview", "changed": _head() != before, "output": out.splitlines()}
     return machine_out.finish(
         code, payload, error=error_line,

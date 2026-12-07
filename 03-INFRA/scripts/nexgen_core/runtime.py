@@ -191,17 +191,6 @@ def verify(python: Path, *, run: Runner = subprocess.run) -> list[str]:
     return [m for m in proc.stdout.strip().split(",") if m]
 
 
-def _resolve_interpreter(base_python: str | None) -> str:
-    """Interpreter used to create a new venv; avoids sealed MSIX WindowsApps paths when an alias exists."""
-    if base_python:
-        return base_python
-    if sys.platform == "win32" and "program files\\windowsapps" in sys.executable.casefold():
-        for candidate in (getattr(sys, "_base_executable", None), shutil.which("python"), shutil.which("python3")):
-            if candidate and "program files\\windowsapps" not in str(candidate).casefold():
-                return str(candidate)
-    return sys.executable
-
-
 def _create_environment(uv: str | None, base_python: str | None, runtime_dir: Path) -> list[str]:
     """The command that creates the environment: `uv venv` when uv is there, `python -m venv` otherwise.
 
@@ -209,7 +198,7 @@ def _create_environment(uv: str | None, base_python: str | None, runtime_dir: Pa
     changing what uv resolves, and `--no-python-downloads` keeps it from fetching an
     interpreter: the credit for choosing a Python belongs to the installer, not to this run.
     """
-    interpreter = _resolve_interpreter(base_python)
+    interpreter = base_python or sys.executable
     if uv:
         return [uv, "venv", "--no-config", "--no-project", "--no-python-downloads",
                 "--python", interpreter, "--clear", str(runtime_dir)]
@@ -231,7 +220,7 @@ def _creation_failure(uv: str | None, base_python: str | None, tail: str) -> str
     if uv is None:
         remedy = _venv_remedy()
     else:
-        interpreter = _resolve_interpreter(base_python)
+        interpreter = base_python or sys.executable
         remedy = (f"uv could not use {interpreter} as the interpreter for it. "
                   "Remove uv from PATH to build it with python -m venv instead.")
     return f"could not create the engine environment ({tail}). {remedy}"

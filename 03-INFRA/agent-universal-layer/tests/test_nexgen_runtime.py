@@ -182,28 +182,6 @@ def test_windows_creation_failure_does_not_recommend_debian_package(tmp_path, mo
     assert "winget" in msg or "python.org" in msg
 
 
-def test_windows_create_environment_avoids_sealed_windowsapps_executable(tmp_path, monkeypatch):
-    monkeypatch.setattr(runtime.sys, "platform", "win32")
-    monkeypatch.setattr(
-        runtime.sys,
-        "executable",
-        r"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.12_x\python.exe",
-    )
-    monkeypatch.setattr(
-        runtime.sys,
-        "_base_executable",
-        r"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.12_x\python.exe",
-        raising=False,
-    )
-    monkeypatch.setattr(
-        runtime.shutil,
-        "which",
-        lambda name: r"C:\Users\u\AppData\Local\Microsoft\WindowsApps\python.EXE" if name == "python" else None,
-    )
-    cmd = runtime._create_environment(None, None, tmp_path / "rt")
-    assert "Program Files\\WindowsApps" not in cmd[0]
-
-
 def test_ensure_runtime_wraps_oserror_in_provision_error(tmp_path):
     def boom(*_a, **_k):
         raise FileNotFoundError("[WinError 2] missing")

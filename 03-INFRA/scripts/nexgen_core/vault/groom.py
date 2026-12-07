@@ -266,21 +266,22 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         active_runner = get_runner(runner_name, model, vault)
-        if mode == "preview":
-            return preview(vault=vault, runner=active_runner, log_path=log_path)
-
-        timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-        engine_scripts = resolve_engine_root() / "scripts"
-        push_if_clean = os.environ.get("GROOM_NOPUSH", "0") != "1"
-        return apply(
-            vault=vault,
-            runner=active_runner,
-            state_dir=state_dir,
-            timestamp=timestamp,
-            engine_scripts=engine_scripts,
-            push_if_clean=push_if_clean,
-            log_path=log_path,
-        )
-    except (RunnerError, OSError) as exc:
+    except RunnerError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+
+    if mode == "preview":
+        return preview(vault=vault, runner=active_runner, log_path=log_path)
+
+    timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    engine_scripts = resolve_engine_root() / "scripts"
+    push_if_clean = os.environ.get("GROOM_NOPUSH", "0") != "1"
+    return apply(
+        vault=vault,
+        runner=active_runner,
+        state_dir=state_dir,
+        timestamp=timestamp,
+        engine_scripts=engine_scripts,
+        push_if_clean=push_if_clean,
+        log_path=log_path,
+    )
