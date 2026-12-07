@@ -137,7 +137,7 @@ def test_firme_pubbliche_invariate() -> None:
     public = {
         name for name, value in vars(git_ops).items()
         if callable(value) and not name.startswith("_")
-        and getattr(value, "__module__", "") == git_ops.__name__
+        and getattr(value, "__module__", "").startswith(git_ops.__name__)
     }
     assert public == {
         "GitState", "GitStatusResult", "is_infra_file", "auto_commit_infra_files",
@@ -148,3 +148,20 @@ def test_firme_pubbliche_invariate() -> None:
         "get_untracked_infra_files", "get_uncommitted_files",
         "check_conflicts_or_rebase", "inspect_git_state", "publish_changes",
     }
+
+
+def test_run_git_returns_a_failed_result_instead_of_raising(tmp_path: Path, monkeypatch) -> None:
+    from nexgen_core import git_ops_run
+
+    repo = _init_repo(tmp_path / "run-git")
+    assert git_ops.run_git is git_ops_run.run_git
+    ok = git_ops.run_git(repo, "rev-parse", "--is-inside-work-tree")
+    assert (ok.returncode, ok.stdout.strip()) == (0, "true")
+
+    def no_git(*_a, **_k):
+        raise FileNotFoundError("git not installed")
+
+    monkeypatch.setattr(subprocess, "run", no_git)
+    failed = git_ops.run_git(repo, "status")
+    assert failed.returncode == 1 and failed.stdout == ""
+    assert failed.stderr == "git not installed"

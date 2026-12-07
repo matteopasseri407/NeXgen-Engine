@@ -20,6 +20,7 @@ from pathlib import Path
 import yaml
 
 from nexgen_core import secret_shapes
+from nexgen_core.git_ops_run import run_git
 from nexgen_core.i18n import t
 
 logger = logging.getLogger(__name__)
@@ -193,20 +194,6 @@ def fast_forward_merge(repo_dir: Path, remote: str = "origin", branch: str = "ma
     if res.returncode == 0:
         return True, t("Data updated successfully via fast-forward from {ref}", ref=f"{remote}/{branch}")
     return False, t("Fast-forward failed: {error}", error=res.stderr.strip())
-
-
-def run_git(repo_dir: Path, *args: str, timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    """Safely runs a git command with a timeout and captured output."""
-    try:
-        return subprocess.run(
-            ["git", "-C", str(repo_dir), *args],
-            capture_output=True,
-            text=True, encoding="utf-8", errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return subprocess.CompletedProcess(["git", *args], 1, "", str(exc))
 
 
 #: The engine's own public repository. The vault holds private notes; it must never be published
