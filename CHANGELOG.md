@@ -19,6 +19,15 @@ of any engine release.
 
 ### Fixed
 
+- A machine that ran OpenClaw under 3.x loses the engine's hourly `nexgen-context-guard` job (through `openclaw cron rm`), its `nexgen` entries in `plugins.allow` and `plugins.entries`, and the `extensions/nexgen` folder when its manifest says it is the engine's. `nexgen doctor` names what could not be removed.
+- `nexgen doctor` warns when no alert can reach anyone (no webhook and no desktop), and when the old `TELEGRAM_BOT_TOKEN` or `TELEGRAM_CHAT_ID` are still set with no `AGENT_ALERT_WEBHOOK_URL`. Only the names are read.
+- The 3.x server role installed `/etc/sudoers.d/nexgen-agents` and 4.0 dropped the code without saying so. The engine does not remove it (that takes root): `nexgen doctor` names it with the `sudo rm` command to run.
+- Where 3.x had `plugins.claude.enabled` on, the native `nexgen@nexgen-engine` Claude Code plugin stayed installed beside the classic registrations, so each ran twice. The sync uninstalls it with Claude Code's own commands, and `nexgen doctor` gives them if it cannot.
+- `usage`, `tool quota`, `tool usage`, `bootstrap-alerts`, `mcp bridge` and `local sup` now answer with one line, as every removed verb should, instead of "invalid choice".
+- The update notice 3.x added to bash, zsh, fish and PowerShell startup files is removed, after a copy of the file; only that block changes. A block you edited stays and `nexgen doctor` names it.
+- The sync deletes the state files of the retired quota, spend, adoption and update-notice code (by exact name), and records a `standalone` or `node` machine as `workstation`.
+- `nexgen doctor` recognises a manifest that still starts the removed `playwright-human-safe.mjs` and prints the command to write instead.
+- A `~/.local/bin/agent-sync` link still pointing at the deleted `agent-sync.ps1` is removed.
 - An upgrade also disables and removes the 3.4.0 update-check timer, which stayed because its file names the notice only in Italian.
 - When Windows refuses to delete the retired `NeXgen Engine Update Check` task, the engine disables it if allowed and says which command removes it.
 - Menu entries that ran the removed `agent-chrome` launcher are rewritten to start Chrome itself, with the same profile and no debug port; the old file is kept beside it.
