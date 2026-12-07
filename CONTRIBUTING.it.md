@@ -49,7 +49,8 @@ home e non cambia niente.
 | Comportamento | Proprietario | Test più vicini in `03-INFRA/agent-universal-layer/tests/` |
 | --- | --- | --- |
 | Scritture atomiche, backup, artefatti privati | `nexgen_core/files.py` | `test_nexgen_foundations.py`, `test_nexgen_quality_regressions.py` |
-| Aggiornamento e rollback dei pin di terze parti | `nexgen_core/thirdparty_bump.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
+| Aggiornamenti di terzi (`nexgen skills update`, `nexgen mcp update`): cosa si muove, cosa aspetta, approvazione, annullamento, rollback | `nexgen_core/thirdparty_update.py`; approvazione in `thirdparty_approve.py`, rollback in `thirdparty_snapshot.py`, annullamento in `thirdparty_undo.py` | `test_nexgen_tpupdate*.py` |
+| Alzare un pin e il guardiano che lo giudica | `nexgen_core/thirdparty_bump.py`, `thirdparty_guard.py` | `test_nexgen_bump.py`, `test_nexgen_bump_file_contract.py` |
 | Ordine delle fasi di sync e stato dei guasti | `nexgen_core/guard.py` | `test_nexgen_phase3.py`, `test_nexgen_quality_regressions.py` |
 | Download, sostituzione e pin delle skill | `nexgen_core/skill_sources.py` | `test_nexgen_skill_fetch.py`, `test_nexgen_skill_versions.py`, `test_nexgen_lazy_skills.py`, `test_nexgen_quality_regressions.py` |
 | Pagina di catalogo delle skill (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py` |
@@ -66,12 +67,12 @@ home e non cambia niente.
 | Cancelli dei percorsi OCR e letture di immagini con limite | `deploy/ocr/mcp/vault_ocr_mcp.py` | `test_deploy_ocr_mcp.py` |
 | Politica di montaggio MCP e conservazione dei connettori privati | `nexgen_core/renderer.py`; scrittori di dialetto in `mcp_render/` | `test_nexgen_mcp_preservation.py`, `test_nexgen_phase2.py`, `test_nexgen_lazy_mcp.py` |
 | Scadenze MCP pigre, incorniciatura e correlazione delle risposte, concorrenza, ambiente dei figli, separazione lettura/scrittura | `03-INFRA/agent-universal-layer/mcp/lazy-mcp.py` (vedi [lazy-mcp.md](docs/it/lazy-mcp.md)) | `test_nexgen_mcp_transport.py`, `test_nexgen_lazy_mcp.py`, `test_nexgen_lazy_mcp_serving.py` |
-| Aggiornamento a release del motore e pin meccanico | `nexgen_core/updater.py` | `test_nexgen_update_command.py` |
-| Server MCP e skill installati: provenienza, pin, stato a monte (`nexgen info`) | `nexgen_core/extensions.py`; le sezioni in `nexgen_core/tools/info.py` (vedi [whats-installed.md](docs/it/whats-installed.md)) | `test_nexgen_extensions.py` |
+| Aggiornamento a release del motore e pin meccanico | `nexgen_core/updater.py`; i passi numerati e i loro limiti in `updater_steps.py`, il blocco uno-alla-volta e la riparazione di un aggiornamento interrotto in `updater_lock.py` | `test_nexgen_update_command.py`, `test_nexgen_update_json.py`, `test_nexgen_update_lock.py`, `test_nexgen_update_interrupted.py` |
+| Server MCP e skill installati: provenienza, pin, stato a monte (`nexgen info`) | `nexgen_core/extensions.py`; le sezioni in `nexgen_core/tools/info.py` (vedi [what-gets-written.md](docs/it/what-gets-written.md#cosa-è-installato-e-di-chi-è)) | `test_nexgen_extensions.py` |
 | Guardrail di OpenCode: cartella di plugin, hook V2, pulizia storica | `agent-universal-layer/hooks/opencode-guardrail-plugin.mjs`, `nexgen-guardrail-core.mjs`; `nexgen_core/runtimes/opencode.py` | `test_nexgen_guardrail_adapters.py`, `test_runtimes.py`, `test_nexgen_opencode_live.py` (binario reale, saltato se manca) |
-| Skill distribuite dal motore, tenute come copie congelate nel Vault (`skills adopt`, `skills.engine_copies`) | `nexgen_core/skill_adopt.py`; `check_skill_engine_copies` in `nexgen_core/checks/skill_checks.py` | `test_nexgen_skill_adopt.py` |
+| Skill distribuite dal motore, tenute come copie congelate nel Vault (`nexgen skill adopt`, `skills.engine_copies`) | `nexgen_core/skill_adopt.py`; `check_skill_engine_copies` in `nexgen_core/checks/skill_checks.py` | `test_nexgen_skill_adopt.py` |
 | Da dove viene la credenziale di un server (processo, `environment.d`, deposito dei segreti) | `_declared_value` in `agent-universal-layer/mcp/lazy-mcp.py`; `nexgen_core/deposit_env.py` | `test_nexgen_mcp_credentials.py`, `test_nexgen_mcp_trim.py` |
-| Alzare i pin di terze parti, provando ogni server MCP prima di tenere il cambiamento | `nexgen_core/thirdparty_bump.py`; `verify_servers` in `nexgen_core/mcp_check.py` | `test_nexgen_bump.py`, `test_nexgen_mcp_check.py` |
+| Provare ogni server MCP prima di tenere il cambio di un pin | `verify_servers` in `nexgen_core/mcp_check.py`, chiamato da `thirdparty_update.py` | `test_nexgen_tpupdate.py`, `test_nexgen_mcp_check.py` |
 | Corsie dei contributori | `nexgen_core/lanes.py` | `test_nexgen_lanes.py` |
 | Allarme sulle dimensioni (coda di split), cancello shell e PowerShell, integrità dei test, prove di test per commit | `nexgen_core/discipline/` (`python 03-INFRA/scripts/discipline.py`) | `test_nexgen_discipline_*.py` |
 
@@ -96,7 +97,7 @@ omette. Una chiamata a un tool andata in timeout ha esito sconosciuto e non vien
 risposte JSON-RPC corrispondenti completano una richiesta; notifiche e risposte ad altre richieste no.
 
 I comandi dell'updater del motore
-usano lo stesso proprietario dei processi, con un budget Git di 120 secondi e un budget di comando di 600 secondi. I
+usano lo stesso proprietario dei processi, con un budget Git di 120 secondi e un budget di comando di 600 secondi, e ogni passo numerato di un aggiornamento ha il suo limite (`updater_steps.py`). Nessun comando dell'updater aspetta una tastiera: un figlio riceve `stdin=DEVNULL`, e una domanda senza terminale è rifiutata con la riga da scrivere. I
 guasti dopo l'inizio della mutazione conservano il commit precedente e le istruzioni di recupero manuale. Non dedurre un
 rollback da un comando fallito; verifica il ref reale prima di descrivere l'esito.
 
@@ -187,7 +188,7 @@ positivo nella scansione dei segreti, dillo nella pull request invece di aggirar
 - **Il multipiattaforma fa parte del "fatto".** Un cambiamento di runtime richiede i cancelli di test Linux e Windows,
   oppure un limite documentato esplicitamente. Metti il comportamento condiviso in Python e tieni sottili i launcher di
   shell. Vedi la regola "Definition of done cross-platform" in `03-INFRA/agent-universal-layer/instructions/AGENTS.md`.
-- **Non modificare a mano i file generati.** `render.py`, `agent_sync.py` e `skills-sync.py` generano la configurazione
+- **Non modificare a mano i file generati.** `render.py`, `agent_sync.py` e `nexgen skill sync` generano la configurazione
   per CLI dai manifest canonici. Se un dialetto generato è sbagliato, correggi il generatore, non l'output.
 
 ## Pubblicare

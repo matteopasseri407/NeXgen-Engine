@@ -25,7 +25,7 @@ Plain `install.sh`, the default guided mode, writes two things:
 The four-question guided interview at the end (CLI count, machine count, where services live) only recommends; the
 script persists none of your answers. Nothing here needs admin or root.
 
-## `INIT.md` (the AI-guided installer, any profile)
+## `INIT.md` (the guided install an assistant can follow)
 
 - `99-INDEX/USER-PROFILE.md`: your profile, hardware, CLI and machine list, and architecture choice.
 - Optionally `04-NOW/current-focus.md` or a note under `01-NOTES/` or `02-PROJECTS/`, if you have it ingest a document
@@ -279,6 +279,62 @@ Local only. Agents, following the workflow in `99-SECRETS/README.md`, may write 
 (names and environment variables only, never values, tracked in git). The engine never writes credential values: they
 stay in per-machine keyrings and environment stores, outside the vault. Nothing in the engine writes the registry
 either; an agent or you populate it by hand when a secret is added.
+
+## What is installed, and who owns it
+
+`nexgen info` lists the MCP servers and the skills on this machine: who owns each one, what it is pinned to, and
+whether upstream has moved. It reads local files only. The upstream answer is whatever the hourly dependency watch
+last left behind, so `info` returns at once and never touches the network.
+
+### Who owns an item
+
+One word per server and per skill.
+
+| Word | Meaning | What updates it |
+| --- | --- | --- |
+| `core` | Shipped with the engine. | `nexgen update`: the engine carries it. |
+| `yours` | Lives in your Vault or on your disk. | You. Nothing else touches it. |
+| `third-party` | Someone else's package, repository or service. | `nexgen mcp update` / `nexgen skills update`, after the guardian has looked at it. |
+
+A server is judged by how it starts. A package launcher (`npx`, `uvx`, `docker`, ...) is third-party whatever it is
+handed as arguments; a path under `${AGENT_ENGINE_ROOT}` or a `nexgen-*` command is core; a path in your Vault or an
+absolute path on your disk is yours. A skill is judged by its `origin`: `engine` is core, `vault` is yours, and
+`github`, `installer` and `upstream` are third-party. One case overrides that: a skill the engine also ships, kept in
+the Vault with `origin: vault`, counts as core, and `info` says whether the Vault copy still matches the engine's.
+### What each line says
+
+For a server: where it is mounted (`direct`, `lazy` for behind the gateway, `mixed`, `off`, `in prova`/`trial`, with
+the CLIs it is limited to in brackets), the version it is pinned to, and notes underneath:
+
+- `upstream X available (pinned Y)`, plus whether the guardian cleared the change or holds it, with the reason in
+  plain words;
+- `not pinned`: an `npx` server with no `package@version` runs whatever the registry serves today, and the dependency
+  watch cannot see it. Pin it in the manifest.
+- `N tools hidden`: the entry's `tools_deny` (see [lazy-mcp.md](lazy-mcp.md)).
+- why a server is mounted nowhere.
+
+For a skill: its origin and pin, whether upstream moved, whether it is declared but not installed here, and, for a
+core skill with a Vault copy, whether the copy differs from the engine's. The copy is what runs, so it does not
+follow the engine's updates: identical today, stale after the next release. `nexgen skills adopt` hands it back
+(below).
+
+Skills that are simply yours appear as a count; `nexgen info --all` lists them. `nexgen info --json` carries the same
+data under `extensions`.
+### Skills the engine ships
+
+Older installs copied the engine's starter skills into the Vault and declared the copies `origin: vault`. A copy is
+frozen the day it is made: the next release fixes the skill, the copy keeps the old text, and every CLI runs the copy.
+`origin: engine` links the engine's own folder instead, so `nexgen update` is the only step.
+
+`nexgen skills adopt` lists the copies and says which are identical to the engine's and which differ.
+`nexgen skills adopt --all` switches the identical ones: it changes the entry's `origin` line (nothing else in the
+manifest, comments included), moves the Vault's copy to a backup folder under the machine's state directory, and
+re-links. A copy that differs is left alone, because it may hold something you wrote; look at what differs, then name
+it with `--force` if the engine's text is the one you want. `nexgen doctor` warns while any such copy exists, and
+`doctor --fix` adopts the identical ones. Publish the result with `nexgen vault push` so the other machines follow.
+
+A skill you want to keep your own way stays `origin: vault` and is simply yours: nothing touches it, and it stops
+being flagged once it no longer shares a name with a skill the engine ships. Rename it to say so.
 
 ## What this never does
 

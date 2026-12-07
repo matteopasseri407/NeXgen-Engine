@@ -119,7 +119,7 @@ def test_no_asset_sha256_means_no_formula(tmp_path):
 
 
 def test_the_release_workflow_builds_and_uploads_the_artifacts():
-    """Ciò che docs/release-packages.md promette, il workflow lo fa."""
+    """Ciò che docs/upgrade.md (Release packages) promette, il workflow lo fa."""
     wf = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
     steps = wf["jobs"]["publish"]["steps"]
     names = [s.get("name", "") for s in steps]

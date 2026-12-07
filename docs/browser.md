@@ -1,5 +1,7 @@
 # The browser
 
+🇮🇹 [Italiano](it/browser.md)
+
 The agent works in your own Chrome, in front of you. It does not start a browser of its own and it opens no debug
 port. The manifest runs Playwright's MCP server in extension mode:
 `npx -y @playwright/mcp@0.0.86 --extension --background --no-webmcp`.

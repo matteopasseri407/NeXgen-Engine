@@ -75,7 +75,7 @@ rm -rf ~/.agents/skill-library/<skill-name>
 rm -rf ~/.claude/skills/<skill-name> ~/.agents/skills/<skill-name> ~/.codex/skills/<skill-name> ~/.gemini/antigravity-cli/skills/<skill-name>
 ```
 
-`nexgen skill index` rigenera `~/.agents/skills/INDEX.md` (nome storico `skills-sync.py --index`). Non cancellare
+`nexgen skill index` rigenera `~/.agents/skills/INDEX.md`. Non cancellare
 l'intera cartella `~/.agents/skills/` se un altro strumento usa il suo catalogo; rimuovi solo le cartelle gestite che
 riconosci.
 

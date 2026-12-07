@@ -181,7 +181,7 @@ def test_main_non_tty_skips_questions_and_installs_launchers(
         )
         monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
 
-        rc = bootstrap_mod.main(["--root", str(vault)])
+        rc = bootstrap_mod.main(["--root", str(vault), "--advanced"])
         out = capsys.readouterr().out
         assert rc == 0
         assert "3 commands installed" in out
@@ -234,7 +234,7 @@ def test_main_guided_tty_absorbs_desktop_and_reports_ready(
         monkeypatch.setattr(bootstrap_mod, "align_now", lambda: (True, "aligned"))
         monkeypatch.setattr(bootstrap_mod, "remaining_problems", lambda: (0, []))
 
-        rc = bootstrap_mod.main(["--root", str(vault)])
+        rc = bootstrap_mod.main(["--root", str(vault), "--advanced"])
         out = capsys.readouterr().out
         assert rc == 0
         assert recorded["refs"] == {"API_KEY": ["srv"]}

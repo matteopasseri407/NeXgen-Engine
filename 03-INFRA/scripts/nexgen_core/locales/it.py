@@ -825,8 +825,35 @@ MESSAGES: dict[str, str] = {
         "Vuoi anche il percorso guidato, per portare dentro i tuoi documenti? Apri INIT.md.",
     "Everything required is in place. Run the installer without --check.":
         "C'è tutto quello che serve. Esegui l'installer senza --check.",
-    "Not a terminal: the questions were skipped. Run 'nexgen sync apply' when you are ready.":
-        "Non è un terminale: le domande sono state saltate. Esegui 'nexgen sync apply' quando vuoi.",
+    "Not a terminal: the questions were skipped. Run 'nexgen init --yes' to use the default answers.":
+        "Non è un terminale: le domande sono state saltate. Esegui 'nexgen init --yes' per usare le risposte predefinite.",
+    "One question": "Una domanda",
+    "Do you also use other computers, or a phone, with the same assistants?":
+        "Usi anche altri computer, o un telefono, con gli stessi assistenti?",
+    "Ask nothing: use the default answer to every question":
+        "Non chiede niente: usa la risposta predefinita a ogni domanda",
+    "Print what was done and what is left as one JSON object (asks nothing)":
+        "Stampa cosa è stato fatto e cosa resta, come un solo oggetto JSON (non chiede niente)",
+    "Ask the detailed questions: how many assistants, machines, where the services live":
+        "Fa le domande di dettaglio: quanti assistenti, quante macchine, dove vivono i servizi",
+    "Same as --yes: single machine, no questions, no secrets, no remote required":
+        "Come --yes: una sola macchina, nessuna domanda, nessun segreto, nessun remoto",
+    "Next: 'nexgen orca plan' lists what sets Orca up here. Then write to your bot.":
+        "Adesso: 'nexgen orca plan' elenca cosa prepara Orca qui. Poi scrivi al tuo bot.",
+    "Install Claude Code, Codex, OpenCode or Antigravity, then run 'nexgen sync'.":
+        "Installa Claude Code, Codex, OpenCode o Antigravity, poi lancia 'nexgen sync'.",
+    "Lists what is still wrong and the command that fixes each thing.":
+        "Elenca cosa non va ancora e il comando che sistema ogni cosa.",
+    "The Claude Desktop app holds connectors the engine does not manage yet: look, then add them.":
+        "L'app Claude Desktop ha connettori che il motore non gestisce ancora: guardali, poi aggiungili.",
+    "On each other computer: install the engine, then run this command.":
+        "Su ogni altro computer: installa il motore, poi lancia questo comando.",
+    "Lists the steps that set Orca up here: the bot, the panel, the team.":
+        "Elenca i passi che preparano Orca qui: il bot, il pannello, la squadra.",
+    "Write to your bot in Orca. It runs the rest.":
+        "Scrivi al tuo bot in Orca. Fa lui il resto.",
+    "Uses the default answer to every question.":
+        "Usa la risposta predefinita a ogni domanda.",
     "no assistant found yet": "nessun assistente ancora presente",
     "install Claude Code, Codex, OpenCode or Antigravity when you want one: the engine will configure it on its own from then on":
         "installa Claude Code, Codex, OpenCode o Antigravity quando ne vorrai uno: da lì in poi il motore lo configura da sé",

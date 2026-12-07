@@ -19,6 +19,8 @@ ingest the user's own documents.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import json
 import os
 import platform
 import shutil
@@ -50,6 +52,7 @@ from nexgen_core.first_run import (  # noqa: E402 - sys.path shim for cloned che
     write_remotes,
     write_user_profile,
 )
+from nexgen_core.first_run_report import Report, next_steps  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.paths import installed_as_package, resolve_home  # noqa: E402 - sys.path shim for cloned checkout
@@ -239,6 +242,16 @@ def guided_profile() -> tuple[str, str]:
     return profile, mode
 
 
+def simple_profile() -> tuple[str, str]:
+    """The one question a person can answer, and the profile it gives. Writes nothing.
+
+    Everything else (how many assistants, where the services live) has a default
+    that is right for a first day and can be changed later from the bot's chat.
+    """
+    other = _ask(t("Do you also use other computers, or a phone, with the same assistants?"), "y / N")
+    return ("MULTI" if other.startswith(("y", "s")) else "MINIMAL"), "LOCAL-ONLY"
+
+
 def _sym(char: str, fallback: str, stream: object) -> str:
     try:
         char.encode(getattr(stream, "encoding", None) or "utf-8")
@@ -278,14 +291,20 @@ def _parse_bootstrap_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--check", action="store_true",
                         help=t("Checks only: no questions and no writes"))
+    parser.add_argument("--yes", action="store_true",
+                        help=t("Ask nothing: use the default answer to every question"))
+    parser.add_argument("--json", action="store_true",
+                        help=t("Print what was done and what is left as one JSON object (asks nothing)"))
+    parser.add_argument("--advanced", action="store_true",
+                        help=t("Ask the detailed questions: how many assistants, machines, where the services live"))
     parser.add_argument("--local", action="store_true",
-                        help=t("Single machine: no questions, no secrets, no remote required. "
-                               "Profile MINIMAL, services LOCAL-ONLY, then alignment and doctor"))
+                        help=t("Same as --yes: single machine, no questions, no secrets, no remote required"))
     parser.add_argument("--root", default=None, help=t("Vault root (default: the repository folder)"))
     return parser.parse_args(argv)
 
 
 def _resolve_bootstrap_root(args: argparse.Namespace) -> Path | None:
+    """The vault to prepare, or None after saying why there is none."""
     if args.root:
         return Path(args.root)
     if installed_as_package():
@@ -307,9 +326,7 @@ def _run_preflight_checks(root: Path, *, check: bool) -> tuple[int, list[str], l
     clis = detect_clis()
     # Not a missing requirement any more. The engine's job is to configure
     # assistants; installing it before any of them exist is a legitimate
-    # order, and the next alignment picks up whatever appears later. Making
-    # this fatal was part of the same assumption as "paste INIT.md into an
-    # agent": that you already had one.
+    # order, and the next alignment picks up whatever appears later.
     found = [Finding(name, True) for name in clis] or [Finding(
         t("no assistant found yet"), False, required=False,
         remedy=t(
@@ -329,114 +346,117 @@ def _run_preflight_checks(root: Path, *, check: bool) -> tuple[int, list[str], l
     return missing, clis, desktop_new
 
 
+def _absorb_desktop_servers(root: Path, desktop_new: list[str]) -> None:
+    """Advanced path only: offers the Claude Desktop servers that sit outside the manifest, read-only."""
+    answer = _ask(
+        t("Absorb the {count} Claude Desktop MCP server(s) into the manifest now (review stub, nothing applied)?",
+          count=len(desktop_new)),
+        "y / N",
+    )
+    if answer.startswith("y"):
+        adopted = print_desktop_stubs(desktop_new)
+        refs = _referenced_secret_names(adopted)
+        masked = _masked_servers(adopted)
+        if refs or masked:
+            wire_absorbed_secrets(root, refs, masked)
+
+
 def _choose_profile(
-    root: Path, *, local: bool, desktop_new: list[str], c: dict[str, str]
+    root: Path, args: argparse.Namespace, *, desktop_new: list[str], c: dict[str, str], report: Report
 ) -> tuple[str, str] | None:
-    if local:
-        # The no-conversation install: one machine, no remote, no secrets,
-        # no questions. Everything downstream is the same code the guided
-        # path runs, with the answers already decided — which is why the
-        # alignment and the final doctor verdict below are identical.
+    if args.local or args.yes or args.json:
+        # The no-conversation install: the default answer to every question,
+        # which is what the guided path gives to someone who has nothing to add.
+        # Everything downstream is the same code, so the alignment and the final
+        # doctor verdict are identical.
         profile, mode = "MINIMAL", "LOCAL-ONLY"
         print(f"\n{c['bold']}{c['cyan']}4 · " + t("Local install") + c['reset'])
-        print("  " + t("Profile:") + f" {c['bold']}{profile}{c['reset']} · "
-              + t("Services:") + f" {c['bold']}{mode}{c['reset']}")
-        return profile, mode
-    if not sys.stdin.isatty():
-        # Nobody to answer the questions. Do the part that needs no answers
-        # and say plainly what was skipped, rather than assuming defaults for
-        # someone who is not there.
+    elif not sys.stdin.isatty():
+        # Nobody to answer. Do the part that needs no answers and say plainly
+        # what was skipped, and which command answers every question by default.
         note = install_launchers(root)
         if note:
-            ok_sym = _sym("✓", "[OK]", sys.stdout)
-            print(f"\n{c['green']}{ok_sym}{c['reset']} {note}")
+            print(f"\n{c['green']}{_sym('✓', '[OK]', sys.stdout)}{c['reset']} {note}")
         print("\n" + t("Not a terminal: the questions were skipped. "
-                       "Run 'nexgen sync apply' when you are ready."))
+                       "Run 'nexgen init --yes' to use the default answers."))
+        report.todo = [{"id": "init", "who": "bot", "command": "nexgen init --yes",
+                        "note": t("Uses the default answer to every question.")}]
         return None
-
-    print(f"\n{c['bold']}{c['cyan']}4 · " + t("Three questions") + c['reset'])
-    profile, mode = guided_profile()
+    elif args.advanced:
+        print(f"\n{c['bold']}{c['cyan']}4 · " + t("Three questions") + c['reset'])
+        profile, mode = guided_profile()
+        if desktop_new:
+            _absorb_desktop_servers(root, desktop_new)
+    else:
+        print(f"\n{c['bold']}{c['cyan']}4 · " + t("One question") + c['reset'])
+        profile, mode = simple_profile()
     print("\n  " + t("Profile:") + f" {c['bold']}{profile}{c['reset']} · "
           + t("Services:") + f" {c['bold']}{mode}{c['reset']}")
-
-    if desktop_new:
-        # Guided terminal only: --local promises no questions, and the
-        # non-tty path returned earlier. Read-only either way. Both the
-        # detection above and the stubs below resolve the effective home
-        # (main never passes an override), so they always read one file.
-        answer = _ask(
-            t("Absorb the {count} Claude Desktop MCP server(s) into the manifest now (review stub, nothing applied)?",
-              count=len(desktop_new)),
-            "y / N",
-        )
-        if answer.startswith("y"):
-            adopted = print_desktop_stubs(desktop_new)
-            refs = _referenced_secret_names(adopted)
-            masked = _masked_servers(adopted)
-            if refs or masked:
-                wire_absorbed_secrets(root, refs, masked)
     return profile, mode
 
 
-def _apply_setup(root: Path, *, profile: str, clis: list[str], c: dict[str, str]) -> tuple[bool, str]:
+def _apply_setup(
+    root: Path, *, profile: str, clis: list[str], c: dict[str, str], report: Report
+) -> tuple[bool, str]:
     print(f"\n{c['bold']}{c['cyan']}5 · " + t("Setting it up") + c['reset'])
-    steps: list[Finding] = []
+    steps: list[tuple[str, str]] = []
 
     _written, message = write_user_profile(
         root, profile=profile, clis=clis,
         machines="primary (this one)" if profile == "MINIMAL" else "primary (this one), secondary",
     )
-    steps.append(Finding(message, True, required=False))
-
-    _written, message = write_remotes(root, profile=profile)
-    steps.append(Finding(message, True, required=False))
-
-    _written, message = seed_skill_manifest(root)
-    steps.append(Finding(message, True, required=False))
+    steps.append(("profile", message))
+    steps.append(("remotes", write_remotes(root, profile=profile)[1]))
+    steps.append(("skills", seed_skill_manifest(root)[1]))
 
     note = install_launchers(root)
     if note:
-        steps.append(Finding(note, True, required=False))
+        steps.append(("commands", note))
 
     # The alignment refuses to work on a vault with uncommitted changes, and
     # it is right to. These files are the vault's content, so they belong in
     # its history before the alignment looks at it.
-    _written, message = commit_setup(root, [
+    steps.append(("history", commit_setup(root, [
         root / "99-INDEX" / "USER-PROFILE.md",
         root / "03-INFRA" / "agent-universal-layer" / "sync" / "remotes.yaml",
         root / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml",
-    ])
-    steps.append(Finding(message, True, required=False))
+    ])[1]))
 
     ok_sym = _sym("✓", "[OK]", sys.stdout)
     err_sym = _sym("✗", "[X]", sys.stdout)
-    for step in steps:
-        print(safe_text(f"  {c['green']}{ok_sym}{c['reset']} {step.label}"))
+    for step_id, label in steps:
+        report.did(step_id, True, label)
+        print(safe_text(f"  {c['green']}{ok_sym}{c['reset']} {label}"))
 
     aligned, message = align_now()
+    report.did("align", aligned, message)
     print(safe_text(("  " + f"{c['green']}{ok_sym}{c['reset']} " if aligned else "  " + f"{c['red']}{err_sym}{c['reset']} ") + message))
     return aligned, message
 
 
-def _report_outcome(*, aligned: bool, message: str, mode: str, c: dict[str, str]) -> int:
+def _report_outcome(
+    *, aligned: bool, message: str, mode: str, c: dict[str, str], report: Report, desktop_new: list[str]
+) -> int:
     print(safe_text(f"\n{c['bold']}{c['cyan']}6 · " + t("Where you are") + c['reset']))
 
     # Not "did the command return zero", but "is this machine actually set
     # up". They came apart during development, and the install said Ready
     # over an alignment that had produced nothing at all.
     count, problems = remaining_problems()
+    report.problems = problems
+    report.ok = aligned and count == 0
+    report.todo = next_steps(profile=report.profile, assistants=report.assistants,
+                             desktop_new=desktop_new, aligned=aligned, problems=max(count, 0))
 
-    if aligned and count == 0:
+    if report.ok:
         print(safe_text(f"  {c['green']}" + t("Ready.") + f"{c['reset']} " + t("Nothing else is required.")))
         if mode == "LOCAL-FULL":
             print(safe_text(f"  {c['dim']}→ " + t("the local services run here: 'nexgen stack up' starts them.") + c['reset']))
         elif mode == "CLOUD-SERVER":
             print(safe_text(f"  {c['dim']}→ " + t("the services live on a server: see 03-INFRA/deploy/.") + c['reset']))
-        print(safe_text("\n  " + t("From now on: 'nexgen doctor' tells you if anything is wrong, "
+        print(safe_text("\n  " + t("Next: 'nexgen orca plan' lists what sets Orca up here. Then write to your bot.")))
+        print(safe_text("  " + t("From now on: 'nexgen doctor' tells you if anything is wrong, "
                                 "and 'nexgen update' brings in a new version.")))
-        print(safe_text(f"  {c['dim']}"
-              + t("Want the guided path too, to bring your own documents in? Open INIT.md.")
-              + c['reset']))
         return 0
 
     print(safe_text(f"  {c['yellow']}" + t("Installed. {count} thing(s) still need attention:", count=max(count, 0))
@@ -448,11 +468,11 @@ def _report_outcome(*, aligned: bool, message: str, mode: str, c: dict[str, str]
     if not aligned:
         print(safe_text("\n  " + t("The alignment stopped first: {reason}", reason=message)))
     print(safe_text("  " + t("Run 'nexgen doctor' for the whole list; most of it clears "
-                   "with 'nexgen sync apply'.")))
+                   "with 'nexgen sync'.")))
     return 1
 
 
-def _main_impl(argv: list[str] | None = None) -> int:
+def _main_impl(argv: list[str] | None, report: Report) -> int:
     args = _parse_bootstrap_args(argv)
     root = _resolve_bootstrap_root(args)
     if root is None:
@@ -469,9 +489,11 @@ def _main_impl(argv: list[str] | None = None) -> int:
         list(sys.argv[1:] if argv is None else argv), check=args.check,
     )
     if stopped is not None:
+        report.delegated = True
         return stopped
 
     missing, clis, desktop_new = _run_preflight_checks(root, check=args.check)
+    report.assistants = clis
     if missing:
         print(f"\n{c['red']}" + t("Something required is missing.") + f"{c['reset']} " + t("Fix it and rerun."))
         return 1
@@ -479,19 +501,34 @@ def _main_impl(argv: list[str] | None = None) -> int:
     if args.check:
         print(f"\n{c['bold']}{c['cyan']}4 · " + t("Next step") + c['reset'])
         print("  " + t("Everything required is in place. Run the installer without --check."))
+        report.ok = True
+        report.todo = [{"id": "init", "who": "bot", "command": "nexgen init --yes",
+                        "note": t("Everything required is in place. Run the installer without --check.")}]
         return 0
 
-    chosen = _choose_profile(root, local=args.local, desktop_new=desktop_new, c=c)
+    chosen = _choose_profile(root, args, desktop_new=desktop_new, c=c, report=report)
     if chosen is None:
         return 0
     profile, mode = chosen
-    aligned, message = _apply_setup(root, profile=profile, clis=clis, c=c)
-    return _report_outcome(aligned=aligned, message=message, mode=mode, c=c)
+    report.profile, report.services = profile, mode
+    aligned, message = _apply_setup(root, profile=profile, clis=clis, c=c, report=report)
+    return _report_outcome(aligned=aligned, message=message, mode=mode, c=c, report=report, desktop_new=desktop_new)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Checks prerequisites, prepares the vault, and says what the next step is."""
-    return _main_impl(argv)
+    """Checks prerequisites, prepares the vault, and says what the next step is.
+
+    With `--json` the human text goes to stderr and stdout carries exactly one
+    object: what was done and what is left, in order, with each step's command.
+    """
+    report = Report()
+    if "--json" not in (sys.argv if argv is None else argv):
+        return _main_impl(argv, report)
+    with contextlib.redirect_stdout(sys.stderr):
+        code = _main_impl(argv, report)
+    if not report.delegated:  # a re-executed run prints its own object
+        print(json.dumps(report.as_dict(), indent=2, ensure_ascii=False))
+    return code
 
 
 if __name__ == "__main__":
