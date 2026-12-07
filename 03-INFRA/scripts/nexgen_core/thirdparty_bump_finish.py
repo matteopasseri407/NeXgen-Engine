@@ -36,6 +36,9 @@ def _rematerialize(vault_data: Path, home: Path | None, skills: bool, mcp: bool)
         from nexgen_core.renderer import McpRenderer
 
         rend = McpRenderer(vault_data=vault_data, engine_root=engine_root, home=home)
+        from nexgen_core.guard import _mcp_would_change
+
+        changing = _mcp_would_change(rend)  # as the guard does: nothing to announce when no file differs
         results = rend.render_all(write=True)
         # Same rule as the guard: success only when every target made it.
         failed = sorted(cli for cli, ok in results.items() if not ok)
@@ -43,7 +46,7 @@ def _rematerialize(vault_data: Path, home: Path | None, skills: bool, mcp: bool)
             notes.append(ERROR + t("MCP render failed for: {clis}", clis=", ".join(
                 f"{cli} ({rend.last_errors[cli]})" if rend.last_errors.get(cli) else cli for cli in failed
             )))
-        else:
+        elif changing:
             notes.append(t("MCP configurations regenerated for every CLI"))
     return notes
 

@@ -76,7 +76,7 @@ class UpdateRun:
         if stopped is not None:
             return stopped
         if self.args.check:
-            print("\nCheck only. No installed files or branch were changed.")
+            print("\n" + t("Check only. No installed files or branch were changed."))
             return 0
         u._gate_on_signature(self.args, self.target, verdict)
         u._assert_mergeable(self.engine_repo, self.data_repo, self.target.ref, split_topology=self.split_topology)
@@ -154,7 +154,7 @@ class UpdateRun:
         # create it when missing instead of silently leaving the fleet
         # unpinned (a "success" that diverges the next alignment).
         self.pin_file = pin_candidate if self.split_topology else None
-        print("\nPlan:")
+        print("\n" + t("Plan:"))
         self.merge_mode = "--ff-only" if self.split_topology else "--no-edit"
         print(f"  1. git merge {self.merge_mode} {self.target.label}")
         step = 2
@@ -170,7 +170,7 @@ class UpdateRun:
                 "no keyboard to ask for a yes: review the plan above, then run 'nexgen update --yes' to install it"
             )
         if not (args.yes or args.unattended) and not u._confirm(self.input_fn, current=self.current, target=self.target.label):
-            print("Update cancelled. No installed files or branch were changed.")
+            print(t("Update cancelled. No installed files or branch were changed."))
             return 0
         return None
 

@@ -463,6 +463,7 @@ class GuardRunner:
 def _mcp_would_change(renderer: McpRenderer) -> bool:
     """True when rendering would change a file of any CLI, or when that cannot be told (then it is announced)."""
     try:
-        return any(renderer.pending_changes(cli) for cli in ("claude", "claude-desktop", "antigravity", "opencode", "codex"))
+        return any(renderer.pending_changes(cli) for cli in (
+            "claude", "claude-desktop", "antigravity", "opencode", "codex", "openclaw", "dsh"))
     except Exception:  # noqa: BLE001 - nexgen: allow reason="a preview that cannot run only means the announcement is made as before"
         return True

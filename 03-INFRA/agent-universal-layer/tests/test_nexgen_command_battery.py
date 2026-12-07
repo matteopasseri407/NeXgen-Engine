@@ -217,6 +217,10 @@ OUTPUT_COMMANDS = [
     ["mcp", "add", "probe-server", "--command", "probe-cmd", "--dry-run"], ["thirdparty", "status"],
     ["maintainer", "status"], ["vault", "lifecycle"], ["modules", "list"], ["team", "plan"], ["orca", "plan"],
     ["role"], ["secret", "status"], ["local", "status"], ["sync", "--dry-run"],
+    ["secret", "list"], ["secret", "set", "PROBE_KEY", "--dry-run"], ["secret", "remove", "PROBE_KEY", "--dry-run"],
+    ["skill", "add", "probe-skill", "--source", "vault", "--dry-run"], ["skill", "remove", "probe-skill", "--dry-run"],
+    ["doctor", "--fix", "--dry-run"], ["doctor", "--dry-run"], ["mcp", "target", "probe-server", "--cli", "codex", "off", "--dry-run"],
+    ["update", "--check"], ["mcp", "update", "--check"], ["skill", "update", "--check"],
 ]
 
 

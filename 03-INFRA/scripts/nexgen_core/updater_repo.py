@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from nexgen_core import update_channel
+from nexgen_core.i18n import t
 from nexgen_core.files import atomic_write_text
 from nexgen_core.paths import resolve_home
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict
@@ -37,7 +38,7 @@ def tree_entry(u, engine_repo: Path) -> list[str]:
 def git_root(u, candidate: Path, *, label: str) -> Path:
     candidate = candidate.expanduser().resolve()
     if not candidate.exists():
-        raise UpdateError(f"{label} path does not exist: {candidate}")
+        raise UpdateError(t("{label} path does not exist: {path}", label=label, path=candidate))
     lookup = candidate if candidate.is_dir() else candidate.parent
     probe = u._run(
         ["git", "-C", str(lookup), "rev-parse", "--show-toplevel"],
@@ -45,7 +46,7 @@ def git_root(u, candidate: Path, *, label: str) -> Path:
         check=False,
     )
     if probe.returncode != 0:
-        raise UpdateError(f"{label} is not inside a Git repository: {candidate}")
+        raise UpdateError(t("{label} is not inside a Git repository: {path}", label=label, path=candidate))
     return Path(probe.stdout.strip()).resolve()
 
 

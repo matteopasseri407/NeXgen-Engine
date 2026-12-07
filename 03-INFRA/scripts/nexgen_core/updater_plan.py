@@ -19,21 +19,21 @@ from nexgen_core.updater_steps import Report
 
 
 def announce(u, engine_repo: Path, data_repo: Path, current: str, target: update_channel.TargetPlan) -> None:
-    print(f"Engine: {engine_repo}")
-    print(f"Data:   {data_repo}")
-    print(f"Current: v{current}")
-    print(f"Channel: {target.channel}")
+    print(t("Engine: {path}", path=engine_repo))
+    print(t("Data:   {path}", path=data_repo))
+    print(t("Current: v{version}", version=current))
+    print(t("Channel: {channel}", channel=target.channel))
     if target.channel_target is not None:
-        print(f"Target:  {target.label} (VERSION {target.version}; {target.channel_target.detail})")
+        print(t("Target:  {label} (VERSION {version}; {detail})", label=target.label, version=target.version, detail=target.channel_target.detail))
     else:
-        print(f"Latest released target: {target.ref}")
+        print(t("Latest released target: {ref}", ref=target.ref))
 
 
 def settled(u, engine_repo: Path, current: str, target: update_channel.TargetPlan, *, requested: str | None) -> bool:
     """True when there is nothing to do, with the reason printed. Never moves the tree."""
     if not target.release:
         if target.rev == u._git(engine_repo, "rev-parse", "HEAD").stdout.strip():
-            print(f"NeXgen Engine is already at {target.label}.")
+            print(t("NeXgen Engine is already at {label}.", label=target.label))
             return True
         return False
     if update_channel.version_tuple(target.version) < update_channel.version_tuple(current):
@@ -46,13 +46,10 @@ def settled(u, engine_repo: Path, current: str, target: update_channel.TargetPla
             raise UpdateError(
                 f"refusing to downgrade from v{current} to {target.ref}; use the manual recovery runbook"
             )
-        print(
-            f"v{current} is ahead of the newest release ({target.ref}): nothing to update to. "
-            f"Expected on a pre-release; the next published release will be picked up."
-        )
+        print(t("v{current} is ahead of the newest release ({ref}): nothing to update to. Expected on a pre-release; the next published release will be picked up.", current=current, ref=target.ref))
         return True
     if update_channel.version_tuple(target.version) == update_channel.version_tuple(current):
-        print("NeXgen Engine is already at the requested released version.")
+        print(t("NeXgen Engine is already at the requested released version."))
         from nexgen_core.update_notes import say_if_tree_off_release
 
         say_if_tree_off_release(engine_repo, target.ref, u._git)
@@ -63,22 +60,22 @@ def settled(u, engine_repo: Path, current: str, target: update_channel.TargetPla
 def present_notes(u, engine_repo: Path, current: str, target: update_channel.TargetPlan, report: Report) -> TagVerdict:
     """Shows what the target carries and returns the signature verdict that admits it."""
     if target.release:
-        print("\nRelease notes:\n")
+        print("\n" + t("Release notes:") + "\n")
         notes = u._changelog_between(engine_repo, current, target.ref)
         report.notes = updater_steps.headlines(notes)
         print(notes)
         verdict = u._release_verdict(engine_repo, target.ref)
     else:
-        print(f"\nCommits carried by {target.label}:\n")
+        print("\n" + t("Commits carried by {label}:", label=target.label) + "\n")
         print(update_channel.commits_at(engine_repo, target.rev))
         # The signature was judged when the target was chosen, against the same
         # anchor a release uses. Judging it again here could only produce a
         # second answer to a question already answered.
         verdict = target.channel_target.verdict  # type: ignore[union-attr]
     if verdict.ok:
-        print(f"\nRelease signature: verified ({verdict.detail}).")
+        print("\n" + t("Release signature: verified ({detail}).", detail=verdict.detail))
     else:
-        print(f"\nWARNING: the signature of {target.ref} could not be verified: {verdict.detail}.", file=sys.stderr)
+        print("\n" + t("WARNING: the signature of {ref} could not be verified: {detail}.", ref=target.ref, detail=verdict.detail), file=sys.stderr)
     return verdict
 
 
@@ -101,7 +98,7 @@ def gate_on_signature(u, args: argparse.Namespace, target: update_channel.Target
             "--allow-unverified interactively once you have checked the release"
         )
     if args.allow_unverified or verdict.no_verifier:
-        print(f"\nNote: the signature of {target.ref} could not be checked on this machine; installing anyway.")
+        print("\n" + t("Note: the signature of {ref} could not be checked on this machine; installing anyway.", ref=target.ref))
         return
     raise UpdateRefused(
         f"release {target.ref} could not be verified ({verdict.detail}). "
