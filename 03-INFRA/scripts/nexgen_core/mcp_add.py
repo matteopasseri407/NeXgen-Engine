@@ -109,21 +109,11 @@ def _parse_env(pairs: list[str] | None) -> dict[str, str]:
     return env
 
 
-def _build_entry_impl(
-    *,
-    name: str,
-    targets: list[str],
-    command: str | None,
-    args: list[str] | None,
-    url: str | None,
-    auth_env: str | None,
-    env: dict[str, str] | None,
-    lazy: bool,
-    readonly: bool,
-) -> dict:
-    """The manifest entry, validated before anything is written."""
-    from nexgen_core.renderer_cli import _validate_stub_entry
-
+def _validate_entry_input(
+    name: str, command: str | None, url: str | None, auth_env: str | None,
+    env: dict[str, str] | None, lazy: bool, readonly: bool,
+) -> None:
+    """Reject invalid input in the same order as the add command."""
     if not SERVER_NAME_RE.fullmatch(name or ""):
         raise ValueError(t(
             "'{name}' is not a safe manifest key (letters, digits, dot, dash, underscore)",
@@ -153,6 +143,24 @@ def _build_entry_impl(
         raise ValueError(t(
             "--readonly only means something behind the gateway (the default), not with --eager",
         ))
+
+
+def _build_entry_impl(
+    *,
+    name: str,
+    targets: list[str],
+    command: str | None,
+    args: list[str] | None,
+    url: str | None,
+    auth_env: str | None,
+    env: dict[str, str] | None,
+    lazy: bool,
+    readonly: bool,
+) -> dict:
+    """The manifest entry, validated before anything is written."""
+    from nexgen_core.renderer_cli import _validate_stub_entry
+
+    _validate_entry_input(name, command, url, auth_env, env, lazy, readonly)
 
     entry: dict = {}
     # Mounted by default: an `add` that silently produced an inert entry
