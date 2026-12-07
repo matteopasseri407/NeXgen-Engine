@@ -234,3 +234,63 @@ def test_the_output_of_every_command_speaks_one_language(sandbox, monkeypatch):
                 lines = [ln.strip()[:110] for ln in (out + "\n" + err).splitlines() if _words(ln) & foreign]
                 problems.append(f"{' '.join(argv)} ({lang}): {label} words {mixed} in {lines[:3]}")
     assert not problems, "\n".join(problems)
+
+
+#: `--json` commands that reach the network, another process or the host, and say so in their own tests.
+JSON_SKIPPED = frozenset({
+    ("update",), ("init",), ("skill", "update"), ("mcp", "update"), ("skill", "bump"), ("mcp", "bump"),
+    ("vault", "push"), ("vault", "publish"), ("vault", "groom"), ("local", "use"), ("local", "stop"),
+    ("local", "drive-propose"), ("local", "drive-upload"), ("mcp", "check"), ("tool", "now"),
+})
+
+
+def _json_commands() -> list[list[str]]:
+    """Every command that offers `--json`, with the arguments it cannot be run without."""
+    found: list[list[str]] = []
+
+    def walk(parser: argparse.ArgumentParser, path: tuple[str, ...]) -> None:
+        subs = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]  # noqa: SLF001
+        for action in subs:
+            seen: set[int] = set()
+            for name, child in action.choices.items():
+                if id(child) not in seen:
+                    seen.add(id(child))
+                    walk(child, (*path, name))
+        if subs or not path or path in JSON_SKIPPED:
+            return
+        if not any("--json" in a.option_strings for a in parser._actions):  # noqa: SLF001
+            return
+        argv = list(path)
+        for a in parser._actions:  # noqa: SLF001
+            if a.option_strings and a.required:
+                argv += [a.option_strings[0], str(a.choices and next(iter(a.choices)) or "x")]
+            elif not a.option_strings and a.nargs not in ("?", "*", argparse.REMAINDER) and a.dest != "help":
+                argv.append(str(a.choices and next(iter(a.choices)) or "x"))
+        found.append([*argv, "--json"])
+
+    walk(build_parser(), ())
+    return found
+
+
+JSON_COMMANDS = _json_commands()
+
+
+def test_every_json_command_prints_one_json_object_on_a_broken_manifest(sandbox, monkeypatch):
+    """The contract of `--json`: stdout is one object, success or not, even when a manifest does not load."""
+    assert len(JSON_COMMANDS) >= 15, "the walk found too few --json commands: the detection is broken"
+    monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "local")
+    (sandbox.mcp_dir / "manifest.yaml").write_text("servers: [unclosed\n", encoding="utf-8")
+    (sandbox.skills_dir / "skills.manifest.yaml").write_text("", encoding="utf-8")
+    failures = []
+    for argv in JSON_COMMANDS:
+        code, out, err = _call(argv, "en")
+        try:
+            payload = json.loads(out)
+        except ValueError:
+            failures.append(f"{' '.join(argv)}: exit {code}, stdout is not JSON: {out[:80]!r} stderr: {err[:120]!r}")
+            continue
+        if not isinstance(payload, dict):
+            failures.append(f"{' '.join(argv)}: JSON but not an object")
+        elif code != 0 and not (payload.get("error") or payload.get("ok") is False or payload.get("problems") or payload.get("healthy") is False):
+            failures.append(f"{' '.join(argv)}: exit {code} with no error in the object")
+    assert not failures, "\n".join(failures)
