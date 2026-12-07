@@ -25,14 +25,18 @@ Un solo elenco di server e skill, con un interruttore per ognuna delle CLI che i
 volta per CLI; qui compare una volta sola, con le CLI in colonna. Un clic chiede al motore cosa cambierebbe
 (`--dry-run`), lo dice in una frase, aspetta il tuo sì e solo allora scrive.
 
+La scheda di `lazy-mcp` si apre in un gruppo con ogni server dietro il gateway: a cosa serve, chiamate e ultimo uso
+su questa macchina, le variabili che gli mancano per nome, i nomi degli strumenti già noti e un interruttore che lo
+monta direttamente (con anteprima e il tuo sì). Aprirla non avvia nessun server.
+
 ## Cosa può lanciare il plugin
 
 Non apre nessuna connessione di rete e non usa una shell. Lancia solo `nexgen`, con argomenti fissi, e solo questi comandi:
 
 - Solo lettura: `nexgen info --json`, `nexgen doctor --json --summary`, `nexgen plan --json`, `nexgen mcp plan --json`,
-  `nexgen update --check --json`, `nexgen skills update --check --json`, `nexgen mcp update --check --json`,
+  `nexgen mcp plan --inside --json`, `nexgen update --check --json`, `nexgen skills update --check --json`, `nexgen mcp update --check --json`,
   `nexgen orca plan --json`, e le forme `--show` e `--dry-run` dei comandi qui sotto.
-- Dopo la tua conferma nel pannello: `nexgen mcp target`, `nexgen skill target`, `nexgen skills update --approve` e
+- Dopo la tua conferma nel pannello: `nexgen mcp exposure`, `nexgen mcp target`, `nexgen skill target`, `nexgen skills update --approve` e
   `nexgen mcp update --approve`, ognuno con `--json`.
 
 I nomi che arrivano dal motore sono controllati prima di diventare un argomento. L'elenco è in

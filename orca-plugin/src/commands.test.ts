@@ -116,7 +116,7 @@ test('la versione e la guida dal telefono includono la gestione skill', () => {
   const manifest = JSON.parse(readFileSync(`${process.cwd()}/orca-plugin.json`, 'utf8'))
   const pkg = JSON.parse(readFileSync(`${process.cwd()}/package.json`, 'utf8'))
   const readme = readFileSync(`${process.cwd()}/README.md`, 'utf8')
-  assert.equal(manifest.version, '0.3.1')
+  assert.equal(manifest.version, '0.3.2')
   assert.equal(pkg.version, manifest.version)
   assert.match(readme, /Aggiungi una skill/)
   assert.match(readme, /Togli una skill/)

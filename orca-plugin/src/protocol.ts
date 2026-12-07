@@ -1,6 +1,8 @@
 // Il patto fra pannello e worker, scritto una volta sola: entrambi leggono questo file.
 import type {
   Aggiornamenti,
+  ExposureInput,
+  Gateway,
   McpAddInput,
   OrcaPrep,
   RemoveInput,
@@ -40,6 +42,12 @@ declare module 'orca' {
     'mcp.add.dry': { input: McpAddInput & LocaleInput; output: RemoveResult }
     /** Aggiunge un server MCP all'elenco del motore. */
     'mcp.add.apply': { input: McpAddInput & LocaleInput; output: RemoveResult }
+    /** I server dietro lazy-mcp: uso su questa macchina, chiavi mancanti per nome, strumenti noti. Non avvia niente. */
+    'gateway.get': { input: (LocaleInput & { fresh?: boolean }) | undefined; output: Gateway }
+    /** Chiede al motore cosa cambierebbe spostando un server tra gateway e montaggio diretto. */
+    'mcp.exposure.dry': { input: ExposureInput & LocaleInput; output: RemoveResult }
+    /** Sposta il server: parte solo dopo il sì della persona. */
+    'mcp.exposure.apply': { input: ExposureInput & LocaleInput; output: RemoveResult }
     'skill.add.dry': { input: SkillAddInput & LocaleInput; output: SkillResult }
     'skill.add.apply': { input: SkillAddInput & LocaleInput; output: SkillResult }
     'skill.remove.dry': { input: RemoveInput & LocaleInput; output: SkillResult }

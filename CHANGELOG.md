@@ -10,6 +10,13 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen mcp plan --inside` lists the servers behind `lazy-mcp`, one short line each: calls and last use on this machine, missing variables by name, and what each is for. `--json` adds the known tool names. No server is started.
+- `nexgen mcp exposure <name> eager|lazy` mounts a declared server directly or puts it back behind the gateway, with `--dry-run`, `--json` and a manifest backup. `lazy-mcp` and `vault-library` stay direct.
+- The gateway notes the tool names of each server it lists in `lazy-mcp-tools.json`, in the machine's state directory.
+- Orca panel 0.3.2: the `lazy-mcp` card opens into the servers behind it, with their use and a switch to mount each directly. The new version needs a new approval in Orca.
+
 ### Fixed
 
 - A machine that ran OpenClaw under 3.x loses the engine's hourly `nexgen-context-guard` job (through `openclaw cron rm`), its `nexgen` entries in `plugins.allow` and `plugins.entries`, and the `extensions/nexgen` folder when its manifest says it is the engine's. `nexgen doctor` names what could not be removed.
