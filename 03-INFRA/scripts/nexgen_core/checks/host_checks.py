@@ -126,8 +126,10 @@ def check_unit_engine_root(home: Path) -> CheckOutcome:
         if not Path(value).is_dir():
             missing.append(f"{name} -> {value}")
     if not declared:
+        # No unit at all: there is nothing this check applies to (the timer check owns that question).
+        present = any((home / ".config" / "systemd" / "user" / name).exists() for name in UNITS)
         return CheckOutcome(
-            id="host.unit_engine_root", severity=Severity.UNDETERMINED,
+            id="host.unit_engine_root", severity=Severity.UNDETERMINED if present else Severity.SKIPPED,
             message=t("No guard unit declares an engine folder here: nothing was checked."))
     if missing:
         return CheckOutcome(
