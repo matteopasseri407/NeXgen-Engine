@@ -13,7 +13,7 @@ import argparse
 WRITES = frozenset({
     ("sync",), ("update",), ("skills", "update"), ("mcp", "update"), ("skills", "target"), ("mcp", "target"),
     ("mcp", "add"), ("mcp", "remove"), ("skills", "add"), ("skills", "remove"), ("vault", "push"), ("vault", "groom"),
-    ("init",), ("local", "use"), ("local", "stop"), ("secret", "set"), ("secret", "remove"),
+    ("init",), ("local", "use"), ("local", "stop"), ("secret", "set"), ("secret", "remove"), ("orca", "apply"),
 })
 
 #: Visible commands that only read: each still offers `--json` when it prints a result.

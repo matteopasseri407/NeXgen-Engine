@@ -1,0 +1,29 @@
+# The Orca plugins and bots your computers should have. Copy this file to `orca.yaml` beside your MCP manifest.
+# An Orca account copies none of this between computers; `nexgen orca plan` says what differs on each one and
+# `nexgen orca apply` does what needs no person.
+#
+# Targets: `computers` are computer names (what `hostname` prints); `roles` are the roles `spaces.yaml` assigns,
+# or `server` and `workstation` as `nexgen role set` records them. With neither, an entry is for every computer.
+# A section you leave out is not managed. No secret goes here, and a bot's memory is never copied.
+schema_version: 1
+
+plugins:
+  # The key is the one `orca plugin list` prints: <publisher>.<id>.
+  local.nexgen:            # the engine's own panel, at the version this engine ships
+    source: engine
+    roles: [workstation]
+  acme.notes-panel:        # from a Git repository, pinned to the tag v1.4.0
+    source: acme/notes-panel
+    version: "1.4.0"
+    roles: [sales]
+
+bots:
+  Reviewer:
+    purpose: Reads pull requests and reports the risks.
+    agent: claude
+    model: sonnet          # Orca takes no model option: the card carries it, the person sets it
+    skills: [nexgen-discipline]
+  Night watch:
+    purpose: Checks the server every night and reports what is wrong.
+    template: release
+    roles: [server]
