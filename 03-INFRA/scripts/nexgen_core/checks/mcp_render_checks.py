@@ -87,7 +87,7 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
         extra = rendered - set(norm_expected) - set(gated)
         unknowable = sorted(gated[n] for n in set(gated) - rendered)
         if unknowable:
-            undetermined_parts.append(f"{cli}: {', '.join(unknowable)} (" + t("their require_env is unset in this process") + ")")
+            undetermined_parts.append(f"{cli}: {', '.join(unknowable)} (" + t("a key it needs is not set in this process") + ")")
 
         if missing:
             broken_parts.append(f"{cli}: missing {', '.join(sorted(missing))}")
@@ -102,7 +102,7 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
                 "Some CLIs' MCP configs are missing servers expected by the manifest: {parts}",
                 parts="; ".join(broken_parts),
             ),
-            action=t("Run 'agent-sync apply' to regenerate them."),
+            action=t("Run 'nexgen sync' to regenerate them."),
             remedy=remedy,
             detail=("Extra servers (not in the manifest, additively preserved): " + "; ".join(extra_parts)) if extra_parts else None,
         )
@@ -111,9 +111,10 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
             id="mcp.rendered_configs",
             severity=Severity.UNDETERMINED,
             message=t(
-                "Some CLIs have not been started yet on this machine, so their MCP config could not be checked: {parts}",
+                "Some assistants were not running, so I could not check their connectors: {parts}",
                 parts="; ".join(undetermined_parts),
             ),
+            action=t("Start the assistants named above, then run 'nexgen doctor' again."),
         )
 
     return CheckOutcome(
@@ -212,7 +213,7 @@ def check_antigravity_fanout(vault_data: Path, home: Path) -> CheckOutcome:
             "Antigravity reads its MCP servers from folders that no longer match the canonical file: {parts}",
             parts=", ".join(diverged),
         ),
-        action=t("Run 'agent-sync apply' to point every folder back at the canonical file."),
+        action=t("Run 'nexgen sync' to point every folder back at the canonical file."),
         remedy=remedy,
     )
 
@@ -268,7 +269,7 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
                 "Some CLI configurations no longer match what the manifest would write: {parts}",
                 parts="; ".join(drifted),
             ),
-            action=t("Run 'agent-sync apply' to regenerate them (the guard cycle does it on its own too)."),
+            action=t("Run 'nexgen sync' to regenerate them (the guard cycle does it on its own too)."),
             remedy=remedy,
         )
     if skipped:

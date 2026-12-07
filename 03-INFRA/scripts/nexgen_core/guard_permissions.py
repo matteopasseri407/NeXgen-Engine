@@ -63,7 +63,10 @@ def guardrail_body(vault_data: Path) -> tuple[Path | None, list[str]]:
             is_inside = False
         if not is_inside:
             name = spec.get("name", spec["file"])
-            return None, [WARN + t("runtime-permissions: {name} escapes permissions/, guardrail rejected", name=name)]
+            return None, [WARN + t(
+                "The guardrail refused {name}: it points outside permissions/. Move it inside permissions/, then run 'nexgen sync'.",
+                name=name,
+            )]
         from nexgen_core.runtimes.base import Runtime
 
         hook_name = Path(spec["file"]).name

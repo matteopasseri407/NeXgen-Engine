@@ -592,7 +592,7 @@ def _publish_changes_impl(
     if fetch_res.returncode != 0:
         if committed:
             return False, t(
-                "{remote} unreachable: the commit stays local, publish it later with 'vault-push'",
+                "{remote} unreachable: the commit stays local, publish it later with 'nexgen vault push'",
                 remote=remote,
             )
         return False, t("Could not reach {remote} for publishing", remote=remote)
@@ -606,7 +606,7 @@ def _publish_changes_impl(
         # exist (first push, deleted remote, shallow clone).
         if committed:
             return False, t(
-                "{remote} unreachable or without branch {branch}: the commit stays local, publish it later with 'vault-push'",
+                "{remote} unreachable or without branch {branch}: the commit stays local, publish it later with 'nexgen vault push'",
                 remote=remote, branch=branch,
             )
         return False, t("Could not resolve {remote}/{branch} for publishing", remote=remote, branch=branch)
@@ -653,7 +653,7 @@ def _publish_changes_impl(
                     pop_res = run_git(repo_dir, "stash", "pop")
                     if pop_res.returncode != 0:
                         return False, t(
-                            "Rebase succeeded but restoring the stashed changes failed: resolve the conflict, then push with 'vault-push'. "
+                            "Rebase succeeded but restoring the stashed changes failed: resolve the conflict, then push with 'nexgen vault push'. "
                             "Nothing was pushed; the work is in 'git stash list'."
                         )
                 p_res = run_git(repo_dir, "push", remote, branch)
@@ -674,7 +674,7 @@ def _publish_changes_impl(
                     if pop_res.returncode != 0:
                         return False, t(
                             "Rebase aborted and stashed changes could not be restored: resolve the conflict, "
-                            "then push with 'vault-push'. Nothing was pushed; the work is in 'git stash list'."
+                            "then push with 'nexgen vault push'. Nothing was pushed; the work is in 'git stash list'."
                         )
                 # Isolate diverged commits to quarantine
                 q_ok, _q_branch, q_msg = quarantine_diverged_commits(repo_dir, remote=remote, branch=branch)

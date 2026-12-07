@@ -51,7 +51,7 @@ def require_clean_tree(repo: Path) -> None:
     """Rule 5: a dirty tree must never reach the clone."""
     if not working_tree_is_clean(repo):
         raise GateError(t(
-            "vault-groom: the vault's working tree is not clean ({repo}) -- "
+            "nexgen vault groom: the vault's working tree is not clean ({repo}) -- "
             "commit or stash them first. Aborting: the temp-clone gate needs "
             "a clean HEAD to clone from, zero writes made.",
             repo=repo,
@@ -88,7 +88,7 @@ def verify_hash_unchanged(plan_record: Path, expected_hash: str) -> None:
     current = hash_plan_record(plan_record)
     if current != expected_hash:
         raise GateError(t(
-            "vault-groom: plan record changed after approval (expected "
+            "nexgen vault groom: plan record changed after approval (expected "
             "{expected}, got {current}) -- aborting, zero writes. "
             "Re-run and re-approve.",
             expected=expected_hash, current=current,

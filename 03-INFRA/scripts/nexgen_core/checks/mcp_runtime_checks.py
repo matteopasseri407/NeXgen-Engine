@@ -137,7 +137,7 @@ def check_mcp_deps(manifest_path: Path, state_dir: Path) -> CheckOutcome:
         id="mcp.deps",
         severity=Severity.WARN,
         message=t("Some declared MCP dependencies are not provisioned yet: {problems}", problems="; ".join(problems)),
-        detail=t("Git-kind dependencies are provisioned lazily at the first server load; run 'agent-sync apply' once (or use the server) to provision them."),
+        detail=t("Git-kind dependencies are provisioned lazily at the first server load; run 'nexgen sync' once (or use the server) to provision them."),
     )
 
 

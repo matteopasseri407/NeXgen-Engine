@@ -259,4 +259,4 @@ def test_an_engine_pointer_with_a_stale_path_is_ours_to_refresh(tmp_path):
     outcome = check_claude_pointer(vault, home)
 
     assert outcome.severity == Severity.BROKEN
-    assert "agent-sync apply" in (outcome.action or "")
+    assert "nexgen sync" in (outcome.action or "")

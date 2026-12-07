@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
         argv = sys.argv[1:]
 
     if len(argv) != 1 or argv[0] in ("-h", "--help"):
-        print(t("Usage: agent-open-folder <absolute-folder-path>\n\nOpens a local folder in the default file manager."))
+        print(t("Usage: nexgen tool open <absolute-folder-path>\n\nOpens a local folder in the default file manager."))
         return 0 if argv and argv[0] in ("-h", "--help") else 2
 
     return open_folder(argv[0])

@@ -275,7 +275,7 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
                 "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}",
                 tokens="; ".join(missing),
             ),
-            action=t("Set the missing env vars (see 99-SECRETS / environment.d) and rerun agent-sync apply."),
+            action=t("Set the missing env vars (see 99-SECRETS / environment.d) and rerun nexgen sync."),
         )
     return CheckOutcome(
         id="env.tokens_in_env",

@@ -83,7 +83,11 @@ class GuardRunner:
                 load_skills_manifest(manifest_skills, strict=True)
             return True, t("MCP and Skill configurations valid")
         except Exception as exc:  # noqa: BLE001 - phase failure is recorded, never raises
-            return False, t("Preflight failed: {error}", error=exc)
+            return False, t(
+                "The configuration is not valid, so nothing was aligned: {error}. "
+                "Fix the file named, then run 'nexgen plan' to see what would change.",
+                error=exc,
+            )
 
     def align_instructions(self) -> list[str]:
         """Aligns the instruction compatibility pointers (~/.claude/CLAUDE.md etc.)."""
@@ -299,7 +303,7 @@ class GuardRunner:
         _skill_changes, skill_actions = mat.materialize(apply=True, allow_installer_exec=allow_exec)
         actions.extend(skill_actions)
         if any(is_error(action) for action in skill_actions):
-            raise AlignmentError(t("Skill materialization failed (see the [ERROR] lines above)."))
+            raise AlignmentError(t("The skills were not installed. The first [ERROR] line above says which one: fix it, then run 'nexgen sync' again."))
 
     def _phase_mcp(self, actions: list[str], skip_mcp: bool) -> list[str]:
         """MCP configuration rendering for the CLIs; returns the CLIs it could not write."""

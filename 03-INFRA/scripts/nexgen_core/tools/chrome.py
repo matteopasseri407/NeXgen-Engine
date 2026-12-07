@@ -202,7 +202,7 @@ def _launch_through_task(cmd: list[str], extra_args: list[str], desktop: str) ->
     """
     print(
         t(
-            "agent-chrome: this shell runs on the desktop {desktop}, which the user cannot see. "
+            "nexgen tool chrome: this shell runs on the desktop {desktop}, which the user cannot see. "
             "Starting Chrome on the user's desktop through Task Scheduler.",
             desktop=desktop,
         ),
@@ -216,7 +216,7 @@ def _launch_through_task(cmd: list[str], extra_args: list[str], desktop: str) ->
         if time.monotonic() >= deadline:
             print(
                 t(
-                    "agent-chrome: Chrome was started through Task Scheduler but port 9222 "
+                    "nexgen tool chrome: Chrome was started through Task Scheduler but port 9222 "
                     "did not answer within {seconds} seconds.",
                     seconds=int(TASK_START_SECONDS),
                 ),
@@ -233,7 +233,7 @@ def launch_chrome(extra_args: list[str] | None = None) -> int:
     """Launches Chrome with the CDP debug flags configured."""
     chrome_bin = find_chrome_executable()
     if not chrome_bin:
-        print(t("agent-chrome: Chrome or Chromium not found on this system."), file=sys.stderr)
+        print(t("nexgen tool chrome: Chrome or Chromium not found on this system."), file=sys.stderr)
         return 127
 
     profile = get_profile_dir()
@@ -267,7 +267,7 @@ def launch_chrome(extra_args: list[str] | None = None) -> int:
             subprocess.Popen(cmd, start_new_session=True)
         return 0
     except OSError as exc:
-        print(t("agent-chrome: error launching Chrome ({error})", error=exc), file=sys.stderr)
+        print(t("nexgen tool chrome: error launching Chrome ({error})", error=exc), file=sys.stderr)
         return 1
 
 
@@ -339,7 +339,7 @@ def _heal_chrome_impl(extra_args: list[str] | None = None) -> int:
                 return 0
             print(
                 t(
-                    "agent-chrome: Chrome is responding on port 9222 but has no top-level windows on {desktop}. Restarting it.",
+                    "nexgen tool chrome: Chrome is responding on port 9222 but has no top-level windows on {desktop}. Restarting it.",
                     desktop=USER_DESKTOP,
                 ),
                 file=sys.stderr,
@@ -354,7 +354,7 @@ def _heal_chrome_impl(extra_args: list[str] | None = None) -> int:
     if owner is not None:
         print(
             t(
-                "agent-chrome: Chrome is holding the debug profile (process {pid}) "
+                "nexgen tool chrome: Chrome is holding the debug profile (process {pid}) "
                 "but isn't responding on port 9222. Restarting it.",
                 pid=owner,
             ),
@@ -384,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         elif arg == "--heal":
             mode = "heal"
         elif arg in ("-h", "--help"):
-            print(t("Usage: agent-chrome [--ensure|--heal] [args...]\n\nManages Chrome with a shared local CDP port."))
+            print(t("Usage: nexgen tool chrome [--ensure|--heal] [args...]\n\nManages Chrome with a shared local CDP port."))
             return 0
         else:
             passthrough.append(arg)

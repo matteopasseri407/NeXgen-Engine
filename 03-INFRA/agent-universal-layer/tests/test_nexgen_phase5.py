@@ -254,7 +254,7 @@ def test_unattended_refuses_a_minor_jump(tmp_path: Path, capsys):
     error = capsys.readouterr().err
     assert "minor version change" in error
     # The failure must name the recovery (the interactive command), not the check.
-    assert "nexgen-update --target" in error
+    assert "nexgen update --target" in error
 
 
 def test_unattended_applies_a_patch_jump_without_prompting(tmp_path: Path, monkeypatch):

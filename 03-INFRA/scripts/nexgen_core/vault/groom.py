@@ -39,7 +39,7 @@ def usage() -> str:
     """Built lazily, never as a module-level constant: the reader's language
     is only known once `t()` actually runs, not at import time."""
     return t(
-        "usage: vault-groom [preview|apply]\n"
+        "usage: nexgen vault groom [preview|apply]\n"
         "\n"
         "  (default / preview)  read-only: proposes one grooming tranche and stops.\n"
         "                        Never prompts, never writes -- always safe to run.\n"
@@ -122,7 +122,7 @@ def _apply_phase(
     tranche_hash = gate.hash_plan_record(plan_record)
 
     if not gate.confirm_tranche(tranche, tranche_hash, input_func=input_func, output=output):
-        output(t("vault-groom: cancelled, no changes to the vault."))
+        output(t("nexgen vault groom: cancelled, no changes to the vault."))
         return (None, 0)
 
     if not _validate_apply(plan_record, tranche_hash, vault, output):
@@ -134,7 +134,7 @@ def _apply_phase(
     try:
         clone_dir = gate.prepare_clone(vault, state_dir, timestamp)
     except (subprocess.CalledProcessError, GitCommandError) as exc:
-        output(t("vault-groom: could not prepare the temp clone: {error}", error=exc))
+        output(t("nexgen vault groom: could not prepare the temp clone: {error}", error=exc))
         return (None, 1)
 
     archive_root = resolve_archive_root(vault)
@@ -210,12 +210,12 @@ def apply(
         # A failed propose pass prints its error where the tranche would be:
         # showing that as a proposal and executing it once confirmed would turn
         # a timeout into an approved plan for the write pass.
-        output(t("vault-groom: the propose pass failed (exit {code}), nothing to review -- aborting.", code=propose_exit))
+        output(t("nexgen vault groom: the propose pass failed (exit {code}), nothing to review -- aborting.", code=propose_exit))
         output(t("log: {log_path}", log_path=propose_log))
         return propose_exit
 
     if not tranche.strip():
-        output(t("vault-groom: empty proposal, nothing to review -- aborting."))
+        output(t("nexgen vault groom: empty proposal, nothing to review -- aborting."))
         return 1
 
     record, exit_code = _apply_phase(
@@ -249,13 +249,13 @@ def main(argv: list[str] | None = None) -> int:
         print(RETIRED_MODES[mode], file=sys.stderr)
         return 2
     if mode not in ("preview", "apply"):
-        print(t("vault-groom: unknown mode '{mode}'\n\n{usage}", mode=mode, usage=usage()), file=sys.stderr)
+        print(t("nexgen vault groom: unknown mode '{mode}'\n\n{usage}", mode=mode, usage=usage()), file=sys.stderr)
         return 2
 
     vault = resolve_vault_data()
-    print(t("vault-groom: vault = {vault}", vault=vault), file=sys.stderr)
+    print(t("nexgen vault groom: vault = {vault}", vault=vault), file=sys.stderr)
     if not vault.is_dir():
-        print(t("vault-groom: the vault does not exist or is not a folder: {vault}", vault=vault), file=sys.stderr)
+        print(t("nexgen vault groom: the vault does not exist or is not a folder: {vault}", vault=vault), file=sys.stderr)
         return 3
 
     runner_name = os.environ.get("GROOM_RUNNER", DEFAULT_RUNNER)

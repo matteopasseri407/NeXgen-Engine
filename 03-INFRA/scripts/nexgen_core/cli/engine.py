@@ -363,8 +363,7 @@ def _set_authoritative_remote(vault_data: Path, remote: str) -> int:
         return 1
     print(t("Authoritative remote set to '{remote}'.", remote=remote.strip()))
     print(t(
-        "The vault now has uncommitted changes; publish them with "
-        "'nexgen vault push {file}'.",
+        "I saved the new setting but did not publish it. Run: nexgen vault push {file}",
         file="03-INFRA/agent-universal-layer/sync/remotes.yaml",
     ))
     return 0

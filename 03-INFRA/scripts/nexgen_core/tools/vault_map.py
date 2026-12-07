@@ -319,7 +319,7 @@ def _print_context(vault, args) -> int:
     try:
         result = build_context(vault, args.context, hops=max(0, args.hops), max_nodes=max(1, args.max_nodes))
     except FileNotFoundError as exc:
-        print(t("vault-map: {error}", error=exc), file=sys.stderr)
+        print(t("nexgen vault map: {error}", error=exc), file=sys.stderr)
         return 3
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
 
     vault = Path(args.vault).expanduser() if args.vault else resolve_vault_data()
     if not vault.is_dir():
-        print(t("vault-map: not a directory: {vault}", vault=vault), file=sys.stderr)
+        print(t("nexgen vault map: not a directory: {vault}", vault=vault), file=sys.stderr)
         return 2
 
     if args.context:
@@ -381,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"broken: ... +{len(data['broken']) - 20} more")
         return 0
 
-    print(t("vault-map: {notes} notes, {links} links", notes=data["notes"], links=data["links"]))
+    print(t("nexgen vault map: {notes} notes, {links} links", notes=data["notes"], links=data["links"]))
     print("\n" + t("broken links ({count}):", count=len(data["broken"])))
     for entry in data["broken"] or ():
         hint = t("  (probably moved to: {hint})", hint=entry["hint"]) if "hint" in entry else ""

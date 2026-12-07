@@ -74,7 +74,7 @@ def check_claude_pointer(vault_data: Path, home: Path) -> CheckOutcome:
                 "~/.claude/CLAUDE.md is missing: Claude Code reads no instructions ({claude_file}).",
                 claude_file=claude_file,
             ),
-            action=t("Run 'agent-sync apply' to write the pointer to {canon}.", canon=canon),
+            action=t("Run 'nexgen sync' to write the pointer to {canon}.", canon=canon),
         )
     try:
         content = claude_file.read_text(encoding="utf-8")
@@ -103,14 +103,14 @@ def _claude_pointer_verdict(claude_file: Path, content: str, canon: Path) -> Che
             message=t(
                 "~/.claude/CLAUDE.md is a symlink that does not name the canonical AGENTS.md file.",
             ),
-            action=t("Run 'agent-sync apply' to put the pointer at that path."),
+            action=t("Run 'nexgen sync' to put the pointer at that path."),
         )
     if is_engine_pointer(content):
         return CheckOutcome(
             id=check_id,
             severity=Severity.BROKEN,
             message=t("The pointer in ~/.claude/CLAUDE.md names a path that is not the canonical AGENTS.md."),
-            action=t("Run 'agent-sync apply' to refresh the pointer."),
+            action=t("Run 'nexgen sync' to refresh the pointer."),
         )
     return CheckOutcome(
         id=check_id,
@@ -121,7 +121,7 @@ def _claude_pointer_verdict(claude_file: Path, content: str, canon: Path) -> Che
         ),
         action=t(
             "Decide which one Claude Code should read: move your own lines elsewhere and let "
-            "'agent-sync apply' write the pointer to {canon}, or keep this file and accept that "
+            "'nexgen sync' write the pointer to {canon}, or keep this file and accept that "
             "Claude Code does not load the canonical rules.",
             canon=canon,
         ),
@@ -153,7 +153,7 @@ def _pointer_outcome(cli_name: str, id_: str, pointer_file: Path, canon: Path, *
                 "{cli_name}'s instructions ({pointer_file}) do not point to the canonical AGENTS.md file.",
                 cli_name=cli_name, pointer_file=pointer_file,
             ),
-            action=t("Run 'agent-sync apply' to recreate the pointer."),
+            action=t("Run 'nexgen sync' to recreate the pointer."),
         )
     if installed:
         return CheckOutcome(
@@ -163,7 +163,7 @@ def _pointer_outcome(cli_name: str, id_: str, pointer_file: Path, canon: Path, *
                 "{cli_name} is installed but doesn't have the pointer to the canonical instructions yet ({pointer_file}).",
                 cli_name=cli_name, pointer_file=pointer_file,
             ),
-            action=t("Run 'agent-sync apply' to generate the pointer."),
+            action=t("Run 'nexgen sync' to generate the pointer."),
         )
     return None
 
@@ -220,7 +220,7 @@ def check_opencode_instructions(vault_data: Path, home: Path) -> CheckOutcome | 
             id="instructions.opencode_pointer",
             severity=Severity.BROKEN,
             message=t("OpenCode's global AGENTS.md scope file points elsewhere ({scope}).", scope=scope),
-            action=t("Run 'agent-sync apply' to restore it to canonical."),
+            action=t("Run 'nexgen sync' to restore it to canonical."),
         )
     if scope.is_file():
         try:
@@ -244,14 +244,14 @@ def check_opencode_instructions(vault_data: Path, home: Path) -> CheckOutcome | 
                 "OpenCode's global AGENTS.md is a real file, not the canonical pointer "
                 "(private derivative?). V2 loads this file, not the 'instructions' array."
             ),
-            action=t("Verify it references the canonical bootstrap, or restore the pointer with 'agent-sync apply'."),
+            action=t("Verify it references the canonical bootstrap, or restore the pointer with 'nexgen sync'."),
         )
     if installed:
         return CheckOutcome(
             id="instructions.opencode_pointer",
             severity=Severity.BROKEN,
             message=t("OpenCode is installed but its global AGENTS.md scope file is missing ({scope}).", scope=scope),
-            action=t("Run 'agent-sync apply' to generate it."),
+            action=t("Run 'nexgen sync' to generate it."),
         )
     return None
 

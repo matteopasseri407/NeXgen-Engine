@@ -238,7 +238,7 @@ def test_doctor_check_shared_browser_desktop(monkeypatch):
     assert outcome is not None
     assert outcome.severity == Severity.BROKEN
     assert outcome.id == "desktop.shared_browser"
-    assert "agent-chrome --heal" in (outcome.action or "")
+    assert "nexgen tool chrome --heal" in (outcome.action or "")
 
     # 3. CDP up and windows on WinSta0\Default -> OK
     monkeypatch.setattr(chrome, "chrome_windows", lambda desktop=chrome.USER_DESKTOP: [999])

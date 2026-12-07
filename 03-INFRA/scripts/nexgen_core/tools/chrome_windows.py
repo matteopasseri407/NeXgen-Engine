@@ -180,7 +180,7 @@ def run_task(cmd: list[str], desktop: str) -> bool:
             if result.returncode != 0:
                 print(
                     t(
-                        "agent-chrome: Task Scheduler could not start Chrome ({error}). "
+                        "nexgen tool chrome: Task Scheduler could not start Chrome ({error}). "
                         "Not starting it from here: on {desktop} it would be invisible.",
                         error=(result.stderr or result.stdout).strip(),
                         desktop=desktop,

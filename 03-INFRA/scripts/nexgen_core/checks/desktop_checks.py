@@ -141,7 +141,7 @@ def check_shared_browser_desktop() -> CheckOutcome | None:
                 "Chrome is responding on CDP port 9222 but has no top-level windows on {desktop}.",
                 desktop=chrome.USER_DESKTOP,
             ),
-            action=t("Run 'agent-chrome --heal' to restart Chrome on the user's desktop."),
+            action=t("Run 'nexgen tool chrome --heal' to restart Chrome on the user's desktop."),
         )
     return CheckOutcome(
         id="desktop.shared_browser",

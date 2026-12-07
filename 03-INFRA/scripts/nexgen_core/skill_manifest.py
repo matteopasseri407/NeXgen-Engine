@@ -222,7 +222,11 @@ def validate_entries(entries: dict[str, SkillEntry], vault_data: Path) -> list[s
                 problems.append(t("'{name}': github origin without 'commit'", name=name))
             elif not COMMIT_SHA_RE.match(entry.commit):
                 problems.append(
-                    t("'{name}': pin '{commit}' is not a full 40-character commit", name=name, commit=entry.commit)
+                    t(
+                        "'{name}': the pin '{commit}' is not a full 40-character commit. "
+                        "Put the full commit id in skills.manifest.yaml.",
+                        name=name, commit=entry.commit,
+                    )
                 )
         if entry.origin == "installer" and not entry.version:
             problems.append(t("'{name}': installer origin without 'version'", name=name))

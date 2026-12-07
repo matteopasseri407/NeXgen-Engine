@@ -464,11 +464,18 @@ def test_a_guardrail_nothing_ever_reaches_is_reported_as_undetermined_not_green(
     home, _path = _opencode_home(tmp_path)
     OpenCodeRuntime().install_guardrail(home, _body(tmp_path), HOOKS)
 
-    outcomes = check_guardrail_consulted(home)
+    import nexgen_core.i18n as i18n
+
+    i18n.set_language("en")
+    try:
+        outcomes = check_guardrail_consulted(home)
+    finally:
+        i18n.set_language(None)
 
     assert [o.id for o in outcomes] == ["guardrail.consulted.opencode"]
     assert outcomes[0].severity == Severity.UNDETERMINED
-    assert "never been consulted" in outcomes[0].message and "opencode" in outcomes[0].action
+    assert "has not used the guardrail yet" in outcomes[0].message and "opencode" in outcomes[0].action
+    assert outcomes[0].why and "nexgen sync" in outcomes[0].action
 
 
 def test_a_consulted_guardrail_is_green_and_says_how_often(tmp_path):
