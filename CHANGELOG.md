@@ -16,6 +16,7 @@ of any engine release.
 - `nexgen doctor` warns when no alert can reach anyone (no webhook and no desktop), and when the old `TELEGRAM_BOT_TOKEN` or `TELEGRAM_CHAT_ID` are still set with no `AGENT_ALERT_WEBHOOK_URL`. Only the names are read.
 - The 3.x server role installed `/etc/sudoers.d/nexgen-agents` and 4.0 dropped the code without saying so. The engine does not remove it (that takes root): `nexgen doctor` names it with the `sudo rm` command to run.
 - Where 3.x had `plugins.claude.enabled` on, the native `nexgen@nexgen-engine` Claude Code plugin stayed installed beside the classic registrations, so each ran twice. The sync uninstalls it with Claude Code's own commands, and `nexgen doctor` gives them if it cannot.
+- `usage`, `tool quota`, `tool usage`, `bootstrap-alerts`, `mcp bridge` and `local sup` now answer with one line, as every removed verb should, instead of "invalid choice".
 
 ## [4.0.1] - 2026-12-07
 

@@ -105,6 +105,18 @@ MESSAGES: dict[str, str] = {
         'Claude Code potrebbe ancora caricare il vecchio plugin di NeXgen: guardia, server e skill girano due volte.',
     "Run 'nexgen sync'. If this line stays, run: {commands}; then delete {path}.":
         "Lancia 'nexgen sync'. Se la riga resta, lancia: {commands}; poi cancella {path}.",
+    "The 'usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.":
+        "Il comando 'usage' è stato tolto in NeXgen Engine 4.0: consumo e spesa dei piani li mostra Orca.",
+    "The 'bootstrap-alerts' verb was removed in NeXgen Engine 4.0, and nothing replaces it: nothing called it.":
+        "Il comando 'bootstrap-alerts' è stato tolto in NeXgen Engine 4.0 e niente lo sostituisce: non lo chiamava nessuno.",
+    "The 'tool quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.":
+        "Il comando 'tool quota' è stato tolto in NeXgen Engine 4.0: le quote dei provider le mostra Orca.",
+    "The 'tool usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.":
+        "Il comando 'tool usage' è stato tolto in NeXgen Engine 4.0: consumo e spesa dei piani li mostra Orca.",
+    "The 'mcp bridge' verb was removed in NeXgen Engine 4.0, and nothing replaces it: each CLI starts its own MCP servers.":
+        "Il comando 'mcp bridge' è stato tolto in NeXgen Engine 4.0 e niente lo sostituisce: ogni CLI avvia i suoi server MCP.",
+    "The 'local sup' verb was removed in NeXgen Engine 4.0: use Orca to supervise workers.":
+        "Il comando 'local sup' è stato tolto in NeXgen Engine 4.0: per sorvegliare i worker usa Orca.",
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":
