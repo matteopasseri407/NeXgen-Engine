@@ -36,56 +36,18 @@ from nexgen_core.paths import (  # noqa: E402
     skills_manifest,
 )
 
-GUARD_FILE_NAME = "third-party-guard.json"
-GUARD_FRESH_HOURS = 24
+from nexgen_core.thirdparty_bump_verdicts import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    GUARD_FILE_NAME,
+    GUARD_FRESH_HOURS,
+    _guard_file,
+    _guard_fresh,
+    _read_guard,
+    read_guard_payload,
+    refresh_verdicts,
+)
+
 APPLIED_FILE_NAME = "third-party-applied.json"
 APPLIED_KEEP_DAYS = 30
-
-
-def _guard_file(state_dir: Path) -> Path:
-    return Path(state_dir) / "nexgen" / GUARD_FILE_NAME
-
-
-def _read_guard(state_dir: Path) -> dict | None:
-    import json
-
-    try:
-        data = json.loads(_guard_file(state_dir).read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
-        return None
-
-
-def _guard_fresh(payload: dict | None) -> bool:
-    if not payload:
-        return False
-    try:
-        age_hours = (time.time() - float(payload.get("checked_at", 0))) / 3600
-    except (TypeError, ValueError):
-        return False
-    return age_hours < GUARD_FRESH_HOURS
-
-
-def read_guard_payload(state_dir: Path) -> dict | None:
-    """The verdict file the hourly beat leaves behind, if any."""
-    return _read_guard(Path(state_dir))
-
-
-def refresh_verdicts(home: Path, vault_data: Path, state_dir: Path) -> dict | None:
-    """Recomputes depwatch findings plus guardian verdicts, synchronously.
-
-    Only used when the hourly beat hasn't left fresh verdicts: the human
-    invoked this command, so waiting on bounded network checks is their
-    choice, not a background surprise.
-    """
-    from nexgen_core.beat import Heartbeat
-
-    beat = Heartbeat(state_dir=state_dir, vault_data=vault_data,
-                     engine_root=resolve_engine_root(home))
-    watch = beat.run_dependency_watch()
-    if not watch.get("ok"):
-        return None
-    return _read_guard(state_dir)
 
 
 def collect_plan(payload: dict) -> tuple[list[dict], list[dict]]:
