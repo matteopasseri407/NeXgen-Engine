@@ -86,6 +86,8 @@ def _retired_verb(verb: str, table: dict[str, str] | None = None):
         print(t((table or RETIRED_VERBS)[verb]), file=sys.stderr)
         return 2
 
+    # Whatever an old script appends, the answer is where the verb went, not "unrecognized option".
+    run.accepts_anything = True
     return run
 
 

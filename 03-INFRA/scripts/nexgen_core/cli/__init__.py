@@ -150,7 +150,7 @@ def _dispatch(argv: list[str]) -> int:
     # Parsing them here would mean rejecting every flag the subcommand adds.
     args, passthrough = parser.parse_known_args(argv)
     args.passthrough = passthrough
-    if passthrough:
+    if passthrough and not getattr(getattr(args, "func", None), "accepts_anything", False):
         refused = _unknown_options(parser, argv, passthrough)
         if refused is not None:
             return refused
