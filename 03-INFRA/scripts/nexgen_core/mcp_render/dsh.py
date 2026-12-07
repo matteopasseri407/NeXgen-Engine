@@ -1,4 +1,4 @@
-"""DeepSeek Harness MCP dialect (`<dsh_home>/profiles/<profile>/cordis.patch.yml`).
+"""DeepSeek Harness MCP dialect (`<dsh_home>/profiles/<profile>/cordis.patch.yml`, one per served profile).
 
 DSH composes a profile from its bundle layers and then applies this user-owned
 patch: a top-level YAML array of `- id:` entries. The engine owns exactly the
@@ -19,6 +19,8 @@ connector when ignored:
   value, and every such name a server reads -- including the ones behind
   `lazy-mcp`, whose children inherit the gateway's environment -- is written
   explicitly in the entry that starts it.
+
+`mcp_render/dsh_profiles.py` says which profiles are served and how the ones without a manager mount servers.
 """
 from __future__ import annotations
 
@@ -31,12 +33,9 @@ import yaml
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import GATEWAY
 from nexgen_core.mcp_render import is_python_command, merge_entry, milliseconds
-from nexgen_core.paths import dsh_profile_patch
+from nexgen_core.mcp_render import dsh_profiles
+from nexgen_core.mcp_render.dsh_profiles import PROFILE_MODES, dump_yaml, load_yaml
 from nexgen_core.runtimes.dsh import DshRuntime
-
-#: The profile the desktop app composes for itself. The `headless` one belongs to
-#: one-shot runs and is written per call by the Council seat, never by a sync.
-PROFILE = "desktop"
 
 MCP_ID = "mcp-manager"
 
@@ -112,7 +111,7 @@ def _load_patch(path: Path) -> tuple[list[Any], str]:
     """
     raw = path.read_text(encoding="utf-8-sig")
     try:
-        data = yaml.safe_load(raw) if raw.strip() else []
+        data = load_yaml(raw) if raw.strip() else []
     except yaml.YAMLError as exc:
         raise ValueError(f"Could not parse {path}: invalid YAML ({exc})") from exc
     if data is None:
@@ -315,13 +314,16 @@ def _mcp_entry(existing: Any, servers: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
-def _engine_entries(entries: list[Any], servers: dict[str, Any]) -> list[Any]:
-    """The patch with the engine's entries replaced in place and the missing ones appended."""
+def _engine_entries(entries: list[Any], servers: dict[str, Any] | None) -> list[Any]:
+    """The patch with the engine's entries replaced in place and the missing ones appended.
+
+    `servers` is None for a profile without a manager: no `mcp-manager` entry is written there.
+    """
     kept: list[Any] = []
     seen: set[str] = set()
     for entry in entries:
         entry_id = _entry_id(entry)
-        if entry_id == MCP_ID:
+        if entry_id == MCP_ID and servers is not None:
             kept.append(_mcp_entry(entry, servers))
         elif entry_id in _PRIVACY:
             kept.append(_privacy_entry(entry, entry_id))
@@ -329,7 +331,7 @@ def _engine_entries(entries: list[Any], servers: dict[str, Any]) -> list[Any]:
             kept.append(entry)
         if entry_id:
             seen.add(entry_id)
-    if MCP_ID not in seen:
+    if MCP_ID not in seen and servers is not None:
         kept.append(_mcp_entry(None, servers))
     for entry_id in _PRIVACY:
         if entry_id not in seen:
@@ -339,38 +341,42 @@ def _engine_entries(entries: list[Any], servers: dict[str, Any]) -> list[Any]:
 
 def _dump(entries: list[Any], comments: str) -> str:
     """The patch text: the preserved head comments, then the array in a stable order."""
-    body = yaml.safe_dump(
-        entries,
-        sort_keys=False,
-        allow_unicode=True,
-        default_flow_style=False,
-        width=1000,
-    )
-    return comments + body
+    return comments + dump_yaml(entries)
 
 
 def server_table(text: str) -> dict[str, Any]:
-    """The `mcp-manager` server table of a patch's text: what the drift checks compare."""
-    data = yaml.safe_load(text) if text.strip() else []
-    return _servers_in(data if isinstance(data, list) else [], Path("cordis.patch.yml"))
+    """The server table of a patch's text, manager or client rows: what the drift checks compare."""
+    data = load_yaml(text) if text.strip() else []
+    entries = data if isinstance(data, list) else []
+    return {**_servers_in(entries, Path("cordis.patch.yml")), **dsh_profiles.server_table(entries)}
+
+
+def _profile_content(renderer, profile: str, patch: Path, resolved: dict, names: dict) -> str:
+    """The text one profile's patch should hold."""
+    entries, raw = _load_patch(patch)
+    if PROFILE_MODES[profile] == "manager":
+        table = _mount_servers(renderer, _servers_in(entries, patch), resolved, names)
+        return _dump(_engine_entries(entries, table), _leading_comments(raw))
+    mounted = {name: _build_entry(srv, names.get(name, frozenset())) for name, srv in resolved.items()}
+    rows = dsh_profiles.static_entries(entries, mounted, PROFILE_MODES[profile])
+    return _dump(_engine_entries(rows, None), _leading_comments(raw))
 
 
 def render(renderer, write: bool = False) -> tuple[bool, str]:
-    """Writes the manifest's connectors into the desktop profile's patch, additively.
+    """Writes the manifest's connectors into every served profile's patch, additively.
 
-    The file is patched, never invented: a machine where DSH is absent, or where
-    the desktop profile was never materialized, gets nothing and no `~/.dsh`.
+    A file is patched, never invented: a machine where DSH is absent, or where a profile was never
+    materialized, gets nothing for it and no `~/.dsh`.
     """
     if not DshRuntime().is_installed(renderer.home):
         return True, t("DeepSeek Harness is not installed: nothing rendered for it")
-    patch = dsh_profile_patch(renderer.home, PROFILE)
-    if not patch.is_file():
+    patches = dsh_profiles.served_patches(renderer.home)
+    if not patches:
         return True, t("DeepSeek Harness profile patch not present: nothing rendered for it")
-    entries, raw = _load_patch(patch)
     resolved = renderer.load_resolved_servers("dsh")
     names = _credential_names(renderer, resolved)
-    table = _mount_servers(renderer, _servers_in(entries, patch), resolved, names)
-    content = _dump(_engine_entries(entries, table), _leading_comments(raw))
-    if write:
-        renderer._backup_and_write(patch, content)
+    for profile, patch in patches:
+        content = _profile_content(renderer, profile, patch, resolved, names)
+        if write:
+            renderer._backup_and_write(patch, content)
     return True, t("DeepSeek Harness configuration updated")

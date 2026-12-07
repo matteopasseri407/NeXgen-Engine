@@ -101,12 +101,12 @@ def expected_and_rendered(renderer: McpRenderer, cli: str, path: Path) -> tuple[
     ignorance), plain for an unreadable or never-launched config.
     """
     try:
-        expected = set(renderer.load_resolved_servers(cli).keys())
+        expected = set(renderer.load_resolved_servers(cli.partition(":")[0]).keys())
     except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises
         return f"template: the manifest cannot be rendered for {cli} ({exc})", set(), set()
     if not path.is_file():
         return f"{cli} (never launched: {path} is missing)", expected, set()
-    spec = CLI_RENDER_SPECS[cli]
+    spec = CLI_RENDER_SPECS[cli.partition(":")[0]]
     try:
         rendered = spec.reader(path)
     except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises

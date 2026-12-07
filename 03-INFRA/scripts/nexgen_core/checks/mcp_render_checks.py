@@ -12,6 +12,7 @@ from pathlib import Path
 from nexgen_core.checks.mcp_rendered import CLI_RENDER_SPECS, expected_and_rendered
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc
+from nexgen_core.mcp_render.dsh_profiles import served_patches
 from nexgen_core.paths import (
     ANTIGRAVITY_CONSUMER_DIRS,
     antigravity_config,
@@ -19,7 +20,6 @@ from nexgen_core.paths import (
     claude_config,
     claude_desktop_config,
     codex_config,
-    dsh_profile_patch,
     openclaw_config,
 )
 from nexgen_core.renderer import McpRenderer
@@ -94,7 +94,9 @@ def _with_served(paths: dict[str, Path], home: Path) -> dict[str, Path]:
     if OpenClawRuntime().is_installed(home):
         paths["openclaw"] = openclaw_config(home)
     if DshRuntime().is_installed(home):
-        paths["dsh"] = dsh_profile_patch(home)
+        # One entry per served profile that exists: `dsh` is the desktop app's, the others are `dsh:<profile>`.
+        for profile, patch in served_patches(home):
+            paths["dsh" if profile == "desktop" else f"dsh:{profile}"] = patch
     return paths
 
 
@@ -136,14 +138,15 @@ def _collect_rendered_drift(
             undetermined_parts.append(error)
             continue
 
-        spec = CLI_RENDER_SPECS[cli]
+        base = cli.partition(":")[0]
+        spec = CLI_RENDER_SPECS[base]
         norm_expected = {spec.normalize(name): name for name in expected}
         missing_norm = set(norm_expected) - rendered
         missing = {norm_expected[n] for n in missing_norm}
         # Env-gated servers this process cannot resolve are manifest servers
         # all the same: never extras. Absent from disk they are unknowable
         # here, not missing, so the guard and the shell agree.
-        gated = {spec.normalize(name): name for name in renderer.env_gated_server_names(cli)}
+        gated = {spec.normalize(name): name for name in renderer.env_gated_server_names(base)}
         extra = rendered - set(norm_expected) - set(gated)
         unknowable = sorted(gated[n] for n in set(gated) - rendered)
         if unknowable:
@@ -317,11 +320,11 @@ def _collect_content_drift(
         if not path.is_file():
             continue
         try:
-            pending = renderer.pending_changes(cli)
-            text = pending.get(path)
+            base = cli.partition(":")[0]
+            text = renderer.pending_changes(base).get(path)
             if text is None:
                 continue
-            names = _changed_server_names(cli, path.read_text(encoding="utf-8"), text)
+            names = _changed_server_names(base, path.read_text(encoding="utf-8"), text)
         except Exception as exc:  # noqa: BLE001 - check failure is reported, never raises
             skipped.append(f"{cli} ({exc})")
             continue
