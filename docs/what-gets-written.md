@@ -216,24 +216,10 @@ writers.
   be made. A real file already at one of those three paths is backed up beside itself first, and any servers it holds
   that the canonical file lacks are carried into it. The renderer migrates the layout older releases wrote (the real
   file in `~/.gemini/antigravity/`) once, with the same backup.
-- The Playwright wrapper patches npm's own cache. `playwright-human-safe.mjs` runs `@playwright/mcp` at the exact
-  version it pins and applies its human-safety patches to the copy in npm's `_npx` cache, keeping the original beside
-  it as `*.agent-human-file-chooser-patch-v1.original`. That copy is shared with anyone else running
-  `npx @playwright/mcp@<same version>` on this machine; `node playwright-human-safe.mjs --restore` puts the original
-  back. There are five patches, each tied to a defect that shows on a Chrome a person shares with the agent: upstream
-  grabs every native file chooser, resets the browser's download behavior while attached, never brings a new tab to the
-  front (so pointer actions on it hang on a headed browser), closes the context it was handed when the last client
-  leaves, and adopts an installed web-app window as a spare tab. The wrapper also passes `--no-webmcp`, so a page
-  cannot register tools for the agent. `node playwright-human-safe.mjs --self-test` checks that every patch still
-  applies to the pinned version; a version it cannot patch is refused rather than half-patched.
-
-### Chrome: deliberately not touched
-
-An earlier design considered writing a shadow `google-chrome.desktop` launcher on Linux, and rewriting Chrome's own
-web-app `.desktop` files, so the shared debug-CDP Chrome always won the race for who opens Chrome first. That was too
-invasive, silently redirecting a user's existing browser launchers, and never shipped. `nexgen tool chrome` (alias
-`agent-chrome`) only starts or reconnects to a Chrome or Chromium process on the local debug port; it writes nothing
-under `~/.local/share/applications` and never touches a `.desktop` file.
+- The browser writes nothing. `@playwright/mcp` runs from the manifest in extension mode (`--extension --background
+  --no-webmcp`) and attaches to the Chrome you already have open, through the Playwright Extension. The engine opens no
+  debug port, keeps no browser profile of its own, patches nothing in npm's cache and never touches a Chrome
+  `.desktop` file. See [browser.md](browser.md).
 
 ### Windows: scheduled task and hidden wrapper
 

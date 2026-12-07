@@ -224,26 +224,10 @@ riportare l'interruttore a `false` fa tornare i writer classici.
   possono fare. Un file reale già presente in uno di quei tre percorsi viene prima salvato accanto a sé, e i server che
   contiene e che il file canonico non ha vengono portati dentro. Il renderer migra una volta il layout che le versioni
   precedenti scrivevano (il file reale in `~/.gemini/antigravity/`), con lo stesso salvataggio.
-- Il wrapper di Playwright modifica la cache di npm. `playwright-human-safe.mjs` esegue `@playwright/mcp` alla versione
-  esatta che pinna e applica le sue patch di sicurezza umana alla copia nella cache `_npx` di npm, tenendo l'originale
-  accanto come `*.agent-human-file-chooser-patch-v1.original`. Quella copia è condivisa con chiunque altro esegua
-  `npx @playwright/mcp@<stessa versione>` su questa macchina; `node playwright-human-safe.mjs --restore` rimette
-  l'originale. Le patch sono cinque, ognuna legata a un difetto che si vede su un Chrome che una persona condivide con
-  l'agente: a monte prende ogni selettore di file nativo, azzera il comportamento di download del browser mentre è
-  agganciato, non porta mai in primo piano una scheda nuova (quindi le azioni del puntatore su di essa si bloccano su un
-  browser con finestra), chiude il contesto che gli è stato passato quando l'ultimo client se ne va, e adotta una
-  finestra di web app installata come scheda di riserva. Il wrapper passa anche `--no-webmcp`, così una pagina non può
-  registrare tool per l'agente. `node playwright-human-safe.mjs --self-test` controlla che ogni patch si applichi ancora
-  alla versione pinnata; una versione che non riesce a patchare viene rifiutata invece che patchata a metà.
-
-### Chrome: volutamente non toccato
-
-Un progetto precedente prevedeva di scrivere un launcher ombra `google-chrome.desktop` su Linux, e di riscrivere i file
-`.desktop` delle web app di Chrome, così che il Chrome condiviso con il debug CDP vincesse sempre la corsa su chi apre
-Chrome per primo. Era troppo invasivo, perché reindirizzava in silenzio i launcher di browser esistenti di una persona,
-e non è mai stato distribuito. `nexgen tool chrome` (alias `agent-chrome`) avvia o riconnette solo un processo Chrome o
-Chromium sulla porta di debug locale; non scrive niente sotto `~/.local/share/applications` e non tocca mai un file
-`.desktop`.
+- Il browser non scrive niente. `@playwright/mcp` parte dal manifest in modo a estensione (`--extension --background
+  --no-webmcp`) e si attacca al Chrome che hai già aperto, tramite l'estensione Playwright. Il motore non apre nessuna
+  porta di debug, non tiene un profilo del browser suo, non modifica niente nella cache di npm e non tocca mai un file
+  `.desktop` di Chrome. Vedi [browser.md](browser.md).
 
 ### Windows: attività pianificata e wrapper nascosto
 

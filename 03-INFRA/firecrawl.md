@@ -13,7 +13,7 @@ Agent-facing runbook. For deployment/infra (containers, remote repo, fixes) see 
 
 ## Usage rule
 
-When a task touches the web read-only — search, scrape, crawl, map, structured extraction — the **first tool is Firecrawl**, not the agent's native `web_search`/browser, and not local headless. Firecrawl runs server-side on the remote backend, no local browser. Local headless is an exception (read-only, anonymous, when Firecrawl is not enough). Interactive/authenticated/state-changing → shared visible Chrome (`03-INFRA/agent-browser-cdp.md`), never Firecrawl.
+When a task touches the web read-only — search, scrape, crawl, map, structured extraction — the **first tool is Firecrawl**, not the agent's native `web_search`/browser, and not local headless. Firecrawl runs server-side on the remote backend, no local browser. Local headless is an exception (read-only, anonymous, when Firecrawl is not enough). Interactive/authenticated/state-changing → the person's visible Chrome (`docs/browser.md`), never Firecrawl.
 
 In a **Local-Only setup** (no remote backend), Firecrawl is absent. The CLI's native web search is the default, and local headless is the scraping lane. See `99-INDEX/USER-PROFILE.md` for the user's architecture.
 

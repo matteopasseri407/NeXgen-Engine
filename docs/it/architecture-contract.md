@@ -107,8 +107,7 @@ Riporta anche quando il publisher ha ritirato il supporto per la versione esatta
 (`upstream:` nel catalogo dei moduli): un programma distribuito come immagine Docker (n8n, l'API OCR del Vault), o una
 versione bloccata dentro uno script launcher (Playwright). Un modulo dice quale file tiene il pin e dove si legge la
 release più nuova, così il controllo non deve saperlo. Questi vengono solo riportati, e il guardiano li trattiene tutti:
-un programma si sostituisce dove gira, quell'host può bloccare altro, e il launcher di Playwright modifica i file di una
-versione esatta, quindi anche un salto di patch non è un piccolo ritocco.
+un programma si sostituisce dove gira, quell'host può bloccare altro, quindi anche un salto di patch non è un piccolo ritocco.
 
 ### Il materializzatore di skill
 
