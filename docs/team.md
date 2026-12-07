@@ -1,44 +1,52 @@
-# Team use today
+# The team of bots
 
 🇮🇹 [Italiano](it/team.md)
 
-This page is for anyone evaluating NeXgen Engine for more than one person: two colleagues, or a small company.
-Read it before adopting the engine as shared infrastructure. The security and identity model is mono-user by design today, and that has concrete consequences for a team.
+NeXgen puts the same skills, MCP servers, instructions, secrets and memory (the Vault) on every CLI and every machine.
+Orca stands in front: bots, chat, workers, and an app for your phone. The team is the base set of bots NeXgen proposes, so you can run a machine from a chat.
 
-The licence question is separate and still applies. NeXgen Engine is PolyForm Noncommercial 1.0.0: evaluating it internally is fine, while running it inside a company as part of paid or revenue-generating work is a commercial use the default licence does not cover.
-No commercial licence is offered (see [COMMERCIAL.md](../COMMERCIAL.md)), so such use is not licensed, whatever you conclude about the mono-user constraints below.
+Nothing here is created without you. The engine proposes a card for each bot, and the bot exists when you press **Create**.
 
-## What "mono-user" means, concretely
+## Roles
 
-- **One profile, not one per person.** `99-INDEX/USER-PROFILE.md` holds a single hardware and host description and a single model-team configuration for the whole vault.
-  The framework has no concept of "which teammate is driving right now": there is one file, and whoever edited it last wins.
-- **No shared secret store ships.** `99-SECRETS/` is a git-ignored local space; only `README.md` and `secrets-registry.md` are tracked, and the registry never holds values.
-  Real credentials stay where each machine keeps them: OS keyring, per-user environment variables, per-CLI stores.
-  There is no per-person credential scoping. Sharing a clone shares configuration and notes, never credentials, and there is no way to give one teammate read access to the n8n token without also handing them the OCR service key.
-- **No per-file access control beyond your OS.** As [SECURITY.md](../SECURITY.md) states: "Any agent CLI with filesystem access to [the vault] can read and write everything inside."
-  That is true for a solo user and just as true when three people share a clone: nothing in the framework stops one teammate's agent from editing another's notes, profile, or the shared secrets registry.
-- **No role separation and no per-person audit trail.** There is no admin versus regular member, and no built-in log of who made a change, as opposed to which machine, beyond whatever authorship your own `git commit` setup produces.
+One YAML file per role in `03-INFRA/agent-universal-layer/team/roles/`, listed in `team.yaml`.
+A role has an `id`, a neutral `name`, a one-sentence `purpose`, where it `lives` (`server`, `every-machine`, `any`), a `tier` (`frontier`, `standard`, `light`: a band, never a vendor or a model), its `soul` (the rules of the bot), the `skills` and `mcp` servers it expects, the Vault `spaces` it reads and writes, and optional `automations`.
 
-## What this means if a small team adopts it today
+Every soul says the same three things: change nothing outside the chat until the person says so, save durable facts to the Vault without being asked, and never put a secret in chat.
 
-- **Sharing one vault clone**, the shortest path to "everyone sees the same notes", puts everyone in the same trust domain: one shared profile, one shared trust boundary, no per-person credential scoping.
-  Fine for two people who already trust each other with everything. Not a fit for a team that wants to compartmentalise who sees what.
-- **Giving everyone a separate clone** avoids sharing credentials, but then nobody's notes, profile or model routing are shared automatically. You lose the team knowledge base and end up with N independent single-user installs that happen to use the same framework.
-- The `MULTI` installation profile (see [INIT.md](../INIT.md), step 1) does not solve this: it keeps one person's CLIs and machines in sync with each other, not several people's identities in sync with one shared vault.
-  The name suggests otherwise, so it is worth saying plainly.
+| Pack | Role | What it does |
+|---|---|---|
+| core | Coordinator | The front door, on the server: routes requests and reports back. |
+| core | Developer | Code: directs workers, never publishes without a yes. |
+| core | Machine | One per computer: governs NeXgen on that machine from the phone. |
+| automations | Automations | Builds and maintains flows and scheduled automations. |
+| mail | Mail | Reads only what the rules did not settle; never replies or deletes without a yes. |
+| council | Council | Three advisers from different vendors, only on request, cost stated first. |
 
-Most small teams end up somewhere between these two options and accept the trade-off explicitly, rather than getting a clean answer from the framework.
+## Three commands
 
-## What is not here
+```bash
+nexgen team plan [--pack <name>]... [--json]     # read-only: per role, where it goes, whether Orca has it, what is missing here
+nexgen team offer [--pack <name>]... [--role <id>]... [--run] [--json]
+nexgen orca plan [--json]                        # read-only: the steps that prepare Orca, each with its state and who runs it
+```
 
-Real multi-user support is not implemented in this release: per-person identity, scoped secrets, a role and permission model, per-person audit.
-It is a separate, larger piece of work already planned, and not something to bolt on as a documentation patch.
-This page exists so you can judge whether NeXgen Engine fits a team today, with today's constraints, instead of finding them out after the fact.
+`team plan` validates the role files, then says per role where it belongs (from `nexgen role` and `lives`), whether Orca already has a bot for it, and which skills, MCP servers and Vault spaces this machine lacks.
+A bot is recognised by a marker at the start of its purpose, `[nexgen-role:<id>]` (`@<computer>` for the Machine role).
+`team offer` prints the exact `orca bot create --offer ...` command for each role Orca does not have; `--run` hands them to Orca.
+Orca accepts an offer only from a bot's chat, so outside one the engine says so in a line.
+A second run proposes nothing that exists. Without Orca installed, each command says so and stops without an error.
 
-## A declarative routing aid is not multi-user support
+## From the phone, in five steps
 
-`99-INDEX/USER-PROFILE.md` has an optional "Team members" section that declares who besides the vault owner uses this framework, so a skill can be marked `scope: personal` so `nexgen skill sync` (historical name `skills-sync.py`) only puts it on its owner's machine.
-That is all it does: it routes skills, saying who owns which host and which skills.
-It is not a security boundary, and every constraint above still holds.
-There is still one profile file where the last edit wins, one secrets archive with one key per enrolled machine, no OS-independent access control, and no per-person audit trail.
-Declaring team members makes skill routing more convenient; it adds no identity, isolation or permissions.
+1. On the machine: install the engine and Orca, then `nexgen role set server` if it is the always-on one.
+2. In any bot's chat, ask: "prepare Orca". The bot reads `nexgen orca plan --json` and goes step by step, asking before each.
+3. It runs `nexgen team offer --run`. You press **Create** on each card on the phone.
+4. Ask the Machine bot for the status. It answers in a line, then at most five lines of numbers.
+5. Ask for a change ("turn off that MCP server for Codex"). It shows what would change, waits for your yes, runs it and checks with the doctor.
+
+## What the team does not do today
+
+The security and identity model is still mono-user: one profile and one Vault token for all, no per-person secrets, no per-person audit.
+Read [org-deployment.md](org-deployment.md) and [SECURITY.md](../SECURITY.md) before sharing one Vault between people.
+The licence is PolyForm Noncommercial 1.0.0 and no commercial licence is offered ([COMMERCIAL.md](../COMMERCIAL.md)): evaluating internally is fine, running it as part of paid work is not covered.

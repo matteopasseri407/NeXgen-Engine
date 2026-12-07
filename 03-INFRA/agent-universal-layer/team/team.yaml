@@ -1,0 +1,10 @@
+# The roles of the neutral team, in the order they are proposed.
+# One file per role in roles/<id>.yaml. `pack: core` roles are the base team;
+# the others are optional packs a person asks for by name.
+roles:
+  - coordinator
+  - developer
+  - machine
+  - automations
+  - mail
+  - council

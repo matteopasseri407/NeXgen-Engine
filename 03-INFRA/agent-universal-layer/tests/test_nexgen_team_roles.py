@@ -1,0 +1,131 @@
+"""The team's roles are data: one YAML file each, listed in team.yaml.
+
+These tests pin the shipped files (all valid, neutral, carrying the rules every
+bot shares) and the errors a broken file produces, named by file and field.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ENGINE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ENGINE / "scripts"))
+
+from nexgen_core import i18n, team_roles  # noqa: E402 - sys.path shim for cloned checkout
+
+SHIPPED = ENGINE / "agent-universal-layer" / "team"
+
+
+@pytest.fixture(autouse=True)
+def _english():
+    """The messages under test are the engine's own: a machine set to Italian must not turn them red."""
+    i18n.set_language("en")
+
+VALID = """\
+id: scout
+name: Scout
+purpose: Looks around and reports.
+lives: any
+tier: light
+soul: |
+  Look, then report.
+skills: [vault-save]
+mcp: [vault-library]
+spaces:
+  read: [01-NOTES]
+  write: [04-NOW]
+pack: core
+"""
+
+
+def _team(tmp_path, roles: dict[str, str], listed: list[str] | None = None) -> Path:
+    team = tmp_path / "team"
+    (team / "roles").mkdir(parents=True)
+    for name, text in roles.items():
+        (team / "roles" / f"{name}.yaml").write_text(text, encoding="utf-8")
+    ids = listed if listed is not None else list(roles)
+    (team / "team.yaml").write_text("roles:\n" + "".join(f"  - {i}\n" for i in ids), encoding="utf-8")
+    return team
+
+
+def test_the_shipped_team_is_three_core_roles_and_three_packs():
+    roles = team_roles.load_team(SHIPPED)
+
+    assert [(r.id, r.pack) for r in roles] == [
+        ("coordinator", "core"), ("developer", "core"), ("machine", "core"),
+        ("automations", "automations"), ("mail", "mail"), ("council", "council"),
+    ]
+    assert {r.tier for r in roles} <= {"frontier", "standard", "light"}
+
+
+def test_every_shipped_soul_carries_the_three_common_rules():
+    for role in team_roles.load_team(SHIPPED):
+        soul = role.soul.lower()
+        assert "until the person says you may" in soul, role.id
+        assert "vault" in soul and "without being asked" in soul, role.id
+        assert "secrets never go in chat" in soul, role.id
+
+
+def test_shipped_texts_name_no_person_no_bot_and_no_vendor():
+    text = " ".join(p.read_text(encoding="utf-8") for p in (SHIPPED / "roles").glob("*.yaml")).lower()
+
+    for word in ("matteo", "matte", "passeri", "openclaw", "grokbot", "sheska", "hatsume",
+                 "claude", "codex", "gpt", "gemini", "anthropic", "openai"):
+        assert word not in text, word
+
+
+def test_a_valid_role_loads_with_its_fields(tmp_path):
+    (role,) = team_roles.load_team(_team(tmp_path, {"scout": VALID}))
+
+    assert (role.id, role.lives, role.tier, role.pack) == ("scout", "any", "light", "core")
+    assert role.spaces_read == ("01-NOTES",) and role.spaces_write == ("04-NOW",)
+    assert role.automations == ()
+
+
+@pytest.mark.parametrize("old,new,expected", [
+    ("tier: light", "tier: claude-opus", "scout.yaml: tier 'claude-opus'"),
+    ("lives: any", "lives: moon", "scout.yaml: lives 'moon'"),
+    ("id: scout", "id: other", "scout.yaml: id 'other' must match the file name"),
+    ("purpose: Looks around and reports.\n", "", "scout.yaml: missing 'purpose'"),
+    ("skills: [vault-save]", "skills: vault-save", "scout.yaml: 'skills' must be a list of names"),
+])
+def test_a_broken_role_is_named_by_file_and_field(tmp_path, old, new, expected):
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(_team(tmp_path, {"scout": VALID.replace(old, new)}))
+
+    assert any(expected in p for p in err.value.problems), err.value.problems
+
+
+def test_a_listed_role_without_a_file_and_a_file_nobody_listed_are_both_reported(tmp_path):
+    team = _team(tmp_path, {"scout": VALID, "stray": VALID.replace("scout", "stray")}, listed=["scout", "ghost"])
+
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(team)
+
+    assert "team.yaml lists 'ghost' but roles/ghost.yaml does not exist" in err.value.problems
+    assert "roles/stray.yaml is not listed in team.yaml" in err.value.problems
+
+
+def test_a_file_that_is_not_yaml_is_an_error_not_a_crash(tmp_path):
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(_team(tmp_path, {"scout": "id: [unclosed"}))
+
+    assert any(p.startswith("scout.yaml: not valid YAML") for p in err.value.problems)
+
+
+def test_an_automation_needs_a_name_a_schedule_and_a_request(tmp_path):
+    bad = VALID + "automations:\n  - name: Daily\n"
+
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(_team(tmp_path, {"scout": bad}))
+
+    assert any("scout.yaml: automation 'Daily' needs 'when' and 'asks'" in p for p in err.value.problems)
+
+
+def test_the_shipped_automations_use_five_field_schedules():
+    for role in team_roles.load_team(SHIPPED):
+        for automation in role.automations:
+            assert re.fullmatch(r"\S+( \S+){4}", automation.when), (role.id, automation.when)

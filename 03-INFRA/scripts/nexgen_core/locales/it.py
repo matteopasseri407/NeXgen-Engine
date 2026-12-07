@@ -1570,4 +1570,101 @@ MESSAGES: dict[str, str] = {
         "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
     "Removed '{name}' from modules.state.yaml: the module catalog does not declare it.":
         "Tolto '{name}' da modules.state.yaml: il catalogo dei moduli non lo dichiara.",
+    # --- La squadra di bot --------------------------------------------------
+    "{where}: '{key}' must be a list of names":
+        "{where}: '{key}' deve essere un elenco di nomi",
+    "{where}: not valid YAML (a role is a mapping)":
+        "{where}: YAML non valido (un ruolo è una mappa)",
+    "{where}: id '{id}' must match the file name":
+        "{where}: l'id '{id}' deve coincidere con il nome del file",
+    "{where}: automation '{name}' needs 'when' and 'asks'":
+        "{where}: l'automazione '{name}' vuole 'when' e 'asks'",
+    "{where}: not valid YAML ({reason})":
+        "{where}: YAML non valido ({reason})",
+    "{where}: missing '{key}'":
+        "{where}: manca '{key}'",
+    "{where}: {key} '{value}' is not one of {allowed}":
+        "{where}: {key} '{value}' non è uno fra {allowed}",
+    "team.yaml: 'roles' must be a list of role ids":
+        "team.yaml: 'roles' deve essere un elenco di id di ruolo",
+    "team.yaml lists '{id}' but roles/{id}.yaml does not exist":
+        "team.yaml elenca '{id}' ma roles/{id}.yaml non esiste",
+    "roles/{id}.yaml is not listed in team.yaml":
+        "roles/{id}.yaml non è elencato in team.yaml",
+    "team.yaml: cannot be read ({reason})":
+        "team.yaml: non si riesce a leggere ({reason})",
+    "Unknown pack {packs}. Packs: {known}":
+        "Pacchetto sconosciuto: {packs}. Pacchetti: {known}",
+    "Unknown role {roles}. Roles: {known}":
+        "Ruolo sconosciuto: {roles}. Ruoli: {known}",
+    "{name}: {exists}, {where} ({pack}, {tier})":
+        "{name}: {exists}, {where} ({pack}, {tier})",
+    "already on Orca":
+        "già su Orca",
+    "not on Orca yet":
+        "non ancora su Orca",
+    "Orca did not say":
+        "Orca non l'ha detto",
+    "belongs on this machine":
+        "va su questa macchina",
+    "belongs on the server":
+        "va sul server",
+    "belongs on the server, and this machine has not recorded its role":
+        "va sul server, e questa macchina non ha registrato il proprio ruolo",
+    "Orca is not installed on this machine, so the bots cannot be checked.":
+        "Orca non è installato su questa macchina, quindi i bot non si possono controllare.",
+    "Orca is not installed on this machine, so there is nothing to propose to.":
+        "Orca non è installato su questa macchina, quindi non c'è a chi proporre.",
+    "Orca did not answer 'orca bot list', so what exists is unknown and nothing is proposed.":
+        "Orca non ha risposto a 'orca bot list': non so cosa esiste già e non propongo niente.",
+    "Orca refused: an offer can only be made from a bot's chat. It has to be run from a bot, in chat.":
+        "Orca ha rifiutato: una proposta si può fare solo dalla chat di un bot. Va lanciato da un bot, in chat.",
+    "Nothing to offer: every role of the team that belongs here is already on Orca.":
+        "Niente da proporre: ogni ruolo della squadra che va qui è già su Orca.",
+    "The team of bots: what it would be here and the cards that propose it":
+        "La squadra di bot: cosa sarebbe qui e le schede che la propongono",
+    "Show each role, where it goes, whether Orca has it and what is missing here":
+        "Mostra ogni ruolo, dove va, se Orca ce l'ha già e cosa manca qui",
+    "Add an optional pack (repeatable)":
+        "Aggiunge un pacchetto facoltativo (ripetibile)",
+    "Propose the bots Orca does not have yet, as cards the person accepts":
+        "Propone i bot che Orca non ha ancora, come schede che la persona accetta",
+    "Propose only this role, wherever it belongs (repeatable)":
+        "Propone solo questo ruolo, ovunque vada (ripetibile)",
+    "Hand the offers to Orca instead of only printing them":
+        "Passa le proposte a Orca invece di stamparle soltanto",
+    "The role files are not valid:":
+        "I file dei ruoli non sono validi:",
+    "Orca did not answer 'orca bot list', so the bots cannot be checked.":
+        "Orca non ha risposto a 'orca bot list', quindi i bot non si possono controllare.",
+    "skills":
+        "skill",
+    "MCP servers":
+        "server MCP",
+    "Vault spaces":
+        "spazi del Vault",
+    "Orca could not offer {role}: {reason}":
+        "Orca non ha potuto proporre {role}: {reason}",
+    "Offered {role}: the person presses Create to accept.":
+        "Proposto {role}: la persona preme Crea per accettare.",
+    "missing {kind}: {names}":
+        "mancano {kind}: {names}",
+    "Needs the {bot} bot to exist first.":
+        "Prima deve esistere il bot {bot}.",
+    "Needs Orca first.":
+        "Prima serve Orca.",
+    "Install Orca from https://orca.dev and open it once":
+        "Installa Orca da https://orca.dev e aprilo una volta",
+    "Orca {version}":
+        "Orca {version}",
+    "The doctor does not check yet that the Orca server has the secrets the bots need: confirm it by hand.":
+        "Il doctor non controlla ancora che il server Orca abbia i segreti che servono ai bot: verificalo a mano.",
+    "Orca asks the person to approve it.":
+        "Orca chiede alla persona di approvarlo.",
+    "No screen here.":
+        "Qui non c'è uno schermo.",
+    "Preparing Orca for this machine":
+        "Preparare Orca su questa macchina",
+    "List the steps that prepare Orca here, with their state and who runs each":
+        "Elenca i passi che preparano Orca qui, con lo stato e chi li lancia",
 }
