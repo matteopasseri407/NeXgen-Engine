@@ -189,8 +189,6 @@ class Sandbox:
         e["AGENT_READY_TIMEOUT_SECONDS"] = "2"
         e["PATH"] = f"{self.bin_stubs}{os.pathsep}{e.get('PATH', '')}"
         for key in (
-            "TELEGRAM_BOT_TOKEN",
-            "TELEGRAM_CHAT_ID",
             "VAULT_ALERT_WEBHOOK",
             "N8N_TELEGRAM_CRED_ID",
             "REMOTE_ALIAS",

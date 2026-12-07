@@ -66,11 +66,13 @@ ripieghi di trasporto. Qualsiasi numero di trigger può svegliarlo; nessuno di l
 Un trigger deve poterlo raggiungere anche quando ciò che sorveglia è morto, perché un allarme ospitato dentro la cosa
 che monitora non suona quando quella cosa non parte.
 
-Consegna attraverso questi trasporti, in questo ordine, e solo il desktop aspetta che tutti gli altri falliscano:
+Consegna attraverso questi trasporti, in questo ordine, e solo il desktop aspetta che l'altro fallisca:
 
-1. **Telegram diretto**, con `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
-2. **Un webhook**, con `AGENT_ALERT_WEBHOOK_URL`: un'altra superficie che la persona ha configurato.
-3. **Il desktop**, solo quando niente prima di lui ha consegnato.
+1. **Un webhook**, con `AGENT_ALERT_WEBHOOK_URL`: un'altra superficie che la persona ha configurato.
+2. **Il desktop**, solo quando il webhook non ha consegnato.
+
+Orca avvisa di ciò che accade nei suoi terminali, quindi qui non c'è un trasporto di chat: il megafono copre ciò che gira
+fuori da Orca, come il battito o un'unità che non è partita.
 
 ### Il battito di liveness
 
