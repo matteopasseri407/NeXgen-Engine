@@ -65,8 +65,8 @@ export function PreparazioneOrca() {
           <Text size="xs" muted>
             {pick(
               lang,
-              'Questo motore non sa ancora elencare i passi per Orca. Aggiornalo qui sopra, poi premi Rileggi.',
-              'This engine cannot list Orca setup steps yet. Update it above, then press Refresh.'
+              'Questo motore non sa ancora elencare i passi per Orca. Aggiorna NeXgen Engine: nexgen update',
+              'This engine cannot list Orca setup steps yet. Update NeXgen Engine: nexgen update'
             )}
           </Text>
         ) : (

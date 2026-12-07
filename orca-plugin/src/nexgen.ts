@@ -9,7 +9,7 @@ import { oneAtATime, remembered } from './engine-queue'
 import { pick } from './i18n'
 import { planLaunch, start, stopTree } from './launch'
 import type { Lang } from './i18n'
-import { asObject, readSecretStatus, switchesFor } from './readers'
+import { asObject, readDoctor, readSecretStatus, switchesFor } from './readers'
 import type {
   Alignment,
   CliCounts,
@@ -117,7 +117,7 @@ export function readEngine(engine: Engine, command: { build: () => string[]; tim
 function reasonIn(out: string): string | null {
   try {
     const obj = asObject(JSON.parse(out))
-    const error = asObject(obj?.error)
+    const error = typeof obj?.error === 'string' ? { message: obj.error } : asObject(obj?.error)
     const note = Array.isArray(obj?.notes) ? obj.notes.find((line): line is string => typeof line === 'string' && line.trim() !== '') : null
     const message = typeof error?.message === 'string' && error.message.trim() ? error.message.trim() : (note ?? '').trim()
     return message || null
@@ -164,16 +164,6 @@ type InfoJson = {
   }
 }
 
-type DoctorJson = {
-  healthy?: boolean
-  ok_count?: number
-  broken_count?: number
-  warning_count?: number
-  undetermined_count?: number
-  broken?: { message?: string; action?: string }[]
-  warnings?: { message?: string; action?: string }[]
-}
-
 type PlanJson = {
   drift?: boolean
   planned_actions?: string[]
@@ -211,7 +201,7 @@ function rowsFromInfo(info: InfoJson | null, lang: Lang): NonNullable<McpPlanJso
 export function buildStato(input: {
   engine: Engine
   info: InfoJson | null
-  doctor: DoctorJson | null
+  doctor: DoctorLine | null
   plan: PlanJson | null
   lastCycle: LastCycle | null
   failures: (string | null)[]
@@ -233,17 +223,6 @@ export function buildStato(input: {
     return { cli: key, label, on, onRequest, off }
   })
 
-  const doctorLine: DoctorLine | null = doctor
-    ? {
-        healthy: doctor.healthy === true,
-        ok: doctor.ok_count ?? 0,
-        broken: doctor.broken_count ?? 0,
-        warnings: doctor.warning_count ?? 0,
-        undetermined: doctor.undetermined_count ?? 0,
-        first: firstFinding(doctor)
-      }
-    : null
-
   const alignment: Alignment | null = plan
     ? {
         aligned: plan.drift !== true,
@@ -260,18 +239,9 @@ export function buildStato(input: {
     version: info?.version ?? null,
     host: info?.host ?? null,
     lastCycle,
-    doctor: doctorLine,
+    doctor,
     alignment,
     perCli
-  }
-}
-
-function firstFinding(doctor: DoctorJson): DoctorLine['first'] {
-  const finding = doctor.broken?.[0] ?? doctor.warnings?.[0]
-  if (!finding) return null
-  return {
-    message: finding.message ?? '',
-    action: finding.action ?? ''
   }
 }
 
@@ -408,6 +378,11 @@ function originOf(origin: string | undefined): string {
 
 export type ReadOptions = { fresh?: boolean; check?: boolean; details?: boolean }
 
+/** Cosa ha detto la lettura di apertura: se è mancata, e se è perché il motore è vecchio. */
+function opening(info: Run): { loaded: boolean; outdated: boolean } {
+  return { loaded: parse<InfoJson>(info) !== null, outdated: !info.ok && info.outdated }
+}
+
 export async function loadStato(engine: Engine, lang?: Lang, options: ReadOptions = {}): Promise<Stato> {
   if (!engine.found) {
     return buildStato({ engine, info: null, doctor: null, plan: null, lastCycle: null, failures: [] })
@@ -415,14 +390,17 @@ export async function loadStato(engine: Engine, lang?: Lang, options: ReadOption
   const infoRun = await readEngine(engine, COMMANDS.info, lang, options.fresh)
   const doctorRun = options.check ? await readEngine(engine, COMMANDS.doctor, lang, true) : null
   const planRun = options.check ? await readEngine(engine, COMMANDS.plan, lang, true) : null
-  return buildStato({
+  // Il doctor esce con 1 quando trova qualcosa di rotto: la risposta si legge lo stesso.
+  const doctor = doctorRun ? readDoctor(doctorRun.text ?? '') : null
+  const stato = buildStato({
     engine,
     info: parse<InfoJson>(infoRun),
-    doctor: doctorRun ? parse<DoctorJson>(doctorRun) : null,
+    doctor,
     plan: planRun ? parse<PlanJson>(planRun) : null,
     lastCycle: readLastCycle(),
-    failures: [failure(infoRun, 'info'), doctorRun && failure(doctorRun, 'doctor'), planRun && failure(planRun, 'plan')]
+    failures: [failure(infoRun, 'info'), doctorRun && !doctor ? failure(doctorRun, 'doctor') : null, planRun && failure(planRun, 'plan')]
   })
+  return { ...stato, ...opening(infoRun) }
 }
 
 export async function loadStrumenti(engine: Engine, lang?: Lang, options: ReadOptions = {}): Promise<Strumenti> {
@@ -432,7 +410,7 @@ export async function loadStrumenti(engine: Engine, lang?: Lang, options: ReadOp
   const infoRun = await readEngine(engine, COMMANDS.info, lang, options.fresh)
   const mcpRun = options.details ? await readEngine(engine, COMMANDS.mcpPlan, lang, options.fresh) : null
   const secretRun = options.details ? await readEngine(engine, COMMANDS.secretStatus, lang, options.fresh) : null
-  return buildStrumenti({
+  const strumenti = buildStrumenti({
     engine,
     info: parse<InfoJson>(infoRun),
     mcpPlan: mcpRun ? parse<McpPlanJson>(mcpRun) : null,
@@ -440,4 +418,5 @@ export async function loadStrumenti(engine: Engine, lang?: Lang, options: ReadOp
     failures: [failure(infoRun, 'info'), mcpRun && failure(mcpRun, pick(lang ?? 'it', 'elenco connettori', 'connector list'))],
     lang
   })
+  return { ...strumenti, ...opening(infoRun) }
 }

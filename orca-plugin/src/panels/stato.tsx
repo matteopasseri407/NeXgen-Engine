@@ -5,7 +5,7 @@ import { langOf, pick } from '../i18n'
 import type { Lang } from '../i18n'
 import type { Stato } from '../types'
 import { Aggiornamenti, listenAggiornamenti } from './aggiornamenti'
-import { EngineMissing } from './engine-missing'
+import { EngineMissing, EngineOutdated } from './engine-missing'
 import { PreparazioneOrca } from './orca-prep'
 
 const data = atom<Stato | null>(null)
@@ -65,7 +65,16 @@ export default function StatoPanel() {
 
       {stato && !stato.engine.found ? <EngineMissing engine={stato.engine} /> : null}
 
-      {stato && stato.engine.found ? (
+      {stato && stato.engine.found && stato.outdated ? <EngineOutdated /> : null}
+
+      {stato && !stato.outdated && stato.loaded === false && stato.error ? (
+        <Callout tone="warning" title={pick(lang, 'Il motore non ha risposto', 'The engine did not answer')}>
+          <Text size="xs">{stato.error}</Text>
+          <Text size="xs">{pick(lang, 'Premi Rileggi. Se non cambia, lancia nexgen doctor in un terminale.', 'Press Refresh. If it stays, run nexgen doctor in a terminal.')}</Text>
+        </Callout>
+      ) : null}
+
+      {stato && stato.engine.found && !stato.outdated && stato.loaded !== false ? (
         <Stack gap="md">
           {stato.alignment ? <Alignment stato={stato} lang={lang} /> : null}
           <Aggiornamenti />

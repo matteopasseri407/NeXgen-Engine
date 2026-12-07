@@ -3,7 +3,7 @@ import { atom, Badge, Box, Button, Callout, EmptyState, env, Heading, plugin, re
 import { langOf, needsFour, pick } from '../i18n'
 import type { Lang } from '../i18n'
 import type { CliInfo, RemoveResult, SkillRow, Strumenti, ToolRow } from '../types'
-import { EngineMissing } from './engine-missing'
+import { EngineMissing, EngineOutdated } from './engine-missing'
 import { clearActionNotice, Interruttori, showActionNotice, ToggleNotice } from './interruttori'
 import { AddMcpSection, MissingKeysBanner } from './mcp-manage'
 import { AddSkillSection, RemoveSkill } from './skill-manage'
@@ -149,7 +149,16 @@ export default function StrumentiPanel() {
 
       {strumenti && !strumenti.engine.found ? <EngineMissing engine={strumenti.engine} /> : null}
 
-      {strumenti && strumenti.engine.found ? (
+      {strumenti && strumenti.engine.found && strumenti.outdated ? <EngineOutdated /> : null}
+
+      {strumenti && !strumenti.outdated && strumenti.loaded === false && strumenti.error ? (
+        <Callout tone="warning" title={pick(lang, 'Il motore non ha risposto', 'The engine did not answer')}>
+          <Text size="xs">{strumenti.error}</Text>
+          <Text size="xs">{pick(lang, 'Premi Rileggi. Se non cambia, lancia nexgen doctor in un terminale.', 'Press Refresh. If it stays, run nexgen doctor in a terminal.')}</Text>
+        </Callout>
+      ) : null}
+
+      {strumenti && strumenti.engine.found && !strumenti.outdated && strumenti.loaded !== false ? (
         <Stack gap="md">
           <Text size="sm" muted>
             {pick(
@@ -173,8 +182,8 @@ export default function StrumentiPanel() {
               <Text size="xs" muted>
                 {pick(
                   lang,
-                  "L'elenco si legge lo stesso. Aggiorna il motore dal pannello Stato per poterli usare.",
-                  'The list can still be read. Update the engine from the Status panel to use them.'
+                  "L'elenco si legge lo stesso. Aggiorna NeXgen Engine: nexgen update",
+                  'The list can still be read. Update NeXgen Engine: nexgen update'
                 )}
               </Text>
             </Callout>
@@ -347,7 +356,7 @@ function SkillCard({ skill, clis, available, lang }: { skill: SkillRow; clis: re
           <Interruttori kind="skill" name={skill.name} clis={clis} cells={skill.cells} available={available} reload={() => load()} />
         ) : (
           <Text size="xs" muted>
-            {pick(lang, 'Questo motore non dice per quali CLI è accesa.', 'This engine version does not report per-CLI targets.')}
+            {pick(lang, 'Questo motore non dice per quali CLI è accesa. Aggiorna NeXgen Engine: nexgen update', 'This engine version does not report per-CLI targets. Update NeXgen Engine: nexgen update')}
           </Text>
         )}
       </Stack>

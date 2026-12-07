@@ -15,6 +15,11 @@ All'apertura ogni pannello lancia un solo comando leggero (`nexgen info --json -
 Controllo della macchina, aggiornamenti in rete, passi per Orca e chiavi mancanti partono solo con il loro bottone.
 I comandi vanno uno alla volta, ognuno con un tetto di tempo, e le letture restano in memoria cinque minuti; **Rileggi** le rifà.
 
+## Motore più vecchio del pannello
+
+Se il motore non conosce la lettura di apertura (3.4.0 e precedenti), i due pannelli mostrano una riga sola: aggiorna NeXgen Engine con `nexgen update`.
+Gli interruttori si accendono dalla 4.0.
+
 L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una volta sola, con le CLI in colonna.
 
 ## Come è fatto
