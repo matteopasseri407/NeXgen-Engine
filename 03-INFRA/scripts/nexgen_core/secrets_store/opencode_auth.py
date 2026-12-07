@@ -14,12 +14,21 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from nexgen_core.checks.security_checks import OPENCODE_PROVIDER_ENV
 from nexgen_core.files import atomic_write_text
 from nexgen_core.paths import resolve_home
 from nexgen_core.secrets_store import store
 
 _TIMEOUT = 60
+
+# The installer reaches this module before the engine's environment exists: standard library only, so the
+# map lives here and the doctor imports it.
+#: secrets.env name -> OpenCode provider whose key must match it.
+OPENCODE_PROVIDER_ENV = {
+    "DEEPSEEK_API_KEY": "deepseek",
+    "NVIDIA_API_KEY": "nvidia",
+    "OPENCODE_GO_API_KEY": "opencode-go",
+    "OPENCODE_ZEN_API_KEY": "opencode",
+}
 
 
 def auth_path() -> Path:

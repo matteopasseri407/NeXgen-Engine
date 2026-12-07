@@ -15,8 +15,6 @@ import os
 import shutil
 from pathlib import Path
 
-import yaml
-
 from nexgen_core.paths import DSH_WINDOWS_LAUNCHER, dsh_home
 from nexgen_core.runtimes.base import GuardrailError, Runtime
 from nexgen_core.save_reminders import BRIEFING_NAME, CHECKPOINT_NAME, SCRIPT_NAME, ReminderSettings
@@ -95,6 +93,8 @@ class DshRuntime(Runtime):
         return self.deploy_bytes(hooks, hooks_text(directory).encode("utf-8")) or changed
 
     def _relink(self, patch: Path, directory: Path, link: bool) -> bool:
+        import yaml  # not at the top: the installer's --check loads this registry before the libraries exist
+
         from nexgen_core.runtimes.dsh_hooks import relinked_text
 
         try:
@@ -108,6 +108,8 @@ class DshRuntime(Runtime):
         return True
 
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
+        import yaml
+
         from nexgen_core.runtimes.dsh_hooks import linked_events
 
         try:
