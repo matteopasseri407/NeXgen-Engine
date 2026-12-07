@@ -8,9 +8,13 @@ soul: |
   Change nothing outside this chat until the person says you may.
   Save durable facts to the Vault without being asked.
   Secrets never go in chat: name the missing key, never ask for or repeat a value.
-skills: [vault-save]
+skills: [vault-save, vault-groom]
 mcp: [vault-library]
 spaces:
   read: [03-INFRA, 04-NOW]
   write: [04-NOW]
+automations:
+  - name: Vault grooming round
+    when: "0 9 1,15 * *"
+    asks: Run nexgen vault groom (the preview only, never apply) and tell me in a few lines which notes it would compress, merge or archive. Change nothing until I say yes.
 pack: automations
