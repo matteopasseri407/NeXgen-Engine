@@ -1570,4 +1570,91 @@ MESSAGES: dict[str, str] = {
         "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
     "Removed '{name}' from modules.state.yaml: the module catalog does not declare it.":
         "Tolto '{name}' da modules.state.yaml: il catalogo dei moduli non lo dichiara.",
+    # --- Modelli locali: uno alla volta ---
+    "No local models are declared: create {path} (an example is in docs/local-models.md)":
+        "Nessun modello locale dichiarato: crea {path} (un esempio è in docs/local-models.md)",
+    "`models` must be a non-empty list of models":
+        "`models` deve essere un elenco non vuoto di modelli",
+    "Model #{index} must be a mapping with name, start, health and opencode_model":
+        "Il modello n. {index} deve essere una voce con name, start, health e opencode_model",
+    "Model #{index} needs a `name` of letters, digits, dots, dashes or underscores":
+        "Il modello n. {index} ha bisogno di un `name` con lettere, cifre, punti, trattini o trattini bassi",
+    "Model '{name}' has unknown fields: {fields}":
+        "Il modello '{name}' ha campi sconosciuti: {fields}",
+    "Model '{name}' needs an `opencode_model` (the name OpenCode calls it by)":
+        "Il modello '{name}' ha bisogno di `opencode_model` (il nome con cui OpenCode lo chiama)",
+    "Model '{name}': `note` must be text":
+        "Modello '{name}': `note` deve essere testo",
+    "Model '{name}': `{field}` must be a list of arguments, not a single string":
+        "Modello '{name}': `{field}` deve essere un elenco di argomenti, non una stringa sola",
+    "Model '{name}': `health` must be an http address, like http://127.0.0.1:8080/v1/models":
+        "Modello '{name}': `health` deve essere un indirizzo http, come http://127.0.0.1:8080/v1/models",
+    "Model '{name}': `health` must point to this machine (127.0.0.1 or localhost)":
+        "Modello '{name}': `health` deve puntare a questa macchina (127.0.0.1 o localhost)",
+    "Model '{name}': `health` needs a port, like http://127.0.0.1:8080/v1/models":
+        "Modello '{name}': `health` ha bisogno di una porta, come http://127.0.0.1:8080/v1/models",
+    "Model '{name}': `start_timeout_seconds` must be a whole number from 1 to {max}":
+        "Modello '{name}': `start_timeout_seconds` deve essere un numero intero da 1 a {max}",
+    "{path} is not valid YAML: {error}":
+        "{path} non è un YAML valido: {error}",
+    "Model '{name}' is declared twice":
+        "Il modello '{name}' è dichiarato due volte",
+    "{name} still answers after its stop command":
+        "{name} risponde ancora dopo il suo comando di arresto",
+    "{name} did not answer {health} within {seconds} seconds":
+        "{name} non ha risposto su {health} entro {seconds} secondi",
+    "{names} answer at the same time, and the card holds one model: run `nexgen local use <name>` to keep one":
+        "{names} rispondono insieme, e la scheda ne tiene uno solo: lancia `nexgen local use <nome>` per tenerne uno",
+    "{name} answers but nexgen did not start it and it declares no `stop` command: stop it yourself":
+        "{name} risponde ma non l'ha avviato nexgen e non dichiara un comando `stop`: fermalo tu",
+    "Another `nexgen local` command is changing the model right now; try again in a minute":
+        "Un altro comando `nexgen local` sta cambiando il modello in questo momento: riprova fra un minuto",
+    "Cannot use {wanted}: in use by {holder} until {until}; try again later":
+        "Non posso usare {wanted}: in uso da {holder} fino alle {until}; riprova più tardi",
+    "{name} exited with code {code} before it answered":
+        "{name} è uscito con codice {code} prima di rispondere",
+    "Unknown model '{name}'; declared: {known}":
+        "Modello '{name}' sconosciuto; dichiarati: {known}",
+    "{name} could not be started ({program}): {error}":
+        "{name} non si è potuto avviare ({program}): {error}",
+    "answering":
+        "risponde",
+    "down":
+        "spento",
+    " (in use)":
+        " (in uso)",
+    "In use: {model} until {until}":
+        "In uso: {model} fino alle {until}",
+    "Problem: {problem}":
+        "Problema: {problem}",
+    "--minutes must be from 1 to 1440":
+        "--minutes deve andare da 1 a 1440",
+    "Stopped: {names}":
+        "Fermati: {names}",
+    "nothing was running":
+        "niente era in esecuzione",
+    "{model} is running, in use until {until}":
+        "{model} è acceso, in uso fino alle {until}",
+    "{model} renewed, in use until {until}":
+        "{model} rinnovato, in uso fino alle {until}",
+    "show which declared local model answers and which is in use (read-only)":
+        "mostra quale modello locale dichiarato risponde e quale è in uso (sola lettura)",
+    "make one local model the one this machine runs (starts it, refuses if another is in use)":
+        "fa di un modello locale quello che gira su questa macchina (lo avvia, rifiuta se un altro è in uso)",
+    "how long the model stays marked in use (default 15)":
+        "per quanto il modello resta segnato in uso (predefinito 15)",
+    "take the machine even if another model is in use":
+        "prende la macchina anche se un altro modello è in uso",
+    "stop the local model that answers and free the use":
+        "ferma il modello locale che risponde e libera l'uso",
+    "{count} local models declared, their start programs exist, at most one answers":
+        "{count} modelli locali dichiarati, i programmi di avvio ci sono, al massimo uno risponde",
+    "Start program not found for: {names}":
+        "Programma di avvio non trovato per: {names}",
+    "Correct the `start` command of those models in {path}":
+        "Correggi il comando `start` di quei modelli in {path}",
+    "Run `nexgen local stop`, then `nexgen local use <name>`":
+        "Lancia `nexgen local stop`, poi `nexgen local use <nome>`",
+    "Fix {path}; docs/local-models.md shows a valid example":
+        "Correggi {path}; docs/local-models.md mostra un esempio valido",
 }

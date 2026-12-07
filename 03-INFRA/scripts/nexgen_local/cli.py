@@ -10,9 +10,11 @@ from __future__ import annotations
 import argparse
 
 from nexgen_core.console import use_utf8
+from nexgen_core.i18n import t
 
 from .cmds import base as _base
 from .cmds.drive import cmd_drive_mcp, cmd_drive_propose, cmd_drive_upload
+from .cmds.models import cmd_status, cmd_stop, cmd_use
 
 
 def _version() -> str:
@@ -22,7 +24,7 @@ def _version() -> str:
 _config = _base.get_config
 
 
-__all__ = ["cmd_drive_propose", "cmd_drive_upload", "cmd_drive_mcp", "main"]
+__all__ = ["cmd_drive_propose", "cmd_drive_upload", "cmd_drive_mcp", "cmd_status", "cmd_use", "cmd_stop", "main"]
 
 
 def _utf8_console() -> None:
@@ -63,6 +65,21 @@ def main(argv: list[str] | None = None) -> int:
     drive_mcp.add_argument("--repo", action="append")
     drive_mcp.add_argument("--audit")
     drive_mcp.set_defaults(func=cmd_drive_mcp)
+
+    status = sub.add_parser("status", help=t("show which declared local model answers and which is in use (read-only)"))
+    status.add_argument("--json", action="store_true")
+    status.set_defaults(func=cmd_status)
+
+    use = sub.add_parser("use", help=t("make one local model the one this machine runs (starts it, refuses if another is in use)"))
+    use.add_argument("model")
+    use.add_argument("--minutes", type=int, default=15, help=t("how long the model stays marked in use (default 15)"))
+    use.add_argument("--force", action="store_true", help=t("take the machine even if another model is in use"))
+    use.add_argument("--json", action="store_true")
+    use.set_defaults(func=cmd_use)
+
+    stop = sub.add_parser("stop", help=t("stop the local model that answers and free the use"))
+    stop.add_argument("--json", action="store_true")
+    stop.set_defaults(func=cmd_stop)
 
     args = parser.parse_args(argv)
     return args.func(args)
