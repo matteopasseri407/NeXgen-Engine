@@ -71,17 +71,23 @@ export const strumentiOk: Strumenti = {
     {
       name: 'firecrawl',
       cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
-      note: 'serve FIRECRAWL_API_KEY'
+      note: 'serve FIRECRAWL_API_KEY',
+      removable: true,
+      removeReason: null
     },
     {
       name: 'playwright',
       cells: { claude: 'request', codex: 'request', opencode: 'request', antigravity: 'request' },
-      note: null
+      note: null,
+      removable: true,
+      removeReason: null
     },
     {
       name: 'vault-library',
       cells: { claude: 'on', codex: 'on', opencode: 'on', antigravity: 'on' },
-      note: null
+      note: null,
+      removable: false,
+      removeReason: 'Server del motore: non si toglie da qui.'
     }
   ],
   switches: { available: true, note: null },

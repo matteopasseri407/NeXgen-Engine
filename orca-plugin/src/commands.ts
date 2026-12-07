@@ -134,6 +134,13 @@ export const COMMANDS = {
     '--json',
     '--dry-run'
   ]),
+  mcpRemoveDry: spec('nexgen mcp remove NOME --json --dry-run', false, 30_000, (name: string) => [
+    'mcp',
+    'remove',
+    named(name, 'nome'),
+    '--json',
+    '--dry-run'
+  ]),
   // Scritture: partono solo dopo il sì della persona.
   mcpTarget: spec('nexgen mcp target NOME --cli CLI on|off --json', true, 30_000, (name: string, cli: string, on: boolean) => [
     'mcp',
@@ -151,6 +158,12 @@ export const COMMANDS = {
     '--cli',
     cliOf(cli),
     on ? 'on' : 'off',
+    '--json'
+  ]),
+  mcpRemove: spec('nexgen mcp remove NOME --json', true, 30_000, (name: string) => [
+    'mcp',
+    'remove',
+    named(name, 'nome'),
     '--json'
   ]),
   skillsApprove: spec('nexgen skills update --approve NOME --json', true, 110_000, (name: string) => [

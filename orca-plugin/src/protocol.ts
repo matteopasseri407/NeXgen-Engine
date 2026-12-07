@@ -2,6 +2,8 @@
 import type {
   Aggiornamenti,
   OrcaPrep,
+  RemoveInput,
+  RemoveResult,
   Stato,
   Strumenti,
   ThirdInput,
@@ -25,6 +27,10 @@ declare module 'orca' {
     'interruttore.prova': { input: ToggleInput; output: ToggleResult }
     /** Lo fa davvero: parte solo dopo il sì della persona. */
     'interruttore.applica': { input: ToggleInput; output: ToggleResult }
+    /** Chiede al motore cosa cambierebbe togliendo un server MCP. */
+    'mcp.remove.dry': { input: RemoveInput; output: RemoveResult }
+    /** Toglie un server MCP dall'elenco del motore. */
+    'mcp.remove.apply': { input: RemoveInput; output: RemoveResult }
     /** Versione del motore e di quello che c'è di nuovo, skill e server di terzi. */
     'aggiornamenti.get': { output: Aggiornamenti }
     /** I passi che preparano Orca su questa macchina, dal motore. */

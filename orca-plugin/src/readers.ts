@@ -43,6 +43,30 @@ export function readTarget(json: unknown): TargetPayload | null {
   }
 }
 
+/** La risposta di `mcp remove --json` (e `mcp add --json`): `changed` e se serve allineare. */
+export function readManifestChange(json: unknown): {
+  name: string
+  changed: boolean
+  needsSync: boolean
+  applied: boolean | null
+  reason: string | null
+  message: string | null
+} | null {
+  const obj = asObject(json)
+  if (!obj) return null
+  const changed = firstBool(obj, ['changed'])
+  if (changed === null) return null
+  const applied = firstBool(obj, ['applied'])
+  return {
+    name: firstString(obj, ['name']) ?? '',
+    changed,
+    needsSync: firstBool(obj, ['needs_sync']) ?? (applied === true ? false : changed),
+    applied,
+    reason: firstString(obj, ['reason']),
+    message: firstString(obj, ['message'])
+  }
+}
+
 /** La major di una versione come "4.0.1" o "v3.4.0"; null se non si legge. */
 export function majorOf(version: string | null | undefined): number | null {
   const match = /^v?(\d+)\./.exec((version ?? '').trim())

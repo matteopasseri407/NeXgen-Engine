@@ -30,6 +30,14 @@ test('un nome non sicuro non arriva mai in un argomento', () => {
   assert.throws(() => COMMANDS.skillTarget.build('--yes', 'codex', false))
   assert.throws(() => COMMANDS.skillsApprove.build('a b'))
   assert.throws(() => COMMANDS.mcpShow.build('$(id)'))
+  assert.throws(() => COMMANDS.mcpRemoveDry.build('a b'))
+  assert.throws(() => COMMANDS.mcpRemove.build('--all'))
+  assert.deepEqual(COMMANDS.mcpRemoveDry.build('firecrawl'), [
+    'mcp', 'remove', 'firecrawl', '--json', '--dry-run'
+  ])
+  assert.deepEqual(COMMANDS.mcpRemove.build('firecrawl'), [
+    'mcp', 'remove', 'firecrawl', '--json'
+  ])
   assert.deepEqual(COMMANDS.mcpTarget.build('firecrawl', 'codex', false), [
     'mcp', 'target', 'firecrawl', '--cli', 'codex', 'off', '--json'
   ])

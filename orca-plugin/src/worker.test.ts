@@ -192,3 +192,74 @@ test('elenco: con un motore 3.x gli interruttori sono spenti con la riga "serve 
     assert.deepEqual(result.switches, { available: false, note: 'Gli interruttori servono NeXgen 4.0.' })
   })
 })
+
+test('elenco: i server del motore risultano non rimovibili con il motivo', async () => {
+  const info = JSON.stringify({
+    version: '4.0.0',
+    host: 'PC',
+    extensions: {
+      mcp: [
+        { name: 'vault-library', provenance: 'engine', placement: {} },
+        { name: 'firecrawl', provenance: 'third-party', placement: {} }
+      ],
+      skills: []
+    }
+  })
+  const mcpPlan = JSON.stringify({
+    rows: [
+      { server: 'vault-library', cells: { claude: 'direct', codex: 'direct', opencode: 'direct', antigravity: 'direct' } },
+      { server: 'firecrawl', cells: { claude: 'gateway', codex: 'gateway', opencode: 'gateway', antigravity: 'gateway' } }
+    ],
+    problems: []
+  })
+  await withEngine([{ match: 'info', out: info }, { match: 'mcp plan', out: mcpPlan }], async (ask) => {
+    const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+    const engineRow = result.rows.find((row) => row.name === 'vault-library')
+    const userRow = result.rows.find((row) => row.name === 'firecrawl')
+    assert.equal(engineRow?.removable, false)
+    assert.ok(engineRow?.removeReason)
+    assert.equal(userRow?.removable, true)
+    assert.equal(userRow?.removeReason, null)
+  })
+})
+
+test('togli MCP: prova --dry-run poi rimuove davvero, rifiuta nomi non validi', async () => {
+  await withEngine(
+    [
+      { match: 'mcp remove firecrawl --json --dry-run', exact: true, out: JSON.stringify({ ok: true, name: 'firecrawl', removed: true, changed: true, needs_sync: false, applied: false, reason: 'dry run' }) },
+      { match: 'mcp remove firecrawl --json', exact: true, out: JSON.stringify({ ok: true, name: 'firecrawl', removed: true, changed: true, needs_sync: false, applied: true, reason: null }) }
+    ],
+    async (ask, calls) => {
+      const dry = answer(await ask('mcp.remove.dry', { name: 'firecrawl' }))
+      assert.equal(dry.ok, true)
+      if (dry.ok) assert.match(dry.sentence, /firecrawl/)
+      const done = answer(await ask('mcp.remove.apply', { name: 'firecrawl' }))
+      assert.equal(done.ok, true)
+      if (done.ok) {
+        assert.equal(done.applied, true)
+        assert.equal(done.needsSync, false)
+      }
+      const bad = answer(await ask('mcp.remove.apply', { name: 'x; calc' }))
+      assert.equal(bad.ok, false)
+      assert.deepEqual(calls(), ['mcp remove firecrawl --json --dry-run', 'mcp remove firecrawl --json'])
+    }
+  )
+})
+
+test('togli MCP: gestisce motore vecchio, rifiuto e JSON rotto', async () => {
+  await withEngine([], async (ask) => {
+    const old = answer(await ask('mcp.remove.dry', { name: 'firecrawl' }))
+    assert.equal(old.ok, false)
+    if (!old.ok) assert.match(old.sentence, /4\.0/)
+  })
+  await withEngine([{ match: 'mcp remove', code: 2, out: JSON.stringify({ ok: false, error: { message: "no server named 'x' in the manifest", remedy: 'Check mcp plan.' } }) }], async (ask) => {
+    const err = answer(await ask('mcp.remove.apply', { name: 'x' }))
+    assert.equal(err.ok, false)
+    if (!err.ok) assert.match(err.sentence, /no server named 'x'/)
+  })
+  await withEngine([{ match: 'mcp remove', out: '{broken' }], async (ask) => {
+    const bad = answer(await ask('mcp.remove.apply', { name: 'x' }))
+    assert.equal(bad.ok, false)
+    if (!bad.ok) assert.match(bad.sentence, /non capisce/)
+  })
+})

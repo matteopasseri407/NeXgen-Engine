@@ -210,6 +210,7 @@ type InfoJson = {
   extensions?: {
     mcp?: {
       name?: string
+      provenance?: string
       placement?: Record<string, string>
     }[]
     skills?: {
@@ -354,6 +355,10 @@ export function buildStrumenti(input: {
 }): Strumenti {
   const { engine, info, mcpPlan, plan } = input
   const clis = clisFromPlan(plan?.per_cli)
+  const provenanceByServer = new Map<string, string>()
+  for (const item of info?.extensions?.mcp ?? []) {
+    if (item.name && item.provenance) provenanceByServer.set(item.name, item.provenance)
+  }
   const servers = [...(mcpPlan?.rows ?? [])]
     .map((row): ToolRow | null => {
       const name = row.server?.trim()
@@ -362,7 +367,15 @@ export function buildStrumenti(input: {
       for (const cli of clis) {
         cells[cli.key] = stateOf(row.cells?.[cli.key])
       }
-      return { name, cells, note: noteOf(row.needs_env, row.trial) }
+      const provenance = provenanceByServer.get(name)
+      const isEngine = provenance === 'engine' || name === 'lazy-mcp'
+      const isTrial = row.trial !== null && row.trial !== undefined
+      const removeReason = isEngine
+        ? 'Server del motore: non si toglie da qui.'
+        : isTrial
+          ? 'Server in prova: usa nexgen mcp drop dal terminale.'
+          : null
+      return { name, cells, note: noteOf(row.needs_env, row.trial), removable: !isEngine && !isTrial, removeReason }
     })
     .filter((row): row is ToolRow => row !== null)
     .sort((a, b) => a.name.localeCompare(b.name))

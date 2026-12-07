@@ -57,12 +57,16 @@ export type Stato = {
   perCli: CliCounts[]
 }
 
-/** Una riga dell'elenco strumenti: un server, una volta sola, con le quattro CLI in colonna. */
+/** Una riga dell'elenco strumenti: un server, una volta sola, con le CLI in colonna. */
 export type ToolRow = {
   name: string
   cells: Record<CliKey, CliState>
   /** Per esempio "serve FIRECRAWL_API_KEY", oppure "in prova". */
   note: string | null
+  /** Vero se si può togliere dal pannello (`nexgen mcp remove`); falso per i server del motore o in prova. */
+  removable: boolean
+  /** Motivo mostrato quando `removable` è falso. */
+  removeReason: string | null
 }
 
 /** Una riga dell'elenco skill. */
@@ -98,6 +102,9 @@ export type Strumenti = {
 /** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */
 export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on: boolean }
 
+/** Cosa il pannello chiede per togliere un server MCP. */
+export type RemoveInput = { name: string }
+
 /**
  * La risposta a una prova o a un'esecuzione. `sentence` è una frase già pronta da mostrare;
  * quando va male c'è anche il rimedio.
@@ -105,6 +112,8 @@ export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on
 export type ToggleResult =
   | { ok: true; changed: boolean; sentence: string; needsSync: boolean; applied: boolean | null; reason: string | null }
   | { ok: false; sentence: string; remedy: string }
+
+export type RemoveResult = ToggleResult
 
 /**
  * Quello che `mcp target` e `skill target` stampano con --json (scritto dal motore, ramo

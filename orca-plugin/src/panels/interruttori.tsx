@@ -15,6 +15,25 @@ const notice = atom<Notice | null>(null)
 /** La voce su cui il motore sta lavorando; blocca gli altri interruttori. */
 const working = atom<string | null>(null)
 
+export function clearActionNotice(): void {
+  set(notice, null)
+}
+
+export function showActionNotice(answer: ToggleResult): void {
+  if (answer.ok) {
+    set(notice, {
+      ok: true,
+      sentence: answer.sentence,
+      remedy: null,
+      needsSync: answer.needsSync,
+      applied: answer.applied === true,
+      reason: answer.reason
+    })
+  } else {
+    set(notice, { ok: false, sentence: answer.sentence, remedy: answer.remedy, needsSync: false })
+  }
+}
+
 const WORD: Record<CliState, string | null> = { on: null, request: 'a richiesta', off: null }
 
 function keyOf(kind: string, name: string): string {
@@ -58,17 +77,10 @@ async function confirm(reload: () => Promise<void>): Promise<void> {
   const answer = await ask(waiting.input, 'interruttore.applica')
   set(working, null)
   if (answer.ok) {
-    set(notice, {
-      ok: true,
-      sentence: answer.sentence,
-      remedy: null,
-      needsSync: answer.needsSync,
-      applied: answer.applied === true,
-      reason: answer.reason
-    })
+    showActionNotice(answer)
     await reload()
   } else {
-    set(notice, { ok: false, sentence: answer.sentence, remedy: answer.remedy, needsSync: false })
+    showActionNotice(answer)
   }
 }
 

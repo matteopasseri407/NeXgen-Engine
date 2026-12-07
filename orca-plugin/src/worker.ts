@@ -1,6 +1,7 @@
 // Il processo del plugin: risponde ai pannelli lanciando i comandi del motore.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { findEngine, loadStato, loadStrumenti } from './nexgen'
+import { runMcpRemove } from './mcp-manage'
 import { runToggle } from './toggles'
 import { loadOrcaPrep } from './orca-prep'
 import type { Aggiornamenti, OrcaPrep, Stato, Strumenti, ThirdResult, ToggleResult, UpdateStart } from './types'
@@ -39,6 +40,16 @@ export default function activate(orca: OrcaWorkerApi): void {
     const engine = findEngine(await enginePath(orca))
     orca.log(`interruttore: ${String(input?.kind)} ${String(input?.name)} ${String(input?.cli)}`)
     return runToggle(engine, input, false, allowedClis)
+  })
+
+  orca.panels.handle('mcp.remove.dry', async (input) => {
+    return runMcpRemove(findEngine(await enginePath(orca)), input, true)
+  })
+
+  orca.panels.handle('mcp.remove.apply', async (input) => {
+    const engine = findEngine(await enginePath(orca))
+    orca.log(`mcp remove: ${String(input?.name)}`)
+    return runMcpRemove(engine, input, false)
   })
 
   orca.panels.handle('aggiornamenti.get', async (): Promise<Aggiornamenti> => {

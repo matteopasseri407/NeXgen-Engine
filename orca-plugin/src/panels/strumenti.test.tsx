@@ -177,3 +177,39 @@ test('mostra tante CLI quante ne arrivano dal motore', async () => {
   assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'dsh')), true)
   await view.unmount()
 })
+
+test('togli server MCP: prova a vuoto, chiede conferma e poi rimuove; server del motore spento con motivo', async () => {
+  const seen: string[] = []
+  const host = mockHost({
+    requests: {
+      'strumenti.get': strumentiOk,
+      'mcp.remove.dry': (input: { name: string }) => {
+        seen.push(`dry ${input.name}`)
+        return { ok: true, changed: true, needsSync: false, applied: false, reason: null, sentence: `Il server ${input.name} verrà tolto dall'elenco del motore.` }
+      },
+      'mcp.remove.apply': (input: { name: string }) => {
+        seen.push(`apply ${input.name}`)
+        return { ok: true, changed: true, needsSync: false, applied: true, reason: null, sentence: `Fatto: il server ${input.name} è stato tolto.` }
+      }
+    }
+  })
+  const view = await mount(panel, { host })
+
+  const engineRemove = view.find({ testId: 'remove:vault-library' })
+  assert.ok(engineRemove?.disabled, 'il server del motore ha Togli disabilitato')
+  assert.ok(view.find({ text: /Server del motore/ }))
+
+  await view.press({ testId: 'remove:firecrawl' })
+  assert.deepEqual(seen, ['dry firecrawl'])
+  assert.ok(view.find({ text: /Il server firecrawl verrà tolto/ }))
+
+  await view.press({ type: 'Button', text: 'Annulla' })
+  assert.deepEqual(seen, ['dry firecrawl'])
+
+  await view.press({ testId: 'remove:firecrawl' })
+  await view.press({ type: 'Button', text: 'Sì, togli' })
+  assert.deepEqual(seen, ['dry firecrawl', 'dry firecrawl', 'apply firecrawl'])
+  assert.ok(view.find({ text: /Fatto: il server firecrawl è stato tolto/ }))
+  assert.ok(view.find({ text: /già allineato su questa macchina/ }))
+  await view.unmount()
+})

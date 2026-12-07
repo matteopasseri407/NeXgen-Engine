@@ -16,14 +16,16 @@ import {
   Stack,
   Text
 } from 'orca'
-import type { CliInfo, SkillRow, Strumenti, ToolRow } from '../types'
+import type { CliInfo, RemoveResult, SkillRow, Strumenti, ToolRow } from '../types'
 import { EngineMissing } from './engine-missing'
-import { Interruttori, ToggleNotice } from './interruttori'
+import { clearActionNotice, Interruttori, showActionNotice, ToggleNotice } from './interruttori'
 
 /** L'ultima risposta del worker; null finché non arriva. */
 const data = atom<Strumenti | null>(null)
 const failure = atom<string | null>(null)
 const busy = atom(false)
+const pendingRemove = atom<{ name: string; sentence: string } | null>(null)
+const removing = atom<string | null>(null)
 
 async function load(): Promise<void> {
   set(busy, true)
@@ -163,17 +165,91 @@ export default function StrumentiPanel() {
   )
 }
 
+async function askRemove(name: string): Promise<void> {
+  clearActionNotice()
+  set(pendingRemove, null)
+  set(removing, name)
+  let answer: RemoveResult
+  try {
+    answer = await plugin.request('mcp.remove.dry', { name }, { timeoutMs: 60_000 })
+  } catch (error) {
+    answer = { ok: false, sentence: error instanceof Error ? error.message : String(error), remedy: 'Chiudi e riapri il pannello.' }
+  }
+  set(removing, null)
+  if (answer.ok) set(pendingRemove, { name, sentence: answer.sentence })
+  else showActionNotice(answer)
+}
+
+async function confirmRemove(name: string): Promise<void> {
+  set(pendingRemove, null)
+  set(removing, name)
+  let answer: RemoveResult
+  try {
+    answer = await plugin.request('mcp.remove.apply', { name }, { timeoutMs: 60_000 })
+  } catch (error) {
+    answer = { ok: false, sentence: error instanceof Error ? error.message : String(error), remedy: 'Chiudi e riapri il pannello.' }
+  }
+  set(removing, null)
+  showActionNotice(answer)
+  if (answer.ok) await load()
+}
+
 function ToolCard({ row, clis, available }: { row: ToolRow; clis: readonly CliInfo[]; available: boolean }) {
+  const waiting = read(pendingRemove)
+  const busyName = read(removing)
+  const mine = waiting?.name === row.name ? waiting : null
+  const disabled = !available || !row.removable || busyName !== null || waiting !== null
   return (
     <Box background="card" border radius="md" padding="sm">
       <Stack gap="xs">
         <Row justify="between" align="center" gap="xs" wrap>
-          <Text weight="semibold">{row.name}</Text>
-          {row.note?.startsWith('serve ') ? (
-            <Badge tone="warning">{`aspetta ${row.note.slice(6)}`}</Badge>
-          ) : null}
-          {row.note?.startsWith('in prova') ? <Badge tone="accent">in prova</Badge> : null}
+          <Row gap="xs" align="center" wrap>
+            <Text weight="semibold">{row.name}</Text>
+            {row.note?.startsWith('serve ') ? (
+              <Badge tone="warning">{`aspetta ${row.note.slice(6)}`}</Badge>
+            ) : null}
+            {row.note?.startsWith('in prova') ? <Badge tone="accent">in prova</Badge> : null}
+          </Row>
+          <Button
+            key={`remove:${row.name}`}
+            size="xs"
+            variant="ghost"
+            tone="danger"
+            icon="delete"
+            tooltip={row.removeReason ?? `Togli ${row.name}`}
+            disabled={disabled}
+            onPress={() => {
+              void askRemove(row.name)
+            }}
+          >
+            Togli
+          </Button>
         </Row>
+        {!row.removable && row.removeReason ? (
+          <Text size="xs" muted>
+            {row.removeReason}
+          </Text>
+        ) : null}
+        {busyName === row.name ? (
+          <Text size="xs" muted>
+            Chiedo al motore…
+          </Text>
+        ) : null}
+        {mine ? (
+          <Box background="muted" radius="md" padding="sm" border="danger">
+            <Stack gap="xs">
+              <Text size="sm">{mine.sentence}</Text>
+              <Row gap="xs">
+                <Button size="xs" tone="danger" onPress={() => confirmRemove(row.name)}>
+                  Sì, togli
+                </Button>
+                <Button size="xs" variant="ghost" onPress={() => set(pendingRemove, null)}>
+                  Annulla
+                </Button>
+              </Row>
+            </Stack>
+          </Box>
+        ) : null}
         <Interruttori kind="mcp" name={row.name} clis={clis} cells={row.cells} available={available} reload={load} />
       </Stack>
     </Box>
