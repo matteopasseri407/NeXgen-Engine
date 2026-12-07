@@ -32,7 +32,8 @@ def ok(result):
 def value(flag):
     return args[args.index(flag) + 1] if flag in args else None
 assert value("--environment") == "local"
-if scenario.get("silent") == args[0]:
+went = '"rm"' in open(scenario["log"], encoding="utf-8").read()
+if scenario.get("silent") == args[0] or (went and scenario.get("silent_after_rm") == args[0]):
     sys.exit(1)
 here = [w for w in scenario["worktrees"] if w["path"] == "" or os.path.isdir(w["path"])]
 if args[:2] == ["worktree", "ps"]:
@@ -273,6 +274,19 @@ def test_a_partial_answer_from_orca_removes_nothing(world, capsys, trouble):
 
     assert code == 1 and answer["ok"] is False and answer["remedy"]
     assert done.is_dir() and world.removed() == []
+
+
+def test_orca_going_silent_halfway_stops_there_and_still_reports_what_went(world, capsys):
+    world.workspace("first")
+    second = world.workspace("second")
+    world.set(silent_after_rm="terminal")
+
+    code, answer = _clean(capsys, "--apply")
+
+    assert code == 1 and answer["changed"] is True
+    assert _by_name(answer)["first"][0] == "removed"
+    assert _by_name(answer)["second"][0] == "refused" and "did not answer" in _by_name(answer)["second"][1]
+    assert second.is_dir() and world.removed() == ["first"]
 
 
 def test_a_refusal_is_reported_and_the_next_one_is_still_removed(world, capsys):

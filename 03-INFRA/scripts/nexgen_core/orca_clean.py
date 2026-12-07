@@ -94,7 +94,8 @@ def _git_state(path: Path, into: str | None) -> tuple[bool, str]:
     branch = _out(path, "rev-parse", "--abbrev-ref", "HEAD")
     if branch in STANDING_BRANCHES:
         return False, t("it holds the {branch} branch", branch=branch)
-    status = _out(path, "status", "--porcelain", "--untracked-files=normal")
+    # --no-optional-locks: a listing must not take the index lock of a checkout somebody may be using.
+    status = _out(path, "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal")
     if status is None:
         return False, t("git status failed")
     if status:
@@ -171,11 +172,20 @@ def apply(binary: str, into: str | None) -> tuple[list[Verdict], list[str]]:
     workers = orca_workspaces.open_workers(binary)
     stale = refresh(survey(binary, into, workers))
     results = survey(binary, into, workers)
+    silent = ""  # once Orca stops answering nothing else goes, and what already went is still reported
     for index, item in enumerate(results):
         if item.verdict != "removable":
             continue
-        inside = orca_workspaces.occupancy(binary, orca_workspaces.open_workers(binary))
-        row = next((r for r in orca_workspaces.workspaces(binary) if str(r.get("worktreeId")) == item.id), None)
+        if silent:
+            item.verdict, item.reason = "keep", silent
+            continue
+        try:
+            inside = orca_workspaces.occupancy(binary, orca_workspaces.open_workers(binary))
+            row = next((r for r in orca_workspaces.workspaces(binary) if str(r.get("worktreeId")) == item.id), None)
+        except orca_workspaces.OrcaSilent as exc:
+            silent = str(exc)
+            item.verdict, item.reason = "refused", silent
+            continue
         if row is None:
             item.verdict, item.reason = "keep", t("Orca no longer lists it")
             continue
