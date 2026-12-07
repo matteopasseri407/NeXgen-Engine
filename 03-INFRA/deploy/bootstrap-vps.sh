@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# nexgen: allow reason="bootstraps the VPS before Python is available"
 # Bootstrap VPS — deploy the NeXgen Engine self-hosted stack.
 #
 # Run ON the VPS, from the repo root (after cloning NeXgen-Engine):
