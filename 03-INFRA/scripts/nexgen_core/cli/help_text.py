@@ -64,7 +64,7 @@ def person_groups() -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
         )),
         (t("Vault and keys"), (
             ("vault push", t("Publish the work saved in the Vault")),
-            ("secret status", t("Say which keys are missing, by name (never a value)")),
+            ("secret status | list | set | remove", t("See which keys are missing or stored by name, or store one at this keyboard")),
         )),
         (t("Local models"), (
             ("local", t("Local models, only if you use them")),

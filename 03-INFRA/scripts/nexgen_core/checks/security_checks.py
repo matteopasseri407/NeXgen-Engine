@@ -346,7 +346,7 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
     and their mapped provider credentials are synchronized without drift."""
     secrets_env = home / ".config" / "nexgen" / "secrets.env"
     # The XDG path is canonical: it is the file OpenCode rewrites and the one
-    # 'nexgen-secrets materialize' writes, on Linux and Windows alike. On
+    # 'nexgen secret set' writes, on Linux and Windows alike. On
     # Windows a stale %LOCALAPPDATA% copy can exist (and a Windows Store
     # Python even redirects that path into its own sandbox), so AppData is
     # only a fallback and must never shadow the live XDG file.
@@ -362,7 +362,7 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
 
     if not secrets_env.is_file():
         if vault_data and (vault_data / "99-SECRETS" / "secrets.yaml.age").is_file():
-            issues.append("secrets.env is missing (run 'nexgen-secrets materialize')")
+            issues.append("secrets.env is missing (run 'nexgen secret set <NAME>' for any key to write it)")
     elif os.name != "nt":
         mode = secrets_env.stat().st_mode & 0o777
         if mode & 0o077:
@@ -389,7 +389,7 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
             id="security.secrets_materialized",
             severity=Severity.WARN,
             message=t("Secrets or provider credentials drift detected: {issues}", issues="; ".join(issues)),
-            action=t("Run 'nexgen-secrets materialize' and verify permissions with 'chmod 600'."),
+            action=t("Run 'nexgen secret set <NAME>' again for any key to rewrite the files, and check permissions with 'chmod 600'."),
             detail=", ".join(issues),
         )
 

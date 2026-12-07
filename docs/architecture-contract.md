@@ -64,11 +64,13 @@ fallbacks. Any number of triggers may wake it; none of them may format or delive
 to reach it even when whatever it watches has died, because an alarm hosted inside the thing it monitors does not ring
 when that thing fails to start.
 
-It delivers through these transports in this order, and only the desktop waits for all the others to fail:
+It delivers through these transports in this order, and only the desktop waits for the other to fail:
 
-1. **Telegram directly**, with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
-2. **A webhook**, with `AGENT_ALERT_WEBHOOK_URL`: one more surface the person configured.
-3. **The desktop**, only when nothing before it delivered.
+1. **A webhook**, with `AGENT_ALERT_WEBHOOK_URL`: one more surface the person configured.
+2. **The desktop**, only when the webhook did not deliver.
+
+Orca notifies about what happens in its own terminals, so there is no chat transport here: the megaphone covers what
+runs outside Orca, such as the heartbeat or a unit that did not start.
 
 ### The liveness beat
 

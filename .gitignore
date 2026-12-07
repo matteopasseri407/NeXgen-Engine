@@ -6,6 +6,9 @@
 !99-SECRETS/.gitkeep
 !99-SECRETS/README.md
 !99-SECRETS/secrets-registry.md
+!99-SECRETS/secrets.yaml.age
+!99-SECRETS/recipients/
+!99-SECRETS/recipients/*.pub
 # archive/ (legacy encrypted archive, historical) stays ignored: any local-only content goes here.
 99-SECRETS/archive/
 

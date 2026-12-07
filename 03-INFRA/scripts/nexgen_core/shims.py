@@ -35,7 +35,11 @@ LEGACY_ALIASES: dict[str, list[str]] = {
     "skills-sync": ["skill"],
     "agent-skill": ["skill"],
     "nexgen-local": ["local"],
+    "nexgen-secrets": ["secrets-legacy"],
 }
+
+#: Names a person's Vault may have a launcher for already (its own tool): a file there that is not ours stays.
+PERSONAL_NAMES = frozenset({"nexgen-secrets"})
 
 #: What every launcher this module writes says in its header, on both platforms.
 #: A retired launcher is recognised by this and by nothing else.
@@ -232,6 +236,8 @@ def _write_launchers(
     installed: list[str] = []
     for name, prefix in [(PRIMARY, [])] + sorted(LEGACY_ALIASES.items()):
         launcher = target_bin / f"{name}{suffix}"
+        if name in PERSONAL_NAMES and launcher.exists() and not _is_engine_launcher(launcher):
+            continue  # the person's own launcher for this name is theirs: it stays
         content = _render(name, prefix, entry, windows, runtime_dir)
         _repair_launcher(launcher, content, changed)
         ensure_executable(launcher)

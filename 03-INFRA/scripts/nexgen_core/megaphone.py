@@ -5,11 +5,12 @@ There exists exactly one alert surface, with debounce, consistent formatting,
 and transport fallback.
 No component notifies on its own.
 
-The transports, in order: Telegram direct, a generic webhook, then the desktop.
+The transports, in order: a generic webhook, then the desktop. Orca already notifies about what happens in its
+own terminals; this surface exists for what runs outside it (the heartbeat, a unit that did not start), which is
+why it stays and why the desktop toast is its last resort.
 """
 from __future__ import annotations
 
-import html
 import json
 import logging
 import os
@@ -93,41 +94,17 @@ class Megaphone:
         """The transport order: the desktop is the last resort, when no remote one carried the alert."""
         sent = False
 
-        # 1. Telegram direct.
-        bot_token = os.environ.get("TELEGRAM_BOT_TOKEN")
-        chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-        if bot_token and chat_id:
-            sent = self._send_telegram(bot_token, chat_id, self._html_text(title, message, action))
-
-        # 2. Generic webhook: one alert, every surface the person configured.
+        # 1. Generic webhook: one alert, every surface the person configured.
         webhook_url = os.environ.get("AGENT_ALERT_WEBHOOK_URL")
         if webhook_url:
             sent = self._send_webhook(webhook_url, {"title": title, "message": message, "action": action}) or sent
 
-        # 3. The screen in front of the person. Last, because a message that
+        # 2. The screen in front of the person. Last, because a message that
         # reached their phone does not need a toast too.
         if not sent and notify.desktop_is_available():
             body = message if not action else f"{message}\n\n{t('Action required:')} {action}"
             sent = notify.send_desktop(title, body)
         return sent
-
-    def _html_text(self, title: str, message: str, action: str | None) -> str:
-        """The alert as Telegram renders it: escaped, with the markup it reads."""
-        text = f"🚨 <b>{html.escape(title)}</b>\n\n{html.escape(message)}"
-        if action:
-            text += f"\n\n👉 <b>{t('Action required:')}</b>\n<code>{html.escape(action)}</code>"
-        return text
-
-    def _send_telegram(self, token: str, chat_id: str, text: str) -> bool:
-        url = f"https://api.telegram.org/bot{token}/sendMessage"
-        payload = json.dumps({"chat_id": chat_id, "text": text, "parse_mode": "HTML"}).encode("utf-8")
-        req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                return resp.status == 200
-        except Exception as exc:  # noqa: BLE001 - transport failure falls back to webhook/desktop, never raises
-            logger.debug("telegram send failed (%s)", type(exc).__name__)
-            return False
 
     def _send_webhook(self, url: str, data: dict[str, Any]) -> bool:
         payload = json.dumps(data).encode("utf-8")

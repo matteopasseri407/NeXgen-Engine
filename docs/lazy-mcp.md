@@ -107,7 +107,7 @@ server that works in a terminal is missing in an app. For the variables a server
 gateway falls back to `~/.config/environment.d/*.conf`, so a token provisioned there reaches it however the CLI was
 started.
 
-The secrets deposit has the same gap: `nexgen-secrets materialize` writes `~/.config/nexgen/secrets.env`, which no
+The secrets deposit has the same gap: `nexgen secret set` writes `~/.config/nexgen/secrets.env`, which no
 shell or service loads. After the process environment and `environment.d`, the gateway reads that file for the
 credentials an entry names, and only those: a plain `${NAME}` in `env`, `auth.env` (the bearer token of an HTTP
 server) and `require_env`. A composed value such as `prefix-${NAME}` never sees it. The file is ignored when it is not

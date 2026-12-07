@@ -30,11 +30,6 @@ _CACHE: tuple[tuple, dict[str, str]] = ((), {})
 #: The manifest the active MCP configs are rendered from, under the Vault's data root.
 MANIFEST_RELATIVE = Path("03-INFRA") / "agent-universal-layer" / "mcp" / "manifest.yaml"
 
-#: Variables the engine itself reads from its environment and that can live in the deposit.
-#: `megaphone` sends a Telegram message with this token; nothing else in the engine reads a
-#: credential from `os.environ` (the MCP servers get theirs through the manifest).
-_ENGINE_ENV_NAMES = frozenset({"TELEGRAM_BOT_TOKEN"})
-
 
 def _strings(value: Any) -> Iterator[str]:
     """Every string inside a manifest entry, at any depth."""
@@ -118,13 +113,13 @@ def rendered_env_names(vault_data: Path | None = None) -> set[str]:
 
 
 def needed_env_names(vault_data: Path | None = None) -> set[str]:
-    """Every name the manifest declares necessary, plus the ones the engine reads itself.
+    """Every name the manifest declares necessary.
 
     Wider than :func:`rendered_env_names` by the `require_env` gates, the `url_env`
     names and every `${NAME}` placeholder: the commands the timers launch render the
     configs and need those to decide which server mounts and how it is addressed.
     """
-    names = set(_ENGINE_ENV_NAMES)
+    names: set[str] = set()
     for srv in _active(_manifest_servers(vault_data)):
         auth = srv.get("auth")
         if isinstance(auth, dict):
@@ -179,7 +174,7 @@ def load_deposit_into_environment() -> None:
     which systemd rejects as an invalid assignment, so a unit that named it gave the
     scheduled command nothing. The commands the timers launch therefore load it here, at
     their entry point, through the same reader every other consumer uses. Only the names
-    the manifest declares (plus the engine's own) are loaded: the deposit also holds
+    the manifest declares are loaded: the deposit also holds
     provider keys such as `ANTHROPIC_API_KEY`, and putting those in the environment
     switches a CLI from its subscription to the paid API without anyone deciding it.
     A value already in the environment wins: the unit and the person's shell are explicit.

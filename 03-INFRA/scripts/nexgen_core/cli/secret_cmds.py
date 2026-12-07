@@ -1,11 +1,11 @@
-"""The verb `nexgen secret status`: which keys are missing, by name.
+"""The verb `nexgen secret status`: which keys are missing, by name (`set`, `remove` and `list` are in `secret_write_cmds`).
 
 One job: print the answer of `secret_status` as short lines or as one JSON object. It never prints a value,
 never a length of one: a bot relays this to a person, who types the value at the keyboard of the machine.
 """
 from __future__ import annotations
 
-from nexgen_core.cli import machine_out
+from nexgen_core.cli import machine_out, secret_legacy_cmds, secret_write_cmds
 from nexgen_core.i18n import t
 
 
@@ -24,7 +24,7 @@ def cmd_secret_status(args) -> int:
             print(error)
             print(remedy)
         return 2
-    how = t("At this machine's keyboard, run: nexgen-secrets set <NAME>")
+    how = t("At this machine's keyboard, run: nexgen secret set <NAME>")
     if args.json:
         machine_out.emit({"ok": True, "changed": False, **result, "how_to_add": how})
         return 0
@@ -34,14 +34,16 @@ def cmd_secret_status(args) -> int:
     print(t("{count} key(s) missing:", count=len(result["missing"])))
     for item in result["missing"]:
         print("  " + t("{name}: used by {servers}", name=item["name"], servers=", ".join(item["used_by"])))
-        print("    " + t("At this machine's keyboard, run: nexgen-secrets set {name}", name=item["name"]))
+        print("    " + t("At this machine's keyboard, run: nexgen secret set {name}", name=item["name"]))
     return 0
 
 
 def register(sub) -> None:
-    p = sub.add_parser("secret", help=t("The keys the connectors need: which are missing, by name"))
+    p = sub.add_parser("secret", help=t("The keys the connectors need: see what is missing, store or remove one"))
     ssub = p.add_subparsers(dest="secret_command", metavar="verb")
     p.set_defaults(func=lambda a: (p.print_help(), 0)[1])
     q = ssub.add_parser("status", help=t("Say which keys are missing and who uses each (never a value)"))
     q.add_argument("--json", action="store_true", help=t("Output in JSON format"))
     q.set_defaults(func=cmd_secret_status)
+    secret_write_cmds.register(ssub)
+    secret_legacy_cmds.register(ssub)

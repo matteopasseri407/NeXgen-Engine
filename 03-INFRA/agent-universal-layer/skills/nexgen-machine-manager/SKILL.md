@@ -36,7 +36,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | tidy the notes | `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
 | the team of bots | `nexgen team plan --json`, then `nexgen team offer` |
 | prepare Orca | `nexgen orca plan --json`, then each step with a yes |
-| which local models answer, who holds the machine | `nexgen local status --json` |
+| which local models answer, who holds the machine; check it before every local job: `safe` false means a model runs outside the lock or two answer together (read `problems` for the fix) | `nexgen local status --json` |
 | use or free a local model | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
 
 Turning something on or off, adding or removing a server, aligns what it

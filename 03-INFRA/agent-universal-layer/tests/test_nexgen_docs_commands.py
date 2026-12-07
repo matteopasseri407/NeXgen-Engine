@@ -81,8 +81,6 @@ HISTORY: dict[str, dict[str, str]] = {
     "docs/it/codebase-map.md": {"skills-sync": "generated: lists the script files that exist, skills-sync.py among them"},
     "docs/browser.md": {"agent-chrome": "tells a person who used the removed way what was taken away"},
     "docs/it/browser.md": {"agent-chrome": "tells a person who used the removed way what was taken away"},
-    "docs/architecture-contract.md": {"Telegram as a channel": "the alert transport still in megaphone.py"},
-    "docs/it/architecture-contract.md": {"Telegram as a channel": "the alert transport still in megaphone.py"},
 }
 
 _BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)

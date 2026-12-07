@@ -32,6 +32,7 @@ from filelock import Timeout as LockTimeout
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs, windows_command_argv
 
+from . import lock_check
 from .config import lane_state_dir
 from .models_config import ModelSpec
 
@@ -181,7 +182,10 @@ def problems(responding: list[str]) -> list[str]:
 
 
 def status(specs: list[ModelSpec]) -> Outcome:
-    """Read-only: which models answer, which one is in use and until when, and what is wrong."""
+    """Read-only: which models answer, which one is in use and until when, and what is wrong.
+
+`safe` is false when two answer together or one answers outside the lock; `running_together` and
+`outside_the_lock` name them, and `problems` carries the sentence with the remedy."""
     responding = answering(specs)
     use = _active_use(set(responding))
     models = [
@@ -192,7 +196,13 @@ def status(specs: list[ModelSpec]) -> Outcome:
         }
         for spec in specs
     ]
-    return Outcome(EXIT_OK, {"ok": True, "models": models, "in_use": use, "problems": problems(responding)})
+    outside = lock_check.outside_the_lock(responding, use)
+    together = responding if len(responding) > 1 else []
+    return Outcome(EXIT_OK, {
+        "ok": True, "models": models, "in_use": use,
+        "safe": not outside and not together, "running_together": together, "outside_the_lock": outside,
+        "problems": problems(responding) + lock_check.messages(outside),
+    })
 
 
 # --- stopping -----------------------------------------------------------------------------------------
