@@ -29,7 +29,7 @@ def _shortcut_names_one(data: bytes, names: list[str]) -> bool:
 
 
 def _dangling(home: Path, names: list[str]) -> list[str]:
-    """The entries and shortcuts that run a launcher which is not there. An unreadable file is listed too."""
+    """The entries and shortcuts that run a launcher which is not there."""
     found = []
     for entry in retired_launchers.desktop_entries(home):
         text = entry.read_bytes().decode("utf-8", errors="replace")

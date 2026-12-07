@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from pathlib import Path
 
 #: What 3.4.0 wrote into those files, at least one per file. The timer names the notice only in Italian.
