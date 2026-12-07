@@ -21,7 +21,7 @@ write its path in the plugin setting "Percorso di nexgen".
 
 ## NeXgen: strumenti
 
-One list of servers and skills, with a switch for each of the four CLIs. Orca shows the same server once per CLI; here
+One list of servers and skills, with a switch for each CLI the engine serves. Orca shows the same server once per CLI; here
 it appears once, with the CLIs in columns. A click asks the engine what would change (`--dry-run`), says it in one
 sentence, waits for your yes, and only then writes.
 

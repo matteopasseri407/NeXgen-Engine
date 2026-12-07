@@ -44,11 +44,16 @@ PAGES = sorted(
 #: both are read from the parser that owns them, not from a list kept here.
 
 #: What the engine removed. A page names one only in a history it labels as history, listed here.
+#: OpenClaw and DeepSeek Harness (`dsh`) are served CLIs again, so their names are fine. What was removed with
+#: OpenClaw (its verb, guard plugin, ACP bridge, adoption, squad, council seat, quotas, Telegram) is not.
 RETIRED = {
-    "OpenClaw": r"open-?claw",
+    "OpenClaw's own tooling": (
+        r"nexgen openclaw|openclaw[ -](?:setup|adopt|doctor|gateway|squad|plugin|guardrail|acp|bridge|companion|node)"
+        r"|hooks/openclaw|\bacpx?\b|grokbot"
+    ),
     "Telegram as a channel": r"telegram",
     "sup": r"\bsup\b",
-    "dsh": r"\bdsh\b",
+    "dsh as a Council seat or supervisor": r"dsh (?:seat|supervis)|supervis[a-z]* (?:adapter|dsh)|seat_dsh",
     "fallback chain": r"fallback chains?|catene? di ripiego",
     "CDP": r"\bCDP\b",
     "agent-chrome": r"agent-chrome",

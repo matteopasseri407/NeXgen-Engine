@@ -20,7 +20,7 @@ installer says which and how to get it.
 
 `nexgen init` asks: "Do you also use other computers, or a phone, with the same assistants?" Answer `y` or press Enter.
 That is all it asks. It finds the assistants installed on this computer by itself (Claude Code, Codex, OpenCode,
-Antigravity), writes your profile, sets up the commands, aligns every assistant and checks the result.
+Antigravity, DeepSeek Harness), writes your profile, sets up the commands, aligns every assistant and checks the result.
 
 To ask nothing at all, use `nexgen init --yes`. A bot with no keyboard should use that, or `nexgen init --json`, which
 prints what it did and what is left, in order, with the command of each step. For the detailed questions (how many
