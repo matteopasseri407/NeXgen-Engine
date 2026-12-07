@@ -467,3 +467,37 @@ def test_the_real_publication_without_a_reachable_remote_is_false_with_a_remedy(
     run = _run(tmp_path, vault)
     assert run["published"] is False and [u["name"] for u in run["updated"]] == ["small"]
     assert "nexgen vault push" in run["notes"][0]
+
+
+def test_a_foreign_unpublished_commit_stops_the_publication(tmp_path: Path, monkeypatch):
+    remote = tmp_path / "remote.git"
+    vault = _vault_with_remote(tmp_path, remote)
+    (vault / "note.md").write_text("mine, not reviewed\n", encoding="utf-8")
+    _git(vault, "add", "note.md")
+    _git(vault, "commit", "-m", "someone else's work")
+    before = _git(remote, "rev-parse", "main")
+    _sandbox_env(monkeypatch, tmp_path, vault)
+    run = _run(tmp_path, vault)
+    assert run["published"] is False and [u["name"] for u in run["updated"]] == ["small"]
+    assert "other commits not published yet" in run["notes"][0] and "nexgen vault push" in run["notes"][0]
+    assert _git(remote, "rev-parse", "main") == before
+    assert "small-pkg@1.0.1" in (vault / "03-INFRA/agent-universal-layer/mcp/manifest.yaml").read_text(encoding="utf-8")
+
+
+def test_a_remote_that_is_ahead_stops_the_publication(tmp_path: Path, monkeypatch):
+    remote = tmp_path / "remote.git"
+    vault = _vault_with_remote(tmp_path, remote)
+    other = tmp_path / "other"
+    _git(tmp_path, "clone", str(remote), str(other))
+    _git(other, "config", "user.name", "Other")
+    _git(other, "config", "user.email", "other@localhost")
+    (other / "far.md").write_text("from another machine\n", encoding="utf-8")
+    _git(other, "add", "far.md")
+    _git(other, "commit", "-m", "elsewhere")
+    _git(other, "push", "origin", "main")
+    before = _git(remote, "rev-parse", "main")
+    _sandbox_env(monkeypatch, tmp_path, vault)
+    run = _run(tmp_path, vault)
+    assert run["published"] is False and [u["name"] for u in run["updated"]] == ["small"]
+    assert "remote has commits" in run["notes"][0] and "nexgen vault push" in run["notes"][0]
+    assert _git(remote, "rev-parse", "main") == before

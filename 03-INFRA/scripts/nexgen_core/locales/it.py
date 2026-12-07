@@ -1633,6 +1633,16 @@ MESSAGES: dict[str, str] = {
         "Non pubblicato per le altre macchine ({why}). L'aggiornamento resta valido su questa macchina; per finire lancia '{remedy}'.",
     'it did not go through':
         'non è andata a buon fine',
+    'the Vault is not on a branch':
+        'il Vault non è su un ramo',
+    'the remote could not be read':
+        'il remoto non è raggiungibile',
+    'the remote branch could not be compared':
+        'il ramo remoto non si lascia confrontare',
+    'the remote has commits this machine does not have yet':
+        'il remoto ha commit che questa macchina non ha ancora',
+    'this Vault has other commits not published yet':
+        'nel Vault ci sono altri commit non ancora pubblicati, che questo aggiornamento non può spingere al posto tuo',
     'one command per kind moves them: nexgen skills update, nexgen mcp update':
         'un comando per tipo le muove: nexgen skills update, nexgen mcp update',
     'read what changed (the command shows it), then approve it, or edit the file named here':
