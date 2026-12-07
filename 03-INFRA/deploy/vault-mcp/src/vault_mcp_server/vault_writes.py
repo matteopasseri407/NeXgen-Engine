@@ -1,8 +1,8 @@
 """Writes: create, append, replace a note or one section, under the access checks and the write lock.
 
 The order inside each tool is the contract: write enabled, then the path
-(`_resolve_write_path`, which holds the spaces file and the client's write
-space), then the lock, a clean tree and the compare-and-swap hash, then the
+(`_resolve_write_path`, which holds the rooms file and the client's write
+room), then the lock, a clean tree and the compare-and-swap hash, then the
 atomic file write and the commit, which moves the branch only from where the check found it.
 """
 
@@ -22,7 +22,7 @@ from .note_text import (
     _parse_sections,
     _prefix_matches,
 )
-from .spaces import SPACES_RELATIVE_PATH
+from .rooms import OLD_ROOMS_RELATIVE_PATH, ROOMS_RELATIVE_PATH
 
 
 class WritesMixin:
@@ -209,8 +209,8 @@ class WritesMixin:
         candidate = Path(cleaned)
         if any(part in {"", ".", ".."} or part.startswith(".") for part in candidate.parts):
             raise ValueError("note_path cannot contain hidden, empty, current, or parent path segments")
-        if _prefix_matches(candidate.as_posix(), SPACES_RELATIVE_PATH):
-            # The spaces file is the access policy: an administrator changes it from git, never this server.
+        if any(_prefix_matches(candidate.as_posix(), name) for name in (ROOMS_RELATIVE_PATH, OLD_ROOMS_RELATIVE_PATH)):
+            # The rooms file is the access policy: an administrator changes it from git, never this server.
             # Fixed here rather than in the operator's exclusion list, so no setting can reopen it.
             raise PermissionError(
                 f"Writing to this vault path is blocked: {candidate.as_posix()} holds the access rules, which only the "
@@ -241,8 +241,8 @@ class WritesMixin:
             )
         if not self._policy.can_write(rel_path):
             raise PermissionError(
-                f"This client may not write {rel_path}: it lies outside the spaces the client may write. "
-                "Nothing was written: choose a path in a space you may write."
+                f"This client may not write {rel_path}: it lies outside the rooms the client may write. "
+                "Nothing was written: choose a path in a room you may write."
             )
 
         return resolved, rel_path

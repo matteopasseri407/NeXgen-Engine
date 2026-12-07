@@ -16,7 +16,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .clients import ALL_SPACES, ClientsFileError
+from .clients import ALL_ROOMS, ClientsFileError
 
 #: Where `nexgen deploy vault-mcp` keeps the instances: `03-INFRA/deploy/spaces/<space>/`.
 DEFAULT_SPACES_DIR = Path(__file__).resolve().parents[3] / "spaces"
@@ -83,7 +83,7 @@ def load_space(space: str, spaces_dir: Path = DEFAULT_SPACES_DIR) -> SpaceAccess
 
 def grant(mode: str) -> tuple[list[str], list[str]]:
     """The `read` and `write` lists of a mode, in the clients file's own terms."""
-    return [ALL_SPACES], [ALL_SPACES] if mode == READ_WRITE else []
+    return [ALL_ROOMS], [ALL_ROOMS] if mode == READ_WRITE else []
 
 
 def mode_of(entry: dict) -> str:

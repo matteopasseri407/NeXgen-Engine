@@ -1,4 +1,4 @@
-# Vault MCP in azienda: una chiave per macchina, spazi con regola di accesso
+# Vault MCP in azienda: una chiave per macchina, stanze con regola di accesso
 
 🇬🇧 [English](../vault-company-access.md)
 
@@ -12,21 +12,27 @@ nudo legge tutto. Restano validi i limiti di licenza di [team.md](team.md).
 
 ## Esempio: una piccola azienda
 
-Due spazi: `comune` per tutti, `direzione` per due macchine.
+Due stanze (rooms): `comune` per tutti, `direzione` per due macchine.
 
-**1. Gli spazi**, nel Vault, versionati in git (`03-INFRA/agent-universal-layer/spaces.yaml`):
+**1. Le stanze**, nel Vault, versionate in git (`03-INFRA/agent-universal-layer/rooms.yaml`):
 
 ```yaml
-spaces:
+rooms:
   - name: direzione
     paths:
       - 02-DIREZIONE/**
 ```
 
-Ogni nota che nessuno spazio reclama è nello spazio implicito `comune`. Una nota reclamata da più spazi li
-richiede tutti. Le maiuscole non contano. Senza file c'è un solo spazio, `comune`, con tutto. Un file
+Ogni nota che nessuna stanza reclama è nella stanza implicita `comune`. Una nota reclamata da più stanze le
+richiede tutte. Le maiuscole non contano. Senza file c'è una sola stanza, `comune`, con tutto. Un file
 malformato ferma il server all'avvio (e rifiuta le richieste se si rompe dopo): non apre mai il Vault.
 Il file lo cambia solo l'amministratore, da git: il server rifiuta di scriverlo, per qualunque client.
+
+**Le stanze si chiamavano spazi** fino a questa versione. Il file vecchio, `spaces.yaml` nella stessa cartella con
+`spaces:` come prima riga, è ancora letto in questa versione, e `nexgen doctor` chiede di rinominarlo. Prima si
+ricostruisce il server (`nexgen deploy vault-mcp`), poi `git mv` del file, si cambia la prima riga e si pubblica:
+un server più vecchio non conosce il nome nuovo e aprirebbe tutte le stanze. Con entrambi i file il server
+rifiuta di rispondere.
 
 **2. Le chiavi**, da una persona alla tastiera sul server, con il file dei client fuori dal repository del Vault:
 
@@ -40,7 +46,7 @@ python -m vault_mcp_server.admin revoke --file /opt/vault-mcp-state/clients.json
 
 Ogni `add` stampa la chiave della macchina una volta sola: conservala su quella macchina come token bearer.
 Il file tiene solo l'impronta SHA-256, con permessi 0600. Ciò che un client può scrivere può anche leggerlo.
-`*` vale tutti gli spazi. Una chiave revocata smette di funzionare alla richiesta successiva, senza riavvio.
+`*` vale tutte le stanze, e i nomi dopo `--read` e `--write` sono stanze. Una chiave revocata smette di funzionare alla richiesta successiva, senza riavvio.
 
 **Non far lanciare questo comando a un modello.** Quello che stampa entra nella conversazione, e una chiave
 in una conversazione è una chiave trapelata. Il comando rifiuta di stampare la chiave se l'uscita non è un
@@ -52,14 +58,14 @@ Un file indicato ma assente ferma il server, invece di ripiegare sul token condi
 
 ## Cosa vede e cosa può fare ogni client
 
-- Ogni strumento filtra per gli spazi leggibili dal client: lettura, ricerca, ricerca semantica, collegati,
-  mappa, attività recente, pagina iniziale. Una nota di uno spazio non leggibile non c'è: né titolo, né
+- Ogni strumento filtra per le stanze leggibili dal client: lettura, ricerca, ricerca semantica, collegati,
+  mappa, attività recente, pagina iniziale. Una nota di una stanza non leggibile non c'è: né titolo, né
   percorso, né frammento, né conteggio, né collegamento in uscita, né suggerimento, e risponde come una nota
   inesistente. Il messaggio di un commit compare nell'attività recente solo se il client può leggere tutti i
   percorsi toccati da quel commit.
-- Le scritture (crea, accoda, aggiorna nota, aggiorna sezione) richiedono che gli spazi della nota siano scrivibili.
+- Le scritture (crea, accoda, aggiorna nota, aggiorna sezione) richiedono che le stanze della nota siano scrivibili.
 - `99-SECRETS` e `.git` restano esclusi per tutti.
-- Il servizio semantico non conosce gli spazi: il server filtra le sue risposte per percorso e le ricostruisce
+- Il servizio semantico non conosce le stanze: il server filtra le sue risposte per percorso e le ricostruisce
   dai soli risultati che tiene.
 
 ## Chi ha scritto cosa
@@ -73,10 +79,10 @@ Si leggono entrambi con `git log --format='%an | %(trailers:key=Agent,valueonly,
 
 ## Una istanza per spazio di memoria
 
-Gli spazi descritti sopra nascondono cartelle di un solo Vault dietro un solo server. Uno **spazio di
+Le stanze descritte sopra nascondono cartelle di un solo Vault dietro un solo server. Uno **spazio di
 memoria** è separato: una sua istanza del server, con contenitore, repository, porta e token propri. L'elenco è
 `03-INFRA/agent-universal-layer/mcp/spaces.yaml` nel Vault aziendale (si parte da `spaces.yaml.example`).
-Non è il file omonimo una cartella più su. Senza questo file non cambia niente.
+Non è il file delle stanze una cartella più su. Senza questo file non cambia niente.
 
 Sul server, `nexgen deploy vault-mcp` distribuisce tutti gli spazi (`--space <nome>` per uno solo; `--dry-run`
 mostra il piano e non scrive niente; `--json`). I repository nascono sotto `VAULT_SPACES_ROOT` (default `/opt`);
@@ -138,4 +144,4 @@ tenerli o ripristinarli per scartarli. Su Windows avvialo con `CREATE_NO_WINDOW`
 
 - Una chiave identifica una macchina, non una persona né un bot. Si revoca per macchina.
 - Il permesso si decide a ogni richiesta, ma l'indice delle note leggibili è in cache per 10 secondi.
-- Le regole degli spazi valgono solo per il server MCP; la storia Git del Vault contiene tutto.
+- Le regole delle stanze valgono solo per il server MCP; la storia Git del Vault contiene tutto.

@@ -78,5 +78,6 @@ computer, ma il token apre lo spazio finché non viene revocato sul server. Poi 
 Un ruolo restringe quello che viene preparato, non quello che una persona a quel computer può fare a mano: il muro è
 il token di ogni spazio. La sola lettura la impone il server, con il token che dà a quel computer.
 
-Tenere alcune **cartelle** di un solo Vault per certi computer, dentro un server solo, è un altro strumento:
+Tenere alcune **cartelle** di un solo Vault per certi computer, dentro un server solo, è un altro strumento, le
+**stanze** (rooms):
 [Accessi al Vault in azienda](vault-company-access.md).

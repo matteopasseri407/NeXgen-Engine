@@ -74,5 +74,6 @@ token opens the space until it is revoked on the server. Then run `nexgen secret
 A role narrows what is set up, not what a person at that computer can do by hand: the wall is the token of each
 space. Read-only is enforced by the server, through the token it gives that computer.
 
-Keeping some **folders** of one Vault to some computers, inside a single server, is a different tool:
+Keeping some **folders** of one Vault to some computers, inside a single server, is a different tool, called
+**rooms**:
 [Vault access in a company](vault-company-access.md).

@@ -22,7 +22,7 @@ from .buildinfo import engine_commit
 from .clients import ClientRegistry, ClientsFileError
 from .config import Settings
 from .security import McpSecurityMiddleware, _build_transport_security, _extract_token  # noqa: F401
-from .spaces import SpacesFileError
+from .rooms import RoomsFileError
 from .tool_support import _note_ref_for_tool, _tool_errors
 from .vault import VaultService
 
@@ -40,7 +40,7 @@ SEMANTIC_HIT_KEYS = ("path", "title", "score", "snippet")
 def _filter_semantic(data: Any, allowed: Any, limit: int) -> dict[str, Any]:
     """The sidecar's answer reduced to the hits `allowed` accepts, and to nothing else of its own.
 
-    The sidecar indexes the whole vault and knows nothing of spaces. A hit counts only if it names a path
+    The sidecar indexes the whole vault and knows nothing of rooms. A hit counts only if it names a path
     the client may read; the answer is rebuilt from the query and those hits, so a total, a count or a
     field the sidecar adds cannot carry a note the client may not see. An answer of an unexpected shape
     is refused rather than passed through.
@@ -264,7 +264,7 @@ def create_app() -> Any:
     # Built here, not on the first request, so a bad clients file stops the server at start.
     registry = ClientRegistry(
         settings.clients_file,
-        known_spaces=lambda: vault.space_names(),
+        known_rooms=lambda: vault.room_names(),
         legacy_token=settings.vault_token,
         allow_legacy_token=settings.allow_legacy_token,
         probe_token=settings.probe_token,
@@ -317,8 +317,8 @@ def create_app() -> Any:
 def main() -> None:
     try:
         _serve()
-    except (ValueError, ClientsFileError, SpacesFileError) as exc:
-        # A configuration the server cannot trust (a malformed spaces or clients file among them) stops
+    except (ValueError, ClientsFileError, RoomsFileError) as exc:
+        # A configuration the server cannot trust (a malformed rooms or clients file among them) stops
         # it here with the reason, never opens it.
         print(f"ERROR: the server did not start: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc

@@ -32,7 +32,7 @@ import tempfile
 from pathlib import Path
 
 from .clients import (
-    ALL_SPACES,
+    ALL_ROOMS,
     CLIENT_ID_RE,
     DEFAULT_CLIENT_ID,
     ClientsFileError,
@@ -41,7 +41,7 @@ from .clients import (
     parse_clients,
 )
 from .computers import DEFAULT_SPACES_DIR, READ_WRITE, SpaceAccess, grant, load_space, mode_of
-from .spaces import SpaceMap, SpacesFileError
+from .rooms import RoomMap, RoomsFileError
 
 
 def _split(value: str) -> list[str]:
@@ -72,9 +72,9 @@ def _save(path: Path, entries: list[dict]) -> None:
         Path(name).unlink(missing_ok=True)
 
 
-def _known_spaces(vault_root: str | None) -> frozenset[str] | None:
-    """The spaces of the vault at `vault_root`, or None when the administrator does not say where it is."""
-    return SpaceMap.from_vault(Path(vault_root)).names if vault_root else None
+def _known_rooms(vault_root: str | None) -> frozenset[str] | None:
+    """The rooms of the vault at `vault_root`, or None when the administrator does not say where it is."""
+    return RoomMap.from_vault(Path(vault_root)).names if vault_root else None
 
 
 def add_client(
@@ -91,11 +91,11 @@ def add_client(
     entries = _load(path)
     if any(entry["id"] == client_id for entry in entries):
         raise ClientsFileError(f"client {client_id!r} already exists: revoke it first to issue a new key")
-    reach = [ALL_SPACES] if ALL_SPACES in read or ALL_SPACES in write else sorted({*read, *write})
-    grant = [ALL_SPACES] if ALL_SPACES in write else write
+    reach = [ALL_ROOMS] if ALL_ROOMS in read or ALL_ROOMS in write else sorted({*read, *write})
+    grant = [ALL_ROOMS] if ALL_ROOMS in write else write
     key = secrets.token_urlsafe(32)
     entries.append({"id": client_id, "key_sha256": fingerprint(key), "read": reach, "write": grant})
-    parse_clients(json.dumps({"clients": entries}), _known_spaces(vault_root))
+    parse_clients(json.dumps({"clients": entries}), _known_rooms(vault_root))
     if not dry_run:
         _save(path, entries)
     return key
@@ -112,7 +112,7 @@ def revoke_client(path: Path, client_id: str, *, dry_run: bool = False) -> None:
 
 
 def list_clients(path: Path) -> list[str]:
-    """One line per client: id, read spaces, write spaces. No key, no fingerprint."""
+    """One line per client: id, read rooms, write rooms. No key, no fingerprint."""
     return [
         f"{entry['id']}\tread={','.join(entry['read'])}\twrite={','.join(entry['write'])}" for entry in _load(path)
     ]
@@ -138,9 +138,9 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--dry-run", action="store_true", help="check and show, change nothing")
     add = sub.choices["add"]
     add.add_argument("--read-only", action="store_true", help="with --space: a token that cannot write")
-    add.add_argument("--read", help="with --file: comma separated spaces the client may read ('*' = all)")
-    add.add_argument("--write", help="with --file: comma separated spaces the client may write (also readable)")
-    add.add_argument("--vault-root", default=os.getenv("VAULT_ROOT"), help="check the space names against this vault's spaces file")
+    add.add_argument("--read", help="with --file: comma separated rooms the client may read ('*' = all)")
+    add.add_argument("--write", help="with --file: comma separated rooms the client may write (also readable)")
+    add.add_argument("--vault-root", default=os.getenv("VAULT_ROOT"), help="check the room names against this vault's rooms file")
     return parser
 
 
@@ -197,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     dry_run = getattr(args, "dry_run", False)
     try:
         answer, text = _run(args)
-    except (ClientsFileError, SpacesFileError) as exc:
+    except (ClientsFileError, RoomsFileError) as exc:
         if args.json:
             print(json.dumps({"ok": False, "changed": False, "error": str(exc),
                               "remedy": "Fix what the error names and run the command again, yourself, at a keyboard."}))

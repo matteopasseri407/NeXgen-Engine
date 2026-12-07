@@ -1,7 +1,7 @@
 """Who is calling: one key per machine, and what each machine may read and write.
 
 One job: load the clients file, recognise a presented key, and carry the recognised client through a request.
-Why it exists: one shared token cannot say which machine wrote a note, nor keep a machine out of a space.
+Why it exists: one shared token cannot say which machine wrote a note, nor keep a machine out of a room.
 
 The clients file lives on the server OUTSIDE the vault repository (`VAULT_MCP_CLIENTS_FILE`), is JSON, and
 must be readable by its owner only (0600) wherever the platform has such permissions. It never holds a key,
@@ -9,7 +9,7 @@ only the SHA-256 fingerprint of one (`vault_mcp_server.admin` mints keys and wri
 
     {"clients": [{"id": "pc-mario", "key_sha256": "<64 hex>", "read": ["comune"], "write": ["comune"]}]}
 
-`read` and `write` name spaces; `"*"` means every space. Everything a client writes it can also read
+`read` and `write` name rooms; `"*"` means every room. Everything a client writes it can also read
 (`write` must be inside `read`), because a note a client may not read answers as if it did not exist.
 Revoking a client is deleting its entry: the file is re-read when it changes, no restart needed.
 A space instance (computers.py) uses the same file with `"*"` or `[]`: read-write, or read only.
@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from hmac import compare_digest
 from pathlib import Path
 
-ALL_SPACES = "*"
+ALL_ROOMS = "*"
 DEFAULT_CLIENT_ID = "default"
 #: The client of the deploy's own check: it may read, never write.
 PROBE_CLIENT_ID = "deploy-probe"
@@ -63,17 +63,17 @@ def sanitize_agent_label(raw: str | None) -> str | None:
 
 @dataclass(frozen=True, slots=True)
 class Client:
-    """A recognised caller. `read`/`write` of None mean every space."""
+    """A recognised caller. `read`/`write` of None mean every room."""
 
     id: str
     read: frozenset[str] | None
     write: frozenset[str] | None
 
-    def can_read(self, spaces: frozenset[str]) -> bool:
-        return self.read is None or spaces <= self.read
+    def can_read(self, rooms: frozenset[str]) -> bool:
+        return self.read is None or rooms <= self.read
 
-    def can_write(self, spaces: frozenset[str]) -> bool:
-        return self.write is None or spaces <= self.write
+    def can_write(self, rooms: frozenset[str]) -> bool:
+        return self.write is None or rooms <= self.write
 
 
 #: The client of a deployment with no clients file: the one shared token, full access, as before.
@@ -118,18 +118,18 @@ def declaring(label: str | None):
         yield
 
 
-def _space_list(value: object, field: str, where: str, known: frozenset[str] | None) -> frozenset[str] | None:
+def _room_list(value: object, field: str, where: str, known: frozenset[str] | None) -> frozenset[str] | None:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise ClientsFileError(f"{where}: '{field}' must be a list of space names")
+        raise ClientsFileError(f"{where}: '{field}' must be a list of room names")
     names = frozenset(value)
-    if ALL_SPACES in names:
-        if names != {ALL_SPACES}:
-            raise ClientsFileError(f"{where}: '{ALL_SPACES}' in '{field}' must stand alone")
+    if ALL_ROOMS in names:
+        if names != {ALL_ROOMS}:
+            raise ClientsFileError(f"{where}: '{ALL_ROOMS}' in '{field}' must stand alone")
         return None
     unknown = sorted(names - known) if known is not None else []
     if unknown:
         raise ClientsFileError(
-            f"{where}: '{field}' names spaces the vault does not define: {', '.join(unknown)} "
+            f"{where}: '{field}' names rooms the vault does not define: {', '.join(unknown)} "
             f"(defined: {', '.join(sorted(known))})"
         )
     return names
@@ -148,17 +148,17 @@ def _parse_client(entry: object, index: int, known: frozenset[str] | None) -> tu
     digest = entry.get("key_sha256")
     if not isinstance(digest, str) or not FINGERPRINT_RE.match(digest):
         raise ClientsFileError(f"{where}: 'key_sha256' must be 64 lower case hex characters")
-    read = _space_list(entry.get("read"), "read", where, known)
-    write = _space_list(entry.get("write"), "write", where, known)
+    read = _room_list(entry.get("read"), "read", where, known)
+    write = _room_list(entry.get("write"), "write", where, known)
     if read is not None and (write is None or not write <= read):
-        raise ClientsFileError(f"{where}: every space in 'write' must also be in 'read'")
+        raise ClientsFileError(f"{where}: every room in 'write' must also be in 'read'")
     return Client(client_id, read, write), digest
 
 
-def parse_clients(text: str, known_spaces: frozenset[str] | None) -> tuple[tuple[Client, str], ...]:
+def parse_clients(text: str, known_rooms: frozenset[str] | None) -> tuple[tuple[Client, str], ...]:
     """The `(client, fingerprint)` pairs of a clients file's text; any defect is an error.
 
-    `known_spaces` of None skips the check of space names (the admin command, run where the vault is not).
+    `known_rooms` of None skips the check of room names (the admin command, run where the vault is not).
     """
     try:
         data = json.loads(text)
@@ -166,7 +166,7 @@ def parse_clients(text: str, known_spaces: frozenset[str] | None) -> tuple[tuple
         raise ClientsFileError(f"not valid JSON: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("clients"), list):
         raise ClientsFileError("must be an object with a 'clients' list")
-    pairs = tuple(_parse_client(entry, number, known_spaces) for number, entry in enumerate(data["clients"]))
+    pairs = tuple(_parse_client(entry, number, known_rooms) for number, entry in enumerate(data["clients"]))
     ids = [client.id for client, _ in pairs]
     prints = [digest for _, digest in pairs]
     if len(set(ids)) != len(ids):
@@ -188,7 +188,7 @@ def check_file_permissions(path: Path) -> None:
 class ClientRegistry:
     """The clients of a deployment, re-read whenever the file changes, and the check of a presented key.
 
-    `known_spaces` is asked at each (re)load, so a space an administrator adds to the spaces file can be
+    `known_rooms` is asked at each (re)load, so a room an administrator adds to the rooms file can be
     granted to a client without restarting the server.
     """
 
@@ -196,14 +196,14 @@ class ClientRegistry:
         self,
         path: Path | None,
         *,
-        known_spaces: Callable[[], frozenset[str]],
+        known_rooms: Callable[[], frozenset[str]],
         legacy_token: str | None = None,
         allow_legacy_token: bool = False,
         probe_token: str | None = None,
     ) -> None:
         self._path = path
         self._probe = probe_token if path is not None else None
-        self._known_spaces = known_spaces
+        self._known_rooms = known_rooms
         self._legacy = legacy_token if (path is None or allow_legacy_token) and legacy_token else None
         self._pairs: tuple[tuple[Client, bytes], ...] = ()
         self._stamp: tuple[int, int] | None = None
@@ -226,7 +226,7 @@ class ClientRegistry:
         except (OSError, UnicodeDecodeError) as exc:
             raise ClientsFileError(f"{self._path}: cannot be read: {exc}") from exc
         try:
-            pairs = parse_clients(text, self._known_spaces())
+            pairs = parse_clients(text, self._known_rooms())
         except ClientsFileError as exc:
             raise ClientsFileError(f"{self._path}: {exc}") from exc
         self._pairs = tuple((client, digest.encode("ascii")) for client, digest in pairs)

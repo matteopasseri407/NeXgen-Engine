@@ -40,13 +40,13 @@ from vault_mcp_server.clients import (  # noqa: E402
     serving,
 )
 from vault_mcp_server.config import Settings  # noqa: E402
-from vault_mcp_server.spaces import (  # noqa: E402
-    COMMON_SPACE,
-    SPACES_RELATIVE_PATH,
+from vault_mcp_server.rooms import (  # noqa: E402
+    COMMON_ROOM,
+    ROOMS_RELATIVE_PATH,
     UNCLAIMABLE,
-    SpaceMap,
-    SpacesFileError,
-    _parse_spaces_text,
+    RoomMap,
+    RoomsFileError,
+    _parse_rooms_text,
 )
 from vault_mcp_server.vault import VaultService  # noqa: E402
 
@@ -55,9 +55,9 @@ SPACES = "spaces:\n  - name: direzione\n    paths:\n      - 02-DIREZIONE/**\n"
 #: What only the reserved space holds: none of it may reach a client without access to that space.
 HIDDEN_TERMS = ("kryptonite", "Bilancio riservato", "Piano acquisizione", "02-DIREZIONE")
 
-STAFF = Client("pc-staff", frozenset({COMMON_SPACE}), frozenset({COMMON_SPACE}))
-READER = Client("pc-reader", frozenset({COMMON_SPACE}), frozenset())
-BOSS = Client("pc-boss", frozenset({COMMON_SPACE, "direzione"}), frozenset({COMMON_SPACE, "direzione"}))
+STAFF = Client("pc-staff", frozenset({COMMON_ROOM}), frozenset({COMMON_ROOM}))
+READER = Client("pc-reader", frozenset({COMMON_ROOM}), frozenset())
+BOSS = Client("pc-boss", frozenset({COMMON_ROOM, "direzione"}), frozenset({COMMON_ROOM, "direzione"}))
 EVERYTHING = LEGACY_CLIENT
 
 
@@ -101,7 +101,7 @@ def _company_vault(tmp_path: Path, spaces: str | None = SPACES) -> Path:
     _put(vault, "02-DIREZIONE/Appunti tag.md", "# Appunti tag\n\nkryptonite #shared\n")
     _put(vault, "99-SECRETS/keys.md", "# keys\n\nkryptonite-secret\n")
     if spaces is not None:
-        _put(vault, SPACES_RELATIVE_PATH, spaces)
+        _put(vault, ROOMS_RELATIVE_PATH, spaces)
     _commit_all(vault, "seed")
     _put(vault, "02-DIREZIONE/Bilancio riservato.md", "# Bilancio riservato\n\nStipendi kryptonite. #shared\nSee [[Public note]].\nRevisione.\n")
     _commit_all(vault, "kryptonite budget review")
@@ -498,6 +498,7 @@ def test_every_tool_the_server_offers_has_an_isolation_test_in_this_file(company
         "02-DIREZIONE/x.md?q=1",
         "99-SECRETS/x.md",
         "03-INFRA/agent-universal-layer/spaces.yaml",
+        "03-INFRA/agent-universal-layer/rooms.yaml",
         "03-INFRA/AGENT-UNIVERSAL-LAYER/Spaces.YAML",
         "x\x00.md",
     ],
@@ -541,12 +542,12 @@ def test_a_read_with_other_case_or_a_parent_segment_does_not_open_the_reserved_r
 
 def test_the_spaces_file_cannot_be_written_through_the_server_by_anyone(company):
     vault, _, server = company
-    before = (vault / SPACES_RELATIVE_PATH).read_bytes()
+    before = (vault / ROOMS_RELATIVE_PATH).read_bytes()
     for client in (STAFF, BOSS, EVERYTHING):
         for tool in ("create_note", "append_note"):
-            refusal = _refused(server, client, tool, {"note_path": SPACES_RELATIVE_PATH, "content": "spaces: []\n"})
+            refusal = _refused(server, client, tool, {"note_path": ROOMS_RELATIVE_PATH, "content": "spaces: []\n"})
             assert "access rules" in refusal, (client.id, tool)
-    assert (vault / SPACES_RELATIVE_PATH).read_bytes() == before
+    assert (vault / ROOMS_RELATIVE_PATH).read_bytes() == before
 
 
 def test_a_write_refused_for_uncommitted_files_never_names_a_hidden_one(company):
@@ -721,7 +722,7 @@ def test_a_revoked_key_is_refused_on_the_next_request_without_a_restart(tmp_path
     settings = _settings(vault, monkeypatch, VAULT_MCP_CLIENTS_FILE=str(path))
     from vault_mcp_server.server import McpSecurityMiddleware
 
-    registry = ClientRegistry(path, known_spaces=lambda: frozenset({"comune", "direzione"}))
+    registry = ClientRegistry(path, known_rooms=lambda: frozenset({"comune", "direzione"}))
     middleware = McpSecurityMiddleware(None, settings, registry)
     assert middleware.registry.authenticate("key-old").id == "pc-old"
 
@@ -734,7 +735,7 @@ def test_a_clients_file_that_breaks_while_running_refuses_requests_with_a_503_an
     vault = _company_vault(tmp_path)
     path = _clients_file(tmp_path, _entry("pc-staff", "key-staff", ["comune"], ["comune"]))
     settings = _settings(vault, monkeypatch, VAULT_MCP_CLIENTS_FILE=str(path))
-    registry = ClientRegistry(path, known_spaces=lambda: frozenset({"comune"}))
+    registry = ClientRegistry(path, known_rooms=lambda: frozenset({"comune"}))
     assert _through_middleware(settings, b"Bearer key-staff", registry=registry)[0] == 200
 
     path.write_text("{ not json", encoding="utf-8")
@@ -839,7 +840,7 @@ MALFORMED_SPACES = {
 def test_a_malformed_spaces_file_stops_the_service_with_a_clear_error(tmp_path, monkeypatch, name):
     vault = _company_vault(tmp_path, spaces=MALFORMED_SPACES[name])
     settings = _settings(vault, monkeypatch)
-    with pytest.raises(SpacesFileError, match="spaces.yaml"):
+    with pytest.raises(RoomsFileError, match="rooms[.]yaml"):
         VaultService(settings)
 
 
@@ -848,7 +849,7 @@ def test_a_malformed_spaces_file_stops_create_app_and_main_exits_with_the_reason
 
     vault = _company_vault(tmp_path, spaces="spaces:\n  - name: d\n")
     _settings(vault, monkeypatch)
-    with pytest.raises(SpacesFileError):
+    with pytest.raises(RoomsFileError):
         server_module.create_app()
     with pytest.raises(SystemExit) as stopped:
         server_module.main()
@@ -860,21 +861,37 @@ def test_a_spaces_file_that_breaks_while_running_refuses_every_request_even_the_
     vault, _, server = company
     before = _data(_call(server, EVERYTHING, "search_notes", {"query": "Public"}))["total_matches"]
     assert before >= 1
-    (vault / SPACES_RELATIVE_PATH).write_text("spaces:\n  - name: d\n", encoding="utf-8")
+    (vault / ROOMS_RELATIVE_PATH).write_text("spaces:\n  - name: d\n", encoding="utf-8")
     import time
 
     time.sleep(0.05)
     for client in (STAFF, BOSS, EVERYTHING):
-        assert "spaces.yaml" in _refused(server, client, "search_notes", {"query": "Public"})
-    (vault / SPACES_RELATIVE_PATH).write_text(SPACES + "# fixed\n", encoding="utf-8")
+        assert "rooms.yaml" in _refused(server, client, "search_notes", {"query": "Public"})
+    (vault / ROOMS_RELATIVE_PATH).write_text(SPACES + "# fixed\n", encoding="utf-8")
     assert _data(_call(server, EVERYTHING, "search_notes", {"query": "Public"}))["total_matches"] == before
+
+
+def test_the_old_file_name_and_first_line_are_still_read_and_both_files_are_refused(tmp_path, monkeypatch):
+    vault = _company_vault(tmp_path, spaces=None)
+    old = "03-INFRA/agent-universal-layer/spaces.yaml"
+    _put(vault, old, SPACES)
+    service = VaultService(_settings(vault, monkeypatch))
+    assert service.room_names() == frozenset({COMMON_ROOM, "direzione"})
+    with serving(Identity(STAFF)):
+        assert service.search_notes("kryptonite")["total_matches"] == 0
+        _put(vault, ROOMS_RELATIVE_PATH, "rooms: []\n")
+        with pytest.raises(RoomsFileError, match="both exist"):
+            service.search_notes("kryptonite")
+        (vault / old).unlink()
+        assert service.search_notes("kryptonite")["total_matches"] == 3
+    assert RoomMap.from_text(SPACES.replace("spaces:", "rooms:", 1)).names == frozenset({COMMON_ROOM, "direzione"})
 
 
 def test_without_a_spaces_file_everything_is_the_common_space(tmp_path, monkeypatch):
     vault = _company_vault(tmp_path, spaces=None)
     server_settings = _settings(vault, monkeypatch)
     service = VaultService(server_settings)
-    assert service.space_names() == frozenset({COMMON_SPACE})
+    assert service.room_names() == frozenset({COMMON_ROOM})
     with serving(Identity(STAFF)):
         assert service.search_notes("kryptonite")["total_matches"] == 3
 
@@ -884,7 +901,7 @@ def test_an_edited_spaces_file_applies_without_a_restart(tmp_path, monkeypatch):
     service = VaultService(_settings(vault, monkeypatch))
     with serving(Identity(STAFF)):
         assert service.search_notes("kryptonite")["total_matches"] == 3
-        _put(vault, SPACES_RELATIVE_PATH, SPACES)
+        _put(vault, ROOMS_RELATIVE_PATH, SPACES)
         assert service.search_notes("kryptonite")["total_matches"] == 0
 
 
@@ -904,26 +921,26 @@ def test_the_strict_reader_agrees_with_pyyaml_on_every_shape_the_file_uses(text)
     expected = [
         (entry["name"], entry["paths"]) for entry in yaml.safe_load(text)["spaces"]
     ]
-    assert [(name, paths) for name, paths in _parse_spaces_text(text, "t")] == expected
+    assert [(name, paths) for name, paths in _parse_rooms_text(text, "t")] == expected
 
 
 def test_the_shipped_example_in_the_documentation_parses():
     docs = Path(__file__).resolve().parents[3] / "docs" / "vault-company-access.md"
     block = docs.read_text(encoding="utf-8").split("```yaml\n", 1)[1].split("```", 1)[0]
-    assert SpaceMap.from_text(block).names == frozenset({COMMON_SPACE, "direzione"})
+    assert RoomMap.from_text(block).names == frozenset({COMMON_ROOM, "direzione"})
 
 
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
-        ("Public note.md", {COMMON_SPACE}),
+        ("Public note.md", {COMMON_ROOM}),
         ("02-DIREZIONE/x.md", {"direzione"}),
         ("02-DIREZIONE/a/b/c.md", {"direzione"}),
         ("02-direzione/X.MD", {"direzione"}),
         ("02-Direzione\\x.md", {"direzione"}),
         ("./02-DIREZIONE/x.md", {"direzione"}),
-        ("02-DIREZIONEX/x.md", {COMMON_SPACE}),
-        ("x/02-DIREZIONE/x.md", {COMMON_SPACE}),
+        ("02-DIREZIONEX/x.md", {COMMON_ROOM}),
+        ("x/02-DIREZIONE/x.md", {COMMON_ROOM}),
         ("../02-DIREZIONE/x.md", {UNCLAIMABLE}),
         ("/02-DIREZIONE/x.md", {UNCLAIMABLE}),
         ("C:/x.md", {UNCLAIMABLE}),
@@ -932,22 +949,22 @@ def test_the_shipped_example_in_the_documentation_parses():
     ],
 )
 def test_a_path_belongs_to_the_spaces_that_claim_it_whatever_its_spelling(path, expected):
-    assert SpaceMap.from_text(SPACES).spaces_of(path) == frozenset(expected)
+    assert RoomMap.from_text(SPACES).rooms_of(path) == frozenset(expected)
 
 
 def test_globs_stay_in_their_folder_and_an_overlap_needs_every_claiming_space():
-    spaces = SpaceMap.from_text(
+    spaces = RoomMap.from_text(
         "spaces:\n"
         "  - name: hr\n    paths:\n      - 03-HR/*.md\n      - '**/stipendi.md'\n"
         "  - name: legal\n    paths:\n      - 03-HR/contratti/**\n      - '?egal'\n"
     )
-    assert spaces.spaces_of("03-HR/a.md") == {"hr"}
-    assert spaces.spaces_of("03-HR/sub/a.md") == {COMMON_SPACE}
-    assert spaces.spaces_of("x/y/stipendi.md") == {"hr"}
-    assert spaces.spaces_of("stipendi.md") == {"hr"}
-    assert spaces.spaces_of("03-HR/contratti/c.md") == {"legal"}
-    assert spaces.spaces_of("legal/n.md") == {"legal"}
-    both = spaces.spaces_of("03-HR/contratti/stipendi.md")
+    assert spaces.rooms_of("03-HR/a.md") == {"hr"}
+    assert spaces.rooms_of("03-HR/sub/a.md") == {COMMON_ROOM}
+    assert spaces.rooms_of("x/y/stipendi.md") == {"hr"}
+    assert spaces.rooms_of("stipendi.md") == {"hr"}
+    assert spaces.rooms_of("03-HR/contratti/c.md") == {"legal"}
+    assert spaces.rooms_of("legal/n.md") == {"legal"}
+    both = spaces.rooms_of("03-HR/contratti/stipendi.md")
     assert both == {"hr", "legal"}
     only_hr = Client("hr-only", frozenset({"hr"}), frozenset())
     assert only_hr.can_read(frozenset({"hr"})) and not only_hr.can_read(both)
@@ -1040,13 +1057,13 @@ def test_a_clients_file_other_users_can_read_is_refused(monkeypatch):
 def test_a_clients_file_with_no_client_and_no_legacy_token_is_refused(tmp_path):
     path = _clients_file(tmp_path)
     with pytest.raises(ClientsFileError, match="nobody could authenticate"):
-        ClientRegistry(path, known_spaces=lambda: frozenset({"comune"}))
+        ClientRegistry(path, known_rooms=lambda: frozenset({"comune"}))
 
 
 def test_the_registry_compares_every_entry_and_never_stores_a_key(tmp_path):
     path = _clients_file(tmp_path, _entry("a", "key-a", ["comune"], []), _entry("b", "key-b", ["comune"], []))
     assert "key-a" not in path.read_text(encoding="utf-8")
-    registry = ClientRegistry(path, known_spaces=lambda: frozenset({"comune"}))
+    registry = ClientRegistry(path, known_rooms=lambda: frozenset({"comune"}))
     assert registry.authenticate("key-b").id == "b"
     assert registry.authenticate("key-") is None and registry.authenticate("") is None
     assert registry.authenticate("é" * 40) is None
@@ -1064,7 +1081,7 @@ def test_the_admin_adds_a_client_and_the_file_keeps_only_the_fingerprint(tmp_pat
     assert len(key) >= 40
     if os.name != "nt":
         assert path.stat().st_mode & 0o777 == 0o600
-    registry = ClientRegistry(path, known_spaces=lambda: frozenset({"comune"}))
+    registry = ClientRegistry(path, known_rooms=lambda: frozenset({"comune"}))
     assert registry.authenticate(key).id == "pc-mario"
 
 
@@ -1093,7 +1110,7 @@ def test_the_admin_revokes_a_client_and_refuses_a_duplicate_or_a_bad_id(tmp_path
             admin.add_client(path, bad, ["comune"], [])
     other_key = admin.add_client(path, "pc-b", ["comune"], [])
     admin.revoke_client(path, "pc-a")
-    registry = ClientRegistry(path, known_spaces=lambda: frozenset({"comune"}))
+    registry = ClientRegistry(path, known_rooms=lambda: frozenset({"comune"}))
     assert registry.authenticate(key) is None and registry.authenticate(other_key).id == "pc-b"
     with pytest.raises(ClientsFileError, match="no client"):
         admin.revoke_client(path, "pc-a")
@@ -1121,7 +1138,7 @@ def test_the_admin_prints_the_key_once_at_a_terminal_and_never_again(tmp_path, c
     assert admin.main(["add", "--file", str(path), "--id", "pc-a", "--read", "comune"]) == 0
     printed = capsys.readouterr().out
     key = [line for line in printed.splitlines() if line.strip() and " " not in line.strip()][-1].strip()
-    assert ClientRegistry(path, known_spaces=lambda: frozenset({"comune"})).authenticate(key).id == "pc-a"
+    assert ClientRegistry(path, known_rooms=lambda: frozenset({"comune"})).authenticate(key).id == "pc-a"
 
     assert admin.main(["list", "--file", str(path)]) == 0
     assert key not in capsys.readouterr().out

@@ -1,4 +1,4 @@
-# Vault MCP in a company: one key per machine, spaces with access rules
+# Vault MCP in a company: one key per machine, rooms with access rules
 
 🇮🇹 [Italiano](it/vault-company-access.md)
 
@@ -13,19 +13,24 @@ Git repo reads everything in it. The licence limits of [team.md](team.md) still 
 
 Two rooms: `comune` for everybody, and `direzione` for two machines.
 
-**1. The rooms**, in the vault, versioned in git (`03-INFRA/agent-universal-layer/spaces.yaml`):
+**1. The rooms**, in the vault, versioned in git (`03-INFRA/agent-universal-layer/rooms.yaml`):
 
 ```yaml
-spaces:
+rooms:
   - name: direzione
     paths:
       - 02-DIREZIONE/**
 ```
 
-Every note no space claims belongs to the implicit space `comune`. A note claimed by several spaces needs
-all of them. Matching ignores case. No file means one space, `comune`, with everything. A malformed file
+Every note no room claims belongs to the implicit room `comune`. A note claimed by several rooms needs
+all of them. Matching ignores case. No file means one room, `comune`, with everything. A malformed file
 stops the server at start (and refuses requests if it breaks later): it never opens the vault.
 Only the administrator changes this file, from git: the server refuses to write it for every client.
+
+**Rooms were called spaces** until this release. The old file, `spaces.yaml` in the same folder with `spaces:` as
+its first line, is still read for this release, and `nexgen doctor` asks you to rename it. Rebuild the server
+first (`nexgen deploy vault-mcp`), then `git mv` the file, change the first line and publish: an older server
+does not know the new name and would open every room. With both files present the server refuses to serve.
 
 **2. The keys**, by a person at a keyboard on the server, with the clients file outside the vault repository:
 
@@ -39,6 +44,7 @@ python -m vault_mcp_server.admin revoke --file /opt/vault-mcp-state/clients.json
 
 Each `add` prints the machine's key once; store it on that machine as its bearer token. The file keeps only
 the SHA-256 fingerprint, mode 0600. Whatever a client may write it may also read. `*` means every space.
+`*` aside, the names after `--read` and `--write` are rooms.
 A revoked key stops working on the next request, no restart.
 
 **Do not have a model run this command.** Its output becomes part of the conversation, and a key in a
@@ -51,13 +57,13 @@ A named file that is missing stops the server, rather than falling back to the s
 
 ## What each client sees and may do
 
-- Every tool filters by the client's readable spaces: read, search, semantic search, related notes, map,
-  recent activity, start page. A note of a space the client cannot read is absent: not as a title, path,
+- Every tool filters by the client's readable rooms: read, search, semantic search, related notes, map,
+  recent activity, start page. A note of a room the client cannot read is absent: not as a title, path,
   snippet, count, outgoing link or suggestion, and a hidden note answers like a missing one. A commit message
   appears in recent activity only if the client may read every path that commit touched.
-- Writes (create, append, update note, update section) need the note's spaces to be writable.
+- Writes (create, append, update note, update section) need the note's rooms to be writable.
 - `99-SECRETS` and `.git` stay excluded for everyone.
-- The semantic sidecar is not space-aware: the server filters its answers by path, and rebuilds them from
+- The semantic sidecar is not room-aware: the server filters its answers by path, and rebuilds them from
   the hits it keeps.
 
 ## Who wrote what
@@ -74,7 +80,7 @@ Each write tool also takes an optional `bot` argument, recorded the same way. `g
 Rooms (above) hide folders of one vault behind one server. A **memory space** is separate: its own instance
 of the server, with its own container, repository, port and tokens. The list is
 `03-INFRA/agent-universal-layer/mcp/spaces.yaml` in the company's Vault (start from `spaces.yaml.example`).
-It is not the rooms file of the same name one folder up. Without it nothing changes.
+It is not the rooms file one folder up. Without it nothing changes.
 
 On the server, `nexgen deploy vault-mcp` deploys every space (`--space <name>` for one; `--dry-run` shows
 the plan and writes nothing; `--json`). Repositories are created under `VAULT_SPACES_ROOT` (default `/opt`);
@@ -136,4 +142,4 @@ them or restore them to drop them. On Windows start it with `CREATE_NO_WINDOW` a
 
 - One key identifies a machine, not a person or a bot. Revoke by machine.
 - Reading is decided per request, but the index of all readable notes is cached for 10 seconds.
-- Space rules cover the MCP server only; the Git history of the vault holds everything.
+- Room rules cover the MCP server only; the Git history of the vault holds everything.

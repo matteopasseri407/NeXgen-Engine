@@ -3050,6 +3050,10 @@ MESSAGES: dict[str, str] = {
     "Would rebuild space '{space}': container {container}, port {port}, repository {repository}": "Ricostruirei lo spazio '{space}': container {container}, porta {port}, repository {repository}",
     "Fix spaces.yaml in the Vault, then run '{command}' on the server.": "Correggi spaces.yaml nel Vault, poi lancia '{command}' sul server.",
     # --- Spazi di memoria ----------------------------------------------------
+    'Both {new} and {old} exist: the notes server refuses to serve until one is left': 'Esistono sia {new} sia {old}: il server delle note rifiuta di rispondere finché non ne resta uno',
+    "Keep every rule in {new}, delete {old}, then run 'nexgen vault push'.": "Tieni tutte le regole in {new}, cancella {old}, poi lancia 'nexgen vault push'.",
+    'The folder rules of the notes server are still in {old}: they are now called rooms, and the old name is read for this release only': 'Le regole di cartella del server delle note sono ancora in {old}: ora si chiamano rooms, e il nome vecchio è letto solo in questa versione',
+    "First rebuild the server ('nexgen deploy vault-mcp'): an older one does not know the new name and would open every room. Then run 'git mv {old} {new}' in the Vault, make its first line 'rooms:' and run 'nexgen vault push'.": "Prima ricostruisci il server ('nexgen deploy vault-mcp'): uno più vecchio non conosce il nome nuovo e aprirebbe tutte le stanze. Poi lancia 'git mv {old} {new}' nel Vault, metti 'rooms:' come prima riga e lancia 'nexgen vault push'.",
     'first revoke the old token: its access changes': 'prima revoca il token vecchio: il suo accesso cambia',
     'There is no spaces registry yet.': "Il registro degli spazi non c'è ancora.",
     "Create the first space with 'nexgen space add <name> --title <title>'.": "Crea il primo spazio con 'nexgen space add <name> --title <title>'.",
