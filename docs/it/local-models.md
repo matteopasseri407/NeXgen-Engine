@@ -106,9 +106,10 @@ al bot Macchina (che gira su un piano) di "accendere <nome>", poi parla con il b
 
 Il doctor controlla il file quando esiste: programmi, file dei modelli, porte occupate da altri, memoria, impostazioni
 diverse da quelle del programma.
-FALLISCE per un bot il cui nome o cartella dice `local`/`locale` (o indicato dall'adattatore) quando nessun
+Segnala anche un bot il cui nome o cartella dice `local`/`locale` (o indicato dall'adattatore) quando nessun
 `opencode.json` nella sua cartella fissa un modello di questo computer e vieta gli altri fornitori, o quando dopo di
-allora gli ha risposto un modello in cloud.
+allora gli ha risposto un modello in cloud: è un avviso finché nessuna voce dichiara `chat: opencode-adapter`, e da
+allora in poi un guasto (un guasto farebbe annullare `nexgen update` prima che tu possa dichiararla).
 Per un bot llama.cpp scrivi tu quel file: `model`, e sotto `policies` un `provider.use` deny di `*` seguito da un
 allow del suo fornitore.
 Log: `~/.local/state/nexgen/local-lane/models/<nome>.log`.

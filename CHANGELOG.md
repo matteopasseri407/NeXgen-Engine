@@ -16,7 +16,7 @@ of any engine release.
 - Each declared llama.cpp model is a local provider in OpenCode and Codex, never the default, and `nexgen orca plan` proposes one bot per model.
 - Strata and Unsloth Studio models run with the settings saved in their own programs, started and stopped through them; the context is read from them and shown with its source.
 - `chat: opencode-adapter` (off unless declared) pins an Orca chat bot to one Strata or Unsloth model: OpenCode only carries the chat, with tools and other providers denied.
-- `nexgen doctor` checks the declared models (programs, files, ports, memory, settings that differ from the program's own) and fails a bot that says it is local without being pinned to a model of this computer.
+- `nexgen doctor` checks the declared models (programs, files, ports, memory, settings that differ from the program's own) and reports a bot that says it is local without being pinned to a model of this computer: a warning until a `chat: opencode-adapter` is declared (so `nexgen update` is not undone), a failure from then on.
 
 ### Fixed
 

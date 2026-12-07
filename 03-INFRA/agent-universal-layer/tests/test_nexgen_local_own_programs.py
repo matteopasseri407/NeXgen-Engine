@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -12,11 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from local_engines_box import Box, answers  # noqa: E402
 
-from nexgen_core import i18n, local_bots, local_chat  # noqa: E402
+from nexgen_core import i18n, local_bots, local_chat, updater_checks  # noqa: E402
 from nexgen_core.checks.local_bot_checks import check_local_bots  # noqa: E402
 from nexgen_core.checks.local_models_checks import check_local_models  # noqa: E402
+from nexgen_core.doctor import render_report  # noqa: E402
 from nexgen_core.mcp_render import local_providers  # noqa: E402
-from nexgen_core.report import Severity  # noqa: E402
+from nexgen_core.report import Report, Severity  # noqa: E402
 from nexgen_core.team_roles import Role  # noqa: E402
 from nexgen_local.models_config import load_models  # noqa: E402
 
@@ -240,7 +242,7 @@ def _answered(home: Path, folder: Path, provider: str, model: str, when: int = 1
     connection.execute("CREATE TABLE IF NOT EXISTS session_message (session_id TEXT, data TEXT, time_created INTEGER)")
     connection.execute("INSERT INTO session_v2 VALUES (?, ?)", (folder.name, str(folder)))
     connection.execute("INSERT INTO session_message VALUES (?, ?, ?)",
-                       (folder.name, json.dumps({"model": {"providerID": provider, "id": model}, "content": "private"}), when))
+                       (folder.name, json.dumps({"model": {"providerID": provider, "id": model}, "content": "chat-text-sentinel"}), when))
     connection.commit()
     connection.close()
 
@@ -253,7 +255,12 @@ def _pinned(folder: Path, model: str, address: str = "http://127.0.0.1:8081/v1")
                      {"action": "provider.use", "resource": provider, "effect": "allow"}]}), encoding="utf-8")
 
 
+def _declares_an_adapter(box: Box) -> None:
+    box.declare({**box.strata_row("big", "app-1", "qwen-big"), "chat": "opencode-adapter"})
+
+
 def test_the_doctor_fails_when_a_local_bot_was_answered_by_a_cloud_model(box: Box):
+    _declares_an_adapter(box)
     folder = _bot(box.home, "locale", "Modello Locale")
     _pinned(folder, "mine/qwen")
     _answered(box.home, folder, "cloud", "big-1m", when=4_000_000_000_000)
@@ -262,11 +269,12 @@ def test_the_doctor_fails_when_a_local_bot_was_answered_by_a_cloud_model(box: Bo
     outcome = check_local_bots(box.home)
 
     assert outcome.severity == Severity.BROKEN and "Modello Locale" in outcome.message
-    assert "cloud/big-1m" in outcome.message and "private" not in outcome.message
+    assert "cloud/big-1m" in outcome.message and "chat-text-sentinel" not in outcome.message
     assert "Windows" not in outcome.message
 
 
 def test_the_doctor_fails_when_a_local_bot_has_no_model_pinned(box: Box):
+    _declares_an_adapter(box)
     _bot(box.home, "uncensored", "Local uncensored", model="mine/qwen")
 
     outcome = check_local_bots(box.home)
@@ -278,6 +286,7 @@ def test_the_doctor_fails_when_a_local_bot_has_no_model_pinned(box: Box):
 
 def test_a_pinned_local_bot_is_fine_and_a_broader_allow_is_not(box: Box):
     assert check_local_bots(box.home) is None
+    _declares_an_adapter(box)
     folder = _bot(box.home, "locale", "Modello Locale")
     _pinned(folder, "mine/qwen")
     _answered(box.home, folder, "cloud", "old-answer-before-the-pin")
@@ -289,3 +298,34 @@ def test_a_pinned_local_bot_is_fine_and_a_broader_allow_is_not(box: Box):
     config.write_text(json.dumps({"policies": [{"action": "provider.use", "resource": "openai", "effect": "allow"}]}),
                       encoding="utf-8")
     assert "opencode.json" in check_local_bots(box.home).message
+
+
+def test_with_no_adapter_declared_it_only_warns_and_says_the_risk_and_the_remedy(box: Box):
+    folder = _bot(box.home, "locale", "Modello Locale")
+    _answered(box.home, folder, "cloud", "big-1m")
+    _bot(box.home, "uncensored", "Local uncensored")
+
+    outcome = check_local_bots(box.home)
+
+    assert outcome.severity == Severity.WARN
+    assert "Modello Locale answers from the cloud (cloud/big-1m), not from a model of this computer" in outcome.message
+    assert "Local uncensored has no model pinned: it can answer from the cloud" in outcome.message
+    assert "Put nothing private there" in outcome.message
+    assert "chat: opencode-adapter" in outcome.action and "nexgen sync" in outcome.action
+    assert len(outcome.action.splitlines()) == 1
+
+
+def test_an_update_on_a_machine_with_no_declared_model_counts_no_new_failure(box: Box, capsys):
+    _bot(box.home, "locale", "Modello Locale")
+    report = Report()
+    report.add(check_local_bots(box.home))
+    capsys.readouterr()
+    render_report(report, summary=True)
+    printed = capsys.readouterr().out
+
+    class _Updater:
+        def _run(self, command, **kwargs):
+            return subprocess.CompletedProcess(command, report.exit_code(), printed, "")
+
+    # What `nexgen update` compares before and after: it rolls back when this number grows.
+    assert updater_checks.doctor(_Updater(), ["nexgen"], data_repo=box.tmp)[0] == 0

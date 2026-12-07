@@ -1,8 +1,10 @@
 """The doctor's line about Orca bots that say they are local: pinned to a model of this computer, and answered by one.
 
-One job: for every bot whose name or folder says `local`, or that a declared chat adapter names, FAIL unless
-the OpenCode file in its folder pins a model of this computer and denies every other provider, and unless
-what answered since then was that kind of model. It reads the bot's `bot.json`, OpenCode's config files and,
+One job: for every bot whose name or folder says `local`, or that a declared chat adapter names, say whether
+the OpenCode file in its folder pins a model of this computer and denies every other provider, and whether
+what answered since then was that kind of model. It is a failure once this machine declares a chat adapter;
+before that it is a warning, because `nexgen update` undoes itself on a new failure and the remedy only
+exists in the release that adds this line. It reads the bot's `bot.json`, OpenCode's config files and,
 in OpenCode's database, the model fields and the time of the answers: never a message, a title or a key.
 A machine with no such bot gets no line.
 """
@@ -120,9 +122,9 @@ def _wrong(home: Path, name: str, folder: Path, local: set[str]) -> str:
     pinned, since = _pin(folder, local)
     answered = _last_answer(home, folder, since)
     if answered and not _is_local(answered, local):
-        return t("{bot} was last answered by {model}, which is not a model of this computer", bot=name, model=answered)
+        return t("{bot} answers from the cloud ({model}), not from a model of this computer", bot=name, model=answered)
     if not pinned:
-        return t("{bot} has no model pinned in its folder: OpenCode may pick a cloud model", bot=name)
+        return t("{bot} has no model pinned: it can answer from the cloud instead of the local model", bot=name)
     broader = _lifted(home, pinned)
     if broader:
         return t("{bot}: the provider rules in {path} let other providers back in", bot=name, path=broader)
@@ -130,7 +132,7 @@ def _wrong(home: Path, name: str, folder: Path, local: set[str]) -> str:
 
 
 def check_local_bots(home: Path) -> CheckOutcome | None:
-    """None when no bot says it is local; else green, or broken naming each one that is not pinned or not local."""
+    """None when no bot says it is local; else green, or warn/broken naming each one not pinned or not local."""
     specs = _declared(home)
     adapted = {folder for spec in specs if spec.chat for folder in local_chat.bot_folders(home, spec)}
     bots = []
@@ -146,6 +148,7 @@ def check_local_bots(home: Path) -> CheckOutcome | None:
         return CheckOutcome(id=CHECK_ID, severity=Severity.OK,
                             message=t("{count} local bots, each pinned to a model of this computer", count=len(bots)))
     return CheckOutcome(
-        id=CHECK_ID, severity=Severity.BROKEN, message="; ".join(wrong),
-        action=t("Keep private data out of those bots; declare `chat: opencode-adapter` and run `nexgen sync` "
+        id=CHECK_ID, severity=Severity.BROKEN if any(spec.chat for spec in specs) else Severity.WARN,
+        message="; ".join(wrong) + ". " + t("Put nothing private there."),
+        action=t("Declare `chat: opencode-adapter` for its model in local-models.yaml, then run `nexgen sync` "
                  "(docs/local-models.md)"))

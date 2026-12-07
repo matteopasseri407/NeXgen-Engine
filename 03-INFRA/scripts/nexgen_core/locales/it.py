@@ -3243,14 +3243,16 @@ MESSAGES: dict[str, str] = {
         'Il server di Unsloth è uscito con codice {code}',
     'The Unsloth server did not answer within {seconds} seconds':
         'Il server di Unsloth non ha risposto entro {seconds} secondi',
-    '{bot} was last answered by {model}, which is not a model of this computer':
-        'A {bot} ha risposto per ultimo {model}, che non è un modello di questo computer',
-    '{bot} has no model pinned in its folder: OpenCode may pick a cloud model':
-        '{bot} non ha un modello fissato nella sua cartella: OpenCode può sceglierne uno in cloud',
     '{bot}: the provider rules in {path} let other providers back in':
         '{bot}: le regole sui fornitori in {path} riammettono altri fornitori',
-    'Keep private data out of those bots; declare `chat: opencode-adapter` and run `nexgen sync` (docs/local-models.md)':
-        'Non dare dati privati a quei bot; dichiara `chat: opencode-adapter` ed esegui `nexgen sync` (docs/local-models.md)',
     '{count} local bots, each pinned to a model of this computer':
         '{count} bot locali, ognuno fissato su un modello di questo computer',
+    '{bot} answers from the cloud ({model}), not from a model of this computer':
+        '{bot} risponde dal cloud ({model}), non da un modello di questo computer',
+    '{bot} has no model pinned: it can answer from the cloud instead of the local model':
+        '{bot} non ha un modello fissato: può rispondere dal cloud invece che dal modello locale',
+    'Put nothing private there.':
+        'Non metterci niente di privato.',
+    'Declare `chat: opencode-adapter` for its model in local-models.yaml, then run `nexgen sync` (docs/local-models.md)':
+        'Dichiara `chat: opencode-adapter` per il suo modello in local-models.yaml, poi esegui `nexgen sync` (docs/local-models.md)',
 }
