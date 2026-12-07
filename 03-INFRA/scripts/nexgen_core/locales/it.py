@@ -2414,4 +2414,64 @@ MESSAGES: dict[str, str] = {
     "dry run (nothing written): skill '{name}' would be removed from the skills manifest.": "prova a vuoto (non ho scritto niente): la skill '{name}' sarebbe tolta dal manifest delle skill.",
     "cannot find the block of '{name}' in the skills manifest; remove it by hand.": "non trovo il blocco di '{name}' nel manifest delle skill: toglilo a mano.",
     "skill '{name}' removed from the skills manifest. Backup: {backup}.": "skill '{name}' tolta dal manifest delle skill. Backup: {backup}.",
+    'I could not check it properly: it stays where it is and I will try again by myself.':
+        'Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola.',
+    'Nothing new: it stays where it is.':
+        "Niente di nuovo: resta dov'è.",
+    'The folder it names does not exist in this version: look at it first.':
+        'Lo scope indicato non esiste in questa versione: da guardare prima.',
+    'There is a link to a file outside the skill ({name}): look at it first.':
+        "C'è un rimando a un file fuori dalla skill ({name}): da guardare prima.",
+    'There is a reference to another repository ({name}): look at it first.':
+        "C'è un riferimento a un altro repository ({name}): da guardare prima.",
+    'There is a file that can run by itself ({name}): look at it first.':
+        "C'è un file che può partire da solo ({name}): da guardare prima.",
+    'A file is recorded in an unusual way ({name}): look at it first.':
+        'Un file è registrato in modo strano ({name}): da guardare prima.',
+    'Something is off in the version numbers: look at it first.':
+        'Non torna qualcosa nei numeri di versione: da guardare prima.',
+    "The project's history was rewritten: unusual, look at it first.":
+        'La storia del progetto è stata riscritta: strano, da guardare prima.',
+    "The skill's main file disappears: look at it first.":
+        'Sparisce il file principale della skill: da guardare prima.',
+    'It touches the automatic hooks ({names}): look at it first.':
+        'Tocca i collegamenti automatici ({names}): da guardare prima.',
+    'It changes files that are not text ({names}): look at it first.':
+        'Cambia file che non sono testi ({names}): da guardare prima.',
+    'Too much changes at once ({files} files): look at it first.':
+        'Cambia troppa roba in una volta ({files} file): da guardare prima.',
+    'Only text was touched up ({files} files): no new program, same author.':
+        'Solo testi ritoccati ({files} file): nessun programma nuovo, stesso autore.',
+    'I could not download it to check it: I will try again by myself next time.':
+        'Non sono riuscita a scaricarlo per controllarlo: ci riprovo da sola al prossimo giro.',
+    'The check stopped halfway: it stays where it is and I will try again by myself.':
+        'Il controllo si è interrotto a metà: resta fermo, ci riprovo da sola.',
+    'A big jump ({pinned} -> {latest}): look at it calmly.':
+        'Salto grosso ({pinned} -> {latest}): da guardare con calma.',
+    'It brings new things ({pinned} -> {latest}): look at it first.':
+        'Ci sono novità dentro ({pinned} -> {latest}): da guardare prima.',
+    'A small touch-up ({pinned} -> {latest}), same line: no new features.':
+        'Piccolo ritocco ({pinned} -> {latest}), stessa linea: niente funzioni nuove.',
+    'The version is written in an unusual way: I cannot judge it, it stays where it is.':
+        'Versione scritta in modo strano: non so giudicarla, resta ferma.',
+    'It is a component of a module (a program or a patched launcher): update it by hand after trying it. Here it is only reported.':
+        'È un componente di un modulo (un programma o un lanciatore con patch): si aggiorna a mano dopo averlo provato. Qui lo segnalo soltanto.',
+    'I cannot tell where it comes from: it stays where it is.':
+        'Non capisco da dove viene: resta fermo.',
+    'Unknown type: it stays where it is.':
+        'Tipo sconosciuto: resta fermo.',
+    'The check broke: it stays where it is.':
+        'Il controllo si è rotto: resta fermo.',
+    'The folder check does not add up: I leave it and ask you to look.':
+        'Il controllo dello scope non torna: resto ferma e faccio guardare.',
+    'The content is the same as before: only the number changes.':
+        'Contenuto identico a prima: cambia solo il numero, niente di nuovo dentro.',
+    'There is a new program inside ({name}): look at it first.':
+        "C'è un programma nuovo dentro ({name}): da guardare prima.",
+    'I could not check it properly: it stays where it is.':
+        'Non sono riuscita a controllare bene: resta fermo.',
+    'I could not download it to check it: try again when you are online.':
+        'Non sono riuscita a scaricarla per controllarla: riprova quando sei online.',
+    'The check stopped halfway: it stays where it is.':
+        'Il controllo si è interrotto a metà: resta fermo.',
 }

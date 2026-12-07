@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from nexgen_core.i18n import t
+
 #: Tiers of trust, weakest first. Anything unlisted is HOLD by construction.
 AUTO = "auto"
 BATCH = "batch"
@@ -80,12 +82,12 @@ def _empty_scope_verdict(entries: list[tuple[str, str]], scope: str) -> tuple[st
         return (
             HOLD,
             f"the diff lists {len(entries)} file(s), none inside scope {scope!r}",
-            "Il controllo dello scope non torna: resto ferma e faccio guardare.",
+            t("The folder check does not add up: I leave it and ask you to look."),
         )
     return (
         AUTO,
         "vendored bytes identical between pin and HEAD",
-        "Contenuto identico a prima: cambia solo il numero, niente di nuovo dentro.",
+        t("The content is the same as before: only the number changes."),
     )
 
 
@@ -96,10 +98,10 @@ def _added_file_violation(name: str) -> tuple[str, str] | None:
     the bytes is the scope's business, checked on every scoped path.
     """
     if Path(name).suffix.lower() in SCRIPT_SUFFIXES:
-        return f"new script added: {name}", f"C'è un programma nuovo dentro ({name}): da guardare prima."
+        return f"new script added: {name}", t("There is a new program inside ({name}): look at it first.", name=name)
     if Path(name).name in HOOK_NAMES or "/hooks/" in name:
         return (f"new hook wiring added: {name}",
-                f"Tocca i collegamenti automatici ({name}): da guardare prima.")
+                t("It touches the automatic hooks ({names}): look at it first.", names=name))
     return None
 
 

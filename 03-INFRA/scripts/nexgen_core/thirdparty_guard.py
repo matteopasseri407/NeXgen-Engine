@@ -32,6 +32,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from nexgen_core.i18n import t
 from nexgen_core.files import atomic_write_text
 from nexgen_core.depwatch import PinFinding
 
@@ -133,26 +134,26 @@ def _scope_shape_problem(
         probe = _run_git(["cat-file", "-t", f"{head}:{scope}"], cwd=work)
         if probe.returncode != 0 or probe.stdout.strip() != "tree":
             return (f"scope {scope!r} is not a tree at HEAD",
-                    "Lo scope indicato non esiste in questa versione: da guardare prima.")
+                    t("The folder it names does not exist in this version: look at it first."))
     modes = _modes_at_head(work, head, scope)
     if modes is None:
         return ("inspection failed at ls-tree, cannot verify",
-                "Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola.")
+                t("I could not check it properly: it stays where it is and I will try again by myself."))
     for _, name in scoped:
         mode = modes.get(name)
         if mode is None or mode == APPROVED_MODE:
             continue  # deleted in this update, or exactly what a file should be
         if mode == SYMLINK_MODE:
             return (f"symlink in the skill: {name}",
-                    f"C'è un rimando a un file fuori dalla skill ({name}): da guardare prima.")
+                    t("There is a link to a file outside the skill ({name}): look at it first.", name=name))
         if mode == GITLINK_MODE:
             return (f"gitlink in the skill: {name}",
-                    f"C'è un riferimento a un altro repository ({name}): da guardare prima.")
+                    t("There is a reference to another repository ({name}): look at it first.", name=name))
         if mode.endswith("755"):
             return (f"executable file in the skill: {name}",
-                    f"C'è un file che può partire da solo ({name}): da guardare prima.")
+                    t("There is a file that can run by itself ({name}): look at it first.", name=name))
         return (f"unusual mode {mode!r} on {name}",
-                f"Un file è registrato in modo strano ({name}): da guardare prima.")
+                t("A file is recorded in an unusual way ({name}): look at it first.", name=name))
     return None
 
 
@@ -162,12 +163,12 @@ def _check_skill_history(finding, work, pinned, head):
         probe = _run_git(["rev-parse", "--verify", f"{rev}^{{commit}}"], cwd=work)
         if probe.returncode != 0:
             finding.reasons.append(f"rev {rev[:9]} not reachable, cannot verify")
-            finding.plain = "Non torna qualcosa nei numeri di versione: da guardare prima."
+            finding.plain = t("Something is off in the version numbers: look at it first.")
             return finding
     ancestor = _run_git(["merge-base", "--is-ancestor", pinned, head], cwd=work)
     if ancestor.returncode != 0:
         finding.reasons.append("HEAD is not a descendant of the pin: history rewritten")
-        finding.plain = "La storia del progetto è stata riscritta: strano, da guardare prima."
+        finding.plain = t("The project's history was rewritten: unusual, look at it first.")
         return finding
 
     return None
@@ -181,7 +182,7 @@ def _check_skill_main_file(finding, work, head, scope, _ok):
         return finding
     if not tree.stdout.strip():
         finding.reasons.append("SKILL.md missing at HEAD in the vendored scope")
-        finding.plain = "Sparisce il file principale della skill: da guardare prima."
+        finding.plain = t("The skill's main file disappears: look at it first.")
         return finding
     return None
 
@@ -204,7 +205,7 @@ def _check_skill_hooks(finding, scoped):
     ]
     if touched_hooks:
         finding.reasons.append(f"hook wiring touched: {', '.join(touched_hooks[:5])}")
-        finding.plain = f"Tocca i collegamenti automatici ({', '.join(touched_hooks[:2])}): da guardare prima."
+        finding.plain = t("It touches the automatic hooks ({names}): look at it first.", names=', '.join(touched_hooks[:2]))
         return finding
     return None
 
@@ -214,7 +215,7 @@ def _check_skill_prose(finding, scoped):
     foreign = [name for _, name in scoped if Path(name).suffix.lower() not in PROSE_SUFFIXES]
     if foreign:
         finding.reasons.append(f"non-prose files touched: {', '.join(foreign[:5])}")
-        finding.plain = f"Cambia file che non sono testi ({', '.join(foreign[:2])}): da guardare prima."
+        finding.plain = t("It changes files that are not text ({names}): look at it first.", names=', '.join(foreign[:2]))
         return finding
     return None
 
@@ -232,12 +233,12 @@ def _check_skill_size(finding, work, pinned, head, scope_arg, _ok):
             lines += int(parts[0]) + int(parts[1])
     if files > BATCH_MAX_FILES or lines > BATCH_MAX_LINES:
         finding.reasons.append(f"too big to batch blindly ({files} files, {lines} lines)")
-        finding.plain = f"Cambia troppa roba in una volta ({files} file): da guardare prima."
+        finding.plain = t("Too much changes at once ({files} files): look at it first.", files=files)
         return finding
 
     finding.verdict = BATCH
     finding.reasons.append(f"prose-only, {files} files, {lines} lines")
-    finding.plain = f"Solo testi ritoccati ({files} file): nessun programma nuovo, stesso autore."
+    finding.plain = t("Only text was touched up ({files} files): no new program, same author.", files=files)
     return finding
 
 
@@ -267,13 +268,13 @@ def judge_github_skill(
         if proc.returncode == 0:
             return True
         finding.reasons.append(f"inspection failed at {step}, cannot verify")
-        finding.plain = "Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola."
+        finding.plain = t("I could not check it properly: it stays where it is and I will try again by myself.")
         return False
 
     try:
         if not _clone_no_checkout(repo, work):
             finding.reasons.append("cannot clone for inspection")
-            finding.plain = "Non sono riuscita a scaricarlo per controllarlo: ci riprovo da sola al prossimo giro."
+            finding.plain = t("I could not download it to check it: I will try again by myself next time.")
             return finding
         if _check_skill_history(finding, work, pinned, head) is not None:
             return finding
@@ -300,7 +301,7 @@ def judge_github_skill(
         return _judge_skill_changes(finding, work, pinned, head, scope, scope_arg, scoped, _ok)
     except (OSError, subprocess.TimeoutExpired) as exc:
         finding.reasons.append(f"inspection failed: {exc}")
-        finding.plain = "Il controllo si è interrotto a metà: resta fermo, ci riprovo da sola."
+        finding.plain = t("The check stopped halfway: it stays where it is and I will try again by myself.")
         return finding
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -313,12 +314,12 @@ def _npm_jump_rule(
     """Pure jump rule, no verdict objects: moved verbatim from the judge."""
     if new_v[0] != old_v[0]:
         return (HOLD, f"major jump {pinned} -> {latest}: read the changelog",
-                f"Salto grosso ({pinned} -> {latest}): da guardare con calma.")
+                t("A big jump ({pinned} -> {latest}): look at it calmly.", pinned=pinned, latest=latest))
     if new_v[1] != old_v[1]:
         return (HOLD, f"minor jump {pinned} -> {latest}: read the changelog",
-                f"Ci sono novità dentro ({pinned} -> {latest}): da guardare prima.")
+                t("It brings new things ({pinned} -> {latest}): look at it first.", pinned=pinned, latest=latest))
     return (BATCH, f"patch jump {pinned} -> {latest}",
-            f"Piccolo ritocco ({pinned} -> {latest}), stessa linea: niente funzioni nuove.")
+            t("A small touch-up ({pinned} -> {latest}), same line: no new features.", pinned=pinned, latest=latest))
 
 
 def judge_npm_package(what: str, pinned: str, latest: str) -> GuardFinding:
@@ -333,13 +334,13 @@ def judge_npm_package(what: str, pinned: str, latest: str) -> GuardFinding:
     old, new = STRICT_SEMVER_RE.match(pinned.strip()), STRICT_SEMVER_RE.match(latest.strip())
     if not old or not new:
         finding.reasons.append("not a strict x.y.z version, cannot judge the jump")
-        finding.plain = "Versione scritta in modo strano: non so giudicarla, resta ferma."
+        finding.plain = t("The version is written in an unusual way: I cannot judge it, it stays where it is.")
         return finding
     old_v = tuple(int(g) for g in old.groups())
     new_v = tuple(int(g) for g in new.groups())
     if new_v <= old_v:
         finding.reasons.append("upstream is not newer")
-        finding.plain = "Niente di nuovo: resta dov'è."
+        finding.plain = t("Nothing new: it stays where it is.")
         return finding
     verdict, reason, plain = _npm_jump_rule(old_v, new_v, pinned, latest)
     finding.verdict = verdict
@@ -370,7 +371,7 @@ def judge_finding(
         verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                                upstream=finding.upstream or "")
         verdict.reasons.append("nothing moved or unreachable")
-        verdict.plain = "Niente di nuovo: resta dov'è."
+        verdict.plain = t("Nothing new: it stays where it is.")
         return verdict
     if route == "module":
         # A module's component is a program or a patched launcher, not a pin in a manifest: it is
@@ -378,7 +379,7 @@ def judge_finding(
         # wrapper edits that exact version's files and a "small touch-up" would stop it starting.
         verdict = GuardFinding(what=finding.what, pinned=finding.pinned, upstream=finding.upstream)
         verdict.reasons.append("a component of a module: replaced where it runs, after trying it, never rewritten from here")
-        verdict.plain = "È un componente di un modulo (un programma o un lanciatore con patch): si aggiorna a mano dopo averlo provato. Qui lo segnalo soltanto."
+        verdict.plain = t("It is a component of a module (a program or a patched launcher): update it by hand after trying it. Here it is only reported.")
         return verdict
     if route == "git-commit":
         match = re.match(r"^skill '([^']+)'", finding.what)
@@ -392,7 +393,7 @@ def judge_finding(
             verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                                    upstream=finding.upstream)
             verdict.reasons.append("cannot tell which repo to inspect")
-            verdict.plain = "Non capisco da dove viene: resta fermo."
+            verdict.plain = t("I cannot tell where it comes from: it stays where it is.")
             return verdict
         return judge_github_skill(finding.what, key, finding.pinned, finding.upstream, scope)
     if route == "npm-version":
@@ -400,7 +401,7 @@ def judge_finding(
     verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                            upstream=finding.upstream)
     verdict.reasons.append(f"unknown pin kind '{finding.kind}'")
-    verdict.plain = "Tipo sconosciuto: resta fermo."
+    verdict.plain = t("Unknown type: it stays where it is.")
     return verdict
 
 
@@ -458,7 +459,7 @@ def run_guardian(
                 held = GuardFinding(what=item.what, pinned=item.pinned,
                                     upstream=item.upstream or "")
                 held.reasons.append(f"judge crashed: {exc}")
-                held.plain = "Il controllo si è rotto: resta fermo."
+                held.plain = t("The check broke: it stays where it is.")
                 verdicts.append(held)
             targets.append(_target_of_pin(item, skill_scopes))
 

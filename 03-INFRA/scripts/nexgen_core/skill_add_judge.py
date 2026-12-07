@@ -14,6 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from nexgen_core.i18n import t
 from nexgen_core import thirdparty_guard as guard
 
 #: Git's empty tree: the "before" of a skill that did not exist.
@@ -22,7 +23,7 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 def _reasons_for(finding: guard.GuardFinding, step: str) -> guard.GuardFinding:
     finding.reasons.append(f"inspection failed at {step}, cannot verify")
-    finding.plain = "Non sono riuscita a controllare bene: resta fermo."
+    finding.plain = t("I could not check it properly: it stays where it is.")
     return finding
 
 
@@ -61,7 +62,7 @@ def judge_new_skill(what: str, repo: str, head: str, scope: str = ".") -> guard.
     try:
         if not guard._clone_no_checkout(repo, work):
             finding.reasons.append("cannot clone for inspection")
-            finding.plain = "Non sono riuscita a scaricarla per controllarla: riprova quando sei online."
+            finding.plain = t("I could not download it to check it: try again when you are online.")
             return finding
         probe = guard._run_git(["rev-parse", "--verify", f"{head}^{{commit}}"], cwd=work)
         if probe.returncode != 0:
@@ -69,7 +70,7 @@ def judge_new_skill(what: str, repo: str, head: str, scope: str = ".") -> guard.
         return _judge_files(finding, work, head, scope)
     except (OSError, subprocess.TimeoutExpired) as exc:
         finding.reasons.append(f"inspection failed: {exc}")
-        finding.plain = "Il controllo si è interrotto a metà: resta fermo."
+        finding.plain = t("The check stopped halfway: it stays where it is.")
         return finding
     finally:
         shutil.rmtree(work, ignore_errors=True)
