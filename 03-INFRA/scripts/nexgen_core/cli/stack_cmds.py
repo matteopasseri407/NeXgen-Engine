@@ -6,6 +6,7 @@ are how you get them without knowing what a tunnel is.
 """
 from __future__ import annotations
 
+from nexgen_core.cli import machine_out
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root
 
@@ -16,6 +17,7 @@ def register(sub) -> None:
 
     q = ssub.add_parser("up", help=t("Start the services and configure the connectors"))
     q.add_argument("services", nargs="*", help=t("Only some services, instead of all of them"))
+    machine_out.add_write_options(q)
     q.set_defaults(func=cmd_up)
 
     q = ssub.add_parser("down", help=t("Stop the services, leaving the data intact"))
@@ -38,9 +40,38 @@ def _usage(parser) -> int:
     return 0
 
 
+def _preview_up(args) -> int:
+    """List the services a start would request, without starting them."""
+    from nexgen_core.stack import runner
+
+    try:
+        services = runner.selected(args.services or None)
+    except runner.StackError as exc:
+        if getattr(args, "json", False):
+            machine_out.emit(machine_out.failure(str(exc), t("Choose a known service.")))
+        else:
+            print(str(exc))
+        return 1
+    names = [service.name for service in services]
+    if getattr(args, "json", False):
+        machine_out.emit({"ok": True, "changed": False, "dry_run": True, "services": names})
+    else:
+        print(t("Would start: {names}", names=", ".join(names)))
+    return 0
+
+
 def cmd_up(args) -> int:
     from nexgen_core.stack import runner, secrets
     from nexgen_core.stack.services import SERVICES, env_file
+
+    if getattr(args, "dry_run", False):
+        return _preview_up(args)
+    if getattr(args, "json", False):
+        args.json = False
+        code, out, err = machine_out.run_quietly(lambda: cmd_up(args))
+        return machine_out.finish(code, {"changed": True if code == 0 else None, "actions": out.splitlines()},
+                                  error=machine_out.first_line(err, out),
+                                  remedy=t("Check the services and retry."))
 
     engine_root = resolve_engine_root()
     try:

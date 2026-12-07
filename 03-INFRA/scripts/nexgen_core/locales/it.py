@@ -2760,6 +2760,26 @@ MESSAGES: dict[str, str] = {
         "Il manifest MCP non si è potuto leggere, quindi l'elenco dei permessi Desktop non è stato controllato.",
     'Could not read the Claude Desktop config: {error}':
         'Non riesco a leggere la configurazione di Claude Desktop: {error}',
+    'This machine is not declared as a server.': 'Questa macchina non è dichiarata come server.',
+    "On this machine, use 'nexgen stack up'.": "Su questa macchina usa 'nexgen stack up'.",
+    'Would rebuild {service}': 'Ricostruirei {service}',
+    'Check the deployment and retry.': 'Controlla il rilascio e riprova.',
+    'Check the module and retry.': 'Controlla il modulo e riprova.',
+    "Would pick up module '{module}' from {repo}": "Registrerei il modulo '{module}' da {repo}",
+    'Would stop picking up {repo}': 'Smetterei di registrare {repo}',
+    "Would set module '{module}' to '{state}'": "Imposterei il modulo '{module}' su '{state}'",
+    'Would record the role: {role}': 'Registrerei il ruolo: {role}',
+    'Choose a known role.': 'Scegli un ruolo disponibile.',
+    'Check the state directory permissions.': 'Controlla i permessi della cartella di stato.',
+    'Choose a known service.': 'Scegli un servizio disponibile.',
+    'Would start: {names}': 'Avvierei: {names}',
+    'Check the services and retry.': 'Controlla i servizi e riprova.',
+    'Would check or provision the engine runtime at {path}':
+        "Controllerei o preparerei l'ambiente del motore in {path}",
+    'Check the runtime and retry.': "Controlla l'ambiente del motore e riprova.",
+    'Would fetch and update the data repository; upstream state is not checked.':
+        'Scaricherei e aggiornerei i dati; lo stato remoto non è stato controllato.',
+    'Check the plan and retry.': 'Controlla il piano e riprova.',
     'no trust anchor in the installed tree ({file} is missing)':
         "nessun punto di fiducia nell'albero installato (manca {file})",
 }

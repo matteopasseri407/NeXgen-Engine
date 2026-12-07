@@ -125,7 +125,7 @@ def heal_running_environment(
     same command again in a fresh process. Returns that command's exit code, or None to
     carry on. Any other interpreter (a test venv, CI, an installed package) is left alone.
     """
-    if environ.get(HEAL_MARKER) or list(argv[:1]) == ["runtime"]:
+    if environ.get(HEAL_MARKER) or list(argv[:1]) == ["runtime"] or "--dry-run" in argv:
         return None
     runtime_dir = resolve_runtime_dir()
     try:

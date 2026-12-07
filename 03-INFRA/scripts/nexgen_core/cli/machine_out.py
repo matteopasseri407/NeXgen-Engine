@@ -11,6 +11,14 @@ import io
 import json
 from collections.abc import Callable
 
+from nexgen_core.i18n import t
+
+
+def add_write_options(parser) -> None:
+    """Let a writing command preview its work and answer as one object."""
+    parser.add_argument("--dry-run", action="store_true", help=t("Show what would change, write nothing"))
+    parser.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+
 
 def emit(payload: dict) -> None:
     """The one JSON object a command prints."""
