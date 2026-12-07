@@ -24,7 +24,7 @@ def test_git_is_started_without_a_window(tmp_path, monkeypatch):
         asked.update(options)
         return subprocess.CompletedProcess(args, 0, "", "")
 
-    monkeypatch.setattr(vault_git, "subprocess", types.SimpleNamespace(run=run, CREATE_NO_WINDOW=0x08000000))
+    monkeypatch.setattr(vault_git, "subprocess", types.SimpleNamespace(run=run, CREATE_NO_WINDOW=0x08000000, DEVNULL=subprocess.DEVNULL))
     service = types.SimpleNamespace(
         root=tmp_path,
         _settings=types.SimpleNamespace(git_dir=tmp_path, git_author_name="n", git_author_email="e@example.com"),
@@ -34,3 +34,4 @@ def test_git_is_started_without_a_window(tmp_path, monkeypatch):
     vault_git.GitMixin._run_git_raw(service, ["status"])
 
     assert asked["creationflags"] == 0x08000000
+    assert asked["stdin"] == subprocess.DEVNULL
