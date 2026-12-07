@@ -160,3 +160,11 @@ def test_show_of_a_name_nobody_declared_is_json_with_exit_2(monkeypatch, capsys)
     monkeypatch.setattr(thirdparty_show, "show", nobody)
     assert _run_cli(["mcp", "update", "--show", "nope", "--json"]) == 2
     assert json.loads(capsys.readouterr().out)["ok"] is False
+
+
+def test_the_shipped_doctor_skill_teaches_a_bot_the_update_commands():
+    skill = (Path(__file__).resolve().parents[1] / "skills" / "nexgen-doctor" / "SKILL.md").read_text(encoding="utf-8")
+    for line in ("nexgen skills update --check --json", "nexgen mcp update --check --json",
+                 "--show <name>", "--approve <name>"):
+        assert line in skill
+    assert "explicit yes" in skill
