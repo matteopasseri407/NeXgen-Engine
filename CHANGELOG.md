@@ -15,6 +15,7 @@ of any engine release.
 - An upgrade also disables and removes the 3.4.0 update-check timer, which stayed because its file names the notice only in Italian.
 - When Windows refuses to delete the retired `NeXgen Engine Update Check` task, the engine disables it if allowed and says which command removes it.
 - Menu entries that ran the removed `agent-chrome` launcher are rewritten to start Chrome itself, with the same profile and no debug port; the old file is kept beside it.
+- `nexgen doctor` names menu entries and Windows shortcuts that still point at a removed launcher, and the retired update-check task if it is still registered.
 
 ## [4.0.1] - 2026-12-07
 
