@@ -61,3 +61,15 @@ def test_a_launcher_whose_header_cannot_be_read_is_left_where_it_is(tmp_path):
     shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
 
     assert unreadable.is_file()
+
+
+def test_stale_powershell_launchers_are_removed_but_custom_scripts_remain(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    old = bin_dir / f"{shims.PRIMARY}.ps1"
+    old.write_text("$Target = '03-INFRA/scripts/old.ps1'\n& $Target @args", encoding="utf-8")
+    custom = bin_dir / f"{next(iter(shims.LEGACY_ALIASES))}.ps1"
+    custom.write_text("Write-Host custom", encoding="utf-8")
+    shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
+    assert not old.exists()
+    assert custom.read_text(encoding="utf-8") == "Write-Host custom"
