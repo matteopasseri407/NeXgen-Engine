@@ -267,7 +267,7 @@ def test_inventory_survives_a_cp850_console(sandbox, monkeypatch):
 
 
 @pytest.mark.parametrize("argv", [
-    ["doctor", "--fix", "--dry-run"],
+    ["doctor", "--fix", "--bogus"],
     ["doctor", "--verboose"],
     ["plan", "--bogus"],
     ["sync", "--unknown-flag"],
