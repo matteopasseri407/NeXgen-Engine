@@ -37,7 +37,7 @@ export function safeHttpUrl(value: unknown): string | null {
   if (!token || (!token.startsWith('http://') && !token.startsWith('https://'))) return null
   try {
     const parsed = new URL(token)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? token : null
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password ? token : null
   } catch {
     return null
   }

@@ -67,6 +67,9 @@ test('un nome non sicuro non arriva mai in un argomento', () => {
     COMMANDS.mcpAdd.build({ name: 'bad', transport: 'url', url: 'https://a.b/?x=1&y=2', targets: ['claude'] })
   )
   assert.throws(() =>
+    COMMANDS.mcpAdd.build({ name: 'bad', transport: 'url', url: 'https://user:password@a.b/mcp', targets: ['claude'] })
+  )
+  assert.throws(() =>
     COMMANDS.mcpAdd.build({ name: 'bad', transport: 'url', url: 'https://a.b', authEnv: 'sk-secret-value', targets: ['claude'] })
   )
   assert.deepEqual(COMMANDS.mcpTarget.build('firecrawl', 'codex', false), [
