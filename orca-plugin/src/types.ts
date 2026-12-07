@@ -1,8 +1,10 @@
 // Le forme che il worker manda ai pannelli. Stanno qui, in un file solo, perché le leggono
 // protocol.ts (il patto), il worker, i lettori del motore e i due pannelli.
 
-/** Le quattro CLI che il proprietario usa. L'ordine è quello delle colonne. */
-export type CliKey = 'claude' | 'codex' | 'opencode' | 'antigravity'
+/** Chiave di una CLI servita dal motore (letta da `plan --json`). */
+export type CliKey = string
+
+export type CliInfo = { key: CliKey; label: string }
 
 /** Cosa vede una CLI di una voce: la carica, la chiede quando serve, oppure non la prevede. */
 export type CliState = 'on' | 'request' | 'off'
@@ -80,6 +82,7 @@ export type Switches = { available: boolean; note: string | null }
 export type Strumenti = {
   engine: Engine
   error: string | null
+  clis: CliInfo[]
   rows: ToolRow[]
   switches: Switches
   /** Le voci che aspettano una variabile d'ambiente per accendersi. */

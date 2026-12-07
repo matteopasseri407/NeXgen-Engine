@@ -16,7 +16,7 @@ import {
   Stack,
   Text
 } from 'orca'
-import type { SkillRow, Strumenti, ToolRow } from '../types'
+import type { CliInfo, SkillRow, Strumenti, ToolRow } from '../types'
 import { EngineMissing } from './engine-missing'
 import { Interruttori, ToggleNotice } from './interruttori'
 
@@ -112,7 +112,7 @@ export default function StrumentiPanel() {
               />
             ) : (
               strumenti.rows.map((row) => (
-                <ToolCard key={row.name} row={row} available={strumenti.switches.available} />
+                <ToolCard key={row.name} row={row} clis={strumenti.clis} available={strumenti.switches.available} />
               ))
             )}
             {strumenti.trials.length > 0 ? (
@@ -146,7 +146,7 @@ export default function StrumentiPanel() {
               />
             ) : (
               skills.map((skill) => (
-                <SkillCard key={skill.name} skill={skill} available={strumenti.switches.available} />
+                <SkillCard key={skill.name} skill={skill} clis={strumenti.clis} available={strumenti.switches.available} />
               ))
             )}
             {outside.length > 0 ? (
@@ -163,7 +163,7 @@ export default function StrumentiPanel() {
   )
 }
 
-function ToolCard({ row, available }: { row: ToolRow; available: boolean }) {
+function ToolCard({ row, clis, available }: { row: ToolRow; clis: readonly CliInfo[]; available: boolean }) {
   return (
     <Box background="card" border radius="md" padding="sm">
       <Stack gap="xs">
@@ -174,13 +174,13 @@ function ToolCard({ row, available }: { row: ToolRow; available: boolean }) {
           ) : null}
           {row.note?.startsWith('in prova') ? <Badge tone="accent">in prova</Badge> : null}
         </Row>
-        <Interruttori kind="mcp" name={row.name} cells={row.cells} available={available} reload={load} />
+        <Interruttori kind="mcp" name={row.name} clis={clis} cells={row.cells} available={available} reload={load} />
       </Stack>
     </Box>
   )
 }
 
-function SkillCard({ skill, available }: { skill: SkillRow; available: boolean }) {
+function SkillCard({ skill, clis, available }: { skill: SkillRow; clis: readonly CliInfo[]; available: boolean }) {
   return (
     <Box background="card" border radius="md" padding="sm">
       <Stack gap="xs">
@@ -192,7 +192,7 @@ function SkillCard({ skill, available }: { skill: SkillRow; available: boolean }
           {`Viene da: ${skill.origin}. ${skill.mode === 'sempre' ? 'Sempre a disposizione.' : 'La CLI la usa quando serve.'}`}
         </Text>
         {skill.cells ? (
-          <Interruttori kind="skill" name={skill.name} cells={skill.cells} available={available} reload={load} />
+          <Interruttori kind="skill" name={skill.name} clis={clis} cells={skill.cells} available={available} reload={load} />
         ) : (
           <Text size="xs" muted>
             Questo motore non dice per quali CLI è accesa.

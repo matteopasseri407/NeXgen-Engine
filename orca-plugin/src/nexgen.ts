@@ -4,12 +4,13 @@
 // l'ultimo giro.
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { CLIS } from './clis'
+import { CLIS, clisFromPlan } from './clis'
 import { argumentsAreSafe, COMMANDS, isEngineFile } from './commands'
 import { asObject, switchesFor } from './readers'
 import type {
   Alignment,
   CliCounts,
+  CliInfo,
   CliKey,
   CliState,
   DoctorLine,
@@ -237,6 +238,7 @@ type PlanJson = {
   drift?: boolean
   planned_actions?: string[]
   needs_attention?: string[]
+  per_cli?: Record<string, { aligned?: boolean; diff?: string[] }>
 }
 
 type McpPlanJson = {
@@ -287,7 +289,8 @@ export function buildStato(input: {
   const { engine, info, doctor, plan, lastCycle } = input
   const servers = info?.extensions?.mcp ?? []
 
-  const perCli: CliCounts[] = CLIS.map(({ key, label }) => {
+  const clis = clisFromPlan(plan?.per_cli)
+  const perCli: CliCounts[] = clis.map(({ key, label }) => {
     let on = 0
     let onRequest = 0
     let off = 0
@@ -346,19 +349,19 @@ export function buildStrumenti(input: {
   engine: Engine
   info: InfoJson | null
   mcpPlan: McpPlanJson | null
+  plan?: PlanJson | null
   failures: (string | null)[]
 }): Strumenti {
-  const { engine, info, mcpPlan } = input
+  const { engine, info, mcpPlan, plan } = input
+  const clis = clisFromPlan(plan?.per_cli)
   const servers = [...(mcpPlan?.rows ?? [])]
     .map((row): ToolRow | null => {
       const name = row.server?.trim()
       if (!name) return null
-      const cells = {
-        claude: stateOf(row.cells?.claude),
-        codex: stateOf(row.cells?.codex),
-        opencode: stateOf(row.cells?.opencode),
-        antigravity: stateOf(row.cells?.antigravity)
-      } as Record<CliKey, CliState>
+      const cells: Record<CliKey, CliState> = {}
+      for (const cli of clis) {
+        cells[cli.key] = stateOf(row.cells?.[cli.key])
+      }
       return { name, cells, note: noteOf(row.needs_env, row.trial) }
     })
     .filter((row): row is ToolRow => row !== null)
@@ -370,7 +373,7 @@ export function buildStrumenti(input: {
     .filter((skill) => Boolean(skill.name))
     .map((skill) => ({
       name: String(skill.name),
-      cells: skillCells(skill.targets),
+      cells: skillCells(skill.targets, clis),
       origin: originOf(skill.origin ?? skill.provenance),
       mode: skill.exposure === 'lazy' ? 'a richiesta' : 'sempre',
       state: skill.in_library === false ? 'non in libreria' : 'pronta'
@@ -385,6 +388,7 @@ export function buildStrumenti(input: {
   return {
     engine,
     error: engine.found ? (failures[0] ?? null) : null,
+    clis,
     rows: servers,
     switches: switchesFor(info?.version ?? null),
     waitingKey: servers.filter((row) => row.note?.startsWith('serve ')).map((row) => row.name),
@@ -398,10 +402,13 @@ export function buildStrumenti(input: {
 }
 
 /** Le skill del motore dicono per quali CLI sono accese; se non lo dicono non si inventa. */
-function skillCells(targets: string[] | undefined): Record<CliKey, CliState> | null {
+function skillCells(targets: string[] | undefined, clis: readonly CliInfo[]): Record<CliKey, CliState> | null {
   if (!Array.isArray(targets)) return null
-  const on = (key: CliKey): CliState => (targets.includes(key) ? 'on' : 'off')
-  return { claude: on('claude'), codex: on('codex'), opencode: on('opencode'), antigravity: on('antigravity') }
+  const cells: Record<CliKey, CliState> = {}
+  for (const cli of clis) {
+    cells[cli.key] = targets.includes(cli.key) ? 'on' : 'off'
+  }
+  return cells
 }
 
 function stateOf(cell: string | undefined): CliState {
@@ -453,16 +460,18 @@ export async function loadStato(engine: Engine): Promise<Stato> {
 
 export async function loadStrumenti(engine: Engine): Promise<Strumenti> {
   if (!engine.found) {
-    return buildStrumenti({ engine, info: null, mcpPlan: null, failures: [] })
+    return buildStrumenti({ engine, info: null, mcpPlan: null, plan: null, failures: [] })
   }
-  const [infoRun, mcpRun] = await Promise.all([
+  const [infoRun, mcpRun, planRun] = await Promise.all([
     runEngine(engine, COMMANDS.info.build(), COMMANDS.info.timeoutMs),
-    runEngine(engine, COMMANDS.mcpPlan.build(), COMMANDS.mcpPlan.timeoutMs)
+    runEngine(engine, COMMANDS.mcpPlan.build(), COMMANDS.mcpPlan.timeoutMs),
+    runEngine(engine, COMMANDS.plan.build(), COMMANDS.plan.timeoutMs)
   ])
   return buildStrumenti({
     engine,
     info: parse<InfoJson>(infoRun),
     mcpPlan: parse<McpPlanJson>(mcpRun),
+    plan: parse<PlanJson>(planRun),
     failures: [failure(infoRun, 'info'), failure(mcpRun, 'elenco connettori')]
   })
 }

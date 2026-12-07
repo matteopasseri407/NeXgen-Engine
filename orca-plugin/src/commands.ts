@@ -2,12 +2,13 @@
 // argomenti fissi, in un elenco: niente stringhe passate a una shell. I nomi che arrivano dal
 // motore (server, skill, CLI) passano da `safeName` e `safeCli` prima di finire in un argomento.
 // Il README del plugin riporta questo elenco riga per riga, e un test controlla che coincida.
-import { CLIS } from './clis'
+import { DEFAULT_CLIS } from './clis'
 import type { CliKey } from './types'
 
-export const CLI_KEYS: readonly CliKey[] = CLIS.map((cli) => cli.key)
+export const CLI_KEYS: readonly CliKey[] = DEFAULT_CLIS.map((cli) => cli.key)
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const CLI_KEY = /^[a-z0-9][a-z0-9-]{0,31}$/
 /** Ogni argomento che arriva a un processo: lettere, cifre, punto, trattino, trattino basso. */
 const ARGUMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$|^--[a-z][a-z-]*$/
 const ENGINE_FILES = ['nexgen', 'nexgen.cmd', 'nexgen.exe', 'nexgen.bat']
@@ -19,8 +20,10 @@ export function safeName(value: unknown): string | null {
   return typeof value === 'string' && NAME.test(value) ? value : null
 }
 
-export function safeCli(value: unknown): CliKey | null {
-  return CLI_KEYS.find((key) => key === value) ?? null
+export function safeCli(value: unknown, allowed?: readonly string[]): CliKey | null {
+  if (typeof value !== 'string' || !CLI_KEY.test(value)) return null
+  if (allowed && !allowed.includes(value)) return null
+  return value
 }
 
 /** Vero quando ogni argomento è fatto solo di caratteri innocui. */

@@ -13,16 +13,20 @@ test('un nome di server o skill vale solo con lettere, cifre, punto, trattino e 
   assert.equal(safeName(null), null)
 })
 
-test('la CLI è una delle quattro, niente altro', () => {
+test('la CLI accetta chiavi valide dinamiche e rifiuta caratteri non sicuri', () => {
   assert.equal(safeCli('codex'), 'codex')
+  assert.equal(safeCli('openclaw'), 'openclaw')
+  assert.equal(safeCli('dsh'), 'dsh')
   assert.equal(safeCli('Codex'), null)
   assert.equal(safeCli('codex;ls'), null)
+  assert.equal(safeCli('--yes'), null)
+  assert.equal(safeCli('bash', ['claude', 'codex']), null)
   assert.equal(safeCli(undefined), null)
 })
 
 test('un nome non sicuro non arriva mai in un argomento', () => {
   assert.throws(() => COMMANDS.mcpTarget.build('x; rm -rf', 'codex', true))
-  assert.throws(() => COMMANDS.mcpTarget.build('firecrawl', 'bash', true))
+  assert.throws(() => COMMANDS.mcpTarget.build('firecrawl', 'Bash', true))
   assert.throws(() => COMMANDS.skillTarget.build('--yes', 'codex', false))
   assert.throws(() => COMMANDS.skillsApprove.build('a b'))
   assert.throws(() => COMMANDS.mcpShow.build('$(id)'))

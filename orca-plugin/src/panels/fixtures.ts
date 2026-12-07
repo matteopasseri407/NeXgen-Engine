@@ -1,5 +1,6 @@
 // Dati di prova per i test e per `orca plugin check`: sono la forma di una risposta vera,
 // accorciata a poche voci. Non contengono percorsi personali.
+import { DEFAULT_CLIS } from '../clis'
 import type { Aggiornamenti, OrcaPrep, Stato, Strumenti } from '../types'
 
 export const statoOk: Stato = {
@@ -65,6 +66,7 @@ export const statoAssente: Stato = {
 export const strumentiOk: Strumenti = {
   engine: statoOk.engine,
   error: null,
+  clis: [...DEFAULT_CLIS],
   rows: [
     {
       name: 'firecrawl',
@@ -108,6 +110,7 @@ export const strumentiOk: Strumenti = {
 export const strumentiAssente: Strumenti = {
   engine: statoAssente.engine,
   error: null,
+  clis: [...DEFAULT_CLIS],
   rows: [],
   switches: { available: false, note: null },
   waitingKey: [],

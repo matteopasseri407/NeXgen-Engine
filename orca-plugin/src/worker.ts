@@ -13,26 +13,32 @@ async function enginePath(orca: OrcaWorkerApi): Promise<string> {
 }
 
 export default function activate(orca: OrcaWorkerApi): void {
+  let allowedClis: string[] | undefined
+
   orca.panels.handle('stato.get', async (): Promise<Stato> => {
     const engine = findEngine(await enginePath(orca))
     orca.log(`stato: motore ${engine.found ? engine.path : 'non trovato'}`)
-    return loadStato(engine)
+    const stato = await loadStato(engine)
+    if (stato.perCli.length > 0) allowedClis = stato.perCli.map((item) => item.cli)
+    return stato
   })
 
   orca.panels.handle('strumenti.get', async (): Promise<Strumenti> => {
     const engine = findEngine(await enginePath(orca))
-    return loadStrumenti(engine)
+    const strumenti = await loadStrumenti(engine)
+    if (strumenti.clis.length > 0) allowedClis = strumenti.clis.map((item) => item.key)
+    return strumenti
   })
 
   // Il pannello manda nome e CLI: runToggle li controlla di nuovo, non si fida del pannello.
   orca.panels.handle('interruttore.prova', async (input): Promise<ToggleResult> => {
-    return runToggle(findEngine(await enginePath(orca)), input, true)
+    return runToggle(findEngine(await enginePath(orca)), input, true, allowedClis)
   })
 
   orca.panels.handle('interruttore.applica', async (input): Promise<ToggleResult> => {
     const engine = findEngine(await enginePath(orca))
     orca.log(`interruttore: ${String(input?.kind)} ${String(input?.name)} ${String(input?.cli)}`)
-    return runToggle(engine, input, false)
+    return runToggle(engine, input, false, allowedClis)
   })
 
   orca.panels.handle('aggiornamenti.get', async (): Promise<Aggiornamenti> => {

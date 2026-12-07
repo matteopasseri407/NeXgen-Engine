@@ -35,7 +35,7 @@ Il percorso del motore si trova da solo. Se il pannello dice che non lo trova, c
 
 Il plugin non apre nessuna connessione di rete e non usa una shell per i suoi comandi. Lancia solo il programma `nexgen`, con argomenti fissi in un elenco, e solo i comandi qui sotto: sono scritti in `src/commands.ts`, e un test controlla che questo elenco e quel file coincidano.
 
-I nomi di server, skill e CLI che arrivano dal motore vengono controllati prima di diventare un argomento: lettere, cifre, punto, trattino e trattino basso, e per le CLI solo `claude`, `codex`, `opencode`, `antigravity`. L'impostazione **Percorso di nexgen** accetta solo un file che si chiama `nexgen`, `nexgen.cmd`, `nexgen.exe` o `nexgen.bat`.
+I nomi di server, skill e CLI che arrivano dal motore vengono controllati prima di diventare un argomento: lettere, cifre, punto, trattino e trattino basso, e per le CLI i nomi letti da `nexgen plan --json` (`per_cli`). L'impostazione **Percorso di nexgen** accetta solo un file che si chiama `nexgen`, `nexgen.cmd`, `nexgen.exe` o `nexgen.bat`.
 
 Comandi che leggono soltanto:
 

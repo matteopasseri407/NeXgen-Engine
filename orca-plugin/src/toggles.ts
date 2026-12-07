@@ -1,18 +1,19 @@
 // Accendere o spegnere un server o una skill per una CLI. Un solo lavoro: chiedere al motore
 // prima a vuoto (`--dry-run`), poi davvero, e trasformare la sua risposta in una frase. Il
 // motore decide e scrive; qui non c'è nessuna regola propria.
+import { cliLabel } from './clis'
 import { COMMANDS, safeCli, safeName } from './commands'
-import { CLIS, parse, runEngine } from './nexgen'
+import { parse, runEngine } from './nexgen'
 import type { Run } from './nexgen'
 import { asObject, NEEDS_FOUR, readTarget } from './readers'
 import type { Engine, ToggleInput, ToggleResult } from './types'
 
 /** Controlla quello che arriva dal pannello: il pannello è solo un'interfaccia, non si fida. */
-export function readToggleInput(raw: unknown): ToggleInput | null {
+export function readToggleInput(raw: unknown, allowedClis?: readonly string[]): ToggleInput | null {
   const obj = asObject(raw)
   if (!obj) return null
   const name = safeName(obj.name)
-  const cli = safeCli(obj.cli)
+  const cli = safeCli(obj.cli, allowedClis)
   if (!name || !cli || typeof obj.on !== 'boolean') return null
   if (obj.kind !== 'mcp' && obj.kind !== 'skill') return null
   return { kind: obj.kind, name, cli, on: obj.on }
@@ -32,8 +33,8 @@ function engineFailure(run: Extract<Run, { ok: false }>): ToggleResult {
   )
 }
 
-export async function runToggle(engine: Engine, raw: unknown, dry: boolean): Promise<ToggleResult> {
-  const input = readToggleInput(raw)
+export async function runToggle(engine: Engine, raw: unknown, dry: boolean, allowedClis?: readonly string[]): Promise<ToggleResult> {
+  const input = readToggleInput(raw, allowedClis)
   if (!input) {
     return failed('Il nome della voce o della CLI non è valido, quindi non ho cambiato niente.', 'Premi Rileggi e riprova dalla lista.')
   }
@@ -65,7 +66,7 @@ export async function runToggle(engine: Engine, raw: unknown, dry: boolean): Pro
 }
 
 function sentenceFor(input: ToggleInput, changed: boolean, dry: boolean): string {
-  const cli = CLIS.find((item) => item.key === input.cli)?.label ?? input.cli
+  const cli = cliLabel(input.cli)
   const skill = input.kind === 'skill'
   const thing = skill ? 'la skill' : 'il server'
   const state = input.on ? (skill ? 'accesa' : 'acceso') : skill ? 'spenta' : 'spento'

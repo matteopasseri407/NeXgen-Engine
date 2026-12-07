@@ -102,7 +102,8 @@ test('interruttore: un nome o una CLI non validi non arrivano al motore', async 
     for (const bad of [
       target({ name: 'x; calc' }),
       target({ name: '--yes' }),
-      target({ cli: 'bash' as never }),
+      target({ cli: 'Bash' as never }),
+      target({ cli: 'codex;ls' as never }),
       target({ kind: 'altro' as never }),
       { kind: 'mcp', name: 'firecrawl' },
       'testo',
@@ -129,6 +130,60 @@ test('elenco: con la 4.0 gli interruttori sono accesi e le skill dicono le loro 
     assert.deepEqual(result.skills[0]?.cells, { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off' })
     assert.equal(result.rows[0]?.cells.codex, 'request')
   })
+})
+
+test('elenco: legge le CLI dinamiche da plan --json (per_cli) oltre le quattro base', async () => {
+  const planSix = JSON.stringify({
+    drift: false,
+    planned_actions: [],
+    needs_attention: [],
+    per_cli: {
+      claude: { aligned: true, diff: [] },
+      codex: { aligned: true, diff: [] },
+      opencode: { aligned: true, diff: [] },
+      antigravity: { aligned: true, diff: [] },
+      openclaw: { aligned: true, diff: [] },
+      dsh: { aligned: true, diff: [] }
+    }
+  })
+  const mcpPlanSix = JSON.stringify({
+    rows: [
+      {
+        server: 'firecrawl',
+        cells: { claude: 'direct', codex: 'gateway', opencode: 'none', antigravity: 'none', openclaw: 'gateway', dsh: 'direct' },
+        problems: []
+      }
+    ],
+    problems: []
+  })
+  const infoSix = JSON.stringify({
+    version: '4.0.0',
+    host: 'PC',
+    extensions: {
+      mcp: [{ name: 'firecrawl', placement: { claude: 'direct', codex: 'gateway', opencode: 'none', antigravity: 'none', openclaw: 'gateway', dsh: 'direct' } }],
+      skills: [{ name: 'vault-save', origin: 'vault', exposure: 'lazy', in_library: true, targets: ['claude', 'openclaw'] }]
+    }
+  })
+  await withEngine(
+    [
+      { match: 'info --json', out: infoSix },
+      { match: 'mcp plan --json', out: mcpPlanSix },
+      { match: 'plan --json', out: planSix },
+      { match: 'doctor --json', out: JSON.stringify({ healthy: true, ok_count: 1, broken_count: 0, warning_count: 0, undetermined_count: 0 }) }
+    ],
+    async (ask) => {
+      const stato = (await ask('stato.get', undefined)) as import('./types').Stato
+      assert.equal(stato.perCli.length, 6)
+      assert.deepEqual(stato.perCli.map((item) => item.cli), ['claude', 'codex', 'opencode', 'antigravity', 'openclaw', 'dsh'])
+
+      const strumenti = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+      assert.equal(strumenti.clis.length, 6)
+      assert.equal(strumenti.rows[0]?.cells.openclaw, 'request')
+      assert.equal(strumenti.rows[0]?.cells.dsh, 'on')
+      assert.equal(strumenti.skills[0]?.cells?.openclaw, 'on')
+      assert.equal(strumenti.skills[0]?.cells?.dsh, 'off')
+    }
+  )
 })
 
 test('elenco: con un motore 3.x gli interruttori sono spenti con la riga "serve NeXgen 4.0"', async () => {

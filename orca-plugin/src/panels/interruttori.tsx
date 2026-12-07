@@ -2,8 +2,8 @@
 // non cambia niente da solo: chiede al motore cosa cambierebbe, lo dice in una frase e aspetta
 // il sì. Poi esegue e lascia al pannello di rileggere l'elenco.
 import { atom, Badge, Box, Button, Callout, Code, plugin, read, Row, set, Stack, Switch, Text } from 'orca'
-import { CLIS } from '../clis'
-import type { CliKey, CliState, ToggleInput, ToggleResult } from '../types'
+import { DEFAULT_CLIS } from '../clis'
+import type { CliInfo, CliKey, CliState, ToggleInput, ToggleResult } from '../types'
 
 /** La domanda in attesa del sì: la frase del motore e cosa succede se si conferma. */
 type Pending = { input: ToggleInput; sentence: string }
@@ -107,21 +107,23 @@ export function ToggleNotice() {
 type Props = {
   kind: 'mcp' | 'skill'
   name: string
+  clis: readonly CliInfo[]
   cells: Record<CliKey, CliState>
   /** Falso quando il motore è troppo vecchio: gli interruttori restano spenti. */
   available: boolean
   reload: () => Promise<void>
 }
 
-/** Le quattro CLI di una voce, ognuna con il suo interruttore. */
-export function Interruttori({ kind, name, cells, available, reload }: Props) {
+/** Le CLI di una voce, ognuna con il suo interruttore. */
+export function Interruttori({ kind, name, clis, cells, available, reload }: Props) {
   const waiting = read(pending)
   const busy = read(working)
   const mine = waiting && waiting.input.kind === kind && waiting.input.name === name ? waiting : null
+  const list = clis.length > 0 ? clis : DEFAULT_CLIS
   return (
     <Stack gap="xs">
-      {CLIS.map(({ key, label }) => {
-        const state = cells[key]
+      {list.map(({ key, label }) => {
+        const state = cells[key] ?? 'off'
         const word = WORD[state]
         return (
           <Row key={key} justify="between" align="center" gap="xs">

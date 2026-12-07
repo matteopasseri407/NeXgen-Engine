@@ -154,3 +154,26 @@ test('dice cosa fare quando il motore non c è', async () => {
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
+
+test('mostra tante CLI quante ne arrivano dal motore', async () => {
+  const sixClis = [
+    ...strumentiOk.clis,
+    { key: 'openclaw', label: 'OpenClaw' },
+    { key: 'dsh', label: 'DSH' }
+  ]
+  const sixOk = {
+    ...strumentiOk,
+    clis: sixClis,
+    rows: strumentiOk.rows.slice(0, 1).map((row) => ({
+      ...row,
+      cells: { ...row.cells, openclaw: 'request' as const, dsh: 'on' as const }
+    })),
+    skills: []
+  }
+  const host = mockHost({ requests: { 'strumenti.get': sixOk } })
+  const view = await mount(panel, { host })
+  assert.equal(view.findAll({ type: 'Switch' }).length, 6)
+  assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'openclaw')), true)
+  assert.equal(view.valueOf(switchOf('mcp', 'firecrawl', 'dsh')), true)
+  await view.unmount()
+})
