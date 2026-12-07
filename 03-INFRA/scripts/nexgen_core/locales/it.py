@@ -131,6 +131,8 @@ MESSAGES: dict[str, str] = {
         'Il server MCP {names} avvia ancora {wrapper}, che non esiste più.',
     "In {path}, replace its command and args with: {command} (see docs/browser.md), then run 'nexgen sync'.":
         "In {path} sostituisci il suo command e i suoi args con: {command} (vedi docs/it/browser.md), poi lancia 'nexgen sync'.",
+    'Removed {path}: it pointed at a script that no longer exists':
+        'Tolto {path}: puntava a uno script che non esiste più',
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":

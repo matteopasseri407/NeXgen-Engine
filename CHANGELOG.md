@@ -20,6 +20,7 @@ of any engine release.
 - The update notice 3.x added to bash, zsh, fish and PowerShell startup files is removed, after a copy of the file; only that block changes. A block you edited stays and `nexgen doctor` names it.
 - The sync deletes the state files of the retired quota, spend, adoption and update-notice code (by exact name), and records a `standalone` or `node` machine as `workstation`.
 - `nexgen doctor` recognises a manifest that still starts the removed `playwright-human-safe.mjs` and prints the command to write instead.
+- A `~/.local/bin/agent-sync` link still pointing at the deleted `agent-sync.ps1` is removed.
 
 ## [4.0.1] - 2026-12-07
 
