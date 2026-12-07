@@ -130,6 +130,53 @@ def _live_verifier(home: Path, vault_data: Path) -> Callable[[list[str]], list[s
     return verify
 
 
+def _print_items(items: list[dict]) -> None:
+    for item in items:
+        print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+
+
+def _load_verdicts(home: Path, vault_data: Path, state_dir: Path) -> dict:
+    """Step 1: the guardian's verdicts, recomputed when stale or missing."""
+    payload = _read_guard(state_dir)
+    if not _guard_fresh(payload):
+        print(t("Verdicts are stale or missing, recomputing them now (bounded network checks)..."))
+        payload = refresh_verdicts(home, vault_data, state_dir)
+    return payload
+
+
+def _show_proposal(raisable: list[dict], held: list[dict]) -> None:
+    """Step 3: every pin that would move, in plain words, and the ones that stay held."""
+    print(safe_text(t("These {count} updates passed the deterministic checks:", count=len(raisable))))
+    for item in raisable:
+        print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+        print(f"    {item.get('pinned')} -> {item.get('upstream')}")
+    if held:
+        print(safe_text(t("{held} items stay held (never touched by this command):", held=len(held))))
+        _print_items(held)
+
+
+def _apply_locked(home: Path, vault_data: Path, state_dir: Path, raisable: list[dict],
+                  sync: bool, verify: Callable[[list[str]], list[str]] | None) -> list[str]:
+    """Step 5: apply under the bump and host locks, then commit and record what moved."""
+    from nexgen_core.lock import HostLock, host_mutation  # noqa: E402
+
+    # The bump rewrites manifests and re-materializes skills, which is
+    # exactly what a guard cycle does: it takes the host lock too.
+    with HostLock(lock_path=state_dir / "third-party-bump.lock",
+                  timeout=30, command_name="third-party-bump"),             host_mutation("third-party-bump", state_dir=state_dir, timeout=30):
+        _bumps, notes, moved = apply_plan(
+            raisable, vault_data, sync=sync, home=home,
+            verify=verify if verify is not None else (_live_verifier(home, vault_data) if sync else None),
+        )
+        if moved:
+            # Same finalization as the silent path: without the commit
+            # the next updater stops on a dirty tree, and without the
+            # record the shell lane never announces the interactive bump.
+            _commit_manifests(vault_data, moved, auto=False)
+            _record_applied(state_dir, moved)
+    return notes
+
+
 def bump_batch(
     *,
     home: Path | None = None,
@@ -146,10 +193,7 @@ def bump_batch(
     resolved_vault = resolve_vault_data(resolved_home, override=vault_data)
     resolved_state = resolve_state_dir(resolved_home, override=state_dir)
 
-    payload = _read_guard(resolved_state)
-    if not _guard_fresh(payload):
-        print(t("Verdicts are stale or missing, recomputing them now (bounded network checks)..."))
-        payload = refresh_verdicts(resolved_home, resolved_vault, resolved_state)
+    payload = _load_verdicts(resolved_home, resolved_vault, resolved_state)
     if not payload:
         print(t("No verdicts available right now (offline?). Nothing moved."), file=sys.stderr)
         return 1
@@ -158,24 +202,14 @@ def bump_batch(
     if auto:
         print(safe_text(t("{count} identical-bytes pins already moved on their own:",
                 count=len(auto))))
-        for item in auto:
-            print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+        _print_items(auto)
     raisable = batch
     if not raisable:
         print(safe_text(t("Nothing vetted to raise. {held} items stay held.", held=len(held))))
-        for item in held:
-            print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
+        _print_items(held)
         return 0
 
-    print(safe_text(t("These {count} updates passed the deterministic checks:", count=len(raisable))))
-    for item in raisable:
-        print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
-        print(f"    {item.get('pinned')} -> {item.get('upstream')}")
-    if held:
-        print(safe_text(t("{held} items stay held (never touched by this command):", held=len(held))))
-        for item in held:
-            print(safe_text(f"  - {item.get('what')}: {item.get('plain') or ''}"))
-
+    _show_proposal(raisable, held)
     try:
         answer = input_fn(safe_text(t("Raise these {count} pins? [s/N] ", count=len(raisable))))
     except EOFError:
@@ -184,24 +218,10 @@ def bump_batch(
         print(t("Nothing moved."))
         return 0
 
-    from nexgen_core.lock import EXIT_BUSY_MANUAL, HostLock, LockTimeoutError, host_mutation  # noqa: E402
+    from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError  # noqa: E402
 
     try:
-        # The bump rewrites manifests and re-materializes skills, which is
-        # exactly what a guard cycle does: it takes the host lock too.
-        with HostLock(lock_path=resolved_state / "third-party-bump.lock",
-                      timeout=30, command_name="third-party-bump"), \
-                host_mutation("third-party-bump", state_dir=resolved_state, timeout=30):
-            bumps, notes, moved = apply_plan(
-                raisable, resolved_vault, sync=sync, home=resolved_home,
-                verify=verify if verify is not None else (_live_verifier(resolved_home, resolved_vault) if sync else None),
-            )
-            if moved:
-                # Same finalization as the silent path: without the commit
-                # the next updater stops on a dirty tree, and without the
-                # record the shell lane never announces the interactive bump.
-                _commit_manifests(resolved_vault, moved, auto=False)
-                _record_applied(resolved_state, moved)
+        notes = _apply_locked(resolved_home, resolved_vault, resolved_state, raisable, sync, verify)
     except LockTimeoutError:
         print(t("Another bump is already running, retry in a minute."))
         return EXIT_BUSY_MANUAL
