@@ -24,6 +24,12 @@ READS = frozenset({
 #: Visible commands that can stop and ask a person: each must offer `--yes` so nothing waits on a keyboard.
 ASKS = frozenset({("update",), ("vault", "groom"), ("init",)})
 
+#: The only commands that take options this parser does not know: they hand them to a tool with its own parser.
+#: Anywhere else an unknown option is a typo, and swallowing it runs the command without what was asked.
+FORWARDS = frozenset({
+    ("update",), ("vault", "groom"), ("vault", "map"), ("vault", "lifecycle"), ("tool", "now"), ("tool", "open"),
+})
+
 #: Commands that hand their options to another parser, so the options are read from there.
 def forwarded_options() -> dict[tuple[str, ...], argparse.ArgumentParser]:
     """The parser that owns the options of a command that forwards them."""

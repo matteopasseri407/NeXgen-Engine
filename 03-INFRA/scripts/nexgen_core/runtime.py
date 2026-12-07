@@ -131,6 +131,22 @@ def _tail(proc: subprocess.CompletedProcess[str]) -> str:
     return " | ".join(text[-3:])[:400] if text else "no output"
 
 
+def _venv_remedy() -> str:
+    """Platform-specific guidance when Python's venv or pip module is missing or unusable."""
+    if sys.platform == "win32":
+        return (
+            "Check that Python includes venv and pip (install from python.org or "
+            "'winget install Python.Python.3.12'), or install uv."
+        )
+    if sys.platform == "darwin":
+        return "Reinstall Python with venv and pip support (for example 'brew install python'), or install uv."
+    return (
+        "On Debian or Ubuntu this usually means the python3-venv package is not installed "
+        "('sudo apt install python3-venv', or "
+        f"'python{sys.version_info.major}.{sys.version_info.minor}-venv')."
+    )
+
+
 def _bootstrap_pip(python: Path, runtime_dir: Path, run: Runner) -> None:
     """Gives an environment built without pip one, or names the package that provides it.
 
@@ -146,9 +162,7 @@ def _bootstrap_pip(python: Path, runtime_dir: Path, run: Runner) -> None:
     if bootstrapped.returncode != 0:
         raise RuntimeProvisionError(
             f"the engine environment at {runtime_dir} has no pip and could not install one ({_tail(bootstrapped)}). "
-            "Install the venv package of this interpreter "
-            f"('sudo apt install python3-venv', or 'python{sys.version_info.major}.{sys.version_info.minor}-venv'), "
-            f"delete {runtime_dir} and rerun 'nexgen runtime ensure'."
+            f"{_venv_remedy()} Delete {runtime_dir} and rerun 'nexgen runtime ensure'."
         )
 
 
@@ -204,7 +218,7 @@ def _install_dependencies(uv: str | None, python: Path, dependencies: Sequence[s
 def _creation_failure(uv: str | None, base_python: str | None, tail: str) -> str:
     """What to say when the environment could not be created: the cause, then the fix for *this* mechanism."""
     if uv is None:
-        remedy = "On Debian or Ubuntu this usually means the python3-venv package is not installed."
+        remedy = _venv_remedy()
     else:
         interpreter = base_python or sys.executable
         remedy = (f"uv could not use {interpreter} as the interpreter for it. "
@@ -234,8 +248,11 @@ def ensure_runtime(
     if not python.exists():
         runtime_dir.parent.mkdir(parents=True, exist_ok=True)
         log(f"runtime: creating {runtime_dir}" + (" with uv" if uv else ""))
-        made = run(_create_environment(uv, base_python, runtime_dir),
-                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
+        try:
+            made = run(_create_environment(uv, base_python, runtime_dir),
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=STEP_TIMEOUT_SECONDS, check=False)
+        except OSError as exc:
+            raise RuntimeProvisionError(_creation_failure(uv, base_python, str(exc))) from exc
         if made.returncode != 0:
             raise RuntimeProvisionError(_creation_failure(uv, base_python, _tail(made)))
     # A stamp from an older provisioning must not vouch for a half-rebuilt environment.

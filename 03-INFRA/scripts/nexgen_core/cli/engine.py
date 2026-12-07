@@ -6,6 +6,7 @@ made exactly once, at the edge, in `__init__.py`.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -49,6 +50,8 @@ def _register_sync(sub) -> None:
     p.add_argument("--check", action="store_true",
                    help=t("Like --dry-run, but exits non-zero when drift is found (for CI)"))
     p.add_argument("--json", action="store_true", help=t("Output in JSON format: one object saying what changed"))
+    # `nexgen sync apply` is how the first-run installer and older launchers have always called it.
+    p.add_argument("legacy_word", nargs="?", choices=["apply"], help=argparse.SUPPRESS)
     p.set_defaults(func=cmd_sync, mode="apply")
 
     p = sub.add_parser("plan", help=t("Show what an apply would change, without changing anything"))
@@ -168,12 +171,49 @@ def _action_mark(act: str) -> tuple[str, str]:
     return _safe_mark("✓"), act
 
 
+def _unusable_machine(args) -> int | None:
+    """Exit code 1, after saying why, when the Vault is not there or a manifest does not load; None when sound.
+
+    Both are answered before the plan or the alignment reaches Git: a missing Vault otherwise surfaces as
+    a branch complaint, and a broken manifest as a plan that reports no drift.
+    """
+    from nexgen_core.cli import machine_out
+    from nexgen_core.config import ConfigError, load_mcp_manifest, load_skills_manifest
+    from nexgen_core.paths import mcp_manifest, skills_manifest
+
+    vault = resolve_vault_data()
+    error = remedy = ""
+    if not vault.is_dir():
+        error = t("The Vault folder {path} does not exist.", path=vault)
+        remedy = t("Run 'nexgen init' to set this machine up, or point KNOWLEDGE_VAULT_PATH at the right folder.")
+    else:
+        for path, load in ((mcp_manifest(vault), load_mcp_manifest), (skills_manifest(vault), load_skills_manifest)):
+            if not path.is_file():
+                continue
+            try:
+                load(path)
+            except ConfigError as exc:
+                error, remedy = str(exc), t("Fix the manifest named above (its backup sits beside it), then run the command again.")
+                break
+    if not error:
+        return None
+    if getattr(args, "json", False):
+        machine_out.emit(machine_out.failure(error, remedy))
+    else:
+        print(error, file=sys.stderr)
+        print(remedy, file=sys.stderr)
+    return 1
+
+
 def cmd_sync(args) -> int:
     from nexgen_core.deposit_env import load_deposit_into_environment
 
     load_deposit_into_environment()
     if getattr(args, "dry_run", False) or getattr(args, "check", False):
         return cmd_plan(args)
+    refused = _unusable_machine(args)
+    if refused is not None:
+        return refused
     from nexgen_core.guard import GuardMode, GuardRunner
 
     runner = GuardRunner()
@@ -205,7 +245,9 @@ def _sync_json(run) -> int:
     code, _out, err = machine_out.run_quietly(go)
     res = holder["res"]
     actions = [_action_mark(act)[1] for act in res.actions_taken]
-    payload = {"changed": bool(actions), "actions": actions, "message": res.message}
+    # A warning or an error is something the cycle reported, not something it changed.
+    changed = any(not (is_error(act) or is_warning(act)) for act in res.actions_taken)
+    payload = {"changed": changed, "actions": actions, "message": res.message}
     return machine_out.finish(
         code, payload, error=res.message or machine_out.first_line(err),
         remedy=t("Run 'nexgen doctor' to see what is wrong, fix it, then run 'nexgen sync' again."),
@@ -216,6 +258,9 @@ def cmd_plan(args) -> int:
     """The single plan object, in its human or machine view."""
     from nexgen_core.plan import build_sync_plan
 
+    refused = _unusable_machine(args)
+    if refused is not None:
+        return refused
     plan = build_sync_plan()
     if getattr(args, "json", False):
         print(json.dumps(plan.to_dict(), indent=2, ensure_ascii=False))

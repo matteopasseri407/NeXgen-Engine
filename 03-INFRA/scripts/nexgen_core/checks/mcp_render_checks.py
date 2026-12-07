@@ -51,8 +51,9 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
     broken_parts: list[str] = []
     undetermined_parts: list[str] = []
     extra_parts: list[str] = []
+    waiting_for_key: list[str] = []
 
-    _collect_rendered_drift(renderer, cli_paths, broken_parts, undetermined_parts, extra_parts)
+    _collect_rendered_drift(renderer, cli_paths, broken_parts, undetermined_parts, extra_parts, waiting_for_key)
 
     if broken_parts:
         return CheckOutcome(
@@ -77,6 +78,14 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
             action=t("Start the assistants named above, then run 'nexgen doctor' again."),
         )
 
+    if waiting_for_key:
+        # A connector whose key is not set here is not rendered here: there is nothing to verify, and
+        # a fresh install would otherwise fail `--strict` for the keys nobody has typed yet.
+        return CheckOutcome(
+            id="mcp.rendered_configs",
+            severity=Severity.SKIPPED,
+            message=t("Connectors that wait for a key were not checked: {parts}", parts="; ".join(waiting_for_key)),
+        )
     return CheckOutcome(
         id="mcp.rendered_configs",
         severity=Severity.OK,
@@ -124,7 +133,7 @@ def _native_paths(renderer: McpRenderer, home: Path) -> dict[str, Path]:
 
 def _collect_rendered_drift(
     renderer: McpRenderer, cli_paths: dict[str, Path], broken_parts: list[str],
-    undetermined_parts: list[str], extra_parts: list[str],
+    undetermined_parts: list[str], extra_parts: list[str], waiting_for_key: list[str],
 ) -> None:
     for cli, path in cli_paths.items():
         error, expected, rendered = expected_and_rendered(renderer, cli, path)
@@ -150,7 +159,7 @@ def _collect_rendered_drift(
         extra = rendered - set(norm_expected) - set(gated)
         unknowable = sorted(gated[n] for n in set(gated) - rendered)
         if unknowable:
-            undetermined_parts.append(f"{cli}: {', '.join(unknowable)} (" + t("a key it needs is not set in this process") + ")")
+            waiting_for_key.append(f"{cli}: {', '.join(unknowable)} (" + t("a key it needs is not set in this process") + ")")
 
         if missing:
             broken_parts.append(f"{cli}: missing {', '.join(sorted(missing))}")

@@ -8,6 +8,7 @@ module keeps argument wiring (main) and re-exports every cmd_* so
 from __future__ import annotations
 
 import argparse
+import sys
 
 from nexgen_core.console import use_utf8
 from nexgen_core.i18n import t
@@ -42,25 +43,25 @@ def build_parser() -> argparse.ArgumentParser:
     """The lane's parser: the verbs, their options and their handlers."""
     parser = argparse.ArgumentParser(
         prog="nexgen-local",
-        description="Lane locale governata: sola lettura, tool decisi dal motore, ricevute su audit.",
+        description=t("Governed local lane: read-only, tools chosen by the engine, receipts on the audit log."),
     )
     parser.add_argument("--version", action="version", version=f"nexgen-local {_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    drive_propose = sub.add_parser("drive-propose", help="prepara un caricamento su Drive (dentro vault/repo)")
-    drive_propose.add_argument("--file", required=True, help="file locale da caricare")
-    drive_propose.add_argument("--name", default="", help="nome su Drive (default: nome file)")
-    drive_propose.add_argument("--folder", default="", help="id cartella di destinazione")
+    drive_propose = sub.add_parser("drive-propose", help=t("prepare an upload to Drive (inside the vault or the repos)"))
+    drive_propose.add_argument("--file", required=True, help=t("local file to upload"))
+    drive_propose.add_argument("--name", default="", help=t("name on Drive (default: the file name)"))
+    drive_propose.add_argument("--folder", default="", help=t("destination folder id"))
     drive_propose.add_argument("--json", action="store_true")
     drive_propose.set_defaults(func=cmd_drive_propose)
 
-    drive_upload = sub.add_parser("drive-upload", help="carica una proposta approvata (serve --yes)")
+    drive_upload = sub.add_parser("drive-upload", help=t("upload an approved proposal (needs --yes)"))
     drive_upload.add_argument("proposal_id")
     drive_upload.add_argument("--yes", action="store_true")
     drive_upload.add_argument("--json", action="store_true")
     drive_upload.set_defaults(func=cmd_drive_upload)
 
-    drive_mcp = sub.add_parser("drive-mcp", help="server MCP stdio: Drive per tutti gli agenti")
+    drive_mcp = sub.add_parser("drive-mcp", help=t("stdio MCP server: Drive for every agent"))
     drive_mcp.add_argument("--vault")
     drive_mcp.add_argument("--repo", action="append")
     drive_mcp.add_argument("--audit")
@@ -87,7 +88,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     _utf8_console()
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    if not (sys.argv[1:] if argv is None else argv):
+        # Like every other group: no verb prints the page that lists them instead of an error.
+        parser.print_help()
+        return 0
+    args = parser.parse_args(argv)
     return args.func(args)
 
 

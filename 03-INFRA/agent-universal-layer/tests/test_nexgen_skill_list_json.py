@@ -75,3 +75,32 @@ def test_the_command_is_wired_and_prints_json(sandbox, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert set(payload) == {"skills"}
     assert payload["skills"][0]["name"] == "fake-skill-a"
+
+
+def test_broken_manifest_raises_and_cli_emits_json_error(sandbox, capsys):
+    import pytest
+    from nexgen_core.cli import main as cli_main
+    from nexgen_core.config import ConfigError
+
+    _manifest(sandbox).write_text("skills:\n  broken: [unclosed\n", encoding="utf-8")
+    with pytest.raises(ConfigError):
+        list_payload(home=sandbox.home, vault_data=sandbox.vault)
+
+    rc = cli_main(["skills", "list", "--json"])
+    assert rc != 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is False
+    assert payload["error"]
+    assert payload["remedy"]
+
+
+def test_empty_manifest_cli_emits_json_error(sandbox, capsys):
+    from nexgen_core.cli import main as cli_main
+
+    _manifest(sandbox).write_text("", encoding="utf-8")
+    rc = cli_main(["skill", "list", "--json"])
+    assert rc != 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is False
+    assert payload["error"]
+    assert payload["remedy"]

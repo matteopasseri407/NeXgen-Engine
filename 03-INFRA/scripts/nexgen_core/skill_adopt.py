@@ -197,6 +197,12 @@ def main(names: list[str], *, all_: bool, force: bool, dry_run: bool) -> int:
     vault = resolve_vault_data(resolved_home)
     engine = resolve_engine_root(resolved_home)
     found = candidates(vault, engine)
+    unknown = [name for name in names if name not in shipped_skills(engine)]
+    if unknown:
+        # A name the engine does not ship is a typo, not "already followed": it must not look like success.
+        print(t("No skill named {names} is shipped by the engine: see the list with 'nexgen skills adopt'.",
+                names=", ".join(f"'{name}'" for name in unknown)), file=sys.stderr)
+        return 1
     if not found:
         print(t("Nothing to do: no skill in your Vault is a copy of one the engine ships."))
         return 0
