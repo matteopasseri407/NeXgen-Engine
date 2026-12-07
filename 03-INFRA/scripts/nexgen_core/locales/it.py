@@ -1140,6 +1140,13 @@ MESSAGES: dict[str, str] = {
         "Alcuni comandi dell'engine puntano a un engine che non c'è più: {commands}",
     "Run 'nexgen init' from the engine you want to use: it rewrites every launcher.":
         "Esegui 'nexgen init' dall'engine che vuoi usare: riscrive tutti i launcher.",
+    "Windows tasks and launchers are checked on Windows only.":
+        "Attività e launcher di Windows si controllano solo su Windows.",
+    "Old-form engine tasks or launchers, which can open a console window: {names}":
+        "Attività o launcher dell'engine nella forma vecchia, che possono aprire una finestra di console: {names}",
+    "Run 'nexgen sync': it rewrites them.": "Esegui 'nexgen sync': li riscrive.",
+    "{name} (a second start at sign-in)": "{name} (un secondo avvio all'accesso)",
+    "Engine tasks and launchers are in the current form.": "Attività e launcher dell'engine sono nella forma attuale.",
     'Every engine command points at an engine that exists ({count} checked)':
         "Ogni comando dell'engine punta a un engine che esiste ({count} controllati)",
     "The units' engine folder is checked on Linux/systemd only; not checked here.":
