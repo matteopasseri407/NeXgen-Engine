@@ -318,6 +318,27 @@ def check_skills_manifest_semantics(vault_data: Path, home: Path) -> CheckOutcom
     )
 
 
+def _compare_skill_pins(mat: SkillMaterializer, recorded: dict[str, str]) -> tuple[list[str], list[str]]:
+    """Find stale and unrecorded pins in manifest order."""
+    stale: list[str] = []
+    unknown: list[str] = []
+    for name, entry in mat.load_manifest().items():
+        if entry.origin == "github":
+            pin = entry.commit or ""
+        elif entry.origin == "installer":
+            pin = entry.version or ""
+        else:
+            continue
+        if not pin:
+            continue
+        seen = recorded.get(name)
+        if seen is None:
+            unknown.append(name)
+        elif seen != pin:
+            stale.append(f"{name} (manifest {pin[:12]}, materialized {seen[:12]})")
+    return stale, unknown
+
+
 def check_skills_pin_freshness(vault_data: Path, home: Path) -> CheckOutcome:
     """The library must hold the manifest's pin, not a stale fetch's bytes.
 
@@ -345,22 +366,7 @@ def check_skills_pin_freshness(vault_data: Path, home: Path) -> CheckOutcome:
             message=t("The skill version record cannot be read or is invalid."),
             action=t("Inspect and repair installed-skill-versions.json before syncing skills."),
         )
-    stale: list[str] = []
-    unknown: list[str] = []
-    for name, entry in mat.load_manifest().items():
-        if entry.origin == "github":
-            pin = entry.commit or ""
-        elif entry.origin == "installer":
-            pin = entry.version or ""
-        else:
-            continue
-        if not pin:
-            continue
-        seen = recorded.get(name)
-        if seen is None:
-            unknown.append(name)
-        elif seen != pin:
-            stale.append(f"{name} (manifest {pin[:12]}, materialized {seen[:12]})")
+    stale, unknown = _compare_skill_pins(mat, recorded)
 
     if stale:
         return CheckOutcome(
