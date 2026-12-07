@@ -46,6 +46,9 @@ def _register_utilities(sub) -> None:
 def _register_update_notifier(tsub) -> None:
     """A retired verb that stays as a no-op: shell hooks and boot tasks written by older engines still call it."""
     q = tsub.add_parser("update-notifier")
+    # The flags those hooks pass: refusing them as typos would print an error at every shell start.
+    for flag in ("--shell-check", "--boot", "--force"):
+        q.add_argument(flag, action="store_true", help=argparse.SUPPRESS)
     q.set_defaults(func=lambda args: 0)
 
 
