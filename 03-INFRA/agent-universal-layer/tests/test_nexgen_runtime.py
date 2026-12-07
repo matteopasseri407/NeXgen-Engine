@@ -167,9 +167,49 @@ def test_a_stale_stamp_does_not_survive_a_rebuild_that_fails(tmp_path):
     assert not (rt / runtime.STAMP_NAME).exists()  # the old stamp would vouch for a half-rebuilt environment
 
 
-def test_a_system_without_venv_support_says_what_to_install(tmp_path):
+def test_a_system_without_venv_support_says_what_to_install(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.sys, "platform", "linux")
     with pytest.raises(runtime.RuntimeProvisionError, match="python3-venv"):
         runtime.ensure_runtime(tmp_path / "runtime", _checkout(tmp_path), run=FakeRun(venv_rc=1), log=lambda _l: None)
+
+
+def test_windows_creation_failure_does_not_recommend_debian_package(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.sys, "platform", "win32")
+    with pytest.raises(runtime.RuntimeProvisionError) as exc_info:
+        runtime.ensure_runtime(tmp_path / "runtime", _checkout(tmp_path), run=FakeRun(venv_rc=1), log=lambda _l: None)
+    msg = str(exc_info.value)
+    assert "Debian" not in msg and "python3-venv" not in msg
+    assert "winget" in msg or "python.org" in msg
+
+
+def test_windows_create_environment_avoids_sealed_windowsapps_executable(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.sys, "platform", "win32")
+    monkeypatch.setattr(
+        runtime.sys,
+        "executable",
+        r"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.12_x\python.exe",
+    )
+    monkeypatch.setattr(
+        runtime.sys,
+        "_base_executable",
+        r"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.12_x\python.exe",
+        raising=False,
+    )
+    monkeypatch.setattr(
+        runtime.shutil,
+        "which",
+        lambda name: r"C:\Users\u\AppData\Local\Microsoft\WindowsApps\python.EXE" if name == "python" else None,
+    )
+    cmd = runtime._create_environment(None, None, tmp_path / "rt")
+    assert "Program Files\\WindowsApps" not in cmd[0]
+
+
+def test_ensure_runtime_wraps_oserror_in_provision_error(tmp_path):
+    def boom(*_a, **_k):
+        raise FileNotFoundError("[WinError 2] missing")
+
+    with pytest.raises(runtime.RuntimeProvisionError, match="could not create"):
+        runtime.ensure_runtime(tmp_path / "runtime", _checkout(tmp_path), run=boom, log=lambda _l: None)
 
 
 # ---------------------------------------------------------------- the launchers
@@ -505,7 +545,8 @@ def test_a_venv_without_pip_is_repaired_once_with_ensurepip(tmp_path):
     assert (tmp_path / "runtime" / runtime.STAMP_NAME).is_file()
 
 
-def test_a_venv_whose_pip_cannot_be_bootstrapped_names_the_fix_and_the_path(tmp_path):
+def test_a_venv_whose_pip_cannot_be_bootstrapped_names_the_fix_and_the_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime.sys, "platform", "linux")
     runtime_dir = tmp_path / "runtime"
     with pytest.raises(runtime.RuntimeProvisionError) as raised:
         runtime.ensure_runtime(runtime_dir, _checkout(tmp_path), run=PipLessRun(ensurepip_rc=1), log=lambda _l: None)
