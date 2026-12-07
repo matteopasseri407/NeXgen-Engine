@@ -14,7 +14,7 @@ One word per server and per skill.
 | --- | --- | --- |
 | `core` | Shipped with the engine. | `nexgen update`: the engine carries it. |
 | `yours` | Lives in your Vault or on your disk. | You. Nothing else touches it. |
-| `third-party` | Someone else's package, repository or service. | `nexgen mcp bump` / `nexgen skills bump`, after the guardian has looked at it. |
+| `third-party` | Someone else's package, repository or service. | `nexgen mcp update` / `nexgen skills update`, after the guardian has looked at it. |
 
 A server is judged by how it starts. A package launcher (`npx`, `uvx`, `docker`, ...) is third-party whatever it is
 handed as arguments; a path under `${AGENT_ENGINE_ROOT}` or a `nexgen-*` command is core; a path in your Vault or an
@@ -44,8 +44,28 @@ data under `extensions`.
 
 ## Updating
 
-`nexgen mcp bump` and `nexgen skills bump` are the same command. It shows every update the guardian cleared, in plain
-words, and asks once. Updates that need a human look stay held and are never touched.
+`nexgen skills update [name...]` and `nexgen mcp update [name...]` look at upstream now, apply every update the
+guardian cleared, and print what happened: what moved (from, to), what waits for a person with the exact command that
+moves it, what the publisher withdrew, what was put back and why, and whether the other machines were given the
+change. They never ask a question, so a bot in a chat can run them. `--json` prints the same summary as JSON,
+`--check` only looks and writes nothing, `--show <name>` prints what would change for one item (versions, files,
+lines and the text of the change), `--approve <name>` also applies a held item after a person said yes (and records who,
+when and from which version to which), and `--undo <name>` takes an item back to the version before its last update.
+`bump` still works, hidden, as the same command.
+
+An approval lifts a hold that asks for a read: a touched script, a bigger diff, a minor or major version. It never
+lifts what points at tampering: an unreachable commit, rewritten history, a link or an executable file inside the
+skill, a new script or hook wiring. That stays refused, with the reason, and is edited by hand if you still want it.
+
+The hourly watch does the same for what the guardian cleared (`auto` and `batch`), and writes the same summary into
+`third-party-last-update.json` next to the other state files; `nexgen info --json` and the doctor read it. One setting,
+`NEXGEN_THIRDPARTY_AUTO`, chooses what moves by itself: `all` (the default), `auto` (only byte-identical changes) or
+`off`. It never notifies; whoever asks reads the summary. After an update the two manifests are published through the
+same route as `nexgen vault push`, so the other machines receive the pin; `NEXGEN_THIRDPARTY_PUBLISH=0` switches that
+off. If publishing fails, the update stays and the summary says `published: false` and how to finish.
+
+Before and after moving pins the doctor checks about skills and MCP are photographed: if one got worse, every pin goes
+back and the item is listed as put back, and it is not retried until a person approves it.
 
 For MCP servers it does one thing more before keeping the change: it starts each server whose pin moved, exactly as
 the CLIs would, and checks that it lists tools. If one does not work, every pin goes back where it was and the CLIs'
@@ -61,8 +81,8 @@ command that moves it. Ask that command before asking anything else.
 | Policy it prints | What it means | How it moves |
 | --- | --- | --- |
 | `moves by itself` | The bytes are identical between the old pin and the new one, so nothing can change. | The hourly watch raises it and commits. Nothing to do. |
-| `waits for your yes` | Prose only, a descendant commit, or an npm patch: safe-shaped and small. | `nexgen skills bump`, one yes for all of them. |
-| `needs a look first` | A new script, a hook touched, a minor or major version, a rewritten history, or a version its publisher withdrew. | **No command raises it.** Read what changed, then edit the pin in the file the line names. |
+| `waits for your yes` | Prose only, a descendant commit, or an npm patch: safe-shaped and small. | `nexgen skills update` / `nexgen mcp update`; the hourly watch applies it too unless `NEXGEN_THIRDPARTY_AUTO` says otherwise. |
+| `needs a look first` | A new script, a hook touched, a minor or major version, a rewritten history, or a version its publisher withdrew. | Read it with `update --show <name>`, then `update --approve <name>`. A tampering sign is refused even then: edit the pin in the file the line names. |
 | `by hand, where it runs` | A component inside a module: the n8n image, the Playwright launcher. | Replace it where it runs, after trying it. The engine never rewrites these. |
 | `floating, no pin` | An `npx` server with no `package@version`, or an endpoint somebody else serves (`mcp.vercel.com`). | It already changes without anyone deciding. Served by its owner, or pin a version to take that back. |
 
@@ -73,8 +93,8 @@ Three things that surprise people:
 - **A newer version is not an approved update.** The dependency watch only says that something moved; the guardian
   decides whether the move is boring. `nexgen info` counts what moved, so its number can be larger than the number of
   things waiting for you.
-- **`nexgen skills bump` doing nothing is an answer, not a failure.** It prints how many items stay held, and
-  `nexgen thirdparty status` says what each of them needs.
+- **`nexgen skills update` doing nothing is an answer, not a failure.** It lists what stays held and the command for
+  each, and `nexgen thirdparty status` says what each item needs.
 
 `nexgen doctor` carries one line for all of it: how many updates are cleared and waiting for a yes (with the command
 that applies them), or how many need a look. It is never red because of a pending update, and `doctor -v` prints it.
@@ -92,7 +112,7 @@ change upstream before this engine does.
   bytes are refused. A machine without Node clones the repository at the pin, exactly as before; a tool that is absent,
   fails or answers with another commit costs nothing, because the clone follows. The tool's `update` is not used: it
   moves its own installs and its own agent directories, so it would be a second writer of the same bytes. The mover
-  stays `nexgen skills bump`.
+  stays `nexgen skills update`.
 - **A plugin** belongs to the harness that installed it, and the engine reports it instead of copying the update:
   `nexgen thirdparty status` ends with the plugins Claude Code, Codex and Antigravity report through their own
   `plugin list --json`, each with the command that moves it (`claude plugin update <plugin>`,
