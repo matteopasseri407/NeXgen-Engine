@@ -2805,4 +2805,12 @@ MESSAGES: dict[str, str] = {
     'SECURITY & DIAGNOSTICS': 'SICUREZZA E DIAGNOSI',
     'Secrets Store': 'Chiavi',
     'Health/Doctor': 'Salute',
+    'Fix what the message says, then run the same command again.': 'Correggi ciò che dice il messaggio, poi rilancia lo stesso comando.',
+    "List the servers on trial with 'nexgen mcp trials'.": "Elenca i server in prova con 'nexgen mcp trials'.",
+    '{name}: the trial would end. Nothing was written.': '{name}: la prova finirebbe. Non è stato scritto niente.',
+    '{name} would be on trial for {hours:g}h on this machine only. Nothing was written.': '{name} sarebbe in prova per {hours:g} ore solo su questa macchina. Non è stato scritto niente.',
+    "Run 'nexgen doctor' to see what is wrong, then run 'nexgen mcp check' again.": "Lancia 'nexgen doctor' per vedere cosa non va, poi rilancia 'nexgen mcp check'.",
+    'Stopped at the time limit of {seconds:g}s with checks left.': 'Fermato al tetto di tempo di {seconds:g} secondi con controlli ancora da fare.',
+    "{count} check(s) failed: see 'results'.": "{count} controlli falliti: vedi 'results'.",
+    'With --json: the most the whole check may take (default 300 seconds)': "Con --json: il tempo massimo dell'intero controllo (predefinito 300 secondi)",
 }

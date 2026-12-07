@@ -29,12 +29,13 @@ HIDDEN_WRITES = frozenset({
     ("role", "set"), ("deploy", "vault-mcp"), ("modules", "set"), ("modules", "add"),
     ("modules", "remove"), ("stack", "up"), ("pull",), ("guard",), ("runtime", "ensure"),
     ("vault", "publish"), ("publish",), ("skills", "bump"), ("mcp", "bump"),
+    ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
 })
 HIDDEN_READS = frozenset({
     ("runtime", "check"), ("tool", "now"), ("maintainer", "status"), ("preflight",),
     ("upgrades",), ("inventory",), ("vault", "lifecycle"), ("skills", "find"), ("skills", "show"),
     ("skills", "path"), ("skills", "validate"), ("stack", "status"), ("stack", "logs"),
-    ("modules", "list"), ("mcp", "trials"), ("mcp", "list"), ("thirdparty", "status"),
+    ("modules", "list"), ("mcp", "trials"), ("mcp", "list"), ("mcp", "check"), ("thirdparty", "status"),
     ("council",), ("quota",), ("models",), ("openclaw",),
     ("vault",), ("skills",), ("stack",), ("deploy",), ("modules",), ("tool",),
     ("thirdparty",), ("role",), ("team",), ("orca",), ("secret",),
@@ -62,10 +63,6 @@ TODO_WRITES = {
     ("skills", "index"): "Regenerates a skill index.",
     ("stack", "down"): "Stops containers and needs a real preview and result.",
     ("tool", "update-notifier"): "Changes the update notification setup.",
-    ("mcp", "try"): "Creates and applies a trial configuration.",
-    ("mcp", "promote"): "Promotes a trial into the manifest.",
-    ("mcp", "drop"): "Removes a trial and its rendered configuration.",
-    ("mcp", "check"): "Runs connector processes and needs a safe bounded preview.",
     ("maintainer", "register"): "Changes maintainer identity and trust configuration.",
 }
 
