@@ -9,6 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from nexgen_core.checks import retired_leftover_checks
+
 if TYPE_CHECKING:
     from nexgen_core.doctor import Doctor
 
@@ -155,6 +157,7 @@ def identity_and_secret_checks(u, run, doc: Doctor) -> None:
     # Desktop apps that share a config with their CLI.
     run("desktop.codex_version_skew", u.check_codex_desktop_skew)
     run("desktop.browser_extension", lambda: u.check_browser_extension_token(vault, home))
+    retired_leftover_checks.register(run, doc)
 
 
 def run_harness_checks(u, run, home: Path, engine_root: Path, vault: Path) -> None:

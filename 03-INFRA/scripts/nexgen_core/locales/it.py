@@ -56,6 +56,36 @@ MESSAGES: dict[str, str] = {
     "This is how an alert from the engine looks on this screen.":
         "Ecco come appare un avviso del motore su questo schermo.",
 
+    # --- Quello che la 4.0 ha ritirato e un aggiornamento toglie o nomina --
+    'OpenClaw: removed the hourly job {name}, which ran a command the engine no longer has':
+        'OpenClaw: tolto il job orario {name}, che lanciava un comando che il motore non ha più',
+    "OpenClaw: removed the engine's old plugin from {path}; restart the OpenClaw gateway if it is running":
+        'OpenClaw: tolto il vecchio plugin del motore da {path}; se il gateway di OpenClaw è acceso, riavvialo',
+    "OpenClaw: removed the engine's old plugin folder {path}":
+        'OpenClaw: tolta la vecchia cartella del plugin del motore {path}',
+    'Could not remove what an older version left for {name} ({error})':
+        'Non sono riuscito a togliere quello che una versione vecchia ha lasciato per {name} ({error})',
+    "{path} does not say it is the engine's plugin, so it was left in place":
+        "{path} non risulta essere il plugin del motore, quindi è rimasto dov'è",
+    "If you did not put it there, delete {path} and its 'nexgen' lines under plugins in {config}.":
+        "Se non l'hai messo tu, cancella {path} e le sue righe 'nexgen' sotto plugins in {config}.",
+    '{path} could not be read, so the old plugin was not removed':
+        '{path} non si legge, quindi il vecchio plugin non è stato tolto',
+    "Remove 'nexgen' from plugins.allow and plugins.entries in {config}, then run 'nexgen sync'.":
+        "Togli 'nexgen' da plugins.allow e plugins.entries in {config}, poi lancia 'nexgen sync'.",
+    'the old NeXgen plugin is still installed':
+        'il vecchio plugin di NeXgen è ancora installato',
+    "Run 'nexgen sync', then restart the OpenClaw gateway.":
+        "Lancia 'nexgen sync', poi riavvia il gateway di OpenClaw.",
+    'the hourly job {name} could not be removed ({reason})':
+        'il job orario {name} non è stato tolto ({reason})',
+    "Run 'openclaw cron list --all', then 'openclaw cron rm <id>' for the job {name}.":
+        "Lancia 'openclaw cron list --all', poi 'openclaw cron rm <id>' per il job {name}.",
+    'OpenClaw still carries pieces of an older NeXgen: {items}.':
+        'OpenClaw ha ancora pezzi di un NeXgen vecchio: {items}.',
+    'OpenClaw carries nothing from an older NeXgen':
+        'OpenClaw non ha niente di un NeXgen vecchio',
+
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":
         "Mostrami come appare un avviso su questo schermo",

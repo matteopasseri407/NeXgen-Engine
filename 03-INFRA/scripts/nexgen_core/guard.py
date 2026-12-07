@@ -44,6 +44,7 @@ from nexgen_core.paths import (
     resolve_vault_data,
 )
 from nexgen_core.renderer import McpRenderer
+from nexgen_core import retired_leftovers
 from nexgen_core.scheduler import install_scheduler
 from nexgen_core.skills import SkillMaterializer
 
@@ -195,6 +196,7 @@ class GuardRunner:
         if mode == GuardMode.APPLY:  # before the render, and before the launchers phase removes the 3.4.0 trace
             actions += browser_mode.choose_on_upgrade(self.vault_data, self.home)
         failed = self._run_phases(actions, branch, skip_mcp)
+        retired_leftovers.retire(self.home, self.state_dir, actions.append)
         self._phase_liveness(actions, is_guard, mode, failed)
         return self._cycle_result(mode, actions, failed)
 
