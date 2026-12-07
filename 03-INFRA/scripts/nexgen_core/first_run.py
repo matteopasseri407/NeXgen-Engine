@@ -139,6 +139,15 @@ def _memory_gb() -> int | None:
         return None
 
 
+def _fill_in_section(text: str, section: str, pattern: re.Pattern[str], make) -> tuple[str, int]:
+    """`text` with the placeholders of `pattern` filled inside one section only, and how many were."""
+    start, end = _section_bounds(text, section)
+    if start < 0:
+        return text, 0
+    body, count = pattern.subn(make, text[start:end])
+    return text[:start] + body + text[end:], count
+
+
 def _write_profile(
     vault_root: Path,
     *,
@@ -173,24 +182,14 @@ def _write_profile(
 
     # Same field name, two sections, two different meanings.
     host_pattern = re.compile(rf"^(- \*\*Primary workstation\*\*: ){_PLACEHOLDER}.*$", re.MULTILINE)
-    start, end = _section_bounds(text, "Host Awareness")
-    if start >= 0:
-        body, host_count = host_pattern.subn(
-            lambda m: f"{m.group(1)}`{describe_host()}`.", text[start:end]
-        )
-        text = text[:start] + body + text[end:]
-        if host_count:
-            filled.append("host")
+    text, host_count = _fill_in_section(text, "Host Awareness", host_pattern, lambda m: f"{m.group(1)}`{describe_host()}`.")
+    if host_count:
+        filled.append("host")
 
     vault_pattern = re.compile(rf"^(- \*\*Primary workstation\*\*: ){_PLACEHOLDER}", re.MULTILINE)
-    start, end = _section_bounds(text, "Knowledge Vault")
-    if start >= 0:
-        body, path_count = vault_pattern.subn(
-            lambda m: f"{m.group(1)}`{vault_root}`", text[start:end]
-        )
-        text = text[:start] + body + text[end:]
-        if path_count:
-            filled.append("vault path")
+    text, path_count = _fill_in_section(text, "Knowledge Vault", vault_pattern, lambda m: f"{m.group(1)}`{vault_root}`")
+    if path_count:
+        filled.append("vault path")
 
     if not filled:
         return False, t("Profile already filled in: left untouched.")
