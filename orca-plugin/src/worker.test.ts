@@ -183,7 +183,7 @@ const MCP_PLAN = JSON.stringify({ rows: [{ server: 'firecrawl', cells: { claude:
 
 test('elenco: con la 4.0 gli interruttori sono accesi e le skill dicono le loro CLI', async () => {
   await withEngine([{ match: 'info', out: INFO_NEW }, { match: 'mcp plan', out: MCP_PLAN }], async (ask) => {
-    const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+    const result = (await ask('strumenti.get', { details: true })) as import('./types').Strumenti
     assert.equal(result.switches.available, true)
     assert.deepEqual(result.skills[0]?.cells, { claude: 'on', codex: 'on', opencode: 'off', antigravity: 'off', dsh: 'off', openclaw: 'off' })
     assert.equal(result.rows[0]?.cells.codex, 'request')
@@ -244,10 +244,12 @@ test('elenco: legge le CLI dinamiche da plan --json (per_cli) oltre le quattro b
   )
 })
 
-test('un piano con per_cli vuoto non produce le quattro CLI di ripiego', async () => {
-  await withEngine([{ match: 'info --json', out: INFO_NEW }, { match: 'mcp plan', out: MCP_PLAN }, { match: 'plan --json', out: JSON.stringify({ per_cli: {} }) }], async (ask) => {
+test('le CLI sono quelle che il motore nomina, non le sei di ripiego', async () => {
+  const info = JSON.stringify({ version: '4.0.0', extensions: { mcp: [{ name: 'firecrawl', placement: { claude: 'direct', dsh: 'absent' } }], skills: [] } })
+  await withEngine([{ match: 'info --json', out: info }], async (ask) => {
     const result = await ask('strumenti.get', {}) as import('./types').Strumenti
-    assert.deepEqual(result.clis, [])
+    assert.deepEqual(result.clis.map((cli) => cli.key), ['claude', 'dsh'])
+    assert.deepEqual(result.rows[0]?.cells, { claude: 'on', dsh: 'off' })
   })
 })
 
@@ -359,7 +361,7 @@ test('elenco: legge le chiavi mancanti da secret status --json (solo nomi)', asy
       { match: 'secret status', out: JSON.stringify({ ok: true, changed: false, missing: [{ name: 'FIRECRAWL_API_KEY', used_by: ['firecrawl'] }], present: 1 }) }
     ],
     async (ask) => {
-      const result = (await ask('strumenti.get', undefined)) as import('./types').Strumenti
+      const result = (await ask('strumenti.get', { details: true })) as import('./types').Strumenti
       assert.deepEqual(result.missingKeys, [{ name: 'FIRECRAWL_API_KEY', usedBy: ['firecrawl'] }])
     }
   )

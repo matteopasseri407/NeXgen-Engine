@@ -162,10 +162,10 @@ const MIN = 60_000
 
 export const COMMANDS = {
   // Letture: non cambiano niente.
-  info: spec('nexgen info --json', false, 25_000, () => ['info', '--json']),
-  doctor: spec('nexgen doctor --json --summary', false, 25_000, () => ['doctor', '--json', '--summary']),
-  plan: spec('nexgen plan --json', false, 15_000, () => ['plan', '--json']),
-  mcpPlan: spec('nexgen mcp plan --json', false, 20_000, () => ['mcp', 'plan', '--json']),
+  info: spec('nexgen info --json --no-doctor', false, 60_000, () => ['info', '--json', '--no-doctor']),
+  doctor: spec('nexgen doctor --json --summary', false, 60_000, () => ['doctor', '--json', '--summary']),
+  plan: spec('nexgen plan --json', false, 45_000, () => ['plan', '--json']),
+  mcpPlan: spec('nexgen mcp plan --json', false, 30_000, () => ['mcp', 'plan', '--json']),
   updateCheck: spec('nexgen update --check --json', false, 40_000, () => ['update', '--check', '--json']),
   skillsCheck: spec('nexgen skills update --check --json', false, 40_000, () => [
     'skills',
@@ -179,8 +179,8 @@ export const COMMANDS = {
     '--check',
     '--json'
   ]),
-  orcaPlan: spec('nexgen orca plan --json', false, 20_000, () => ['orca', 'plan', '--json']),
-  secretStatus: spec('nexgen secret status --json', false, 15_000, () => ['secret', 'status', '--json']),
+  orcaPlan: spec('nexgen orca plan --json', false, 45_000, () => ['orca', 'plan', '--json']),
+  secretStatus: spec('nexgen secret status --json', false, 30_000, () => ['secret', 'status', '--json']),
   skillsShow: spec('nexgen skills update --show NOME --json', false, 30_000, (name: string) => [
     'skills',
     'update',

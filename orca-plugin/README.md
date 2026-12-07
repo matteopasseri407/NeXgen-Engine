@@ -7,7 +7,18 @@ Due pannelli nella barra laterale destra di Orca, e un worker che parla con il m
   C'è anche la Preparazione di Orca: i passi di `nexgen orca plan`, ognuno fatto, da fare o non necessario qui, con la riga da copiare quando tocca alla persona. Nessun bottone crea bot: i bot nascono solo dalla scheda di Orca.
 - `NeXgen: strumenti` mostra un elenco di server MCP e skill, con un interruttore per ogni CLI restituita dal motore. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
 
-La versione 0.3.0 richiede una nuova approvazione in Orca. Version 0.3.0 requires a new approval in Orca.
+La versione 0.3.1 richiede una nuova approvazione in Orca. Version 0.3.1 requires a new approval in Orca.
+
+## Quanto pesa
+
+All'apertura ogni pannello lancia un solo comando leggero (`nexgen info --json --no-doctor`), lo stesso per i due.
+Controllo della macchina, aggiornamenti in rete, passi per Orca e chiavi mancanti partono solo con il loro bottone.
+I comandi vanno uno alla volta, ognuno con un tetto di tempo, e le letture restano in memoria cinque minuti; **Rileggi** le rifà.
+
+## Motore più vecchio del pannello
+
+Se il motore non conosce la lettura di apertura (3.4.0 e precedenti), i due pannelli mostrano una riga sola: aggiorna NeXgen Engine con `nexgen update`.
+Gli interruttori si accendono dalla 4.0.
 
 L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una volta sola, con le CLI in colonna.
 
@@ -16,6 +27,7 @@ L'idea: Orca oggi mostra lo stesso connettore una volta per CLI. Qui compare una
 - `orca-plugin.json`: manifest, due pannelli e una impostazione (`nexgenPath`).
 - `src/worker.ts`: `export default function activate(orca)`; risponde alle richieste dei pannelli.
 - `src/nexgen.ts`: trova l'eseguibile `nexgen`, lancia i comandi del motore con un timeout e legge la loro risposta JSON.
+- `src/launch.ts`: l'unico punto che avvia un processo. Su Windows salta il `nexgen.cmd` e avvia il Python del motore con la console nascosta; allo scadere del tetto di tempo ferma anche i figli.
 - `src/panels/*.tsx`: i due pannelli, con i componenti di Orca.
 - `src/protocol.ts`: le forme delle richieste, condivise da pannelli e worker.
 - `src/*.test.ts(x)`, `src/panels/*.check.ts`: test e scenari di resa.
@@ -44,7 +56,7 @@ I nomi di server, skill e CLI che arrivano dal motore vengono controllati prima 
 
 Comandi che leggono soltanto:
 
-    nexgen info --json
+    nexgen info --json --no-doctor
     nexgen doctor --json --summary
     nexgen plan --json
     nexgen mcp plan --json
@@ -83,9 +95,9 @@ Sostituisci i segnaposto con i dati reali, senza scrivere valori segreti in chat
 
 | Azione del pannello | Frase da scrivere al bot | Comando |
 | --- | --- | --- |
-| Stato e controllo macchina | Mostrami stato e controllo NeXgen. | `nexgen info --json`, `nexgen doctor --json --summary`, `nexgen plan --json` |
+| Stato e controllo macchina | Mostrami stato e controllo NeXgen. | `nexgen info --json --no-doctor`, `nexgen doctor --json --summary`, `nexgen plan --json` |
 | Preparazione Orca | Mostrami i passi per preparare Orca. | `nexgen orca plan --json` |
-| Elenco strumenti e chiavi mancanti | Mostrami server, skill e nomi delle chiavi mancanti. | `nexgen mcp plan --json`, `nexgen info --json`, `nexgen secret status --json` |
+| Elenco strumenti e chiavi mancanti | Mostrami server, skill e nomi delle chiavi mancanti. | `nexgen info --json --no-doctor`, `nexgen mcp plan --json`, `nexgen secret status --json` |
 | Accendi o spegni un server | Anteprima, poi chiedimi conferma per accendere o spegnere NOME su CLI. | `nexgen mcp target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
 | Accendi o spegni una skill | Anteprima, poi chiedimi conferma per accendere o spegnere la skill NOME su CLI. | `nexgen skill target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
 | Aggiungi un server MCP | Prepara il server NOME con comando o indirizzo e CLI indicate, mostrami l'anteprima e chiedimi conferma. | `nexgen mcp add NOME --targets CLI --command COMANDO --json --dry-run`, poi senza `--dry-run`; per HTTP usa `--url INDIRIZZO` |

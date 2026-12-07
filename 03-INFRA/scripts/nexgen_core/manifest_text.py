@@ -30,6 +30,11 @@ def entry_span(text: str, name: str) -> tuple[int, int] | None:
     return match.start(), end
 
 
+def set_entry_flag(text: str, name: str, key: str, value: bool) -> str | None:
+    """The manifest text with one true/false field of one entry set, or None if it cannot be done safely."""
+    return _set_field(text, name, key, "true" if value else "false", ("true", "false"))
+
+
 def set_entry_list(text: str, name: str, key: str, values: list[str]) -> str | None:
     """The manifest text with one list field of one entry set, or None if it cannot be done safely.
 
@@ -39,6 +44,11 @@ def set_entry_list(text: str, name: str, key: str, values: list[str]) -> str | N
     map -- is refused instead of guessed at, and the caller sends the person to
     edit it by hand. A missing field is inserted at the end of the entry.
     """
+    return _set_field(text, name, key, _flow_list(values), ("[",))
+
+
+def _set_field(text: str, name: str, key: str, rendered: str, owned: tuple[str, ...]) -> str | None:
+    """Replace or insert one field of one entry; `owned` is how the value being replaced may start."""
     span = entry_span(text, name)
     if span is None:
         return None
@@ -49,20 +59,21 @@ def set_entry_list(text: str, name: str, key: str, values: list[str]) -> str | N
         match = key_re.match(line.rstrip("\r\n"))
         if not match:
             continue
-        if match.group(1).strip() and not match.group(1).strip().startswith("["):
+        old = match.group(1).strip()
+        if old and not old.startswith(owned):
             return None
         stop = index + 1
         while stop < len(lines) and lines[stop].startswith("      "):
             stop += 1
         ending = "\r\n" if line.endswith("\r\n") else "\n"
-        lines[index:stop] = [f"    {key}: {_flow_list(values)}{ending}"]
+        lines[index:stop] = [f"    {key}: {rendered}{ending}"]
         return text[:start] + "".join(lines) + text[end:]
     insert_at = len(lines)
     while insert_at > 1 and lines[insert_at - 1].strip() == "":
         insert_at -= 1
     if not lines[insert_at - 1].endswith(("\n", "\r")):
         lines[insert_at - 1] += "\n"
-    lines.insert(insert_at, f"    {key}: {_flow_list(values)}\n")
+    lines.insert(insert_at, f"    {key}: {rendered}\n")
     return text[:start] + "".join(lines) + text[end:]
 
 

@@ -3,7 +3,7 @@
 // in types.ts, e nient'altro.
 import { needsFour, pick } from './i18n'
 import type { Lang } from './i18n'
-import type { EngineUpdate, MissingKey, OrcaStep, Switches, TargetPayload, ThirdCheck, ThirdItem, UpdateStep } from './types'
+import type { DoctorLine, EngineUpdate, MissingKey, OrcaStep, Switches, TargetPayload, ThirdCheck, ThirdItem, UpdateStep } from './types'
 
 type Obj = Record<string, unknown>
 
@@ -84,6 +84,35 @@ export function readSecretStatus(json: unknown): MissingKey[] | null {
     out.push({ name, usedBy })
   }
   return out
+}
+
+/**
+ * `doctor --json --summary` risponde con `passed`, `fail`, `warn` e `problems`; il motore 3.4
+ * stampava il rapporto intero (`ok_count`, `broken`, `warnings`). Null se non è nessuno dei due.
+ */
+export function readDoctor(raw: string): DoctorLine | null {
+  let obj: Obj | null
+  try {
+    obj = asObject(JSON.parse(raw))
+  } catch {
+    return null
+  }
+  if (!obj) return null
+  const count = (...keys: string[]): number => {
+    const found = keys.map((key) => obj?.[key]).find((value) => typeof value === 'number')
+    return typeof found === 'number' ? found : 0
+  }
+  if (typeof obj.passed !== 'number' && typeof obj.ok_count !== 'number') return null
+  const lists = [obj.problems, obj.broken, obj.warnings].map((list) => (Array.isArray(list) ? list : []))
+  const first = asObject(lists.find((list) => list.length > 0)?.[0])
+  return {
+    healthy: obj.healthy === true || obj.ok === true,
+    ok: count('passed', 'ok_count'),
+    broken: count('fail', 'broken_count'),
+    warnings: count('warn', 'warning_count'),
+    undetermined: count('undetermined', 'undetermined_count'),
+    first: first ? { message: firstString(first, ['message']) ?? '', action: firstString(first, ['action']) ?? '' } : null
+  }
 }
 
 /** La major di una versione come "4.0.1" o "v3.4.0"; null se non si legge. */
