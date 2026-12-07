@@ -17,32 +17,32 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | The person asks | You run |
 |---|---|
 | set this machine up for the first time | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes |
-| status, health | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`) |
-| what is out of line | `nexgen plan --json` |
+| status, health, what is out of line | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`); `nexgen plan --json` |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
 | is there an engine update | `nexgen update --check --json`, then `nexgen update --yes --json` after a yes |
-| are third-party skills out of date | `nexgen skills update --check --json` |
-| are third-party MCP servers out of date | `nexgen mcp update --check --json` |
+| are third-party skills or servers out of date | `nexgen skills update --check --json`, `nexgen mcp update --check --json` |
 | what a held third-party update changes | `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
 | update third-party skills or servers | `nexgen skills update --json` (or `nexgen mcp update --json`); a held one only after a yes: `--approve <name>` |
-| which MCP servers, and where | `nexgen mcp plan --json` |
-| turn an MCP server on or off for a CLI | `nexgen mcp target <name> --cli <cli> on\|off --json` |
-| add an MCP server | `nexgen mcp add ... --dry-run --json` first, then without `--dry-run` |
-| remove an MCP server | `nexgen mcp remove <name> --json` |
-| which skills, and where | `nexgen skills list --json` |
-| turn a skill on or off for a CLI | `nexgen skills target <name> --cli <cli> on\|off --json` |
+| which MCP servers or skills, and where | `nexgen mcp plan --json`, `nexgen skills list --json` |
+| turn an MCP server or a skill on or off for a CLI | `nexgen mcp target <name> --cli <cli> on\|off --json`, `nexgen skills target <name> --cli <cli> on\|off --json` |
+| add or remove an MCP server | `nexgen mcp add ... --dry-run --json` first, then without `--dry-run`; `nexgen mcp remove <name> --json` |
+| try a server first, then keep or end it | `nexgen mcp try ... --dry-run --json`, then without; `nexgen mcp promote <name> --json` or `nexgen mcp drop <name> --json` |
+| do the MCP servers really answer | `nexgen mcp check --json` |
+| rebuild skills, or follow the engine's own | `nexgen skills sync --dry-run --json`, `nexgen skills index --dry-run --json`, `nexgen skills adopt --json`; then without `--dry-run` after a yes |
+| stop the connector services | `nexgen stack down --dry-run --json`, then without after a yes |
+| take a CLI's own servers into the manifest | `nexgen import --from <cli> --json`, then add `--apply` after a yes |
+| what the sync set aside | `nexgen vault quarantine --json`; delete only after a yes: `nexgen vault quarantine --delete <branch> --yes --json` |
+| change which remote leads the Vault | `nexgen config authoritative_remote <name> --dry-run --json`, then without after a yes |
 | which keys are missing | `nexgen secret status --json` |
 | publish the Vault | `nexgen vault push --dry-run --json`, then `nexgen vault push --json` after a yes |
 | tidy the notes | `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
-| the team of bots | `nexgen team plan --json`, then `nexgen team offer` |
-| prepare Orca | `nexgen orca plan --json`, then each step with a yes |
+| the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer`; `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine | `nexgen local status --json` |
 | use or free a local model | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
 
-Turning something on or off, adding or removing a server, aligns what it
-touched at once: read `applied`. If it is false, say its `reason` and run its
-`remedy` (`nexgen sync`). For several changes in a row add `--no-sync` to each,
-then run `nexgen sync` once.
+Turning on or off, adding or removing aligns at once: read `applied`; if false,
+say its `reason` and run its `remedy`. For several changes in a row add
+`--no-sync` to each, then run `nexgen sync` once.
 
 ## Every command that writes
 
