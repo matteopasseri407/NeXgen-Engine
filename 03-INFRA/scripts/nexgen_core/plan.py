@@ -22,6 +22,7 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from nexgen_core import __version__
 from nexgen_core.git_ops import (
@@ -31,6 +32,7 @@ from nexgen_core.git_ops import (
     resolve_remotes,
 )
 from nexgen_core.i18n import t
+from nexgen_core.mcp_placement import CLIS
 from nexgen_core.paths import (
     antigravity_config,
     claude_config,
@@ -56,6 +58,8 @@ class SyncPlan:
     in_sync: list[str] = field(default_factory=list)
     needs_attention: list[str] = field(default_factory=list)
     not_checked: list[str] = field(default_factory=list)
+    #: Per CLI: whether its own files match, and the lines that say what differs (`nexgen plan --json`).
+    per_cli: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @property
     def drift(self) -> bool:
@@ -75,6 +79,7 @@ class SyncPlan:
             "in_sync": list(self.in_sync),
             "needs_attention": list(self.needs_attention),
             "not_checked": list(self.not_checked),
+            "per_cli": self.per_cli,
         }
 
 
@@ -160,6 +165,38 @@ def _probe(outcome) -> tuple[str, str] | None:
     return "in_sync", line
 
 
+def _per_cli_alignment(vault: Path, home: Path, engine: Path) -> dict[str, dict[str, Any]]:
+    """Whether each CLI's own files match, with the lines that say what would change.
+
+    Read-only through the same writers apply would run: `pending_changes` for
+    the MCP configuration, and the declared skill views for the views. One row
+    per CLI, so a bot can answer "is Codex aligned" instead of reading the whole
+    plan.
+    """
+    from nexgen_core.renderer import McpRenderer
+    from nexgen_core.skills import SkillMaterializer
+
+    renderer = McpRenderer(vault_data=vault, engine_root=engine, home=home)
+    mat = SkillMaterializer(vault_data=vault, engine_root=engine, home=home)
+    desired = mat.desired()
+    rows: dict[str, dict[str, Any]] = {}
+    for cli in CLIS:
+        diff: list[str] = []
+        try:
+            for path in sorted(renderer.pending_changes(cli)):
+                diff.append(f"[mcp] render would change {path}")
+        except Exception as exc:  # noqa: BLE001 - a plan reports, never raises
+            diff.append(f"[mcp] render fails: {exc}")
+        dirs = mat.dirs_by_target.get(cli, ())
+        for name, entry in sorted(desired.items()):
+            if cli not in (entry.targets or []):
+                continue
+            if not any((directory / name).exists() or (directory / name).is_symlink() for directory in dirs):
+                diff.append(f"[skills] '{name}' is not materialized for {cli}")
+        rows[cli] = {"aligned": not diff, "diff": diff}
+    return rows
+
+
 def _build_sync_plan_impl(
     home: Path | None = None,
     vault_data: Path | None = None,
@@ -191,6 +228,10 @@ def _build_sync_plan_impl(
 
     if not vault.is_dir():
         plan.not_checked.append(t("The vault directory does not exist; nothing else was probed."))
+        plan.per_cli = {
+            cli: {"aligned": False, "diff": [t("not checked: the vault directory does not exist")]}
+            for cli in CLIS
+        }
         return plan
 
     # The probes are a subset of the doctor's read-only checks, reused
@@ -257,6 +298,7 @@ def _build_sync_plan_impl(
     # undetermined (it cannot verify alignment), but the plan can — and
     # must — state it as what an apply would do.
     plan.planned_actions.extend(_missing_config_actions(vault, home_dir))
+    plan.per_cli = _per_cli_alignment(vault, home_dir, engine)
 
     plan.not_checked.append(t(
         "Launcher shims, scheduler units and modules: idempotent self-repair "
