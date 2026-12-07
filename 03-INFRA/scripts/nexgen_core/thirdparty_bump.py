@@ -20,7 +20,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.action_notes import ERROR, is_error  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.action_notes import is_error  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.files import atomic_write_text as _atomic_write  # noqa: E402,F401 - tests replace it here
@@ -37,6 +37,11 @@ from nexgen_core.thirdparty_bump_apply import (  # noqa: E402,F401 - moved out; 
     read_manifests,
     replace_pins,
     schedule_changes,
+)
+from nexgen_core.thirdparty_bump_finish import (  # noqa: E402,F401 - moved out; re-exported for every caller
+    _rematerialize,
+    install_pins,
+    verify_pins,
 )
 from nexgen_core.thirdparty_bump_plan import (  # noqa: E402,F401 - moved out; re-exported for every caller
     _replace_in_entries,
@@ -85,90 +90,30 @@ def apply_plan(
     manifests, problem = read_manifests(vault_data)
     if manifests is None:
         return 0, problem, []
-    skills_path, mcp_path = manifests.skills_path, manifests.mcp_path
     planned, notes = schedule_changes(raisable, manifests)
     if not planned:
         return 0, notes, []
 
     new_skills, new_mcp = replace_pins(planned, manifests, notes)
-
-    def _write_phase() -> tuple[int, list[str], dict[str, Path]]:
-        return _write_bump(skills_path, mcp_path, manifests.skills_text, manifests.mcp_text,
-                           new_skills, new_mcp, vault_data, home)
-
-    phase_ok, phase_notes, phase_backups = _write_phase()
+    phase_ok, phase_notes, backups = _write_bump(
+        manifests.skills_path, manifests.mcp_path, manifests.skills_text, manifests.mcp_text,
+        new_skills, new_mcp, vault_data, home)
     notes.extend(phase_notes)
     if not phase_ok:
         return 0, notes, []
 
-    # Pins are written but the bytes aren't installed yet. If the
-    # materialization fails, the pins go back too: a manifest claiming a
-    # version nobody installed would never retry the install.
-
     def _rollback_pins() -> list[str]:
-        return _rollback_bump(skills_path, mcp_path, phase_backups)
+        # Pins are written but the bytes aren't installed yet: if that fails, the pins go back too.
+        return _rollback_bump(manifests.skills_path, manifests.mcp_path, backups)
 
     bumps, moved = moved_pins(planned, notes)
 
     if sync:
-        try:
-            sync_notes = _rematerialize(vault_data, home,
-                                        any(w == "skills" for _, w, _, _, _ in planned),
-                                        any(w == "mcp" for _, w, _, _, _ in planned))
-        except Exception as exc:  # noqa: BLE001 - bump failure is reported, never raises
-            sync_notes = [f"{ERROR}materialization failed ({exc})"]
-        failed = [n for n in sync_notes if is_error(n)]
-        notes.extend(sync_notes)
+        failed = (install_pins(vault_data, home, planned, notes, _rollback_pins)
+                  or verify_pins(vault_data, home, planned, verify, _rollback_pins))
         if failed:
-            restore_failures = _rollback_pins()
-            rolled = t("install failed, pins rolled back to retry next round")
-            return 0, [f"{ERROR}{note}" if is_error(note) else note
-                       for note in failed] + [rolled] + [
-                f"{ERROR}{note}" for note in restore_failures], []
-        servers = sorted({carrier[0] for (_k, where, _o, _n, _f), group in planned.items()
-                          if where == "mcp" and group.get("replaced") for carrier in group["carriers"]})
-        if verify is not None and servers:
-            try:
-                broken = verify(servers)
-            except Exception as exc:  # noqa: BLE001 - a check that cannot run cannot vouch for the update
-                broken = [t("could not try {names}: {error}", names=", ".join(servers), error=exc)]
-            if broken:
-                restore_failures = _rollback_pins()
-                try:
-                    _rematerialize(vault_data, home, any(w == "skills" for _, w, _, _, _ in planned), True)
-                except Exception as exc:  # noqa: BLE001 - reported below, never raised
-                    restore_failures.append(t("could not regenerate the configurations ({error})", error=exc))
-                return 0, [f"{ERROR}{problem}" for problem in broken] + [
-                    t("the new version did not work: every pin is back where it was and the configurations regenerated"),
-                ] + [f"{ERROR}{note}" for note in restore_failures], []
+            return failed
     return bumps, notes, moved
-
-
-def _rematerialize(vault_data: Path, home: Path | None, skills: bool, mcp: bool) -> list[str]:
-    from nexgen_core.paths import resolve_engine_root as _engine_root
-
-    notes: list[str] = []
-    engine_root = _engine_root(home)
-    if skills:
-        from nexgen_core.skills import SkillMaterializer
-
-        mat = SkillMaterializer(vault_data=vault_data, engine_root=engine_root, home=home)
-        _, actions = mat.materialize(apply=True)
-        notes.extend(actions)
-    if mcp:
-        from nexgen_core.renderer import McpRenderer
-
-        rend = McpRenderer(vault_data=vault_data, engine_root=engine_root, home=home)
-        results = rend.render_all(write=True)
-        # Same rule as the guard: success only when every target made it.
-        failed = sorted(cli for cli, ok in results.items() if not ok)
-        if failed:
-            notes.append(ERROR + t("MCP render failed for: {clis}", clis=", ".join(
-                f"{cli} ({rend.last_errors[cli]})" if rend.last_errors.get(cli) else cli for cli in failed
-            )))
-        else:
-            notes.append(t("MCP configurations regenerated for every CLI"))
-    return notes
 
 
 def _live_verifier(home: Path, vault_data: Path) -> Callable[[list[str]], list[str]]:
