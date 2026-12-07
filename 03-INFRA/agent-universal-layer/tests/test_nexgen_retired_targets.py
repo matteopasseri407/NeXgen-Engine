@@ -20,8 +20,8 @@ def test_a_retired_target_is_dropped_from_an_mcp_manifest_with_one_warning(tmp_p
     path = tmp_path / "manifest.yaml"
     path.write_text(
         "schema_version: 1\nservers:\n"
-        "  a:\n    command: x\n    targets: [claude, openclaw]\n    lazy_targets: [openclaw, codex]\n"
-        "  b:\n    command: y\n    targets: [openclaw]\n",
+        "  a:\n    command: x\n    targets: [claude, unsloth]\n    lazy_targets: [unsloth, codex]\n"
+        "  b:\n    command: y\n    targets: [unsloth]\n",
         encoding="utf-8",
     )
     with caplog.at_level(logging.WARNING):
@@ -36,8 +36,8 @@ def test_a_retired_target_is_dropped_from_an_mcp_manifest_with_one_warning(tmp_p
 def test_a_retired_target_is_dropped_from_a_skills_manifest_with_one_warning(tmp_path, caplog):
     path = tmp_path / "skills.manifest.yaml"
     path.write_text(
-        "skills:\n  one:\n    origin: engine\n    targets: [claude, openclaw]\n"
-        "  two:\n    origin: engine\n    targets: [openclaw, codex]\n",
+        "skills:\n  one:\n    origin: engine\n    targets: [claude, unsloth]\n"
+        "  two:\n    origin: engine\n    targets: [unsloth, codex]\n",
         encoding="utf-8",
     )
     with caplog.at_level(logging.WARNING):
@@ -64,7 +64,7 @@ def test_a_name_that_was_never_a_runtime_stays_unknown(tmp_path):
     manifest = vault / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml"
     manifest.parent.mkdir(parents=True)
     manifest.write_text(
-        "skills:\n  one:\n    origin: vault\n    targets: [claude, bogus, openclaw]\n", encoding="utf-8",
+        "skills:\n  one:\n    origin: vault\n    targets: [claude, bogus, unsloth]\n", encoding="utf-8",
     )
     # A Vault skill has its folder in the Vault: an `engine` entry whose folder the engine dropped would be
     # retired before validation, and this test is about target names (see test_nexgen_update_from_3_4_0).
@@ -75,4 +75,4 @@ def test_a_name_that_was_never_a_runtime_stays_unknown(tmp_path):
     problems = skill_manifest.validate_entries(entries, vault)
 
     assert any("bogus" in line for line in problems)
-    assert not any("openclaw" in line for line in problems)
+    assert not any("unsloth" in line for line in problems)

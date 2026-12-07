@@ -20,6 +20,7 @@ from nexgen_core.runtimes.antigravity import AntigravityRuntime
 from nexgen_core.runtimes.base import GuardrailError, Runtime
 from nexgen_core.runtimes.claude import ClaudeRuntime
 from nexgen_core.runtimes.codex import CodexRuntime
+from nexgen_core.runtimes.dsh import DshRuntime
 from nexgen_core.runtimes.opencode import OpenCodeRuntime
 from nexgen_core.save_reminders import ReminderSettings
 
@@ -30,6 +31,7 @@ REGISTRY: dict[str, Runtime] = {
     "codex": CodexRuntime(),
     "opencode": OpenCodeRuntime(),
     "antigravity": AntigravityRuntime(),
+    "dsh": DshRuntime(),
 }
 
 

@@ -116,8 +116,8 @@ def test_a_logged_warning_repeated_becomes_one_notice():
     logger = logging.getLogger("nexgen_core.config")
     with capture_log_warnings() as logged:
         for _ in range(33):
-            logger.warning("%s names retired target(s) %s: they were skipped.", "manifest.yaml", "dsh, openclaw")
-    assert logged == [("manifest.yaml names retired target(s) dsh, openclaw: they were skipped.", 33)]
+            logger.warning("%s names retired target(s) %s: they were skipped.", "manifest.yaml", "unsloth")
+    assert logged == [("manifest.yaml names retired target(s) unsloth: they were skipped.", 33)]
 
 
 def test_a_logged_warning_is_listed_in_the_plain_report_once_with_its_count():
@@ -139,11 +139,11 @@ def test_nothing_is_written_to_stderr_while_the_logs_are_captured(capsys):
 def test_the_retired_targets_warning_says_what_to_remove_and_what_to_run():
     from nexgen_core.config import drop_retired_targets
 
-    entries = [{"targets": ["claude", "dsh", "openclaw"]}]
+    entries = [{"targets": ["claude", "unsloth"]}]
     with capture_log_warnings() as logged:
         for _ in range(3):
-            drop_retired_targets([{"targets": ["claude", "dsh", "openclaw"]}], ("targets",), Path("manifest.yaml"))
+            drop_retired_targets([{"targets": ["claude", "unsloth"]}], ("targets",), Path("manifest.yaml"))
     (message, count), = logged
     assert count == 3
-    assert "dsh, openclaw" in message and "nexgen sync" in message
+    assert "unsloth" in message and "nexgen sync" in message
     assert entries  # the helper under test never touches what it was not given

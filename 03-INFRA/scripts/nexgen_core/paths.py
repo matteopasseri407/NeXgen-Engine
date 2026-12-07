@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 #: Name of the data folder under the home directory, when no variable names it.
@@ -390,6 +391,59 @@ def antigravity_configs(home: Path | None = None) -> list[Path]:
         resolved / ".gemini" / directory / "mcp_config.json"
         for directory in ANTIGRAVITY_CONSUMER_DIRS
     ]
+
+
+def dsh_home(home: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
+    """DeepSeek Harness's home: `$DSH_HOME` wins when set, else `~/.dsh` under `home`.
+
+    The harness reads the variable for its own profiles and sessions, so it
+    keeps precedence here too: a session that isolated DSH with `DSH_HOME`
+    must find the same tree this layer writes, never a second one beside it.
+    ``env`` is the environment a caller was given: detection and its tests.
+    """
+    values = os.environ if env is None else env
+    override = values.get("DSH_HOME")
+    if override:
+        return Path(override).expanduser()
+    return resolve_home(home) / ".dsh"
+
+
+def dsh_agents_file(home: Path | None = None, env: Mapping[str, str] | None = None) -> Path:
+    """DSH's user-global instruction file: the first entry of its user-global chain.
+
+    The harness reads `$DSH_HOME/AGENTS.md`, then `$DSH_AGENTS_HOME/AGENTS.md`
+    (`~/.agents/AGENTS.md`), before the project's own chain, with one byte budget
+    for that chain (`@deepseek-ai/dsh-agent-instructions`, verified on the shipped
+    app 44.7.0). Linking this first file is enough: a shared-root file identical
+    after trimming renders once, so it collapses behind this one, and the project
+    chain is the repository's own and never touched from here.
+    """
+    return dsh_home(home, env) / "AGENTS.md"
+
+
+#: Where the Windows installer puts DSH's launcher, relative to `%LOCALAPPDATA%`.
+#: The app ships it inside `resources` and never puts it on the PATH, which is why
+#: the installed-footprint check looks here. The Council seat knows the same
+#: product fact (`council/seat_dsh.py`): this layer cannot import the private
+#: council folder, so the path is stated where the runtime adapter can read it.
+DSH_WINDOWS_LAUNCHER = (
+    Path("Programs") / "DeepSeek Harness" / "resources" / "runtime" / "cli" / "bin" / "dsh.cmd"
+)
+
+
+def dsh_profile_patch(
+    home: Path | None = None,
+    profile: str = "desktop",
+    env: Mapping[str, str] | None = None,
+) -> Path:
+    """The harness profile's user patch layer, which also carries the MCP servers.
+
+    It is a top-level YAML array of `- id:` entries applied after every bundle
+    layer. The app's Settings page writes the same document, so this file
+    belongs to the person as much as to the app: the renderer adds and replaces
+    only the entries it owns.
+    """
+    return dsh_home(home, env) / "profiles" / profile / "cordis.patch.yml"
 
 
 def antigravity_settings(home: Path | None = None) -> Path:
