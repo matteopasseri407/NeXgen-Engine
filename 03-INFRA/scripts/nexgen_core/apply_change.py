@@ -14,6 +14,7 @@ from nexgen_core.i18n import t
 _RENDER = {
     "claude": "render_claude", "claude-desktop": "render_claude_desktop", "antigravity": "render_antigravity",
     "opencode": "render_opencode", "codex": "render_codex",
+    "dsh": "render_dsh",
 }
 
 
