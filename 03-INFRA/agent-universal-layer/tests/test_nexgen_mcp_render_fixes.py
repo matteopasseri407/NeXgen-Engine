@@ -524,6 +524,34 @@ def test_codex_drops_the_stale_copies_of_the_old_auto_generated_header(tmp_path)
     assert cfg.read_text(encoding="utf-8") == text
 
 
+def test_codex_render_survives_the_header_3_4_0_wrote_at_the_top_of_the_file(tmp_path):
+    """The file as 3.4.0 leaves it: the header first, then the engine's own tables.
+
+    Dropping the copies used to edit the parsed body in place, which left tomlkit's
+    key index pointing past the end of the list: the first lookup raised
+    "list index out of range", the Codex render failed and the update that brought
+    this code was rolled back on every machine that had a Codex file.
+    """
+    renderer = make_renderer(tmp_path)
+    cfg = tmp_path / "home/.codex/config.toml"
+    cfg.parent.mkdir(parents=True)
+    header = "# NeXgen Engine - Codex MCP configuration, auto-generated"
+    cfg.write_text(
+        f"{header}\n{header}\n"
+        '[mcp_servers.alpha]\ncommand = "old"\nargs = []\n\n'
+        '[mcp_servers.mine]\ncommand = "node"\n',
+        encoding="utf-8",
+    )
+
+    renderer.render_codex(write=True)
+
+    text = cfg.read_text(encoding="utf-8")
+    assert header not in text
+    parsed = tomllib.loads(text)["mcp_servers"]
+    assert parsed["alpha"]["command"] == "python"
+    assert parsed["mine"] == {"command": "node"}
+
+
 def test_codex_refuses_any_edit_that_would_reach_the_app_state():
     """`_validate_unchanged` is the promise behind every render.
 
