@@ -131,7 +131,8 @@ di scrittura del server, e una scrittura partita da un commit non più attuale v
 | `VAULT_MCP_STOP_ON_STDIN_CLOSE` | `true`: avvialo con una pipe in ingresso e chiudila per fermarlo in ordine |
 
 La salute è `GET /healthz`, l'indirizzo MCP `/mcp`. Le scritture sono rifiutate finché il Vault ha modifiche
-non committate. Su Windows avvialo con `CREATE_NO_WINDOW` e manda l'uscita in un file di log.
+non committate: il rifiuto nomina i file (solo quelli che chi chiama può leggere) e dice di committarli per
+tenerli o ripristinarli per scartarli. Su Windows avvialo con `CREATE_NO_WINDOW` e manda l'uscita in un file di log.
 
 ## Limiti
 

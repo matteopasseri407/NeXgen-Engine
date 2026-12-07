@@ -12,6 +12,9 @@ from typing import Any
 
 from .note_text import _hash_text
 
+#: How many changed files a refused write names before it only counts them.
+_NAMED_CHANGES = 10
+
 
 class GitMixin:
     """Git commands and commits of `VaultService`."""
@@ -35,16 +38,36 @@ class GitMixin:
         """
         base = self._run_git_raw(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.strip()
         # -z: NUL-separated and unquoted, so a path with spaces or accents is one entry.
-        status = self._run_git_raw(["status", "--porcelain", "-z"])
+        status = self._run_git_raw(["status", "--porcelain", "-z", "--untracked-files=all"])
         if status.returncode != 0:
             raise RuntimeError(status.stderr.strip() or "git status failed")
-        entries = [entry for entry in status.stdout.split("\0") if entry]
-        if any(not self._is_orphan_temp(entry) for entry in entries):
-            raise RuntimeError(
-                "Vault Git working tree has uncommitted changes. Nothing was written: wait for the "
-                "other writer to commit, or ask the operator to commit the vault, then retry."
-            )
+        changed: list[str] = []
+        entries = iter(entry for entry in status.stdout.split("\0") if entry)
+        for entry in entries:
+            if self._is_orphan_temp(entry):
+                continue
+            changed.append(entry[3:])
+            if "R" in entry[:2] or "C" in entry[:2]:
+                changed.append(next(entries, ""))  # a rename or copy carries its old path as one more entry
+        if changed:
+            raise RuntimeError(self._uncommitted_refusal(changed))
         return base
+
+
+    def _uncommitted_refusal(self, changed: list[str]) -> str:
+        """Which files block the write and what to do. A file this caller may not read is never named."""
+        named = sorted({path for path in changed if self._path_allowed(path) and self._policy.can_read(path)})
+        listed = ", ".join(named[:_NAMED_CHANGES])
+        if len(named) > _NAMED_CHANGES:
+            listed += f" and {len(named) - _NAMED_CHANGES} more"
+        if len(named) < len(set(changed)):
+            listed += "; some files are not shown to this computer" if listed else "files not shown to this computer"
+        return (
+            f"Vault Git working tree has uncommitted changes in: {listed}. Nothing was written. If another "
+            "writer is at work, retry in a minute. If it stays, the person at the server looks with "
+            "'git --git-dir=<repository> --work-tree=<vault folder> status', then commits those files to keep "
+            "them or restores them to drop them; then retry."
+        )
 
 
     def _commit_note(self, rel_path: str, message: str, *, action: str, base: str) -> dict[str, Any]:

@@ -129,7 +129,8 @@ write lock, and a write based on a commit that is no longer current is refused (
 | `VAULT_MCP_STOP_ON_STDIN_CLOSE` | `true`: start it with a pipe as input, and close the pipe to stop it cleanly |
 
 Health is `GET /healthz`, the MCP address `/mcp`. Writes are refused while the vault holds changes that are
-not committed. On Windows start it with `CREATE_NO_WINDOW` and send its output to a log file.
+not committed: the refusal names the files (only those the caller may read) and says to commit them to keep
+them or restore them to drop them. On Windows start it with `CREATE_NO_WINDOW` and send its output to a log file.
 
 ## Limits
 

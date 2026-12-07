@@ -549,6 +549,18 @@ def test_the_spaces_file_cannot_be_written_through_the_server_by_anyone(company)
     assert (vault / SPACES_RELATIVE_PATH).read_bytes() == before
 
 
+def test_a_write_refused_for_uncommitted_files_never_names_a_hidden_one(company):
+    vault, _, server = company
+    (vault / "02-DIREZIONE" / "Fusione segreta.md").write_text("kryptonite\n", encoding="utf-8")
+    (vault / "bozza.md").write_text("mine\n", encoding="utf-8")
+    write = {"note_path": "n1.md", "content": "# n1\n"}
+
+    refusal = _refused(server, STAFF, "create_note", write)
+
+    assert "bozza.md" in refusal and "some files are not shown" in refusal and "Fusione" not in refusal
+    assert "02-DIREZIONE/Fusione segreta.md" in _refused(server, BOSS, "create_note", write)
+
+
 def test_every_write_commit_names_its_client_in_the_author_and_in_a_trailer(company):
     vault, _, server = company
     _call(server, STAFF, "create_note", {"note_path": "n1.md", "content": "# n1\n"})
