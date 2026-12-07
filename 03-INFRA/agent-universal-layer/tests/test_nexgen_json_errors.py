@@ -30,6 +30,8 @@ def test_mcp_plan_json_reports_structured_error_on_bad_manifest(sandbox, capsys,
 
 _JSON_COMMANDS: list[list[str]] = [
     ["mcp", "plan", "--json"],
+    ["skills", "list", "--json"],
+    ["skill", "list", "--json"],
     ["plan", "--json"],
     ["sync", "--dry-run", "--json"],
     ["sync", "--json"],
