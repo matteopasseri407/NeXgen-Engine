@@ -20,6 +20,7 @@ from nexgen_core.paths import (
     claude_desktop_config,
     codex_config,
     dsh_profile_patch,
+    openclaw_config,
 )
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import CheckOutcome, Severity
@@ -85,17 +86,20 @@ def check_mcp_configs_rendered(vault_data: Path, home: Path) -> CheckOutcome:
 
 
 
-def _with_dsh(paths: dict[str, Path], home: Path) -> dict[str, Path]:
-    """Adds DeepSeek Harness's patch only on a machine that has the harness: no file, no finding elsewhere."""
+def _with_served(paths: dict[str, Path], home: Path) -> dict[str, Path]:
+    """Adds the files of OpenClaw and DeepSeek Harness only on a machine that has them: no file, no finding elsewhere."""
     from nexgen_core.runtimes.dsh import DshRuntime
+    from nexgen_core.runtimes.openclaw import OpenClawRuntime
 
+    if OpenClawRuntime().is_installed(home):
+        paths["openclaw"] = openclaw_config(home)
     if DshRuntime().is_installed(home):
         paths["dsh"] = dsh_profile_patch(home)
     return paths
 
 
 def _rendered_paths(renderer: McpRenderer, home: Path) -> dict[str, Path]:
-    return _with_dsh(_native_paths(renderer, home), home)
+    return _with_served(_native_paths(renderer, home), home)
 
 
 def _native_paths(renderer: McpRenderer, home: Path) -> dict[str, Path]:
@@ -160,6 +164,7 @@ _SERVER_TABLE_PATH: dict[str, tuple[str, ...]] = {
     "antigravity": ("mcpServers",),
     "codex": ("mcp_servers",),
     "opencode": ("mcp", "servers"),
+    "openclaw": ("mcp", "servers"),
     "dsh": (),  # a YAML patch: `_server_table` reads its own `mcp-manager` entry
 }
 
@@ -266,7 +271,7 @@ def check_mcp_content_drift(vault_data: Path, home: Path, engine_root: Path | No
     one it is running from.
     """
     renderer = McpRenderer(vault_data=vault_data, engine_root=engine_root, home=home)
-    paths = _with_dsh({
+    paths = _with_served({
         "claude": claude_config(home),
         "claude-desktop": claude_desktop_config(home),
         "antigravity": antigravity_config(home),

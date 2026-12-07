@@ -53,6 +53,14 @@ def rendered_names_dsh(path: Path) -> set[str]:
     return set(server_table(path.read_text(encoding="utf-8-sig")))
 
 
+def rendered_names_openclaw(path: Path) -> set[str]:
+    """Server names in OpenClaw's own config: the `mcp.servers` table."""
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    mcp = data.get("mcp", {}) if isinstance(data, dict) else {}
+    servers = mcp.get("servers", {}) if isinstance(mcp, dict) else {}
+    return set(servers) if isinstance(servers, dict) else set()
+
+
 def _identity(name: str) -> str:
     return name
 
@@ -78,6 +86,7 @@ CLI_RENDER_SPECS: dict[str, _CliRenderSpec] = {
     "antigravity": _CliRenderSpec(rendered_names_claude_style, _identity),
     "codex": _CliRenderSpec(rendered_names_codex, _codex_section_name),
     "opencode": _CliRenderSpec(rendered_names_opencode, _identity),
+    "openclaw": _CliRenderSpec(rendered_names_openclaw, _identity),
     "dsh": _CliRenderSpec(rendered_names_dsh, _identity),
 }
 
