@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-07
+
 ### Fixed
 
 - `nexgen update` fast-forwards the Vault before installing, or stops before installing and says what to run.
