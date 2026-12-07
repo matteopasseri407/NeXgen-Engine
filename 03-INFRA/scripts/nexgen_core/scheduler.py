@@ -25,11 +25,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from nexgen_core import scheduler_path
+from nexgen_core.files import prune_backups
 from nexgen_core.i18n import t
 from nexgen_core.retired_update_check import remove_update_check_files
-from nexgen_core.scheduler_startup import _install_startup_fallback
+from nexgen_core.scheduler_startup import _install_startup_fallback, remove_startup_fallback
 from nexgen_core.scheduler_templates import (
-    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE,
+    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE, task_is_hidden,
 )
 
 IS_WINDOWS = sys.platform == "win32"
@@ -259,7 +260,7 @@ def _scheduled_task_invokes_wrapper(task_name: str, wrapper_path: Path) -> bool:
     r = _run_external(["schtasks.exe", "/Query", "/TN", task_name, "/XML"], timeout=30)
     if r.returncode != 0:
         return False
-    return str(wrapper_path) in r.stdout
+    return str(wrapper_path) in r.stdout and task_is_hidden(r.stdout)
 
 
 #: The logon task 3.4.0 installed to look for updates; its wrapper now starts a
@@ -286,6 +287,12 @@ def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
         log(f"scheduled-task: removed the retired '{LEGACY_CHROME_TASK}' task")
     removed_task = _delete_scheduled_task(LEGACY_UPDATE_CHECK_TASK)
     wrapper = home / ".local" / "state" / LEGACY_UPDATE_CHECK_WRAPPER
+    if not removed_task and _run_external(["schtasks.exe", "/Query", "/TN", LEGACY_UPDATE_CHECK_TASK]).returncode == 0:
+        # The task cannot be deleted without an administrator, and wscript shows an error
+        # box at sign-in for a missing script: leave it one that does nothing.
+        wrapper.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(wrapper, "' retired by NeXgen Engine: this does nothing\n")
+        return
     if wrapper.is_file() or wrapper.is_symlink():
         try:
             wrapper.unlink()
@@ -328,11 +335,16 @@ def _install_wrapper(
     log: Callable[[str], None] = print,
     label: str = "hidden wrapper updated",
 ) -> bool:
-    """Writes one wrapper file, logging only when it changed."""
-    if _write_if_different(path, content):
+    """Writes one wrapper file, logging only when it changed.
+
+    A wrapper is generated text with nothing of the person's in it: no copy of it is
+    kept, and the ones earlier cycles piled up beside it are removed.
+    """
+    changed = _write_if_different(path, content)
+    prune_backups(path)
+    if changed:
         log(f"scheduled-task: {label}")
-        return True
-    return False
+    return changed
 
 
 def _scheduled_task_shim(home: Path, log: Callable[[str], None]) -> Path | None:
@@ -395,8 +407,11 @@ def _install_logon_task(
     _previous_hash: str, logon: list[str], content: str, heartbeat_ok: bool,
     log: Callable[[str], None],
 ) -> bool:
-    """Install the logon task or its startup fallback."""
+    """Install the logon task or its startup fallback, never both."""
+    startup_dir = os.environ.get("APPDATA")
     if _scheduled_task_invokes_wrapper(f"{task_name} Logon", wrapper_path):
+        if startup_dir:
+            remove_startup_fallback(Path(startup_dir), log)
         log(f"scheduled-task: '{task_name} Logon' already active; no rewrite")
         _atomic_write_text(logon_marker, _content_hash)
         return heartbeat_ok
@@ -405,6 +420,8 @@ def _install_logon_task(
         if r.returncode == 0:
             _atomic_write_text(logon_marker, _content_hash)
             log(f"scheduled-task: '{task_name} Logon' installed via schtasks.exe")
+            if startup_dir:
+                remove_startup_fallback(Path(startup_dir), log)
             return heartbeat_ok
         # No marker on failure: the next cycle must retry instead of
         # concluding "failed previously; not retrying" over a stale hash.
@@ -413,7 +430,6 @@ def _install_logon_task(
     else:
         log(f"scheduled-task: '{task_name} Logon' failed previously; not retrying (wrapper unchanged)")
 
-    startup_dir = os.environ.get("APPDATA")
     if startup_dir:
         _install_startup_fallback(Path(startup_dir), content, heartbeat_ok, log)
         return heartbeat_ok

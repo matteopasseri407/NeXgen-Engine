@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 
 #: How many backups of one file survive an ordinary write. The renderer and the
 #: scheduler already pass it; making it the default is what stops every other
@@ -247,6 +248,7 @@ def _is_clean_vs_head(path: Path) -> bool:
             # the output replaced by nothing: the call then failed on a None
             # instead of taking the backup it was deciding about.
             encoding="utf-8", errors="replace", timeout=15,
+            **no_window_kwargs(),
         )
         if top.returncode != 0:
             return False
@@ -257,12 +259,14 @@ def _is_clean_vs_head(path: Path) -> bool:
         tracked = subprocess.run(
             ["git", "-C", root, "ls-files", "--error-unmatch", "--", rel],
             capture_output=True, stdin=subprocess.DEVNULL, timeout=15,
+            **no_window_kwargs(),
         )
         if tracked.returncode != 0:
             return False
         clean = subprocess.run(
             ["git", "-C", root, "diff", "--quiet", "HEAD", "--", rel],
             capture_output=True, stdin=subprocess.DEVNULL, timeout=15,
+            **no_window_kwargs(),
         )
         return clean.returncode == 0
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -352,6 +356,11 @@ def _prune_backups(path: Path, keep: int) -> None:
         old.unlink(missing_ok=True)
 
 
+def prune_backups(path: Path, keep: int = 0) -> None:
+    """Drops this engine's backups of `path` beyond `keep`; hand-named copies stay."""
+    _prune_backups(Path(path), keep)
+
+
 def _write_text_if_changed_impl(
     path: Path, text: str, *, tag: str | None = None, keep: int | None = None,
     skip_if_committed: bool = False,
@@ -372,9 +381,15 @@ def _write_text_if_changed_impl(
         target = path.resolve() if path.is_symlink() else path
     except RuntimeError as exc:  # symlink loop
         raise OSError(t("Refusing to write through a symlink loop at {path}", path=path)) from exc
+    # Text that carries its own CRLF (a VBS wrapper) is read and written untranslated:
+    # translating made Windows write `\r\r\n`, so it never compared equal and every
+    # cycle rewrote it and left one more backup.
+    newline = "" if "\r\n" in text else None
     if target.is_file():
         try:
-            if target.read_text(encoding="utf-8") == text:
+            with target.open(encoding="utf-8", newline=newline) as handle:
+                current = handle.read()
+            if current == text:
                 return False
         except UnicodeDecodeError as exc:
             # The file exists but cannot be read as text: overwriting it
@@ -390,7 +405,7 @@ def _write_text_if_changed_impl(
     # real file it points to has uncommitted edits.
     if not (skip_if_committed and _is_clean_vs_head(target)):
         backup_file(path, tag=tag)
-    atomic_write_text(target, text)
+    atomic_write_text(target, text, newline=newline)
     if keep is not None:
         _prune_backups(path, keep)
     return True

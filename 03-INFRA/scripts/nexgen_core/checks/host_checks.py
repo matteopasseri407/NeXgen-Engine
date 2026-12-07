@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
 
 TIMERS = ("agent-sync.timer", "agent-heartbeat.timer")
@@ -29,7 +30,7 @@ def _systemctl(args: list[str]) -> tuple[int, str]:
     """
     try:
         proc = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=15, check=False)
+                              errors="replace", timeout=15, check=False, **no_window_kwargs())
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 1, str(exc)
     detail = (proc.stdout or "").strip()

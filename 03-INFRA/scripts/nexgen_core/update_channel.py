@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nexgen_core import update_channel_ci
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.update_channel_errors import ChannelError, ChannelNotProved, ChannelRefused  # noqa: F401
 from nexgen_core.updater_view import ModuleView
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict, carries_signature, is_github_written, verify_signed_commit
@@ -263,6 +264,7 @@ def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProc
         ["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=GIT_TIMEOUT_SECONDS, check=False,
         stdin=subprocess.DEVNULL, env={**os.environ, **NONINTERACTIVE_ENV},
+        **no_window_kwargs(),
     )
 
 

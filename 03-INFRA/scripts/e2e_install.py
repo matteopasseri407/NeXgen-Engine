@@ -27,6 +27,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 REPO = Path(__file__).resolve().parents[2]
 IMAGE = "nexgen-e2e-install:24.04"
 ACCOUNT = "nxclient"
@@ -55,7 +57,7 @@ def run(argv: list[str], *, check: bool = True, timeout: int = 1800, capture: bo
     """One host command, echoed so the CI log reads as the steps a person would take."""
     print("$ " + shlex.join(argv), flush=True)
     return subprocess.run(argv, check=check, timeout=timeout, text=True, encoding="utf-8", errors="replace",
-                          capture_output=capture)
+                          capture_output=capture, **no_window_kwargs())
 
 
 def as_client(container: str, script: str, *, check: bool = True, timeout: int = 1800) -> subprocess.CompletedProcess[str]:
@@ -94,13 +96,13 @@ def copy_checkout(container: str) -> None:
     commits its first files into the vault.
     """
     listed = subprocess.run(["git", "-C", str(REPO), "ls-files", "-co", "--exclude-standard", "-z"],
-                            check=True, capture_output=True).stdout.split(b"\0")
+                            check=True, capture_output=True, **no_window_kwargs()).stdout.split(b"\0")
     names = [name for name in listed if name and (REPO / name.decode()).exists()] + [b".git"]
     target = CHECKOUT
     run(["docker", "exec", container, "mkdir", "-p", target])
     tar = subprocess.Popen(["tar", "-C", str(REPO), "--null", "-T", "-", "-cf", "-"],
-                           stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    unpack = subprocess.Popen(["docker", "exec", "-i", container, "tar", "-xf", "-", "-C", target], stdin=tar.stdout)
+                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, **no_window_kwargs())
+    unpack = subprocess.Popen(["docker", "exec", "-i", container, "tar", "-xf", "-", "-C", target], stdin=tar.stdout, **no_window_kwargs())
     assert tar.stdin is not None and tar.stdout is not None
     tar.stdout.close()
     tar.stdin.write(b"\0".join(names))

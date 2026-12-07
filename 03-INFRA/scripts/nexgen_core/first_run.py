@@ -34,6 +34,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.files import atomic_write_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.processes import no_window_kwargs  # noqa: E402
 
 #: The line in the shipped template that exists only to instruct an agent.
 #: Once the installer has filled the profile itself, it is a leftover.
@@ -283,6 +284,7 @@ def commit_setup(vault_root: Path, paths: list[Path]) -> tuple[bool, str]:
         return subprocess.run(
             ["git", "-C", str(vault_root), *args],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
+            **no_window_kwargs(),
         )
 
     relative = [str(p.relative_to(vault_root)) for p in tracked]
@@ -317,6 +319,7 @@ def align_now(timeout: float = 900.0) -> tuple[bool, str]:
         result = subprocess.run(
             [sys.executable, str(entry), "sync", "apply"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False,
+            **no_window_kwargs(),
         )
     except (subprocess.TimeoutExpired, OSError) as exc:
         return False, t("Alignment could not be run: {error}", error=exc)
@@ -337,6 +340,7 @@ def _git_remotes(vault_root: Path) -> list[str]:
     result = subprocess.run(
         ["git", "-C", str(vault_root), "remote"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, check=False,
+        **no_window_kwargs(),
     )
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 

@@ -130,14 +130,22 @@ def windows_command_argv(argv: list[str]) -> list[str]:
     return list(argv)
 
 
-def no_window_kwargs() -> dict[str, Any]:
-    """Popen/run kwargs that keep Windows from flashing a console.
+def _has_console() -> bool:
+    """Whether this Windows process is on a console its children would simply inherit."""
+    import ctypes
 
-    A console child of a process without its own console (desktop CLIs,
-    MCP gateways, scheduled tasks) otherwise gets a visible window that
-    steals focus on every spawn. No-op on POSIX.
+    return bool(ctypes.windll.kernel32.GetConsoleWindow())
+
+
+def no_window_kwargs() -> dict[str, Any]:
+    """Popen/run kwargs for every process the engine starts: no console window, ever.
+
+    Windows opens a window only for a console child whose parent has no console
+    (desktop CLIs, MCP gateways, a process started with no window). A child of a
+    process that has one joins it, so nothing is added there: a command typed in
+    a terminal keeps its output, its prompts and Ctrl+C. No-op on POSIX.
     """
-    if os.name != "nt":
+    if os.name != "nt" or _has_console():
         return {}
     kwargs: dict[str, Any] = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
     try:

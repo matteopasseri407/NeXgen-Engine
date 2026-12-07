@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 
 
 def _open_folder_impl(path_str: str) -> int:
@@ -36,7 +37,7 @@ def _open_folder_impl(path_str: str) -> int:
     elif sys.platform == "darwin":
         cmd = ["open"]
         try:
-            subprocess.run([*cmd, str(resolved)], check=True, capture_output=True)
+            subprocess.run([*cmd, str(resolved)], check=True, capture_output=True, **no_window_kwargs())
         except subprocess.CalledProcessError as exc:
             print(t("Error opening folder on macOS: {error}", error=exc), file=sys.stderr)
             return 1
@@ -47,7 +48,7 @@ def _open_folder_impl(path_str: str) -> int:
             print(t("Error: could not find a command to open the file manager (gio or xdg-open)."), file=sys.stderr)
             return 127
         try:
-            subprocess.run([*cmd, str(resolved)], check=True, capture_output=True)
+            subprocess.run([*cmd, str(resolved)], check=True, capture_output=True, **no_window_kwargs())
         except subprocess.CalledProcessError as exc:
             print(t("Error opening folder: {error}", error=exc), file=sys.stderr)
             return 1

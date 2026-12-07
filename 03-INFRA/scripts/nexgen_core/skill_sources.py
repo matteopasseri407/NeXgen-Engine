@@ -34,7 +34,7 @@ from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.files import atomic_write_text, retry_transient_lock  # noqa: E402
 from nexgen_core.lock import HostLock  # noqa: E402
 from nexgen_core.paths import resolve_home, resolve_state_dir  # noqa: E402
-from nexgen_core.processes import ShimEntryError, windows_command_argv  # noqa: E402 - one place knows the Windows shims
+from nexgen_core.processes import ShimEntryError, no_window_kwargs, windows_command_argv  # noqa: E402 - one place knows the Windows shims
 from nexgen_core.skill_backups import next_backup_path, prune_skill_backups  # noqa: E402 - the on-disk set-aside names
 from nexgen_core.skill_github import ensure_github_checkout  # noqa: E402 - the github lane itself
 
@@ -371,6 +371,7 @@ class SkillFetcher:
                 capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
                 timeout=INSTALLER_TIMEOUT_SECONDS,
                 env={**os.environ, **GIT_NONINTERACTIVE_ENV},
+                **no_window_kwargs(),
             )
         except subprocess.TimeoutExpired:
             return False, ERROR + t(

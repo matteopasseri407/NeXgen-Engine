@@ -17,6 +17,7 @@ from pathlib import Path
 
 from nexgen_core.i18n import t
 from nexgen_core.platforms import existing_roots, installed_desktop_apps
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
 
 #: How long a version probe may take. The bundled binary is large, but
@@ -50,6 +51,7 @@ def _binary_version(binary: Path | str) -> str | None:
                 timeout=_VERSION_TIMEOUT_S,
                 env=env,
                 check=False,
+                **no_window_kwargs(),
             )
     except (OSError, subprocess.SubprocessError):
         return None

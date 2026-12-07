@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import yaml
 
 from nexgen_core import git_ops_run
+from nexgen_core.processes import no_window_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +95,7 @@ def _is_safe_branch(branch: str) -> bool:
         probe = subprocess.run(
             ["git", "check-ref-format", "--branch", branch],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5, check=False,
+            **no_window_kwargs(),
         )
         return probe.returncode == 0
     except (OSError, subprocess.SubprocessError):

@@ -37,6 +37,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 
 TRUST_RELPATH = Path("03-INFRA") / "agent-universal-layer" / "trust"
 SIGNERS_FILE = "release-signers.txt"
@@ -190,6 +192,7 @@ def _exec(args: Sequence[str], *, env: dict[str, str] | None = None) -> subproce
     return subprocess.run(
         list(args), capture_output=True, text=True, encoding="utf-8", errors="replace",
         env=env, timeout=VERIFY_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
 
 

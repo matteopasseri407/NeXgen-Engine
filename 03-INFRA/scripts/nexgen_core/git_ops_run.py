@@ -10,6 +10,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 
 def run_git(repo_dir: Path, *args: str, timeout: int = 30) -> subprocess.CompletedProcess[str]:
     """Safely runs a git command with a timeout and captured output."""
@@ -20,6 +22,7 @@ def run_git(repo_dir: Path, *args: str, timeout: int = 30) -> subprocess.Complet
             text=True, encoding="utf-8", errors="replace",
             timeout=timeout,
             check=False,
+            **no_window_kwargs(),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return subprocess.CompletedProcess(["git", *args], 1, "", str(exc))

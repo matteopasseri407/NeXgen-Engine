@@ -8,7 +8,6 @@ Scheduler exercises on its own.
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 #: How many previous Startup fallback scripts survive rotation.
@@ -34,6 +33,39 @@ def _remove_stray_startup_backups(startup_vbs: Path) -> None:
             pass
 
 
+def startup_script(startup_dir: Path) -> Path:
+    """The one file this engine may put in the Startup folder of `startup_dir` (APPDATA)."""
+    return startup_dir / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "KnowledgeVault Agent Sync.vbs"
+
+
+def is_engine_startup_script(path: Path) -> bool:
+    """True for the guard wrapper this engine wrote, recognised by what it runs."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:  # nexgen: allow reason="a file that cannot be read cannot be proved ours: it stays"
+        return False
+    return 'processEnv("AGENT_ENGINE_ROOT")' in text and '& " guard"' in text
+
+
+def remove_startup_fallback(startup_dir: Path, log) -> None:
+    """Takes the Startup copy away once the logon task starts the guard: one start per sign-in.
+
+    The copies earlier versions left in that folder go too: Windows opens every file there.
+    """
+    startup_vbs = startup_script(startup_dir)
+    if not startup_vbs.parent.is_dir():
+        return
+    _remove_stray_startup_backups(startup_vbs)
+    if not is_engine_startup_script(startup_vbs):
+        return
+    try:
+        startup_vbs.unlink()
+    except OSError as exc:  # nexgen: allow reason="a script held open is retried on the next cycle and never blocks the install"
+        log(f"startup: cannot remove the duplicate logon script ({type(exc).__name__})")
+        return
+    log("startup: removed the duplicate logon script; the logon task starts the guard")
+
+
 def _install_startup_fallback(startup_dir: Path, content: str, heartbeat_ok: bool, log) -> bool:
     """Publishes the Startup-folder logon fallback, rotating its backups.
 
@@ -43,7 +75,7 @@ def _install_startup_fallback(startup_dir: Path, content: str, heartbeat_ok: boo
     runnable `.bak` copies behind in the Startup folder.
     """
     from nexgen_core.files import atomic_write_text, backup_file
-    startup_vbs = startup_dir / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "KnowledgeVault Agent Sync.vbs"
+    startup_vbs = startup_script(startup_dir)
     backup_dir = _startup_backup_dir(startup_vbs)
     startup_vbs.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -53,26 +85,16 @@ def _install_startup_fallback(startup_dir: Path, content: str, heartbeat_ok: boo
             existing = startup_vbs.read_bytes()
             if existing == content.encode("utf-8"):
                 return heartbeat_ok
-            backup = backup_file(startup_vbs, tag="startup", keep=STARTUP_FALLBACK_KEEP)
-            if backup is not None:
-                try:
-                    relocated = backup_dir / backup.name
-                    shutil.move(str(backup), str(relocated))
-                except OSError as exc:
-                    log(f"startup: cannot relocate logon backup ({type(exc).__name__}); previous script preserved")
-                    try:
-                        backup.unlink()
-                    except OSError:  # nexgen: allow reason="the preserved copy is already named in the log; a leftover backup must not fail the logon fallback"
-                        pass
-                    return heartbeat_ok
-                backups = sorted(backup_dir.glob(startup_vbs.name + ".pre-startup-*.bak"))
-                for old in backups[: max(len(backups) - STARTUP_FALLBACK_KEEP, 0)]:
-                    try:
-                        old.unlink()
-                    except OSError:  # nexgen: allow reason="an old backup that cannot be removed is retried on the next cycle and never blocks the install"
-                        pass
-                log(f"startup: kept previous logon script as {relocated}")
-        atomic_write_text(startup_vbs, content)
+            # The copy is made from a twin in the backup folder: no backup ever exists,
+            # not even for an instant, in the folder Windows opens at sign-in.
+            twin = backup_dir / startup_vbs.name
+            twin.write_bytes(existing)
+            try:
+                kept = backup_file(twin, tag="startup", keep=STARTUP_FALLBACK_KEEP)
+            finally:
+                twin.unlink(missing_ok=True)
+            log(f"startup: kept previous logon script as {kept}")
+        atomic_write_text(startup_vbs, content, newline="")
     except OSError as exc:
         log(f"startup: cannot safely publish fallback ({type(exc).__name__}); previous script preserved")
         return heartbeat_ok

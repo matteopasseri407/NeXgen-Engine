@@ -21,6 +21,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 BUDGET_SECONDS = 30
 COMMAND_TIMEOUT = 20
 SCRIPTS = Path(__file__).resolve().parent
@@ -44,7 +46,7 @@ CASES: tuple[tuple[tuple[str, ...], frozenset[int]], ...] = (
 
 def _once(argv: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          timeout=COMMAND_TIMEOUT, stdin=subprocess.DEVNULL)
+                          timeout=COMMAND_TIMEOUT, stdin=subprocess.DEVNULL, **no_window_kwargs())
 
 
 def run(argv: list[str]) -> subprocess.CompletedProcess:

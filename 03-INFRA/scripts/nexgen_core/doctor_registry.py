@@ -48,6 +48,8 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     run("host.timers", u.check_timers_armed)
     run("host.unit_engine_root", lambda: u.check_unit_engine_root(home))
     run("host.launchers", lambda: u.check_launchers(home))
+    run("host.windows_forms", lambda: __import__("nexgen_core.checks.windows_forms",
+                                                 fromlist=["check_windows_forms"]).check_windows_forms(home))
     # Which engine last completed a cycle here: the per-machine answer to
     # "are all my machines migrated?".
     run("takeover.engine_version", lambda: u.check_engine_version_recorded(state))

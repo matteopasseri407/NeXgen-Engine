@@ -21,6 +21,8 @@ import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 #: The line a release tag carries in its annotation: the checks the release was verified against.
 REQUIRED_LINE = "Required checks:"
 #: How often `ci-passed` asks again for a required check that has not reported yet.
@@ -44,7 +46,7 @@ def run_command(argv: Sequence[str], cwd: Path,
     """One command, resolved through PATH(EXT) so `gh.exe` works on Windows too."""
     exe = shutil.which(argv[0]) or argv[0]
     return subprocess.run([exe, *argv[1:]], cwd=cwd, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", check=False, timeout=timeout)
+                          encoding="utf-8", errors="replace", check=False, timeout=timeout, **no_window_kwargs())
 
 
 def _answer(text: str):

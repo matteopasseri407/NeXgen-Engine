@@ -7,6 +7,7 @@ from pathlib import Path
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 
 
 class SecretsError(NexgenError):
@@ -31,7 +32,7 @@ def require() -> None:
 
 def _run(cmd: list[str], data: bytes | None = None) -> bytes:
     try:
-        proc = subprocess.run(cmd, input=data, capture_output=True, check=False, timeout=60)
+        proc = subprocess.run(cmd, input=data, capture_output=True, check=False, timeout=60, **no_window_kwargs())
     except (OSError, subprocess.SubprocessError) as exc:
         raise SecretsError(t("'{program}' could not run ({error}).", program=cmd[0], error=type(exc).__name__)) from exc
     if proc.returncode != 0:
