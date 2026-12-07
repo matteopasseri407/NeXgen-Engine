@@ -124,3 +124,67 @@ def test_get_refuses_in_json_with_a_remedy_and_never_a_value(isolated, capsys):
     out = capsys.readouterr().out
     reply = json.loads(out)
     assert reply["ok"] is False and "environment" in reply["remedy"] and VALUE not in out
+
+
+# --- a deposit written by the manager the Vault used to carry ------------------------------------------------------
+
+
+def _write_deposit_the_old_way(isolated_dir: Path) -> None:
+    """The file the old manager wrote, built from its format and not from this engine's writer.
+
+    JSON of {shared, per_host: {host: {NAME: base64(age for that machine)}}, retired: [{name, sha256, ...}],
+    recipients}, encrypted with age for every enrolled key, under the machine key the old tool made
+    (`identity.agekey` + `identity.agepub`) and the recipient file `<host>.pub`.
+    """
+    import base64
+    import hashlib
+
+    from nexgen_core.secrets_store import age_cli
+
+    layout = _layout()
+    layout.key_dir.mkdir(parents=True, exist_ok=True)
+    age_cli.keygen(layout.identity)
+    public = next(line.split(":", 1)[1].strip() for line in layout.identity.read_text(encoding="utf-8").splitlines()
+                  if line.startswith("# public key:"))
+    layout.public_key.write_text(public + "\n", encoding="utf-8")
+    layout.recipients_dir.mkdir(parents=True, exist_ok=True)
+    (layout.recipients_dir / f"{layout.host}.pub").write_text(public + "\n", encoding="utf-8")
+    payload = {
+        "shared": {"FAKE_API_KEY": VALUE, "FAKE_BACKUP__NOENV": OTHER},
+        "per_host": {layout.host: {"FAKE_HOST_KEY": base64.b64encode(age_cli.encrypt(OTHER.encode(), [public])).decode()}},
+        "retired": [{"name": "FAKE_OLD_KEY", "sha256": hashlib.sha256(b"sk-test-DEAD-0000").hexdigest(),
+                     "retired_at": "2026-01-01", "reason": "rotated"}],
+        "recipients": [public],
+    }
+    layout.store.parent.mkdir(parents=True, exist_ok=True)
+    layout.store.write_bytes(age_cli.encrypt(json.dumps(payload).encode("utf-8"), [public]))
+
+
+def test_a_deposit_written_by_the_old_manager_is_read_with_no_conversion(isolated, capsys):
+    from nexgen_core.secrets_store import materialize
+
+    _write_deposit_the_old_way(isolated)
+    assert main(["secret", "list", "--json"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert listed["shared"] == ["FAKE_API_KEY", "FAKE_BACKUP__NOENV"] and listed["this_host"] == ["FAKE_HOST_KEY"]
+    materialize.write(store.load(_layout()), _layout())
+    deposit = deposit_env.read_deposit()
+    assert deposit["FAKE_API_KEY"] == VALUE and deposit["FAKE_HOST_KEY"] == OTHER
+    assert "FAKE_BACKUP__NOENV" not in deposit
+
+
+def test_the_old_managers_retired_value_is_still_refused(isolated):
+    from nexgen_core.secrets_store.age_cli import SecretsError
+
+    _write_deposit_the_old_way(isolated)
+    with pytest.raises(SecretsError, match="retired"):
+        operations.set_value(_layout(), "FAKE_NEW_KEY", "sk-test-DEAD-0000")
+
+
+def test_a_write_by_the_engine_keeps_what_the_old_manager_stored(isolated):
+    _write_deposit_the_old_way(isolated)
+    operations.set_value(_layout(), "FAKE_NEW_KEY", "sk-test-FRESH-1111")
+    payload = store.load(_layout())
+    assert {"shared", "per_host", "retired", "recipients"} <= set(payload)
+    assert payload["shared"]["FAKE_API_KEY"] == VALUE and len(payload["retired"]) == 1
+    assert store.open_host_slot(payload["per_host"][_layout().host]["FAKE_HOST_KEY"], _layout()) == OTHER
