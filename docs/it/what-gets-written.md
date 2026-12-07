@@ -74,6 +74,9 @@ autenticate di Antigravity usano `mcp-http-bridge.mjs`, di proprietà del motore
 della variabile d'ambiente del bearer, mai il suo valore. Un server HTTP autorizzato sull'app Claude Desktop passa dallo
 stesso bridge, quindi anche `claude_desktop_config.json` contiene solo il nome di quella variabile.
 
+Lo stesso file conserva il modo del browser di questo computer (vedi [il browser](browser.md)); il profilo headless
+persistente, se richiesto, è la cartella `browser-profile` accanto.
+
 \* `~/.gemini/config/mcp_config.json` è il file canonico che il renderer genera: è il percorso che la documentazione
 MCP di Google indica sia per l'app Antigravity sia per la CLI `agy`. Lo stesso passo lo moltiplica, con symlink o con una
 copia reale su Windows quando il privilegio di symlink manca, verso altri tre percorsi:
