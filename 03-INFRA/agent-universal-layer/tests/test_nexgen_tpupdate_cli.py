@@ -133,3 +133,30 @@ def test_undo_goes_to_its_own_core_and_prints_the_same_summary(monkeypatch, caps
     assert _run_cli(["mcp", "update", "--undo", "x", "--json"]) == 0
     assert seen == [{"scope": "mcp", "names": ("x",)}]
     assert json.loads(capsys.readouterr().out)["updated"][0]["undo"] is True
+
+
+def test_show_prints_what_would_change_as_lines_or_json(monkeypatch, capsys):
+    from nexgen_core import thirdparty_show
+
+    info = {"ok": True, "name": "demo", "kind": "skill", "tier": "hold", "from": "a", "to": "b", "reason": "r",
+            "reasons": [], "approvable": True, "files": [{"path": "SKILL.md", "added": 1, "removed": 0}],
+            "lines_added": 1, "lines_removed": 0, "diff": "+x", "truncated": False, "notes": [],
+            "command": "nexgen skills update --approve demo"}
+    seen: list[dict] = []
+    monkeypatch.setattr(thirdparty_show, "show", lambda **kw: seen.append(kw) or info)
+    assert _run_cli(["skills", "update", "--show", "demo"]) == 0
+    assert seen == [{"scope": "skill", "name": "demo"}]
+    assert "SKILL.md" in capsys.readouterr().out
+    assert _run_cli(["skills", "update", "--show", "demo", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["files"][0]["path"] == "SKILL.md"
+
+
+def test_show_of_a_name_nobody_declared_is_json_with_exit_2(monkeypatch, capsys):
+    from nexgen_core import thirdparty_show
+
+    def nobody(**_kw):
+        raise ValueError("Nothing is waiting for 'nope'.")
+
+    monkeypatch.setattr(thirdparty_show, "show", nobody)
+    assert _run_cli(["mcp", "update", "--show", "nope", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out)["ok"] is False

@@ -30,6 +30,8 @@ def register_update(sub, scope: str) -> None:
                             help=t("Also apply this held item, after a person said yes (repeatable)"))
         parser.add_argument("--undo", action="append", default=[], metavar="NAME",
                             help=t("Take this item back to the version it had before its last update (repeatable)"))
+        parser.add_argument("--show", metavar="NAME",
+                            help=t("Print what would change for this item (versions, files, lines, the text of the change) and stop"))
         parser.add_argument("--by", metavar="WHO", help=t("Who said yes (default: the account running this)"))
         parser.set_defaults(func=lambda args, scope=scope: run(args, scope))
 
@@ -47,6 +49,10 @@ def _execute(args, scope: str) -> tuple[dict, int]:
     from nexgen_core.lock import EXIT_BUSY_MANUAL, LockTimeoutError
 
     try:
+        if args.show:
+            from nexgen_core import thirdparty_show
+
+            return thirdparty_show.show(scope=scope, name=args.show), 0
         if args.undo:
             from nexgen_core import thirdparty_undo
 
@@ -68,5 +74,12 @@ def run(args, scope: str) -> int:
     as_json = bool(args.json)
     with contextlib.redirect_stdout(sys.stderr) if as_json else contextlib.nullcontext():
         result, code = _execute(args, scope)
-    print(json.dumps(result, indent=2) if as_json else summary.render(result))
+    if as_json:
+        print(json.dumps(result, indent=2))
+    elif "diff" in result:
+        from nexgen_core import thirdparty_show
+
+        print(thirdparty_show.render(result))
+    else:
+        print(summary.render(result))
     return code

@@ -1661,4 +1661,18 @@ MESSAGES: dict[str, str] = {
         'Nessuna skill né server MCP è dichiarato due volte.',
     'Open the file and delete the block you do not mean: the update watch pins the second one.':
         'Apri il file e togli il blocco che non intendi: il controllo degli aggiornamenti fissa la seconda.',
+    'Print what would change for this item (versions, files, lines, the text of the change) and stop':
+        'Stampa cosa cambierebbe per questa voce (versioni, file, righe, il testo della modifica) e si ferma',
+    'Could not download the source to read the change.':
+        'Non sono riuscita a scaricare la sorgente per leggere la modifica.',
+    "Nothing is waiting for '{name}': it is up to date, or no third-party item has that name.":
+        "Per '{name}' non c'è niente in attesa: o è aggiornato, o nessuna voce di terzi ha quel nome.",
+    'A package has no file list here: read its changelog before approving.':
+        "Per un pacchetto qui non c'è l'elenco dei file: leggi il suo changelog prima di approvare.",
+    '{count} files, +{added} -{removed} lines:':
+        '{count} file, +{added} -{removed} righe:',
+    '(cut after {count} lines)':
+        '(tagliato dopo {count} righe)',
+    'To apply it: {command}':
+        'Per applicarlo: {command}',
 }
