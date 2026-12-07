@@ -24,53 +24,23 @@ review_paths = [
 # Translation tables grow with every new message; they are data, not logic.
 exclude = ["*/locales/*"]
 
-# Test files the owner allowed to shrink, because the behaviour they asserted no
-# longer exists. 2026-11-01: the engine stopped creating a preset team, so the
-# assertions about `capo`, `automazioni` and `sviluppo` in these three files were
-# replaced by one exact-set assertion per test (`list(entries) == ["main"]`),
-# which is stronger than the lines it replaced: it fails on an agent nobody
-# declared, including an old one reappearing. They leave this list when the
-# files next grow.
+# Test files, or patterns of them, whose tests or assertions went down between the fork point from main and now,
+# because the behaviour they asserted is gone (the Council, local supervision, the update notices and quota readers,
+# OpenClaw, the 9222 Chrome wrapper, the preset team, the plugin writer for Claude Code). The check compares the branch
+# with that fork point, so a test file deleted since then still needs its entry. 2026-12-07: 33 of 130 entries were
+# dropped, those that match no file the branch changed (eight repeated, the rest for files nobody touched since the
+# fork point). The list empties when the fork point moves past the change, at the next release.
 test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_profile.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_plan.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_supervisor_tools.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_cfgtierssplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_cmdsrunsplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_cmdsservicesplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_enginesplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_evalsplitting_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_evidencesplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_frontier_llm.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_gmailsplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_lane_injection_layer.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_lane_sensitive_files.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_lane_sources.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_llm_deadlines.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_llm_thinking.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_llmsplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_local.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_local_connectors.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_local_help_surface.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_local_tiers.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_local_web_search.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_outlooksplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_smallfamsplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_stabilization_contracts.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_sandbox_home.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_tool_outcomes.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_toolssplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawlunifysplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_update_command.py",
   "03-INFRA/agent-universal-layer/tests/conftest.py",
-  # 2026-12-05: the module-level `status/install/stop/start/restart/stopped/
-  # uninstall` shortcuts existed only to be called by this one test. The class
-  # API they forwarded to is already exercised by the dry-run test above them,
-  # so the wrapper test went with the wrappers.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_service.py",
-  # 2026-12-06: retiring the custom 9222 shared-Chrome wrapper/launchers in
-  # favour of @playwright/mcp --extension; the old wrapper/desktop-chrome tests
-  # retire with the code they guarded.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_chrome_desktop.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openchromesplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_retired_launchers.py",
@@ -79,8 +49,6 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_playwright_pin.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_node_apply.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_no_window.py",
-  # 2026-12-06: the owner retired the Council (Orca runs the workers). The council tests go with the
-  # code they proved; the files below only lose the assertions about it.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_*.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_seatsplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_seattelemetry_pinning.py",
@@ -89,7 +57,6 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_council_command.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_alert_texts.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_configsplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawlunifysplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_foundations.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_module_install.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_process_tree.py",
@@ -97,9 +64,6 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_realworld_parity.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_runtime.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_toolcmdssplit_pinning.py",
-  # 2026-12-06: the owner retired local supervision (`nexgen local sup`), model tiers and the gate that
-  # re-ran a unit's tests; Orca runs the workers and check_engine.py and CI keep the checks. Those tests go
-  # with the code they proved; the files after them only lose the assertions about spend per task.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_supervision*.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_routing_*.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_dsh_cli.py",
@@ -108,55 +72,36 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_tokscale.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_watch.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_governor.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_beatsplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_phase3.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_discipline_gitutil.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_command_surface.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_alert_texts.py",
-  # 2026-12-06: the owner retired the engine's own update notices (shell hook, boot check, prompt) and the reading of
-  # subscription quotas; Orca and the harnesses show both. `nexgen update`, `nexgen upgrades` and the hourly patch update
-  # stay. Those tests go with the code they proved; the files after them only lose the assertions about it.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_update_notifier.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_notifier*.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_audit_regressions.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawlunifysplit_pinning.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_no_window.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_single_writer.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_stabilization_contracts.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_tools.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_*.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_ccusage.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_phase5.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_skills_tool.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawl_cloud.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_vault_checkpoint_briefing.py",
-  # 2026-12-06: the review brief, the receipts and the complexity score existed for the Council's code review; the owner retired it.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_discipline_gate.py",
-  # 2026-12-06: Codex's config.toml gets no engine header comment any more (it was added again on every cycle).
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_render_fixes.py",
-  # 2026-12-06: OpenClaw is retired from the engine (owner's decision, orchestrated cut). Each
-  # entry below is a test of the OpenClaw wiring that goes with the wiring it proved.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_anthropic_catalog.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_openclaw_flat_wiring.py",
-  # Every test file named for OpenClaw, and the roles, node and service tests of its gateway.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_*openclaw*.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_node_transition.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_role_node_install.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_bridge*.py",
-  # Hybrid tests that listed OpenClaw beside the other runtimes: the OpenClaw rows and phases go.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_guard_phases.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_guardsplit_pinning.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_placement.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_render_fixes.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_trials.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_state_optout.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_credentials.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_firecrawl_cloud.py",
   "03-INFRA/agent-universal-layer/tests/test_runtimes.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_install_roles.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_role_command.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_server_sudo.py",
-  "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_governor.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_mcp_add.py",
   "03-INFRA/agent-universal-layer/tests/openclaw_patch_fake.py",
   "03-INFRA/agent-universal-layer/tests/fixtures/agy-plugin/*",
@@ -178,14 +123,9 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_contracts.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_local_seat.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_council_seat_verdict.py",
-  # 2026-12-06: the owner asked for a prune of the tests nothing needs: two files whose cases a dedicated suite repeats
-  # (the lock, the manifest, the git state, the doctor), and the test of `processes.command_line_text`, which no code calls.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_phase1.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_phase4.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_command_display.py",
-  # 2026-12-06: Claude Code is written by the classic merge only, because Orca already
-  # writes the same settings.json; the plugin module and the test that only drove it go
-  # with it, and the name-traversal test loses the plugin half that had no other caller.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_claude_plugin.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_skill_names.py",
 ]
