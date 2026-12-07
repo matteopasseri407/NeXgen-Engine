@@ -1665,8 +1665,6 @@ MESSAGES: dict[str, str] = {
         "Installa Orca da https://orca.dev e aprilo una volta",
     "Orca {version}":
         "Orca {version}",
-    "The doctor does not check yet that the Orca server has the secrets the bots need: confirm it by hand.":
-        "Il doctor non controlla ancora che il server Orca abbia i segreti che servono ai bot: verificalo a mano.",
     "Orca asks the person to approve it.":
         "Orca chiede alla persona di approvarlo.",
     "No screen here.":

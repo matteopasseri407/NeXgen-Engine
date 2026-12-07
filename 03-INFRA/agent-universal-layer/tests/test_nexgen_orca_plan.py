@@ -45,16 +45,39 @@ def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
         "machine-bot": "done", "automation:machine:weekly-health-check": "done"}
 
 
-def test_orca_plan_on_linux_leaves_the_server_secrets_as_a_todo_with_a_note(world, capsys, monkeypatch):
+def _linux_without_screen(monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
 
+
+def test_orca_plan_on_linux_without_a_server_unit_has_nothing_to_do_for_the_secrets(world, capsys, monkeypatch):
+    _linux_without_screen(monkeypatch)
+
     _, out = _run(capsys, "orca", "plan", "--json")
 
     steps = _steps(out)
-    assert steps["server-secrets"]["status"] == "todo" and steps["server-secrets"]["note"]
+    assert steps["server-secrets"]["status"] == "done" and steps["server-secrets"]["command"] == "nexgen doctor --fix"
     assert steps["panel"]["status"] == "not-applicable"  # no screen here
+
+
+def test_orca_plan_on_linux_asks_for_the_fix_when_the_server_unit_misses_the_deposit(world, capsys, monkeypatch):
+    _linux_without_screen(monkeypatch)
+    config = world.tmp_path / ".config"
+    (config / "systemd" / "user").mkdir(parents=True)
+    (config / "systemd" / "user" / "orca-server.service").write_text(
+        "[Service]\nExecStart=/usr/bin/orca serve\n", encoding="utf-8")
+    (config / "nexgen").mkdir()
+    (config / "nexgen" / "secrets.env").write_text("export VAULT_LIBRARY_TOKEN=x\n", encoding="utf-8")
+    manifest = world.tmp_path / "vault" / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+    manifest.write_text(
+        "schema_version: 1\nservers:\n  vault-library:\n    transport: http\n    url: http://h/mcp\n"
+        "    auth:\n      env: VAULT_LIBRARY_TOKEN\n    targets: [claude]\n", encoding="utf-8")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["server-secrets"]
+    assert step["status"] == "todo" and step["command"] == "nexgen doctor --fix" and "secrets deposit" in step["note"]
 
 
 def test_orca_plan_without_orca_says_so_and_does_not_fail(world, capsys, monkeypatch, tmp_path):

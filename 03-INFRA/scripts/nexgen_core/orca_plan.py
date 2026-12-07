@@ -18,8 +18,10 @@ import sys
 from pathlib import Path
 
 from nexgen_core import team_plan
-from nexgen_core.checks.orca_checks import _json
+from nexgen_core.checks.orca_checks import _json, check_orca_secrets_deposit
 from nexgen_core.i18n import t
+from nexgen_core.paths import resolve_home
+from nexgen_core.report import Severity
 from nexgen_core.team_roles import Role
 
 #: The catalog id of the NeXgen panel plugin; Orca asks the person to approve it.
@@ -43,6 +45,17 @@ def _listed(state: team_plan.OrcaState, group: str, key: str) -> list[dict]:
     return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
 
 
+def _secrets_step(vault_data: Path, home: Path | None) -> dict:
+    """The Orca server's secrets deposit, read by the doctor's own check (which writes nothing without --fix)."""
+    command = "nexgen doctor --fix"
+    if not sys.platform.startswith("linux"):
+        return _step("server-secrets", "not-applicable", "person", command)
+    outcome = check_orca_secrets_deposit(resolve_home(home), vault_data)
+    if outcome.severity is Severity.OK:
+        return _step("server-secrets", "done", "person", command)
+    return _step("server-secrets", "todo", "person", command, outcome.message)
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -63,7 +76,8 @@ def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.Or
     return steps
 
 
-def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, host: str | None = None) -> list[dict]:
+def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, host: str | None = None, *,
+                home: Path | None = None) -> list[dict]:
     """The checklist, in the order a person would do it."""
     host = host or socket.gethostname()
     present = state.binary is not None
@@ -71,10 +85,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
     steps = [_step("orca", "done" if present else "todo", "person",
                    t("Install Orca from https://orca.dev and open it once"),
                    t("Orca {version}", version=state.version) if present else "")]
-    linux = sys.platform.startswith("linux")
-    steps.append(_step("server-secrets", "todo" if linux else "not-applicable", "person", "nexgen doctor --json --summary",
-                       t("The doctor does not check yet that the Orca server has the secrets the bots need: confirm it by hand.")
-                       if linux else ""))
+    steps.append(_secrets_step(vault_data, home))
     if _has_screen():
         installed = any("nexgen" in str(p.get("pluginKey", "")).lower() for p in _listed(state, "plugin", "plugins"))
         steps.append(_step("panel", "done" if installed else "todo", "person", f"orca plugin install {PANEL_PLUGIN}",
