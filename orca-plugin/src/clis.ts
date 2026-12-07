@@ -39,6 +39,5 @@ export function clisFromPlan(perCli: unknown): CliInfo[] {
     return [...DEFAULT_CLIS]
   }
   const keys = Object.keys(perCli).filter((key) => SAFE_CLI_KEY.test(key))
-  if (keys.length === 0) return [...DEFAULT_CLIS]
   return keys.map((key) => ({ key, label: cliLabel(key) }))
 }

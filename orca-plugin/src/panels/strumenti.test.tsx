@@ -178,6 +178,13 @@ test('mostra tante CLI quante ne arrivano dal motore', async () => {
   await view.unmount()
 })
 
+test('un elenco CLI vuoto non inventa interruttori', async () => {
+  const host = mockHost({ requests: { 'strumenti.get': { ...strumentiOk, clis: [] } } })
+  const view = await mount(panel, { host, locale: 'it-IT' })
+  assert.equal(view.findAll({ type: 'Switch' }).length, 0)
+  await view.unmount()
+})
+
 test('togli server MCP: prova a vuoto, chiede conferma e poi rimuove; server del motore spento con motivo', async () => {
   const seen: string[] = []
   const host = mockHost({

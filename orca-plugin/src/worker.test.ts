@@ -244,6 +244,27 @@ test('elenco: legge le CLI dinamiche da plan --json (per_cli) oltre le quattro b
   )
 })
 
+test('un piano con per_cli vuoto non produce le quattro CLI di ripiego', async () => {
+  await withEngine([{ match: 'info --json', out: INFO_NEW }, { match: 'mcp plan', out: MCP_PLAN }, { match: 'plan --json', out: JSON.stringify({ per_cli: {} }) }], async (ask) => {
+    const result = await ask('strumenti.get', {}) as import('./types').Strumenti
+    assert.deepEqual(result.clis, [])
+  })
+})
+
+test('interruttori dsh e openclaw: prova e conferma arrivano al motore', async () => {
+  const plan = JSON.stringify({ per_cli: { dsh: {}, openclaw: {} } })
+  await withEngine([
+    { match: 'info --json', out: INFO_NEW }, { match: 'mcp plan', out: MCP_PLAN }, { match: 'plan --json', out: plan },
+    { match: 'mcp target firecrawl --cli dsh on --json --dry-run', exact: true, out: payload(true, true) },
+    { match: 'skill target vault-save --cli openclaw on --json', exact: true, out: payload(true, false) }
+  ], async (ask, calls) => {
+    await ask('strumenti.get', {})
+    assert.equal((await ask('interruttore.prova', target({ cli: 'dsh', on: true })) as any).ok, true)
+    assert.equal((await ask('interruttore.applica', target({ kind: 'skill', name: 'vault-save', cli: 'openclaw', on: true })) as any).ok, true)
+    assert.ok(calls().includes('skill target vault-save --cli openclaw on --json'))
+  })
+})
+
 test('elenco: con un motore 3.x gli interruttori sono spenti con la riga "serve NeXgen 4.0"', async () => {
   await withEngine([{ match: 'info', out: JSON.stringify({ version: '3.4.0', extensions: { skills: [{ name: 'a', targets: ['claude'] }] } }) }, { match: 'mcp plan', out: MCP_PLAN }], async (ask) => {
     const result = (await ask('strumenti.get', { locale: 'it' })) as import('./types').Strumenti

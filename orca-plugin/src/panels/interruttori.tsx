@@ -1,6 +1,5 @@
 // Gli interruttori di "Strumenti e skill": una voce, le CLI servite, un clic per ognuna.
 import { atom, Badge, Box, Button, Callout, Code, env, plugin, read, Row, set, Stack, Switch, Text } from 'orca'
-import { DEFAULT_CLIS } from '../clis'
 import { langOf, pick } from '../i18n'
 import type { CliInfo, CliKey, CliState, ToggleInput, ToggleResult } from '../types'
 
@@ -130,7 +129,7 @@ export function Interruttori({ kind, name, clis, cells, available, reload }: Pro
   const waiting = read(pending)
   const busy = read(working)
   const mine = waiting && waiting.input.kind === kind && waiting.input.name === name ? waiting : null
-  const list = clis.length > 0 ? clis : DEFAULT_CLIS
+  const list = clis
   const requestLabel = pick(lang, 'a richiesta', 'on demand')
   return (
     <Stack gap="xs">

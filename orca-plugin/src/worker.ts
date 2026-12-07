@@ -23,7 +23,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const engine = findEngine(await enginePath(orca), lang)
     orca.log(`stato: motore ${engine.found ? engine.path : 'non trovato'}`)
     const stato = await loadStato(engine, lang)
-    if (stato.perCli.length > 0) allowedClis = stato.perCli.map((item) => item.cli)
+    allowedClis = stato.perCli.map((item) => item.cli)
     return stato
   })
 
@@ -31,7 +31,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const lang = langFromInput(input)
     const engine = findEngine(await enginePath(orca), lang)
     const strumenti = await loadStrumenti(engine, lang)
-    if (strumenti.clis.length > 0) allowedClis = strumenti.clis.map((item) => item.key)
+    allowedClis = strumenti.clis.map((item) => item.key)
     return strumenti
   })
 
