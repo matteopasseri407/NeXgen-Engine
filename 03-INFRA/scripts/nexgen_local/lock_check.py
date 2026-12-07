@@ -10,10 +10,9 @@ from __future__ import annotations
 from nexgen_core.i18n import t
 
 
-def outside_the_lock(responding: list[str], use: dict | None) -> list[str]:
-    """The answering models that are not the one currently held."""
-    held = use["model"] if use else None
-    return [name for name in responding if name != held]
+def outside_the_lock(responding: list[str], held: set[str]) -> list[str]:
+    """The answering models that no live use holds."""
+    return [name for name in responding if name not in held]
 
 
 def messages(outside: list[str]) -> list[str]:

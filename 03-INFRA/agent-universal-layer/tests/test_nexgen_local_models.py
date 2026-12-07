@@ -22,7 +22,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core import i18n  # noqa: E402
-from nexgen_local import cli, model_slot  # noqa: E402
+from nexgen_local import cli, model_slot, slot_state  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -211,7 +211,7 @@ def test_another_model_is_accepted_after_the_use_expires(box: Box, capsys, monke
     box.declare(box.entry("alpha"), box.entry("beta"))
     box.run(capsys, "use", "alpha", "--minutes", "5")
     later = datetime.now(timezone.utc) + timedelta(minutes=6)
-    monkeypatch.setattr(model_slot, "now", lambda: later)
+    monkeypatch.setattr(slot_state, "now", lambda: later)
     code, out = box.run(capsys, "use", "beta")
     assert code == 0 and out["stopped"] == ["alpha"]
     assert _answers(box.ports["beta"]) and not _answers(box.ports["alpha"])

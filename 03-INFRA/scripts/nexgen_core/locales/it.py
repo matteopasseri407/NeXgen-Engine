@@ -1848,8 +1848,6 @@ MESSAGES: dict[str, str] = {
     # --- Modelli locali: uno alla volta ---
     "No local models are declared: create {path} (an example is in docs/local-models.md)":
         "Nessun modello locale dichiarato: crea {path} (un esempio è in docs/local-models.md)",
-    "`models` must be a non-empty list of models":
-        "`models` deve essere un elenco non vuoto di modelli",
     "Model #{index} must be a mapping with name, start, health and opencode_model":
         "Il modello n. {index} deve essere una voce con name, start, health e opencode_model",
     "Model #{index} needs a `name` of letters, digits, dots, dashes or underscores":
@@ -3008,4 +3006,139 @@ MESSAGES: dict[str, str] = {
     'Developer realigned to main: {sha}.': 'Developer riallineato a main: {sha}.',
     '{label} path does not exist: {path}': "il percorso '{label}' non esiste: {path}",
     '{label} is not inside a Git repository: {path}': "'{label}': la cartella non è dentro un repository Git: {path}",
+    # Local models served by llama.cpp.
+    '{count} local models declared, {running} answer and fit the card together':
+        '{count} modelli locali dichiarati, {running} rispondono e stanno insieme sulla scheda',
+    'Model file not found for: {names}':
+        'File del modello non trovato per: {names}',
+    'Correct the `model` path of those models in {path}':
+        'Correggi il percorso `model` di quei modelli in {path}',
+    'The port of these models is taken by something else: {names}':
+        'La porta di questi modelli è occupata da qualcos’altro: {names}',
+    'Free the port, or give the model another `port` in {path}':
+        'Libera la porta, oppure dai al modello un’altra `port` in {path}',
+    '  local models: {line}':
+        '  modelli locali: {line}',
+    'Correct the command; `nexgen local <verb> --help` lists the options':
+        'Correggi il comando; `nexgen local <verbo> --help` elenca le opzioni',
+    'Declare a model with `nexgen local add <name> --model <file>`':
+        'Dichiara un modello con `nexgen local add <nome> --model <file>`',
+    'Correct the declaration file; docs/local-models.md shows a valid example':
+        'Correggi il file di dichiarazione; docs/local-models.md mostra un esempio valido',
+    'Edit the declaration file by hand':
+        'Modifica a mano il file di dichiarazione',
+    'Run `nexgen local list` and use a declared name':
+        'Esegui `nexgen local list` e usa un nome dichiarato',
+    'Try again after the time shown':
+        'Riprova dopo l’ora indicata',
+    'Try again in a minute':
+        'Riprova fra un minuto',
+    'Stop that model yourself, then run `nexgen local status`':
+        'Ferma tu quel modello, poi esegui `nexgen local status`',
+    'Read the last log lines, correct the declaration and try again':
+        'Leggi le ultime righe del log, correggi la dichiarazione e riprova',
+    'Give the path of a GGUF file that exists on this machine':
+        'Indica il percorso di un file GGUF che esiste su questa macchina',
+    'Lower `ctx` or `gpu_layers`, or use a smaller model file':
+        'Riduci `ctx` o `gpu_layers`, oppure usa un file di modello più piccolo',
+    'Free the port, or give this model another `port`':
+        'Libera la porta, oppure dai a questo modello un’altra `port`',
+    'Run `nexgen local stop` first':
+        'Prima esegui `nexgen local stop`',
+    'Run `nexgen local remove <name>` first, or pick another name':
+        'Prima esegui `nexgen local remove <nome>`, oppure scegli un altro nome',
+    '{names} answer at the same time and need {need} GB of video memory, more than the card gives: run `nexgen local use <name>` to keep what fits':
+        '{names} rispondono insieme e chiedono {need} GB di memoria video, più di quanta ne dà la scheda: esegui `nexgen local use <nome>` per tenere ciò che ci sta',
+    '`models` must be a list of models':
+        '`models` deve essere un elenco di modelli',
+    '`{field}` must be a number of gigabytes':
+        '`{field}` deve essere un numero di gigabyte',
+    "Model '{name}': {problem}":
+        "Modello '{name}': {problem}",
+    'Pick the model {model} on the card.':
+        'Scegli il modello {model} sulla scheda di proposta.',
+    'opencode: yes, one local provider per model ({names}), never the default':
+        'opencode: sì, un fornitore locale per modello ({names}), mai predefinito',
+    'codex: yes, one provider per model, never the default; choose it with `codex -c model_provider=nexgen-local-<name> -m <name>`':
+        'codex: sì, un fornitore per modello, mai predefinito; si sceglie con `codex -c model_provider=nexgen-local-<nome> -m <nome>`',
+    "claude, claude-desktop: no, they speak Anthropic's API, and pointing them elsewhere replaces their own models":
+        'claude, claude-desktop: no, parlano l’API di Anthropic, e puntarli altrove sostituisce i loro modelli',
+    'antigravity: no, it has no setting for another model server':
+        'antigravity: no, non ha un’impostazione per un altro server di modelli',
+    'openclaw, dsh: no, the engine writes no provider there':
+        'openclaw, dsh: no, il motore non vi scrive fornitori',
+    "codex: {names} have a context below {tokens} tokens, too small for Codex's own instructions":
+        'codex: {names} hanno un contesto sotto {tokens} token, troppo piccolo per le istruzioni di Codex',
+    '{path} updated for {name}. Run `nexgen sync` to bring it into the CLIs.':
+        '{path} aggiornato per {name}. Esegui `nexgen sync` per portarlo nelle CLI.',
+    'Dry run: {path} would change for {name}':
+        'Prova a vuoto: {path} cambierebbe per {name}',
+    'A model name is made of letters, digits, dots, dashes or underscores':
+        'Il nome di un modello è fatto di lettere, cifre, punti, trattini o trattini bassi',
+    "Model '{name}' is declared already":
+        "Il modello '{name}' è già dichiarato",
+    '{name}: the model file {path} does not exist':
+        '{name}: il file del modello {path} non esiste',
+    "Unknown preset '{name}'; presets: {known}":
+        "Preset sconosciuto '{name}'; preset: {known}",
+    '{name} is running: stop it before taking it out':
+        '{name} è acceso: fermalo prima di toglierlo',
+    'No local models are declared.':
+        'Nessun modello locale dichiarato.',
+    'context size in tokens':
+        'dimensione del contesto in token',
+    'layers kept on the video card':
+        'strati tenuti sulla scheda video',
+    'video memory the model takes, in GB':
+        'memoria video occupata dal modello, in GB',
+    'sampling values of a model family: {known}':
+        'valori di campionamento di una famiglia di modelli: {known}',
+    'one more argument for llama-server (repeatable: --arg=--flag)':
+        'un argomento in più per llama-server (ripetibile: --arg=--opzione)',
+    'take a model out of the declaration (the file stays)':
+        'toglie un modello dalla dichiarazione (il file resta)',
+    'show the declared models (starts and asks nothing)':
+        'mostra i modelli dichiarati (non avvia e non interroga niente)',
+    '`{field}` must be a whole number from {low} to {high}':
+        '`{field}` deve essere un numero intero da {low} a {high}',
+    '`sampling` must give numbers for: {names}':
+        '`sampling` deve dare numeri per: {names}',
+    '`{field}` must be text':
+        '`{field}` deve essere testo',
+    'unknown fields: {fields}':
+        'campi sconosciuti: {fields}',
+    '`engine` must be {engine}':
+        '`engine` deve essere {engine}',
+    '`model` (the GGUF file) and `port` are required':
+        '`model` (il file GGUF) e `port` sono obbligatori',
+    '`args` must be a list of arguments, not a single string':
+        '`args` deve essere un elenco di argomenti, non una stringa unica',
+    '{path} is laid out in a way nexgen will not rewrite: edit it by hand':
+        '{path} è scritto in un modo che nexgen non riscrive: modificalo a mano',
+    '{name}: port {port} is already taken by another program':
+        '{name}: la porta {port} è già occupata da un altro programma',
+    '{name}: the program {program} was not found':
+        '{name}: il programma {program} non è stato trovato',
+    '{name} declares {need} GB of video memory and the card has {card} GB':
+        '{name} dichiara {need} GB di memoria video e la scheda ne ha {card}',
+    'port on 127.0.0.1 (llama.cpp default: the first free from 8080; Strata: 8080)':
+        'porta su 127.0.0.1 (llama.cpp: la prima libera da 8080; Strata: 8080)',
+    'llama-server or strata to run (default: the one on PATH)':
+        'llama-server o strata da eseguire (predefinito: quello nel PATH)',
+    'declare a model served by llama.cpp or Strata on this machine':
+        'dichiara un modello servito da llama.cpp o da Strata su questa macchina',
+    'Install the engine, or give the full path of llama-server or strata in `program`':
+        'Installa il motore, oppure indica in `program` il percorso completo di llama-server o strata',
+    'who serves the model (default llama.cpp)':
+        'chi serve il modello (predefinito llama.cpp)',
+    'llama.cpp: the GGUF file; Strata: the model name its server reports':
+        'llama.cpp: il file GGUF; Strata: il nome del modello che il suo server dichiara',
+    'Strata: the saved profile to start (`strata profile list`)':
+        'Strata: il profilo salvato da avviare (`strata profile list`)',
+    '`profile` is required: `strata profile list` shows the saved ones':
+        '`profile` è obbligatorio: `strata profile list` mostra quelli salvati',
+    '`api_key_env` is the NAME of an environment variable, never the key itself':
+        "`api_key_env` è il NOME di una variabile d'ambiente, mai la chiave",
+    "Strata: NAME of the variable holding the server's key":
+        'Strata: NOME della variabile che contiene la chiave del server',
 }
