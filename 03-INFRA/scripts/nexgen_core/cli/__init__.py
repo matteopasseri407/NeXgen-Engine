@@ -157,6 +157,13 @@ def main(argv: list[str] | None = None) -> int:
     except BrokenPipeError:
         return 0
     except Exception as exc:  # noqa: BLE001 - CLI reports, never raises
+        if "--json" in argv:
+            from nexgen_core.cli import machine_out
+
+            machine_out.emit(machine_out.failure(
+                str(exc), t("Run 'nexgen doctor' to check the machine, and retry."),
+            ))
+            return 1
         print(t("Unexpected error: {error}", error=exc), file=sys.stderr)
         print(t("Run 'nexgen doctor' to check the machine, and retry."), file=sys.stderr)
         return 1

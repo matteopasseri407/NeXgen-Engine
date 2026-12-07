@@ -24,15 +24,27 @@ RUN_TIMEOUT_SECONDS = 60  #: Orca waits for nothing here; slower than this is a 
 
 def _load(args):
     """The selected roles and what Orca says, or an exit code after printing why not."""
+    from nexgen_core.cli import machine_out
+
     try:
         all_roles = load_team(team_dir(resolve_engine_root()))
         selected = team_plan.select_roles(all_roles, args.pack or [], getattr(args, "role", None))
     except TeamError as exc:
+        if getattr(args, "json", False):
+            machine_out.emit(machine_out.failure(
+                "; ".join(exc.problems) or t("The role files are not valid."),
+                t("Run 'nexgen doctor' to check the engine files, then retry."),
+                problems=exc.problems,
+            ))
+            return 2
         print(t("The role files are not valid:"))
         for problem in exc.problems:
             print(f"  - {problem}")
         return 2
     except ValueError as exc:
+        if getattr(args, "json", False):
+            machine_out.emit(machine_out.failure(str(exc), t("Check the pack or role name and run the command again.")))
+            return 2
         print(str(exc))
         return 2
     return selected, team_plan.read_orca()

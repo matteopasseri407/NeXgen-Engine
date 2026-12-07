@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from typing import Any
 
-from nexgen_core.config import load_mcp_manifest
+from nexgen_core.cli import machine_out
+from nexgen_core.config import ConfigError, load_mcp_manifest
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, GATEWAY, GATEWAY_KIND, gateway_servers_for, place, problems
 
@@ -88,12 +90,23 @@ def _main_impl(*, as_json: bool = False) -> int:
     from nexgen_core.renderer import McpRenderer
 
     renderer = McpRenderer()
+    remedy = t("Run 'nexgen doctor' to see what is wrong with the MCP manifest, then run 'nexgen mcp plan' again.")
     if not renderer.manifest_path.is_file():
-        print(t("No MCP manifest at {path}", path=renderer.manifest_path))
-        return 1
-    plan = build(renderer.manifest_path)
-    print(json.dumps(plan, indent=2, ensure_ascii=False) if as_json else render(plan))
-    return 1 if plan["problems"] else 0
+        error = t("No MCP manifest at {path}", path=renderer.manifest_path)
+    else:
+        try:
+            plan = build(renderer.manifest_path)
+        except (ConfigError, OSError) as exc:
+            error = str(exc)
+        else:
+            print(json.dumps(plan, indent=2, ensure_ascii=False) if as_json else render(plan))
+            return 1 if plan["problems"] else 0
+    if as_json:
+        machine_out.emit(machine_out.failure(error, remedy))
+    else:
+        print(error, file=sys.stderr)
+        print(remedy, file=sys.stderr)
+    return 1
 
 
 def main(*, as_json: bool = False) -> int:
