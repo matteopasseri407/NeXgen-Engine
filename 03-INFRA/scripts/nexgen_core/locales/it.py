@@ -123,6 +123,10 @@ MESSAGES: dict[str, str] = {
         "Ogni nuova shell avvia ancora il motore per l'avviso di aggiornamento ritirato: {paths}.",
     "Delete the lines that run 'nexgen tool update-notifier' from those files.":
         "Cancella da quei file le righe che lanciano 'nexgen tool update-notifier'.",
+    'Removed state files of retired features: {names}':
+        'Tolti i file di stato di funzioni ritirate: {names}',
+    "Recorded this machine's role as workstation: '{role}' no longer exists":
+        "Il ruolo di questa macchina ora è workstation: '{role}' non esiste più",
 
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":

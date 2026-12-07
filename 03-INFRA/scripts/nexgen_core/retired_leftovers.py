@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from nexgen_core import retired_claude_plugin, retired_openclaw, retired_shell_hook
+from nexgen_core import retired_claude_plugin, retired_openclaw, retired_shell_hook, retired_state_files
 from nexgen_core.action_notes import WARN
 from nexgen_core.i18n import t
 
@@ -19,6 +19,7 @@ def retire(home: Path, state_dir: Path, log: Callable[[str], None]) -> None:
         ("OpenClaw", lambda: retired_openclaw.retire(home, state_dir, log)),
         ("Claude Code", lambda: retired_claude_plugin.retire(home, state_dir, log)),
         ("the shell profiles", lambda: retired_shell_hook.retire(home, log)),
+        ("the state files", lambda: retired_state_files.retire(home, state_dir, log)),
     )
     for name, step in steps:
         try:
