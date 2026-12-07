@@ -30,7 +30,10 @@ COMMANDS = [
     "nexgen orca plan --json", "nexgen update --check --json", "nexgen update --yes --json",
     "nexgen skills update --check --json", "nexgen mcp update --check --json", "nexgen skills update --show <name>",
     "nexgen skills update --json", "--approve <name>", "nexgen local status --json", "nexgen local use <name> --json",
-    "nexgen local stop --json",
+    "nexgen local stop --json", "nexgen mcp try", "nexgen mcp promote <name>", "nexgen mcp drop <name>",
+    "nexgen mcp check --json", "nexgen skills sync", "nexgen skills index", "nexgen skills adopt",
+    "nexgen stack down", "nexgen import --from <cli>", "nexgen vault quarantine",
+    "nexgen config authoritative_remote",
 ]
 
 
@@ -158,3 +161,13 @@ def test_the_shipped_doctor_and_update_skills_use_the_current_output_and_names()
     assert "nexgen update --check --json" in update and "--dry-run" in update
     for old in ("vault-push", "nexgen-update", "agent-sync"):
         assert old not in update, old
+
+
+def test_the_daily_pages_have_a_line_for_every_command_a_bot_can_run_now():
+    wanted = ["mcp try", "mcp promote", "mcp drop", "mcp check", "skills sync", "skills index", "skills adopt",
+              "stack down", "import --from", "vault quarantine", "config authoritative_remote"]
+    for page in ("daily-use.md", "it/daily-use.md"):
+        rows = [line for line in (ENGINE.parent / "docs" / page).read_text(encoding="utf-8").splitlines()
+                if line.startswith("|")]
+        for command in wanted:
+            assert any(f"nexgen {command}" in row for row in rows), f"{page}: {command}"

@@ -30,12 +30,15 @@ HIDDEN_WRITES = frozenset({
     ("role", "set"), ("deploy", "vault-mcp"), ("modules", "set"), ("modules", "add"),
     ("modules", "remove"), ("stack", "up"), ("pull",), ("guard",), ("runtime", "ensure"),
     ("vault", "publish"), ("publish",), ("skills", "bump"), ("mcp", "bump"),
+    ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
+    ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
+    ("import",), ("stack", "down"), ("vault", "quarantine"), ("config",),
 })
 HIDDEN_READS = frozenset({
     ("runtime", "check"), ("tool", "now"), ("maintainer", "status"), ("preflight",),
     ("upgrades",), ("inventory",), ("vault", "lifecycle"), ("skills", "find"), ("skills", "show"),
     ("skills", "path"), ("skills", "validate"), ("stack", "status"), ("stack", "logs"),
-    ("modules", "list"), ("mcp", "trials"), ("mcp", "list"), ("thirdparty", "status"),
+    ("modules", "list"), ("mcp", "trials"), ("mcp", "list"), ("mcp", "check"), ("thirdparty", "status"),
     ("council",), ("quota",), ("models",), ("openclaw",),
     ("vault",), ("skills",), ("stack",), ("deploy",), ("modules",), ("tool",),
     ("thirdparty",), ("role",), ("team",), ("orca",), ("secret",),
@@ -46,28 +49,13 @@ EXCEPTIONS = {
     ("local",): "The local parser's status, use and stop are checked by their own tests.",
     ("release",): "Maintainer keyboard flow publishes externally and has its own resumable steps.",
     ("tool", "open"): "Launches an interactive application.",
-    ("tool", "chrome"): "Runs a browser in the foreground.",
-}
-
-#: Writing commands still needing a real preview and machine result; never pretend these are complete.
-TODO_WRITES = {
-    ("import",): "Apply writes manifests and needs a machine result.",
-    ("config",): "An optional value changes remotes configuration.",
-    ("notify",): "The test option sends a desktop alert.",
-    ("heartbeat",): "The scheduled beat records liveness and runs maintenance.",
-    ("notify-failure",): "Sends an alert and records its delivery state.",
-    ("bootstrap-alerts",): "Diagnostics can send and record an alert.",
-    ("vault", "quarantine"): "The delete option removes a quarantine branch.",
-    ("skills", "sync"): "Materializes views and can quarantine legacy paths.",
-    ("skills", "adopt"): "Changes managed skill copies; preview exists but JSON does not.",
-    ("skills", "index"): "Regenerates a skill index.",
-    ("stack", "down"): "Stops containers and needs a real preview and result.",
-    ("tool", "update-notifier"): "Changes the update notification setup.",
-    ("mcp", "try"): "Creates and applies a trial configuration.",
-    ("mcp", "promote"): "Promotes a trial into the manifest.",
-    ("mcp", "drop"): "Removes a trial and its rendered configuration.",
-    ("mcp", "check"): "Runs connector processes and needs a safe bounded preview.",
-    ("maintainer", "register"): "Changes maintainer identity and trust configuration.",
+    ("tool", "chrome"): "Retired verb: says what replaced it and exits 2, changing nothing.",
+    ("tool", "update-notifier"): "Retired no-op that old shell hooks and boot tasks still call; it changes nothing.",
+    ("heartbeat",): "Run hourly by the scheduler this engine installs, not by a person or a bot.",
+    ("notify-failure",): "Run by a systemd unit when the guard fails to start; its only job is that alert.",
+    ("bootstrap-alerts",): "Internal alert entry point; a bot reads the same diagnosis with 'doctor --json'.",
+    ("notify",): "Shows a sample alert on this computer's screen, which only someone looking at it can judge.",
+    ("maintainer", "register"): "Declares this installation trusted to ship releases: the maintainer's own keyboard, never a bot.",
 }
 
 #: The only commands that take options this parser does not know: they hand them to a tool with its own parser.

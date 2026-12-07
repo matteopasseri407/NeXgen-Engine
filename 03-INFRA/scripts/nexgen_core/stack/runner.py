@@ -111,8 +111,8 @@ def up(engine_root: Path, names: list[str] | None = None) -> list[str]:
     return actions
 
 
-def down(engine_root: Path, names: list[str] | None = None) -> list[str]:
-    """Stops the services, without touching their data."""
+def down(engine_root: Path, names: list[str] | None = None, not_stopped: list[str] | None = None) -> list[str]:
+    """Stops the services, without touching their data; the ones that refuse are added to `not_stopped`."""
     ok, problem = docker_available()
     if not ok:
         raise StackError(problem)
@@ -121,6 +121,8 @@ def down(engine_root: Path, names: list[str] | None = None) -> list[str]:
     for service in selected(names):
         res = _compose(engine_root, service, "stop")
         if res.returncode != 0:
+            if not_stopped is not None:
+                not_stopped.append(service.name)
             detail = (res.stderr or res.stdout).strip().splitlines()
             actions.append(t(
                 "{name}: did not stop ({detail})",

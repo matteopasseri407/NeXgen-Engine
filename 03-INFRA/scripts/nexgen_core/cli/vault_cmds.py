@@ -6,6 +6,8 @@ acts on survives as a namespace, without a second binary.
 """
 from __future__ import annotations
 
+from nexgen_core.cli import quarantine_cmds
+from nexgen_core.cli.quarantine_cmds import cmd_quarantine  # noqa: F401 - the name callers always used
 from nexgen_core.i18n import t
 
 
@@ -51,10 +53,7 @@ def register(sub) -> None:
     q.add_argument("--large-lines", type=int, default=150, help=t("Lines before a note is considered large"))
     q.set_defaults(func=cmd_lifecycle)
 
-    q = vsub.add_parser("quarantine", description=t("Inspect or clean up quarantine branches"))
-    q.add_argument("--diff", metavar="BRANCH", help=t("Show diff against main for a quarantine branch"))
-    q.add_argument("--delete", metavar="BRANCH", help=t("Delete a reconciled quarantine branch"))
-    q.set_defaults(func=cmd_quarantine)
+    quarantine_cmds.register(vsub)
 
     p.set_defaults(func=lambda args: _usage(p))
 
@@ -166,43 +165,3 @@ def cmd_lifecycle(args) -> int:
         argv.extend(["--large-lines", str(args.large_lines)])
     argv.extend(_all(args))
     return lifecycle_main(argv)
-
-
-def cmd_quarantine(args) -> int:
-    from nexgen_core.git_ops import list_quarantine_branches, run_git
-    from nexgen_core.paths import resolve_vault_data
-
-    vault_data = resolve_vault_data()
-    diff_branch = getattr(args, "diff", None)
-    delete_branch = getattr(args, "delete", None)
-
-    if delete_branch:
-        if not delete_branch.startswith("quarantine/"):
-            print(t("Refusing to delete '{branch}': only quarantine/* branches can be deleted with this command.", branch=delete_branch))
-            return 1
-        r = run_git(vault_data, "branch", "-D", delete_branch)
-        if r.returncode == 0:
-            print(t("Deleted quarantine branch {branch}", branch=delete_branch))
-            return 0
-        print(t("Error deleting branch {branch}: {error}", branch=delete_branch, error=r.stderr.strip()))
-        return 1
-
-    if diff_branch:
-        r = run_git(vault_data, "diff", f"main..{diff_branch}")
-        if r.returncode == 0:
-            print(r.stdout)
-            return 0
-        print(t("Error getting diff for {branch}: {error}", branch=diff_branch, error=r.stderr.strip()))
-        return 1
-
-    branches = list_quarantine_branches(vault_data)
-    if not branches:
-        print(t("No quarantine branches in the Vault."))
-        return 0
-    print(t("Quarantine branches ({count}):", count=len(branches)))
-    for b in branches:
-        print(f"  - {b}")
-    print("\nTo view diff: nexgen vault quarantine --diff <branch>")
-    print("To delete after reconciliation: nexgen vault quarantine --delete <branch>")
-    return 0
-

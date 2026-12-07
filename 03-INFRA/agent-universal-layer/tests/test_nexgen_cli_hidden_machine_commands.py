@@ -159,12 +159,12 @@ def test_all_parser_leaves_are_classified():
                     yield child_path, child
 
     known = conventions.WRITES | conventions.READS | conventions.HIDDEN_WRITES | conventions.HIDDEN_READS
-    known |= set(conventions.EXCEPTIONS) | set(conventions.TODO_WRITES)
+    known |= set(conventions.EXCEPTIONS)
     leaves = dict(walk(build_parser()))
     missing = sorted(" ".join(path) for path in leaves if path not in known)
     assert not missing, missing
     assert all(conventions.EXCEPTIONS.values())
-    assert all(conventions.TODO_WRITES.values())
+    assert "--json" in {o for a in leaves[("mcp", "check")]._actions for o in a.option_strings}
     for path in conventions.HIDDEN_WRITES:
         options = {o for a in leaves[path]._actions for o in a.option_strings}
         assert {"--json", "--dry-run"} <= options, path

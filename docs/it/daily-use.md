@@ -23,6 +23,17 @@ motore, che non fanno mai domande e rispondono in una forma che un bot legge, e 
 | "Togli quella skill." | `nexgen skill remove <nome> --json` |
 | "Aggiungi questo server." | `nexgen mcp add ...`, prima con `--dry-run` |
 | "Togli quel server." | `nexgen mcp remove <nome> --json` |
+| "Prova prima questo server." | `nexgen mcp try <nome> --command <programma> --dry-run --json`, poi senza |
+| "Tieni il server in prova." | `nexgen mcp promote <nome> --json` |
+| "Chiudi la prova." | `nexgen mcp drop <nome> --json` |
+| "I server rispondono davvero?" | `nexgen mcp check --json` |
+| "Rimetti a posto le skill." | `nexgen skills sync --json` |
+| "Rigenera l'indice delle skill." | `nexgen skills index --json` |
+| "Segui il motore per le sue skill." | `nexgen skills adopt --all --dry-run --json`, poi senza |
+| "Ferma i servizi dei connettori." | `nexgen stack down --json` |
+| "Prendi in carico i server di Codex." | `nexgen import --from codex --json`, poi con `--apply` |
+| "Cosa ha messo da parte il sync?" | `nexgen vault quarantine --json`; per cancellarne uno, `--delete <ramo> --yes` |
+| "Usa quel remoto per il Vault." | `nexgen config authoritative_remote <nome> --dry-run --json`, poi senza |
 | "Prepara Orca." | `nexgen orca plan --json`, poi ogni passo |
 | "Proponi la squadra." | `nexgen team plan --json`, poi `nexgen team offer` |
 | "Usa il modello locale." | `nexgen local use <nome> --json` |

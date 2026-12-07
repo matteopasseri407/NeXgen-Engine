@@ -78,12 +78,16 @@ def overlay(servers: dict[str, dict[str, Any]], now: float | None = None) -> dic
     return merged
 
 
-def _start_impl(name: str, entry: dict[str, Any], hours: float, *, manifest_names: set[str], now: float | None = None) -> float:
-    """Records a trial; returns when it expires. Raises ValueError for anything that should not start."""
+def _refuse_start(name: str, hours: float, manifest_names: set[str]) -> None:
     if not 0 < hours <= MAX_HOURS:
         raise ValueError(t("a trial lasts between a moment and {max:g} hours, not {hours:g}", max=MAX_HOURS, hours=hours))
     if name in manifest_names:
         raise ValueError(t("'{name}' is already in the manifest: a trial would only shadow it", name=name))
+
+
+def _start_impl(name: str, entry: dict[str, Any], hours: float, *, manifest_names: set[str], now: float | None = None) -> float:
+    """Records a trial; returns when it expires. Raises ValueError for anything that should not start."""
+    _refuse_start(name, hours, manifest_names)
     moment = time.time() if now is None else now
     trials = {n: i for n, i in _load().items() if i["expires"] > moment}
     expires = moment + hours * 3600
@@ -135,23 +139,33 @@ def time_left(info: dict[str, Any], now: float | None = None) -> str:
 
 # ---------------------------------------------------------------------------------------------------- commands
 
-def _cmd_try_impl(name: str, *, targets_raw: str | None, command: str | None, args: list[str] | None, url: str | None,
-                  auth_env: str | None, env_pairs: list[str] | None, readonly: bool, hours: float) -> tuple[int, str]:
+def _prepare_trial(name: str, *, targets_raw: str | None, command: str | None, args: list[str] | None, url: str | None,
+                   auth_env: str | None, env_pairs: list[str] | None, readonly: bool) -> tuple[dict, set[str], str]:
+    """The entry a trial would serve and the manifest's names, or the reason it cannot be tried."""
     from nexgen_core.config import load_mcp_manifest
     from nexgen_core.mcp_add import _manifest_path, _parse_env, build_entry, parse_targets
     from nexgen_core.paths import resolve_vault_data
 
+    entry = build_entry(name=name, targets=parse_targets(targets_raw), command=command, args=args, url=url,
+                        auth_env=auth_env, env=_parse_env(env_pairs), lazy=True, readonly=readonly)
+    path = _manifest_path(resolve_vault_data())
+    names = set(load_mcp_manifest(path).get("servers", {})) if path.is_file() else set()
+    if GATEWAY not in names:
+        return entry, names, t(
+            "The gateway ({gateway}) is not in your manifest, and a trial is served by it. Adding any server with "
+            "'nexgen mcp add' puts it in; or copy the {gateway} entry from the shipped template.",
+            gateway=GATEWAY,
+        )
+    return entry, names, ""
+
+
+def _cmd_try_impl(name: str, *, targets_raw: str | None, command: str | None, args: list[str] | None, url: str | None,
+                  auth_env: str | None, env_pairs: list[str] | None, readonly: bool, hours: float) -> tuple[int, str]:
     try:
-        entry = build_entry(name=name, targets=parse_targets(targets_raw), command=command, args=args, url=url,
-                            auth_env=auth_env, env=_parse_env(env_pairs), lazy=True, readonly=readonly)
-        path = _manifest_path(resolve_vault_data())
-        names = set(load_mcp_manifest(path).get("servers", {})) if path.is_file() else set()
-        if GATEWAY not in names:
-            return 2, t(
-                "The gateway ({gateway}) is not in your manifest, and a trial is served by it. Adding any server with "
-                "'nexgen mcp add' puts it in; or copy the {gateway} entry from the shipped template.",
-                gateway=GATEWAY,
-            )
+        entry, names, refusal = _prepare_trial(name, targets_raw=targets_raw, command=command, args=args, url=url,
+                                               auth_env=auth_env, env_pairs=env_pairs, readonly=readonly)
+        if refusal:
+            return 2, refusal
         expires = start(name, entry, hours, manifest_names=names)
     except ValueError as exc:
         return 2, str(exc)
@@ -160,6 +174,20 @@ def _cmd_try_impl(name: str, *, targets_raw: str | None, command: str | None, ar
         "nothing syncs) and disappears by itself. Keep it with 'nexgen mcp promote {name}', end it with 'nexgen mcp drop {name}'.",
         name=name, hours=(expires - time.time()) / 3600,
     )
+
+
+def preview_try(name: str, *, targets_raw: str | None, command: str | None, args: list[str] | None, url: str | None,
+                auth_env: str | None, env_pairs: list[str] | None, readonly: bool, hours: float) -> tuple[int, str]:
+    """Every refusal of `cmd_try`, with nothing recorded."""
+    try:
+        _entry, names, refusal = _prepare_trial(name, targets_raw=targets_raw, command=command, args=args, url=url,
+                                                auth_env=auth_env, env_pairs=env_pairs, readonly=readonly)
+        if refusal:
+            return 2, refusal
+        _refuse_start(name, hours, names)
+    except ValueError as exc:
+        return 2, str(exc)
+    return 0, t("{name} would be on trial for {hours:g}h on this machine only. Nothing was written.", name=name, hours=hours)
 
 
 def cmd_try(name: str, *, targets_raw: str | None, command: str | None, args: list[str] | None, url: str | None,
@@ -186,7 +214,7 @@ def cmd_drop(name: str) -> tuple[int, str]:
     return 1, t("{name} is not on trial here.", name=name)
 
 
-def cmd_promote(name: str) -> tuple[int, str]:
+def cmd_promote(name: str, *, dry_run: bool = False) -> tuple[int, str]:
     """Moves a running trial into the manifest, where it syncs to every machine."""
     from nexgen_core.mcp_add import insert_entry
 
@@ -194,7 +222,7 @@ def cmd_promote(name: str) -> tuple[int, str]:
     if info is None:
         return 1, t("{name} is not on trial here (it may have expired).", name=name)
     entry = {k: v for k, v in info["entry"].items() if not k.startswith("_")}
-    code, message = insert_entry(name, entry)
-    if code == 0:
+    code, message = insert_entry(name, entry, dry_run=dry_run)
+    if code == 0 and not dry_run:
         drop(name)
     return code, message

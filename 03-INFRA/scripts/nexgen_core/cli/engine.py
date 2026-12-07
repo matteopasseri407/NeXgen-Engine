@@ -9,21 +9,17 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
-import yaml
-
-from nexgen_core.cli.remotes_file import RemotesFileError, read_remotes_file
 from nexgen_core.cli.runtime_cmds import cmd_runtime
 from nexgen_core.cli.machine_out import add_write_options
 from nexgen_core.cli.sync_registration import register_plan_and_init, register_runtime
-from nexgen_core.files import atomic_write_text
 from nexgen_core.action_notes import is_error, is_warning  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli.config_cmds import cmd_config
+from nexgen_core.cli.import_cmds import cmd_import
 from nexgen_core.i18n import t
 from nexgen_core.marks import safe_mark as _safe_mark
 from nexgen_core.marks import safe_text
 from nexgen_core.paths import (
-    remotes_config,
     resolve_vault_data,
 )
 
@@ -69,6 +65,7 @@ def _register_sync(sub) -> None:
                    help=t("Print to stdout only (the default; accepted for explicitness)"))
     p.add_argument("--apply", action="store_true",
                    help=t("Write the stubs into the manifest (backup + validation + rollback)"))
+    p.add_argument("--json", action="store_true", help=t("Machine-readable output"))
     p.set_defaults(func=cmd_import)
     p = sub.add_parser("guard", help=t("The recurring alignment cycle (never publishes)"))
     add_write_options(p)
@@ -121,6 +118,7 @@ def _register_info(sub) -> None:
     p = sub.add_parser("config", help=t("Show the resolved remote configuration"))
     p.add_argument("field", choices=["authoritative_remote", "mirrors"])
     p.add_argument("value", nargs="?", default=None, help=t("New value; writes remotes.yaml"))
+    add_write_options(p)
     p.set_defaults(func=cmd_config)
 
     p = sub.add_parser("notify", help=t("Show me what an alert looks like on this screen"))
@@ -290,21 +288,6 @@ def cmd_init(args) -> int:
     return bootstrap.main(argv)
 
 
-def cmd_import(args) -> int:
-    from nexgen_core import renderer_cli
-
-    if getattr(args, "apply", False) and getattr(args, "dry_run", False):
-        # Mutually exclusive by hand: the error must name the two flags and
-        # why, and this is where the combination is decided.
-        print(t("STOP: --dry-run and --apply contradict each other; pick one."), file=sys.stderr)
-        return 2
-    target = "claude" if args.source == "claudecode" else args.source
-    argv = ["--adopt", target]
-    if getattr(args, "apply", False):
-        argv.append("--apply")
-    return renderer_cli.main(argv)
-
-
 def cmd_doctor(args) -> int:
     from nexgen_core.doctor import Doctor, diagnose, render_report
 
@@ -347,60 +330,6 @@ def cmd_upgrades(args) -> int:
     from nexgen_core.updater import EngineUpdater
 
     return EngineUpdater.main(["--check"])
-
-
-def cmd_config(args) -> int:
-    from nexgen_core.git_ops import resolve_remotes
-
-    vault_data = resolve_vault_data()
-    if getattr(args, "value", None) is not None:
-        if args.field != "authoritative_remote":
-            print(t(
-                "Only 'authoritative_remote' can be set from the command line; "
-                "mirrors are edited in remotes.yaml.",
-            ), file=sys.stderr)
-            return 2
-        return _set_authoritative_remote(vault_data, args.value)
-
-    auth_remote, mirrors = resolve_remotes(vault_data)
-    print(auth_remote if args.field == "authoritative_remote" else "\n".join(mirrors))
-    return 0
-
-
-def _set_authoritative_remote(vault_data: Path, remote: str) -> int:
-    """Names the authoritative remote in sync/remotes.yaml, keeping the rest.
-
-    The command exists because the installer's own message says so: a
-    single-machine install that named the wrong remote has no other way to
-    fix it. The file is the vault's content, so the write is left uncommitted
-    on purpose: publishing is a decision made by a separate command.
-    """
-    path = remotes_config(vault_data)
-    try:
-        data = read_remotes_file(path)
-    except RemotesFileError as exc:
-        print(exc, file=sys.stderr)
-        return 1
-    data["schema_version"] = data.get("schema_version", 1)
-    data["authoritative_remote"] = remote.strip()
-    data.setdefault("mirrors", [])
-    body = (
-        "# Written by the installer. `nexgen config authoritative_remote <name>`\n"
-        "# changes it; see docs/sync-contract.md for what the two fields mean.\n"
-        + yaml.safe_dump(data, sort_keys=False)
-    )
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(path, body)
-    except OSError as exc:
-        print(t("Could not write {path}: {error}", path=path, error=exc), file=sys.stderr)
-        return 1
-    print(t("Authoritative remote set to '{remote}'.", remote=remote.strip()))
-    print(t(
-        "I saved the new setting but did not publish it. Run: nexgen vault push {file}",
-        file="03-INFRA/agent-universal-layer/sync/remotes.yaml",
-    ))
-    return 0
 
 
 def cmd_heartbeat(args) -> int:

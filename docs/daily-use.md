@@ -23,6 +23,17 @@ engine's commands, which never ask questions and answer in a form a bot reads, a
 | "Remove that skill." | `nexgen skill remove <name> --json` |
 | "Add this server." | `nexgen mcp add ...`, with `--dry-run` first |
 | "Remove that server." | `nexgen mcp remove <name> --json` |
+| "Try this server first." | `nexgen mcp try <name> --command <program> --dry-run --json`, then without |
+| "Keep the server on trial." | `nexgen mcp promote <name> --json` |
+| "End the trial." | `nexgen mcp drop <name> --json` |
+| "Do the servers really answer?" | `nexgen mcp check --json` |
+| "Put the skills back in place." | `nexgen skills sync --json` |
+| "Rebuild the skill index." | `nexgen skills index --json` |
+| "Follow the engine for its own skills." | `nexgen skills adopt --all --dry-run --json`, then without |
+| "Stop the connector services." | `nexgen stack down --json` |
+| "Take over Codex's own servers." | `nexgen import --from codex --json`, then with `--apply` |
+| "What did the sync set aside?" | `nexgen vault quarantine --json`; to delete one, `--delete <branch> --yes` |
+| "Use that remote for the Vault." | `nexgen config authoritative_remote <name> --dry-run --json`, then without |
 | "Set up Orca." | `nexgen orca plan --json`, then each step |
 | "Propose the team." | `nexgen team plan --json`, then `nexgen team offer` |
 | "Use the local model." | `nexgen local use <name> --json` |

@@ -9,7 +9,7 @@ import argparse
 import sys
 
 from nexgen_core import apply_change
-from nexgen_core.cli import switch
+from nexgen_core.cli import machine_out, mcp_bot, switch
 from nexgen_core.config import RUNTIMES
 from nexgen_core.i18n import t
 
@@ -86,6 +86,8 @@ def _retired_verb(verb: str, table: dict[str, str] | None = None):
         print(t((table or RETIRED_VERBS)[verb]), file=sys.stderr)
         return 2
 
+    # Whatever an old script appends, the answer is where the verb went, not "unrecognized option".
+    run.accepts_anything = True
     return run
 
 
@@ -141,7 +143,8 @@ def _register_mcp_trials(msub) -> None:
     a = msub.add_parser("try", description=t("Try a server on this machine only: served by the gateway, not synced, gone by itself after --for hours"))
     _server_args(a)
     a.add_argument("--for", dest="hours", type=float, default=24.0, help=t("How many hours the trial lasts (default 24, at most 168)"))
-    a.set_defaults(func=cmd_mcp_try)
+    machine_out.add_write_options(a)
+    a.set_defaults(func=mcp_bot.cmd_try)
 
     a = msub.add_parser("trials", description=t("Read-only: the servers on trial here and how long they have left"))
     a.set_defaults(func=lambda args: __import__("nexgen_core.mcp_trials", fromlist=["cmd_trials"]).cmd_trials())
@@ -153,11 +156,13 @@ def _register_mcp_inspection(msub) -> None:
 
     a = msub.add_parser("promote", description=t("Keep a trial: write it into the manifest, where it syncs to every machine"))
     a.add_argument("name")
-    a.set_defaults(func=cmd_mcp_promote)
+    machine_out.add_write_options(a)
+    a.set_defaults(func=mcp_bot.cmd_promote)
 
     a = msub.add_parser("drop", description=t("End a trial now"))
     a.add_argument("name")
-    a.set_defaults(func=cmd_mcp_drop)
+    machine_out.add_write_options(a)
+    a.set_defaults(func=mcp_bot.cmd_drop)
 
     a = msub.add_parser("list", description=t("Read-only: the servers per CLI as they would render now"))
     a.set_defaults(func=cmd_mcp_list)
@@ -186,6 +191,9 @@ def _register_mcp_inspection(msub) -> None:
     a.add_argument("--cli", choices=CLIS, help=t("Only this CLI"))
     a.add_argument("--timeout", type=float, default=90.0, help=t("Seconds to wait for the gateway's index (backends are started to build it)"))
     a.add_argument("--direct", action="store_true", help=t("Instead: measure the directly mounted servers (tools and weight of what a CLI loads up front)"))
+    a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    a.add_argument("--max-seconds", dest="max_seconds", type=float, default=300.0,
+                   help=t("With --json: the most the whole check may take (default 300 seconds)"))
     a.set_defaults(func=cmd_mcp_check)
 
 
@@ -277,34 +285,6 @@ def cmd_mcp_add(args) -> int:
     )
 
 
-def cmd_mcp_try(args) -> int:
-    from nexgen_core.mcp_trials import cmd_try
-
-    code, message = cmd_try(
-        args.name, targets_raw=args.targets, command=getattr(args, "server_command", None), args=list(args.args or []),
-        url=getattr(args, "url", None), auth_env=getattr(args, "auth_env", None), env_pairs=list(args.env or []),
-        readonly=getattr(args, "readonly", False), hours=args.hours,
-    )
-    print(message)
-    return code
-
-
-def cmd_mcp_promote(args) -> int:
-    from nexgen_core.mcp_trials import cmd_promote
-
-    code, message = cmd_promote(args.name)
-    print(message)
-    return code
-
-
-def cmd_mcp_drop(args) -> int:
-    from nexgen_core.mcp_trials import cmd_drop
-
-    code, message = cmd_drop(args.name)
-    print(message)
-    return code
-
-
 def cmd_mcp_plan(args) -> int:
     from nexgen_core import mcp_plan
 
@@ -340,6 +320,8 @@ def cmd_mcp_check(args) -> int:
     from nexgen_core import mcp_check
 
     clis = (args.cli,) if getattr(args, "cli", None) else mcp_check.CLIS
+    if getattr(args, "json", False):
+        return mcp_bot.check_json(args, clis)
     if getattr(args, "direct", False):
         return mcp_check.main_direct(clis, timeout=min(getattr(args, "timeout", 90.0), 60.0))
     return mcp_check.main(clis, timeout=getattr(args, "timeout", 90.0))

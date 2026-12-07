@@ -20,6 +20,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import adopt_plan  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.config import load_mcp_manifest  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.jsonc import parse_jsonc  # noqa: E402 - sys.path shim for cloned checkout
@@ -401,52 +402,28 @@ def insert_server_stubs(manifest_path: Path, stubs: list[str]) -> tuple[bool, st
 
 def _cmd_adopt_impl(cli: str, apply: bool = False) -> int:
     """Finds live servers outside the manifest and proposes (or applies) their entries."""
-    manifest_path = _manifest_path()
-    try:
-        raw = load_mcp_manifest(manifest_path)
-        manifest_servers = raw.get("servers", {})
-    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
-        print(">>> STOP: " + t("invalid MCP manifest ({error}).", error=exc), file=sys.stderr)
-        return 2
-    live = _load_live(cli)
-    if live is None:
-        print(">>> " + t("{cli} config not present (not installed, or never launched): nothing to adopt.", cli=cli))
-        return 3
-    manifest_keys = {name.replace("-", "_") if cli == "codex" else name for name in manifest_servers}
-    extras = {k: v for k, v in live.items() if k not in manifest_keys}
-    if not extras:
-        print(">>> " + t("{cli}: every live server is already in the manifest -- nothing to adopt.", cli=cli))
-        return 0
-    stubs = []
-    for name in sorted(extras):
-        entry = _adopt_entry(cli, extras[name])
-        safe = dict(entry)
-        auth = safe.get("auth")
-        auth_env = auth.get("env") if isinstance(auth, dict) else None
-        if auth_env:
-            safe["auth"] = {"env": auth_env}
-        problem = _validate_stub_entry(name, safe)
-        if problem:
-            print(">>> STOP: " + t("the live config carries an entry I refuse to import ({reason}).", reason=problem), file=sys.stderr)
-            return 2
-        stubs.append(_emit_manifest_stub(name, safe))
+    u = sys.modules[__name__]
+    plan = adopt_plan.build(u, cli)
+    if plan.error:
+        print(">>> STOP: " + plan.error, file=sys.stderr)
+        return plan.code
+    if plan.note:
+        print(">>> " + plan.note)
+        return plan.code
     if apply:
-        if any("<AUTH>" in s for s in stubs):
-            print(">>> STOP: " + t("a server carries a literal secret (<AUTH>). Convert it to an env-var reference before adopting."), file=sys.stderr)
-            return 2
-        ok, message, bak = insert_server_stubs(manifest_path, stubs)
+        ok, message, bak = adopt_plan.apply(u, plan)
         if not ok:
             print(">>> STOP: " + message, file=sys.stderr)
             return 2
         print(">>> " + t(
             "adopted {count} servers into the manifest: {names}. Backup: {backup}. Review and commit.",
-            count=len(extras), names=", ".join(sorted(extras)), backup=bak.name,
+            count=len(plan.names), names=", ".join(plan.names), backup=bak.name,
         ))
         return 0
-    print(">>> " + t("{cli}: {count} servers in the live config but NOT in the manifest.", cli=cli, count=len(extras)))
+    print(">>> " + t("{cli}: {count} servers in the live config but NOT in the manifest.", cli=cli, count=len(plan.names)))
     print(">>> " + t("manifest.yaml STUB below -- review it, adjust it, then place it under 'servers:'. Secrets shown as <AUTH>."))
     print("servers:")
-    for stub in stubs:
+    for stub in plan.stubs:
         print(stub)
     print(">>> " + t("Rerun with --apply to add them under 'servers:' (backup + re-validation)."))
     return 0

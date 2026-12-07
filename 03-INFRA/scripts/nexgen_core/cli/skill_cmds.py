@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 from nexgen_core import apply_change
-from nexgen_core.cli import switch
+from nexgen_core.cli import machine_out, skill_bot, switch
 from nexgen_core.config import SKILL_TARGETS
 from nexgen_core.i18n import t
 
@@ -49,21 +49,22 @@ def register(sub) -> None:
 
     q = ssub.add_parser("sync", aliases=["apply"], description=t("Materialize the declared skills"))
     q.add_argument("--migrate-legacy", action="store_true", help=t("Quarantine the inherited views"))
-    q.set_defaults(func=lambda a: _forward(["apply"] + (["--migrate-legacy"] if a.migrate_legacy else [])))
+    machine_out.add_write_options(q)
+    q.set_defaults(func=skill_bot.cmd_sync)
 
     q = ssub.add_parser("adopt", description=t("Follow the engine for the skills it ships, instead of keeping frozen copies in the Vault"))
     q.add_argument("names", nargs="*", help=t("Skills to adopt (default: list them)"))
     q.add_argument("--all", action="store_true", help=t("Every copy identical to the engine's"))
     q.add_argument("--force", action="store_true", help=t("Also adopt a copy that differs (it is kept in a backup folder)"))
-    q.add_argument("--dry-run", action="store_true", help=t("Show what would change, change nothing"))
-    q.set_defaults(func=lambda a: __import__("nexgen_core.skill_adopt", fromlist=["main"]).main(
-        a.names, all_=a.all, force=a.force, dry_run=a.dry_run))
+    machine_out.add_write_options(q)
+    q.set_defaults(func=skill_bot.cmd_adopt)
 
     q = ssub.add_parser("validate", description=t("Check the manifest without writing anything"))
     q.set_defaults(func=lambda a: _forward(["validate"]))
 
     q = ssub.add_parser("index", description=t("Regenerate the skill catalog"))
-    q.set_defaults(func=lambda a: _forward(["index"]))
+    machine_out.add_write_options(q)
+    q.set_defaults(func=skill_bot.cmd_index)
 
     # Third-party updates: `update`, and the older `bump` kept as a hidden alias of it.
     from nexgen_core.cli.update_cmds import register_update
