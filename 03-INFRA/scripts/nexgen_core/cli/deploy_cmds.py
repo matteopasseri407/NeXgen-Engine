@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from nexgen_core.cli import machine_out
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root, resolve_state_dir, resolve_vault_data
 
@@ -21,6 +22,7 @@ def register(sub) -> None:
         "--source", metavar="DIR", default=None,
         help=t("The directory the container is built from, when it is not this engine's own deploy/vault-mcp"),
     )
+    machine_out.add_write_options(q)
     q.set_defaults(func=cmd_vault_mcp)
 
     p.set_defaults(func=lambda a: _usage(p))
@@ -39,12 +41,24 @@ def cmd_vault_mcp(args) -> int:
     engine_root = resolve_engine_root()
     role = roles.declared_role(vault_root=resolve_vault_data())
     if role != roles.SERVER_ROLE:
+        if getattr(args, "json", False):
+            machine_out.emit(machine_out.failure(t("This machine is not declared as a server."),
+                                                 t("On this machine, use 'nexgen stack up'.")))
+            return 2
         print(t(
             "'nexgen deploy' rebuilds the stack on the server that runs it; this machine is {role}.",
             role=role or t("not declared"),
         ))
         print(t("On a machine that runs the connectors itself, use 'nexgen stack up': it does not need a rebuild."))
         return 2
+    if getattr(args, "dry_run", False):
+        payload = {"ok": True, "changed": False, "dry_run": True, "service": vault_mcp.SERVICE,
+                   "source": str(args.source) if args.source else None}
+        if getattr(args, "json", False):
+            machine_out.emit(payload)
+        else:
+            print(t("Would rebuild {service}", service=vault_mcp.SERVICE))
+        return 0
     try:
         result = vault_mcp.deploy(
             engine_root,
@@ -52,8 +66,15 @@ def cmd_vault_mcp(args) -> int:
             state_dir=resolve_state_dir(),
         )
     except vault_mcp.DeployError as exc:
+        if getattr(args, "json", False):
+            machine_out.emit(machine_out.failure(str(exc), t("Check the deployment and retry.")))
+            return 1
         print(f"{exc}")
         return 1
+    if getattr(args, "json", False):
+        machine_out.emit({"ok": True, "changed": True, "service": vault_mcp.SERVICE,
+                          "commit": result.commit, "backup": str(result.backup)})
+        return 0
     print(t("{service} is on engine commit {commit} (previous source kept in {backup})",
             service=vault_mcp.SERVICE, commit=result.commit, backup=result.backup))
     return 0

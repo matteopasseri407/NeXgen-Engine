@@ -65,10 +65,10 @@ def check_timers_armed() -> CheckOutcome:
     from nexgen_core.scheduler import host_mutations_disabled
 
     if not sys.platform.startswith("linux"):
-        return CheckOutcome(id="host.timers", severity=Severity.UNDETERMINED,
+        return CheckOutcome(id="host.timers", severity=Severity.SKIPPED,
                             message=t("Scheduled-task state is checked on Linux/systemd only; not checked here."))
     if host_mutations_disabled() or shutil.which("systemctl") is None:
-        return CheckOutcome(id="host.timers", severity=Severity.UNDETERMINED,
+        return CheckOutcome(id="host.timers", severity=Severity.SKIPPED,
                             message=t("systemd is not available here (or host changes are disabled): the timers were not checked."))
     problems: list[str] = []
     for unit in TIMERS:
@@ -109,7 +109,7 @@ def check_unit_engine_root(home: Path) -> CheckOutcome:
     when a person reads the last cycle, so the doctor says it here instead.
     """
     if not sys.platform.startswith("linux"):
-        return CheckOutcome(id="host.unit_engine_root", severity=Severity.UNDETERMINED,
+        return CheckOutcome(id="host.unit_engine_root", severity=Severity.SKIPPED,
                             message=t("The units' engine folder is checked on Linux/systemd only; not checked here."))
     missing: list[str] = []
     declared = False

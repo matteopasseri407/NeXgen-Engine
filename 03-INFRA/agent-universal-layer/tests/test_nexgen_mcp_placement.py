@@ -162,8 +162,8 @@ def test_a_server_mounted_directly_in_a_cli_is_not_also_in_its_gateway(manifest,
 
 
 def test_a_gateway_told_a_retired_cli_still_starts(manifest, monkeypatch):
-    """A config written for a runtime the engine dropped (dsh) keeps launching its gateway until the next render."""
-    served = set(lazy_module(monkeypatch, "dsh")._lazy_servers())
+    """A config written for a runtime the engine dropped (unsloth) keeps launching its gateway until the next render."""
+    served = set(lazy_module(monkeypatch, "unsloth")._lazy_servers())
 
     assert served <= {"notes", "mail", "old-lazy", "direct-here", "off"}
     assert "dormant" not in served
@@ -212,7 +212,7 @@ def test_the_plan_names_what_changes_for_the_gateway_and_what_is_incoherent(mani
     plan = build(manifest)
     row = {r["server"]: r for r in plan["rows"]}
     assert row["browser"]["cells"] == {c: "direct" for c in mp.CLIS}
-    assert row["mail"]["cells"] == {"claude": "gateway", "codex": "absent", "antigravity": "absent", "opencode": "direct"}
+    assert row["mail"]["cells"] == {"claude": "gateway", "codex": "absent", "antigravity": "absent", "opencode": "direct", "openclaw": "absent", "dsh": "absent"}
     assert "mail" in plan["changes"]["codex"]["no_longer_served"]
     assert plan["problems"] == []
 
@@ -229,8 +229,8 @@ def test_the_engine_keeps_one_runtime_list_and_the_placement_rule_uses_it():
     """The ordered tuple in config is the only copy: the target sets and this rule's CLIS derive from it."""
     from nexgen_core import config
 
-    assert config.RUNTIMES == ("claude", "codex", "antigravity", "opencode")
-    assert config.RUNTIME_TARGETS == frozenset({"claude", "codex", "antigravity", "opencode"})
+    assert config.RUNTIMES == ("claude", "codex", "antigravity", "opencode", "openclaw", "dsh")
+    assert config.RUNTIME_TARGETS == frozenset({"claude", "codex", "antigravity", "opencode", "openclaw", "dsh"})
     assert config.SKILL_TARGETS == config.RUNTIME_TARGETS
     assert mp.CLIS is config.RUNTIMES
 

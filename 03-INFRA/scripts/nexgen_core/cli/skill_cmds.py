@@ -77,9 +77,19 @@ def _usage(parser) -> int:
 def cmd_skill_list(args) -> int:
     if not getattr(args, "json", False):
         return _forward(["list"])
+    from nexgen_core.cli import machine_out
+    from nexgen_core.config import ConfigError
     from nexgen_core.skill_manifest import list_payload
 
-    print(json.dumps(list_payload(), indent=2, ensure_ascii=False))
+    try:
+        payload = list_payload()
+    except (ConfigError, OSError) as exc:
+        machine_out.emit(machine_out.failure(
+            str(exc),
+            t("Run 'nexgen doctor' to see what is wrong with the skills manifest, then run 'nexgen skills list' again."),
+        ))
+        return 1
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 0
 
 

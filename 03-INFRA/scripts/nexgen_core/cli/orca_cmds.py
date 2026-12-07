@@ -18,10 +18,19 @@ from nexgen_core.team_roles import TeamError, load_team, team_dir
 
 def cmd_orca_plan(args) -> int:
     """Each step with its state, its command and who runs it."""
+    from nexgen_core.cli import machine_out
+
     engine_root = resolve_engine_root()
     try:
         core = [r for r in load_team(team_dir(engine_root)) if r.pack == "core"]
     except TeamError as exc:
+        if getattr(args, "json", False):
+            machine_out.emit(machine_out.failure(
+                "; ".join(exc.problems) or t("The role files are not valid."),
+                t("Run 'nexgen doctor' to check the engine files, then retry."),
+                problems=exc.problems,
+            ))
+            return 2
         print(t("The role files are not valid:"))
         for problem in exc.problems:
             print(f"  - {problem}")

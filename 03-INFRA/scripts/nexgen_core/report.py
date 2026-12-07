@@ -27,6 +27,9 @@ class Severity(str, Enum):
     WARN = "warn"
     BROKEN = "broken"
     UNDETERMINED = "undetermined"
+    #: The check does not apply on this machine (systemd on Windows, a personal space nobody created):
+    #: nothing was left unchecked, so it never counts against `--strict`.
+    SKIPPED = "skipped"
 
 
 @dataclass
@@ -131,6 +134,10 @@ class Report:
         return [o for o in self.outcomes if o.severity == Severity.UNDETERMINED]
 
     @property
+    def skipped(self) -> list[CheckOutcome]:
+        return [o for o in self.outcomes if o.severity == Severity.SKIPPED]
+
+    @property
     def is_healthy(self) -> bool:
         return len(self.broken) == 0 and len(self.undetermined) == 0
 
@@ -197,7 +204,14 @@ class Report:
                     line += f"\n    [Detail: {item.detail}]"
                 lines.append(line)
 
-        # 3. Summary, or verbose detail, of passed checks
+        # 3. What does not apply here: listed, never a problem
+        if self.skipped and verbose:
+            if lines:
+                lines.append("")
+            lines.append(t("Skipped (does not apply here):"))
+            lines.extend(f"  - {item.message}" for item in self.skipped)
+
+        # 4. Summary, or verbose detail, of passed checks
         if verbose:
             if lines:
                 lines.append("")
@@ -222,9 +236,11 @@ class Report:
             "broken_count": len(self.broken),
             "warning_count": len(self.warnings),
             "undetermined_count": len(self.undetermined),
+            "skipped_count": len(self.skipped),
             "broken": [o.to_dict() for o in self.broken],
             "warnings": [o.to_dict() for o in self.warnings],
             "undetermined": [o.to_dict() for o in self.undetermined],
+            "skipped": [o.to_dict() for o in self.skipped],
             "all": [o.to_dict() for o in self.outcomes],
             "logs": self.log_entries,
             "notes": self.notes,

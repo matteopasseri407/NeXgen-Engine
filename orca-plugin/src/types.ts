@@ -1,8 +1,8 @@
 // Le forme che il worker manda ai pannelli. Stanno qui, in un file solo, perché le leggono
 // protocol.ts (il patto), il worker, i lettori del motore e i due pannelli.
 
-/** Le quattro CLI che il proprietario usa. L'ordine è quello delle colonne. */
-export type CliKey = 'claude' | 'codex' | 'opencode' | 'antigravity'
+/** Le CLI che il motore serve. L'ordine è quello delle colonne (`clis.ts` le elenca). */
+export type CliKey = 'claude' | 'codex' | 'opencode' | 'antigravity' | 'dsh' | 'openclaw'
 
 /** Cosa vede una CLI di una voce: la carica, la chiede quando serve, oppure non la prevede. */
 export type CliState = 'on' | 'request' | 'off'
@@ -55,7 +55,7 @@ export type Stato = {
   perCli: CliCounts[]
 }
 
-/** Una riga dell'elenco strumenti: un server, una volta sola, con le quattro CLI in colonna. */
+/** Una riga dell'elenco strumenti: un server, una volta sola, con le CLI in colonna. */
 export type ToolRow = {
   name: string
   cells: Record<CliKey, CliState>

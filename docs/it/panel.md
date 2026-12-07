@@ -21,7 +21,7 @@ percorso nell'impostazione del plugin "Percorso di nexgen".
 
 ## NeXgen: strumenti
 
-Un solo elenco di server e skill, con un interruttore per ognuna delle quattro CLI. Orca mostra lo stesso server una
+Un solo elenco di server e skill, con un interruttore per ognuna delle CLI che il motore serve. Orca mostra lo stesso server una
 volta per CLI; qui compare una volta sola, con le CLI in colonna. Un clic chiede al motore cosa cambierebbe
 (`--dry-run`), lo dice in una frase, aspetta il tuo sì e solo allora scrive.
 

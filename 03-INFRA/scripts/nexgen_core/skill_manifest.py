@@ -183,12 +183,16 @@ def list_payload(home=None, vault_data=None, engine_root=None) -> dict[str, Any]
     by name, as the human list is.
     """
     from nexgen_core import extensions
-    from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_vault_data
+    from nexgen_core.config import ConfigError
+    from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_state_dir, resolve_vault_data
 
     resolved_home = resolve_home(home)
     vault = resolve_vault_data(resolved_home, vault_data)
     engine = resolve_engine_root(resolved_home, engine_root)
-    rows = extensions.collect(home=resolved_home, vault_data=vault, engine_root=engine)["skills"]
+    upstream = extensions._Upstream(resolve_state_dir(resolved_home))
+    rows, skills_error, _outside = extensions.skill_rows(vault, engine, resolved_home, upstream)
+    if skills_error:
+        raise ConfigError(skills_error)
     keys = ("name", "origin", "exposure", "targets", "in_library", "pin")
     return {"skills": [{key: row[key] for key in keys} for row in sorted(rows, key=lambda row: row["name"])]}
 

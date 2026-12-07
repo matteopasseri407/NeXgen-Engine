@@ -98,6 +98,10 @@ def get_engine_info(vault_data: Path | None = None) -> dict[str, Any]:
         runtimes.append("OpenCode")
     if shutil.which("agy") or (home / ".gemini" / "antigravity-ide").exists():
         runtimes.append("Antigravity")
+    from nexgen_core.runtimes import REGISTRY
+
+    runtimes.extend(label for name, label in (("openclaw", "OpenClaw"), ("dsh", "DeepSeek Harness"))
+                    if REGISTRY[name].is_installed(home))
     if not runtimes:
         runtimes = ["Standard CLI"]
 
@@ -302,7 +306,8 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
     out.append(f"  {C_SLATE}• Health/Doctor:{C_RESET} {C_GREEN}● {info['doctor']}{C_RESET}")
     out.append("")
     out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
-    out.append(f"  {C_DIM}Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix{C_RESET}")
+    footer = t("Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix")
+    out.append(f"  {C_DIM}{footer}{C_RESET}")
     out.append("")
 
     return "\n".join(out)
@@ -310,6 +315,7 @@ def render_info(as_json: bool = False, vault_data: Path | None = None, show_all:
 
 def _bootstrap_targets(home: Path) -> list[tuple[str, Path, str]]:
     from nexgen_core.guard_instructions import claude_pointer_path
+    from nexgen_core.paths import dsh_agents_file
 
     return [
         # Claude's user-scope file, where the guard writes the pointer now; `~/CLAUDE.md` is
@@ -318,6 +324,9 @@ def _bootstrap_targets(home: Path) -> list[tuple[str, Path, str]]:
         ("codex", home / ".codex" / "AGENTS.md", "mirror"),
         ("antigravity", home / ".gemini" / "config" / "AGENTS.md", "mirror"),
         ("opencode", home / ".config" / "opencode" / "AGENTS.md", "scope"),
+        # DSH loads this file as its user-global instructions, and the guard leaves a real
+        # one alone (it may be the identity layer's), so it is a scope file, not a mirror.
+        ("dsh", dsh_agents_file(home), "scope"),
     ]
 
 

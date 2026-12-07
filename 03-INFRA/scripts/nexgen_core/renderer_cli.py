@@ -117,6 +117,8 @@ def cmd_write(cli: str) -> int:
         "codex": r.render_codex,
         "antigravity": r.render_antigravity,
         "opencode": r.render_opencode,
+        "openclaw": r.render_openclaw,
+        "dsh": r.render_dsh,
     }
     try:
         ok, msg = funcs[cli](write=True)
@@ -558,7 +560,7 @@ def cmd_adopt(cli: str, apply: bool = False) -> int:
 def cmd_inventory() -> int:
     """Read-only scan of the MCP servers per CLI (used by agent-sync inventory)."""
     r = _renderer()
-    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode"):
+    for cli in ("claude", "claude-desktop", "codex", "antigravity", "opencode", "openclaw", "dsh"):
         servers = r.load_resolved_servers(cli)
         names = ", ".join(sorted(servers)) if servers else t("(none)")
         print(f"  {cli}: {len(servers)} server -- {names}")

@@ -169,7 +169,7 @@ def _pointer_outcome(cli_name: str, id_: str, pointer_file: Path, canon: Path, *
 
 
 def check_cli_instruction_pointers(vault_data: Path, home: Path) -> list[CheckOutcome]:
-    """Codex and Antigravity pointers to the canonical AGENTS.md file."""
+    """Codex and Antigravity pointers to the canonical AGENTS.md file, and OpenClaw's block in its workspaces."""
     canon = canonical_instructions(vault_data)
     targets = (
         ("Codex", "instructions.codex_pointer", home / ".codex" / "AGENTS.md", "codex"),
@@ -180,7 +180,10 @@ def check_cli_instruction_pointers(vault_data: Path, home: Path) -> list[CheckOu
         outcome = _pointer_outcome(cli_name, id_, pointer_file, canon, installed=shutil.which(binary) is not None)
         if outcome is not None:
             outcomes.append(outcome)
-    return outcomes
+    from nexgen_core.openclaw_instructions import check_openclaw_instructions
+
+    openclaw = check_openclaw_instructions(vault_data, home)
+    return outcomes if openclaw is None else [*outcomes, openclaw]
 
 
 def check_opencode_instructions(vault_data: Path, home: Path) -> CheckOutcome | None:

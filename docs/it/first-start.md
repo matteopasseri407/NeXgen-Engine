@@ -20,7 +20,7 @@ l'installer dice quale e come averlo.
 
 `nexgen init` chiede: "Usi anche altri computer, o un telefono, con gli stessi assistenti?" Rispondi `s` oppure premi
 Invio. Non chiede altro. Trova da solo gli assistenti installati su questo computer (Claude Code, Codex, OpenCode,
-Antigravity), scrive il tuo profilo, prepara i comandi, allinea ogni assistente e controlla il risultato.
+Antigravity, OpenClaw, DeepSeek Harness), scrive il tuo profilo, prepara i comandi, allinea ogni assistente e controlla il risultato.
 
 Per non rispondere a niente, usa `nexgen init --yes`. Un bot senza tastiera deve usare quello, oppure `nexgen init
 --json`, che stampa cosa ha fatto e cosa resta, in ordine, con il comando di ogni passo. Per le domande di dettaglio

@@ -3,7 +3,7 @@
   "id": "nexgen",
   "name": "NeXgen",
   "version": "0.1.0",
-  "description": "La faccia di NeXgen dentro Orca: lo stato del motore e un solo elenco di connettori e skill, con dentro cosa vede ognuna delle quattro CLI.",
+  "description": "La faccia di NeXgen dentro Orca: lo stato del motore e un solo elenco di connettori e skill, con dentro cosa vede ognuna delle CLI che il motore serve.",
   "engines": {
     "orca": ">=1.4.248"
   },

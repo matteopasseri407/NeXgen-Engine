@@ -24,12 +24,12 @@ logger = logging.getLogger("nexgen.config")
 #: command-line choices list them. This ordered tuple is the only copy of the
 #: list: the MCP connectors, the skill views and the placement rule all derive
 #: from it, because two hand-kept constants are how the lists drift apart.
-RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode")
+RUNTIMES: tuple[str, ...] = ("claude", "codex", "antigravity", "opencode", "openclaw", "dsh")
 RUNTIME_TARGETS = frozenset(RUNTIMES)
 #: Targets the engine no longer configures. A manifest written before the retirement may still name
 #: one in `targets`: it is dropped with one warning per manifest, never an error, so an update never
 #: blocks the sync of the runtimes that remain. A name that is neither here nor in `RUNTIMES` stays unknown.
-RETIRED_TARGETS = frozenset({"openclaw", "dsh", "unsloth"})
+RETIRED_TARGETS = frozenset({"unsloth"})
 #: The manifests already warned about in this process.
 _WARNED_RETIRED: set[str] = set()
 #: The shape of an MCP server name the manifest accepts; `mcp_add` uses the same one.
@@ -240,32 +240,8 @@ def drop_retired_targets(entries: Any, keys: tuple[str, ...], path: Path) -> Non
         ))
 
 
-def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
-    """Loads and validates mcp/manifest.yaml tolerantly.
-
-    ``retired_servers`` is the explicit, cross-CLI removal mechanism: a name
-    listed there disappears from the returned active connectors, so every
-    consumer (the renderer, dependency watch) sees it exactly once. A name
-    present both among the retired and among the active servers is a manifest
-    error: the active entry is skipped with a warning, and the document is
-    never rejected (invariant 8).
-
-    ``strict=True`` turns skipped entries into one `ConfigError` naming them
-    all: the guard preflight and the doctor validity check use it, so a typo
-    can never silently drop a connector while every report says aligned.
-    Unknown *fields* stay tolerated in both modes (forward compatibility).
-    """
-    raw = _load_yaml(path, "MCP manifest")
-    servers = raw.get("servers", {})
-    if not isinstance(servers, dict):
-        raise ConfigError(f"{path}: 'servers' must be a map of connectors")
-
-    retired_raw = raw.get("retired_servers", [])
-    if not isinstance(retired_raw, list):
-        logger.warning("'retired_servers' in %s must be a list, ignored", path)
-        retired_raw = []
-    retired_servers = {str(name).strip() for name in retired_raw if str(name).strip()}
-
+def _validate_mcp_servers(servers: dict, retired_servers: set[str]) -> tuple[dict, list[str]]:
+    """Validate the entries in order and return accepted entries and problems."""
     validated_servers: dict[str, dict[str, Any]] = {}
     problems: list[str] = []
     for name, srv in servers.items():
@@ -300,6 +276,35 @@ def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
 
         validated_servers[label] = srv
 
+    return validated_servers, problems
+
+
+def load_mcp_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
+    """Loads and validates mcp/manifest.yaml tolerantly.
+
+    ``retired_servers`` is the explicit, cross-CLI removal mechanism: a name
+    listed there disappears from the returned active connectors, so every
+    consumer (the renderer, dependency watch) sees it exactly once. A name
+    present both among the retired and among the active servers is a manifest
+    error: the active entry is skipped with a warning, and the document is
+    never rejected (invariant 8).
+
+    ``strict=True`` turns skipped entries into one `ConfigError` naming them
+    all: the guard preflight and the doctor validity check use it, so a typo
+    can never silently drop a connector while every report says aligned.
+    Unknown *fields* stay tolerated in both modes (forward compatibility).
+    """
+    raw = _load_yaml(path, "MCP manifest")
+    servers = raw.get("servers", {})
+    if not isinstance(servers, dict):
+        raise ConfigError(f"{path}: 'servers' must be a map of connectors")
+
+    retired_raw = raw.get("retired_servers", [])
+    if not isinstance(retired_raw, list):
+        logger.warning("'retired_servers' in %s must be a list, ignored", path)
+        retired_raw = []
+    retired_servers = {str(name).strip() for name in retired_raw if str(name).strip()}
+    validated_servers, problems = _validate_mcp_servers(servers, retired_servers)
     drop_retired_targets(validated_servers.values(), ("targets", "lazy_targets"), path)
     if problems:
         if strict:

@@ -17,6 +17,7 @@ Parti dall'alto. Ogni pagina è corta ed è scritta per una persona, non per uno
 
 - [Contratto di architettura](architecture-contract.md): cosa deve essere sempre vero, componente per componente.
 - [Contratto di sync](sync-contract.md): pull, blocco, codici di uscita, e cosa scrive un sync.
+- [I sei assistenti](clis.md): cosa il motore porta a ciascuno, i profili di DeepSeek Harness, e DeepSeek Harness accanto a OpenCode.
 - [Cosa viene scritto, e cosa è installato](what-gets-written.md): ogni file creato dagli installer e dal sync, e di chi è ogni server e ogni skill.
 - [Dettagli sugli aggiornamenti](upgrade.md): canali, il Python del motore, i server su un server, e i pacchetti di rilascio.
 - [Server lazy](lazy-mcp.md) e [skill lazy](lazy-skills.md): come funzionano il gateway e la libreria di skill.

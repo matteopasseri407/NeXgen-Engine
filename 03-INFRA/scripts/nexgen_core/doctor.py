@@ -9,6 +9,7 @@ Single implementation shared across Linux and Windows:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from nexgen_core.checks.git_checks import (  # noqa: E402 - sys.path shim for cl
     check_vault_remote_privacy,
 )
 from nexgen_core.checks.desktop_checks import check_browser_extension_token, check_codex_desktop_skew  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.checks.dsh_instructions import check_dsh_instructions  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.identity_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_agent_self,
     check_agent_self_metadata,
@@ -412,6 +414,7 @@ def _run_instruction_checks(run, vault: Path, home: Path) -> None:
     run("instructions.canonical_present", lambda: check_canonical_instructions_present(vault))
     run("instructions.claude_pointer", lambda: check_claude_pointer(vault, home))
     run("instructions.cli_pointers", lambda: check_cli_instruction_pointers(vault, home))
+    run("instructions.dsh_pointer", lambda: check_dsh_instructions(vault, home))
     run("instructions.opencode", lambda: check_opencode_instructions(vault, home))
     run("instructions.bootstrap_size_budget", lambda: check_bootstrap_size_budget(vault))
     # What each installed harness will truncate the bootstrap at, so the rules
@@ -489,13 +492,21 @@ def render_report(
         # entries went. Check verdicts stay where they were.
         for note in report.notes:
             print(safe_text(note))
-    if as_json:
+    if as_json and summary:
+        # The short object: the counts of the summary line and the broken checks, not the whole report.
+        print(json.dumps({
+            "ok": not report.has_failures,
+            "fail": len(report.broken), "passed": report.ok_count, "warn": len(report.warnings),
+            "undetermined": len(report.undetermined), "skipped": len(report.skipped),
+            "problems": [{"id": item.id, "message": item.message, "action": item.action} for item in report.broken],
+        }, indent=2, ensure_ascii=False))
+    elif as_json:
         print(report.format_json())
     elif summary:
         fail_count = len(report.broken)
         ok_count = report.ok_count
         undet_count = len(report.undetermined)
-        print(f"FAIL={fail_count} OK={ok_count} WARN={len(report.warnings)} UNDETERMINED={undet_count}")
+        print(f"FAIL={fail_count} OK={ok_count} WARN={len(report.warnings)} UNDETERMINED={undet_count} SKIPPED={len(report.skipped)}")
         if fail_count > 0:
             for b in report.broken:
                 print(f"  {safe_mark('✗')} {safe_text(b.message)}")

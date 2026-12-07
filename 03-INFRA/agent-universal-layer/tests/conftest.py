@@ -89,7 +89,8 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     """No inherited override may redirect a fixture's writes to the host."""
     for key in (
         "XDG_CONFIG_HOME", "XDG_STATE_HOME", "CODEX_HOME", "NEXGEN_HOME",
-        "CLAUDE_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "ANTIGRAVITY_HOME",
+        "CLAUDE_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "DSH_HOME", "ANTIGRAVITY_HOME",
+        "OPENCLAW_CONFIG_PATH", "OPENCLAW_STATE_DIR",
         "AGENT_STATE_DIR", "AGENT_VAULT_DATA", "AGENT_ENGINE_ROOT",
         "KNOWLEDGE_VAULT_PATH", "AGENT_SYNC_LOCK_FILE", "APPDATA", "LOCALAPPDATA",
         # A maintainer's own vault remote won over the remotes.yaml a fixture wrote.
@@ -115,6 +116,9 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     # instance) reached the real `systemctl --user` of whoever ran the suite. A test
     # that really wants host mutations has to ask for them.
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
+    # The suite reads the engine's English: a maintainer's Italian system language must not decide what a test sees.
+    # A test about another language says so itself (`i18n.set_language`, or its own NEXGEN_LANG).
+    monkeypatch.setenv("NEXGEN_LANG", "en")
 
 
 @dataclass
@@ -171,6 +175,7 @@ class Sandbox:
         # Tests must never inherit that real host path into their sandbox.
         e.pop("AGENT_ENGINE_ROOT", None)
         e.pop("AGENT_VAULT_DATA", None)
+        e.pop("DSH_HOME", None)
         if os.name == "nt":
             e["APPDATA"] = str(self.home / "AppData" / "Roaming")
             e["LOCALAPPDATA"] = str(self.home / "AppData" / "Local")
