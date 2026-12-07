@@ -325,12 +325,17 @@ def _build_sync_plan_impl(
     # must — state it as what an apply would do.
     plan.planned_actions.extend(_missing_config_actions(vault, home_dir))
     plan.per_cli = _per_cli_alignment(vault, home_dir, engine)
-    from nexgen_core.mcp_render.local_providers import coverage
-
-    plan.local_models = coverage(home_dir)
+    plan.local_models = _local_model_coverage(home_dir)
 
     plan.not_checked.extend(_plan_limits(home_dir, vault))
     return plan
+
+
+def _local_model_coverage(home: Path) -> list[str]:
+    """Which CLIs get this machine's local models, said by their writer."""
+    from nexgen_core.mcp_render.local_providers import coverage
+
+    return coverage(home)
 
 
 def _plan_limits(home: Path, vault: Path) -> list[str]:

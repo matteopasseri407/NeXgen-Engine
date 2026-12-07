@@ -139,3 +139,18 @@ def test_the_plan_says_which_clis_get_the_models_and_which_do_not(machine):
     assert [line.split(":")[0] for line in lines[3:]] == ["claude, claude-desktop", "antigravity", "openclaw, dsh"]
     assert all(": no, " in line for line in lines[3:])
     assert json.dumps(lines)
+
+
+def test_the_human_plan_prints_the_local_models_lines_only_when_there_are_some(capsys):
+    from nexgen_core.cli.plan_view import print_plan
+    from nexgen_core.plan import SyncPlan
+
+    i18n.set_language("en")
+    plan = SyncPlan(engine_version="1", vault="v", branch=None, commit=None)
+    print_plan(plan)
+    assert "local models:" not in capsys.readouterr().out and "local_models" not in plan.to_dict()
+    plan.local_models = ["opencode: yes"]
+    print_plan(plan)
+    assert "  local models: opencode: yes" in capsys.readouterr().out
+    assert plan.to_dict()["local_models"] == ["opencode: yes"]
+    i18n.set_language(None)
