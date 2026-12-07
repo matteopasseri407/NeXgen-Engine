@@ -355,6 +355,7 @@ MESSAGES: dict[str, str] = {
     "cannot read the manifest ({error}); fix it first": "non riesco a leggere il manifest ({error}); sistemalo prima",
     "'{name}' is retired: it is not in the manifest": "'{name}' e' ritirato: non sta nel manifest",
     "no server named '{name}' in the manifest": "nessun server chiamato '{name}' nel manifest",
+    "'{name}' would stay off even when enabled; fix its entry in the manifest by hand": "'{name}' resterebbe spento anche abilitato; correggi la sua voce nel manifest a mano",
     "'{name}' is not a server entry; fix the manifest by hand": "'{name}' non e' una voce di server; correggi il manifest a mano",
     "'{name}' is already {state} for {cli}: nothing written.": "'{name}' e' gia' {state} per {cli}: non ho scritto niente.",
     "dry run (nothing written): '{name}' would be {state} for {cli} (targets: {targets}).": "prova a vuoto (non ho scritto niente): '{name}' sarebbe {state} per {cli} (destinazioni: {targets}).",
