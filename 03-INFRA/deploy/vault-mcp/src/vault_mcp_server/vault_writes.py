@@ -8,14 +8,12 @@ atomic file write and the commit.
 
 from __future__ import annotations
 
-import contextlib
 import os
-import sys
 import tempfile
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from . import write_lock
 from .note_text import (
     NOTE_EXTENSIONS,
     NoteSection,
@@ -186,40 +184,9 @@ class WritesMixin:
             )
 
 
-    @contextmanager
     def _write_lock(self):
         uid_suffix = f"-{os.getuid()}" if hasattr(os, "getuid") else f"-{os.environ.get('USERNAME', 'user')}"
-        lock_path = Path(tempfile.gettempdir()) / f"vault-write{uid_suffix}.lock"
-        lock_path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(lock_path), os.O_RDWR | os.O_CREAT, 0o600)
-        try:
-            if sys.platform == "win32":
-                import msvcrt
-                try:
-                    if os.fstat(fd).st_size == 0:
-                        with contextlib.suppress(OSError):
-                            os.write(fd, b"0")
-                            os.lseek(fd, 0, os.SEEK_SET)
-                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-                except OSError:  # nexgen: allow reason="the lock is best effort when the lock file cannot be taken; the clean-tree check still refuses a concurrent write"
-                    pass
-                try:
-                    yield
-                finally:
-                    with contextlib.suppress(OSError):
-                        os.lseek(fd, 0, os.SEEK_SET)
-                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(fd, fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    with contextlib.suppress(OSError):
-                        fcntl.flock(fd, fcntl.LOCK_UN)
-        finally:
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        return write_lock.held(Path(tempfile.gettempdir()) / f"vault-write{uid_suffix}.lock")
 
 
     def _resolve_write_path(self, note_path: str) -> tuple[Path, str]:
