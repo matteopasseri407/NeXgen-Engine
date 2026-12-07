@@ -30,7 +30,7 @@ COMMANDS = [
     "nexgen orca plan --json", "nexgen update --check --json", "nexgen update --yes --json",
     "nexgen skills update --check --json", "nexgen mcp update --check --json", "nexgen skills update --show <name>",
     "nexgen skills update --json", "--approve <name>", "nexgen local status --json", "nexgen local use <name> --json",
-    "nexgen local stop --json", "nexgen mcp try", "nexgen mcp promote <name>", "nexgen mcp drop <name>",
+    "nexgen local stop --json", "nexgen local list --json", "nexgen local add <name>", "nexgen mcp try", "nexgen mcp promote <name>", "nexgen mcp drop <name>",
     "nexgen mcp check --json", "nexgen skills sync", "nexgen skills index", "nexgen skills adopt",
     "nexgen stack down", "nexgen import --from <cli>", "nexgen vault quarantine",
     "nexgen config authoritative_remote",

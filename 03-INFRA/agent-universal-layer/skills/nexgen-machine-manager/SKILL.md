@@ -37,6 +37,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | tidy or map the notes | `nexgen vault map --json`; `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
 | the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer`; `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine; check it before every local job: `safe` false means a model runs outside the lock or two answer together (read `problems` for the fix) | `nexgen local status --json` |
+| declare, list or take out a local model (llama.cpp or Strata) | `nexgen local list --json`; `nexgen local add <name> --model <file> --dry-run --json` and `nexgen local remove <name> --dry-run --json` first, then after a yes without it, then `nexgen sync` |
 | use or free a local model | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
 | machine upkeep, only when asked by name (each: `--dry-run --json` first, then after a yes) | `nexgen pull`, `nexgen vault publish`, `nexgen runtime ensure`, `nexgen role set`, `nexgen modules add`, `nexgen modules set`, `nexgen modules remove`, `nexgen stack up`, `nexgen stack down`, `nexgen deploy vault-mcp` |
 
