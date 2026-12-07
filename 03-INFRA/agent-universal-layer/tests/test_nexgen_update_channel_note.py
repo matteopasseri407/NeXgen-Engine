@@ -65,7 +65,7 @@ def test_own_commits_on_top_of_the_release_are_not_a_branch(tmp_path, capsys):
         return subprocess.run(
             ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
              "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", *args],
-            capture_output=True, text=True, check=check,
+            capture_output=True, text=True, check=check, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
 
     git(tmp_path, "init", "-q")

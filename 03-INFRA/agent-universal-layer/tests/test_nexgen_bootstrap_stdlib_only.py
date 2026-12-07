@@ -46,7 +46,7 @@ def _run(tmp_path: Path, *args: str, root: Path | None = None) -> subprocess.Com
     )
     return subprocess.run(
         [sys.executable, "-S", "-c", WRAPPER, *args, "--root", str(root or tmp_path / "vault")],
-        env=env, cwd=home, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=60,
+        env=env, cwd=home, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 

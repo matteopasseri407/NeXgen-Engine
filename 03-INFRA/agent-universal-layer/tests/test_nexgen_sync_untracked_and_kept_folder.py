@@ -29,7 +29,7 @@ def _vault_with_a_skill(tmp_path: Path) -> Path:
 
 def test_the_untracked_file_notice_is_a_warning(tmp_path: Path) -> None:
     vault = _vault_with_a_skill(tmp_path)
-    subprocess.run(["git", "init", "-q", str(vault)], check=True)
+    subprocess.run(["git", "init", "-q", str(vault)], check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     actions: list[str] = []
 
     guard_git._auto_commit_and_report(vault, actions)
