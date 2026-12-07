@@ -66,6 +66,60 @@ Every write commit has the author `<client id> via Vault MCP` and a trailer `Cli
 A caller may send `X-Vault-Agent: <bot name>`; it is cleaned (letters, digits, `. _ -` and spaces,
 64 characters) and recorded as `Agent: <name>`. It is a **declared label, not a verified identity**:
 only the client id is verified, because only the key proves it. A client's bots all share its key.
+Each write tool also takes an optional `bot` argument, recorded the same way. `git log` shows both:
+`git log --format='%an | %(trailers:key=Agent,valueonly,separator=%x2C) | %s'`.
+
+## One instance per memory space
+
+Rooms (above) hide folders of one vault behind one server. A **memory space** is separate: its own instance
+of the server, with its own container, repository, port and tokens. The list is
+`03-INFRA/agent-universal-layer/mcp/spaces.yaml` in the company's Vault (start from `spaces.yaml.example`).
+It is not the rooms file of the same name one folder up. Without it nothing changes.
+
+On the server, `nexgen deploy vault-mcp` deploys every space (`--space <name>` for one; `--dry-run` shows
+the plan and writes nothing; `--json`). Repositories are created under `VAULT_SPACES_ROOT` (default `/opt`);
+the `common` space keeps the repository, keys and variable names the server already has.
+
+### Give a computer its token, or take it away
+
+A person does this, at the server's keyboard, as the deploy user, after the space is deployed:
+
+```sh
+cd <engine>/03-INFRA/deploy/vault-mcp/src
+python3 -m vault_mcp_server.admin add    --space administration --id office-1               # read and write
+python3 -m vault_mcp_server.admin add    --space administration --id office-2 --read-only
+python3 -m vault_mcp_server.admin list   --space administration                             # names and modes
+python3 -m vault_mcp_server.admin revoke --space administration --id office-2
+```
+
+`add` prints the token once, with the name of the variable that holds it on that computer
+(`VAULT_ADMINISTRATION_TOKEN`; `VAULT_LIBRARY_TOKEN` for `common`). Type it there, then clear the screen.
+A computer the registry does not list for the space is refused, and one in `read_only_nodes` gets a
+read-only token. A read-only token reads everything and every write tool tells it why it was refused.
+A revoked token stops working on the next request.
+
+### One door for writing
+
+The repository of a space is written by its server only: a `pre-receive` hook refuses every push, including
+`nexgen vault push`. The owner's emergency way needs a shell on the server: `touch <repo>.git/nexgen-allow-push`,
+push within 15 minutes, remove the file. The checkout that follows an accepted push waits for the server's
+write lock, and a write based on a commit that is no longer current is refused ("read and retry").
+
+### A server without Docker, on one computer
+
+`python -m vault_mcp_server` runs the same server as a background process:
+
+| Variable | Value |
+|---|---|
+| `PYTHONPATH` | `<engine>/03-INFRA/deploy/vault-mcp/src` |
+| `VAULT_ROOT`, `VAULT_GIT_DIR` | the vault folder and its Git directory (`<vault>/.git`) |
+| `VAULT_WRITE_ENABLED` | `true` |
+| `VAULT_MCP_CLIENTS_FILE` | outside the vault, existing, with at least one client |
+| `MCP_HOST`, `MCP_PORT` | `127.0.0.1` and `8080` unless set |
+| `VAULT_MCP_STOP_ON_STDIN_CLOSE` | `true`: start it with a pipe as input, and close the pipe to stop it cleanly |
+
+Health is `GET /healthz`, the MCP address `/mcp`. Writes are refused while the vault holds changes that are
+not committed. On Windows start it with `CREATE_NO_WINDOW` and send its output to a log file.
 
 ## Limits
 
