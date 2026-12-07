@@ -51,8 +51,8 @@ def test_the_description_states_the_read_only_surface(capsys) -> None:
     with pytest.raises(SystemExit):
         cli.main(["--help"])
     printed = capsys.readouterr().out
-    assert "sola lettura" in printed
-    for claim in ("proposte patch", "invia", "pubblica"):
+    assert "read-only" in printed
+    for claim in ("patch proposals", "sends", "publishes"):
         assert claim not in printed
 
 
