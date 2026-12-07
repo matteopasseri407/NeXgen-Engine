@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import keyboard, update_channel, update_window, updater_finish, updater_lock, updater_steps
+from nexgen_core import keyboard, update_channel, update_window, updater_finish, updater_lock, updater_pin, updater_steps
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.lock import EXIT_BUSY_MANUAL
@@ -85,6 +85,8 @@ class UpdateRun:
         stopped = self._plan_and_confirm()
         if stopped is not None:
             return stopped
+        if self.pin_file:
+            updater_pin.align_vault(self.data_repo)  # first: the doctor measures the aligned Vault
         self._doctor_before()
         if not self._merge():
             return 0
@@ -216,6 +218,8 @@ class UpdateRun:
                     data_repo=self.data_repo, entry=self.entry,
                 )
             except UpdateError as exc:
+                if isinstance(exc, updater_pin.PinNotPublished):
+                    self.pin_file = None  # the pin never moved: the rollback has nothing to restore
                 raise self._after_merge_error(f"engine tag merged, but the private engine pin was not published: {exc}") from exc
 
     def _apply(self) -> None:
