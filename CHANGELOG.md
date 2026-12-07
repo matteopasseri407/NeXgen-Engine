@@ -10,6 +10,11 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- An upgrade also disables and removes the 3.4.0 update-check timer, which stayed because its file names the notice only in Italian.
+- When Windows refuses to delete the retired `NeXgen Engine Update Check` task, the engine disables it if allowed and says which command removes it.
+
 ## [4.0.1] - 2026-12-07
 
 ### Fixed
