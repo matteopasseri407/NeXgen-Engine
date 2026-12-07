@@ -22,6 +22,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 # After the path shim: the CI and the release workflow run this file as a script, where `nexgen_core` is not installed.
 from nexgen_core.files import atomic_write_text  # noqa: E402
+from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.release_checks import ci_passed  # noqa: E402
 
 #: Anchored semver, with optional prerelease and build. Anchored is the
@@ -298,36 +299,36 @@ def _build_parser() -> argparse.ArgumentParser:
     """The command line: the rules CI and the maintainer's shell invoke by name."""
     parser = argparse.ArgumentParser(
         prog="nexgen-release-rules",
-        description="The release rules, callable from CI and from the command line.",
+        description=t("The release rules, callable from CI and from the command line."),
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("check-version", help="Do VERSION and the tag agree?")
+    p = sub.add_parser("check-version", help=t("Do VERSION and the tag agree?"))
     p.add_argument("version")
     p.add_argument("tag")
 
-    sub.add_parser("preflight", help="Everything a release needs to be true before tagging")
-    sub.add_parser("ship", help="Bump, merge, tag, publish and sync in one command (see 'ship --help')")
+    sub.add_parser("preflight", help=t("Everything a release needs to be true before tagging"))
+    sub.add_parser("ship", help=t("Bump, merge, tag, publish and sync in one command (see 'ship --help')"))
 
-    p = sub.add_parser("scan-range", help="Which commit range needs to be scanned")
+    p = sub.add_parser("scan-range", help=t("Which commit range needs to be scanned"))
     p.add_argument("--event", required=True)
     p.add_argument("--before", default="")
     p.add_argument("--sha", required=True)
     p.add_argument("--pr-base", default="")
     p.add_argument("--pr-head", default="")
-    p.add_argument("--first-push-base", default="", help="already published ref; absent means full ancestry")
+    p.add_argument("--first-push-base", default="", help=t("already published ref; absent means full ancestry"))
 
-    p = sub.add_parser("ci-passed", help="Has the tagged commit passed the checks main requires?")
+    p = sub.add_parser("ci-passed", help=t("Has the tagged commit passed the checks main requires?"))
     p.add_argument("--tag", required=True)
     p.add_argument("--repo", default=".")
     p.add_argument("--wait", type=float, default=900.0,
-                   help="seconds to wait for a required check that has not reported yet")
+                   help=t("seconds to wait for a required check that has not reported yet"))
 
-    p = sub.add_parser("next-version", help="Compute next semver version")
+    p = sub.add_parser("next-version", help=t("Compute next semver version"))
     p.add_argument("current")
     p.add_argument("bump", nargs="?", default="patch")
 
-    p = sub.add_parser("bump", help="Bump version files in repository")
+    p = sub.add_parser("bump", help=t("Bump version files in repository"))
     p.add_argument("bump", nargs="?", default="patch")
     p.add_argument("--repo", default=".")
     p.add_argument("--notes", default="")

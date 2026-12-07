@@ -186,7 +186,7 @@ MESSAGES: dict[str, str] = {
     'Find, show, and materialize skills': 'Trova, mostra e materializza le skill',
     'List the managed skills': 'Elenca le skill gestite',
     'Search for a skill by name or description': 'Cerca una skill per nome o descrizione',
-    'One or more terms, ANDed together': 'Uno o più termini, in AND',
+    'One or more terms, ANDed together': 'Uno o più termini: devono comparire tutti',
     "Show a skill's body": 'Mostra il corpo di una skill',
     "Print a skill's file path": 'Stampa il percorso del file di una skill',
     'Materialize the declared skills': 'Materializza le skill dichiarate',
@@ -2341,4 +2341,54 @@ MESSAGES: dict[str, str] = {
         "Lancia '{command} --help' per vedere le opzioni che ha.",
     'Also list the states each module supports':
         'Elenca anche gli stati che ogni modulo supporta',
+    "show program's version number and exit":
+        'mostra la versione ed esce',
+    'The release rules, callable from CI and from the command line.':
+        'Le regole di rilascio, richiamabili dalla CI e dalla riga di comando.',
+    'Do VERSION and the tag agree?':
+        'VERSION e il tag coincidono?',
+    'Everything a release needs to be true before tagging':
+        'Tutto ciò che deve essere vero prima di mettere il tag',
+    "Bump, merge, tag, publish and sync in one command (see 'ship --help')":
+        "Aggiorna la versione, unisce, mette il tag, pubblica e riallinea in un solo comando (vedi 'ship --help')",
+    'Which commit range needs to be scanned':
+        'Quale intervallo di commit va controllato',
+    'already published ref; absent means full ancestry':
+        'riferimento già pubblicato; se manca si controlla tutta la storia',
+    'Has the tagged commit passed the checks main requires?':
+        'Il commit col tag ha superato i controlli che main richiede?',
+    'seconds to wait for a required check that has not reported yet':
+        'secondi da aspettare per un controllo richiesto che non ha ancora risposto',
+    'Compute next semver version':
+        'Calcola la prossima versione semver',
+    'Bump version files in repository':
+        'Aggiorna i file di versione nel repository',
+    'patch, minor, major or X.Y.Z (ignored if VERSION is already bumped)':
+        'patch, minor, major oppure X.Y.Z (ignorato se VERSION è già aggiornato)',
+    'one line added on top of the Unreleased notes':
+        'una riga aggiunta in cima alle note non ancora rilasciate',
+    "also run 'nexgen update --yes' and doctor on this machine":
+        "lancia anche 'nexgen update --yes' e il doctor su questa macchina",
+    'the development checkout (default: the git repository of the current directory)':
+        'la copia di sviluppo (predefinita: il repository git della cartella corrente)',
+    'seconds between polls':
+        "secondi tra un controllo e l'altro",
+    'One command from `developer` to a published, signed release.':
+        'Un solo comando da `developer` a una versione pubblicata e firmata.',
+    'Governed local lane: read-only, tools chosen by the engine, receipts on the audit log.':
+        'Corsia locale governata: sola lettura, strumenti scelti dal motore, ricevute nel registro di controllo.',
+    'prepare an upload to Drive (inside the vault or the repos)':
+        'prepara un caricamento su Drive (dentro il Vault o i repository)',
+    'local file to upload':
+        'file locale da caricare',
+    'name on Drive (default: the file name)':
+        'nome su Drive (predefinito: il nome del file)',
+    'destination folder id':
+        'id della cartella di destinazione',
+    'upload an approved proposal (needs --yes)':
+        'carica una proposta approvata (serve --yes)',
+    'stdio MCP server: Drive for every agent':
+        'server MCP stdio: Drive per tutti gli agenti',
+    'A directory containing {manifest} is a module. Adding it registers it for THIS machine only, because a checkout exists where it exists.':
+        'Una cartella che contiene {manifest} è un modulo. Aggiungerla la registra solo per QUESTA macchina, perché una copia esiste dove si trova.',
 }

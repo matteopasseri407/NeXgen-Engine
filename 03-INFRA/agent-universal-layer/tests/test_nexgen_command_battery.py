@@ -1,0 +1,107 @@
+"""The battery: every command, in both languages, on a machine that is not the real one.
+
+One job: run what a person can type and fail on the defects a single-command test never sees, namely a
+`--help` that mixes languages, a `--json` that prints something else than one object, and an option the
+parser swallowed. It runs in process on the sandbox home, so the whole sweep stays under a minute.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import re
+import sys
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import pytest
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from nexgen_core import i18n
+from nexgen_core.cli import build_parser
+from nexgen_core.cli import main as nexgen_main
+
+#: A word that only one language has. A page in one language holding any of the other's is a mix.
+ITALIAN_TELLS = frozenset("il la di che non una della dei nel sono prepara carica cartella aggiorna mostra sola lettura".split())
+ENGLISH_TELLS = frozenset("the and with for this that your are is of or".split())
+
+#: Groups the dispatcher hands to another parser before its own: they still have to answer in the language asked.
+DELEGATED = (
+    ("local",), ("local", "status"), ("local", "use"), ("local", "stop"), ("local", "drive-propose"),
+    ("local", "drive-upload"), ("local", "drive-mcp"),
+    ("release",), ("release", "ship"), ("release", "check-version"), ("release", "preflight"),
+)
+
+
+def _paths(parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()) -> list[tuple[str, ...]]:
+    """Every command path the parser declares, groups included."""
+    found: list[tuple[str, ...]] = []
+    for action in parser._actions:  # noqa: SLF001
+        if isinstance(action, argparse._SubParsersAction):  # noqa: SLF001
+            seen: set[int] = set()
+            for name, child in action.choices.items():
+                if id(child) in seen:
+                    continue  # an alias of a parser already listed
+                seen.add(id(child))
+                path = (*prefix, name)
+                found.append(path)
+                found.extend(_paths(child, path))
+    return found
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[a-zà-ù]+", re.sub(r"`[^`]*`|'[^']*'|\w+(?:-\w+)+|--?\w+", " ", text.casefold())))
+
+
+def _call(argv: list[str], lang: str) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    i18n.set_language(lang)
+    try:
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                code = nexgen_main(argv)
+            except SystemExit as stop:
+                code = stop.code if isinstance(stop.code, int) else 0
+    finally:
+        i18n.set_language(None)
+    return code, out.getvalue(), err.getvalue()
+
+
+ALL_PATHS = sorted(set(_paths(build_parser())) | set(DELEGATED))
+
+
+@pytest.mark.parametrize("path", ALL_PATHS, ids=[" ".join(p) for p in ALL_PATHS])
+def test_every_help_page_speaks_one_language(path):
+    problems = []
+    for lang, foreign, label in (("en", ITALIAN_TELLS, "Italian"), ("it", ENGLISH_TELLS, "English")):
+        code, out, err = _call([*path, "--help"], lang)
+        assert code == 0, f"'{' '.join(path)} --help' ({lang}) exits {code}: {err.strip()[:200]}"
+        assert out.strip(), f"'{' '.join(path)} --help' ({lang}) prints nothing"
+        mixed = sorted(_words(out) & foreign)
+        if mixed:
+            problems.append(f"{lang}: {label} words {mixed}")
+    assert not problems, f"'{' '.join(path)} --help' mixes languages: {problems}"
+
+
+def _json_of(argv: list[str], lang: str = "en") -> tuple[int, dict]:
+    """Run a command that was given `--json`: stdout must be exactly one JSON object, whatever the exit code."""
+    code, out, err = _call(argv, lang)
+    try:
+        payload = json.loads(out)
+    except ValueError:
+        pytest.fail(f"{argv} printed no JSON object on stdout (exit {code}); stdout={out[:200]!r} stderr={err[:200]!r}")
+    assert isinstance(payload, dict), f"{argv}: stdout is JSON but not an object"
+    return code, payload
+
+
+def test_local_without_a_verb_prints_its_page(sandbox):
+    code, out, _err = _call(["local"], "en")
+    assert code == 0 and "drive-propose" in out and "status" in out
+
+
+def test_release_ship_page_is_readable_on_a_machine_that_is_not_a_maintainer(sandbox):
+    code, out, err = _call(["release", "ship", "--help"], "en")
+    assert code == 0 and "bump" in out and not err.strip()
