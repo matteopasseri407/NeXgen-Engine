@@ -88,7 +88,7 @@ Your bot runs these. You can run them too.
 | OpenCode | **complete** | scope-file instructions, MCP connectors, native plugins/permissions, skills |
 | Antigravity | **complete** | instructions, MCP connectors, skills |
 | OpenClaw | **complete** | instructions, MCP connectors, skills; no save reminder and no guardrail, its plugin was removed |
-| DeepSeek Harness | **complete** | instructions, MCP connectors, skills; no save reminder, the harness has no native hook for it |
+| DeepSeek Harness | **complete** | instructions, MCP connectors, skills; save reminders where its optional hook bridge is added to a profile |
 
 <!-- platform-status:end -->
 

@@ -28,11 +28,18 @@ def _english():
     i18n.set_language(None)
 
 
+def _an_existing_vault(tmp_path: Path, monkeypatch) -> None:
+    """`sync` refuses a machine with no Vault folder; CI's home is empty, so the test brings one."""
+    monkeypatch.setenv("KNOWLEDGE_VAULT_PATH", str(tmp_path))
+    monkeypatch.delenv("AGENT_VAULT_DATA", raising=False)
+
+
 def _fake_run(result: GuardResult):
     return lambda self, **kwargs: result
 
 
-def test_sync_json_says_what_the_alignment_did(monkeypatch, capsys):
+def test_sync_json_says_what_the_alignment_did(tmp_path, monkeypatch, capsys):
+    _an_existing_vault(tmp_path, monkeypatch)
     result = GuardResult(success=True, mode=GuardMode.APPLY, message="Aligned", exit_code=0,
                          actions_taken=["MCP configurations regenerated for every CLI"])
     monkeypatch.setattr("nexgen_core.guard.GuardRunner.run", _fake_run(result))
@@ -46,7 +53,8 @@ def test_sync_json_says_what_the_alignment_did(monkeypatch, capsys):
                      "message": "Aligned"}
 
 
-def test_sync_json_failure_has_error_and_remedy_and_a_non_zero_code(monkeypatch, capsys):
+def test_sync_json_failure_has_error_and_remedy_and_a_non_zero_code(tmp_path, monkeypatch, capsys):
+    _an_existing_vault(tmp_path, monkeypatch)
     result = GuardResult(success=False, mode=GuardMode.APPLY, message="Another sync is running", exit_code=75)
     monkeypatch.setattr("nexgen_core.guard.GuardRunner.run", _fake_run(result))
     monkeypatch.setattr("nexgen_core.deposit_env.load_deposit_into_environment", lambda: None)

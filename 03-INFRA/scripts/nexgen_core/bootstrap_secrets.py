@@ -15,9 +15,9 @@ here because this is where they are used: the install's own questions reuse
 """
 from __future__ import annotations
 
-import getpass
 from pathlib import Path
 
+from nexgen_core import keyboard
 from nexgen_core.i18n import t
 from nexgen_core.secrets_store import age_cli, materialize, operations, store
 from nexgen_core.secrets_store import layout as store_layout
@@ -35,7 +35,7 @@ def _print_manual_fix(masked: list[str]) -> None:
 
 def _ask(prompt: str, options: str) -> str:
     try:
-        return input(f"  {prompt} [{options}]: ").strip().lower()
+        return keyboard.ask(f"  {prompt} [{options}]: ").strip().lower()
     except (EOFError, KeyboardInterrupt):  # nexgen: allow reason="nobody at the terminal means an empty answer"
         return ""
 
@@ -48,7 +48,7 @@ def _read_secret_value(prompt: str) -> str | None:
     value means "skip this name", never "store an empty secret".
     """
     try:
-        value = getpass.getpass(f"  {prompt}: ")
+        value = keyboard.ask_hidden(f"  {prompt}: ")
     except (EOFError, KeyboardInterrupt):  # nexgen: allow reason="EOF or Ctrl-C skips this secret"
         return None
     return value or None

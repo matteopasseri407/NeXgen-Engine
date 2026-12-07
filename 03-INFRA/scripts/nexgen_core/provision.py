@@ -43,7 +43,7 @@ except ImportError:  # pragma: no cover - the waiter imports with a fallback
 from nexgen_core.files import atomic_write_text, retry_transient_lock
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
-from nexgen_core.processes import ShimEntryError, windows_command_argv
+from nexgen_core.processes import ShimEntryError, no_window_kwargs, windows_command_argv
 
 logger = logging.getLogger(__name__)
 
@@ -202,6 +202,7 @@ def _run(argv: list[str], cwd: Path, timeout: int) -> "subprocess.CompletedProce
         return subprocess.run(
             windows_command_argv(argv), cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout,
+            **no_window_kwargs(),
         )
     except ShimEntryError as exc:
         # The launcher cannot turn this npm shim into node and an entry, and says

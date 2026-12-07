@@ -3,7 +3,7 @@ import { atom, Badge, Box, Button, Callout, EmptyState, env, Heading, plugin, re
 import { langOf, needsFour, pick } from '../i18n'
 import type { Lang } from '../i18n'
 import type { CliInfo, RemoveResult, SkillRow, Strumenti, ToolRow } from '../types'
-import { EngineMissing } from './engine-missing'
+import { EngineMissing, EngineOutdated } from './engine-missing'
 import { clearActionNotice, Interruttori, showActionNotice, ToggleNotice } from './interruttori'
 import { AddMcpSection, MissingKeysBanner } from './mcp-manage'
 import { AddSkillSection, RemoveSkill } from './skill-manage'
@@ -14,10 +14,13 @@ const busy = atom(false)
 const pendingRemove = atom<{ name: string; sentence: string } | null>(null)
 const removing = atom<string | null>(null)
 
-async function load(): Promise<void> {
+// Quello che la persona ha già chiesto resta chiesto: dopo una modifica si rilegge allo stesso modo.
+const details = atom(false)
+
+async function load(fresh = false): Promise<void> {
   set(busy, true)
   try {
-    const answer = await plugin.request('strumenti.get', { locale: env.locale }, { timeoutMs: 60_000 })
+    const answer = await plugin.request('strumenti.get', { locale: env.locale, fresh, details: read(details) }, { timeoutMs: 120_000 })
     set(data, answer)
     set(failure, null)
   } catch (error) {
@@ -25,6 +28,11 @@ async function load(): Promise<void> {
   } finally {
     set(busy, false)
   }
+}
+
+async function checkKeys(): Promise<void> {
+  set(details, true)
+  await load()
 }
 
 export function setup(): void {
@@ -124,7 +132,7 @@ export default function StrumentiPanel() {
           icon="refresh"
           tooltip={pick(lang, "Rileggi l'elenco dal motore", 'Reload list from engine')}
           disabled={loading}
-          onPress={load}
+          onPress={() => load(true)}
         >
           {pick(lang, 'Rileggi', 'Refresh')}
         </Button>
@@ -141,7 +149,16 @@ export default function StrumentiPanel() {
 
       {strumenti && !strumenti.engine.found ? <EngineMissing engine={strumenti.engine} /> : null}
 
-      {strumenti && strumenti.engine.found ? (
+      {strumenti && strumenti.engine.found && strumenti.outdated ? <EngineOutdated /> : null}
+
+      {strumenti && !strumenti.outdated && strumenti.loaded === false && strumenti.error ? (
+        <Callout tone="warning" title={pick(lang, 'Il motore non ha risposto', 'The engine did not answer')}>
+          <Text size="xs">{strumenti.error}</Text>
+          <Text size="xs">{pick(lang, 'Premi Rileggi. Se non cambia, lancia nexgen doctor in un terminale.', 'Press Refresh. If it stays, run nexgen doctor in a terminal.')}</Text>
+        </Callout>
+      ) : null}
+
+      {strumenti && strumenti.engine.found && !strumenti.outdated && strumenti.loaded !== false ? (
         <Stack gap="md">
           <Text size="sm" muted>
             {pick(
@@ -165,8 +182,8 @@ export default function StrumentiPanel() {
               <Text size="xs" muted>
                 {pick(
                   lang,
-                  "L'elenco si legge lo stesso. Aggiorna il motore dal pannello Stato per poterli usare.",
-                  'The list can still be read. Update the engine from the Status panel to use them.'
+                  "L'elenco si legge lo stesso. Aggiorna NeXgen Engine: nexgen update",
+                  'The list can still be read. Update NeXgen Engine: nexgen update'
                 )}
               </Text>
             </Callout>
@@ -177,7 +194,17 @@ export default function StrumentiPanel() {
               {pick(lang, 'Strumenti', 'Tools')}
             </Text>
             <MissingKeysBanner missingKeys={strumenti.missingKeys} />
-            <AddMcpSection clis={strumenti.clis} available={strumenti.switches.available} reload={load} />
+            {!strumenti.checked ? (
+              <Stack gap="xs">
+                {loading ? <Spinner label={pick(lang, 'Sto leggendo', 'Reading')} /> : null}
+                <Row>
+                  <Button size="xs" variant="ghost" disabled={loading} onPress={checkKeys}>
+                    {pick(lang, 'Controlla chiavi mancanti', 'Check missing keys')}
+                  </Button>
+                </Row>
+              </Stack>
+            ) : null}
+            <AddMcpSection clis={strumenti.clis} available={strumenti.switches.available} reload={() => load()} />
             {strumenti.rows.length === 0 ? (
               <EmptyState
                 title={pick(lang, 'Nessuno strumento', 'No tools')}
@@ -216,7 +243,7 @@ export default function StrumentiPanel() {
             <Text size="sm" weight="semibold">
               {pick(lang, 'Skill', 'Skills')}
             </Text>
-            <AddSkillSection clis={strumenti.clis} available={strumenti.switches.available} reload={load} />
+            <AddSkillSection clis={strumenti.clis} available={strumenti.switches.available} reload={() => load()} />
             {skills.length === 0 ? (
               <EmptyState
                 title={pick(lang, 'Nessuna skill', 'No skills')}
@@ -303,7 +330,7 @@ function ToolCard({ row, clis, available, lang }: { row: ToolRow; clis: readonly
             </Stack>
           </Box>
         ) : null}
-        <Interruttori kind="mcp" name={row.name} clis={clis} cells={row.cells} available={available} reload={load} />
+        <Interruttori kind="mcp" name={row.name} clis={clis} cells={row.cells} available={available} reload={() => load()} />
       </Stack>
     </Box>
   )
@@ -320,16 +347,16 @@ function SkillCard({ skill, clis, available, lang }: { skill: SkillRow; clis: re
         <Row justify="between" align="center" gap="xs" wrap>
           <Text weight="semibold">{skill.name}</Text>
           {skill.state !== 'pronta' ? <Badge tone="warning">{stateText(skill.state, lang)}</Badge> : null}
-          <RemoveSkill name={skill.name} engineOwned={skill.engineOwned === true || skill.origin === 'motore'} available={available} reload={load} />
+          <RemoveSkill name={skill.name} engineOwned={skill.engineOwned === true || skill.origin === 'motore'} available={available} reload={() => load()} />
         </Row>
         <Text size="xs" muted>
           {`${pick(lang, 'Viene da:', 'Origin:')} ${originText(skill.origin, lang)}. ${modeDesc}`}
         </Text>
         {skill.cells ? (
-          <Interruttori kind="skill" name={skill.name} clis={clis} cells={skill.cells} available={available} reload={load} />
+          <Interruttori kind="skill" name={skill.name} clis={clis} cells={skill.cells} available={available} reload={() => load()} />
         ) : (
           <Text size="xs" muted>
-            {pick(lang, 'Questo motore non dice per quali CLI è accesa.', 'This engine version does not report per-CLI targets.')}
+            {pick(lang, 'Questo motore non dice per quali CLI è accesa. Aggiorna NeXgen Engine: nexgen update', 'This engine version does not report per-CLI targets. Update NeXgen Engine: nexgen update')}
           </Text>
         )}
       </Stack>

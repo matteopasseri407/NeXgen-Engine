@@ -17,6 +17,7 @@ import subprocess
 from nexgen_core import team_plan
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.team_roles import TeamError, load_team, team_dir
 
 RUN_TIMEOUT_SECONDS = 60  #: Orca waits for nothing here; slower than this is a hang
@@ -92,7 +93,7 @@ def _hand_to_orca(command: list[str], binary: str) -> tuple[str, str]:
     """Run one offer. Returns `offered`, `refused` or `failed`, and what Orca said."""
     try:
         done = subprocess.run([binary, *command[1:]], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=RUN_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL, check=False)
+                              timeout=RUN_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
     except (OSError, subprocess.SubprocessError) as exc:
         return "failed", str(exc)
     said = f"{done.stdout} {done.stderr}"

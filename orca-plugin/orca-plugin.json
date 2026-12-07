@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "nexgen",
   "name": "NeXgen",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "NeXgen inside Orca: engine status and updates, MCP servers and skill management across served CLIs.",
   "engines": {
     "orca": ">=1.4.248"

@@ -48,6 +48,10 @@ export type CliCounts = { cli: CliKey; label: string; on: number; onRequest: num
 export type Stato = {
   engine: Engine
   /** Una riga sola quando il motore c'è ma un comando non ha risposto. */
+  /** Il motore c'è ma è più vecchio del pannello: non conosce la lettura di apertura. */
+  outdated?: boolean
+  /** Falso quando `info` non ha risposto: allora le liste non si mostrano. */
+  loaded?: boolean
   error: string | null
   version: string | null
   host: string | null
@@ -89,6 +93,10 @@ export type MissingKey = { name: string; usedBy: string[] }
 /** La risposta del pannello "Strumenti e skill". */
 export type Strumenti = {
   engine: Engine
+  /** Il motore c'è ma è più vecchio del pannello: non conosce la lettura di apertura. */
+  outdated?: boolean
+  /** Falso quando `info` non ha risposto: allora le liste non si mostrano. */
+  loaded?: boolean
   error: string | null
   clis: CliInfo[]
   rows: ToolRow[]
@@ -103,6 +111,8 @@ export type Strumenti = {
   problems: string[]
   skills: SkillRow[]
   skillsOutside: number
+  /** Vero dopo che la persona ha chiesto chiavi mancanti e prove (`mcp plan`, `secret status`). */
+  checked: boolean
 }
 
 /** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.stack import secrets
 from nexgen_core.stack.services import SERVICES, Service, compose_file, env_file
 
@@ -38,6 +39,7 @@ def docker_available() -> tuple[bool, str]:
     probe = subprocess.run(
         ["docker", "compose", "version"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=30,
+        **no_window_kwargs(),
     )
     if probe.returncode != 0:
         return False, t(
@@ -55,6 +57,7 @@ def _compose(engine_root: Path, service: Service, *args: str) -> subprocess.Comp
     return subprocess.run(
         cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
         timeout=COMPOSE_TIMEOUT_SECONDS, cwd=str(cfile.parent),
+        **no_window_kwargs(),
     )
 
 

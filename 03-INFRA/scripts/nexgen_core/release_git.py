@@ -12,6 +12,8 @@ import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 Run = Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]]
 
 
@@ -21,6 +23,7 @@ def default_run(argv: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[s
     return subprocess.run(
         [exe, *argv[1:]], cwd=cwd, capture_output=True, text=True,
         encoding="utf-8", errors="replace", check=False, timeout=1800,
+        **no_window_kwargs(),
     )
 
 

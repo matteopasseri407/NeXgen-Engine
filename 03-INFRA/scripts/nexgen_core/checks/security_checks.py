@@ -11,7 +11,9 @@ from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
 from nexgen_core.paths import resolve_home
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.secrets_store.opencode_auth import OPENCODE_PROVIDER_ENV
 from nexgen_core.spaces import node as spaces_node
 from nexgen_core.tools.required_rules import DEFAULT_RULES, missing_signatures
 
@@ -310,7 +312,7 @@ def _opencode_store_keys() -> dict[str, set[str]] | None:
         return None
     try:
         proc = subprocess.run([binary, "auth", "export", "--standalone"], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False)
+                              encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
         creds = json.loads(proc.stdout) if proc.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):  # nexgen: allow reason="an unreadable store is not compared: the auth.json check still runs"
         return None
@@ -322,15 +324,6 @@ def _opencode_store_keys() -> dict[str, set[str]] | None:
         if isinstance(value, dict) and value.get("type") == "key" and isinstance(value.get("key"), str):
             keys.setdefault(str(cred.get("integrationID")), set()).add(value["key"])
     return keys
-
-
-#: secrets.env name -> OpenCode provider whose key must match it.
-OPENCODE_PROVIDER_ENV = {
-    "DEEPSEEK_API_KEY": "deepseek",
-    "NVIDIA_API_KEY": "nvidia",
-    "OPENCODE_GO_API_KEY": "opencode-go",
-    "OPENCODE_ZEN_API_KEY": "opencode",
-}
 
 
 def _opencode_store_issues(env_vars: dict[str, str]) -> list[str]:

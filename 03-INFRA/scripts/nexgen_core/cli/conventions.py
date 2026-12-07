@@ -33,7 +33,7 @@ HIDDEN_WRITES = frozenset({
     ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
     ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
     ("import",), ("stack", "down"), ("vault", "quarantine"), ("config",),
-    ("secret", "set-host"), ("secret", "rename"),
+    ("secret", "set-host"), ("secret", "rename"), ("browser", "mode"),
     ("space", "add"), ("space", "remove"), ("space", "grant"), ("space", "revoke"),
     ("role", "assign"), ("role", "unassign"),
 })
@@ -44,7 +44,7 @@ HIDDEN_READS = frozenset({
     ("modules", "list"), ("mcp", "trials"), ("mcp", "list"), ("mcp", "check"), ("thirdparty", "status"),
     ("council",), ("quota",), ("models",), ("openclaw",),
     ("vault",), ("skills",), ("stack",), ("deploy",), ("modules",), ("tool",),
-    ("thirdparty",), ("role",), ("team",), ("orca",), ("secret",),
+    ("thirdparty",), ("role",), ("team",), ("orca",), ("secret",), ("browser",),
     ("space",), ("space", "list"), ("space", "show"),
     ("secret", "get"), ("secret", "set-oauth"),  # always refused, nothing changes
 })

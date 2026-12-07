@@ -26,7 +26,7 @@ from collections.abc import Callable
 from nexgen_core import secret_shapes
 from nexgen_core.config import MCP_SERVER_NAME_RE, RUNTIME_TARGETS, RUNTIMES, load_mcp_manifest
 from nexgen_core.i18n import t
-from nexgen_core.mcp_placement import CLIS, GATEWAY, GATEWAY_KIND, place
+from nexgen_core.mcp_placement import ABSENT, CLIS, GATEWAY, GATEWAY_KIND, place
 from nexgen_core.paths import resolve_home, resolve_vault_data
 
 #: Same shape the renderer accepts as a section name elsewhere; a name that
@@ -353,14 +353,39 @@ def _target_edit_context(name: str, cli: str, enabled: bool, home, vault_data):
     raw_targets = entry.get("targets")
     targets = list(RUNTIMES) if raw_targets is None else [str(item) for item in raw_targets]
     updated = [item for item in targets if item != cli]
+    before, wake = cli in targets, False
     if enabled:
         updated.append(cli)
+        # "On" is what the CLI gets, as `mcp plan` shows it: a listed server can still be mounted nowhere.
+        before = before and place(entry, cli).kind != ABSENT
+        wake = place({**entry, "targets": updated}, cli).kind == ABSENT
+    if wake:
+        if place({**entry, "targets": updated, "enabled": True}, cli).kind == ABSENT:
+            return 2, t("'{name}' would stay off even when enabled; fix its entry in the manifest by hand", name=name), None
+        # Enabling is not per CLI: keep only those that already have it, so no other one gains it.
+        updated = [item for item in targets if item != cli and place(entry, item).kind != ABSENT] + [cli]
     return 0, "", {
         "path": path,
         "home_dir": home_dir,
-        "before": cli in targets,
+        "before": before,
         "updated": updated,
+        "wake": wake,
     }
+
+
+def _targets_text(raw_text: str, name: str, updated: list[str], wake: bool) -> tuple[str | None, str]:
+    """The manifest with the new `targets` (and `enabled: true` when the server needs it), or why not."""
+    from nexgen_core.manifest_text import set_entry_flag, set_entry_list
+
+    new_text = set_entry_list(raw_text, name, "targets", updated)
+    if new_text is not None and wake:
+        new_text = set_entry_flag(new_text, name, "enabled", True)
+    if new_text is None:
+        return None, t(
+            "cannot edit '{name}' safely: its 'targets' field is not a list this command owns; edit it by hand.",
+            name=name,
+        )
+    return new_text, ""
 
 
 def set_server_target(
@@ -372,15 +397,16 @@ def set_server_target(
     home=None,
     vault_data=None,
 ) -> tuple[int, str, dict | None]:
-    """Turns one server on or off for one CLI: only its `targets` list changes.
+    """Turns one server on or off for one CLI, in its `targets` list.
+
+    A server that is disabled, or neither core nor enabled, is mounted nowhere:
+    turning it on also writes `enabled: true`, for that CLI only.
 
     No prompt, so a bot can call it: a missing server or CLI is an error with a
     non-zero code, an already-satisfied request writes nothing, and `--dry-run`
     answers with the same payload without touching the file. Nothing is
     rendered here: the CLI sees the change at the next `nexgen sync`.
     """
-    from nexgen_core.manifest_text import set_entry_list
-
     code, message, context = _target_edit_context(name, cli, enabled, home, vault_data)
     if context is None:
         return code, message, None
@@ -404,16 +430,9 @@ def set_server_target(
             name=name, state=state, cli=cli, targets=", ".join(updated),
         ), payload
 
-    def edit(raw_text: str):
-        new_text = set_entry_list(raw_text, name, "targets", updated)
-        if new_text is None:
-            return None, t(
-                "cannot edit '{name}' safely: its 'targets' field is not a list this command owns; edit it by hand.",
-                name=name,
-            )
-        return new_text, ""
-
-    ok, message, backup = _edit_manifest(context["path"], context["home_dir"], edit)
+    ok, message, backup = _edit_manifest(
+        context["path"], context["home_dir"], lambda raw: _targets_text(raw, name, updated, context["wake"]),
+    )
     if not ok:
         return 2, message, None
     done = t(

@@ -20,7 +20,11 @@ from pathlib import Path
 
 import pytest
 
+import hidden_consoles
+
 pytest_plugins = ["discipline_repo"]
+
+hidden_consoles.install()
 
 TESTS_DIR = Path(__file__).resolve().parent
 FIXTURES = TESTS_DIR / "fixtures"

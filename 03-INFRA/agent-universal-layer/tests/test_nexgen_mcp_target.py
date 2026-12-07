@@ -29,6 +29,13 @@ def _entry(sandbox, name: str) -> dict:
     return load_mcp_manifest(_manifest(sandbox))["servers"][name]
 
 
+def _mount(sandbox, name: str) -> None:
+    """The fixture's servers are inert; these cases are about one that is really mounted."""
+    manifest = _manifest(sandbox)
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(text.replace(f"  {name}:\n", f"  {name}:\n    enabled: true\n"), encoding="utf-8")
+
+
 def _backups(sandbox) -> list[Path]:
     return sorted(sandbox.mcp_dir.glob("manifest.yaml.bak-*"))
 
@@ -60,6 +67,7 @@ def test_target_off_removes_only_that_cli(sandbox):
 
 
 def test_target_on_adds_the_cli(sandbox):
+    _mount(sandbox, "fake-codex-only")
     assert _entry(sandbox, "fake-codex-only")["targets"] == ["codex"]
 
     code, message, payload = set_server_target(
@@ -74,6 +82,7 @@ def test_target_on_adds_the_cli(sandbox):
 
 
 def test_target_already_in_that_state_writes_nothing(sandbox):
+    _mount(sandbox, "fake-stdio-tool")
     before_text = _manifest(sandbox).read_text(encoding="utf-8")
 
     code, message, payload = set_server_target(

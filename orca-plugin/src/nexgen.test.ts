@@ -13,7 +13,7 @@ test('lancia il comando con gli argomenti fissi e legge la risposta', async () =
     assert.equal(engine.how, 'impostazione')
     const run = await runEngine(engine, COMMANDS.info.build(), 20_000)
     assert.deepEqual(parse<{ version: string }>(run), { version: '4.0.0' })
-    assert.deepEqual(fake.calls(), ['info --json'])
+    assert.deepEqual(fake.calls(), ['info --json --no-doctor'])
   } finally {
     fake.cleanup()
   }

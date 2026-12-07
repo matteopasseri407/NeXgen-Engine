@@ -40,8 +40,11 @@ docker compose version >/dev/null 2>&1 || {
 }
 
 # The phases below are loaded in the order they ran when this was one file; each shares this script's variables.
+# shellcheck source=./03-INFRA/deploy/bootstrap-vps-firewall.sh
 source "$DEPLOY_DIR/bootstrap-vps-firewall.sh"
+# shellcheck source=./03-INFRA/deploy/bootstrap-vps-env.sh
 source "$DEPLOY_DIR/bootstrap-vps-env.sh"
+# shellcheck source=./03-INFRA/deploy/bootstrap-vps-stacks.sh
 source "$DEPLOY_DIR/bootstrap-vps-stacks.sh"
 
 echo

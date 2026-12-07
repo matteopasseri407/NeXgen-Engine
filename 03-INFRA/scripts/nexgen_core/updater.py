@@ -52,6 +52,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import keyboard  # noqa: E402
 from nexgen_core.files import atomic_write_text  # noqa: E402
 from nexgen_core.updater_errors import (  # noqa: E402,F401
     EXIT_NEEDS_CONFIRMATION, EXIT_REFUSED, EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, ConfirmationNeeded, LockBusy, PostMergeError,
@@ -281,7 +282,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     environ: Mapping[str, str] | None = None,
-    input_fn: Callable[[str], str] = input,
+    input_fn: Callable[[str], str] = keyboard.ask,
 ) -> int:
     args = build_parser().parse_args(argv)
     env = dict(os.environ if environ is None else environ)

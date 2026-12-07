@@ -11,6 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from nexgen_core.deploy import space_units, vault_mcp
+from nexgen_core.files import atomic_write_bytes
 from nexgen_core.i18n import t
 from nexgen_core.spaces import COMMON, Space, SpacesError, env_names
 from nexgen_core.stack import secrets
@@ -80,7 +81,7 @@ def _deploy_one(engine_root: Path, item: space_units.Instance, source: Path, **o
     previous = None
     if item.compose.is_file():
         previous = item.compose.with_name("docker-compose.previous.yml")
-        previous.write_bytes(item.compose.read_bytes())
+        atomic_write_bytes(previous, item.compose.read_bytes())
     _provision(engine_root, item, runner, single_door=False)
     token = space_units.write_instance(source, item)
     try:

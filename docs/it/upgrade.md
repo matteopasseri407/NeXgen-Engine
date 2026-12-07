@@ -151,7 +151,21 @@ bootstrap da una versione precedente al comando.
    era il motore prima dell'aggiornamento. `nexgen update` stampa il comando alla fine (`To go back to the commit before this update`,
    «per tornare al commit prima di questo aggiornamento») e `nexgen update --json` lo riporta come `rollback_command`, con il commit in
    `previous_commit`. A mano è `git -C <cartella del motore> reset --hard <commit prima dell'aggiornamento>`. Non usare un tag di
-   release: il tag non contiene i commit che hai fatto tu e il reset li perderebbe. Poi segnala cosa si è rotto.
+   release: il tag non contiene i commit che hai fatto tu e il reset li perderebbe. Il reset toglie anche i commit fatti dopo
+   l'aggiornamento, quindi metti da parte quello che hai scritto da allora. Poi lancia `nexgen sync`: il reset rimette a posto i
+   file, e solo il sync rimette a posto la macchina (collegamenti delle skill, file degli assistenti). Poi segnala cosa si è rotto.
+
+   **Tornare indietro dopo il salto dalla 3.4.0 alla 4.0.** Quel salto lo esegue l'aggiornatore della 3.4.0, che non stampa
+   nessun comando di ritorno: il commit va cercato a mano.
+   ```bash
+   git -C <cartella del motore> reflog -20
+   ```
+   Prendi il commit della riga subito sotto `merge v4.0.0`, poi:
+   ```bash
+   git -C <cartella del motore> reset --hard <quel commit>
+   nexgen sync
+   nexgen doctor --summary
+   ```
 
 ## Se usi un'installazione Cloud-Server, il server segue il motore da solo
 

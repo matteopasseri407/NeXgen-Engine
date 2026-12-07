@@ -5,11 +5,14 @@ declare const process: {
   execPath: string
   cwd(): string
   env: Record<string, string | undefined>
+  kill(pid: number, signal: number): boolean
 }
 
 declare module 'node:fs' {
   export function existsSync(path: string): boolean
   export function readFileSync(path: string, encoding: 'utf8'): string
+  export function mkdirSync(path: string, options: { recursive: boolean }): void
+  export function readdirSync(path: string, options: { recursive: boolean }): string[]
   // Solo per i test: la cartella temporanea con il `nexgen` finto.
   export function mkdtempSync(prefix: string): string
   export function writeFileSync(path: string, data: string, options?: { mode?: number }): void
@@ -27,6 +30,7 @@ declare module 'node:path' {
 declare module 'node:child_process' {
   type Stream = { on(event: 'data', handler: (chunk: unknown) => void): unknown }
   type Child = {
+    pid?: number
     stdout: Stream
     stderr: Stream
     kill(): unknown

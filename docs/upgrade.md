@@ -143,7 +143,21 @@ version that predates the command.
    before the update. `nexgen update` prints that command at the end (`To go back to the commit before this update`)
    and `nexgen update --json` carries it as `rollback_command`, with the commit as `previous_commit`. By hand it is
    `git -C <engine folder> reset --hard <commit before the update>`. Do not use a release tag there: the tag does not
-   contain the commits you made yourself, and the reset would drop them. Then report what broke.
+   contain the commits you made yourself, and the reset would drop them. The reset also drops any commit made after the
+   update, so copy aside what you wrote since. Then run `nexgen sync`: the reset puts the files back, and only the sync
+   puts the machine back (skill links, assistant files). Then report what broke.
+
+   **Going back after the jump from 3.4.0 to 4.0.** The 3.4.0 updater runs that jump and prints no way back, so find the
+   commit yourself:
+   ```bash
+   git -C <engine folder> reflog -20
+   ```
+   Take the commit on the line right under `merge v4.0.0`, then:
+   ```bash
+   git -C <engine folder> reset --hard <that commit>
+   nexgen sync
+   nexgen doctor --summary
+   ```
 
 ## If you run a Cloud-Server install, the server follows the engine by itself
 

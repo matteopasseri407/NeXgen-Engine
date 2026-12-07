@@ -30,6 +30,7 @@ from nexgen_core.action_notes import ERROR, WARN
 from nexgen_core.files import retry_transient_lock
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_state_dir
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.skill_backups import next_backup_path
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,7 @@ def _git_runner():
             base + list(args),
             stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
             timeout=GIT_CLONE_TIMEOUT_SECONDS, env=env,
+            **no_window_kwargs(),
         )
 
     return git

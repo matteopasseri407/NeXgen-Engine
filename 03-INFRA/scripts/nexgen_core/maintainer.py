@@ -29,6 +29,7 @@ from pathlib import Path
 
 from nexgen_core.i18n import t
 from nexgen_core.paths import ENGINE_SUBDIR, is_inside, remotes_config, resolve_engine_root, resolve_vault_data
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.release_trust import (
     SIGNERS_FILE,
     TRUST_RELPATH,
@@ -64,6 +65,8 @@ class MaintainerStatus:
     key: bool
     key_reason: str
     signing_key: str = ""
+    #: Set when git, gpg or ssh-keygen did not answer in time: the sentence saying so.
+    unanswered: str = ""
 
     @property
     def ok(self) -> bool:
@@ -136,6 +139,7 @@ def _git(repo: Path | None, *args: str) -> str:
     done = subprocess.run(
         argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=GIT_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return done.stdout.strip() if done.returncode == 0 else ""
 
@@ -148,6 +152,7 @@ def _default_gpg_fingerprint() -> str:
     done = subprocess.run(
         [gpg, "--list-secret-keys", "--with-colons"], capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=GPG_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     if done.returncode != 0:
         return ""
@@ -199,6 +204,7 @@ def _derived_public_key(path: Path) -> str:
     done = subprocess.run(
         [keygen, "-y", "-f", str(path)], capture_output=True, text=True, encoding="utf-8",
         errors="replace", timeout=KEYGEN_TIMEOUT_SECONDS, check=False,
+        **no_window_kwargs(),
     )
     return done.stdout.strip() if done.returncode == 0 else ""
 
@@ -247,7 +253,24 @@ def is_maintainer(
     """Both halves, read from where they live: the flag and the key the machine would sign with."""
     flag, flag_reason = read_flag(Path(config) if config is not None else config_path(home))
     anchor, anchor_reason = _anchor(Path(anchor_dir) if anchor_dir is not None else trust_dir())
-    key = (resolve_key if resolve_key is not None else _default_key)()
+    try:
+        return _key_status(flag, flag_reason, anchor, anchor_reason, resolve_key or _default_key)
+    except subprocess.TimeoutExpired as exc:
+        reason = _no_answer(exc)
+        return MaintainerStatus(flag, flag_reason, False, reason, unanswered=reason)
+
+
+def _no_answer(exc: subprocess.TimeoutExpired) -> str:
+    """A slow tool said in one sentence: nothing was decided about the key."""
+    return t("{tool} did not answer within {seconds} seconds, so the signing key was not checked: try again",
+             tool=Path(exc.cmd[0]).stem.lower(), seconds=int(exc.timeout))
+
+
+def _key_status(
+    flag: bool, flag_reason: str, anchor: TrustAnchor | None, anchor_reason: str, resolve_key: Callable[[], str],
+) -> MaintainerStatus:
+    """The key half, read and judged: every call here may start git, gpg or ssh-keygen."""
+    key = resolve_key()
     if anchor is None:
         return MaintainerStatus(flag, flag_reason, False, anchor_reason, key)
     if not key:
@@ -280,7 +303,14 @@ def tools_available() -> bool:
 
 def refusal(home: Path | None = None) -> str | None:
     """The refusal for a tool that is gated on every machine, or None when it may run."""
-    return None if is_maintainer(home).ok else t(NOT_MAINTAINER)
+    return _refusal_of(is_maintainer(home))
+
+
+def _refusal_of(status: MaintainerStatus) -> str | None:
+    """None when the tool may run; a registered machine whose key went unchecked is told that instead."""
+    if status.ok:
+        return None
+    return status.unanswered if status.flag and status.unanswered else t(NOT_MAINTAINER)
 
 
 def engine_checkout_root() -> Path | None:
@@ -315,7 +345,9 @@ def engine_repo_refusal(
     The discipline workflow is a product feature in a person's own projects; only its use on
     the engine itself, where its hooks and gates are the publisher's, is a maintainer surface.
     """
-    if not is_engine_checkout(repo, checkout=checkout):
-        return None
-    decided = is_maintainer(home) if status is None else status
-    return None if decided.ok else t(NOT_MAINTAINER)
+    try:
+        if not is_engine_checkout(repo, checkout=checkout):
+            return None
+    except subprocess.TimeoutExpired as exc:
+        return _no_answer(exc)  # which repository this is went unanswered: the gate does not open
+    return _refusal_of(is_maintainer(home) if status is None else status)
