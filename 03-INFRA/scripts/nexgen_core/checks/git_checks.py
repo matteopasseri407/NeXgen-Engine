@@ -178,6 +178,10 @@ def check_mirror_alignment(vault_data: Path, expected_branch: str | None = None)
     if auth_remote in ("local", "none") or not mirrors:
         return []
 
+    return _check_mirrors(vault_data, branch, auth_remote, mirrors)
+
+
+def _check_mirrors(vault_data: Path, branch: str, auth_remote: str, mirrors: list[str]) -> list[CheckOutcome]:
     outcomes: list[CheckOutcome] = []
     for mirror in mirrors:
         id_ = f"git.mirror_alignment.{mirror}"
