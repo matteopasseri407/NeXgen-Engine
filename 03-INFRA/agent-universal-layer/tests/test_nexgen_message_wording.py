@@ -27,10 +27,8 @@ ENGINE = SCRIPTS_DIR / "nexgen_core"
 RETIRED = sorted({*LEGACY_ALIASES, "skills-sync"} - {"nexgen-local"}) + ["nexgen-local"]
 PATTERN = re.compile(r"(?<![\w./-])(" + "|".join(re.escape(n) for n in RETIRED) + r")(?![\w-])(?!\.py)")
 
-#: Files owned by other lines of work, or that name tools to a model rather than to a person. Their messages are
-#: reported in the worker's notes, not rewritten here.
+#: Files that name tools to a model rather than to a person.
 NOT_HERE = {
-    "modules.py", "shims.py", "skills.py", "scheduler.py", "module_install.py", "bootstrap.py",  # other worker
     "prompts.py", "runner.py",  # permission rules and prompts handed to a model: the names are the tools it runs
 }
 

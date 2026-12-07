@@ -25,6 +25,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from nexgen_core import scheduler_path
+from nexgen_core.i18n import t
 from nexgen_core.scheduler_startup import _install_startup_fallback
 from nexgen_core.scheduler_templates import (
     _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE,
@@ -210,9 +211,9 @@ def install_systemd_units(
     if _host_mutations_disabled():
         return True
     if not (home / ".local" / "bin" / "agent-sync").exists() and not (home / ".local" / "bin" / "nexgen").exists():
-        warning = (
-            "systemd: neither ~/.local/bin/agent-sync nor ~/.local/bin/nexgen exists yet; timer not armed "
-            "(will be retried on a future run once a shim is created)"
+        warning = t(
+            "The 'nexgen' command is not under ~/.local/bin yet, so the recurring check is not scheduled "
+            "(timer not armed). Run 'nexgen init' to install it; the next run tries again."
         )
         log(warning)
         print(warning, file=sys.stderr)
@@ -244,11 +245,11 @@ def install_systemd_units(
             healthy = False
     r = _run_external([systemctl, "--user", "enable", "--now", "agent-sync.timer", "agent-heartbeat.timer"], timeout=30)
     if r.returncode != 0:
-        log(
-            "systemd: could not enable agent-sync.timer "
-            f"({(r.stderr or r.stdout).strip()}) — the recurring guard won't start. "
-            "On a headless machine this is often missing `loginctl enable-linger $USER`."
-        )
+        log(t(
+            "The recurring check could not start: {reason}. On a machine without a screen, run "
+            "'loginctl enable-linger $USER', then 'nexgen sync'.",
+            reason=(r.stderr or r.stdout).strip(),
+        ))
         healthy = False
     return healthy
 
@@ -341,9 +342,10 @@ def _scheduled_task_shim(home: Path, log: Callable[[str], None]) -> Path | None:
     if not script_path.is_file():
         script_path = home / ".local" / "bin" / "agent-sync.cmd"
     if not script_path.is_file():
-        warning = (
-            f"scheduled-task: WARNING — {script_path} doesn't exist yet; "
-            "task not installed (will be retried on a future run)"
+        warning = t(
+            "The scheduled task was not installed: {path} does not exist yet. "
+            "Run 'nexgen init' to create it; the next run tries again.",
+            path=script_path,
         )
         log(warning)
         print(warning, file=sys.stderr)

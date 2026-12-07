@@ -281,7 +281,7 @@ MESSAGES: dict[str, str] = {
     '(last cycle: these phases failed: {phases})': '(ultimo ciclo: queste fasi sono fallite: {phases})',
     'The last guard cycle completed every phase.': "L'ultimo ciclo del guard ha completato tutte le fasi.",
     'The last guard cycle could not complete these phases: {phases}.': "L'ultimo ciclo del guard non è riuscito a completare queste fasi: {phases}.",
-    "Run 'nexgen sync apply' and read the lines marked [ERROR] to see why.": "Lancia 'nexgen sync apply' e leggi le righe marcate [ERROR] per capire perché.",
+    "Run 'nexgen sync' and read the lines marked [ERROR] to see why.": "Lancia 'nexgen sync' e leggi le righe marcate [ERROR] per capire perché.",
     "Automatic remedies were skipped: another sync is running on this machine.": "Le riparazioni automatiche sono state saltate: su questa macchina è in corso un'altra sincronizzazione.",
     "Wait for it to finish, then run 'nexgen doctor --fix' again.": "Aspetta che finisca, poi rilancia 'nexgen doctor --fix'.",
     "Not published: {detail} Reconcile the quarantine branch ('nexgen vault quarantine --diff <branch>'), then publish again.": "Non pubblicato: {detail} Riconcilia il branch di quarantena ('nexgen vault quarantine --diff <branch>'), poi pubblica di nuovo.",
@@ -877,8 +877,8 @@ MESSAGES: dict[str, str] = {
         "'nexgen config authoritative_remote <nome>' lo imposterà più avanti.",
     "The alignment stopped first: {reason}":
         "L'allineamento si è fermato prima: {reason}",
-    "Run 'nexgen doctor' for the whole list; most of it clears with 'nexgen sync apply'.":
-        "Esegui 'nexgen doctor' per l'elenco completo; quasi tutto si risolve con 'nexgen sync apply'.",
+    "Run 'nexgen doctor' for the whole list; most of it clears with 'nexgen sync'.":
+        "Esegui 'nexgen doctor' per l'elenco completo; quasi tutto si risolve con 'nexgen sync'.",
 
     # --- Errori parlanti (bug-hunt finale pre-2.3.4) -------------------------
     "Unexpected error: {error}":
@@ -2312,4 +2312,21 @@ MESSAGES: dict[str, str] = {
         "Serve una conferma e qui non c'è una tastiera per chiedertela. Guarda il piano con 'nexgen update --check', poi lancia 'nexgen update --yes'.",
     'I saved the new setting but did not publish it. Run: nexgen vault push {file}':
         "Ho salvato la nuova impostazione ma non l'ho pubblicata. Lancia: nexgen vault push {file}",
+    "The 'nexgen' command is not under ~/.local/bin yet, so the recurring check is not scheduled (timer not armed). Run 'nexgen init' to install it; the next run tries again.":
+        "Il comando 'nexgen' non è ancora in ~/.local/bin, quindi il controllo periodico non è programmato (timer non armato). Esegui 'nexgen init' per installarlo; la prossima esecuzione riprova.",
+    "The recurring check could not start: {reason}. On a machine without a screen, run 'loginctl enable-linger $USER', then 'nexgen sync'.":
+        "Il controllo periodico non è partito: {reason}. Su una macchina senza schermo esegui 'loginctl enable-linger $USER', poi 'nexgen sync'.",
+    "The scheduled task was not installed: {path} does not exist yet. Run 'nexgen init' to create it; the next run tries again.":
+        "L'attività programmata non è stata installata: {path} non esiste ancora. Esegui 'nexgen init' per crearlo; la prossima esecuzione riprova.",
+    "skill '{name}': its installer was not run (version {version}). Run 'nexgen skill sync' to install it":
+        "skill '{name}': il suo installatore non è stato eseguito (versione {version}). Esegui 'nexgen skill sync' per installarla",
+    "skill '{name}': version {version} is not installed yet and the old one is kept. Run 'nexgen skill sync' to install it":
+        "skill '{name}': la versione {version} non è ancora installata e resta la vecchia. Esegui 'nexgen skill sync' per installarla",
+    "Usage: nexgen skill find <term> [term...]": "Uso: nexgen skill find <termine> [termine...]",
+    "Usage: nexgen skill {cmd} <skill-name>": "Uso: nexgen skill {cmd} <nome-skill>",
+    "Usage: nexgen skill [list|find|show|path] <arguments>\n       nexgen skill [sync|index|validate] [--migrate-legacy]":
+        "Uso: nexgen skill [list|find|show|path] <argomenti>\n     nexgen skill [sync|index|validate] [--migrate-legacy]",
+    "Unrecognized command: {cmd}\nUsage: nexgen skill [list|find|show|path|sync|index|validate] [--migrate-legacy]":
+        "Comando non riconosciuto: {cmd}\nUso: nexgen skill [list|find|show|path|sync|index|validate] [--migrate-legacy]",
+    "Local install": "Installazione locale",
 }

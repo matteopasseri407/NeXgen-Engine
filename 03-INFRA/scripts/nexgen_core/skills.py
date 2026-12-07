@@ -316,13 +316,13 @@ class SkillMaterializer:
                         pass
                     elif not lib_dest.is_dir():
                         actions.append(WARN + t(
-                            "skill '{name}': installer execution deferred to explicit skills-sync (version {version})",
+                            "skill '{name}': its installer was not run (version {version}). Run 'nexgen skill sync' to install it",
                             name=name, version=entry.version,
                         ))
                         continue
                     else:
                         actions.append(WARN + t(
-                            "skill '{name}': version {version} needs explicit skills-sync, keeping previous bytes",
+                            "skill '{name}': version {version} is not installed yet and the old one is kept. Run 'nexgen skill sync' to install it",
                             name=name, version=entry.version,
                         ))
                         # Stale bytes: still refresh views so the skill stays
@@ -502,7 +502,7 @@ def _cli_find(mat: SkillMaterializer, positional: list[str]) -> int:
     """Handle this skill command."""
     terms = [term.lower() for term in positional[1:] if term.strip()]
     if not terms:
-        print(t("Usage: agent-skill find <term> [term...]"), file=sys.stderr)
+        print(t("Usage: nexgen skill find <term> [term...]"), file=sys.stderr)
         return 2
     found = False
     for name, s in sorted(mat.load_manifest().items()):
@@ -521,7 +521,7 @@ def _cli_find(mat: SkillMaterializer, positional: list[str]) -> int:
 def _cli_show(mat: SkillMaterializer, cmd: str, positional: list[str]) -> int:
     """Handle this skill command."""
     if len(positional) < 2:
-        print(t("Usage: agent-skill {cmd} <skill-name>", cmd=cmd), file=sys.stderr)
+        print(t("Usage: nexgen skill {cmd} <skill-name>", cmd=cmd), file=sys.stderr)
         return 2
     name = positional[1]
     if not is_safe_skill_name(name):
@@ -562,8 +562,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if not argv or argv[0] in ("-h", "--help"):
         print(t(
-            "Usage: agent-skill [list|find|show|path] <arguments>\n"
-            "       skills-sync [apply|index|validate] [--migrate-legacy]"
+            "Usage: nexgen skill [list|find|show|path] <arguments>\n"
+            "       nexgen skill [sync|index|validate] [--migrate-legacy]"
         ))
         return 0
 
@@ -607,7 +607,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         t(
             "Unrecognized command: {cmd}\n"
-            "Usage: agent-skill [list|find|show|path] or skills-sync [apply|index|validate] [--migrate-legacy]",
+            "Usage: nexgen skill [list|find|show|path|sync|index|validate] [--migrate-legacy]",
             cmd=cmd,
         ),
         file=sys.stderr,
@@ -627,7 +627,7 @@ def _missing_skill_hint(mat: SkillMaterializer, name: str) -> str:
     if name in mat.load_manifest():
         return t(
             "Skill '{name}' is declared in the manifest but hasn't been materialized yet. "
-            "Run 'skills-sync apply'.",
+            "Run 'nexgen sync'.",
             name=name,
         )
     return t("Skill '{name}' is not declared in the skills manifest.", name=name)

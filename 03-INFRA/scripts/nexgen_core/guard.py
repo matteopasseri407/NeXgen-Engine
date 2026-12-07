@@ -312,7 +312,7 @@ class GuardRunner:
         mat = SkillMaterializer(vault_data=self.vault_data, engine_root=self.engine_root, home=self.home)
         # The recurring guard never executes third-party installers: a Vault
         # commit could otherwise run arbitrary commands on every machine twice
-        # an hour. Only an explicit `skills-sync apply` runs them.
+        # an hour. Only an explicit `nexgen skill sync` runs them.
         allow_exec = os.environ.get("NEXGEN_ALLOW_INSTALLER_EXEC", "").strip().lower() in ("1", "true", "yes")
         _skill_changes, skill_actions = mat.materialize(apply=True, allow_installer_exec=allow_exec)
         actions.extend(skill_actions)

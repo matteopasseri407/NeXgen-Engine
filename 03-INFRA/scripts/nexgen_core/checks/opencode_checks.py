@@ -69,5 +69,5 @@ def check_opencode_config_dialect(home: Path) -> CheckOutcome | None:
             version=installed_version() or t("(version not readable)"),
             path=str(path),
         ),
-        action=t("Install the OpenCode 2 CLI and make 'opencode' on PATH resolve to it, then run 'nexgen sync apply'."),
+        action=t("Install the OpenCode 2 CLI and make 'opencode' on PATH resolve to it, then run 'nexgen sync'."),
     )

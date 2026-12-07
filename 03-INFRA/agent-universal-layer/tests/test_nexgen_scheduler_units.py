@@ -23,7 +23,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import scheduler  # noqa: E402
+from nexgen_core import i18n, scheduler  # noqa: E402
 from nexgen_core.checks import host_checks  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
 
@@ -299,6 +299,7 @@ def test_install_systemd_units_without_systemctl_keeps_the_files_and_says_so(
 
 def test_install_systemd_units_without_a_shim_writes_nothing(tmp_path: Path, monkeypatch) -> None:
     """Never arm a timer against a command that does not exist yet."""
+    monkeypatch.setattr(i18n, "_language", "en")  # the log line is read in English whatever the machine speaks
     monkeypatch.delenv("NEXGEN_DISABLE_HOST_MUTATIONS", raising=False)
     home = tmp_path / "home"
     vault = tmp_path / "KnowledgeVault"

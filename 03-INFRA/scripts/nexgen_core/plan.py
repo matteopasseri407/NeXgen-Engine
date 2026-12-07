@@ -104,7 +104,7 @@ def _git_probe(vault_data: Path) -> tuple[list[str], list[str]]:
     else:
         notes.append(t(
             "Upstream state not checked (a plan never touches the network); "
-            "'nexgen sync apply' fetches and fast-forwards if behind."
+            "'nexgen sync' fetches and fast-forwards if behind."
         ))
 
     conflict = check_conflicts_or_rebase(vault_data)

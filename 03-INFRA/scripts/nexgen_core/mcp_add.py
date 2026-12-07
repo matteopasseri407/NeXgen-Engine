@@ -223,7 +223,7 @@ def add_server(
     """Adds one server to the manifest: validated, atomic, roll-backed. Lazy (behind the gateway) unless `lazy=False`.
 
     Returns (exit code, message). Nothing is rendered here on purpose: the
-    manifest is the canonical source, and the next `nexgen sync apply` (or
+    manifest is the canonical source, and the next `nexgen sync` (or
     the guard cycle) regenerates the CLIs from it — the same rule that keeps
     hand edits and adopted stubs honest.
     """
