@@ -10,7 +10,7 @@ license; this file gives credit and points to the source.
 |---|---|---|---|
 | **n8n** | https://github.com/n8n-io/n8n | Sustainable Use License | Workflow automation engine |
 | **RapidOCR** | https://github.com/RapidAI/RapidOCR | Apache-2.0 | OCR engine (used in Vault OCR) |
-| **Playwright MCP** | https://github.com/microsoft/playwright-mcp | Apache-2.0 | Browser automation over CDP |
+| **Playwright MCP** | https://github.com/microsoft/playwright-mcp | Apache-2.0 | Browser automation through the Playwright Extension |
 | **FastAPI** | https://github.com/tiangolo/fastapi | MIT | Vault OCR API framework |
 | **uvicorn** | https://github.com/encode/uvicorn | BSD-3-Clause | ASGI server |
 

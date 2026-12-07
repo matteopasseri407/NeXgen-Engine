@@ -139,31 +139,6 @@ def test_real_infrastructure_paths_still_match(path):
     assert is_infra_file(path) is True
 
 
-# --------------------------------------------------------------------- chrome
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX pkill path")
-def test_heal_chrome_passes_a_pattern_pkill_cannot_read_as_an_option(tmp_path, monkeypatch):
-    """`pkill -f --user-data-dir=...` exits 2 (unrecognized option) and
-    check=False hid it: the hung browser was never stopped."""
-    from nexgen_core.tools import chrome
-
-    calls: list[list[str]] = []
-    monkeypatch.setattr(chrome, "is_cdp_up", lambda *a, **k: False)
-    monkeypatch.setattr(chrome, "get_profile_dir", lambda: tmp_path / "profile")
-    monkeypatch.setattr(chrome, "singleton_owner_pid", lambda profile: None)
-    monkeypatch.setattr(chrome.time, "sleep", lambda seconds: None)
-    monkeypatch.setattr(chrome, "launch_chrome", lambda extra_args=None: 0)
-    monkeypatch.setattr(
-        chrome.subprocess, "run",
-        lambda argv, **kwargs: calls.append(list(argv)) or subprocess.CompletedProcess(argv, 1, "", ""),
-    )
-    chrome.heal_chrome()
-    pkill = next(call for call in calls if call and call[0] == "pkill")
-    pattern_at = next(i for i, arg in enumerate(pkill) if "user-data-dir" in arg)
-    assert pkill[pattern_at - 1] == "--"
-
-
 # ------------------------------------------------------------- vault-push
 
 

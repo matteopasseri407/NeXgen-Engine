@@ -225,7 +225,6 @@ MESSAGES: dict[str, str] = {
     'Tools shipped with the engine': 'Utensili distribuiti con il motore',
     'The trustworthy local time, with sync status': "L'ora locale attendibile, con lo stato della sincronizzazione",
     "Open a folder in the system's file manager": 'Apri una cartella nel gestore file del sistema',
-    'Start or revive Chrome on the debug port': 'Avvia o rianima Chrome sulla porta di debug',
     'Commands on memory (the Vault)': 'Comandi sulla memoria (il Vault)',
     'Publish the durable work': 'Pubblica il lavoro durevole',
     'Commit message': 'Messaggio di commit',
@@ -675,16 +674,6 @@ MESSAGES: dict[str, str] = {
     "no detail": "nessun dettaglio",
     "{name}: did not stop ({detail})": "{name}: non si è fermato ({detail})",
     "Unknown service '{name}'.": "Servizio '{name}' sconosciuto.",
-
-    # --- tools/chrome.py ---
-    "agent-chrome: Chrome or Chromium not found on this system.": "agent-chrome: Chrome o Chromium non trovato su questo sistema.",
-    "agent-chrome: error launching Chrome ({error})": "agent-chrome: errore nell'avvio di Chrome ({error})",
-    "agent-chrome: Chrome is holding the debug profile (process {pid}) but isn't responding on port 9222. Restarting it.": "agent-chrome: Chrome sta tenendo il profilo di debug (processo {pid}) ma non risponde sulla porta 9222. Lo riavvio.",
-    "Usage: agent-chrome [--ensure|--heal] [args...]\n\nManages Chrome with a shared local CDP port.": "Uso: agent-chrome [--ensure|--heal] [args...]\n\nGestisce Chrome con una porta CDP locale condivisa.",
-    "agent-chrome: this shell runs on the desktop {desktop}, which the user cannot see. Starting Chrome on the user's desktop through Task Scheduler.": "agent-chrome: questa shell gira sul desktop {desktop}, che l'utente non vede. Avvio Chrome sul desktop dell'utente tramite l'Utilità di pianificazione.",
-    "agent-chrome: Task Scheduler could not start Chrome ({error}). Not starting it from here: on {desktop} it would be invisible.": "agent-chrome: l'Utilità di pianificazione non è riuscita ad avviare Chrome ({error}). Non lo avvio da qui: su {desktop} sarebbe invisibile.",
-    "agent-chrome: Chrome was started through Task Scheduler but port 9222 did not answer within {seconds} seconds.": "agent-chrome: Chrome è stato avviato tramite l'Utilità di pianificazione ma la porta 9222 non ha risposto entro {seconds} secondi.",
-    "agent-chrome: Chrome is responding on port 9222 but has no top-level windows on {desktop}. Restarting it.": "agent-chrome: Chrome risponde sulla porta 9222 ma non ha finestre di primo livello su {desktop}. Lo riavvio.",
 
     # --- tools/now.py ---
     "Deterministic current date/time source for agents": "Sorgente deterministica di data/ora corrente per gli assistenti",
@@ -1369,18 +1358,18 @@ MESSAGES: dict[str, str] = {
         'Non riesco a leggere la versione di Codex di {which}, quindi app desktop e CLI non sono stati confrontati.',
     'the one bundled in ChatGPT desktop':
         'quella inclusa in ChatGPT desktop',
+    "The browser attaches to your own Chrome through the Playwright Extension, and no token for it is set.":
+        "Il browser si collega al tuo Chrome tramite l'estensione Playwright, e non c'è nessun token impostato.",
+    "Once per computer: install the \"Playwright Extension\" in Chrome, and approve the connection the first "
+    "time the agent opens the browser. The token ({name}) is optional: it only saves approving every time.":
+        "Una volta per computer: installa l'estensione \"Playwright Extension\" in Chrome e approva la connessione "
+        "la prima volta che l'agente apre il browser. Il token ({name}) è facoltativo: serve solo a non approvare ogni volta.",
     'the codex CLI':
         'la CLI codex',
     'ChatGPT desktop and the codex CLI run the same Codex version ({version})':
         'ChatGPT desktop e la CLI codex usano la stessa versione di Codex ({version})',
     'ChatGPT desktop bundles Codex {desktop} but the codex CLI is {cli}; both read the same ~/.codex, so each may run settings the other does not understand.':
         "ChatGPT desktop include Codex {desktop} ma la CLI codex è {cli}; leggono entrambi lo stesso ~/.codex, quindi ciascuno potrebbe eseguire impostazioni che l'altro non capisce.",
-    "Chrome is responding on CDP port 9222 but has no top-level windows on {desktop}.":
-        "Chrome risponde sulla porta CDP 9222 ma non ha finestre di primo livello su {desktop}.",
-    "Run 'agent-chrome --heal' to restart Chrome on the user's desktop.":
-        "Esegui 'agent-chrome --heal' per riavviare Chrome sul desktop dell'utente.",
-    "Shared Chrome is up on {desktop} with CDP on 127.0.0.1:9222":
-        "Il Chrome condiviso è attivo su {desktop} con CDP su 127.0.0.1:9222",
     "Antigravity's MCP configuration has not been rendered on this machine yet, so its copies were not compared.":
         'La configurazione MCP di Antigravity non è ancora stata generata su questa macchina, quindi le sue copie non sono state confrontate.',
     'points elsewhere':
@@ -1594,6 +1583,8 @@ MESSAGES: dict[str, str] = {
         "Il verbo 'quota' è stato tolto nella 4.0 di NeXgen Engine: le quote dei provider le mostra Orca.",
     "The 'models' verb was removed in NeXgen Engine 4.0: Orca lists the models.":
         "Il verbo 'models' è stato tolto nella 4.0 di NeXgen Engine: i modelli li elenca Orca.",
+    "The 'chrome' verb was removed: the browser now attaches to your own Chrome through the Playwright Extension (see docs/browser.md).":
+        "Il verbo 'chrome' è stato rimosso: il browser ora si collega al tuo Chrome tramite l'estensione Playwright (vedi docs/it/browser.md).",
     "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: OpenClaw is no longer supported.":
         "Il verbo 'openclaw' è stato tolto nella 4.0 di NeXgen Engine e niente lo sostituisce: OpenClaw non è più supportato.",
     "Removed '{name}' from modules.state.yaml: the module catalog does not declare it.":

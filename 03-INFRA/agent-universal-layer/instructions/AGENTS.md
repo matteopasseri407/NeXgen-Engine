@@ -30,7 +30,7 @@ Load details only when the task needs them:
 - Cheap-model handoff template: `03-INFRA/agent-universal-layer/templates/cheap-model-handoff.md`
 - Batch vs direct-API offload routing: `03-INFRA/batch-vs-go-routing.md`
 - Vault retrieval governance (lexical vs semantic): `99-INDEX/agent-retrieval-protocol.md`
-- Shared agent browser (CDP, no-headless, auto-start): `03-INFRA/agent-browser-cdp.md`
+- Browser (Playwright Extension, the person's own Chrome, one-time step): `docs/browser.md`
 
 - Emergency mode (remote backend down / machine offline: what still works, local outbox, re-entry): `03-INFRA/offline-emergency-mode.md`
 - Self-hosted stack deployment (n8n, Firecrawl, OCR on a VPS): `03-INFRA/deploy/README.md`
@@ -88,15 +88,15 @@ The n8n backend (when configured) is the user's automation engine. Use it only w
 
 # Browser
 
-**Master rule — the habit, above everything else in this section.** When the user asks for help with ANYTHING in the browser, you come IN and help them in the VISIBLE window — you do not run it headless behind their back. Concretely: job applications, filling a form, an account, "check / compare / fill / send this", logging in somewhere — you join the shared Chrome and do it WITH them, where they see every step and can take over mid-action. NEVER quietly submit a job application, form, message, or purchase in a hidden session and report back after. It looks obvious but it is not: the default agent instinct is to run fast and headless and "deliver" — and that is exactly the failure mode the user is banning. "Browser help" = work beside them, never behind the glass.
+**Master rule — the habit, above everything else in this section.** When the user asks for help with ANYTHING in the browser, you come IN and help them in the VISIBLE window — you do not run it headless behind their back. Concretely: job applications, filling a form, an account, "check / compare / fill / send this", logging in somewhere — you join their own Chrome and do it WITH them, where they see every step and can take over mid-action. NEVER quietly submit a job application, form, message, or purchase in a hidden session and report back after. It looks obvious but it is not: the default agent instinct is to run fast and headless and "deliver" — and that is exactly the failure mode the user is banning. "Browser help" = work beside them, never behind the glass.
 
-**Hard rule.** The moment a task touches the web (a URL, a login, a form, "look at / open / fill / check"), act immediately in the shared Chrome: check CDP at `http://localhost:9222/json/version`, start the launcher yourself if it does not answer, then attach over CDP to the existing visible window. Steps: `03-INFRA/agent-browser-cdp.md`.
+**Hard rule.** The moment a task touches the web (a URL, a login, a form, "look at / open / fill / check"), act immediately through the `playwright` MCP server: it attaches to the person's own Chrome through the Playwright Extension, and the person approves the connection and chooses which tabs you may use. If it cannot connect, say the one-time step (install the extension, approve the first connection) and stop: do not start a browser of your own. Steps: `docs/browser.md`.
 
 Absolute bans on the interactive lane, no exceptions: NEVER launch your own browser, NEVER click/submit/login/buy/send or change state in a hidden session, NEVER drive the user's logged-in profile headless, NEVER spawn a throwaway profile for interactive work. The user sees every action — we work together, nothing hidden.
 
 **Search: firecrawl first.** Any web search or read-only scrape starts with the `firecrawl_*` MCP tools. Native search is only the fallback after a quick health check fails, and you say so explicitly. Open-ended research uses up to 20 candidates in the first query, then reads several primary sources. (Local-Only without firecrawl: native search is the default, see `USER-PROFILE.md`.)
 
-**Headless is the exception:** only for read-only, anonymous work firecrawl does not fit; anything interactive, authenticated or state-changing stays in the visible shared Chrome. Per-OS launchers and the Chrome 136 note: `03-INFRA/agent-browser-cdp.md`.
+**Headless is the exception:** only for read-only, anonymous work firecrawl does not fit; anything interactive, authenticated or state-changing stays in the person's visible Chrome. A server with no screen uses Playwright's own isolated browser: `docs/browser.md`.
 
 # Secrets
 

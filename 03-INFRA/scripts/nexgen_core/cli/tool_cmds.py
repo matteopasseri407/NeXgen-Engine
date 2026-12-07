@@ -33,11 +33,9 @@ def _register_utilities(sub) -> None:
     q.add_argument("path", help=t("Folder path to open"))
     q.set_defaults(func=cmd_open)
 
-    q = tsub.add_parser("chrome", help=t("Start or revive Chrome on the debug port"))
-    q.add_argument("--ensure", action="store_true", help=t("Exit 0 if CDP port is open, otherwise launch Chrome"))
-    q.add_argument("--heal", action="store_true", help=t("Restart Chrome if process exists without CDP port"))
-    q.add_argument("args", nargs="*", help=t("Additional Chrome arguments or URLs"))
-    q.set_defaults(func=cmd_chrome)
+    q = tsub.add_parser("chrome")
+    q.add_argument("args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
+    q.set_defaults(func=_retired_verb("chrome", RETIRED_TOOL_VERBS))
 
     _register_update_notifier(tsub)
     p.set_defaults(func=lambda a: _usage(p))
@@ -59,6 +57,12 @@ RETIRED_VERBS: dict[str, str] = {
 }
 
 
+#: The same, for the verbs that lived under `nexgen tool`.
+RETIRED_TOOL_VERBS: dict[str, str] = {
+    "chrome": "The 'chrome' verb was removed: the browser now attaches to your own Chrome through the Playwright Extension (see docs/browser.md).",
+}
+
+
 def _register_retired_verbs(sub) -> None:
     """The verbs that are gone, each answering with its own line: same shape as the `update-notifier` stub.
 
@@ -71,10 +75,10 @@ def _register_retired_verbs(sub) -> None:
         parser.set_defaults(func=_retired_verb(verb))
 
 
-def _retired_verb(verb: str):
+def _retired_verb(verb: str, table: dict[str, str] | None = None):
     """A handler that says where the verb went, on stderr, and exits 2."""
     def run(_args) -> int:
-        print(t(RETIRED_VERBS[verb]), file=sys.stderr)
+        print(t((table or RETIRED_VERBS)[verb]), file=sys.stderr)
         return 2
 
     return run
@@ -226,20 +230,6 @@ def cmd_open(args) -> int:
     argv = [args.path] if getattr(args, "path", None) else []
     argv.extend(_all(args))
     return open_main(argv)
-
-
-def cmd_chrome(args) -> int:
-    from nexgen_core.tools.chrome import main as chrome_main
-
-    argv = []
-    if getattr(args, "ensure", False):
-        argv.append("--ensure")
-    if getattr(args, "heal", False):
-        argv.append("--heal")
-    if getattr(args, "args", None):
-        argv.extend(args.args)
-    argv.extend(_all(args))
-    return chrome_main(argv)
 
 
 def cmd_thirdparty_status(args) -> int:

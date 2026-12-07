@@ -83,7 +83,7 @@ command that moves it. Ask that command before asking anything else.
 | `moves by itself` | The bytes are identical between the old pin and the new one, so nothing can change. | The hourly watch raises it and commits. Nothing to do. |
 | `waits for your yes` | Prose only, a descendant commit, or an npm patch: safe-shaped and small. | `nexgen skills update` / `nexgen mcp update`; the hourly watch applies it too unless `NEXGEN_THIRDPARTY_AUTO` says otherwise. |
 | `needs a look first` | A new script, a hook touched, a minor or major version, a rewritten history, or a version its publisher withdrew. | Read it with `update --show <name>`, then `update --approve <name>`. A tampering sign is refused even then: edit the pin in the file the line names. |
-| `by hand, where it runs` | A component inside a module: the n8n image, the Playwright launcher. | Replace it where it runs, after trying it. The engine never rewrites these. |
+| `by hand, where it runs` | A component inside a module: the n8n image. | Replace it where it runs, after trying it. The engine never rewrites these. |
 | `floating, no pin` | An `npx` server with no `package@version`, or an endpoint somebody else serves (`mcp.vercel.com`). | It already changes without anyone deciding. Served by its owner, or pin a version to take that back. |
 
 Three things that surprise people:

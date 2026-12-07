@@ -86,7 +86,7 @@ comando esatto che la muove. Chiedi prima quel comando.
 | `si alza da sola` | I byte sono identici fra la versione vecchia e la nuova, quindi niente può cambiare. | La alza il controllo orario e committa. Non devi fare niente. |
 | `aspetta il tuo sì` | Solo prosa, un commit discendente, o una patch npm: forma sicura e piccola. | `nexgen skills update` / `nexgen mcp update`; lo applica anche il controllo orario, salvo `NEXGEN_THIRDPARTY_AUTO`. |
 | `da guardare prima` | Uno script nuovo, un hook toccato, una minor o una major, una storia riscritta, o una versione ritirata da chi pubblica. | Leggila con `update --show <nome>`, poi `update --approve <nome>`. Un segno di manomissione resta rifiutato: modifica il pin nel file che la riga nomina. |
-| `a mano, dove gira` | Un componente dentro un modulo: l'immagine n8n, il lanciatore Playwright. | Si sostituisce dove gira, dopo averlo provato. Il motore non li riscrive mai. |
+| `a mano, dove gira` | Un componente dentro un modulo: l'immagine n8n. | Si sostituisce dove gira, dopo averlo provato. Il motore non li riscrive mai. |
 | `fluttuante, senza pin` | Un server `npx` senza `package@versione`, o un endpoint servito da altri (`mcp.vercel.com`). | Già adesso cambia senza che qui nessuno decida. Lo aggiorna chi lo serve, oppure fissi una versione per riprenderti la scelta. |
 
 Tre cose che sorprendono:

@@ -61,3 +61,22 @@ def test_a_launcher_whose_header_cannot_be_read_is_left_where_it_is(tmp_path):
     shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
 
     assert unreadable.is_file()
+
+
+def test_the_agent_chrome_launcher_of_an_older_engine_is_removed(tmp_path):
+    """A home that still has the shim the CDP browser tool wrote loses it on the next sync."""
+    bin_dir = tmp_path / "bin"
+    shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path)
+    old_shim = bin_dir / f"agent-chrome{SUFFIX}"
+    old_shim.write_text(
+        shims._render("agent-chrome", ["tool", "chrome"], SCRIPTS_DIR / "nexgen_core" / "cli" / "__init__.py",
+                      sys.platform == "win32", bin_dir.parent / "runtime"),
+        encoding="utf-8",
+    )
+    assert "agent-chrome" not in shims.LEGACY_ALIASES
+
+    changed: list[str] = []
+    shims.install_shims(scripts_dir=SCRIPTS_DIR, bin_dir=bin_dir, home=tmp_path, changed=changed)
+
+    assert not old_shim.exists()
+    assert changed == [str(old_shim)]

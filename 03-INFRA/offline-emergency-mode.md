@@ -26,7 +26,7 @@ When the remote backend is unreachable, these fall together: note writes (MCP `v
 
 1. NO writes to the local vault mirror: it stays read-only even in an emergency.
 2. Work produced in the meantime is parked APPEND-ONLY outside the vault, in `~/vault-outbox/` (Windows: `%USERPROFILE%\vault-outbox\`), one file per topic, `YYYY-MM-DD-topic.md`, content already compressed and ready to pour back in. Create the folder if it doesn't exist.
-3. Web: Firecrawl is down, so local, read-only, anonymous headless browsing is allowed (a carve-out already granted by the bootstrap rules). Anything interactive or authenticated stays in the shared visible Chrome.
+3. Web: Firecrawl is down, so local, read-only, anonymous headless browsing is allowed (a carve-out already granted by the bootstrap rules). Anything interactive or authenticated stays in the person's visible Chrome.
 4. n8n down: do not replicate workflows locally, note it in the outbox and wait.
 5. No secret rotations or config changes during an emergency.
 

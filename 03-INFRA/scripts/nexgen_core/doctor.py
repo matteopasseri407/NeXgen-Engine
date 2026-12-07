@@ -28,10 +28,7 @@ from nexgen_core.checks.git_checks import (  # noqa: E402 - sys.path shim for cl
     check_remotes_config,
     check_vault_remote_privacy,
 )
-from nexgen_core.checks.desktop_checks import (  # noqa: E402 - sys.path shim for cloned checkout
-    check_codex_desktop_skew,
-    check_shared_browser_desktop,
-)
+from nexgen_core.checks.desktop_checks import check_browser_extension_token, check_codex_desktop_skew  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.identity_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_agent_self,
     check_agent_self_metadata,
@@ -370,9 +367,7 @@ def _identity_and_secret_checks(run, doc: Doctor) -> None:
     run("security.leak_patterns_twin", lambda: check_leak_patterns_twin(vault, engine_root))
     # Desktop apps that share a config with their CLI.
     run("desktop.codex_version_skew", check_codex_desktop_skew)
-    # A Chrome answering on 9222 from a sandbox desktop has no window the user
-    # can see; the doctor reports it so `agent-chrome --heal` can fix it.
-    run("desktop.shared_browser", check_shared_browser_desktop)
+    run("desktop.browser_extension", lambda: check_browser_extension_token(vault, home))
 
 
 def _run_harness_checks(run, home: Path, engine_root: Path, vault: Path) -> None:

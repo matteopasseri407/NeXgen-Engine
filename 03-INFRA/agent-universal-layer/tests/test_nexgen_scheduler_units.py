@@ -144,9 +144,10 @@ def test_the_retired_update_check_task_and_its_wrapper_are_removed(tmp_path: Pat
 
     scheduler._remove_legacy_update_check(home, notes.append)
 
-    assert deleted == ["NeXgen Engine Update Check"]
+    assert deleted == ["NeXgen Agent Chrome", "NeXgen Engine Update Check"]
     assert not wrapper.exists()
     assert any("update-check" in note for note in notes)
+    assert any("NeXgen Agent Chrome" in note for note in notes)
 
 
 def test_installing_the_tasks_sweeps_the_retired_update_check_first(tmp_path: Path, monkeypatch) -> None:
