@@ -109,6 +109,8 @@ def _register_doctor(sub) -> None:
                    help=t("Apply the available automatic remedies"))
     p.add_argument("--timings", action="store_true",
                    help=t("Print how long each check took, slowest first"))
+    p.add_argument("--dry-run", dest="dry_run", action="store_true",
+                   help=t("With --fix: list the manifest lines it would change and write nothing"))
     p.set_defaults(func=cmd_doctor)
 
 
@@ -297,8 +299,10 @@ def cmd_import(args) -> int:
 
 
 def cmd_doctor(args) -> int:
-    from nexgen_core.doctor import diagnose, render_report
+    from nexgen_core.doctor import Doctor, diagnose, render_report
 
+    if getattr(args, "dry_run", False):
+        return _doctor_dry_run(Doctor().manifest_repairs(dry_run=True), as_json=args.json)
     report = diagnose(summary=args.summary, fix=args.fix)
     return render_report(
         report,
@@ -308,6 +312,22 @@ def cmd_doctor(args) -> int:
         timings=getattr(args, "timings", False),
         strict=args.strict,
     )
+
+
+def _doctor_dry_run(repairs: list[dict], *, as_json: bool) -> int:
+    """`nexgen doctor --dry-run`: the manifest lines `--fix` would change, listed and not written."""
+    from nexgen_core.doctor import describe_repair
+
+    if as_json:
+        print(json.dumps({"dry_run": True, "repairs": repairs}, ensure_ascii=False, indent=2))
+        return 0
+    if not repairs:
+        print(t("Nothing in the manifests needs repair."))
+        return 0
+    for item in repairs:
+        print(describe_repair(item))
+    print(t("Nothing was written. Run 'nexgen doctor --fix' to make these changes."))
+    return 0
 
 
 def cmd_update(args) -> int:

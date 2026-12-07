@@ -30,6 +30,8 @@ RUNTIME_TARGETS = frozenset(RUNTIMES)
 #: one in `targets`: it is dropped with one warning per manifest, never an error, so an update never
 #: blocks the sync of the runtimes that remain. A name that is neither here nor in `RUNTIMES` stays unknown.
 RETIRED_TARGETS = frozenset({"openclaw", "dsh", "unsloth"})
+#: The manifests already warned about in this process.
+_WARNED_RETIRED: set[str] = set()
 #: The shape of an MCP server name the manifest accepts; `mcp_add` uses the same one.
 MCP_SERVER_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 SKILL_TARGETS = RUNTIME_TARGETS
@@ -229,10 +231,12 @@ def drop_retired_targets(entries: Any, keys: tuple[str, ...], path: Path) -> Non
             if isinstance(names, list):
                 found |= {name for name in names if name in RETIRED_TARGETS}
                 entry[key] = [name for name in names if name not in RETIRED_TARGETS]
-    if found:
+    if found and str(path) not in _WARNED_RETIRED:
+        # Once per run: the manifest is read by every check and every render, and the same line 50 times is noise.
+        _WARNED_RETIRED.add(str(path))
         logger.warning(t(
             "{path} still names assistants that are no longer supported ({names}). They were skipped. "
-            "Remove them from that file, then run 'nexgen sync'.", path=path, names=", ".join(sorted(found)),
+            "Run 'nexgen doctor --fix' to remove them from that file.", path=path, names=", ".join(sorted(found)),
         ))
 
 

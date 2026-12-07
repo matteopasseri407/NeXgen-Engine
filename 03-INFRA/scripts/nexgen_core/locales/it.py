@@ -2252,8 +2252,17 @@ MESSAGES: dict[str, str] = {
         'Mancano {count} chiavi:',
     '{name}: used by {servers}':
         '{name}: la usano {servers}',
-    "{path} still names assistants that are no longer supported ({names}). They were skipped. Remove them from that file, then run 'nexgen sync'.":
-        "{path} nomina ancora assistenti che non sono più supportati ({names}). Sono stati saltati. Toglili da quel file, poi lancia 'nexgen sync'.",
+    "{path} still names assistants that are no longer supported ({names}). They were skipped. Run 'nexgen doctor --fix' to remove them from that file.":
+        "{path} nomina ancora assistenti che non sono più supportati ({names}). Sono stati saltati. Lancia 'nexgen doctor --fix' per toglierli da quel file.",
+    "Removed {names} from '{key}' in {file}, line {line}: the engine no longer supports them.":
+        "Tolto {names} da '{key}' in {file}, riga {line}: il motore non li supporta più.",
+    "Removed the row '{name}' from {file}: this engine no longer ships that skill.":
+        "Tolta la riga '{name}' da {file}: questo motore non spedisce più quella skill.",
+    "With --fix: list the manifest lines it would change and write nothing":
+        "Con --fix: elenca le righe dei manifest che cambierebbe e non scrive niente",
+    "Nothing in the manifests needs repair.": "Nei manifest non c'è niente da riparare.",
+    "Nothing was written. Run 'nexgen doctor --fix' to make these changes.":
+        "Non ho scritto niente. Lancia 'nexgen doctor --fix' per fare queste modifiche.",
     '{message} ({count} times)':
         '{message} ({count} volte)',
     '({count} times)':

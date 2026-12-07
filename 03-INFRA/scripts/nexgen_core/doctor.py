@@ -187,6 +187,22 @@ class Doctor:
         except Exception:  # nexgen: allow reason="an unreadable or unwritable state file is reported by the modules catalog check; --fix must still print its report"
             return []
 
+    def manifest_repairs(self, *, dry_run: bool) -> list[dict]:
+        """`--fix`: the retired assistants and the retired engine skill rows in the person's manifests.
+
+        Returns one record per line or row (`file`, `line` or `name`, and what went). With `dry_run` nothing is
+        written. A manifest that cannot be read is left to the checks that report it.
+        """
+        from nexgen_core import manifest_repairs
+
+        try:
+            return [
+                *manifest_repairs.repair_retired_targets(self.vault_data, dry_run=dry_run),
+                *manifest_repairs.repair_retired_skill_rows(self.vault_data, self.engine_root, dry_run=dry_run),
+            ]
+        except Exception:  # nexgen: allow reason="an unreadable manifest is reported by its own check; --fix must still print its report"
+            return []
+
     def _diagnose(self, apply_remedies: bool) -> Report:
         """The checks themselves (read-only unless ``apply_remedies``).
 
@@ -202,6 +218,12 @@ class Doctor:
         # Vault does not write it: there the declaration waits for the machine that owns the worktree.
         pruned = (
             self._prune_module_state()
+            if apply_remedies
+            and not readonly_reason(self.vault_data, home=self.home, engine_root=self.engine_root)
+            else []
+        )
+        repaired = (
+            self.manifest_repairs(dry_run=False)
             if apply_remedies
             and not readonly_reason(self.vault_data, home=self.home, engine_root=self.engine_root)
             else []
@@ -231,6 +253,8 @@ class Doctor:
         for name in pruned:
             report.note(t("Removed '{name}' from modules.state.yaml: the module catalog does not declare it.",
                           name=name))
+        for item in repaired:
+            report.note(describe_repair(item))
         return report
 
 
@@ -395,6 +419,15 @@ def _run_instruction_checks(run, vault: Path, home: Path) -> None:
     run("instructions.reader_limits", lambda: check_bootstrap_reader_limits(vault, home))
     run("instructions.bootstrap_notes_size", lambda: check_bootstrap_notes_size(vault))
     run("instructions.bootstrap_pointer_integrity", lambda: check_bootstrap_pointer_integrity(vault))
+
+
+def describe_repair(item: dict) -> str:
+    """One line for a manifest repair: what left which file, in the language of the person."""
+    if "removed" in item:
+        return t("Removed {names} from '{key}' in {file}, line {line}: the engine no longer supports them.",
+                 names=", ".join(item["removed"]), key=item["key"], file=item["file"], line=item["line"])
+    return t("Removed the row '{name}' from {file}: this engine no longer ships that skill.",
+             name=item["name"], file=item["file"])
 
 
 def summary_budget(*, summary: bool, fix: bool) -> float | None:

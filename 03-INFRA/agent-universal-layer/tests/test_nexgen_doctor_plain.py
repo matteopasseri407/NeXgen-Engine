@@ -137,13 +137,15 @@ def test_nothing_is_written_to_stderr_while_the_logs_are_captured(capsys):
 
 
 def test_the_retired_targets_warning_says_what_to_remove_and_what_to_run():
+    from nexgen_core import config
     from nexgen_core.config import drop_retired_targets
 
+    config._WARNED_RETIRED.clear()
     entries = [{"targets": ["claude", "dsh", "openclaw"]}]
     with capture_log_warnings() as logged:
         for _ in range(3):
             drop_retired_targets([{"targets": ["claude", "dsh", "openclaw"]}], ("targets",), Path("manifest.yaml"))
     (message, count), = logged
-    assert count == 3
-    assert "dsh, openclaw" in message and "nexgen sync" in message
+    assert count == 1, "the manifest is read many times in one run and the warning is said once"
+    assert "dsh, openclaw" in message and "nexgen doctor --fix" in message
     assert entries  # the helper under test never touches what it was not given
