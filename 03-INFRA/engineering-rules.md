@@ -41,6 +41,9 @@ The rest rely on you. Do not argue with a gate: change the work.
 8. **Never bypass a gate.** No `--no-verify`, no raised limits (they are read from the base revision), no
    skipped or deleted tests. If a gate is wrong, tell the owner and stop.
 
+9. **No window, ever.** No test, script or live trial opens a window; every process the engine starts goes through `processes.no_window_kwargs()`; a check that would need a window is reported as "not tried live".
+   `test_nexgen_windowless_guard.py` refuses a launch that skips the helper.
+
 ## Starting or checking any project
 
 - New project: `python 03-INFRA/scripts/discipline.py init --smoke "<command that proves it works>"` creates the config, a `DECISIONS.md` for the

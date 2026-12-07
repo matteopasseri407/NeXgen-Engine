@@ -31,4 +31,6 @@ over it is printed by `check`/`gate` and listed by
 `python 03-INFRA/scripts/discipline.py report` as the split queue.
 Nothing needs a review before a push.
 
+No test, script or live trial opens a window; every process the engine starts goes through `processes.no_window_kwargs()`; a check that would need a window is reported as "not tried live".
+
 Details and enforcement: `docs/agent-lanes.md`.
