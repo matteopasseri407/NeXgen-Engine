@@ -122,3 +122,35 @@ def test_local_without_a_verb_prints_its_page(sandbox):
 def test_release_ship_page_is_readable_on_a_machine_that_is_not_a_maintainer(sandbox):
     code, out, err = _call(["release", "ship", "--help"], "en")
     assert code == 0 and "bump" in out and not err.strip()
+
+
+def _repeat_a_key(sandbox) -> None:
+    """Hand-written manifests repeat keys: give `fake-stdio-tool` a second `command:`."""
+    path = sandbox.mcp_dir / "manifest.yaml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("    command: fake-cmd\n", "    command: fake-cmd\n    command: fake-cmd-2\n", 1), encoding="utf-8")
+
+
+def test_the_doctor_names_a_key_repeated_inside_an_entry(sandbox):
+    from nexgen_core.checks.manifest_duplicates import check_duplicate_entries
+    from nexgen_core.report import Severity
+
+    _repeat_a_key(sandbox)
+    i18n.set_language("en")
+    try:
+        outcome = check_duplicate_entries(sandbox.vault)
+    finally:
+        i18n.set_language(None)
+    assert outcome.severity == Severity.WARN
+    assert "fake-stdio-tool.command" in outcome.message and "lines" in outcome.message and outcome.action
+
+
+@pytest.mark.parametrize("argv", [
+    ["mcp", "target", "fake-stdio-tool", "off", "--cli", "codex", "--dry-run", "--json"],
+    ["mcp", "remove", "fake-http-api", "--dry-run", "--json"],
+])
+def test_a_command_that_rewrites_the_manifest_reports_a_repeated_key(sandbox, argv):
+    _repeat_a_key(sandbox)
+    code, payload = _json_of(argv)
+    assert code == 0, payload
+    assert any("fake-stdio-tool.command" in note for note in payload["warnings"])
