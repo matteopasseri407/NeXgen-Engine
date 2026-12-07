@@ -189,6 +189,24 @@ def test_the_end_of_a_session_is_reminded_from_its_own_log(tmp_path: Path, event
     assert (json.loads(out)["decision"] == "block") if reminded else (out == "")
 
 
+def test_a_node_that_reads_one_zstd_frame_per_call_still_sees_the_whole_log(tmp_path: Path, monkeypatch):
+    """Node 22, stood in for on any Node: each call answers for the first frame only."""
+    _profile(tmp_path, "headless", bridge=True)
+    DshRuntime().install_save_reminders(tmp_path, HOOKS, ON)
+    _log(tmp_path, "s1", [_call("bash"), _call("bash")])
+    one_frame = tmp_path / "one-frame.cjs"
+    one_frame.write_text(
+        "const zlib=require('zlib'),real=zlib.zstdDecompressSync;"
+        "zlib.zstdDecompressSync=(data,options)=>{const next=data.indexOf(Buffer.from('28b52ffd','hex'),4);"
+        "return real(next<0?data:data.subarray(0,next),options);};"
+        "require('module').syncBuiltinESMExports();", encoding="utf-8")
+    monkeypatch.setenv("NODE_OPTIONS", f'--require "{one_frame.as_posix()}"')
+
+    out = _hook(tmp_path, "Stop", {"session_id": "s1", "transcript_path": "", "stop_hook_active": False})
+
+    assert out and json.loads(out)["decision"] == "block"
+
+
 def test_a_bridge_without_the_library_it_imports_is_not_linked(tmp_path: Path):
     patch = _profile(tmp_path, "headless", bridge=True)
     shutil.rmtree(patch.parent / "node_modules" / "@deepseek-ai" / "dsh-hook-protocol")
