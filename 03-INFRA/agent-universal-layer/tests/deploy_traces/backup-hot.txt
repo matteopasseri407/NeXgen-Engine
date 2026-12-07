@@ -1,0 +1,9 @@
+exit: 0
+--- calls
+date [-u] [+%Y%m%dT%H%M%SZ]
+docker [run] [--rm] [-v] [n8n-data:/volume:ro] [-v] [<TMP>/backups:/backup] [alpine:3.21] [tar] [czf] [/backup/n8n-data_20260101T000000Z.tar.gz] [-C] [/volume] [.]
+--- stdout
+==> backing up volume 'n8n-data' -> <TMP>/backups/n8n-data_20260101T000000Z.tar.gz
+--- stderr
+--- .env
+(no .env)

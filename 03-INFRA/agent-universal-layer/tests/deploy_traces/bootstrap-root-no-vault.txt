@@ -1,0 +1,43 @@
+exit: 0
+--- calls
+docker [compose] [version]
+id [-u]
+ufw [allow] [OpenSSH]
+sshd [-T]
+ufw [default] [deny] [incoming]
+ufw [default] [allow] [outgoing]
+ufw [--force] [enable]
+openssl [rand] [-hex] [32]
+openssl [rand] [-hex] [32]
+docker [compose] [-f] [n8n/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
+docker [compose] [-f] [ocr/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
+--- stdout
+==> Host firewall (ufw baseline)
+  ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
+  This is a minimum baseline, not a substitute for per-service hardening.
+  generated N8N_ENCRYPTION_KEY in .env (auto, first run)
+  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
+==> n8n
+==> Vault OCR
+==> vault-mcp skipped (VAULT_MCP_ENABLED=0)
+
+Stacks up. Health checks:
+  n8n:        http://127.0.0.1:5678/healthz
+  ocr:        curl -s http://127.0.0.1:3033/health
+  vault-mcp:  curl -s http://127.0.0.1:8081/healthz
+  (or: docker compose -f <stack>/docker-compose.yml ps, once the
+  per-service healthchecks above have had time to run)
+
+Next: create SSH tunnels from your workstation to these ports.
+See 03-INFRA/remote-automation.md for the tunnel map and 99-INDEX/USER-PROFILE.md
+for the port variables to fill in.
+
+Backup / restore / rollback: see ./backup-restore.sh --help and the
+'Backup, restore, rollback' section of README.md.
+--- stderr
+--- .env
+N8N_MCP_TOKEN=
+VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+N8N_ENCRYPTION_KEY=abababababababababababababababababababababababababababababababab
+VAULT_OCR_TOKEN=keep
+TZ=UTC

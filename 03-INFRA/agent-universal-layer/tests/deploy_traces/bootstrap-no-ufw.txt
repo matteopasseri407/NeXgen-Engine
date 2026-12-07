@@ -1,0 +1,44 @@
+exit: 1
+--- calls
+docker [compose] [version]
+openssl [rand] [-hex] [32]
+openssl [rand] [-hex] [32]
+docker [compose] [-f] [n8n/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
+docker [compose] [-f] [ocr/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
+id [-u]
+id [-g]
+id [-u]
+git [init] [--bare] [--initial-branch=main] [<TMP>/vault.git]
+git [--git-dir=<TMP>/vault.git] [rev-parse] [--verify] [--quiet] [main]
+git [checkout] [-f] [main]
+find [<TMP>/vault.git] [!] [-user] [1000] [-print] [-quit]
+sudo [chown] [-R] [1000:1000] [<TMP>/vault.git]
+sudo [chmod] [-R] [u+rwX,g+rX] [<TMP>/vault.git]
+find [<TMP>/vault] [!] [-user] [1000] [-print] [-quit]
+sudo [chown] [-R] [1000:1000] [<TMP>/vault]
+sudo [chmod] [-R] [u+rwX,g+rX] [<TMP>/vault]
+id [-u]
+--- stdout
+WARNING: ufw not found -- skipping host firewall setup.
+  The only thing standing between these services and the public
+  internet is the 127.0.0.1 binding in each docker-compose.yml.
+  Install ufw (e.g. 'apt-get install ufw' on Debian/Ubuntu) and
+  re-run this script, or configure an equivalent firewall by hand.
+  generated N8N_ENCRYPTION_KEY in .env (auto, first run)
+  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
+==> n8n
+==> Vault OCR
+==> vault-mcp
+  initialized bare repo: <TMP>/vault.git (branch main)
+  post-receive hook installed (<TMP>/vault.git/hooks/post-receive)
+  worktree populated from existing main
+  normalized ownership on <TMP>/vault.git
+  normalized ownership on <TMP>/vault
+  vault repo plumbing ready: bare=<TMP>/vault.git worktree=<TMP>/vault branch=main
+--- stderr
+--- .env
+N8N_MCP_TOKEN=
+VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+N8N_ENCRYPTION_KEY=abababababababababababababababababababababababababababababababab
+VAULT_OCR_TOKEN=keep
+TZ=UTC
