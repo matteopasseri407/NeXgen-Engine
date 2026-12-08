@@ -12,12 +12,11 @@ from __future__ import annotations
 
 import os
 import re
-import shlex
 import socket
 import sys
 from pathlib import Path
 
-from nexgen_core import local_bots, orca_panel, team_plan
+from nexgen_core import local_bots, orca_panel, team_automations, team_models, team_plan
 from nexgen_core.checks.local_models_checks import check_local_models
 from nexgen_core.checks.orca_checks import _json, check_orca_secrets_deposit
 from nexgen_core.i18n import t
@@ -99,45 +98,17 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-#: Orca lists each agent's model ids without prices: the name of its cheapest family is all there is to go by.
-#: An agent not named here keeps its bot's own model, and the step says so.
-LIGHTEST_FAMILY = {"claude": "haiku", "codex": "luna"}
-
-
-def _lightest_model(state: team_plan.OrcaState, bot: str) -> str:
-    """The newest model of the cheapest family the bot's agent offers, or nothing when that cannot be told."""
-    agent = next((str(b.get("agent") or "") for b in state.bots or [] if str(b.get("name")) == bot), "")
-    family = LIGHTEST_FAMILY.get(agent)
-    if not family or not state.binary:
-        return ""
-    result = _json(state.binary, "agent", "models", "--agent", agent, "--json")
-    models = result.get("models") if result else None
-    ids = [str(m.get("id")) for m in models or [] if isinstance(m, dict)]
-    return next((model for model in ids if f"-{family}" in model), "")
-
-
-def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.OrcaState, host: str) -> list[dict]:
+def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.OrcaState,
+                      vault_data: Path) -> list[dict]:
+    """The team's automations; a tier file that cannot be used is one step of its own, never a lost checklist."""
     have = {str(a.get("name")) for a in _listed(state, "automations", "automations")}
-    steps = []
-    for role, entry in zip(core, entries):
-        for automation in role.automations:
-            if entry["placement"] != "here":
-                continue
-            name = f"{entry['proposal']['name']}: {automation.name}"
-            bot = (entry["adopted"] or entry["proposal"])["name"]
-            command = shlex.join(["orca", "automations", "create", "--name", name, "--trigger", automation.when,
-                                  "--prompt", automation.asks, "--bot", bot, "--json",
-                                  *(["--precheck", automation.precheck] if automation.precheck else [])])
-            note = t("Needs the {bot} bot to exist first.", bot=bot) if entry["exists"] is not True else ""
-            if automation.lightest and name not in have:
-                model = _lightest_model(state, bot)
-                if model:
-                    command += " " + shlex.join(["--model", model])
-                elif not note:
-                    note = t("No cheaper model could be told apart for this agent: it runs on the bot's own.")
-            steps.append(_step(f"automation:{role.id}:{_slug(automation.name)}", "done" if name in have else "todo",
-                               "bot", command, note))
-    return steps
+    problems = []
+    try:
+        models = team_models.load(vault_data)
+    except team_models.ModelsError as exc:
+        models = {}
+        problems = [_step("team-models", "todo", "person", str(team_models.file_path(vault_data)), str(exc))]
+    return problems + team_automations.automation_steps(core, entries, state, have, models, _slug)
 
 
 def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, host: str | None = None, *,
@@ -159,4 +130,4 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
     steps.append(_team_step("team", base, "nexgen team offer --run", waiting))
     machine = [e for e in here if e["id"] == "machine"]
     steps.append(_team_step("machine-bot", machine, "nexgen team offer --role machine --run", waiting))
-    return steps + _automation_steps(core, entries, state, host)
+    return steps + _automation_steps(core, entries, state, vault_data)
