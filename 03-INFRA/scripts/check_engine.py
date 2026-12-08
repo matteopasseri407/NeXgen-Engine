@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nexgen_core.processes import no_window_kwargs
+from nexgen_core.processes import is_store_python, no_window_kwargs
 
 
 def _resolve_python(root: Path) -> str:
@@ -35,6 +35,9 @@ def _resolve_python(root: Path) -> str:
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     python_bin = _resolve_python(root)
+    if is_store_python(python_bin):
+        print(f"warning: {python_bin} is a Microsoft Store Python: Windows can close all its processes at once, "
+              "this check included. A Python from elsewhere avoids it.", file=sys.stderr, flush=True)
     env = dict(os.environ)
     env["PATH"] = str(Path(python_bin).parent) + os.pathsep + env.get("PATH", "")
     commands = [

@@ -22,6 +22,8 @@ CORE = SCRIPTS_DIR / "nexgen_core"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import codebase_map  # noqa: E402
+
 #: Il modulo e il suo gemello: nati per interrogare un backend self-hosted.
 RETIRED_MODULES = ("nexgen_core.tools.firecrawl", "nexgen_core.tools.firecrawl_health")
 
@@ -69,17 +71,23 @@ def test_il_pacchetto_non_espone_un_modulo_firecrawl() -> None:
     assert names, "il pacchetto non elenca moduli: la verifica sarebbe vuota"
 
 
+def _code_map() -> str:
+    """La mappa intera: le righe per file si generano, non sono più committate."""
+    committed = (INFRA.parent / "docs" / "codebase-map.md").read_text(encoding="utf-8")
+    return codebase_map.render_doc(committed)
+
+
 def test_il_vecchio_backend_locale_non_e_piu_un_default() -> None:
     """La chiave finta e l'indirizzo locale del self-hosted non sono più da nessuna parte."""
     sources = _python_sources(SCRIPTS_DIR)
     assert not [p for p in sources if "local-self-hosted" in p.read_text(encoding="utf-8")]
     assert not [p for p in sources if "127.0.0.1:33002" in p.read_text(encoding="utf-8")]
-    assert "127.0.0.1:33002" not in (INFRA.parent / "docs" / "codebase-map.md").read_text(encoding="utf-8")
+    assert "127.0.0.1:33002" not in _code_map()
 
 
 def test_la_mappa_del_codice_non_elenca_il_wrapper() -> None:
     """Una mappa che nomina file cancellati manda chi la legge a cercare fantasmi."""
-    text = (INFRA.parent / "docs" / "codebase-map.md").read_text(encoding="utf-8")
+    text = _code_map()
     assert "tools/firecrawl.py" not in text
     assert "tools/firecrawl_health.py" not in text
     assert "firecrawl-search-health.py" not in text
