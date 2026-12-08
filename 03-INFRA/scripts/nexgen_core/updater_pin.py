@@ -10,9 +10,13 @@ import os
 from pathlib import Path
 
 from nexgen_core import git_ops, git_ops_run
+from nexgen_core.deploy.alignment import PIN_PATH
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
 from nexgen_core.updater_errors import UpdateError
+
+#: How the pin commit is titled; with the one file it touches, what says a commit is the updater's own.
+PIN_SUBJECT = "Pin NeXgen Engine to "
 
 
 class PinNotPublished(UpdateError):
@@ -34,6 +38,31 @@ def _remote_and_branch(data_repo: Path) -> tuple[str, str] | None:
     return remote, branch
 
 
+def _is_pin_commit(data_repo: Path, commit: str) -> bool:
+    shown = git_ops_run.run_git(data_repo, "log", "-1", "--format=%P%n%s", commit).stdout.splitlines()
+    if len(shown) < 2 or len(shown[0].split()) != 1 or not shown[1].startswith(PIN_SUBJECT):
+        return False
+    touched = git_ops_run.run_git(data_repo, "diff-tree", "--no-commit-id", "--name-only", "-r", commit)
+    return touched.stdout.split() == [PIN_PATH.as_posix()]
+
+
+def drop_unpublished_pins(data_repo: Path) -> bool:
+    """Takes back pin commits the remote never got. True when it did.
+
+    Only when every commit the remote lacks is one: a commit of the person is never touched, and `reset --keep`
+    refuses to overwrite anything edited. The remote's own pin stays what the fleet reads.
+    """
+    where = _remote_and_branch(data_repo)
+    if where is None:
+        return False
+    upstream = f"{where[0]}/{where[1]}"
+    ahead = git_ops_run.run_git(data_repo, "rev-list", f"{upstream}..HEAD").stdout.split()
+    if not ahead or not all(_is_pin_commit(data_repo, commit) for commit in ahead):
+        return False
+    base = git_ops_run.run_git(data_repo, "merge-base", "HEAD", upstream).stdout.strip()
+    return bool(base) and git_ops_run.run_git(data_repo, "reset", "--keep", base).returncode == 0
+
+
 def _fast_forward(data_repo: Path) -> str | None:
     """Brings the clone up to its remote when that is a plain fast-forward. Returns what stands in the way."""
     where = _remote_and_branch(data_repo)
@@ -49,6 +78,8 @@ def _fast_forward(data_repo: Path) -> str | None:
     ahead, behind = (int(part) for part in counted.stdout.split())
     if not behind:
         return None
+    if ahead and drop_unpublished_pins(data_repo):
+        ahead = 0
     if ahead:
         return t(
             "the Vault has {ahead} commit(s) of its own and {remote} has {behind} it lacks: run 'nexgen vault push' first",

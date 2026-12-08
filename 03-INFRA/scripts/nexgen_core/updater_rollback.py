@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import update_channel, updater_lock
+from nexgen_core import update_channel, updater_lock, updater_pin
 from nexgen_core.i18n import t
 from nexgen_core.lock import LockTimeoutError, host_mutation
 from nexgen_core.updater_errors import EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, PostMergeError, UpdateError
@@ -89,6 +89,7 @@ def _realign(
             )
         except UpdateError as pin_exc:
             notes.append(f"the engine pin was not restored: {pin_exc}")
+    updater_pin.drop_unpublished_pins(data_repo)  # a push cut short, or refused twice, must leave nothing behind
     try:
         realigned = u._run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
     except (UpdateError, OSError) as apply_exc:
