@@ -14,6 +14,7 @@ of any engine release.
 
 - `nexgen vault push` with no file now commits and sends the pending infrastructure files (a new `spaces.yaml` included), says what stays here with an error, and never reports as published what was not sent.
 - The doctor and `nexgen plan` ask one place whether a variable is here (environment or secrets deposit): a key kept only in the deposit is no longer reported missing, its server is checked again, and a missing token next to a stored address is seen.
+- The doctor tries this computer's key on every reachable HTTP connector: a wrong or revoked key is a fault of its own, with the command that stores a new one, no longer "reachable".
 
 ## [4.1.0] - 2026-12-08
 

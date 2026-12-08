@@ -3698,4 +3698,14 @@ MESSAGES: dict[str, str] = {
         'Resterebbero qui, da pubblicare con il nome ({count}):',
     '{name} ({variable} is stored on this computer, but the shell that starts the assistants does not have it)':
         "{name} ({variable} è conservata su questo computer, ma la shell che avvia gli assistenti non ce l'ha)",
+    "MCP connector '{name}' reachable and the key is accepted":
+        "Connettore MCP '{name}' raggiungibile e chiave accettata",
+    "MCP connector '{name}' is reachable but refuses this computer's key (HTTP {status}).":
+        "Il connettore MCP '{name}' è raggiungibile ma rifiuta la chiave di questo computer (HTTP {status}).",
+    "Ask for a new key, then at this computer's keyboard run: {command}":
+        'Fatti dare una chiave nuova, poi alla tastiera di questo computer esegui: {command}',
+    "MCP connector '{name}' is reachable, but the key could not be tried ({detail}).":
+        "Il connettore MCP '{name}' è raggiungibile, ma non è stato possibile provare la chiave ({detail}).",
+    'no answer':
+        'nessuna risposta',
 }
