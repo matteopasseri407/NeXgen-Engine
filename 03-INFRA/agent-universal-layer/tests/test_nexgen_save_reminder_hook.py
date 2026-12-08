@@ -33,7 +33,7 @@ def setup(tmp_path: Path):
     deployed = tmp_path / "cli"
     deployed.mkdir()
     shutil.copyfile(SCRIPT, deployed / SCRIPT.name)
-    for name in ("nexgen-save-scan.mjs", "nexgen-save-ledger.mjs"):
+    for name in ("nexgen-save-scan.mjs", "nexgen-save-ledger.mjs", "nexgen-save-due.mjs", "nexgen-save-resume.mjs"):
         shutil.copyfile(HOOKS / name, deployed / name)
     state = tmp_path / "state"
 

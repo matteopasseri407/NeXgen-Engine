@@ -10,9 +10,10 @@
 //   precompact: Codex only, one line on screen before the context is summarized. Claude Code is
 //     asked after the summary instead (claude-vault-checkpoint.mjs): a line before it never reaches
 //     the model in time, so a registration an older engine left there now answers nothing.
-//   stop: two lines, repeated every REPEAT_EVERY further calls and at most MAX_REMINDERS times, and only when the session did real work (at least
-//     `threshold` tool calls) and no vault write succeeded. The tool calls and writes in the transcript
-//     the CLI names in its payload decide that (nexgen-save-scan.mjs). A CLI that names none gets silence.
+//   stop: two lines when the session did real work (at least `threshold` tool calls) since its last
+//     successful vault write, or since its start; repeated as nexgen-save-due.mjs says. The tool calls and
+//     writes in the transcript the CLI names in its payload decide that (nexgen-save-scan.mjs, read from
+//     where the last call stopped, nexgen-save-resume.mjs). A CLI that names none gets silence.
 //   DeepSeek Harness names no transcript and never says it is continuing: its own session log,
 //     read-only, says how many tools ran and whether this session was already reminded.
 //
@@ -22,18 +23,16 @@
 // `nexgen-save-reminder.config.json` beside this file ({enabled, threshold, stateDir}), read on
 // every call; without it, or with `enabled: false`, nothing is said.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as zlib from "node:zlib";
+import { dueNow, MAX_REMINDERS, REPEAT_EVERY, thresholdOf } from "./nexgen-save-due.mjs";
 import { noteSession } from "./nexgen-save-ledger.mjs";
-import { scanHarness, scanTranscript } from "./nexgen-save-scan.mjs";
+import { readWork } from "./nexgen-save-resume.mjs";
+import { scanHarness } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
-const DEFAULT_THRESHOLD = 15;
-//: After the first reminder: how many further calls with no write earn the next one, and the cap per session.
-const REPEAT_EVERY = 30;
-const MAX_REMINDERS = 4;
 //: A phrase of STOP_TEXT: how a harness log shows this session was already reminded.
 const MARKER = "wrote nothing to the Vault";
 
@@ -42,8 +41,8 @@ const COMPACT_TEXT =
   "from this session that is not saved yet (a decision, a changed direction, a result that cost work), " +
   "and fix the notes it contradicts.";
 const STOP_TEXT =
-  "[KnowledgeVault] This session did substantial work and wrote nothing to the Vault: check whether it " +
-  "produced a decision, a changed direction or a result that cost work, and save it to its canonical note now.\n" +
+  "[KnowledgeVault] This session did substantial work and wrote nothing to the Vault since its last save " +
+  "(or its start): check whether that work produced a decision, a changed direction or a result that cost work, and save it to its canonical note now.\n" +
   "If nothing durable came out of it, just say so in one line.";
 
 function loadConfig() {
@@ -70,32 +69,6 @@ function sessionOf(cli, payload, transcript) {
   const workspaces = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [];
   const cwd = typeof payload.cwd === "string" && payload.cwd ? payload.cwd : String(workspaces[0] || "");
   return { key: `${cli}-${id.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80)}`, cli, id, cwd, transcript };
-}
-
-// The session's mark keeps how many times it was reminded and at how many calls. It is written before
-// the reminder is printed, so a CLI that cannot keep it hears nothing rather than one every turn.
-function dueNow(config, key, calls) {
-  try {
-    const dir = join(config.stateDir, "save-reminder");
-    mkdirSync(dir, { recursive: true });
-    const mark = join(dir, key);
-    if (!existsSync(mark)) {
-      writeFileSync(mark, JSON.stringify({ warned: 1, calls }), { flag: "wx" });
-      return true;
-    }
-    const kept = readFileSync(mark, "utf8");
-    // An empty mark is an older engine's: that session was reminded once, count from here.
-    const last = kept ? JSON.parse(kept) : { warned: 1, calls };
-    const due = kept !== "" && last.warned < MAX_REMINDERS && calls >= last.calls + REPEAT_EVERY;
-    if (due || !kept) writeFileSync(mark, JSON.stringify(due ? { warned: last.warned + 1, calls } : last));
-    return due;
-  } catch {
-    return false;
-  }
-}
-
-function thresholdOf(config) {
-  return Number.isInteger(config.threshold) && config.threshold > 0 ? config.threshold : DEFAULT_THRESHOLD;
 }
 
 // DeepSeek Harness: its hook runs inside the agent's sandbox, where nothing of ours can be written,
@@ -126,18 +99,20 @@ function zstdText(data) {
 // The harness's own log is its mark: it holds each reminder and how many calls had run by then.
 function dshStop(config, payload, sessions) {
   const log = dshLog(sessions, payload.session_id);
-  const { calls, wrote, reminded } = scanHarness(log.text, MARKER);
-  if (log.file) noteSession(config.stateDir, sessionOf("dsh", payload, log.file), { calls, wrote }, thresholdOf(config));
-  if (wrote || calls < thresholdOf(config) || reminded.length >= MAX_REMINDERS) return "";
-  if (reminded.length && calls < Math.max(...reminded) + REPEAT_EVERY) return "";
+  const work = scanHarness(log.text, MARKER);
+  if (log.file) noteSession(config.stateDir, sessionOf("dsh", payload, log.file), work, thresholdOf(config));
+  if (work.sinceWrite < thresholdOf(config) || work.reminded.length >= MAX_REMINDERS) return "";
+  if (work.reminded.length && work.calls < Math.max(...work.reminded) + REPEAT_EVERY) return "";
   return JSON.stringify({ decision: "block", reason: STOP_TEXT }) + "\n";
 }
 
-function sessionWork(payload) {
+// The session the payload describes and the work its log holds; null without a log that can be read.
+function sessionWork(cli, config, payload) {
   const transcript = payload.transcript_path || payload.transcriptPath;
   if (typeof transcript !== "string" || !transcript) return null;
   try {
-    return { transcript, ...scanTranscript(readFileSync(transcript, "utf8")) };
+    const session = sessionOf(cli, payload, transcript);
+    return { session, ...readWork(config.stateDir, session.key, transcript) };
   } catch {
     return null;
   }
@@ -149,13 +124,13 @@ function precompact(cli) {
 }
 
 function stop(cli, config, payload) {
-  const work = sessionWork(payload);
-  if (!work) return "";
-  const session = sessionOf(cli, payload, work.transcript);
+  const found = sessionWork(cli, config, payload);
+  if (!found) return "";
+  const { session, work } = found;
   // Noted before anything is said, continuation included: that is where a save asked for lands.
   noteSession(config.stateDir, session, work, thresholdOf(config));
   if (payload.stop_hook_active === true || payload.continuationActive === true) return "";
-  if (work.wrote || work.calls < thresholdOf(config) || !dueNow(config, session.key, work.calls)) return "";
+  if (!dueNow(config, session.key, work)) return "";
   const answer = cli === "antigravity"
     ? { decision: "continue", reason: STOP_TEXT }
     : { decision: "block", reason: STOP_TEXT };
