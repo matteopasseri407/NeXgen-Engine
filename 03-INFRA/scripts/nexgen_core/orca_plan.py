@@ -10,7 +10,6 @@ approval or the keyboard is theirs).
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import shlex
@@ -18,18 +17,13 @@ import socket
 import sys
 from pathlib import Path
 
-from nexgen_core import local_bots, team_plan
+from nexgen_core import local_bots, orca_panel, team_plan
 from nexgen_core.checks.local_models_checks import check_local_models
 from nexgen_core.checks.orca_checks import _json, check_orca_secrets_deposit
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
 from nexgen_core.report import Severity
 from nexgen_core.team_roles import Role
-
-#: Where the plugin folder sits next to the engine's `03-INFRA`, and the manifest that names it.
-PLUGIN_DIRNAME = "orca-plugin"
-PLUGIN_MANIFEST = "orca-plugin.json"
-
 
 def _step(step_id: str, status: str, who: str, command: str, note: str = "") -> dict:
     return {"id": step_id, "status": status, "who": who, "command": command, "note": note}
@@ -48,34 +42,21 @@ def _listed(state: team_plan.OrcaState, group: str, key: str) -> list[dict]:
     return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
 
 
-def _plugin_id(plugin_dir: Path | None) -> str | None:
-    """The `id` the plugin's own manifest declares, or None when the folder or the manifest is not there."""
-    if plugin_dir is None:
-        return None
-    try:
-        manifest = json.loads((plugin_dir / PLUGIN_MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, ValueError):  # nexgen: allow reason="a missing or broken manifest means there is no plugin to install from here"
-        return None
-    plugin_id = manifest.get("id") if isinstance(manifest, dict) else None
-    return plugin_id if isinstance(plugin_id, str) and plugin_id else None
-
-
 def _panel_step(state: team_plan.OrcaState, plugin_dir: Path | None) -> dict:
-    """Installed when Orca lists a plugin whose id is the manifest's, whoever published it.
-
-    Orca keys a plugin `<publisher>.<id>`: one installed from a folder is `local.<id>`. The command is the
-    folder install with this machine's own path, so it is the one the person can run as printed.
-    """
-    plugin_id = _plugin_id(plugin_dir)
-    if plugin_id is None:
+    """Done when Orca lists the shipped plugin and not an older version of it; the person runs the command."""
+    panel = orca_panel.shipped(plugin_dir)
+    if panel is None:
         return _step("panel", "not-applicable", "person", "", t("This install carries no Orca plugin folder."))
-    command = shlex.join(["orca", "plugin", "install", plugin_dir.as_posix()])
     if not _has_screen():
-        return _step("panel", "not-applicable", "person", command, t("No screen here."))
-    keys = {str(p.get("pluginKey", "")) for p in _listed(state, "plugin", "plugins")}
-    installed = any(key == plugin_id or key.partition(".")[2] == plugin_id for key in keys)
-    return _step("panel", "done" if installed else "todo", "person", command,
-                 "" if installed else t("Orca asks the person to approve it."))
+        return _step("panel", "not-applicable", "person", panel.command, t("No screen here."))
+    found = orca_panel.installed(_listed(state, "plugin", "plugins"), panel)
+    if found.older:
+        note = t("Orca runs panel {installed}, this engine ships {shipped}.",
+                 installed=found.older, shipped=panel.version)
+    else:
+        note = "" if found.present else t("Orca asks the person to approve it.")
+    done = found.present and not found.older
+    return _step("panel", "done" if done else "todo", "person", panel.command, note)
 
 
 def _secrets_step(vault_data: Path, home: Path | None) -> dict:

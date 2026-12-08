@@ -29,8 +29,10 @@ from nexgen_core.files import prune_backups
 from nexgen_core.i18n import t
 from nexgen_core.retired_update_check import remove_update_check_files
 from nexgen_core.scheduler_startup import _install_startup_fallback, remove_startup_fallback
+from nexgen_core.scheduler_launcher import _render_wrapper, _scheduled_task_shim
 from nexgen_core.scheduler_templates import (
-    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, _VBS_TEMPLATE, task_is_hidden,
+    _SYSTEMD_TIMER, _SYSTEMD_HEARTBEAT_TIMER, _SYSTEMD_ALERT_TEMPLATE, task_is_hidden,
+    _VBS_TEMPLATE,  # noqa: F401 - still importable from here
 )
 
 IS_WINDOWS = sys.platform == "win32"
@@ -100,7 +102,7 @@ def _guard_shim(home: Path) -> str:
     the legacy name arms timers against a command a cleanup may delete.
     """
     if (home / ".local" / "bin" / "nexgen").exists():
-        return "%h/.local/bin/nexgen sync guard"
+        return "%h/.local/bin/nexgen guard"
     return "%h/.local/bin/agent-sync guard"
 
 
@@ -108,6 +110,15 @@ def _heartbeat_shim(home: Path) -> str:
     if (home / ".local" / "bin" / "nexgen").exists():
         return "%h/.local/bin/nexgen heartbeat"
     return "%h/.local/bin/agent-sync heartbeat"
+
+
+def _exec_start(unit: Path) -> str | None:
+    """The command a unit file names, None when there is no unit to read."""
+    try:
+        found = re.search(r"^ExecStart=(.*)$", unit.read_text(encoding="utf-8"), re.M)
+    except OSError:  # nexgen: allow reason="a unit that was never installed names no command"
+        return None
+    return found.group(1) if found else None
 
 
 def _systemd_service_content(home: Path, engine_root: Path, vault_data: Path, vault: Path) -> str:
@@ -225,6 +236,7 @@ def install_systemd_units(
     unit_dir.mkdir(parents=True, exist_ok=True)
     changed = False
     healthy = True
+    command_before = _exec_start(unit_dir / "agent-sync.service")
     for path, content, label in (
         (unit_dir / "agent-sync.service", _systemd_service_content(home, engine_root, vault_data, vault), "agent-sync.service set"),
         (unit_dir / "agent-sync.timer", _SYSTEMD_TIMER, "agent-sync.timer updated"),
@@ -245,6 +257,10 @@ def install_systemd_units(
         if r.returncode != 0:
             log(f"systemd: user daemon-reload failed: {(r.stderr or r.stdout).strip()}")
             healthy = False
+    if command_before not in (None, _exec_start(unit_dir / "agent-sync.service")):
+        # The failed state belongs to the command just replaced: kept, the doctor after an update would count a
+        # failure the update repaired, and undo it. Nothing to do when systemd refuses.
+        _run_external([systemctl, "--user", "reset-failed", "agent-sync.service"], timeout=30)
     r = _run_external([systemctl, "--user", "enable", "--now", "agent-sync.timer", "agent-heartbeat.timer"], timeout=30)
     if r.returncode != 0:
         log(t(
@@ -281,6 +297,20 @@ def _delete_scheduled_task(task_name: str) -> bool:
     return deleted.returncode == 0
 
 
+def _neutralise_refused_task(wrapper: Path, log: Callable[[str], None]) -> None:
+    """The task cannot be deleted without an administrator: switch it off if Windows allows, and leave it a
+    script that does nothing, because wscript shows an error box at sign-in for a missing one. Said once.
+    """
+    _run_external(["schtasks.exe", "/Change", "/TN", LEGACY_UPDATE_CHECK_TASK, "/DISABLE"], timeout=30)
+    stub = "' retired by NeXgen Engine: this does nothing\n"
+    if wrapper.is_file() and wrapper.read_text(encoding="utf-8", errors="replace") == stub:
+        return
+    wrapper.parent.mkdir(parents=True, exist_ok=True)
+    _atomic_write_text(wrapper, stub)
+    log(f"scheduled-task: Windows refused to delete the retired '{LEGACY_UPDATE_CHECK_TASK}' task; from an "
+        f'administrator terminal run: schtasks /Delete /TN "{LEGACY_UPDATE_CHECK_TASK}" /F')
+
+
 def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
     """Drops the retired update-check task and the VBS it launched, and the retired Chrome task, if any is here."""
     if _delete_scheduled_task(LEGACY_CHROME_TASK):
@@ -288,10 +318,7 @@ def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
     removed_task = _delete_scheduled_task(LEGACY_UPDATE_CHECK_TASK)
     wrapper = home / ".local" / "state" / LEGACY_UPDATE_CHECK_WRAPPER
     if not removed_task and _run_external(["schtasks.exe", "/Query", "/TN", LEGACY_UPDATE_CHECK_TASK]).returncode == 0:
-        # The task cannot be deleted without an administrator, and wscript shows an error
-        # box at sign-in for a missing script: leave it one that does nothing.
-        wrapper.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write_text(wrapper, "' retired by NeXgen Engine: this does nothing\n")
+        _neutralise_refused_task(wrapper, log)
         return
     if wrapper.is_file() or wrapper.is_symlink():
         try:
@@ -302,30 +329,6 @@ def _remove_legacy_update_check(home: Path, log: Callable[[str], None]) -> None:
             log(f"scheduled-task: cannot remove the retired update-check wrapper ({type(exc).__name__})")
     if removed_task:
         log(f"scheduled-task: removed the retired '{LEGACY_UPDATE_CHECK_TASK}' task")
-
-
-def _render_wrapper(
-    *,
-    script_path: Path,
-    engine_root: Path,
-    vault_data: Path,
-    vault: Path,
-    branch: str,
-    mode: str,
-) -> str:
-    """Renders the hidden VBS wrapper without touching the filesystem."""
-
-    def vbs_string(value: Path | str) -> str:
-        return str(value).replace('"', '""')
-
-    return _VBS_TEMPLATE.format(
-        script=vbs_string(script_path),
-        engine_root=vbs_string(engine_root),
-        vault_data=vbs_string(vault_data),
-        vault=vbs_string(vault),
-        branch=vbs_string(branch),
-        mode=mode,
-    )
 
 
 def _install_wrapper(
@@ -345,26 +348,6 @@ def _install_wrapper(
     if changed:
         log(f"scheduled-task: {label}")
     return changed
-
-
-def _scheduled_task_shim(home: Path, log: Callable[[str], None]) -> Path | None:
-    """Find the existing launcher or report why no task can be installed."""
-    # The shim `install_shims` wrote earlier in the cycle: current launcher
-    # name first, the historical alias as fallback.
-    script_path = home / ".local" / "bin" / "nexgen.cmd"
-    if not script_path.is_file():
-        script_path = home / ".local" / "bin" / "agent-sync.cmd"
-    if not script_path.is_file():
-        warning = t(
-            "The scheduled task was not installed: {path} does not exist yet. "
-            "Run 'nexgen init' to create it; the next run tries again.",
-            path=script_path,
-        )
-        log(warning)
-        print(warning, file=sys.stderr)
-        return None
-
-    return script_path
 
 
 def _install_heartbeat_task(
@@ -506,7 +489,8 @@ def install_scheduler(
     log: Callable[[str], None] = print,
 ) -> bool:
     """Cross-platform dispatcher: systemd on POSIX, scheduled task on Windows."""
-    remove_update_check_files(home, log)
+    systemctl = None if IS_WINDOWS or _host_mutations_disabled() else _resolve_cmd("systemctl")
+    remove_update_check_files(home, log, systemctl, _run_external)
     if IS_WINDOWS:
         return install_scheduled_task(
             home=home, engine_root=engine_root, vault_data=vault_data, vault=vault, branch=branch, log=log

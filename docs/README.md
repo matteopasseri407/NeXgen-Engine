@@ -23,6 +23,6 @@ Start at the top. Each page is short and written for a person, not for a develop
 - [Update details](upgrade.md): channels, the engine's own Python, servers on a server, and the release packages.
 - [Lazy servers](lazy-mcp.md) and [lazy skills](lazy-skills.md): how the gateway and the skill library work.
 - [Vault access in a company](vault-company-access.md): one key per computer, spaces, who wrote what.
-- [Map of the code](codebase-map.md): generated, one line per module.
+- [Map of the code](codebase-map.md): its sections; a script prints one line per module.
 - [Branches and releases](agent-lanes.md): where work happens and how a release goes out.
 - [Uninstall](uninstall.md), [Security](../SECURITY.md), [Contributing](../CONTRIBUTING.md).

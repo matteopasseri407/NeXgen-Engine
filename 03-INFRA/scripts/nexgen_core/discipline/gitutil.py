@@ -94,6 +94,19 @@ def changes(root: Path, base: str, head: str | None = None, renames: bool = True
     return result
 
 
+def unpublished(root: Path, base: str, head: str, *flags: str) -> list[str]:
+    """Commits that no remote has yet, oldest first: published history was judged when it was pushed.
+
+    `--not --remotes`, not `^origin/main`: a rewrite of history leaves old
+    commits unreachable from the branch they came from while they are still on a
+    remote, and judging those again asked 181 already published commits for
+    their tests and blocked a push (2026-10-17).
+    """
+    is_commit = git(root, "rev-parse", "--verify", "-q", f"{base}^{{commit}}", check=False).strip()
+    return git(root, "rev-list", "--reverse", *flags, f"{base}..{head}" if is_commit else head,
+               "--not", "--remotes").split()
+
+
 PUBLISHED = ("origin/main", "main")
 
 

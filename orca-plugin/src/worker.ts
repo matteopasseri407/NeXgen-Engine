@@ -1,6 +1,7 @@
 // Il processo del plugin: risponde ai pannelli lanciando i comandi del motore.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { langFromInput, pick } from './i18n'
+import { loadGateway, runExposure } from './gateway'
 import { runMcpAdd, runMcpRemove } from './mcp-manage'
 import { manageSkill } from './skill-manage'
 import { forgetReads } from './engine-queue'
@@ -63,6 +64,23 @@ export default function activate(orca: OrcaWorkerApi): void {
     const engine = findEngine(await enginePath(orca), lang)
     orca.log(`interruttore: ${String(input?.kind)} ${String(input?.name)} ${String(input?.cli)}`)
     return writing(runToggle(engine, input, false, allowedClis))
+  })
+
+  orca.panels.handle('gateway.get', async (input) => {
+    const lang = langFromInput(input)
+    return loadGateway(findEngine(await enginePath(orca), lang), lang, asked(input).fresh)
+  })
+
+  orca.panels.handle('mcp.exposure.dry', async (input) => {
+    const lang = langFromInput(input)
+    return runExposure(findEngine(await enginePath(orca), lang), input, true)
+  })
+
+  orca.panels.handle('mcp.exposure.apply', async (input) => {
+    const lang = langFromInput(input)
+    const engine = findEngine(await enginePath(orca), lang)
+    orca.log(`mcp exposure: ${String(input?.name)} ${String(input?.exposure)}`)
+    return writing(runExposure(engine, input, false))
   })
 
   orca.panels.handle('mcp.remove.dry', async (input) => {

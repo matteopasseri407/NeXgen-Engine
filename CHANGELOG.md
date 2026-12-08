@@ -10,7 +10,7 @@ of any engine release.
 
 ## [Unreleased]
 
-### New
+### Added
 
 - Local models: declare a llama.cpp model by its fields with `nexgen local add|remove|list`; two run together only when their video memory fits.
 - Each declared llama.cpp model is a local provider in OpenCode and Codex, never the default, and `nexgen orca plan` proposes one bot per model.
@@ -22,6 +22,69 @@ of any engine release.
 
 - A model server started in the background opens no console window.
 - `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
+
+## [4.0.5] - 2026-12-08
+
+### Fixed
+
+- `nexgen orca clean` no longer keeps every finished workspace: a released worker's chat still listed counts as nobody, and so does an earlier task whose terminal a later one took over. A branch rebuilt as one commit is recognised by its identical content.
+
+## [4.0.4] - 2026-12-08
+
+### Added
+
+- `nexgen orca clean` lists the Orca workspaces that can go, with the proof, and why the others stay; a workspace a running process uses stays and the line names it; `--apply` removes them one at a time, never forced, keeping every branch.
+- `check_engine.py` runs below normal priority, children included (`NEXGEN_LOW_PRIORITY=0` keeps it normal).
+- At most 2 test runs at once on one computer (`NEXGEN_TEST_SLOTS`); the others wait and say so. The gate waits for its seat before a proof run's time limit starts, and reports a busy computer apart from a failing test. Off in CI.
+- The `nexgen-orchestrate` skill caps local workers at 4, keeps their tests to the files they touched, and ends a wave with `nexgen orca clean`.
+
+### Fixed
+
+- The gate before a push runs the same leak scan as CI on every unpublished commit, so a refused value is found before it reaches GitHub. It needs `gitleaks` installed.
+
+## [4.0.3] - 2026-12-08
+
+### Changed
+
+- The gate before a push does not run a `fix` commit's tests again once they came out green on the same trees, gate rules and Python environment; refusals are always judged again.
+- The gate judges two commits at a time (`NEXGEN_GATE_JOBS`) and prints a progress line for each one.
+- `discipline init` and `check_engine.py` warn when the interpreter is the Microsoft Store Python, whose processes Windows can close all at once.
+- The file-by-file outline of the codebase map is no longer committed, so branches no longer conflict on it: `python 03-INFRA/scripts/codebase_map.py` prints the map and `--check` refuses committed rows.
+
+### Fixed
+
+- `nexgen orca plan` keeps the `panel` step to do, and `nexgen doctor` warns, when Orca runs an older panel than the engine ships; both give the install command. The engine installs nothing.
+- `lazy-mcp` no longer answers a notification or a client's response; the error it sent to `notifications/roots/list_changed` made Antigravity close it.
+- A pytest run that dies without its summary no longer counts as a test failing before the fix: the gate repeats it once, then refuses and says the process was closed.
+
+## [4.0.2] - 2026-12-08
+
+### Added
+
+- `nexgen mcp plan --inside` lists the servers behind `lazy-mcp`, one short line each: calls and last use on this machine, missing variables by name, and what each is for. `--json` adds the known tool names. No server is started.
+- `nexgen mcp exposure <name> eager|lazy` mounts a declared server directly or puts it back behind the gateway, with `--dry-run`, `--json` and a manifest backup. `lazy-mcp` and `vault-library` stay direct.
+- The gateway notes the tool names of each server it lists in `lazy-mcp-tools.json`, in the machine's state directory.
+- Orca panel 0.3.2: the `lazy-mcp` card opens into the servers behind it, with their use and a switch to mount each directly. The new version needs a new approval in Orca.
+
+### Fixed
+
+- A machine that ran OpenClaw under 3.x loses the engine's hourly `nexgen-context-guard` job (through `openclaw cron rm`), its `nexgen` entries in `plugins.allow` and `plugins.entries`, and the `extensions/nexgen` folder when its manifest says it is the engine's. `nexgen doctor` names what could not be removed.
+- `nexgen doctor` warns when no alert can reach anyone (no webhook and no desktop), and when the old `TELEGRAM_BOT_TOKEN` or `TELEGRAM_CHAT_ID` are still set with no `AGENT_ALERT_WEBHOOK_URL`. Only the names are read.
+- The 3.x server role installed `/etc/sudoers.d/nexgen-agents` and 4.0 dropped the code without saying so. The engine does not remove it (that takes root): `nexgen doctor` names it with the `sudo rm` command to run.
+- Where 3.x had `plugins.claude.enabled` on, the native `nexgen@nexgen-engine` Claude Code plugin stayed installed beside the classic registrations, so each ran twice. The sync uninstalls it with Claude Code's own commands, and `nexgen doctor` gives them if it cannot.
+- `usage`, `tool quota`, `tool usage`, `bootstrap-alerts`, `mcp bridge` and `local sup` now answer with one line, as every removed verb should, instead of "invalid choice".
+- The update notice 3.x added to bash, zsh, fish and PowerShell startup files is removed, after a copy of the file; only that block changes. A block you edited stays and `nexgen doctor` names it.
+- The sync deletes the state files of the retired quota, spend, adoption and update-notice code (by exact name), and records a `standalone` or `node` machine as `workstation`.
+- `nexgen doctor` recognises a manifest that still starts the removed `playwright-human-safe.mjs` and prints the command to write instead.
+- A `~/.local/bin/agent-sync` link still pointing at the deleted `agent-sync.ps1` is removed.
+- An upgrade also disables and removes the 3.4.0 update-check timer, which stayed because its file names the notice only in Italian.
+- When Windows refuses to delete the retired `NeXgen Engine Update Check` task, the engine disables it if allowed and says which command removes it.
+- Menu entries that ran the removed `agent-chrome` launcher are rewritten to start Chrome itself, with the same profile and no debug port; the old file is kept beside it.
+- `nexgen doctor` names menu entries and Windows shortcuts that still point at a removed launcher, and the retired update-check task if it is still registered.
+- The Linux scheduled sync runs again: the unit written by 4.0.0 and 4.0.1 called `nexgen sync guard`, which the CLI refuses. The next `nexgen sync` or update rewrites it; a drop-in of your own is not touched.
+- `nexgen doctor` fails when the last scheduled sync failed (Linux) or none has completed for more than 2.5 hours (Linux and Windows), and warns about a drop-in that replaces the command of an engine unit.
+- `lazy-mcp` answers a client with the protocol version it asked for (`2025-06-18` included) and returns empty resource and prompt lists instead of an error, so clients such as Antigravity no longer drop it.
+- The hidden Windows wrapper passes on the command's exit code, so the scheduled task's last result is no longer always 0.
 
 ## [4.0.1] - 2026-12-07
 

@@ -36,7 +36,7 @@ sh install.sh        # Windows PowerShell: .\install.ps1. It runs nexgen init, w
 nexgen orca plan     # the steps that set Orca up here
 ```
 
-Then write to your bot in Orca. `nexgen init --yes` asks nothing. Other ways to install are in [docs/first-start.md](docs/first-start.md).
+Then write to your bot in Orca. The bot exists only after you press **Create** on its card in Orca. `nexgen init --yes` asks nothing. Other ways to install are in [docs/first-start.md](docs/first-start.md).
 
 ## Three things to know
 
