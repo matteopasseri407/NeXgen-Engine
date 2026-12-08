@@ -2,7 +2,8 @@
 """The machine's role, as the engine recorded it.
 
 One job: read and write the record that says whether this machine is the
-always-on server or a workstation.
+always-on server or a workstation, and, where a spaces registry exists, which
+of its roles each computer has (`role assign`: spaces, MCP servers, skills).
 
 The record exists because the rest of the engine cannot ask the installer a
 question later: a checkout of the Vault that is only a reader (the clone on a
@@ -15,12 +16,42 @@ nothing recorded says so, and stays exactly as it was.
 from __future__ import annotations
 
 from nexgen_core import roles
-from nexgen_core.cli import machine_out
+from nexgen_core.cli import machine_out, space_cmds
 from nexgen_core.i18n import t
+from nexgen_core.spaces import changes, load, node
+from nexgen_core.spaces.reader import SpacesError
+
+
+def _say_registry_role() -> None:
+    """The role the spaces registry gives this computer, when there is a registry."""
+    try:
+        registry = load(space_cmds.registry_path())
+    except SpacesError as exc:
+        print(str(exc))
+        return
+    if registry is None:
+        return
+    computer = node.computer_name()
+    role = registry.role_of(computer)
+    if role:
+        print(t("The spaces registry gives '{computer}' the role: {role}", computer=computer, role=role.name))
+    else:
+        print(t("The spaces registry gives '{computer}' no role.", computer=computer))
+
+
+def cmd_role_assign(args) -> int:
+    """Give one computer a role of the registry (`unassign`: take it away)."""
+    role = getattr(args, "role", None)
+    done = (t("'{computer}' now has the role '{role}'.", computer=args.computer, role=role) if role
+            else t("'{computer}' no longer has a role.", computer=args.computer))
+    return space_cmds.apply_registry_change(
+        args, lambda text: changes.assign(text, args.computer, role), done=done,
+        subject={"computer": args.computer, "role": role}, skills=True)
 
 
 def cmd_role(args) -> int:
     """Say which role this machine recorded, and where it was read from."""
+    _say_registry_role()
     recorded = roles.declared_role()
     if recorded:
         print(t("This machine is recorded as: {role}", role=recorded))
@@ -74,3 +105,14 @@ def register(sub) -> None:
     q.add_argument("role", choices=list(roles.ROLES), help=t("The role to record"))
     machine_out.add_write_options(q)
     q.set_defaults(func=cmd_role_set)
+
+    q = rsub.add_parser("assign", help=t("Give a computer a role of the spaces registry"))
+    q.add_argument("computer")
+    q.add_argument("role")
+    space_cmds.write_options(q)
+    q.set_defaults(func=cmd_role_assign)
+
+    q = rsub.add_parser("unassign", help=t("Take its role away from a computer"))
+    q.add_argument("computer")
+    space_cmds.write_options(q)
+    q.set_defaults(func=cmd_role_assign, role=None)

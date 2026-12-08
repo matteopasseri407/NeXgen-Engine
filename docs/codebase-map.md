@@ -15,9 +15,9 @@ Engine core: single Python package, native Linux+Windows.
 
 ## 03-INFRA/scripts/nexgen_local
 
-The engine-owned slice of the retired local lane: the Drive MCP server and the supervisor's
-task folders. The lane's own model loop, tool registry, tiers and evaluation suites were deleted
-on 2026-12-05, and their rows went with them.
+The engine-owned slice of the retired local lane: the Drive MCP server with its connectors and upload
+proposals, and `nexgen local`, which keeps one local model at a time. The lane's own model loop, tool
+registry, tiers and evaluation suites were deleted on 2026-12-05, and their rows went with them.
 
 ## 03-INFRA/agent-universal-layer/mcp
 

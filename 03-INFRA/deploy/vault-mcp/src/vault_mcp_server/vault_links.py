@@ -1,7 +1,7 @@
 """Links and the structural map: related notes, link resolution, broken links, orphans, hubs.
 
 Every note this reads comes from `_get_index`, the client's own view, and
-`_hidden_by_space` makes a link to a hidden note look like a link to nothing.
+`_hidden_by_room` makes a link to a hidden note look like a link to nothing.
 """
 
 from __future__ import annotations
@@ -108,17 +108,17 @@ class LinksMixin:
                 probe.relative_to(self.root)
             except ValueError:  # nexgen: allow reason="a probe outside the vault root proves nothing about this vault: try the next candidate"
                 continue
-            if (probe.exists() or probe.with_suffix(".md").exists()) and not self._hidden_by_space(probe):
+            if (probe.exists() or probe.with_suffix(".md").exists()) and not self._hidden_by_room(probe):
                 return "excluded", None
         return "broken", None
 
 
-    def _hidden_by_space(self, probe: Path) -> bool:
+    def _hidden_by_room(self, probe: Path) -> bool:
         """True when `probe` lies where this client may not read: it must then look like nothing is there.
 
-        Without this a link to a note of another space would be told apart from a link to nothing
+        Without this a link to a note of another room would be told apart from a link to nothing
         (`excluded` against `broken`), which is how a caller could probe for names it may not see.
-        A folder counts through a path inside it, because a space claims `folder/**`, not `folder`.
+        A folder counts through a path inside it, because a room claims `folder/**`, not `folder`.
         """
         rel = probe.relative_to(self.root).as_posix()
         return not self._policy.can_read(f"{rel}/_" if probe.is_dir() else rel)

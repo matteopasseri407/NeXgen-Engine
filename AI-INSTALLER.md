@@ -6,8 +6,9 @@ and what each one does are in the English section of `INIT.md`; this page only s
 
 1. **Look first.** `sh install.sh --check` (Windows: `install.ps1 -Check`) verifies Git, Python 3.11 and the scaffold and
    writes nothing. Fix every hard requirement (`✗`) before going on; warnings (`○`) can wait.
-2. **Install.** Run `nexgen init --yes --json`. It finds the installed CLIs by itself and asks nothing. Without
-   `--yes` it asks one question. Read the JSON: `done` is what was done, `todo` is what is left, in order, each with its
+2. **Install.** Run `nexgen init --yes --json`. It finds the installed CLIs by itself, asks nothing and keeps the
+   memory on this computer. For a server or a company pass `--memory`, `--server-url` and `--for company`
+   ([the three forms](docs/first-start.md)). Read the JSON: `done` is what was done, `todo` is what is left, in order, each with its
    command.
 3. **Do the `todo` entries yourself,** one at a time. Usually that is `nexgen doctor` and `nexgen orca plan`. A change
    that is destructive, costs money or touches a key waits for the person's yes.

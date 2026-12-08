@@ -39,6 +39,7 @@ from nexgen_core.mcp_placement import GATEWAY
 from nexgen_core.mcp_render import http_bridge_entry, load_json_object, merge_entry, write_json_config
 from nexgen_core.paths import claude_desktop_config
 from nexgen_core.processes import windows_command_argv
+from nexgen_core.spaces import node as spaces_node
 
 logger = logging.getLogger("nexgen.render.desktop")
 
@@ -110,7 +111,7 @@ def allowed_desktop_servers(renderer: Any) -> dict[str, dict]:
 
     raw: dict = {}
     if renderer.manifest_path.is_file():
-        raw = load_mcp_manifest(renderer.manifest_path).get("servers", {}) or {}
+        raw = spaces_node.effective(load_mcp_manifest(renderer.manifest_path).get("servers", {}) or {}, renderer.manifest_path)
     allowed: dict[str, dict] = {}
     for name, srv in raw.items():
         if not isinstance(srv, dict) or srv.get("enabled") is False:
@@ -154,7 +155,7 @@ def gated_desktop_names(renderer) -> set[str]:
 
     if not renderer.manifest_path.is_file():
         return set()
-    raw = load_mcp_manifest(renderer.manifest_path).get("servers", {}) or {}
+    raw = spaces_node.effective(load_mcp_manifest(renderer.manifest_path).get("servers", {}) or {}, renderer.manifest_path)
     return {
         name for name, srv in raw.items()
         if isinstance(srv, dict) and srv.get("enabled") is not False

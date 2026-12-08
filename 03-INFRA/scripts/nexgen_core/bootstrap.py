@@ -7,8 +7,8 @@ step by hand. They had already drifted: one of them warned that jq is also
 needed by the health scripts, the other didn't. Now it exists exactly once,
 and the two installers are shells that find Python and hand off here.
 
-It goes all the way: prerequisites, vault structure, three questions, the
-profile written from the answers, the authoritative remote named, and the
+It goes all the way: prerequisites, vault structure, the questions about the
+memory, the profile written from the answers, the authoritative remote named, and the
 first alignment run — ending on one outcome, ready or what is missing and
 how to fix it. `INIT.md` stays as the richer guided path for whoever wants
 it, and as the only step that genuinely needs a conversation: offering to
@@ -57,6 +57,10 @@ from nexgen_core.first_run import (  # noqa: E402 - sys.path shim for cloned che
 from nexgen_core.first_run_report import Report, next_steps  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.memory import apply as memory_apply  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.memory import choice as memory_choice  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.memory import flow as memory_flow  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.memory import questions as memory_questions  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.paths import installed_as_package, resolve_home  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.platforms import installed_desktop_apps  # noqa: E402 - sys.path shim for cloned checkout
 
@@ -248,14 +252,11 @@ def guided_profile() -> tuple[str, str]:
     return profile, mode
 
 
-def simple_profile() -> tuple[str, str]:
-    """The one question a person can answer, and the profile it gives. Writes nothing.
-
-    Everything else (how many assistants, where the services live) has a default
-    that is right for a first day and can be changed later from the bot's chat.
-    """
-    other = _ask(t("Do you also use other computers, or a phone, with the same assistants?"), "y / N")
-    return ("MULTI" if other.startswith(("y", "s")) else "MINIMAL"), "LOCAL-ONLY"
+def profile_for(plan: memory_flow.Plan) -> tuple[str, str]:
+    """The installation profile a form of memory stands for. Everything else has a default."""
+    if plan.form in ("server", "company") or (plan.choice and plan.choice.where != memory_choice.HERE):
+        return "MULTI", "CLOUD-SERVER"
+    return "MINIMAL", "LOCAL-ONLY"
 
 
 def _sym(char: str, fallback: str, stream: object) -> str:
@@ -306,6 +307,7 @@ def _parse_bootstrap_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--local", action="store_true",
                         help=t("Same as --yes: single machine, no questions, no secrets, no remote required"))
     parser.add_argument("--root", default=None, help=t("Vault root (default: the repository folder)"))
+    memory_choice.add_options(parser)
     return parser.parse_args(argv)
 
 
@@ -367,42 +369,75 @@ def _absorb_desktop_servers(root: Path, desktop_new: list[str]) -> None:
             wire_absorbed_secrets(root, refs, masked)
 
 
+def _asks_nothing(args: argparse.Namespace) -> bool:
+    """Whether this run takes the defaults and the options as they are."""
+    return bool(args.check or args.local or args.yes or args.json
+                or (memory_choice.given(args) and not keyboard.present()))
+
+
+def _show_memory(plan: memory_flow.Plan, c: dict[str, str], report: Report) -> None:
+    print(f"\n{c['bold']}{c['cyan']}" + t("Memory: here is what I will do") + c['reset'])
+    for line in plan.lines:
+        print(safe_text("  " + line))
+    report.memory = plan.as_dict()
+
+
+def _skip_questions(root: Path, c: dict[str, str], report: Report) -> None:
+    """Nobody to answer. Do the part that needs no answers and say plainly
+    what was skipped, and which command answers every question by default."""
+    note = install_launchers(root)
+    if note:
+        print(f"\n{c['green']}{_sym('✓', '[OK]', sys.stdout)}{c['reset']} {note}")
+    print("\n" + t("Not a terminal: the questions were skipped. "
+                   "Run 'nexgen init --yes' to use the default answers."))
+    report.todo = [{"id": "init", "who": "bot", "command": "nexgen init --yes",
+                    "note": t("Uses the default answer to every question.")}]
+
+
+def _advanced_questions(
+    root: Path, args: argparse.Namespace, *, desktop_new: list[str], c: dict[str, str]
+) -> tuple[str, str, memory_flow.Plan | None]:
+    """The three fine questions. The memory changes only if its options were passed."""
+    print(f"\n{c['bold']}{c['cyan']}4 · " + t("Three questions") + c['reset'])
+    profile, mode = guided_profile()
+    if desktop_new:
+        _absorb_desktop_servers(root, desktop_new)
+    plan = memory_flow.decide(args, root, interactive=False) if memory_choice.given(args) else None
+    return profile, mode, plan
+
+
 def _choose_profile(
     root: Path, args: argparse.Namespace, *, desktop_new: list[str], c: dict[str, str], report: Report
-) -> tuple[str, str] | None:
-    if args.local or args.yes or args.json:
-        # The no-conversation install: the default answer to every question,
-        # which is what the guided path gives to someone who has nothing to add.
-        # Everything downstream is the same code, so the alignment and the final
-        # doctor verdict are identical.
-        profile, mode = "MINIMAL", "LOCAL-ONLY"
-        print(f"\n{c['bold']}{c['cyan']}4 · " + t("Local install") + c['reset'])
-    elif not keyboard.present():
-        # Nobody to answer. Do the part that needs no answers and say plainly
-        # what was skipped, and which command answers every question by default.
-        note = install_launchers(root)
-        if note:
-            print(f"\n{c['green']}{_sym('✓', '[OK]', sys.stdout)}{c['reset']} {note}")
-        print("\n" + t("Not a terminal: the questions were skipped. "
-                       "Run 'nexgen init --yes' to use the default answers."))
-        report.todo = [{"id": "init", "who": "bot", "command": "nexgen init --yes",
-                        "note": t("Uses the default answer to every question.")}]
+) -> tuple[str, str, memory_flow.Plan | None] | None:
+    asks_nothing = _asks_nothing(args)
+    if not asks_nothing and not keyboard.present():
+        _skip_questions(root, c, report)
         return None
-    elif args.advanced:
-        print(f"\n{c['bold']}{c['cyan']}4 · " + t("Three questions") + c['reset'])
-        profile, mode = guided_profile()
-        if desktop_new:
-            _absorb_desktop_servers(root, desktop_new)
+    if args.advanced and not asks_nothing:
+        profile, mode, plan = _advanced_questions(root, args, desktop_new=desktop_new, c=c)
     else:
-        print(f"\n{c['bold']}{c['cyan']}4 · " + t("One question") + c['reset'])
-        profile, mode = simple_profile()
+        # With nothing to ask, the default answer to every question is what the
+        # guided path gives to someone who has nothing to add. Everything
+        # downstream is the same code, so alignment and verdict are identical.
+        print(f"\n{c['bold']}{c['cyan']}4 · " + t("The memory") + c['reset'])
+        plan = memory_flow.decide(args, root, interactive=not asks_nothing)
+        profile, mode = profile_for(plan)
+        if args.local and plan.choice is None:  # `--local` always meant one machine, whatever this one holds
+            profile, mode = "MINIMAL", "LOCAL-ONLY"
+    if plan is not None:
+        _show_memory(plan, c, report)
+        risky = plan.choice is not None and plan.choice.where != memory_choice.HERE
+        if risky and not asks_nothing and not memory_questions.confirm(t("Go ahead?"), default=True):
+            print("  " + t("Nothing was written."))
+            return None
     print("\n  " + t("Profile:") + f" {c['bold']}{profile}{c['reset']} · "
           + t("Services:") + f" {c['bold']}{mode}{c['reset']}")
-    return profile, mode
+    return profile, mode, plan
 
 
 def _apply_setup(
-    root: Path, *, profile: str, clis: list[str], c: dict[str, str], report: Report
+    root: Path, *, profile: str, clis: list[str], c: dict[str, str], report: Report,
+    plan: memory_flow.Plan | None = None,
 ) -> tuple[bool, str]:
     print(f"\n{c['bold']}{c['cyan']}5 · " + t("Setting it up") + c['reset'])
     steps: list[tuple[str, str]] = []
@@ -414,6 +449,10 @@ def _apply_setup(
     steps.append(("profile", message))
     steps.append(("remotes", write_remotes(root, profile=profile)[1]))
     steps.append(("skills", seed_skill_manifest(root)[1]))
+    if plan is not None and plan.choice is not None:
+        steps.extend(("memory", line) for _ok, line in memory_apply.apply(plan.choice))
+        if plan.choice.company:
+            steps.append(("memory", memory_apply.company_registry(root, plan.choice)))
     browser = browser_mode.choose_headless(root)
     if browser:
         steps.append(("browser", browser))
@@ -425,7 +464,9 @@ def _apply_setup(
     # The alignment refuses to work on a vault with uncommitted changes, and
     # it is right to. These files are the vault's content, so they belong in
     # its history before the alignment looks at it.
+    spaces = [root / "03-INFRA" / "agent-universal-layer" / "mcp" / "spaces.yaml"] if plan and plan.choice and plan.choice.company else []
     steps.append(("history", commit_setup(root, [
+        *spaces,
         root / "99-INDEX" / "USER-PROFILE.md",
         root / "03-INFRA" / "agent-universal-layer" / "sync" / "remotes.yaml",
         root / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml",
@@ -443,8 +484,15 @@ def _apply_setup(
     return aligned, message
 
 
+def _print_memory_steps(plan: memory_flow.Plan | None, c: dict[str, str]) -> None:
+    for step in plan.steps if plan else []:
+        print(safe_text(f"  {c['yellow']}→{c['reset']} {step['note']}"))
+        print(safe_text(f"      {step['command']}"))
+
+
 def _report_outcome(
-    *, aligned: bool, message: str, mode: str, c: dict[str, str], report: Report, desktop_new: list[str]
+    *, aligned: bool, message: str, mode: str, c: dict[str, str], report: Report, desktop_new: list[str],
+    plan: memory_flow.Plan | None = None,
 ) -> int:
     print(safe_text(f"\n{c['bold']}{c['cyan']}6 · " + t("Where you are") + c['reset']))
 
@@ -454,8 +502,12 @@ def _report_outcome(
     count, problems = remaining_problems()
     report.problems = problems
     report.ok = aligned and count == 0
-    report.todo = next_steps(profile=report.profile, assistants=report.assistants,
-                             desktop_new=desktop_new, aligned=aligned, problems=max(count, 0))
+    memory_steps = plan.steps if plan else []
+    chosen = plan.choice if plan else None
+    report.todo = memory_steps + next_steps(
+        profile=report.profile, assistants=report.assistants, desktop_new=desktop_new, aligned=aligned,
+        problems=max(count, 0), server_url=chosen.url if chosen else "")
+    _print_memory_steps(plan, c)
 
     if report.ok:
         print(safe_text(f"  {c['green']}" + t("Ready.") + f"{c['reset']} " + t("Nothing else is required.")))
@@ -501,6 +553,9 @@ def _main_impl(argv: list[str] | None, report: Report) -> int:
         report.delegated = True
         return stopped
 
+    # Options that cannot be applied are said before anything is written.
+    preview = memory_flow.decide(args, root, interactive=False) if _asks_nothing(args) else None
+
     missing, clis, desktop_new = _run_preflight_checks(root, check=args.check)
     report.assistants = clis
     if missing:
@@ -508,6 +563,7 @@ def _main_impl(argv: list[str] | None, report: Report) -> int:
         return 1
 
     if args.check:
+        _show_memory(preview, c, report)
         print(f"\n{c['bold']}{c['cyan']}4 · " + t("Next step") + c['reset'])
         print("  " + t("Everything required is in place. Run the installer without --check."))
         report.ok = True
@@ -518,10 +574,21 @@ def _main_impl(argv: list[str] | None, report: Report) -> int:
     chosen = _choose_profile(root, args, desktop_new=desktop_new, c=c, report=report)
     if chosen is None:
         return 0
-    profile, mode = chosen
+    profile, mode, plan = chosen
     report.profile, report.services = profile, mode
-    aligned, message = _apply_setup(root, profile=profile, clis=clis, c=c, report=report)
-    return _report_outcome(aligned=aligned, message=message, mode=mode, c=c, report=report, desktop_new=desktop_new)
+    aligned, message = _apply_setup(root, profile=profile, clis=clis, c=c, report=report, plan=plan)
+    return _report_outcome(aligned=aligned, message=message, mode=mode, c=c, report=report,
+                           desktop_new=desktop_new, plan=plan)
+
+
+def _run(argv: list[str] | None, report: Report) -> int:
+    """The run, with memory options that cannot be applied answered as an error and its remedy."""
+    try:
+        return _main_impl(argv, report)
+    except memory_choice.ChoiceError as exc:
+        print(safe_text(f"{exc}\n{exc.remedy}"), file=sys.stderr)
+        report.error, report.remedy = str(exc), exc.remedy
+        return 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -533,10 +600,10 @@ def main(argv: list[str] | None = None) -> int:
     """
     report = Report()
     if "--json" not in (sys.argv if argv is None else argv):
-        return _main_impl(argv, report)
+        return _run(argv, report)
     spoken = io.StringIO()
     with contextlib.redirect_stdout(spoken):
-        code = _main_impl(argv, report)
+        code = _run(argv, report)
     if not report.delegated:  # a re-executed run prints its own object
         print(json.dumps({**report.as_dict(), "text": spoken.getvalue().splitlines()}, indent=2, ensure_ascii=False))
     return code

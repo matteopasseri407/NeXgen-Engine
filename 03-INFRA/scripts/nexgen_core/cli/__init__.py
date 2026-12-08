@@ -22,12 +22,13 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core import __version__  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.console import use_utf8  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.cli import browser_cmds, deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, orca_cmds, role_cmds, secret_cmds, skill_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import browser_cmds, deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, orca_cmds, role_cmds, secret_cmds, skill_cmds, space_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import memory_cmds  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import set_language, t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.update_channel import DEFAULT_CHANNEL, read_channel, short_head  # noqa: E402 - sys.path shim for cloned checkout
 
 #: The verb groups, in the order they appear in the help text.
-GROUPS = (engine, vault_cmds, skill_cmds, stack_cmds, deploy_cmds, module_cmds, tool_cmds, role_cmds, team_cmds, orca_cmds, secret_cmds, local_cmds, maintainer_cmds, browser_cmds)
+GROUPS = (engine, vault_cmds, skill_cmds, stack_cmds, deploy_cmds, module_cmds, tool_cmds, role_cmds, team_cmds, orca_cmds, secret_cmds, space_cmds, local_cmds, maintainer_cmds, browser_cmds, memory_cmds)
 
 
 def _version_footer() -> str:
@@ -48,7 +49,19 @@ def _version_footer() -> str:
         return ""
 
 
-class _RootParser(argparse.ArgumentParser):
+class _CommandParser(argparse.ArgumentParser):
+    """Every command's parser: a wrong verb is answered with the verbs that exist, never the retired ones."""
+
+    def _check_value(self, action, value) -> None:
+        if not isinstance(action, argparse._SubParsersAction):  # noqa: SLF001 - argparse has no public hook
+            super()._check_value(action, value)
+        elif value not in action.choices:
+            shown = ", ".join(name for name, child in action.choices.items() if not getattr(child, "retired", False))
+            message = argparse._("invalid choice: %(value)r (choose from %(choices)s)")  # type: ignore[attr-defined]
+            raise argparse.ArgumentError(action, message % {"value": value, "choices": shown})
+
+
+class _RootParser(_CommandParser):
     """The root parser prints the person's help page, not argparse's flat list of every verb."""
 
     def format_help(self) -> str:
@@ -70,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--version", action="version", version=f"NeXgen Engine {__version__}{_version_footer()}",
         help=t("Show the engine version and exit"),
     )
-    sub = parser.add_subparsers(dest="command", metavar="command", parser_class=argparse.ArgumentParser)
+    sub = parser.add_subparsers(dest="command", metavar="command", parser_class=_CommandParser)
     for group in GROUPS:
         group.register(sub)
     return parser

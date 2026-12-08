@@ -17,9 +17,9 @@ il motore può decidere da solo.
 
 ## Il percorso
 
-1. Nella cartella del Vault lancia `nexgen init --json`. Fa al massimo una domanda alla persona (ha altri computer o un
-   telefono?), trova da solo le CLI installate, lascia i moduli come sono e prepara la macchina. Se la persona non vuole
-   rispondere, `nexgen init --yes --json` non chiede niente.
+1. Nella cartella del Vault lancia `nexgen init --json`. Trova da solo le CLI installate, lascia i moduli come sono e prepara
+   la macchina. Prima chiedi tu alla persona le due cose della memoria (qui sotto) e passale come opzioni; se non vuole
+   rispondere, `nexgen init --yes --json` non chiede niente e tiene la memoria su questo computer.
 2. Leggi l'oggetto JSON che stampa. `done` dice cosa è stato fatto. `todo` dice cosa resta, nell'ordine giusto, con il
    comando di ogni passo.
 3. Per ogni voce di `todo`: dì alla persona in una riga cosa fai, chiedi il sì, lancia il comando. In genere sono
@@ -28,6 +28,16 @@ il motore può decidere da solo.
 
 Se un comando fallisce, riporta l'errore com'è e il comando da lanciare dopo. Non dire mai "fatto" se è finito con un errore.
 Prima di cominciare, `nexgen init --check` guarda cosa manca senza scrivere niente.
+
+## La memoria, in tre forme
+
+Per chi è (solo per la persona, o per un'azienda) e dove vive. `--dry-run` mostra il piano senza scrivere.
+
+- **Su questo computer** (nessun server): `nexgen init --yes --json`. Controllo: `nexgen memory status`.
+- **Su un suo server**: `nexgen init --memory server --server-url https://memory.example.com/mcp --json`. Il token lo
+  scrive la persona alla tastiera: `nexgen secret set VAULT_LIBRARY_TOKEN --this-host`. Server da preparare:
+  `nexgen init --memory new-server --json` dice i passi.
+- **Azienda**: `nexgen init --for company --memory server --server-url https://memory.example.com/mcp --company-role office --spaces administration --json`.
 
 ## Scelte fini, per chi le vuole
 
@@ -51,9 +61,9 @@ engine can decide for itself.
 
 ## The path
 
-1. In the Vault folder run `nexgen init --json`. It asks the person at most one question (do they use other computers
-   or a phone?), finds the installed CLIs by itself, leaves the modules as they are and prepares the machine. If the
-   person would rather not answer, `nexgen init --yes --json` asks nothing.
+1. In the Vault folder run `nexgen init --json`. It finds the installed CLIs by itself, leaves the modules as they are
+   and prepares the machine. First ask the person the two things about the memory (below) and pass them as options; if
+   they would rather not answer, `nexgen init --yes --json` asks nothing and keeps the memory on this computer.
 2. Read the JSON object it prints. `done` says what was done. `todo` says what is left, in the right order, with the
    command of each step.
 3. For each `todo` entry: tell the person in one line what you will do, ask for a yes, run the command. Usually these are
@@ -62,6 +72,16 @@ engine can decide for itself.
 
 If a command fails, report the error as it is and the command to run next. Never say "done" if it ended with an error.
 Before starting, `nexgen init --check` looks at what is missing and writes nothing.
+
+## The memory, in three forms
+
+Who it is for (only the person, or a company) and where it lives. `--dry-run` shows the plan and writes nothing.
+
+- **On this computer** (no server): `nexgen init --yes --json`. Check: `nexgen memory status`.
+- **On their server**: `nexgen init --memory server --server-url https://memory.example.com/mcp --json`. The person types
+  the token at the keyboard: `nexgen secret set VAULT_LIBRARY_TOKEN --this-host`. A server still to prepare:
+  `nexgen init --memory new-server --json` says the steps.
+- **Company**: `nexgen init --for company --memory server --server-url https://memory.example.com/mcp --company-role office --spaces administration --json`.
 
 ## Fine choices, for whoever wants them
 

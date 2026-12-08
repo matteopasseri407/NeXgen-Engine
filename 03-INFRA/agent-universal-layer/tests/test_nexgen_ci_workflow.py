@@ -187,3 +187,15 @@ def test_the_release_workflow_may_read_the_checks_it_judges():
     without `checks: read` got nothing back, so every required check read as not reported."""
     release = yaml.safe_load((REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
     assert release["permissions"].get("checks") in ("read", "write")
+
+
+def test_a_release_is_proved_by_an_install_from_scratch():
+    """4.0.5 shipped with e2e-install skipped: it ran only at night or by hand."""
+    gate = workflow()["jobs"]["e2e-install"]["if"]
+    assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in gate
+    assert "schedule" in gate and "workflow_dispatch" in gate
+
+
+def test_the_nightly_windows_suite_has_room_to_finish():
+    """It takes 23 to 25 minutes serially, and a limit of 25 cancelled most nights."""
+    assert workflow()["jobs"]["full-suite-windows"]["timeout-minutes"] >= 45

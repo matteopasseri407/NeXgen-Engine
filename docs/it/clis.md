@@ -10,7 +10,7 @@ dimenticanza.
 |---|---|---|---|---|---|
 | Claude Code | `~/.claude/CLAUDE.md` punta alle regole canoniche | `~/.claude.json` | `~/.claude/skills` | all'avvio, prima della compattazione, a fine sessione | |
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml` | `~/.codex/skills` e la cartella condivisa | prima della compattazione, a fine sessione | |
-| Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json` | le tre cartelle che legge | a fine sessione | nessun evento di compattazione a cui agganciarsi |
+| Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json` | le tre cartelle che legge | all'avvio (sessione nuova) e a fine sessione | nessun evento di compattazione a cui agganciarsi |
 | OpenCode | `~/.config/opencode/AGENTS.md` | `mcp.servers` della sua configurazione | `~/.agents/skills` condivisa | prima della compattazione | nessun gancio di fine turno |
 | OpenClaw | un blocco marcato in cima all'`AGENTS.md` di ogni workspace degli agenti | `mcp.servers` in `~/.openclaw/openclaw.json` | `~/.agents/skills` condivisa | nessuno | il suo plugin di guardia e tutto il resto che il motore faceva girare per lui |
 | DeepSeek Harness | `$DSH_HOME/AGENTS.md`, un collegamento alle regole canoniche | una patch per profilo, vedi sotto | `~/.agents/skills` condivisa | all'avvio (sessione ripresa) e a fine sessione, solo dove il profilo ha il ponte opzionale dei ganci | nessun guardrail; nessuna riga prima della compattazione (il ponte non ha quell'evento) |

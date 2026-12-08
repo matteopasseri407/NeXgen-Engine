@@ -12,7 +12,9 @@ from pathlib import Path
 from nexgen_core.checks.mcp_rendered import CLI_RENDER_SPECS, expected_and_rendered
 from nexgen_core.checks.mcp_shared import _allowlist_from_raw
 from nexgen_core.config import load_mcp_manifest
+from nexgen_core.deposit_env import is_secret_candidate
 from nexgen_core.i18n import t
+from nexgen_core.memory import local as memory_local
 from nexgen_core.paths import (
     antigravity_config,
     antigravity_configs,
@@ -22,6 +24,7 @@ from nexgen_core.paths import (
 )
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.spaces import node as spaces_node
 
 
 def _orphans_allowlist(manifest_path: Path) -> set[str]:
@@ -215,10 +218,9 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
     wire the value (`nexgen secret set`, which also writes the machine's file), and the
     check's job is to name it instead of letting the 401 surprise.
     """
-    del home  # manifest-level check: same answer on every machine shape
     manifest_path = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     try:
-        servers = load_mcp_manifest(manifest_path).get("servers", {}) or {}
+        servers = spaces_node.allowed(load_mcp_manifest(manifest_path).get("servers", {}) or {}, manifest_path)
     except Exception:  # noqa: BLE001 - the manifest check already reports an unreadable manifest
         return CheckOutcome(
             id="mcp.unresolved_refs",
@@ -226,7 +228,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
             message=t("The MCP manifest could not be read, so secret references were not checked."),
         )
     missing: list[str] = []
-    for name, srv in servers.items():
+    for name, srv in memory_local.without_replaced(servers, home).items():
         if not isinstance(srv, dict) or srv.get("enabled") is False:
             continue
         texts: list[str] = []
@@ -236,7 +238,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
         if "<hidden>" in blob:
             missing.append(f"{name}: <hidden> placeholder never replaced by hand")
         for var in sorted(set(_EXACT_REF_RE.findall(blob))):
-            if not os.environ.get(var):
+            if is_secret_candidate(var) and not os.environ.get(var):
                 missing.append(f"{name}: {var}")
     if missing:
         return CheckOutcome(

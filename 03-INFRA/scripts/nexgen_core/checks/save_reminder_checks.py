@@ -92,6 +92,38 @@ def _no_reminder_reasons() -> dict[str, str]:
     }
 
 
+def _without_end_reminder(home: Path) -> list[str]:
+    """The installed CLIs where nothing asks to save when a session ends: no hook, not registered, or no bridge."""
+    bare: list[str] = []
+    for runtime in REGISTRY.values():
+        name = runtime.name
+        if not runtime.is_installed(home):
+            continue
+        if "Stop" not in EXPECTED_EVENTS.get(name, ()):
+            bare.append(name)
+        elif name == "dsh":
+            from nexgen_core.runtimes.dsh_hooks import profile_states
+
+            states = profile_states(home)
+            profiles = [profile for profile, bridge, row in states if not (bridge and row)]
+            if profiles or not states:
+                bare.append(f"{name} ({', '.join(profiles)})" if profiles else name)
+        elif "Stop" not in runtime.save_reminder_events(home):
+            bare.append(name)
+    return bare
+
+
+def _end_coverage(home: Path) -> CheckOutcome:
+    """One line naming them all. A note, not a warning: for some of these there is no hook to install."""
+    bare = _without_end_reminder(home)
+    return CheckOutcome(
+        id="save_reminders.session_end",
+        severity=Severity.OK,
+        message=t("No save reminder at the end of a session on this computer: {clis}. Save by hand there.", clis=", ".join(bare))
+        if bare else t("Every installed CLI has a save reminder at the end of a session."),
+    )
+
+
 def reminder_gaps(home: Path, vault_data: Path) -> list[str]:
     """One line per installed CLI that cannot carry a save reminder; none when the reminders are off."""
     if not read_settings(vault_data).enabled:
@@ -157,4 +189,5 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
             severity=Severity.OK,
             message=t("{cli}: the save reminder is registered for {events}.", cli=runtime.name, events=", ".join(EXPECTED_EVENTS[runtime.name])),
         ))
+    outcomes.append(_end_coverage(home))
     return outcomes

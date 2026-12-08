@@ -318,8 +318,11 @@ def _print_context(vault, args) -> int:
     """Render a requested graph neighborhood."""
     try:
         result = build_context(vault, args.context, hops=max(0, args.hops), max_nodes=max(1, args.max_nodes))
-    except FileNotFoundError as exc:
-        print(t("nexgen vault map: {error}", error=exc), file=sys.stderr)
+    except FileNotFoundError:
+        print(t(
+            "nexgen vault map: there is no note '{note}'. Give its path, file name or title. To find it by a word "
+            "it contains: git -C \"{vault}\" grep -il \"<word>\" -- \"*.md\"", note=args.context, vault=vault,
+        ), file=sys.stderr)
         return 3
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))

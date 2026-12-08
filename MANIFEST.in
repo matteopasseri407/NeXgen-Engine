@@ -3,4 +3,6 @@
 include VERSION
 graft 03-INFRA/agent-universal-layer
 prune 03-INFRA/agent-universal-layer/tests
+graft 03-INFRA/deploy/vault-mcp/src
+include 03-INFRA/scripts/nexgen_core/memory/serve.py
 global-exclude __pycache__ *.pyc *.pyo

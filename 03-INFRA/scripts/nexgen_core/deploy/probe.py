@@ -14,12 +14,15 @@ to speak the protocol to; this is the deploy's own probe.
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Any
 
 from nexgen_core.errors import NexgenError
+from nexgen_core.i18n import t
 
 #: Per-request timeout. The container answers in milliseconds when it is up; a
 #: deploy waits a few seconds at most before saying the probe failed.
@@ -180,3 +183,25 @@ def probe(url: str, *, token: str | None, timeout: float = REQUEST_TIMEOUT_SECON
     except ProbeError:  # nexgen: allow reason="the acknowledgement is optional for a stateless server, and tools/list below is the proof the deploy needs"
         pass
     return tool_names(url, token=token, timeout=timeout, session=session)
+
+
+def wait_for(
+    *,
+    address: str,
+    token: str,
+    attempts: int,
+    delay: float,
+    probe_fn: Callable[..., list[str]],
+    out: Callable[[str], None],
+) -> list[str] | None:
+    """Ask the MCP protocol until it answers or the attempts run out."""
+    last = ""
+    for attempt in range(1, attempts + 1):
+        try:
+            return probe_fn(address, token=token, timeout=REQUEST_TIMEOUT_SECONDS)
+        except ProbeError as exc:
+            last = str(exc)
+        if attempt < attempts:
+            time.sleep(delay)
+    out(t("  the probe failed: {detail}", detail=last))
+    return None

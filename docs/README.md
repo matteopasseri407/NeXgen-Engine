@@ -4,7 +4,7 @@
 
 Start at the top. Each page is short and written for a person, not for a developer.
 
-1. [First start](first-start.md): install, one question, then write to your bot.
+1. [First start](first-start.md): install, choose where the memory lives, then write to your bot.
 2. [Every day, from the phone](daily-use.md): what to ask the bot, with example sentences and the command it runs.
 3. [Updating](updating.md): the engine, skills and servers made by others, approving, going back.
 4. [Team and company](team.md): the roles, setting up a company, who may read what in the Vault.
@@ -22,6 +22,8 @@ Start at the top. Each page is short and written for a person, not for a develop
 - [What gets written, and what is installed](what-gets-written.md): every file the installers and the sync create, and who owns each server and skill.
 - [Update details](upgrade.md): channels, the engine's own Python, servers on a server, and the release packages.
 - [Lazy servers](lazy-mcp.md) and [lazy skills](lazy-skills.md): how the gateway and the skill library work.
+- [Memory spaces](spaces.md): one shared memory and restricted ones, which computers get each, roles.
+- [Orca on several computers](orca-alignment.md): one file keeps plugins and bots aligned, and what stays with you.
 - [Vault access in a company](vault-company-access.md): one key per computer, spaces, who wrote what.
 - [Map of the code](codebase-map.md): its sections; a script prints one line per module.
 - [Branches and releases](agent-lanes.md): where work happens and how a release goes out.

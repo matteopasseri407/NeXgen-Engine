@@ -55,6 +55,7 @@ class SkillEntry:
     description: str = ""
     deps: dict | None = None
     source_path: Path | None = None
+    withheld: bool = False  #: the role of this computer does not carry it: no view and no catalog row
 
 
 #: A skill name is a path segment, not a path: no separators, no traversal.

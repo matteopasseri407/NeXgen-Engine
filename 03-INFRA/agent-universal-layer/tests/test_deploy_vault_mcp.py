@@ -327,11 +327,13 @@ def test_a_real_uncommitted_change_still_blocks_a_write(tmp_path):
     settings = _write_settings(tmp_path, VAULT_TOKEN="s3cret")
     vault = VaultService(settings)
     (settings.vault_root / "seed.md").write_text("# edited by hand\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match="uncommitted"):
+    with pytest.raises(RuntimeError, match="uncommitted changes in: seed.md[.]") as refused:
         vault.create_note("fresh.md", "# fresh\n")
+    assert "commits those files to keep them or restores them" in str(refused.value)
     (settings.vault_root / "seed.md").write_text("# seed\n", encoding="utf-8")
-    (settings.vault_root / "untracked note.md").write_text("mine\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match="uncommitted"):
+    (settings.vault_root / "new folder").mkdir()
+    (settings.vault_root / "new folder" / "untracked note.md").write_text("mine\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="uncommitted changes in: new folder/untracked note.md[.]"):
         vault.create_note("fresh.md", "# fresh\n")
 
 

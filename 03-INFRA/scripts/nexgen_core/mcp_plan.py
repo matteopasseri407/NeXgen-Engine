@@ -12,6 +12,7 @@ from typing import Any
 
 from nexgen_core.cli import machine_out
 from nexgen_core.config import ConfigError, load_mcp_manifest
+from nexgen_core.spaces import node as spaces_node
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, GATEWAY, GATEWAY_KIND, gateway_servers_for, place, problems
 
@@ -22,7 +23,7 @@ def _build_impl(manifest_path) -> dict[str, Any]:
     """The plan as data: rows per server, the gateway's served set per CLI, what would change, what is incoherent."""
     from nexgen_core import mcp_trials
 
-    servers = mcp_trials.overlay(load_mcp_manifest(manifest_path).get("servers", {}))
+    servers = mcp_trials.overlay(spaces_node.effective(load_mcp_manifest(manifest_path).get("servers", {}), manifest_path))
     rows = []
     for name, srv in servers.items():
         placements = {cli: place(srv, cli) for cli in CLIS}
@@ -52,25 +53,34 @@ def build(manifest_path) -> dict[str, Any]:
     return _build_impl(manifest_path)
 
 
+def installed_clis(home) -> tuple[str, ...]:
+    """The CLIs present on this computer: the only columns worth a person's screen."""
+    from nexgen_core.runtimes import REGISTRY
+
+    return tuple(cli for cli in CLIS if REGISTRY[cli].is_installed(home))
+
+
 def _render_impl(plan: dict[str, Any]) -> str:
+    clis = tuple(plan.get("installed", CLIS))
     width = max([len(r["server"]) for r in plan["rows"]] + [6])
-    head = "  " + "server".ljust(width) + "  " + "  ".join(c.ljust(11) for c in CLIS) + "  " + t("why")
+    head = "  " + "server".ljust(width) + "  " + "  ".join(c.ljust(11) for c in clis) + "  " + t("why")
     lines = [head, "  " + "-" * (len(head) - 2)]
     for r in plan["rows"]:
-        cells = "  ".join(_SYMBOL[r["cells"][cli]].ljust(11) for cli in CLIS)
+        cells = "  ".join(_SYMBOL[r["cells"][cli]].ljust(11) for cli in clis)
         note = "; ".join(r["why"]) + (f"  [{t('needs {env}', env=r['needs_env'])}]" if r["needs_env"] else "")
         if r["trial"]:
             note += f"  [{t('trial, {left} left, this machine only', left=r['trial'])}]"
         lines.append("  " + r["server"].ljust(width) + "  " + cells + "  " + note)
     lines.append("")
     lines.append(t("Served by the gateway, per CLI:"))
-    for cli in CLIS:
+    for cli in clis:
         served = ", ".join(plan["gateway"][cli]) or t("(none)")
         lines.append(f"  {cli}: {served}")
-    if plan["changes"]:
+    changes = {cli: change for cli, change in plan["changes"].items() if cli in clis}
+    if changes:
         lines.append("")
         lines.append(t("Compared with how the gateway served before it knew its CLI:"))
-        for cli, change in plan["changes"].items():
+        for cli, change in changes.items():
             if change["no_longer_served"]:
                 lines.append(f"  {cli}: " + t("no longer served: {names}", names=", ".join(change["no_longer_served"])))
             if change["newly_served"]:
@@ -83,6 +93,7 @@ def _render_impl(plan: dict[str, Any]) -> str:
 
 
 def render(plan: dict[str, Any]) -> str:
+    """The table: the CLIs `installed` names when the plan says, every CLI when it does not."""
     return _render_impl(plan)
 
 
@@ -99,6 +110,8 @@ def _main_impl(*, as_json: bool = False) -> int:
         except (ConfigError, OSError) as exc:
             error = str(exc)
         else:
+            # The JSON keeps every CLI, which the panel reads by name, and says which are here.
+            plan["installed"] = list(installed_clis(renderer.home))
             print(json.dumps(plan, indent=2, ensure_ascii=False) if as_json else render(plan))
             return 1 if plan["problems"] else 0
     if as_json:

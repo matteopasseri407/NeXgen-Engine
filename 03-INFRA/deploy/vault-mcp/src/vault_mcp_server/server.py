@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import functools
 import json
 import sys
+import threading
 import urllib.request
 from contextlib import asynccontextmanager
 from typing import Any
@@ -10,7 +10,6 @@ from urllib.parse import urlencode
 
 import uvicorn
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
@@ -18,16 +17,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
-from . import __version__
+from . import __version__, write_tools
 from .buildinfo import engine_commit
 from .clients import ClientRegistry, ClientsFileError
 from .config import Settings
-from .note_ref import resolve_note_ref
 from .security import McpSecurityMiddleware, _build_transport_security, _extract_token  # noqa: F401
-from .spaces import SpacesFileError
+from .rooms import RoomsFileError
+from .tool_support import _note_ref_for_tool, _tool_errors
 from .vault import VaultService
-
-
 
 
 def _call_semantic(settings: Settings, query: str, limit: int) -> dict[str, Any]:
@@ -43,7 +40,7 @@ SEMANTIC_HIT_KEYS = ("path", "title", "score", "snippet")
 def _filter_semantic(data: Any, allowed: Any, limit: int) -> dict[str, Any]:
     """The sidecar's answer reduced to the hits `allowed` accepts, and to nothing else of its own.
 
-    The sidecar indexes the whole vault and knows nothing of spaces. A hit counts only if it names a path
+    The sidecar indexes the whole vault and knows nothing of rooms. A hit counts only if it names a path
     the client may read; the answer is rebuilt from the query and those hits, so a total, a count or a
     field the sidecar adds cannot carry a note the client may not see. An answer of an unexpected shape
     is refused rather than passed through.
@@ -56,43 +53,6 @@ def _filter_semantic(data: Any, allowed: Any, limit: int) -> dict[str, Any]:
         if isinstance(hit, dict) and isinstance(hit.get("path"), str) and allowed(hit["path"])
     ]
     return {"query": data.get("query"), "results": hits[:limit]}
-
-
-def _note_ref_for_tool(**given: str | None) -> str:
-    """The reference the caller meant, or a `ToolError` the model can read and act on.
-
-    `resolve_note_ref` raises `ValueError` so it stays testable without the
-    MCP runtime, but the SDK answers any other exception with a bare
-    "Error executing tool <name>": the diagnostic reaches the model only as
-    the SDK's `ToolError`.
-    """
-    try:
-        return resolve_note_ref(**given)
-    except ValueError as exc:
-        raise ToolError(str(exc)) from exc
-
-
-def _tool_errors(tool):
-    """Answer a vault failure as a `ToolError` the model can read and act on.
-
-    Every message `vault.py` raises already carries the reason and the next
-    step, and it must stay free of the MCP runtime to be testable on its own.
-    The SDK turns any other exception into the bare "Error executing tool
-    <name>", so without this wrapper the model reads a failure it cannot
-    diagnose and pays for a blind retry; a `ToolError`'s text is what it
-    gets instead.
-    """
-
-    @functools.wraps(tool)
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        try:
-            return tool(*args, **kwargs)
-        except ToolError:
-            raise
-        except (OSError, ValueError, RuntimeError) as exc:
-            raise ToolError(str(exc)) from exc
-
-    return wrapper
 
 
 def create_server(settings: Settings) -> tuple[MCPServer, VaultService]:
@@ -147,8 +107,7 @@ def create_server(settings: Settings) -> tuple[MCPServer, VaultService]:
     _register_read_related(mcp, vault, READ_ONLY)
     _register_semantic(mcp, vault, settings, READ_ONLY)
     if settings.write_enabled:
-        _register_write_primary(mcp, vault, MUTATING)
-        _register_write_updates(mcp, vault, MUTATING)
+        write_tools.register(mcp, vault, MUTATING)
 
     return mcp, vault
 
@@ -256,113 +215,6 @@ def _register_semantic(mcp, vault, settings, READ_ONLY):
             return data
 
 
-def _register_write_primary(mcp, vault, MUTATING):
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def create_note(
-        content: str,
-        note_path: str | None = None,
-        note_ref: str | None = None,
-        path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Create a new Markdown note and commit it to Git. Refuses to overwrite existing notes. Takes the note's relative path under `note_path` or the same names as read_note."""
-
-        return vault.create_note(
-            note_path=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            message=message,
-        )
-
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def append_note(
-        content: str,
-        note_path: str | None = None,
-        note_ref: str | None = None,
-        path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Append Markdown content to a note, or create it if missing, then commit it to Git. Takes the note under `note_path` or the same names as read_note."""
-
-        return vault.append_note(
-            note_path=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            message=message,
-        )
-
-
-def _register_write_updates(mcp, vault, MUTATING):
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def update_note(
-        content: str,
-        expected_hash: str,
-        note_ref: str | None = None,
-        path: str | None = None,
-        note_path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Replace an existing note only when expected_hash matches the current full content hash. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`."""
-
-        return vault.update_note(
-            note_ref=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            content=content,
-            expected_hash=expected_hash,
-            message=message,
-        )
-
-    @mcp.tool(annotations=MUTATING)
-    @_tool_errors
-    def update_section(
-        content: str,
-        expected_hash: str,
-        section_heading: str | None = None,
-        section: str | None = None,
-        note_ref: str | None = None,
-        path: str | None = None,
-        note_path: str | None = None,
-        relative_path: str | None = None,
-        message: str = "",
-    ) -> dict[str, Any]:
-        """Replace ONE section of a note (its ATX heading plus body and subsections) when expected_hash matches that section's current hash from read_note's `sections`. Prefer this over update_note for surgical edits: smaller diffs, and concurrent edits to other sections stay valid. Takes the same reference names as read_note, and the heading as `section_heading` or, as read_note names it, `section`."""
-
-        return vault.update_section(
-            note_ref=_note_ref_for_tool(
-                note_ref=note_ref, path=path, note_path=note_path, relative_path=relative_path
-            ),
-            section_heading=_section_for_tool(section_heading, section),
-            content=content,
-            expected_hash=expected_hash,
-            message=message,
-        )
-
-
-def _section_for_tool(section_heading: str | None, section: str | None) -> str:
-    """`update_section` takes the heading under read_note's name too.
-
-    read_note calls it `section` and update_section `section_heading`, and a model
-    that has just read a section reuses the name it saw: that call used to fail
-    validation (seen in practice). Both name the same thing; two different values
-    are refused rather than guessed between.
-    """
-    if section_heading and section and section_heading != section:
-        raise ValueError("section_heading and section name different sections: pass one")
-    heading = section_heading or section
-    if not heading:
-        raise ValueError("update_section needs the section's heading: pass section_heading (or section)")
-    return heading
-
-
 def _health_body() -> dict[str, Any]:
     """Liveness only, and the one identity a deployment is measured by.
 
@@ -412,9 +264,10 @@ def create_app() -> Any:
     # Built here, not on the first request, so a bad clients file stops the server at start.
     registry = ClientRegistry(
         settings.clients_file,
-        known_spaces=lambda: vault.space_names(),
+        known_rooms=lambda: vault.room_names(),
         legacy_token=settings.vault_token,
         allow_legacy_token=settings.allow_legacy_token,
+        probe_token=settings.probe_token,
     )
 
     async def homepage(_: Request) -> JSONResponse:
@@ -464,8 +317,8 @@ def create_app() -> Any:
 def main() -> None:
     try:
         _serve()
-    except (ValueError, ClientsFileError, SpacesFileError) as exc:
-        # A configuration the server cannot trust (a malformed spaces or clients file among them) stops
+    except (ValueError, ClientsFileError, RoomsFileError) as exc:
+        # A configuration the server cannot trust (a malformed rooms or clients file among them) stops
         # it here with the reason, never opens it.
         print(f"ERROR: the server did not start: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc
@@ -482,7 +335,7 @@ def _serve() -> None:
             "requests. Set VAULT_TOKEN unless this is a loopback dev instance.",
             file=sys.stderr,
         )
-    uvicorn.run(
+    server = uvicorn.Server(uvicorn.Config(
         create_app(),
         host=settings.host,
         port=settings.port,
@@ -492,4 +345,25 @@ def _serve() -> None:
         # any direct client spoof X-Forwarded-Host/Proto (log poisoning and
         # origin-layer confusion); same-host proxies still work.
         forwarded_allow_ips="127.0.0.1",
-    )
+    ))
+    if settings.stop_on_stdin_close:
+        _stop_when_stdin_closes(server)
+    server.run()
+
+
+def _stop_when_stdin_closes(server: uvicorn.Server) -> None:
+    """Let the program that started this server stop it cleanly by closing its input.
+
+    For a computer that runs the server as its own child (no Docker). Windows has no signal a parent
+    can send to a child without a shared console, and killing it in the middle of a write would leave
+    the vault with an uncommitted file. Closing the input finishes the requests in hand and exits; it
+    also happens by itself when the parent dies.
+    """
+    if sys.stdin is None:
+        raise ValueError("VAULT_MCP_STOP_ON_STDIN_CLOSE needs a standard input: start the server with a pipe")
+
+    def wait() -> None:
+        sys.stdin.buffer.read()
+        server.should_exit = True
+
+    threading.Thread(target=wait, name="stop-on-stdin-close", daemon=True).start()

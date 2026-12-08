@@ -213,7 +213,17 @@ def cmd_sync(args) -> int:
         mark, text = _action_mark(act)
         print(f"  {mark} {text}")
     print(res.message)
+    orca = _orca_line()
+    if orca:
+        print(f"  {_safe_mark('!')} {orca}")
     return res.exit_code
+
+
+def _orca_line() -> str | None:
+    """One line when this computer's Orca differs from `orca.yaml`; without the file Orca is not even asked."""
+    from nexgen_core.orca_align import sync_line
+
+    return sync_line(resolve_vault_data())
 
 
 def _sync_json(run) -> int:
@@ -232,6 +242,9 @@ def _sync_json(run) -> int:
     # A warning or an error is something the cycle reported, not something it changed.
     changed = any(not (is_error(act) or is_warning(act)) for act in res.actions_taken)
     payload = {"changed": changed, "actions": actions, "message": res.message}
+    orca = _orca_line()
+    if orca:
+        payload["orca"] = orca
     return machine_out.finish(
         code, payload, error=res.message or machine_out.first_line(err),
         remedy=t("Run 'nexgen doctor' to see what is wrong, fix it, then run 'nexgen sync' again."),
@@ -252,6 +265,8 @@ def cmd_plan(args) -> int:
         print(t("Plan for {vault} (engine {version}, branch {branch}, commit {commit})",
                 vault=plan.vault, version=plan.engine_version,
                 branch=plan.branch or "?", commit=plan.commit or "?"))
+        if plan.memory:
+            print(safe_text(f"  {plan.memory['message']}"))
         for note in plan.git_notes:
             print(f"  git: {note}")
         if plan.drift:
@@ -273,8 +288,9 @@ def cmd_plan(args) -> int:
 
 def cmd_init(args) -> int:
     from nexgen_core import bootstrap
+    from nexgen_core.memory import choice as memory_choice
 
-    argv: list[str] = []
+    argv: list[str] = memory_choice.forwarded(args)
     if getattr(args, "check", False):
         # `init --check` used to drop the flag and run the real installation.
         argv.append("--check")

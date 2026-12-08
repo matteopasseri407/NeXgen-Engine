@@ -33,9 +33,15 @@ dello stesso modello. Un `use` di un ALTRO modello mentre il primo è occupato e
 una riga ("in uso da ... fino alle ..."), a meno di `--force`. Un modello morto o un uso scaduto non tengono niente.
 Codici: 0 fatto, 1 fallito, 2 dichiarazione o argomenti sbagliati, 3 rifiutato (occupato, o un altro `use` in corso).
 
+## Cosa è garantito
+
+Un modello alla volta è garantito solo per chi passa da `nexgen local use`. Il blocco non ferma un modello avviato a
+mano o da un altro programma, e non ferma nemmeno quello rimasto acceso dopo la scadenza dell'uso. Questi vengono
+solo segnalati: da `nexgen local status` e da `nexgen doctor`.
+
 ## La regola per un bot su un modello locale
 
 Primo passo di ogni turno: `nexgen local use <nome> --json`. Se è rifiutato, dillo alla persona e non insistere.
 
-Il doctor controlla il file solo se esiste: valido, programmi di avvio trovati, nessuna coppia che risponde insieme.
+Il doctor controlla il file solo se esiste: valido, programmi di avvio trovati, nessuna coppia che risponde insieme e nessun modello che risponde fuori dal blocco.
 Log di ogni modello: `~/.local/state/nexgen/local-lane/models/<nome>.log`.
