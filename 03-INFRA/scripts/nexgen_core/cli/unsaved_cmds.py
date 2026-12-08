@@ -60,7 +60,10 @@ def _list(args, state: Path) -> int:
     for e in sessions:
         print(t("  {id}  {date}  {calls} tool calls  {folder}", id=e["id"], date=str(e.get("since", ""))[:10],
                 calls=e.get("calls", "?"), folder=e.get("cwd", "")))
+        if not e.get("transcript"):
+            print(t("    log: kept by {cli} itself, session {session}", cli=e.get("cli", "?"), session=e.get("session", "?")))
+            continue
         line = "    log: {path}" if e["log_present"] else "    log: {path} (no longer there)"
-        print(t(line, path=e.get("transcript", "")))
+        print(t(line, path=e["transcript"]))
     print(t("After writing to the Vault what one produced, close it: nexgen vault unsaved --done <id>"))
     return 0

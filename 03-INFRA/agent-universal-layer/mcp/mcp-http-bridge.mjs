@@ -7,7 +7,7 @@
  * environment variable. This wrapper derives an environment-only header and
  * gives mcp-remote a no-space placeholder argument that it expands itself.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -17,6 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 const EXACT_PACKAGE = /^mcp-remote@\d+\.\d+\.\d+$/;
 const HEADER_ENV = 'NEXGEN_MCP_AUTH_HEADER';
+//: How long the child gets to leave by itself, once at each step, before the next and harder one.
+const GRACE_MS = 2000;
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 
 /**
  * Add the headers MCP revision 2026-07-28 requires but mcp-remote never sends.
@@ -172,29 +175,96 @@ function launch(url, shim, packagePin, env) {
   const command = npmCli ? process.execPath : 'npm';
   const commandArgs = npmCli ? [npmCli, ...args] : args;
   // windowsHide matters when the MCP client started this wrapper with no console: without
-  // it Windows opens a visible one for the child. The inherited streams are unaffected.
-  const child = spawn(command, commandArgs, { stdio: 'inherit', env, windowsHide: true });
+  // it Windows opens a visible one for the child. The input goes through the wrapper, not
+  // straight to the child: that is how it learns the client is gone. Outside Windows the child
+  // leads its own process group, so npm and the mcp-remote it starts are stopped together.
+  const child = spawn(command, commandArgs, {
+    stdio: ['pipe', 'inherit', 'inherit'], env, windowsHide: true, detached: process.platform !== 'win32',
+  });
+  supervise(child, shim, packagePin);
+}
 
-  const forward = (signal) => child.kill(signal);
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
-    process.on(signal, forward);
+function killTree(child, signal) {
+  if (!child.pid)
+    return;
+  if (process.platform === 'win32') {
+    if (child.exitCode === null && child.signalCode === null)
+      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    // the whole group has already left
+  }
+}
+
+/** Requests in flight and open event streams would keep the process alive: they are cut. */
+function closeShim(shim) {
+  shim.close();
+  shim.closeAllConnections();
+}
+
+/**
+ * Tie the child to the client: when the wrapper's input closes, or it is told to stop, the child
+ * is asked to leave and then made to. A client that ended its session left four of these running
+ * for a day, because nothing but the child's own exit ever ended the wrapper.
+ */
+function supervise(child, shim, packagePin) {
+  let stopping = null;  // null while running, else the signal received ('' for a closed input)
+  let timer;
+  const escalate = (steps) => {
+    const [signal, ...rest] = steps;
+    timer = setTimeout(() => {
+      closeShim(shim);
+      killTree(child, signal);
+      if (rest.length)
+        escalate(rest);
+    }, GRACE_MS);
+  };
+  const stop = (signal) => {
+    if (stopping !== null)
+      return;
+    stopping = signal;
+    if (signal) {
+      closeShim(shim);
+      killTree(child, signal);
+      escalate(['SIGKILL']);
+    } else {
+      child.stdin.end();
+      escalate(['SIGTERM', 'SIGKILL']);
+    }
+  };
+
+  child.stdin.on('error', () => {});  // a child that left first: its exit is handled below
+  process.stdin.pipe(child.stdin);
+  for (const event of ['end', 'close', 'error'])
+    process.stdin.on(event, () => stop(''));
+  for (const signal of STOP_SIGNALS)
+    process.on(signal, stop);
+
   child.on('error', (error) => fail(`unable to launch ${packagePin}: ${error.message}`));
   child.on('exit', (code, signal) => {
-    shim.close();
-    if (signal) {
+    clearTimeout(timer);
+    closeShim(shim);
+    process.stdin.destroy();  // an input still open would keep the wrapper alive
+    if (stopping !== null)
+      killTree(child, 'SIGKILL');  // whatever the child left behind in its group
+    const ended = stopping === null ? signal : stopping;  // none after a closed input
+    if (ended) {
       // Set a truthful exit code BEFORE re-signaling self: if the signal
       // has a default "ignore" disposition in this wrapper (SIGPIPE is
       // SIG_IGN in Node), the re-signal is a no-op and the process then
       // exits via an emptied event loop -- exitCode is what makes that
       // death report the child's fate instead of a fake 0.
-      process.exitCode = 128 + (os.constants.signals[signal] ?? 0);
-      // The forwarding handler above would swallow a re-signal to self.
+      process.exitCode = 128 + (os.constants.signals[ended] ?? 0);
+      // The handler above would swallow a re-signal to self.
       // Detach it first so the signal reaches the default handler and
       // actually terminates the wrapper (previously: orphaned wrapper).
-      process.removeListener(signal, forward);
-      process.kill(process.pid, signal);
+      process.removeListener(ended, stop);
+      process.kill(process.pid, ended);
     } else {
-      process.exitCode = code ?? 1;
+      process.exitCode = stopping === '' ? 0 : code ?? 1;
     }
   });
 }

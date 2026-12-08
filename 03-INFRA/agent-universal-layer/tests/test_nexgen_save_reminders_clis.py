@@ -208,7 +208,7 @@ def test_opencode_gets_a_plugin_directory_for_compaction_and_the_switch_removes_
 
     assert (plugin / "index.mjs").read_bytes() == (HOOKS / "opencode-save-reminder-plugin.mjs").read_bytes()
     assert json.loads((plugin / "nexgen-save-reminder.config.json").read_text(encoding="utf-8"))["enabled"] is True
-    assert "plugin" in action and rt.save_reminder_events(home) == ("compaction",)
+    assert "plugin" in action and rt.save_reminder_events(home) == ("compaction", "Stop")
     assert rt.install_save_reminders(home, HOOKS, ON) is None
 
     assert "removed" in rt.install_save_reminders(home, HOOKS, OFF)
