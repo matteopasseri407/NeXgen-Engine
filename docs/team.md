@@ -75,7 +75,6 @@ repository or the server reads everything in it.
   of a space, or the access rules of a room.
 - Without spaces, the model is one profile and one Vault per person or per small team that fully trusts itself: no per-person secrets,
   no per-person audit. Several people on one shared server back end means full mutual trust. See [SECURITY.md](../SECURITY.md).
-- The licence is PolyForm Noncommercial 1.0.0, and no commercial licence is offered ([COMMERCIAL.md](../COMMERCIAL.md)).
-  Trying it inside a company is fine; running it as part of paid work is not covered.
+- The licence is PolyForm Noncommercial 1.0.0: noncommercial use is free. Use inside a company or for paid work needs a written agreement with the author; see [COMMERCIAL.md](../COMMERCIAL.md) for how to ask.
 - The older "Team members" list in `99-INDEX/USER-PROFILE.md` (who owns which skills, with `AGENT_TEAM_MEMBER`) still
   works and is described in [lazy-skills.md](lazy-skills.md). It routes skills; it is not a security boundary.

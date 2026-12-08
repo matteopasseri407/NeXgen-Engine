@@ -21,6 +21,10 @@ Regole per chi traduce:
 from __future__ import annotations
 
 MESSAGES: dict[str, str] = {
+    "{name} is still running with no use on record: `nexgen local stop` frees the card":
+        "{name} è ancora acceso e non risulta nessun uso: `nexgen local stop` libera la scheda",
+    "{name} is still running, its use ended {minutes} min ago: `nexgen local stop` frees the card":
+        "{name} è ancora acceso, il suo uso è finito da {minutes} min: `nexgen local stop` libera la scheda",
     "Show the engine version and exit": "Mostra la versione del motore ed esce",
     # --- Il referto ---------------------------------------------------------
     "Problems detected that need your attention:": "Cose che richiedono la tua attenzione:",
@@ -2109,8 +2113,6 @@ MESSAGES: dict[str, str] = {
     # --- Modelli locali: uno alla volta ---
     "No local models are declared: create {path} (an example is in docs/local-models.md)":
         "Nessun modello locale dichiarato: crea {path} (un esempio è in docs/local-models.md)",
-    "`models` must be a non-empty list of models":
-        "`models` deve essere un elenco non vuoto di modelli",
     "Model #{index} must be a mapping with name, start, health and opencode_model":
         "Il modello n. {index} deve essere una voce con name, start, health e opencode_model",
     "Model #{index} needs a `name` of letters, digits, dots, dashes or underscores":
@@ -3692,6 +3694,205 @@ MESSAGES: dict[str, str] = {
         'Non è stato scritto niente.',
     "The company's spaces are worked out once the engine's libraries are installed.":
         "Gli spazi dell'azienda vengono calcolati dopo l'installazione delle librerie del motore.",
+    # Local models served by llama.cpp.
+    '{count} local models declared, {running} answer and fit the card together':
+        '{count} modelli locali dichiarati, {running} rispondono e stanno insieme sulla scheda',
+    'Model file not found for: {names}':
+        'File del modello non trovato per: {names}',
+    'Correct the `model` path of those models in {path}':
+        'Correggi il percorso `model` di quei modelli in {path}',
+    'The port of these models is taken by something else: {names}':
+        'La porta di questi modelli è occupata da qualcos’altro: {names}',
+    'Free the port, or give the model another `port` in {path}':
+        'Libera la porta, oppure dai al modello un’altra `port` in {path}',
+    '  local models: {line}':
+        '  modelli locali: {line}',
+    'Correct the command; `nexgen local <verb> --help` lists the options':
+        'Correggi il comando; `nexgen local <verbo> --help` elenca le opzioni',
+    'Declare a model with `nexgen local add <name> --model <file>`':
+        'Dichiara un modello con `nexgen local add <nome> --model <file>`',
+    'Correct the declaration file; docs/local-models.md shows a valid example':
+        'Correggi il file di dichiarazione; docs/local-models.md mostra un esempio valido',
+    'Edit the declaration file by hand':
+        'Modifica a mano il file di dichiarazione',
+    'Run `nexgen local list` and use a declared name':
+        'Esegui `nexgen local list` e usa un nome dichiarato',
+    'Try again after the time shown':
+        'Riprova dopo l’ora indicata',
+    'Try again in a minute':
+        'Riprova fra un minuto',
+    'Stop that model yourself, then run `nexgen local status`':
+        'Ferma tu quel modello, poi esegui `nexgen local status`',
+    'Read the last log lines, correct the declaration and try again':
+        'Leggi le ultime righe del log, correggi la dichiarazione e riprova',
+    'Give the path of a GGUF file that exists on this machine':
+        'Indica il percorso di un file GGUF che esiste su questa macchina',
+    'Lower `ctx` or `gpu_layers`, or use a smaller model file':
+        'Riduci `ctx` o `gpu_layers`, oppure usa un file di modello più piccolo',
+    'Free the port, or give this model another `port`':
+        'Libera la porta, oppure dai a questo modello un’altra `port`',
+    'Run `nexgen local stop` first':
+        'Prima esegui `nexgen local stop`',
+    'Run `nexgen local remove <name>` first, or pick another name':
+        'Prima esegui `nexgen local remove <nome>`, oppure scegli un altro nome',
+    '{names} answer at the same time and need {need} GB of video memory, more than the card gives: run `nexgen local use <name>` to keep what fits':
+        '{names} rispondono insieme e chiedono {need} GB di memoria video, più di quanta ne dà la scheda: esegui `nexgen local use <nome>` per tenere ciò che ci sta',
+    '`models` must be a list of models':
+        '`models` deve essere un elenco di modelli',
+    '`{field}` must be a number of gigabytes':
+        '`{field}` deve essere un numero di gigabyte',
+    "Model '{name}': {problem}":
+        "Modello '{name}': {problem}",
+    'Pick the model {model} on the card.':
+        'Scegli il modello {model} sulla scheda di proposta.',
+    'opencode: yes, one local provider per model ({names}), never the default':
+        'opencode: sì, un fornitore locale per modello ({names}), mai predefinito',
+    'codex: yes, one provider per model, never the default; choose it with `codex -c model_provider=nexgen-local-<name> -m <name>`':
+        'codex: sì, un fornitore per modello, mai predefinito; si sceglie con `codex -c model_provider=nexgen-local-<nome> -m <nome>`',
+    "claude, claude-desktop: no, they speak Anthropic's API, and pointing them elsewhere replaces their own models":
+        'claude, claude-desktop: no, parlano l’API di Anthropic, e puntarli altrove sostituisce i loro modelli',
+    'antigravity: no, it has no setting for another model server':
+        'antigravity: no, non ha un’impostazione per un altro server di modelli',
+    'openclaw, dsh: no, the engine writes no provider there':
+        'openclaw, dsh: no, il motore non vi scrive fornitori',
+    "codex: {names} have a context below {tokens} tokens, too small for Codex's own instructions":
+        'codex: {names} hanno un contesto sotto {tokens} token, troppo piccolo per le istruzioni di Codex',
+    '{path} updated for {name}. Run `nexgen sync` to bring it into the CLIs.':
+        '{path} aggiornato per {name}. Esegui `nexgen sync` per portarlo nelle CLI.',
+    'Dry run: {path} would change for {name}':
+        'Prova a vuoto: {path} cambierebbe per {name}',
+    'A model name is made of letters, digits, dots, dashes or underscores':
+        'Il nome di un modello è fatto di lettere, cifre, punti, trattini o trattini bassi',
+    "Model '{name}' is declared already":
+        "Il modello '{name}' è già dichiarato",
+    '{name}: the model file {path} does not exist':
+        '{name}: il file del modello {path} non esiste',
+    "Unknown preset '{name}'; presets: {known}":
+        "Preset sconosciuto '{name}'; preset: {known}",
+    '{name} is running: stop it before taking it out':
+        '{name} è acceso: fermalo prima di toglierlo',
+    'No local models are declared.':
+        'Nessun modello locale dichiarato.',
+    'context size in tokens':
+        'dimensione del contesto in token',
+    'layers kept on the video card':
+        'strati tenuti sulla scheda video',
+    'video memory the model takes, in GB':
+        'memoria video occupata dal modello, in GB',
+    'sampling values of a model family: {known}':
+        'valori di campionamento di una famiglia di modelli: {known}',
+    'one more argument for llama-server (repeatable: --arg=--flag)':
+        'un argomento in più per llama-server (ripetibile: --arg=--opzione)',
+    'take a model out of the declaration (the file stays)':
+        'toglie un modello dalla dichiarazione (il file resta)',
+    'show the declared models (starts and asks nothing)':
+        'mostra i modelli dichiarati (non avvia e non interroga niente)',
+    '`{field}` must be a whole number from {low} to {high}':
+        '`{field}` deve essere un numero intero da {low} a {high}',
+    '`sampling` must give numbers for: {names}':
+        '`sampling` deve dare numeri per: {names}',
+    '`{field}` must be text':
+        '`{field}` deve essere testo',
+    'unknown fields: {fields}':
+        'campi sconosciuti: {fields}',
+    '`engine` must be {engine}':
+        '`engine` deve essere {engine}',
+    '`model` (the GGUF file) and `port` are required':
+        '`model` (il file GGUF) e `port` sono obbligatori',
+    '`args` must be a list of arguments, not a single string':
+        '`args` deve essere un elenco di argomenti, non una stringa unica',
+    '{path} is laid out in a way nexgen will not rewrite: edit it by hand':
+        '{path} è scritto in un modo che nexgen non riscrive: modificalo a mano',
+    '{name}: port {port} is already taken by another program':
+        '{name}: la porta {port} è già occupata da un altro programma',
+    '{name}: the program {program} was not found':
+        '{name}: il programma {program} non è stato trovato',
+    '{name} declares {need} GB of video memory and the card has {card} GB':
+        '{name} dichiara {need} GB di memoria video e la scheda ne ha {card}',
+    'who serves the model (default llama.cpp)':
+        'chi serve il modello (predefinito llama.cpp)',
+    'Strata: the saved profile to start (`strata profile list`)':
+        'Strata: il profilo salvato da avviare (`strata profile list`)',
+    '`profile` is required: `strata profile list` shows the saved ones':
+        '`profile` è obbligatorio: `strata profile list` mostra quelli salvati',
+    '`api_key_env` is the NAME of an environment variable, never the key itself':
+        "`api_key_env` è il NOME di una variabile d'ambiente, mai la chiave",
+    "{name}: the declaration says {key} {declared}, the program's own settings say {actual} ({source})":
+        '{name}: la dichiarazione dice {key} {declared}, le impostazioni del programma dicono {actual} ({source})',
+    '{name} context {ctx} from {source}':
+        '{name} contesto {ctx} da {source}',
+    "Save the model's settings in Strata or Unsloth Studio, and check {path}":
+        'Salva le impostazioni del modello in Strata o Unsloth Studio e controlla {path}',
+    "Take those fields out of {path}: the program's own settings are used":
+        'Togli quei campi da {path}: valgono le impostazioni del programma',
+    'No Unsloth API key in the environment for: {names}':
+        "Nessuna chiave API di Unsloth nell'ambiente per: {names}",
+    'Create an API key in Unsloth Studio and set it in the variable named by `api_key_env`':
+        'Crea una chiave API in Unsloth Studio e mettila nella variabile indicata da `api_key_env`',
+    'Pins the bot to {model}. Write nothing private to it before this is done.':
+        'Fissa il bot su {model}. Non scrivergli niente di privato prima che sia fatto.',
+    '{name} ({engine}): context {ctx} tokens, from {source}':
+        '{name} ({engine}): contesto {ctx} token, da {source}',
+    '{names}: no CLI gets a provider; talk to them in Strata or Unsloth Studio':
+        '{names}: nessuna CLI riceve un fornitore; si parla con loro in Strata o Unsloth Studio',
+    '{names}: OpenCode only carries the chat (adapter, tools off, never the default); Codex gets none':
+        '{names}: OpenCode porta solo la chat (adattatore, strumenti spenti, mai predefinito); Codex non riceve nulla',
+    "--ctx, --gpu-layers, --preset and --arg are llama.cpp's: {engine} runs with the settings saved in its own program":
+        '--ctx, --gpu-layers, --preset e --arg sono di llama.cpp: {engine} gira con le impostazioni salvate nel suo programma',
+    'declare a model served by llama.cpp, Strata or Unsloth on this machine':
+        'dichiara un modello servito da llama.cpp, Strata o Unsloth su questa macchina',
+    'llama.cpp: the GGUF file; Unsloth: repo:QUANT as Studio lists it; Strata: leave out':
+        'llama.cpp: il file GGUF; Unsloth: repo:QUANT come lo elenca Studio; Strata: ometti',
+    "port on 127.0.0.1 (llama.cpp: the first free from 8080; Strata: the profile's; Unsloth: 8888)":
+        'porta su 127.0.0.1 (llama.cpp: la prima libera da 8080; Strata: quella del profilo; Unsloth: 8888)',
+    "Strata, Unsloth: NAME of the variable holding the server's key":
+        'Strata, Unsloth: NOME della variabile che contiene la chiave del server',
+    'llama-server, strata or unsloth to run (default: the one on PATH)':
+        'llama-server, strata o unsloth da eseguire (predefinito: quello nel PATH)',
+    ', context {ctx} from {source}':
+        ', contesto {ctx} da {source}',
+    'Install the engine, or give the full path of llama-server, strata or unsloth in `program`':
+        'Installa il motore, oppure indica in `program` il percorso completo di llama-server, strata o unsloth',
+    "Open Strata or Unsloth Studio, save the model's settings there, and check `profile` or `model`":
+        'Apri Strata o Unsloth Studio, salva lì le impostazioni del modello e controlla `profile` o `model`',
+    '{name} is still loaded after Unsloth was asked to unload it':
+        '{name} è ancora caricato dopo la richiesta di scaricarlo a Unsloth',
+    'Unsloth answered the load but {name} is not loaded':
+        'Unsloth ha risposto al caricamento ma {name} non è caricato',
+    '{name} could not be loaded by Unsloth: {error}':
+        'Unsloth non ha potuto caricare {name}: {error}',
+    "Model '{name}': `chat` can only be `{value}`":
+        "Modello '{name}': `chat` può essere solo `{value}`",
+    "Model '{name}': `bot` must be the name of the bot, as text":
+        "Modello '{name}': `bot` deve essere il nome del bot, in testo",
+    '{name}: the variable {variable} with the Unsloth API key is not set':
+        '{name}: la variabile {variable} con la chiave API di Unsloth non è impostata',
+    "Strata profile '{profile}' cannot be read from {path} ({error})":
+        "Il profilo Strata '{profile}' non si legge da {path} ({error})",
+    'Unsloth Studio has no readable saved settings for {model} in {path} ({error})':
+        'Unsloth Studio non ha impostazioni salvate leggibili per {model} in {path} ({error})',
+    '`model` is required: the repository and quant as Unsloth Studio lists them, `repo:QUANT`':
+        '`model` è obbligatorio: repository e quantizzazione come li elenca Unsloth Studio, `repo:QUANT`',
+    'Unsloth refused the load (HTTP {code})':
+        'Unsloth ha rifiutato il caricamento (HTTP {code})',
+    'The Unsloth server exited with code {code}':
+        'Il server di Unsloth è uscito con codice {code}',
+    'The Unsloth server did not answer within {seconds} seconds':
+        'Il server di Unsloth non ha risposto entro {seconds} secondi',
+    '{bot}: the provider rules in {path} let other providers back in':
+        '{bot}: le regole sui fornitori in {path} riammettono altri fornitori',
+    '{count} local bots, each pinned to a model of this computer':
+        '{count} bot locali, ognuno fissato su un modello di questo computer',
+    '{bot} answers from the cloud ({model}), not from a model of this computer':
+        '{bot} risponde dal cloud ({model}), non da un modello di questo computer',
+    '{bot} has no model pinned: it can answer from the cloud instead of the local model':
+        '{bot} non ha un modello fissato: può rispondere dal cloud invece che dal modello locale',
+    'Put nothing private there.':
+        'Non metterci niente di privato.',
+    'Declare `chat: opencode-adapter` for its model in local-models.yaml, then run `nexgen sync` (docs/local-models.md)':
+        'Dichiara `chat: opencode-adapter` per il suo modello in local-models.yaml, poi esegui `nexgen sync` (docs/local-models.md)',
+    '{name}: process {pid} is not the one nexgen started, or cannot be checked: nothing was closed and its record was removed':
+        '{name}: il processo {pid} non è quello avviato da nexgen, o non si può verificare: non è stato chiuso niente e la sua riga è stata tolta',
     'Not published, still waiting here: {files}. Publish each one by name: nexgen vault push <file>':
         'Non pubblicati, restano qui in attesa: {files}. Pubblicali uno per uno con il nome: nexgen vault push <file>',
     'Would stay here, publish by name ({count}):':

@@ -1,0 +1,98 @@
+"""`nexgen orca plan` proposes one bot per declared model, and the doctor says what would stop a model."""
+# ruff: noqa: F811
+from __future__ import annotations
+
+import json
+import shlex
+import socket
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
+
+from nexgen_core.checks.local_models_checks import check_local_models  # noqa: E402
+from nexgen_core.report import Severity  # noqa: E402
+
+
+def _declare(world, monkeypatch, *rows: dict) -> None:
+    declared = world.tmp_path / "local-models.yaml"
+    monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(declared))
+    declared.write_text(json.dumps({"models": list(rows)}), encoding="utf-8")
+
+
+def _llama(world, name: str, port: int, **more) -> dict:
+    model = world.tmp_path / f"{name}.gguf"
+    model.write_bytes(b"GGUF")
+    return {"name": name, "engine": "llama.cpp", "program": sys.executable, "model": str(model), "port": port, **more}
+
+
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def test_each_declared_model_gets_the_card_of_its_own_bot(world, capsys, monkeypatch):
+    _declare(world, monkeypatch, _llama(world, "tiny", _free_port()), _llama(world, "other", _free_port()))
+    world.set(bots=[_bot("local-other@pc-1")])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = {s["id"]: s for s in json.loads(out)["steps"]}
+    assert (steps["local-bot:tiny"]["status"], steps["local-bot:tiny"]["who"]) == ("todo", "bot")
+    assert steps["local-bot:other"]["status"] == "done"
+    command = shlex.split(steps["local-bot:tiny"]["command"])
+    assert command[:4] == ["orca", "bot", "create", "--offer"]
+    assert command[command.index("--name") + 1] == "Local tiny pc-1"
+    assert command[command.index("--agent") + 1] == "opencode"
+    rules = command[command.index("--does") + 1]
+    for rule in ("`nexgen local status --json`", "`nexgen local use tiny --json`",
+                 "Save durable facts to the Vault without being asked", "Secrets never go in chat",
+                 "nexgen-local-tiny/tiny"):
+        assert rule in rules, rule
+    assert not any(args[:2] == ["bot", "create"] for args in world.calls())  # a plan proposes nothing by itself
+
+
+def test_no_declaration_no_bot_step(world, capsys, monkeypatch):
+    monkeypatch.delenv("NEXGEN_LOCAL_MODELS", raising=False)
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert not any(s["id"].startswith("local") for s in json.loads(out)["steps"])
+
+
+def test_the_doctor_names_a_missing_model_file(world, monkeypatch):
+    row = _llama(world, "tiny", _free_port())
+    row["model"] = str(world.tmp_path / "gone.gguf")
+    _declare(world, monkeypatch, row)
+
+    outcome = check_local_models()
+
+    assert outcome.severity == Severity.WARN and "gone.gguf" in outcome.message
+
+
+def test_the_doctor_names_a_missing_program(world, monkeypatch):
+    _declare(world, monkeypatch, _llama(world, "tiny", _free_port()) | {"program": "no-such-llama-server"})
+
+    outcome = check_local_models()
+
+    assert outcome.severity == Severity.WARN and "no-such-llama-server" in outcome.message
+
+
+def test_the_doctor_says_when_something_else_holds_a_models_port(world, monkeypatch):
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        _declare(world, monkeypatch, _llama(world, "tiny", other.getsockname()[1]))
+
+        outcome = check_local_models()
+
+    assert outcome.severity == Severity.WARN and "taken by something else" in outcome.message
+
+
+def test_the_doctor_is_green_on_a_model_that_is_down_with_a_free_port(world, monkeypatch):
+    _declare(world, monkeypatch, _llama(world, "tiny", _free_port()))
+
+    assert check_local_models().severity == Severity.OK

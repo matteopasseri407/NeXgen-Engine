@@ -135,8 +135,8 @@ def visible_commands(root: argparse.ArgumentParser) -> list[tuple[tuple[str, ...
                     found.append((sub, child))
 
     walk(root, ())
-    # `local` hands its words to the lane's own parser: its three verbs are the visible commands.
+    # `local` hands its words to the lane's own parser: its model verbs are the visible commands.
     lane = next(a for a in lane_parser()._actions if isinstance(a, argparse._SubParsersAction))
     found = [item for item in found if item[0] != ("local",)]
-    found += [(("local", name), lane.choices[name]) for name in ("status", "use", "stop")]
+    found += [(("local", name), lane.choices[name]) for name in ("status", "use", "stop", "add", "remove", "list")]
     return found

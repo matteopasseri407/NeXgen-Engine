@@ -17,6 +17,7 @@ from nexgen_local import cli
 #: Every verb the lane offers. A new verb is added here on purpose.
 EXPECTED_COMMANDS = [
     "drive-propose", "drive-upload", "drive-mcp", "status", "use", "stop",
+    "add", "remove", "list",
 ]
 
 #: Verbs retired on 2026-10-24, plus the lane's own evaluation surface retired

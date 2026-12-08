@@ -7,7 +7,8 @@ from typing import Any
 
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc, remove_jsonc_top_level_value, set_jsonc_top_level_value
-from nexgen_core.mcp_render import merge_entry
+from nexgen_core.mcp_render import local_providers, merge_entry
+from nexgen_core import local_chat
 from nexgen_core.opencode_compat import supports_v2
 
 #: The per-server keys this renderer writes. Anything else in an existing entry is the
@@ -204,6 +205,7 @@ def _persist_config(
     drop_engine_websearch: bool,
     write: bool,
     drop_v2_permissions: bool = False,
+    providers: tuple[str, dict] | None = None,
 ) -> None:
     """JSONC-aware write of the merged config, preserving file comments."""
     if write:
@@ -219,6 +221,8 @@ def _persist_config(
                 content = remove_jsonc_top_level_value(content, "permissions")
             if drop_engine_websearch:
                 content = remove_jsonc_top_level_value(content, "websearch")
+            if providers:
+                content = set_jsonc_top_level_value(content, *providers)
         else:
             # File missing or empty: no comments to preserve.
             content = json.dumps(existing, indent=2) + "\n"
@@ -254,6 +258,9 @@ def render(renderer, write: bool = False) -> tuple[bool, str]:
         permissions = []
         old_permissions = []
     drop_engine_websearch = _finalize_state(existing, mcp_config, mcp_servers, tools_cfg, permissions)
+    providers = local_providers.opencode_change(existing, local_providers.declared(renderer.home), supports_v2())
+    if providers:
+        existing[providers[0]] = providers[1]
     _persist_config(
         renderer,
         cfg_file,
@@ -267,5 +274,7 @@ def render(renderer, write: bool = False) -> tuple[bool, str]:
         drop_engine_websearch,
         write,
         drop_v2_permissions=drop_v2_permissions,
+        providers=providers,
     )
+    local_chat.write_locks(renderer, supports_v2(), write)
     return True, t("OpenCode configuration updated")
