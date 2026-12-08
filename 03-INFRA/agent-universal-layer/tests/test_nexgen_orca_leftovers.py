@@ -3,6 +3,7 @@
 Orca is the pretend one of `test_nexgen_orca_clean` and the processes are a table the test
 writes: closing is replaced, so nothing on this computer is ever signalled.
 """
+# ruff: noqa: F811 - the imported fixture is asked for by name, as every test parameter
 from __future__ import annotations
 
 import json
