@@ -6,7 +6,7 @@ Add-ons are separate projects that work well with NeXgen and Orca. The engine do
 
 ## Telegram bridge
 
-[orca-telegram-bridge](https://github.com/matteopasseri407/orca-telegram-bridge) lets you talk to a bot of Orca from Telegram: you ask for a read whenever you want, with no open ports, and only one account is admitted.
+[orca-telegram-bridge](https://github.com/matteopasseri407/orca-telegram-bridge) lets you talk to a bot of Orca from Telegram: the bridge polls Telegram itself, so no port has to be opened on the computer, and it answers one allowed account only.
 
 NeXgen itself does not send or read Telegram messages: that separate project does.
 

@@ -6,7 +6,7 @@ I componenti aggiuntivi sono progetti separati che lavorano bene con NeXgen e co
 
 ## Ponte Telegram
 
-[orca-telegram-bridge](https://github.com/matteopasseri407/orca-telegram-bridge) ti permette di parlare a un bot di Orca da Telegram: chiedi una lettura quando vuoi, senza porte aperte, e un solo account è ammesso.
+[orca-telegram-bridge](https://github.com/matteopasseri407/orca-telegram-bridge) ti permette di parlare a un bot di Orca da Telegram: il ponte interroga Telegram da sé, quindi non serve aprire porte sul computer, e risponde a un solo account ammesso.
 
 Il motore di NeXgen, da solo, non manda e non legge messaggi su Telegram: lo fa quel progetto separato.
 
