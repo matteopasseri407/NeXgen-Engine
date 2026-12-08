@@ -39,6 +39,27 @@ What stops the gateway's children: a CLI that goes away closes the gateway's inp
 exit with it (tested). A gateway killed outright, by the OOM killer or `kill -9`, cannot clean up after itself and
 leaves its backends running until you stop them by hand.
 
+## Looking inside, and mounting a server directly
+
+A CLI's own server list shows only `lazy-mcp`. This shows what is behind it:
+
+```bash
+nexgen mcp plan --inside          # one short line per server; --json for a bot
+nexgen mcp exposure <name> eager  # mount it directly; "lazy" puts it back behind the gateway
+```
+
+Each server carries how many calls it got and when it was last called, "never used on this machine since <day of the
+first log line>", the variables it lacks (by name), and what it is for when the entry has a `description` or an engine
+module names it. The counts come from the gateway's log of this machine only: another computer has its own, and calls
+to a server mounted directly in a CLI do not pass through the gateway, so they are not counted. No server is started
+to build the view. Its tool names appear once the gateway has listed them (they are noted in `lazy-mcp-tools.json`,
+beside the log); until then only the tools already loaded or called are named.
+
+`mcp exposure` writes the manifest like `mcp target` does (`--dry-run`, `--json`, a backup). `eager` means the
+server's tools enter every session of every CLI that has it. It refuses to put `lazy-mcp` or `vault-library` behind
+the gateway, to switch on a server that is off, and any move that would break the plan. Nothing is ever removed by
+the view.
+
 ## Adding a server, and trying one first
 
 `nexgen mcp add` puts a new server behind the gateway, for every CLI. That is the default, and the manifest is what
@@ -136,7 +157,7 @@ annotations, which come from a server you do not control: the manifest has to sa
 acknowledging that the call changes state, not your approval. Your approval is your CLI's prompt for `lazy_mutate`,
 which a bypass posture removes by design, so under bypass the audit log is the only record.
 
-Every load, call and refusal is appended to `~/.local/state/lazy-mcp-audit.jsonl`, under `NEXGEN_HOME` or
+Every load, call and refusal (names only, never arguments) is appended to `~/.local/state/lazy-mcp-audit.jsonl`, under `NEXGEN_HOME` or
 `XDG_STATE_HOME` when set.
 
 ## What a server is given

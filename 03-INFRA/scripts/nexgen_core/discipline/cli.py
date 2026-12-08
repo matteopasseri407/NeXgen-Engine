@@ -9,6 +9,7 @@ from pathlib import Path
 from . import gates
 from .config import Config, ConfigError, load, load_gate
 from .health import report, run_smoke
+from .leaks import check_leaks
 from .gitutil import STAGED, Change, GitError, files_at, fork_point, git, parents, repo_root, resolve_base
 from .shellgate import check_shell
 from .sizes import split_queue
@@ -57,8 +58,13 @@ def cmd_check(args: argparse.Namespace, per_commit: bool = False) -> int:
 
 
 def cmd_gate(args: argparse.Namespace) -> int:
-    if (refused := _engine_repo_refusal(repo_root(Path.cwd()))):
+    root = repo_root(Path.cwd())
+    if (refused := _engine_repo_refusal(root)):
         return refused
+    # Before the proofs: it takes seconds, and a refused commit has to be remade anyway.
+    if not args.staged and (leaked := check_leaks(root, resolve_base(root, args.base), args.head or "HEAD")):
+        print(gates.render(gates.Outcome(violations=leaked)))
+        return 1
     return cmd_check(args, per_commit=True)
 
 

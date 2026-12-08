@@ -17,6 +17,8 @@ di te: il motore propone una scheda per ogni bot, e il bot esiste quando premi *
 | council | Council | Tre consiglieri di fornitori diversi, solo su richiesta, con il costo detto prima. |
 | local | Local | Dati delicati e lavori leggeri sul modello di questo computer. |
 
+Il comando `nexgen council` non esiste più. Il pacchetto `council` propone tre bot di fornitori diversi, e discutono in una chat di gruppo di Orca, non nel terminale.
+
 I ruoli sono file in `03-INFRA/agent-universal-layer/team/roles/`. Ogni ruolo lavora allo stesso modo: non cambia niente
 fuori dalla chat finché non lo dici, salva nel Vault i fatti durevoli senza che glielo si chieda, e non mette mai un
 segreto in chat.
@@ -32,6 +34,21 @@ segreto in chat.
    su ogni scheda. Un secondo giro non propone niente di ciò che esiste già.
 5. **Il bot Machine.** Chiedigli lo stato: una riga, poi al massimo cinque righe di numeri. Chiedigli di preparare Orca e
    percorre `nexgen orca plan`, chiedendo prima di ogni passo.
+
+### A lavoro finito
+
+Chiedi al bot Machine di sparecchiare. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
+prova, e perché ognuno degli altri resta. Dopo il tuo sì, `--apply` toglie quelli che si possono togliere, uno alla
+volta: nessuno dentro (nessun worker, nessun agente), nessun processo in corso che usi la cartella (la riga lo nomina), niente fuori dai commit, nessun file
+ignorato che andrebbe perso, e il contenuto già in `origin/developer` (o nel ramo predefinito), anche quando un commit lì
+ha esattamente gli stessi file, come dopo un ramo ricomposto in un commit solo. La chat di un worker concluso resta
+elencata e conta come nessuno solo se Orca ha rilasciato tutti i suoi compiti, non tiene un processo per lei e da allora
+non vi è successo niente; ogni altra chat trattiene il workspace, e così quello aperto sullo schermo. Un messaggio
+scritto e non ancora inviato non si vede. Non forza mai, non
+cancella rami, non ferma processi e non tocca il workspace principale né quelli di cartella. Un terminale con la shell
+dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un altro utente, o con privilegi elevati, non
+si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
+su un computer.
 
 Per ogni altro computer ripeti i passi da 1 a 3 e il 5. Il Coordinator sta sul server, quindi a una workstation vengono
 offerti il Developer e un bot Machine col nome di quel computer.

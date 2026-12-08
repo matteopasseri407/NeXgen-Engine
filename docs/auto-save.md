@@ -60,7 +60,7 @@ back only what the engine added. `save_reminder_tool_calls` in the same file cha
 ## An existing installation
 
 An installation made before this rule does not receive it on its own: the doctor reads the copy of the rules in your
-Vault. It warns with `bootstrap.rules_newer`, listing the lines missing and printing the one command that saves your file as `AGENTS.before-core.md`, takes the
+Vault. It warns with `bootstrap.rules_newer`, naming the rules missing, giving the lines to add, and printing the one command that saves your file as `AGENTS.before-core.md`, takes the
 engine's `instructions/AGENTS.md` and its rule list, and leaves you to put your own lines back. Your own file is never
 overwritten by the engine.
 

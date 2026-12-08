@@ -2,9 +2,14 @@
 
 Critical code never ships without a test in the same commit, and a commit titled `fix...:` that changes code must
 show its tests failing on the parent's code and passing on its own, so a test that passes by construction (or
-never runs) is caught. The title is the trigger for the proof; the critical-code rule applies whatever the title
+never runs) is caught. With pytest, a run counts only when it concluded (see `pytest_report`): a process closed
+from outside also exits non-zero, so it is run once more and then refused. The title is the trigger for the proof; the critical-code rule applies whatever the title
 says. A change that only touches comments, docstrings or blank lines changes no behaviour, so it is not a code
-change here and asks for no test.
+change here and asks for no test. A proof that came out green is remembered (see `memory`), so the same two
+trees are not run again at the next push. Commits are judged a few at a time (`NEXGEN_GATE_JOBS`, 2 by default,
+so several agents pushing at once do not swamp the machine), and each one reports a line as it is settled.
+A pytest proof run starts only once it has one of the computer's seats for heavy runs (`heavy_slots`): the
+wait has its own limit, and running out of it is reported as a busy computer, never as a failing test.
 """
 from __future__ import annotations
 
@@ -14,20 +19,30 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from fnmatch import fnmatch
 from pathlib import Path
 
 from ..files import atomic_write_text
+from . import memory, pytest_report
 from .config import Config
 from .essence import differs_in_code
-from .gitutil import git, show
+from .gitutil import git, show, unpublished
 from .violations import CODE_EXT, SHELL_EXT, TEST_PATH, Violation
 
+from nexgen_core import heavy_slots
 from nexgen_core.processes import no_window_kwargs
 
 FIX = re.compile(r"^fix(\([^)]*\))?!?:", re.IGNORECASE)
 NO_TEST = re.compile(r'nexgen:\s*no-test\s+reason="[^"]{10,}"')
 TIMEOUT = 600
+#: How long a proof run may wait for a seat, before and apart from its TIMEOUT.
+SLOT_WAIT = heavy_slots.MAX_WAIT_SECONDS
+JOBS = 2
+#: git edits the repository's list of worktrees on add and remove: one at a time.
+WORKTREES = threading.Lock()
 NO_TESTS_RAN = 5  # pytest: everything collected was skipped or deselected
 #: Environment keys that point git at the outer repository. A proof runs another
 #: revision's tests: when this tool is started by a git hook (a push from a
@@ -51,19 +66,6 @@ def _child_env() -> dict[str, str]:
     }
 
 
-def _commits(root: Path, base: str, head: str) -> list[str]:
-    """Commits that no remote has yet: published history was judged when it was pushed.
-
-    `--not --remotes`, not `^origin/main`: a rewrite of history leaves old
-    commits unreachable from the branch they came from while they are still on a
-    remote, and judging those again asked 181 already published commits for
-    their tests and blocked a push (2026-10-17).
-    """
-    is_commit = git(root, "rev-parse", "--verify", "-q", f"{base}^{{commit}}", check=False).strip()
-    return git(root, "rev-list", "--reverse", "--no-merges", f"{base}..{head}" if is_commit else head,
-               "--not", "--remotes").split()
-
-
 def _touched(root: Path, commit: str) -> list[tuple[str, str | None]]:
     """(path, previous path if moved) for every file the commit added, changed or moved."""
     out = git(root, "diff-tree", "-r", "-M", "--name-status", "--diff-filter=AMR", f"{commit}^", commit)
@@ -75,37 +77,95 @@ def _run(root: Path, rev: str, tests: list[str], command: str, new_tests_from: s
     argv = shlex.split(command, posix=os.name != "nt")
     if argv[0] in ("python", "python3"):
         argv[0] = sys.executable
+    if pytest_report.is_pytest(argv):
+        argv += pytest_report.PLAIN
     with tempfile.TemporaryDirectory() as tmp:
-        tree = Path(tmp) / "tree"
-        git(root, "worktree", "add", "--detach", str(tree), rev)
+        tree = Path(tmp) / f"t{Path(tmp).name[-8:]}"  # git names its record after this folder: keep it unique
+        with WORKTREES:
+            git(root, "worktree", "add", "--detach", str(tree), rev)
         try:
             for test in tests:  # the commit's tests, whichever code they run against
                 (tree / test).parent.mkdir(parents=True, exist_ok=True)
                 atomic_write_text(tree / test, git(root, "show", f"{new_tests_from}:{test}"))
-            return subprocess.run([*argv, *tests], cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                  timeout=TIMEOUT, env=_child_env(), stdin=subprocess.DEVNULL, **no_window_kwargs())
+            return _in_a_seat([*argv, *tests], tree, new_tests_from)
         finally:
-            git(root, "worktree", "remove", "--force", str(tree), check=False)
+            with WORKTREES:
+                git(root, "worktree", "remove", "--force", str(tree), check=False)
+
+
+def _in_a_seat(argv: list[str], tree: Path, commit: str) -> subprocess.CompletedProcess:
+    """Run the tests holding a seat if they are pytest's; the TIMEOUT starts once the seat is held.
+
+    The seat is marked in the child's environment only: two commits are judged in this one
+    process, and each of its runs needs a seat of its own.
+    """
+    env, seat = _child_env(), None
+    if pytest_report.is_pytest(argv):
+        seat = heavy_slots.take_slot(heavy_slots.slot_dir(), lambda line: _say(f"{commit[:8]} {line}"), env,
+                                     max_wait=SLOT_WAIT, required=True)
+    try:
+        return subprocess.run(argv, cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=TIMEOUT, env=env, stdin=subprocess.DEVNULL, **no_window_kwargs())
+    finally:  # a run that dies or is killed for its TIMEOUT gives the seat back too
+        heavy_slots.release_slot(seat, env)
 
 
 def _tail(done: subprocess.CompletedProcess) -> str:
     return " | ".join((done.stdout + done.stderr).strip().splitlines()[-3:])
 
 
-def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> str | None:
-    """None when the tests fail before the change and pass after it; otherwise why that was not shown."""
-    try:
-        after = _run(root, commit, tests, command, commit)
-        if after.returncode == NO_TESTS_RAN:
-            return "its tests were all skipped here (a missing optional dependency?), so nothing was proved"
-        if after.returncode:
-            return f"its tests do not pass after the fix, or the runner is missing (exit {after.returncode}: {_tail(after)})"
-        before = _run(root, f"{commit}^", tests, command, commit)
-    except (OSError, subprocess.TimeoutExpired) as err:
-        return f"could not run `{command}` ({err})"
+def _run_to_the_end(root: Path, rev: str, tests: list[str], command: str, commit: str) -> subprocess.CompletedProcess:
+    """One run of the commit's tests on `rev`, repeated once when pytest did not conclude."""
+    done = _run(root, rev, tests, command, commit)
+    if not pytest_report.is_pytest(command.split()) or pytest_report.concluded(done):
+        return done
+    _say(f"{commit[:8]} not concluded (exit {done.returncode}, no pytest summary): running it once more")
+    return _run(root, rev, tests, command, commit)
+
+
+def _closed(done: subprocess.CompletedProcess, side: str) -> str:
+    return (f"its test run {side} the fix did not conclude, twice: pytest ended without its summary, so the process "
+            f"was closed from outside or never ran, and nothing was proved (exit {done.returncode}: {_tail(done)})")
+
+
+def _verdict(after: subprocess.CompletedProcess, before: subprocess.CompletedProcess, pytest_run: bool) -> str | None:
+    """What two finished runs show: None when the tests failed before the change."""
     if before.returncode == 0:
         return "its tests also pass on the code before the fix, so they prove nothing about the bug. Write a test that fails without the fix"
+    if pytest_run and not pytest_report.concluded(before):
+        return _closed(before, "before")
+    if pytest_run and not pytest_report.failed(before):
+        return f"nothing failed on the code before the fix (exit {before.returncode}: {_tail(before)}), so nothing was proved"
     return None
+
+
+def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> str | None:
+    """None when the tests fail before the change and pass after it; otherwise why that was not shown."""
+    key = memory.proof_key(root, commit, tests, command)
+    if key and memory.remembers(key):
+        _say(f"{commit[:8]} already proven green on these trees: not run again")
+        return None
+    _say(f"{commit[:8]} running its tests, after and before the fix: {' '.join(Path(t).name for t in tests)}")
+    pytest_run = pytest_report.is_pytest(command.split())
+    try:
+        after = _run_to_the_end(root, commit, tests, command, commit)
+        if after.returncode == NO_TESTS_RAN:
+            return "its tests were all skipped here (a missing optional dependency?), so nothing was proved"
+        if after.returncode and pytest_run and not pytest_report.concluded(after):
+            return _closed(after, "after")
+        if after.returncode:
+            return f"its tests do not pass after the fix, or the runner is missing (exit {after.returncode}: {_tail(after)})"
+        before = _run_to_the_end(root, f"{commit}^", tests, command, commit)
+    except heavy_slots.SlotsBusy as busy:
+        return (f"this computer was busy, this is not a test result: {busy}, so its tests were not run; push again "
+                f"when it is quieter ({heavy_slots.SLOTS_VAR}=0 skips the wait)")
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return f"could not run `{command}` ({err})"
+    problem = _verdict(after, before, pytest_run)
+    # Remembered only when both runs said it in pytest's own words; another runner is asked every time.
+    if not problem and key and pytest_run and pytest_report.concluded(after) and pytest_report.failed(before):
+        memory.remember(key)
+    return problem
 
 
 def _differs_in_code(root: Path, commit: str, paths: list[str]) -> set[str]:
@@ -117,31 +177,60 @@ def _differs_in_code(root: Path, commit: str, paths: list[str]) -> set[str]:
             if differs_in_code(show(root, f"{commit}^:{path}"), show(root, f"{commit}:{path}"))}
 
 
-def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violation]:
-    found: list[Violation] = []
+def _judge(root: Path, cfg: Config, commit: str) -> Violation | None:
+    """Why this one commit is refused, or None."""
     escape = 'or write `nexgen: no-test reason="..."` in the commit message if no test is possible'
-    for commit in _commits(root, base, head):
-        if not git(root, "rev-parse", "--verify", "-q", f"{commit}^", check=False).strip():
-            continue
-        message = git(root, "show", "-s", "--format=%B", commit)
-        if NO_TEST.search(message):
-            continue
-        subject = message.split("\n", 1)[0]
-        touched = _touched(root, commit)
-        tests = [p for p, _ in touched if TEST_PATH.search(p) and p.lower().endswith(CODE_EXT)]
-        code = [p for p, _ in touched if p.lower().endswith(CODE_EXT + SHELL_EXT) and not TEST_PATH.search(p)]
-        critical = [p for p, old in touched if p in code and is_critical(cfg, p, old)]
-        is_fix_title = bool(FIX.match(subject))
-        # A comment, a docstring or a blank line changes nothing a test could prove.
-        written = _differs_in_code(root, commit, code if is_fix_title else critical)
-        code = [p for p in code if p in written]
-        critical = [p for p in critical if p in written]
-        label = f"commit {commit[:8]} ({subject[:50]})"
-        is_fix = is_fix_title and bool(code)  # a fix to tests, docs or config has no code to prove
-        if (is_fix or critical) and not tests:
-            what = "a fix needs a test that fails before it and passes after" if is_fix else "critical code changed without a test in the same commit"
-            found.append(Violation(label, f"{what}; add it, {escape}", "regress"))
-        elif is_fix and cfg.test_command and (py := [t for t in tests if t.endswith(".py")]):
-            if (problem := _proof_problem(root, commit, py, cfg.test_command)):
-                found.append(Violation(label, problem, "regress"))
-    return found
+    message = git(root, "show", "-s", "--format=%B", commit)
+    if NO_TEST.search(message):
+        return None
+    subject = message.split("\n", 1)[0]
+    touched = _touched(root, commit)
+    tests = [p for p, _ in touched if TEST_PATH.search(p) and p.lower().endswith(CODE_EXT)]
+    code = [p for p, _ in touched if p.lower().endswith(CODE_EXT + SHELL_EXT) and not TEST_PATH.search(p)]
+    critical = [p for p, old in touched if p in code and is_critical(cfg, p, old)]
+    is_fix_title = bool(FIX.match(subject))
+    # A comment, a docstring or a blank line changes nothing a test could prove.
+    written = _differs_in_code(root, commit, code if is_fix_title else critical)
+    code = [p for p in code if p in written]
+    critical = [p for p in critical if p in written]
+    label = f"commit {commit[:8]} ({subject[:50]})"
+    is_fix = is_fix_title and bool(code)  # a fix to tests, docs or config has no code to prove
+    if (is_fix or critical) and not tests:
+        what = "a fix needs a test that fails before it and passes after" if is_fix else "critical code changed without a test in the same commit"
+        return Violation(label, f"{what}; add it, {escape}", "regress")
+    if is_fix and cfg.test_command and (py := [t for t in tests if t.endswith(".py")]):
+        if (problem := _proof_problem(root, commit, py, cfg.test_command)):
+            return Violation(label, problem, "regress")
+    return None
+
+
+def _jobs() -> int:
+    value = os.environ.get("NEXGEN_GATE_JOBS", "").strip()
+    return max(1, int(value)) if value.isdecimal() else JOBS
+
+
+def _say(line: str) -> None:
+    """Progress goes to stderr: the verdict on stdout stays what it was."""
+    print(f"gate: {line}", file=sys.stderr, flush=True)
+
+
+def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violation]:
+    commits = [c for c in unpublished(root, base, head, "--no-merges")
+               if git(root, "rev-parse", "--verify", "-q", f"{c}^", check=False).strip()]
+    if not commits:
+        return []
+    total, jobs, started = len(commits), _jobs(), time.monotonic()
+    _say(f"judging {total} commit(s), up to {jobs} at a time")
+    found: dict[str, Violation | None] = {}
+    pool = ThreadPoolExecutor(max_workers=jobs)
+    try:
+        running = {pool.submit(_judge, root, cfg, commit): commit for commit in commits}
+        for done in as_completed(running):
+            commit = running[done]
+            found[commit] = done.result()
+            subject = git(root, "show", "-s", "--format=%s", commit).strip()[:50]
+            _say(f"{len(found)}/{total} {commit[:8]} {'REFUSED' if found[commit] else 'ok'} ({subject}); "
+                 f"{total - len(found)} left, {time.monotonic() - started:.0f}s so far")
+    finally:  # an interrupted or broken run starts nothing more
+        pool.shutdown(wait=True, cancel_futures=True)
+    return [violation for commit in commits if (violation := found[commit])]

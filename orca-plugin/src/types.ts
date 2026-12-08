@@ -115,6 +115,26 @@ export type Strumenti = {
   checked: boolean
 }
 
+/** Un server dietro lazy-mcp, come lo dice `mcp plan --inside --json`: solo nomi, mai valori. */
+export type GatewayServer = {
+  name: string
+  purpose: string | null
+  /** null quando su questa macchina non c'è un registro: l'uso non si sa. */
+  calls: number | null
+  loads: number | null
+  lastUsed: string | null
+  missingEnv: string[]
+  tools: string[]
+  /** `listed`: l'elenco letto dal gateway. `used`: solo quelli già caricati o chiamati. */
+  toolsSource: 'listed' | 'used' | null
+  directClis: string[]
+}
+
+export type Gateway = { ok: true; since: string | null; servers: GatewayServer[] } | { ok: false; message: string }
+
+/** Cosa il pannello chiede per spostare un server tra il gateway e il montaggio diretto. */
+export type ExposureInput = { name: string; exposure: 'eager' | 'lazy' }
+
 /** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */
 export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on: boolean }
 

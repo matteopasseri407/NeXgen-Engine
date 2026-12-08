@@ -77,6 +77,10 @@ mechanical pin through `nexgen vault push` (historical name `vault-push`) before
 the `agent-sync` launcher (`agent-sync apply`, the historical name `nexgen sync` also answers to), compares the doctor
 before and after, and never stashes, resets or rolls back user work on its own.
 
+In a separate data clone it first fast-forwards the Vault to what other computers published. A Vault that cannot reach
+its remote, or that has commits of its own while the remote has others, stops the update before anything is installed
+and says what to run. A pin the remote refuses is reported with git's own reason and taken back, commit and file.
+
 Before merging, it verifies the release tag's signature against the signers pinned in the copy you already have
 installed (see [SECURITY.md](../SECURITY.md)). A wrong signature, or one by a key that copy does not pin, stops the
 update in every mode with exit `70`. A release it cannot verify at all, because there is no signature or no verification

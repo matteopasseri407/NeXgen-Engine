@@ -14,6 +14,7 @@ import site
 import stat
 import subprocess
 import sys
+import uuid
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,7 +35,7 @@ REAL_SCRIPTS = REAL_VAULT / "03-INFRA" / "scripts"
 if str(REAL_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(REAL_SCRIPTS))
 
-from nexgen_core import scratch  # noqa: E402 - the engine has to be importable before its tests run
+from nexgen_core import heavy_slots, scratch  # noqa: E402 - the engine has to be importable before its tests run
 
 #: pytest's temporary trees move outside the home on Windows, before the first
 #: `tmp_path` exists. The gateway watches the home with one recursive handle, and
@@ -45,6 +46,31 @@ scratch.apply_to_pytest()
 #: installed by `pip --user` the interpreter finds them through the home, so name the base here.
 #: A test that builds a child's environment from nothing has to pass this variable on.
 os.environ.setdefault("PYTHONUSERBASE", site.getuserbase())
+
+#: This computer's seats for heavy runs, resolved before any test redirects the home.
+SLOT_DIR = heavy_slots.slot_dir()
+_SLOT = pytest.StashKey[object]()
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """One seat per run: the xdist controller takes it, its workers and a collect-only run do not."""
+    config = session.config
+    if hasattr(config, "workerinput") or config.option.collectonly:
+        return
+    reporter = config.pluginmanager.get_plugin("terminalreporter")
+
+    def say(line: str) -> None:
+        if reporter is None:
+            print(line, file=sys.__stderr__, flush=True)
+            return
+        reporter.write_line(line)
+        reporter._tw.flush()  # noqa: SLF001 - a piped run must show the line while it waits
+
+    config.stash[_SLOT] = heavy_slots.take_slot(SLOT_DIR, say)
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    heavy_slots.release_slot(config.stash.get(_SLOT, None))
 
 SENTINEL_NAME = ".b1-sandbox-sentinel"
 
@@ -112,6 +138,10 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
         "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
     ):
         monkeypatch.delenv(key, raising=False)
+    # The gate remembers green proofs in the user's state folder, and two fixture
+    # repositories with the same content ask the same question: each test gets its own.
+    monkeypatch.delenv("NEXGEN_GATE_MEMORY", raising=False)
+    monkeypatch.setenv("NEXGEN_GATE_MEMORY_DIR", str(tmp_path_factory.getbasetemp() / f"gate-memory-{uuid.uuid4().hex}"))
     # The suite runs against git as CI has it: no global or system config. A
     # maintainer's `commit.gpgsign = true` made every fixture commit try to sign
     # with a key the fixture's throwaway keyring does not have, and failed only

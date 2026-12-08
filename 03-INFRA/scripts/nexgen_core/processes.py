@@ -59,6 +59,20 @@ def powershell_literal(text: str) -> str:
     return "'" + "".join(ch * 2 if ch in _POWERSHELL_QUOTES else ch for ch in text) + "'"
 
 
+def is_store_python(interpreter: str) -> bool:
+    """Whether this interpreter is the Microsoft Store's, directly or as the base of a venv.
+
+    Windows keeps those under a `WindowsApps` folder and can close all their processes at once.
+    A venv's own python.exe is elsewhere, so its `pyvenv.cfg` is read for the Python it stands on.
+    """
+    paths = [interpreter]
+    config = Path(interpreter).parent.parent / "pyvenv.cfg"
+    if config.is_file():
+        lines = config.read_text(encoding="utf-8", errors="replace").splitlines()
+        paths += [line.partition("=")[2] for line in lines if line.partition("=")[0].strip() == "home"]
+    return any("windowsapps" in path.strip().lower().replace("\\", "/").split("/") for path in paths)
+
+
 def split_command_line(command: str) -> list[str]:
     """A typed command line as argv for this platform.
 
@@ -140,6 +154,41 @@ def _has_console() -> bool:
 
     windll = getattr(ctypes, "windll", None)  # absent off Windows, where only a test says "nt"
     return windll is not None and bool(windll.kernel32.GetConsoleCP())
+
+
+#: Set to "0" to keep heavy work at normal priority.
+LOW_PRIORITY_VAR = "NEXGEN_LOW_PRIORITY"
+_BELOW_NORMAL, _IDLE = 0x00004000, 0x00000040
+_POSIX_NICENESS = 10
+
+
+def lower_priority() -> bool:
+    """Put this process below normal priority, so heavy work leaves the computer usable.
+
+    Children inherit it: Windows hands a below-normal class down to what a process starts,
+    POSIX hands down the niceness. Skipped in CI and when `NEXGEN_LOW_PRIORITY=0`. False
+    when nothing was changed on purpose or the system refused; it is never an error.
+    """
+    switch = os.environ.get(LOW_PRIORITY_VAR, "").strip()
+    if switch == "0" or (not switch and os.environ.get("CI")):
+        return False
+    try:
+        if os.name != "nt":
+            os.nice(max(0, _POSIX_NICENESS - os.nice(0)))  # relative: a nested run must not sink further
+            return True
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.GetPriorityClass.argtypes = [wintypes.HANDLE]
+        kernel32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        process = kernel32.GetCurrentProcess()
+        if kernel32.GetPriorityClass(process) == _IDLE:
+            return False  # already lower than what is asked for
+        return bool(kernel32.SetPriorityClass(process, _BELOW_NORMAL))
+    except (OSError, AttributeError):  # nexgen: allow reason="a system that refuses leaves the work at normal priority"
+        return False
 
 
 def no_window_kwargs() -> dict[str, Any]:

@@ -31,8 +31,10 @@ running: `--background` does not start it.
 
 The old way started a separate Chrome on port 9222 with a profile of its own. It is gone, with `agent-chrome`,
 `nexgen tool chrome`, the Windows task "NeXgen Agent Chrome" and the Playwright wrapper. The next sync removes the
-`agent-chrome` launcher and the task by itself. The old debug profile folder stays on disk: delete it if you want
-the space back, nothing reads it. Log in again in your own Chrome if you only had the sessions in the debug profile.
+`agent-chrome` launcher and the task by itself. On Linux your menu entries that ran `agent-chrome` (Chrome, web apps)
+are rewritten to start Chrome with that same profile and no debug port, with a copy of each beside it; `nexgen doctor`
+names the ones it could not decide. The old debug profile folder stays on disk: those entries still use it, so delete
+it only if none of yours does. Log in again in your own Chrome if you only had the sessions in the debug profile.
 
 ## A server with no screen
 

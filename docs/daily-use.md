@@ -16,6 +16,8 @@ engine's commands, which never ask questions and answer in a form a bot reads, a
 | "Are the third-party skills up to date?" | `nexgen skills update --check --json` |
 | "Are the third-party servers up to date?" | `nexgen mcp update --check --json` |
 | "Which servers does Codex have?" | `nexgen mcp plan --json` |
+| "What is inside lazy-mcp?" / "What do I never use?" | `nexgen mcp plan --inside --json` |
+| "Mount that server directly." | `nexgen mcp exposure <name> eager --dry-run --json`, then without; `lazy` puts it back |
 | "Turn the filesystem server off for Codex." | `nexgen mcp target filesystem --cli codex off --json` |
 | "Which skills are installed?" | `nexgen skill list --json` |
 | "Turn that skill off for OpenCode." | `nexgen skill target <name> --cli opencode off --json` |
@@ -35,6 +37,7 @@ engine's commands, which never ask questions and answer in a form a bot reads, a
 | "What did the sync set aside?" | `nexgen vault quarantine --json`; to delete one, `--delete <branch> --yes` |
 | "Use that remote for the Vault." | `nexgen config authoritative_remote <name> --dry-run --json`, then without |
 | "Set up Orca." | `nexgen orca plan --json`, then each step |
+| "Clear the table." | `nexgen orca clean --json`, then `nexgen orca clean --apply --json` |
 | "Propose the team." | `nexgen team plan --json`, then `nexgen team offer` |
 | "Use the local model." | `nexgen local use <name> --json` |
 
