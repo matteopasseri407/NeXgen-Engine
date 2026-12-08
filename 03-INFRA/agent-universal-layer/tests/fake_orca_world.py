@@ -38,6 +38,9 @@ elif args[:2] == ["bot", "create"]:
     if scenario.get("create") == "refuse":
         print(json.dumps({"ok": False, "error": {"code": "invalid_argument", "message": "Run this from a bot's chat."}}))
         sys.exit(1)
+    if scenario.get("create") == "fail":
+        print(json.dumps({"ok": False, "error": {"code": "runtime_error", "message": "The runtime is busy."}}))
+        sys.exit(1)
     ok({"offered": True})
 elif args[:2] == ["automations", "list"]:
     ok({"automations": scenario.get("automations", [])})

@@ -17,6 +17,10 @@ of any engine release.
 - `nexgen space list|show|add|remove|grant|revoke` and `nexgen role assign|unassign`; `nexgen doctor` checks each space's token; `nexgen plan --json` lists this computer's spaces.
 - One `vault-mcp` instance per memory space (`nexgen deploy vault-mcp [--space]`), one token per computer (read or read-write), a single write door on each space repository, an optional `bot` on write tools (server 0.6.0).
 - The notes server can run without Docker and stops when its starter closes its input (`VAULT_MCP_STOP_ON_STDIN_CLOSE`).
+- `orca.yaml`, beside the MCP manifest, names the Orca plugins and bots each computer should have, by computer or role.
+- `nexgen orca apply` offers the missing bots and prints the commands for the rest; it never installs, updates or enables a plugin and removes nothing.
+- `nexgen orca plan` lists what is missing, extra or different, and `nexgen sync` and `nexgen doctor` say it in one line.
+- `nexgen doctor` says what the bots do not see when the Orca service has a configuration folder of its own (`XDG_CONFIG_HOME`), and prints the links.
 
 ### Changed
 
