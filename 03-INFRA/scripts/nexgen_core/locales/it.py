@@ -4021,4 +4021,16 @@ MESSAGES: dict[str, str] = {
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':
         'Il contrario: esce 0 solo se il fornitore ha finito la quota',
+    '{where}: only {allowed} are understood':
+        '{where}: si capiscono solo {allowed}',
+    "{where}: 'agent' and 'model' must each be one id, without spaces":
+        "{where}: 'agent' e 'model' devono essere un identificativo ciascuno, senza spazi",
+    "'{name}' already exists: add this check to it if it has none: {check}":
+        "'{name}' esiste già: se non ha questo controllo, aggiungilo: {check}",
+    'One line; exit 0 when something needs attention, 1 when nothing does':
+        "Una riga; esce 0 se c'è qualcosa da guardare, 1 se non c'è niente",
+    "'--check' only reads: run it without '--fix' and '--dry-run'.":
+        "'--check' legge soltanto: lancialo senza '--fix' e senza '--dry-run'.",
+    '{broken} to fix, {warnings} warnings':
+        '{broken} da sistemare, {warnings} avvisi',
 }
