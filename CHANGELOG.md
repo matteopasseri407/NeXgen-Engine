@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-08
+
 ### Added
 
 - Local models: declare a llama.cpp model by its fields with `nexgen local add|remove|list`; two run together only when their video memory fits.
