@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `nexgen vault push` with no file now commits and sends the pending infrastructure files (a new `spaces.yaml` included), says what stays here with an error, and never reports as published what was not sent.
+
 ## [4.1.0] - 2026-12-08
 
 ### Added

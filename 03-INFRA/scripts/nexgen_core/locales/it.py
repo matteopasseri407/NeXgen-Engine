@@ -3692,4 +3692,8 @@ MESSAGES: dict[str, str] = {
         'Non è stato scritto niente.',
     "The company's spaces are worked out once the engine's libraries are installed.":
         "Gli spazi dell'azienda vengono calcolati dopo l'installazione delle librerie del motore.",
+    'Not published, still waiting here: {files}. Publish each one by name: nexgen vault push <file>':
+        'Non pubblicati, restano qui in attesa: {files}. Pubblicali uno per uno con il nome: nexgen vault push <file>',
+    'Would stay here, publish by name ({count}):':
+        'Resterebbero qui, da pubblicare con il nome ({count}):',
 }
