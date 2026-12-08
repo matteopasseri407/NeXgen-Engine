@@ -15,7 +15,7 @@ from conftest import REAL_VAULT
 from nexgen_core.runtimes.antigravity import AntigravityRuntime
 from nexgen_core.runtimes.codex import CodexRuntime
 from nexgen_core.runtimes.opencode import OpenCodeRuntime
-from nexgen_core.save_reminders import ReminderSettings
+from nexgen_core.save_reminders import ReminderSettings, hook_texts
 
 HOOKS = REAL_VAULT / "03-INFRA" / "agent-universal-layer" / "hooks"
 ON = ReminderSettings(enabled=True, threshold=15)
@@ -168,7 +168,7 @@ def test_antigravity_session_start_checkpoint_emits_inject_steps_without_source(
     )
     assert agy_out.returncode == 0, agy_out.stderr
     injected = json.loads(agy_out.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"]
-    assert injected.startswith("[KnowledgeVault briefing]")
+    assert injected == hook_texts()["briefing"]
 
     claude_out = subprocess.run(
         [NODE, str(script)], input=payload, capture_output=True, text=True, encoding="utf-8", check=False,
@@ -224,7 +224,8 @@ def test_opencode_never_launched_gets_no_plugin(tmp_path):
 
 def _compact(plugin: Path, payload: str, enabled: bool = True) -> str:
     """Run the deployed plugin's compaction hook against a fake `ctx`; return the payload afterwards."""
-    (plugin / "nexgen-save-reminder.config.json").write_text(json.dumps({"enabled": enabled}), encoding="utf-8")
+    sidecar = json.dumps({"enabled": enabled, "texts": hook_texts()})
+    (plugin / "nexgen-save-reminder.config.json").write_text(sidecar, encoding="utf-8")
     script = (
         "const mod = await import(process.argv[1]);\n"
         "let hook;\n"
@@ -247,8 +248,8 @@ def test_the_opencode_plugin_adds_one_line_to_the_compaction_and_nothing_when_of
     home, plugin = _opencode_home(tmp_path)
     OpenCodeRuntime().install_save_reminders(home, HOOKS, ON)
 
-    assert "save to the Vault" in _compact(plugin, '{"context": []}')
-    assert "save to the Vault" in _compact(plugin, '{"prompt": "summarize"}')
+    assert hook_texts()["summary"] in _compact(plugin, '{"context": []}')
+    assert hook_texts()["summary"] in _compact(plugin, '{"prompt": "summarize"}')
     assert _compact(plugin, '{"context": []}', enabled=False) == '{"context": []}'
     assert _compact(plugin, '{"other": 1}') == '{"other": 1}'  # a payload it cannot take stays as it was
 
@@ -278,8 +279,8 @@ def test_the_opencode_plugin_appends_a_system_part_on_v2_compaction_event(tmp_pa
     assert done.returncode == 0, done.stderr
     system = json.loads(done.stdout)["system"]
     assert len(system) == 2
-    assert system[1]["type"] == "text" and "save to the Vault" in system[1]["text"]
-    assert "Not saved to the Vault yet" in system[1]["text"]  # the list the summary itself must carry
+    assert system[1]["type"] == "text"
+    assert system[1]["text"] == hook_texts()["summary"]  # the list the summary itself must carry
 
     (plugin / "nexgen-save-reminder.config.json").write_text(json.dumps({"enabled": False}), encoding="utf-8")
     off = subprocess.run(

@@ -14,7 +14,7 @@ import pytest
 from nexgen_core.checks.save_reminder_checks import check_save_reminders
 from nexgen_core.cli import main
 from nexgen_core.report import Severity
-from nexgen_core.save_reminders import REMINDER_SOURCES, SCRIPT_NAME
+from nexgen_core.save_reminders import REMINDER_SOURCES, SCRIPT_NAME, hook_texts
 from nexgen_core.unsaved_sessions import open_sessions
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
@@ -47,7 +47,7 @@ def _stop(tmp_path: Path, state: Path, rows: list[dict], session: str = "s1", **
     for name in REMINDER_SOURCES:
         shutil.copyfile(HOOKS / name, deployed / name)
     (deployed / "nexgen-save-reminder.config.json").write_text(
-        json.dumps({"enabled": True, "threshold": 15, "stateDir": str(state)}), encoding="utf-8")
+        json.dumps({"enabled": True, "threshold": 15, "stateDir": str(state), "texts": hook_texts()}), encoding="utf-8")
     log = tmp_path / f"{session}.jsonl"
     log.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
     payload = {"session_id": session, "transcript_path": str(log), "cwd": "/work/project", **extra}
