@@ -13,6 +13,7 @@ Parti dall'alto. Ogni pagina è corta ed è scritta per una persona, non per uno
 7. [Modelli locali](local-models.md): un modello che gira sul tuo computer, uno alla volta.
 8. [Il pannello in Orca](panel.md): le stesse cose, in due pannelli.
 9. [Chiavi e password](secrets.md): dove stanno, i quattro comandi, cosa può e non può fare un bot.
+10. [Componenti aggiuntivi](addons.md): progetti separati che lavorano con NeXgen e Orca; il motore non li installa.
 
 ## Per chi mette le mani nel motore
 
