@@ -84,6 +84,13 @@ def _local_models_step() -> list[dict]:
     return [_step("local-models", "todo", "person", command, outcome.message)]
 
 
+def _team_step(step_id: str, entries: list[dict], command: str, waiting: str) -> dict:
+    """Done when every one of these roles has its bot; a step left to do says where its command works."""
+    status = "not-applicable" if not entries else "done" if all(e["exists"] for e in entries) else "todo"
+    how = t("Run it from a bot's chat: the person presses Create on each card.") if status == "todo" else ""
+    return _step(step_id, status, "bot", command, waiting or how)
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -118,9 +125,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
     entries = team_plan.build_plan(core, state, vault_data, host)
     here = [e for e in entries if e["placement"] == "here"]
     base = [e for e in here if e["id"] != "machine"]
-    steps.append(_step("team", "not-applicable" if not base else "done" if all(e["exists"] for e in base) else "todo",
-                       "bot", "nexgen team offer", waiting))
-    machine = next((e for e in here if e["id"] == "machine"), None)
-    steps.append(_step("machine-bot", "not-applicable" if machine is None else "done" if machine["exists"] else "todo",
-                       "bot", "nexgen team offer --role machine", waiting))
+    steps.append(_team_step("team", base, "nexgen team offer --run", waiting))
+    machine = [e for e in here if e["id"] == "machine"]
+    steps.append(_team_step("machine-bot", machine, "nexgen team offer --role machine --run", waiting))
     return steps + _automation_steps(core, entries, state, host)

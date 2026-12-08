@@ -35,7 +35,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | which keys are missing or stored, do the servers answer | `nexgen secret status --json`, `nexgen secret list --json`, `nexgen mcp check --json`; `nexgen secret set <NAME> --dry-run --json` and `nexgen secret remove <NAME> --dry-run --json` only preview (a value is typed at the keyboard) |
 | publish the Vault | `nexgen vault push --dry-run --json`, then `nexgen vault push --json` after a yes |
 | tidy or map the notes | `nexgen vault map --json`; `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
-| the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer`; `nexgen orca plan --json`, then each step with a yes |
+| the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer --run` (from a bot's chat; the person presses Create); `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine; check it before every local job: `safe` false means a model runs outside the lock or two answer together (read `problems` for the fix) | `nexgen local status --json` |
 | use or free a local model | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
 | machine upkeep, only when asked by name (each: `--dry-run --json` first, then after a yes) | `nexgen pull`, `nexgen vault publish`, `nexgen runtime ensure`, `nexgen role set`, `nexgen modules add`, `nexgen modules set`, `nexgen modules remove`, `nexgen stack up`, `nexgen stack down`, `nexgen deploy vault-mcp` |
@@ -61,4 +61,4 @@ status prints.
 ## Never on its own
 
 Update the engine, remove a server, create a bot. Each needs a yes, every time.
-`nexgen team offer` only proposes a card: the bot exists when the person presses Create.
+`nexgen team offer --run`, run from a bot's chat, only proposes cards: a bot exists when the person presses Create.

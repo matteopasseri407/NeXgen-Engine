@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `nexgen orca plan`, the `nexgen-machine-manager` skill and the daily-use pages now say `nexgen team offer --run`, run from a bot's chat, where the person presses Create; without `--run` nothing reached Orca.
+
 ## [4.0.5] - 2026-12-08
 
 ### Fixed

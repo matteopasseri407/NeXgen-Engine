@@ -273,6 +273,8 @@ MESSAGES: dict[str, str] = {
     'These {count} updates passed the deterministic checks:': 'Questi {count} aggiornamenti hanno passato i controlli:',
     '{held} items stay held (never touched by this command):': '{held} voci restano ferme (questo comando non le tocca):',
     'Raise these {count} pins? [s/N] ': 'Alzo questi {count} pin? [s/N] ',
+    "Run it from a bot's chat: the person presses Create on each card.":
+        'Va lanciato dalla chat di un bot: la persona preme Crea su ogni scheda.',
     'Nothing moved.': 'Non ho mosso niente.',
     "'{what}': pin already moved, skipped": "'{what}': pin già mosso, saltato",
     "'{what}': pin {old} -> {new}": "'{what}': pin {old} -> {new}",
