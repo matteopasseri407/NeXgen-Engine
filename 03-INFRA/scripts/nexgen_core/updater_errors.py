@@ -51,7 +51,14 @@ class LockBusy(UpdateError):
 
 
 class PostMergeError(UpdateError):
-    """An update mutation began and recovery needs the previous engine ref."""
+    """An update mutation began and recovery needs the previous engine ref.
+
+    `step` and `cause` are what the person is told; `notes` is what going back could not do.
+    """
+
+    step = ""
+    cause = ""
+    notes: tuple[str, ...] = ()
 
     def __init__(self, message: str, *, previous_head: str, engine_repo: Path):
         super().__init__(message)

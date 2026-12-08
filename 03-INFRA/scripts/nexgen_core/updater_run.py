@@ -15,10 +15,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import keyboard, update_channel, update_window, updater_exec, updater_finish, updater_lock, updater_pin, updater_steps
+from nexgen_core import keyboard, update_channel, update_window, updater_checks, updater_exec, updater_finish, updater_lock
+from nexgen_core import updater_pin, updater_record, updater_steps
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.lock import EXIT_BUSY_MANUAL
+from nexgen_core.marks import safe_text
 from nexgen_core.updater_errors import (
     EXIT_REFUSED, EXIT_ROLLBACK_FAILED, ConfirmationNeeded, LockBusy, PostMergeError, UpdateError, UpdateRefused,
 )
@@ -46,9 +48,16 @@ class UpdateRun:
         self.pre_fail: int | None = None
         self.previous_head = ""
         self.nothing_to_install = False
+        #: What went wrong after the engine moved, for the record.
+        self.failure: PostMergeError | None = None
 
     def run(self) -> int:
-        """`report` is filled as it goes, whatever the outcome."""
+        """`report` is filled as it goes, whatever the outcome, and every attempt leaves its record."""
+        code = self._run_to_an_end()
+        updater_record.remember(self, code)
+        return code
+
+    def _run_to_an_end(self) -> int:
         try:
             return self._steps()
         except update_channel.ChannelError as exc:
@@ -205,8 +214,10 @@ class UpdateRun:
             print(merged.rstrip())
         return True
 
-    def _after_merge_error(self, message: str) -> PostMergeError:
-        return PostMergeError(message, previous_head=self.previous_head, engine_repo=self.engine_repo)
+    def _after_merge_error(self, message: str, *, cause: str = "") -> PostMergeError:
+        error = PostMergeError(message, previous_head=self.previous_head, engine_repo=self.engine_repo)
+        error.cause = cause
+        return error
 
     def _pin(self) -> None:
         if not self.pin_file:
@@ -220,13 +231,20 @@ class UpdateRun:
             except UpdateError as exc:
                 if isinstance(exc, updater_pin.PinNotPublished):
                     self.pin_file = None  # the pin never moved: the rollback has nothing to restore
-                raise self._after_merge_error(f"engine tag merged, but the private engine pin was not published: {exc}") from exc
+                raise self._after_merge_error(
+                    f"engine tag merged, but the private engine pin was not published: {exc}",
+                    cause=getattr(exc, "cause", "") or updater_record.cause_of(str(exc)),
+                ) from exc
 
     def _apply(self) -> None:
         with self.log.step("apply", t("Aligning this machine with {target} (nexgen sync)", target=self.target.label)):
-            provision = updater_exec.run_when_free(self.u, [*self.entry, "apply"], cwd=self.data_repo, capture=False)
+            # Captured and printed back: what `nexgen sync` said is the only account of why it failed.
+            provision = updater_exec.run_when_free(self.u, [*self.entry, "apply"], cwd=self.data_repo, capture=True)
+            said = "\n".join(part.rstrip() for part in (provision.stdout, provision.stderr) if part)
+            if said:
+                print(safe_text(said))
             if provision.returncode != 0:
-                raise self._after_merge_error("engine tag merged, but nexgen sync failed")
+                raise self._after_merge_error("engine tag merged, but nexgen sync failed", cause=updater_record.cause_of(said))
 
     def _deploy(self) -> None:
         # The server half of a Cloud-Server install moves with the engine: the
@@ -252,7 +270,10 @@ class UpdateRun:
             self.report.doctor["after"] = u._doctor_counts(after)
             post_fail = after[0]
             if self.pre_fail is not None and post_fail is not None and post_fail > self.pre_fail:
-                raise self._after_merge_error(f"final doctor introduced new failures: before={self.pre_fail}, after={post_fail}")
+                raise self._after_merge_error(
+                    f"final doctor introduced new failures: before={self.pre_fail}, after={post_fail}",
+                    cause=updater_record.cause_of(updater_checks.first_problem(u, self.entry, data_repo=self.data_repo)),
+                )
         return post_fail
 
     def _finish(self, post_fail: int | None) -> None:
@@ -289,6 +310,8 @@ class UpdateRun:
                 f"update interrupted after the merge was started: {safe_error}",
                 previous_head=mutation.previous_head, engine_repo=self.engine_repo,
             )
+            interrupted.cause = interrupted.cause or updater_record.cause_of(str(safe_error))
+            self.failure = interrupted
             code = u._recover_failed_update(
                 interrupted, args=self.args, entry=self.entry, data_repo=self.data_repo, pin_file=self.pin_file,
                 state_dir=self.state_dir, target=self.target, report=self.report,

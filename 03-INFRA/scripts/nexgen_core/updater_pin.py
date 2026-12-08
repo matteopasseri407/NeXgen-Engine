@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from nexgen_core import git_ops, git_ops_run, updater_exec
+from nexgen_core import git_ops, git_ops_run, updater_exec, updater_record
 from nexgen_core.deploy.alignment import PIN_PATH
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
@@ -184,6 +184,6 @@ def _push_pin(u, pin_file: Path, target: str, data_repo: Path, entry: list[str],
             print(said)
         return
     reason = f"nexgen vault push could not commit and publish the updated engine pin: {said or f'exit {result.returncode}'}"
-    if _take_back(data_repo, pin_file, before):
-        raise PinNotPublished(reason)
-    raise UpdateError(reason)
+    refusal = (PinNotPublished if _take_back(data_repo, pin_file, before) else UpdateError)(reason)
+    refusal.cause = updater_record.cause_of(said)
+    raise refusal
