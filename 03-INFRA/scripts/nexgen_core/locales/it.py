@@ -4033,4 +4033,6 @@ MESSAGES: dict[str, str] = {
         "'--check' legge soltanto: lancialo senza '--fix' e senza '--dry-run'.",
     '{broken} to fix, {warnings} warnings':
         '{broken} da sistemare, {warnings} avvisi',
+    'Rebase failed: {error}':
+        'Riallineamento fallito: {error}',
 }

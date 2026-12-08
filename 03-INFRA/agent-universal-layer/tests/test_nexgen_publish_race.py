@@ -113,6 +113,44 @@ def test_a_real_conflict_on_the_same_file_stops_and_names_it(world):
     assert not (world.repo / ".git" / "rebase-merge").exists()
 
 
+def test_a_copy_behind_with_pending_work_replays_only_the_named_file(world):
+    for name in ("one.md", "two.md", "three.md"):
+        world.peer_pushes(name)
+    for name, text in (("staged.md", "staged by another writer\n"), ("loose.md", "not staged\n")):
+        (world.repo / name).write_text(text, encoding="utf-8")
+    git(world.repo, "add", "staged.md")
+
+    ok, said = world.publish_pin()
+
+    assert ok, said
+    assert world.on_remote("pin.txt") == "new\n" and world.on_remote("three.md")
+    assert git(world.repo, "status", "--porcelain").splitlines() == ["A  staged.md", "?? loose.md"]
+    assert (world.repo / "loose.md").read_text(encoding="utf-8") == "not staged\n"
+    assert len(git(world.repo, "worktree", "list").splitlines()) == 1
+
+
+def test_a_commit_left_local_is_sent_by_the_next_try(world):
+    (world.repo / "pin.txt").write_text("new\n", encoding="utf-8")
+    git(world.repo, "commit", "-q", "-am", "pin")
+    world.peer_pushes("one.md")
+
+    ok, said = world.publish_pin()
+
+    assert ok, said
+    assert world.on_remote("pin.txt") == "new\n" and world.on_remote("one.md")
+
+
+def test_pending_work_on_a_file_the_remote_changed_is_not_overwritten(world):
+    world.peer_pushes("shared.md")
+    (world.repo / "shared.md").write_text("mine, not committed\n", encoding="utf-8")
+
+    ok, said = world.publish_pin()
+
+    assert not ok and "shared.md" in said
+    assert (world.repo / "shared.md").read_text(encoding="utf-8") == "mine, not committed\n"
+    assert git(world.repo, "log", "-1", "--format=%s").strip() == "pin"
+
+
 def test_a_refusal_that_is_not_a_race_is_not_tried_again(world, monkeypatch):
     real = git_ops_run.run_git
     refused = []
