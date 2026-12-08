@@ -13,6 +13,7 @@ of any engine release.
 ### Changed
 
 - The "Team and company" page says that memory spaces per computer and the company installation arrive with 4.1.
+- CI installs from scratch on every release too (`e2e-install` on a push to `main`), and the nightly Windows suite has 45 minutes instead of 25, which cancelled it most nights.
 
 ### Fixed
 

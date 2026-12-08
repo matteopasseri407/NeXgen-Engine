@@ -559,8 +559,9 @@ jobs:
     # could not install into, a clone in ~/KnowledgeVault taken for a missing
     # engine, and a first setup that never enabled the engine plugin. It boots a
     # systemd container, enters a plain account with `sudo -iu` and runs
-    # install.sh as the README says. Nightly and on demand: it takes minutes.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # install.sh as the README says. Nightly, on demand and on every release (a
+    # push to main): 4.0.5 shipped with this job skipped. About 2 minutes.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -701,9 +702,11 @@ jobs:
 
   full-suite-windows:
     # The Windows leg of the nightly, on `developer` (see full-suite-linux).
+    # Serial, and 23 to 25 minutes when it finishes: a 25 minute limit cancelled
+    # most nights, so no commit got its `full-suite` proof.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     outputs:
       sha: ${{ steps.tested.outputs.sha }}
     steps:
