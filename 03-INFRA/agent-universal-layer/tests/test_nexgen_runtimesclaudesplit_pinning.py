@@ -68,6 +68,7 @@ def test_install_guardrail_su_config_finta_stabile(tmp_path: Path) -> None:
 def test_firme_pubbliche_invariate() -> None:
     assert list(inspect.signature(ClaudeRuntime.is_installed).parameters) == ["self", "home"]
     assert list(inspect.signature(ClaudeRuntime.guardrail_sidecar).parameters) == ["self", "home"]
+    assert list(inspect.signature(ClaudeRuntime.reminder_dir).parameters) == ["self", "home"]
     assert list(inspect.signature(ClaudeRuntime.install_guardrail).parameters) == [
         "self",
         "home",
@@ -84,5 +85,6 @@ def test_firme_pubbliche_invariate() -> None:
         "guardrail_sidecar",
         "install_guardrail",
         "install_save_reminders",
+        "reminder_dir",  # the doctor runs the scripts it finds there
         "save_reminder_events",
     }
