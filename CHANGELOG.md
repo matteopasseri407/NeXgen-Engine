@@ -25,6 +25,7 @@ of any engine release.
 
 - The Vault MCP server undoes a note write whose commit fails (only that path, in the index and on disk) and returns git's error, instead of refusing every later write for "uncommitted changes".
 - `nexgen vault push <file>` realigns with a remote that is already ahead, also with other work pending: only the selected commit is replayed, and it stops only for a real conflict on the same file.
+- `nexgen secret set` and `secret remove` publish the encrypted store themselves, and this computer's recipient file is rewritten only when its content changes, keeping its line endings.
 
 ## [4.1.5] - 2026-12-08
 

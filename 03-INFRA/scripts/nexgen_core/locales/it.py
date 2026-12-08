@@ -4035,4 +4035,6 @@ MESSAGES: dict[str, str] = {
         '{broken} da sistemare, {warnings} avvisi',
     'Rebase failed: {error}':
         'Riallineamento fallito: {error}',
+    'The key is saved but not published ({why}): run nexgen vault push {files}':
+        'La chiave è salvata ma non pubblicata ({why}): esegui nexgen vault push {files}',
 }
