@@ -16,7 +16,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from nexgen_core import folder_users, orca_workspaces
+from nexgen_core import clean_keep, folder_users, orca_workspaces
 from nexgen_core.git_ops_run import run_git
 from nexgen_core.i18n import t
 from nexgen_core.paths import is_inside
@@ -151,7 +151,8 @@ def in_use(folder: Path, processes: list[folder_users.Process] | str) -> str:
 
 
 def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary: str,
-          processes: Callable[[], list[folder_users.Process] | str] = processes_now) -> Verdict:
+          processes: Callable[[], list[folder_users.Process] | str] = processes_now,
+          keep: tuple[str, ...] = ()) -> Verdict:
     """The verdict for one row of `orca worktree ps`. `processes` is asked only for one that could go."""
     path = str(row.get("path") or "")
     worktree_id = str(row.get("worktreeId") or "")
@@ -166,6 +167,8 @@ def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary
         verdict.reason = t("the main workspace, never removed here")
     elif row.get("hostId") != "local":
         verdict.reason = t("it lives on another computer: run this there")
+    elif clean_keep.covers(keep, path):
+        verdict.reason = t("it is on this machine's keep list")
     elif row.get("isPinned"):
         verdict.reason = t("it is pinned")
     elif inside.reason(row):
@@ -186,13 +189,14 @@ def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary
     return verdict
 
 
-def survey(binary: str, into: str | None, workers: orca_workspaces.Workers | None = None) -> list[Verdict]:
+def survey(binary: str, into: str | None, workers: orca_workspaces.Workers | None = None,
+           keep: tuple[str, ...] = ()) -> list[Verdict]:
     """Every workspace with its verdict. Reads only."""
     if workers is None:
         workers = orca_workspaces.open_workers(binary)
     inside = orca_workspaces.occupancy(binary, workers)
     once = functools.cache(processes_now)  # one look at the processes for the whole listing
-    return [judge(row, inside, into, binary, once) for row in orca_workspaces.workspaces(binary)]
+    return [judge(row, inside, into, binary, once, keep) for row in orca_workspaces.workspaces(binary)]
 
 
 def refresh(verdicts_of: list[Verdict]) -> list[str]:
@@ -211,11 +215,11 @@ def refresh(verdicts_of: list[Verdict]) -> list[str]:
     return failed
 
 
-def apply(binary: str, into: str | None) -> tuple[list[Verdict], list[str]]:
+def apply(binary: str, into: str | None, keep: tuple[str, ...] = ()) -> tuple[list[Verdict], list[str]]:
     """Remove the removable workspaces one at a time; each is judged again just before its turn."""
     workers = orca_workspaces.open_workers(binary)
-    stale = refresh(survey(binary, into, workers))
-    results = survey(binary, into, workers)
+    stale = refresh(survey(binary, into, workers, keep))
+    results = survey(binary, into, workers, keep)
     silent = ""  # once Orca stops answering nothing else goes, and what already went is still reported
     for index, item in enumerate(results):
         if item.verdict != "removable":
@@ -233,7 +237,7 @@ def apply(binary: str, into: str | None) -> tuple[list[Verdict], list[str]]:
         if row is None:
             item.verdict, item.reason = "keep", t("Orca no longer lists it")
             continue
-        results[index] = now = judge(row, inside, into, binary)
+        results[index] = now = judge(row, inside, into, binary, keep=keep)
         if now.verdict != "removable":
             continue
         ok, said = orca_workspaces.remove(binary, now.id)

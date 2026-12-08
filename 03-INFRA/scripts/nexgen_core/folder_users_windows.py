@@ -1,6 +1,6 @@
-"""Read each Windows process's program, working directory and command line.
+"""Read each Windows process's program, working directory, command line, parent and start time.
 
-One job: hand `folder_users` the raw rows. Windows has no public call for another
+One job: hand `folder_users` and `process_table` the raw rows. Windows has no public call for another
 process's working directory, so it is read from the process's own parameter block,
 the way psutil does it, with ctypes. Only query and read rights are asked for.
 """
@@ -24,6 +24,7 @@ def _libraries():
     kernel32.OpenProcess.restype = wintypes.HANDLE
     kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
     kernel32.QueryFullProcessImageNameW.argtypes = [
         wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
@@ -104,14 +105,47 @@ def _row(libraries, pid: int) -> tuple[int, str, str, list[str]] | None:
     return pid, exe, cwd, _split(kernel32, shell32, command)
 
 
-def rows() -> list[tuple[int, str, str, list[str]]]:
-    """Every process this user may open. OSError when they cannot be listed at all."""
+def _every_id(kernel32) -> list[int]:
     if ctypes.sizeof(ctypes.c_void_p) != 8:
         raise OSError("a 32-bit Python cannot read another process's folder")
-    libraries = _libraries()
     ids = (wintypes.DWORD * 65536)()
     used = wintypes.DWORD()
-    if not libraries[0].K32EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(used)):
+    if not kernel32.K32EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(used)):
         raise OSError(f"Windows error {ctypes.get_last_error()}")
-    count = used.value // ctypes.sizeof(wintypes.DWORD)
-    return [row for pid in ids[:count] if (row := _row(libraries, pid)) is not None]
+    return list(ids[:used.value // ctypes.sizeof(wintypes.DWORD)])
+
+
+def rows() -> list[tuple[int, str, str, list[str]]]:
+    """Every process this user may open. OSError when they cannot be listed at all."""
+    libraries = _libraries()
+    return [row for pid in _every_id(libraries[0]) if (row := _row(libraries, pid)) is not None]
+
+
+def _parent_and_start(libraries, pid: int) -> tuple[int, float | None]:
+    """(parent pid, start time in seconds since 1970); (0, None) for a process that cannot be opened."""
+    kernel32, ntdll, _shell32 = libraries
+    handle = kernel32.OpenProcess(_QUERY_LIMITED, False, pid)
+    if not handle:
+        return 0, None
+    try:
+        basic = (ctypes.c_size_t * 6)()
+        refused = ntdll.NtQueryInformationProcess(
+            handle, _BASIC_INFORMATION, ctypes.byref(basic), ctypes.sizeof(basic), None)
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if refused or not kernel32.GetProcessTimes(handle, *(ctypes.byref(one) for one in times)):
+            return 0, None
+    finally:
+        kernel32.CloseHandle(handle)
+    ticks = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime  # 100 ns since 1601
+    return basic[5], ticks / 1e7 - (369 * 365 + 89) * 86400  # 1601 to 1970 in seconds
+
+
+def table() -> list[tuple[int, int, str, list[str], float | None]]:
+    """(pid, parent, program, argv, start) of every process, also the ones that cannot be read."""
+    libraries = _libraries()
+    found = []
+    for pid in _every_id(libraries[0]):
+        row = _row(libraries, pid)
+        parent, created = _parent_and_start(libraries, pid)
+        found.append((pid, parent, row[1] if row else "", row[3] if row else [], created))
+    return found

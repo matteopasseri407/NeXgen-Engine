@@ -1930,7 +1930,7 @@ MESSAGES: dict[str, str] = {
     '; its {count} plain terminal(s) close with it':
         '; con lui si chiudono {count} terminali senza agente',
     'Orca is not installed here, so there are no workspaces to tidy.':
-        'Orca qui non è installato, quindi non ci sono workspace da sparecchiare.',
+        'Orca qui non è installato, quindi non ci sono workspace da ripulire.',
     'Removed':
         'Tolti',
     'Orca refused':
@@ -1947,20 +1947,14 @@ MESSAGES: dict[str, str] = {
         'I loro rami ci sono ancora tutti.',
     'Nothing was removed. To remove those that can go: nexgen orca clean --apply':
         'Non ho tolto niente. Per togliere quelli che si possono togliere: nexgen orca clean --apply',
-    'Orca did not remove every workspace.':
-        'Orca non ha tolto tutti i workspace.',
     "Read the reason of each refused entry, then run 'nexgen orca clean' again.":
         "Leggi il motivo di ogni voce rifiutata, poi rilancia 'nexgen orca clean'.",
     'git fetch failed, so the comparison used what was already downloaded.':
         'git fetch è fallito, quindi il confronto ha usato quello che era già scaricato.',
-    'List the finished workspaces that can go; --apply removes them':
-        'Elenca i workspace finiti che si possono togliere; --apply li toglie',
-    'Remove the workspaces that are safe to remove, one at a time':
-        'Toglie uno alla volta i workspace che si possono togliere senza rischi',
     'The integration branch to compare with (default: origin/developer, else the default branch)':
         'Il ramo di integrazione con cui confrontare (di norma origin/developer, altrimenti il ramo predefinito)',
     'Prepare Orca on this machine, or tidy away finished workspaces':
-        'Prepara Orca su questa macchina, o sparecchia i workspace finiti',
+        'Prepara Orca su questa macchina, o togli i workspace finiti',
     # --- nexgen update: i passi ---------------------------------------------
     "Reading the release list and its notes": "Leggo l'elenco delle versioni e le note",
     "Checking the machine before the update": "Controllo la macchina prima dell'aggiornamento",
@@ -3953,4 +3947,40 @@ MESSAGES: dict[str, str] = {
         'Sul server: lo spazio comune rifiuta le prime note di un computer. Questo lo apre per 15 minuti.',
     'On the server, right after the push.':
         "Sul server, subito dopo l'invio.",
+    "it is on this machine's keep list":
+        'è nella lista delle cose da lasciare stare di questa macchina',
+    'Orphaned helpers (their session is over)':
+        'Aiutanti orfani (la loro sessione è finita)',
+    'closed':
+        'chiuso',
+    'closed by force':
+        'chiuso a forza',
+    'still running':
+        'ancora in esecuzione',
+    '{minutes} min':
+        '{minutes} min',
+    'Terminals idle for more than a day':
+        'Terminali fermi da più di un giorno',
+    'Projects whose folder is gone (remove them yourself)':
+        'Progetti la cui cartella non esiste più (toglili tu)',
+    'Idle terminals are only reported. To close them: nexgen orca clean --apply --terminals':
+        'I terminali fermi vengono solo segnalati. Per chiuderli: nexgen orca clean --apply --terminals',
+    'workspaces {workspaces}, helpers {helpers}, idle terminals {terminals}, missing projects {projects}':
+        'workspace {workspaces}, aiutanti {helpers}, terminali fermi {terminals}, progetti senza cartella {projects}',
+    'The keep list could not be read: {why}':
+        'La lista delle cose da lasciare stare non si legge: {why}',
+    "Fix {path}, then run 'nexgen orca clean' again.":
+        "Correggi {path}, poi rilancia 'nexgen orca clean'.",
+    'Not everything could be removed.':
+        'Non è stato possibile togliere tutto.',
+    'List what was left behind after the work; --apply removes it':
+        'Elenca quello che è rimasto dopo il lavoro; --apply lo toglie',
+    'Remove the safe workspaces and close the orphaned helpers':
+        'Toglie i workspace sicuri e chiude gli aiutanti orfani',
+    'One line; exit 0 when there is something to remove, 1 when there is nothing':
+        "Una riga; esce 0 se c'è qualcosa da togliere, 1 se non c'è niente",
+    'With --apply, also close the terminals idle for more than a day':
+        'Con --apply, chiude anche i terminali fermi da più di un giorno',
+    "No cheaper model could be told apart for this agent: it runs on the bot's own.":
+        'Per questo agente non si distingue un modello più economico: gira su quello del bot.',
 }
