@@ -34,6 +34,9 @@ def machine(tmp_path, monkeypatch):
         monkeypatch.setenv(key, str(home))
     monkeypatch.setenv("APPDATA", str(home / "AppData" / "Roaming"))
     monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
+    # Whatever memory server the host knows about is not this fake computer's.
+    monkeypatch.delenv("VAULT_LIBRARY_URL", raising=False)
+    monkeypatch.setattr("nexgen_core.checks.security_checks._machine_gives", lambda name, home: False)
     vault = tmp_path / "vault"
     for name in bootstrap.SCAFFOLD_FILES:
         target = vault / name
@@ -109,8 +112,9 @@ def test_a_terminal_gets_at_most_two_questions_in_plain_words(machine, monkeypat
         assert jargon not in text, f"the question uses a word a person does not know: {jargon}"
 
 
-def test_a_yes_to_other_computers_makes_the_install_multi_machine(machine, monkeypatch):
-    _keyboard(monkeypatch, ["y"])
+def test_a_memory_on_a_server_makes_the_install_multi_machine(machine, monkeypatch):
+    _keyboard(monkeypatch, ["", "2", "https://memory.example.com", ""])
+    monkeypatch.setattr(bootstrap.memory_apply, "apply", lambda choice, home=None: [(True, "x")])
 
     assert bootstrap.main(["--root", str(machine)]) == 0
 

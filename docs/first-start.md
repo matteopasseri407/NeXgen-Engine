@@ -2,7 +2,7 @@
 
 🇮🇹 [Italiano](it/first-start.md)
 
-Four lines of commands, one question. Everything else is decided for you and can be changed later from a bot's chat.
+Four lines of commands, two questions about your memory. Everything else is decided for you and can be changed later from a bot's chat.
 
 ## What you do
 
@@ -16,15 +16,56 @@ nexgen orca plan
 `install.sh` (or `install.ps1`) runs `nexgen init`. Git and Python 3.11 or later must be there; if one is missing, the
 installer says which and how to get it.
 
-## The one question
+## The questions
 
-`nexgen init` asks: "Do you also use other computers, or a phone, with the same assistants?" Answer `y` or press Enter.
-That is all it asks. It finds the assistants installed on this computer by itself (Claude Code, Codex, OpenCode,
-Antigravity, OpenClaw, DeepSeek Harness), writes your profile, sets up the commands, aligns every assistant and checks the result.
+`nexgen init` asks who the memory is for (only you, or a company) and where it lives (this computer, a server you
+have, or a server you are preparing). Press Enter twice and the memory stays on this computer. It then shows what it
+will do. It finds the assistants installed here by itself (Claude Code, Codex, OpenCode, Antigravity, OpenClaw,
+DeepSeek Harness), writes your profile, sets up the commands, aligns every assistant and checks the result.
 
-To ask nothing at all, use `nexgen init --yes`. A bot with no keyboard should use that, or `nexgen init --json`, which
-prints what it did and what is left, in order, with the command of each step. For the detailed questions (how many
-assistants, how many computers, where the services live), use `nexgen init --advanced`.
+Every question has an option, for a bot or an installer with no keyboard: `--for me|company`,
+`--memory local|server|new-server`, `--server-url`, and for a company `--company-role`, `--spaces` (`--computer-name` only checks the hostname).
+`nexgen init --yes` asks nothing and keeps the memory on this computer. `--dry-run` shows the plan and writes nothing,
+`--json` answers with one object. For the detailed questions use `nexgen init --advanced`.
+
+## The three forms of the memory
+
+**On this computer.** No server and no Docker. The Vault folder is a Git repository, every assistant writes into it
+through the same program, and each change is a commit that says which assistant made it.
+
+```bash
+nexgen init --yes
+nexgen memory status
+```
+
+**On your own server**, for several computers. The server is an always-on computer you rent.
+
+```bash
+nexgen init --memory server --server-url https://memory.example.com/mcp
+nexgen secret set VAULT_LIBRARY_TOKEN --this-host
+```
+
+The second line is typed by you: the installation never asks for the token and never writes it in a readable file.
+It needs the `age` program. No server yet? `nexgen init --memory new-server` prints the command to run on it and keeps
+the memory here meanwhile.
+
+**For a company**, with a server, several memory spaces and a role for each computer. The common space is always
+there; the others are chosen by you.
+
+```bash
+nexgen init --for company --memory server --server-url https://memory.example.com/mcp \
+  --company-role office --spaces administration,staff
+```
+
+The installation writes `spaces.yaml` in the Vault and gives this computer the spaces it creates, under its
+hostname. A space that already exists is never granted by the installation: it prints `nexgen space grant` for whoever
+decides. A role is assigned only if `spaces.yaml` already declares it, otherwise it is left as an open step. Tokens and
+server instances are listed too. See [spaces.md](spaces.md).
+
+**Changing form later.** Run `nexgen init` again: it shows the current form and changes nothing unless you ask. Going
+from one computer to a server, your notes stay where they are and become the content of the common space when you push
+them to the empty server: the installation prints the two commands. A computer installed before these questions keeps
+working as it does today. `nexgen doctor` and `nexgen plan` say the form in one line and what is still missing.
 
 ## What it leaves for you
 
@@ -41,10 +82,11 @@ command fixes it. Then:
   package has no folder for the Vault, so clone one and point at it: `nexgen init --root ~/KnowledgeVault`.
 - **Looking first**: `nexgen init --check` writes nothing and says what is missing.
 - **Only one computer, no questions**: `nexgen init --yes`.
+- **From a package**: the memory on this computer works there too.
 
 ## Another computer
 
-On each further computer, install the same way. If you answered yes to the question, `nexgen init` on the first
+On each further computer, install the same way. If you chose a server, `nexgen init` on the first
 computer set the profile for several computers. Publish your notes with `nexgen vault push` and clone the same Vault
 on the other one. See [team.md](team.md) for the roles of each computer.
 

@@ -12,6 +12,12 @@ of any engine release.
 
 ### Added
 
+- `nexgen init` asks who the memory is for and where it lives: this computer, a server, or a company. Each question
+  has an option (`--for`, `--memory`, `--server-url`, `--company-role`, `--spaces`), the plan is shown before anything
+  is written, and an existing installation is left as it is.
+- A memory on one computer with no server and no Docker: each assistant starts the notes server on the Vault's Git
+  folder, and every commit says which assistant wrote it. The wheel carries the server.
+- `nexgen memory status`; `nexgen doctor` and `nexgen plan` say the form of the memory and what is missing.
 - **Memory spaces.** A `spaces.yaml` beside the MCP manifest gives each computer only the note connectors it is granted; optional roles narrow spaces, MCP servers and skills. Without the file nothing changes (`docs/spaces.md`).
 - `nexgen space list|show|add|remove|grant|revoke` and `nexgen role assign|unassign`; `nexgen doctor` checks each space's token; `nexgen plan --json` lists this computer's spaces.
 - One `vault-mcp` instance per memory space (`nexgen deploy vault-mcp [--space]`), one token per computer (read or read-write), a single write door on each space repository, an optional `bot` on write tools (server 0.6.0).

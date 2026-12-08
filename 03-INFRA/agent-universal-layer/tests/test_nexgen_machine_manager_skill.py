@@ -38,6 +38,7 @@ COMMANDS = [
     "nexgen skill add", "nexgen skill remove", "nexgen vault map --json", "nexgen info --json",
     "nexgen mcp plan --inside --json", "nexgen mcp exposure <name> eager|lazy --dry-run --json",
     "nexgen pull", "nexgen vault publish", "nexgen modules set", "nexgen stack up",
+    "nexgen init --memory local", "nexgen memory status --json",
 ]
 
 

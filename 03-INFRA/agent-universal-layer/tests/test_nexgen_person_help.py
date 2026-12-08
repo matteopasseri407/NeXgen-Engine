@@ -252,5 +252,5 @@ def test_only_the_known_commands_read_the_keyboard():
     )
     # every one of them asks through nexgen_core.keyboard, which answers EOFError when nobody can type;
     # `secret set` exits 3 before asking; init's questions are guarded by the same check; the updater (its confirmation, in updater_plan.py) has --yes and exits when there is no keyboard;
-    # thirdparty_bump's prompt is only reached by the old `skills-sync` entry and returns on end of input.
-    assert readers == ["bootstrap_secrets.py", "cli/secret_write_cmds.py", "thirdparty_bump.py", "updater_plan.py"], readers
+    # the memory questions are init's own, behind the same check; thirdparty_bump's prompt is only reached by the old `skills-sync` entry and returns on end of input.
+    assert readers == ["bootstrap_secrets.py", "cli/secret_write_cmds.py", "memory/questions.py", "thirdparty_bump.py", "updater_plan.py"], readers

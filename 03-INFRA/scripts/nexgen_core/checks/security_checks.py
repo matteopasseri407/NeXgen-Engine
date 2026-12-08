@@ -9,6 +9,7 @@ from nexgen_core.config import load_mcp_manifest
 from nexgen_core.checks.rules_remedy import add_the_lines, take_the_core
 from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
+from nexgen_core.memory import local as memory_local
 from nexgen_core.mcp_placement import CLIS, DIRECT, place
 from nexgen_core.paths import resolve_home
 from nexgen_core.processes import no_window_kwargs
@@ -264,7 +265,8 @@ def check_tokens_in_env(vault_data: Path, home: Path | None = None) -> CheckOutc
             message=t("The MCP manifest could not be read, so the tokens were not checked ({error}).", error=type(exc).__name__),
         )
     # A server this computer is not given needs no token here; the spaces' own keys are `spaces.keys`.
-    data = {**data, "servers": spaces_node.allowed(data.get("servers") or {}, manifest_path)}
+    given = spaces_node.allowed(data.get("servers") or {}, manifest_path)
+    data = {**data, "servers": memory_local.without_replaced(given, home)}
     missing = _missing_tokens(data, home)
 
     if missing:

@@ -15,7 +15,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 
 | The person asks | You run |
 |---|---|
-| set this machine up for the first time | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes |
+| set this machine up for the first time, or its memory (here, a server, a company; does it work) | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes; the memory: add `nexgen init --memory local` (or `--memory server --server-url <address>`, `--memory new-server`, `--for company`), check with `nexgen memory status --json`; its token is typed at the keyboard |
 | status, health, what is out of line | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`); `nexgen plan --json`; to repair what it can: `nexgen doctor --fix --dry-run --json`, then `nexgen doctor --fix --json` after a yes |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
 | clear the table, clean up the finished workspaces | `nexgen orca clean --json` (say what can go and what stays, and why), then `nexgen orca clean --apply --json` after a yes |
@@ -33,8 +33,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | what the sync set aside | `nexgen vault quarantine --json`; delete only after a yes: `nexgen vault quarantine --delete <branch> --yes --json` |
 | change which remote leads the Vault | `nexgen config authoritative_remote <name> --dry-run --json`, then without after a yes |
 | which keys are missing or stored, do the servers answer | `nexgen secret status --json`, `nexgen secret list --json`, `nexgen mcp check --json`; `nexgen secret set <NAME> --dry-run --json` and `nexgen secret remove <NAME> --dry-run --json` only preview (a value is typed at the keyboard) |
-| publish the Vault | `nexgen vault push --dry-run --json`, then `nexgen vault push --json` after a yes |
-| tidy or map the notes | `nexgen vault map --json`; `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
+| publish the Vault, tidy or map the notes | `nexgen vault push --dry-run --json`, then `nexgen vault push --json` after a yes; `nexgen vault map --json`; `nexgen vault groom --json`, then `nexgen vault groom apply --yes --json` after a yes |
 | memory spaces: who gets which, add or remove one, give or take a computer's access or role | `nexgen space list --json`, `nexgen space show <name> --json`; `nexgen space add <name> --title <title>`, `nexgen space remove <name>`, `nexgen space grant <space> <computer>` (`--read-only`), `nexgen space revoke <space> <computer>`, `nexgen role assign <computer> <role>`, `nexgen role unassign <computer>`: each `--dry-run --json` first, then `--json` after a yes; tell the person the `next_steps`: tokens are theirs |
 | the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer`; `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine; check it before every local job: `safe` false means a model runs outside the lock or two answer together (read `problems` for the fix) | `nexgen local status --json` |

@@ -25,22 +25,33 @@ class Report:
     todo: list[dict] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     delegated: bool = False
+    #: The memory decision of this run, and the error of options that cannot be applied.
+    memory: dict = field(default_factory=dict)
+    error: str = ""
+    remedy: str = ""
 
     def did(self, step_id: str, ok: bool, label: str) -> None:
         self.done.append({"id": step_id, "ok": ok, "label": label})
 
     def as_dict(self) -> dict:
-        return {
+        body = {
             "ok": self.ok, "profile": self.profile, "services": self.services,
             "assistants": self.assistants, "done": self.done, "problems": self.problems, "todo": self.todo,
         }
+        if self.memory:
+            body["memory"] = self.memory
+        if self.error:
+            body.update(error=self.error, remedy=self.remedy)
+        return body
 
 
 def _step(step_id: str, who: str, command: str, note: str) -> dict[str, str]:
     return {"id": step_id, "who": who, "command": command, "note": note}
 
 
-def next_steps(*, profile: str, assistants: list[str], desktop_new: list[str], aligned: bool, problems: int) -> list[dict[str, str]]:
+def next_steps(
+    *, profile: str, assistants: list[str], desktop_new: list[str], aligned: bool, problems: int, server_url: str = "",
+) -> list[dict[str, str]]:
     """The steps still open, first to last. The last two are always the same."""
     steps: list[dict[str, str]] = []
     if not assistants:
@@ -60,7 +71,8 @@ def next_steps(*, profile: str, assistants: list[str], desktop_new: list[str], a
         ))
     if profile == "MULTI":
         steps.append(_step(
-            "other-computers", "person", "nexgen init --yes",
+            "other-computers", "person",
+            f"nexgen init --memory server --server-url {server_url}" if server_url else "nexgen init --yes",
             t("On each other computer: install the engine, then run this command."),
         ))
     steps.append(_step(

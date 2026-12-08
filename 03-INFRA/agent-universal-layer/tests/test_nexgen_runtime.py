@@ -457,6 +457,9 @@ def test_the_wheel_carries_the_layer_the_commands_run(tmp_path):
         assert (layer / expected).is_file(), expected
     assert not (layer / "tests").exists()
     assert not list(layer.rglob("__pycache__"))
+    # the memory on one computer: the assistants start these two from the installed engine
+    assert (layer.parent / "scripts" / "nexgen_core" / "memory" / "serve.py").is_file()
+    assert (layer.parent / "deploy" / "vault-mcp" / "src" / "vault_mcp_server" / "server.py").is_file()
     after = subprocess.run(["git", "status", "--porcelain"], cwd=REAL_VAULT, capture_output=True, text=True).stdout
     assert after == before  # building must not litter the repository
 

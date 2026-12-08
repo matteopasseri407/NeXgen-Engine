@@ -13,6 +13,7 @@ from nexgen_core.checks.mcp_rendered import CLI_RENDER_SPECS, expected_and_rende
 from nexgen_core.checks.mcp_shared import _allowlist_from_raw
 from nexgen_core.config import load_mcp_manifest
 from nexgen_core.i18n import t
+from nexgen_core.memory import local as memory_local
 from nexgen_core.paths import (
     antigravity_config,
     antigravity_configs,
@@ -216,7 +217,6 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
     wire the value (`nexgen secret set`, which also writes the machine's file), and the
     check's job is to name it instead of letting the 401 surprise.
     """
-    del home  # manifest-level check: same answer on every machine shape
     manifest_path = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     try:
         servers = spaces_node.allowed(load_mcp_manifest(manifest_path).get("servers", {}) or {}, manifest_path)
@@ -227,7 +227,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
             message=t("The MCP manifest could not be read, so secret references were not checked."),
         )
     missing: list[str] = []
-    for name, srv in servers.items():
+    for name, srv in memory_local.without_replaced(servers, home).items():
         if not isinstance(srv, dict) or srv.get("enabled") is False:
             continue
         texts: list[str] = []
