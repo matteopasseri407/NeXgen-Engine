@@ -21,7 +21,7 @@ and say nothing if anything goes wrong.
 
 | Moment | What happens |
 |---|---|
-| The session starts | The assistant gets a short briefing from the Vault (Claude). |
+| The session starts | The assistant gets a short briefing from the Vault (Claude Code, Antigravity, DeepSeek Harness). |
 | Before the conversation is shortened | A line reminds it to save what matters first. |
 | The session ends | If it made at least 15 tool calls and wrote nothing to the Vault, one line asks it to save. |
 
@@ -30,7 +30,13 @@ and say nothing if anything goes wrong.
 | Claude Code | yes | yes | yes | all three |
 | Codex | no | the message reaches the screen, not the model | yes (accept the new hooks once in `/hooks`) | the end |
 | OpenCode | no hook exists | yes | no hook exists | before shortening |
-| Antigravity | no | no | yes | not tried: the hook is written from its documentation and has not been seen working |
+| Antigravity | yes, on a new session (not with `--resume`) | no hook exists | yes | not tried: the hooks are written from its documentation and have not been seen working |
+| DeepSeek Harness | yes, on a resumed session | no hook exists | yes | the end |
+| OpenClaw | no | no | no | nothing to try |
+
+DeepSeek Harness has these reminders only in the profiles that carry its optional hook bridge: see
+[clis.md](clis.md). `nexgen doctor` says in one line which assistants of that computer have no reminder at the end of a
+session.
 
 "Tried" means a real session showed it. Where the table says the message reaches the screen, you see the reminder but the
 assistant does not, so it saves nothing because of it. Where no hook exists, the rule in the instructions is the only

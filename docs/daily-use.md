@@ -38,7 +38,7 @@ engine's commands, which never ask questions and answer in a form a bot reads, a
 | "Use that remote for the Vault." | `nexgen config authoritative_remote <name> --dry-run --json`, then without |
 | "Set up Orca." | `nexgen orca plan --json`, then each step |
 | "Clear the table." | `nexgen orca clean --json`, then `nexgen orca clean --apply --json` |
-| "Propose the team." | `nexgen team plan --json`, then `nexgen team offer` |
+| "Propose the team." | `nexgen team plan --json`, then `nexgen team offer --run` from a bot's chat; you press **Create** |
 | "Use the local model." | `nexgen local use <name> --json` |
 
 ## How a change goes

@@ -104,3 +104,20 @@ def test_build_context_missing_note_raises(tmp_path: Path):
     vault = _make_pinning_vault(tmp_path)
     with pytest.raises(FileNotFoundError):
         build_context(vault, "inesistente", hops=1, max_nodes=10)
+
+
+def test_a_missing_note_says_how_to_find_it_in_the_user_language(tmp_path: Path, capsys):
+    from nexgen_core import i18n
+    from nexgen_core.tools.vault_map import main
+
+    vault = _make_pinning_vault(tmp_path)
+    i18n.set_language("it")
+    try:
+        code = main(["--vault", str(vault), "--context", "boh"])
+    finally:
+        i18n.set_language(None)
+    said = capsys.readouterr().err
+
+    assert code == 3
+    assert "non c'è nessuna nota 'boh'" in said
+    assert f'git -C "{vault}" grep -il "<parola>" -- "*.md"' in said

@@ -208,6 +208,6 @@ export const orcaPiano: OrcaPrep = {
     { id: 'orca', status: 'done', who: 'person', command: 'Install Orca from https://orca.dev and open it once', note: 'Orca 1.4.248' },
     { id: 'server-secrets', status: 'not-applicable', who: 'person', command: 'nexgen doctor --json --summary', note: '' },
     { id: 'panel', status: 'todo', who: 'person', command: 'orca plugin install nexgen.panel', note: 'Orca chiede alla persona di approvarlo.' },
-    { id: 'team', status: 'todo', who: 'bot', command: 'nexgen team offer', note: '' }
+    { id: 'team', status: 'todo', who: 'bot', command: 'nexgen team offer --run', note: '' }
   ]
 }

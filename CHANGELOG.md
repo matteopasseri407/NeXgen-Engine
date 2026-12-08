@@ -18,21 +18,44 @@ of any engine release.
 - A memory on one computer with no server and no Docker: each assistant starts the notes server on the Vault's Git
   folder, and every commit says which assistant wrote it. The wheel carries the server.
 - `nexgen memory status`; `nexgen doctor` and `nexgen plan` say the form of the memory and what is missing.
+- `nexgen team adopt --bot <name or id> --role <role>` records on this machine that a bot Orca already has covers a role (`--list`, `--remove`, `--dry-run`, `--json`), so `team plan` and `orca plan` count it and no duplicate is proposed. The bot is not touched.
 - **Memory spaces.** A `spaces.yaml` beside the MCP manifest gives each computer only the note connectors it is granted; optional roles narrow spaces, MCP servers and skills. Without the file nothing changes (`docs/spaces.md`).
 - `nexgen space list|show|add|remove|grant|revoke` and `nexgen role assign|unassign`; `nexgen doctor` checks each space's token; `nexgen plan --json` lists this computer's spaces.
 - One `vault-mcp` instance per memory space (`nexgen deploy vault-mcp [--space]`), one token per computer (read or read-write), a single write door on each space repository, an optional `bot` on write tools (server 0.6.0).
 - The notes server can run without Docker and stops when its starter closes its input (`VAULT_MCP_STOP_ON_STDIN_CLOSE`).
+- `orca.yaml`, beside the MCP manifest, names the Orca plugins and bots each computer should have, by computer or role.
+- `nexgen orca apply` offers the missing bots and prints the commands for the rest; it never installs, updates or enables a plugin and removes nothing.
+- `nexgen orca plan` lists what is missing, extra or different, and `nexgen sync` and `nexgen doctor` say it in one line.
+- `nexgen doctor` says what the bots do not see when the Orca service has a configuration folder of its own (`XDG_CONFIG_HOME`), and prints the links.
 
 ### Changed
 
+- The "Team and company" page points to memory spaces and says what is still missing: a guided company installation.
+- CI installs from scratch on every release too (`e2e-install` on a push to `main`), and the nightly Windows suite has 45 minutes instead of 25, which cancelled it most nights.
 - The `common` space's door lets through a push that only changes `03-INFRA/` and keeps the history, so `nexgen vault push` still delivers the manifest and the registry. Any other push is refused and the refusal gives the steps for a new computer's first alignment.
 - The folder rules of one notes server (4.0.0 called them spaces) are now **rooms**: `rooms.yaml`. `spaces.yaml` is still read for this release and `nexgen doctor` asks for the rename. Rebuild the server first, then rename: an older server does not know the new name and would open every room.
 - A write refused because the Vault has uncommitted changes names the files the caller may read and says what to do.
 
 ### Fixed
 
+- A mistyped command no longer offers the verbs 4.0 removed (`council`, `quota`, `models`, `openclaw`, `usage`, `bootstrap-alerts`, `mcp bridge`, the old `tool` ones) among the choices; typing one still says where it went.
+- `nexgen update --target` with a version that does not exist now names the latest published ones, in your language.
+- `nexgen vault map --context` with a note that does not exist now says how to name it and how to search for it, in your language.
+- The table of `docs/auto-save.md` now matches what the engine registers: Antigravity also has the start reminder, and DeepSeek Harness and OpenClaw have their rows.
+- `nexgen doctor` says in one line which installed assistants have no save reminder at the end of a session.
+- The profile a new Vault starts with names `nexgen sync` and `nexgen doctor`, not the old `agent-sync` and `agent-doctor`; the codebase map no longer mentions the removed supervisor.
+- `nexgen mcp plan` shows only the assistants installed on this computer; `--json` still lists them all and adds `installed`.
+- `nexgen doctor` warns when a local model answers outside the lock (started by hand, or its use expired); the documentation says one model at a time is guaranteed only through `nexgen local use`.
+- `nexgen orca plan` no longer calls a bot adopted with `nexgen team adopt` extra and suggests removing it.
+- `nexgen skills list` shows, between name and description, the CLIs each skill is on for (`all` when every one).
+- `nexgen thirdparty status` suggests `nexgen mcp update --check` for an MCP server, not the skills command.
+- The older `skills bump` question, with no keyboard, now exits 2 and names `nexgen skills update --approve <name>` instead of ending in success having done nothing.
+- `nexgen secret status` and the doctor no longer ask to store variables the engine or the system provides (`ProgramFiles`, `AGENT_VAULT_DATA`), and `secret status` ignores the letter case of names on Windows.
+- `nexgen vault groom apply --yes` now counts `--yes` as the typed confirmation and runs exactly the preview already shown (saved with an id and the Vault commit, `--proposal <id>`), without asking the model again; with no saved preview or a changed Vault it refuses. Without `--yes` and without a keyboard it exits 2 and says what to run, instead of cancelling with success.
+- `nexgen orca plan`, the `nexgen-machine-manager` skill and the daily-use pages now say `nexgen team offer --run`, run from a bot's chat, where the person presses Create; without `--run` nothing reached Orca.
 - A manifest entry with a comment on its key line is found, and editing a list or a switch keeps the comments.
 - A write that cannot take the lock is refused; a push can no longer undo a note write (on a server already installed, the push hook that waits for the lock arrives when `bootstrap-vps.sh` runs again); on Windows the server's git commands open no window and do not inherit its input.
+- The test suite no longer keeps the language it detected while collecting, so on an Italian computer the plan tests pass without `NEXGEN_LANG=en`.
 
 ## [4.0.5] - 2026-12-08
 

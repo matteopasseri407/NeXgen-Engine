@@ -79,6 +79,28 @@ def test_a_start_program_that_does_not_exist_warns(declared: Path) -> None:
     assert outcome.severity == Severity.WARN and "no-such-program-anywhere" in outcome.message
 
 
+def test_a_model_answering_outside_the_lock_warns_and_a_held_one_does_not(
+    declared: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nexgen_local import model_slot
+
+    monkeypatch.setattr(model_slot, "lane_state_dir", lambda: tmp_path / "lane")
+    server = HTTPServer(("127.0.0.1", 0), _Ok)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        _declare(declared, [port], sys.executable)
+        by_hand = check_local_models()
+        model_slot._mark_use(f"m{port}", 15)
+        held = check_local_models()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert by_hand.severity == Severity.WARN and "outside the lock" in by_hand.message
+    assert held.severity == Severity.OK
+
+
 def test_two_models_answering_together_warn(declared: Path) -> None:
     servers = [HTTPServer(("127.0.0.1", 0), _Ok) for _ in range(2)]
     for server in servers:

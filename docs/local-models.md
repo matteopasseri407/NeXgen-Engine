@@ -33,9 +33,15 @@ model. A `use` of ANOTHER model while the first is busy and answering is refused
 ("in use by ... until ..."), unless `--force`. A model that died, or an expired use, holds nothing.
 Exit codes: 0 done, 1 failed, 2 wrong declaration or arguments, 3 refused (busy, or another `use` is running).
 
+## What is guaranteed
+
+One model at a time is guaranteed only for whoever goes through `nexgen local use`. The lock does not stop a model
+started by hand or by another program, and a model left running after its use expired is not stopped either. Those
+are only reported: by `nexgen local status` and by `nexgen doctor`.
+
 ## The rule for a bot on a local model
 
 First step of every turn: `nexgen local use <name> --json`. If it is refused, tell the person and do not insist.
 
-The doctor checks the file only when it exists: valid, start programs found, and no two models answering.
+The doctor checks the file only when it exists: valid, start programs found, no two models answering, and none answering outside the lock.
 Logs of each model: `~/.local/state/nexgen/local-lane/models/<name>.log`.

@@ -38,7 +38,7 @@ motore, che non fanno mai domande e rispondono in una forma che un bot legge, e 
 | "Usa quel remoto per il Vault." | `nexgen config authoritative_remote <nome> --dry-run --json`, poi senza |
 | "Prepara Orca." | `nexgen orca plan --json`, poi ogni passo |
 | "Sparecchia." | `nexgen orca clean --json`, poi `nexgen orca clean --apply --json` |
-| "Proponi la squadra." | `nexgen team plan --json`, poi `nexgen team offer` |
+| "Proponi la squadra." | `nexgen team plan --json`, poi `nexgen team offer --run` dalla chat di un bot; premi tu **Crea** |
 | "Usa il modello locale." | `nexgen local use <nome> --json` |
 
 ## Come va una modifica

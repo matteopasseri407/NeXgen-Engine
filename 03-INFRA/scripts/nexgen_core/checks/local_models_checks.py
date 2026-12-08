@@ -1,9 +1,9 @@
 """The doctor's one line about the local models a machine declares.
 
 One job: say whether `~/.config/nexgen/local-models.yaml` is usable. It speaks only when the file
-exists (most machines declare no local model), and then checks the three things that break a
-bot's first step: the file parses, every start program is found, and no two models answer at once
-on a card that holds one.
+exists (most machines declare no local model), and then checks the things that break a bot's first
+step: the file parses, every start program is found, no two models answer at once on a card that
+holds one, and none answers outside the lock `nexgen local use` takes.
 """
 from __future__ import annotations
 
@@ -37,10 +37,11 @@ def check_local_models() -> CheckOutcome | None:
             message=t("Start program not found for: {names}", names=", ".join(missing)),
             action=t("Correct the `start` command of those models in {path}", path=path),
         )
-    together = model_slot.problems(model_slot.answering(specs))
-    if together:
+    # `status` is read-only and already judges both: two at once, and one that nobody holds.
+    wrong = model_slot.status(specs).payload["problems"]
+    if wrong:
         return CheckOutcome(
-            id=CHECK_ID, severity=Severity.WARN, message=together[0],
+            id=CHECK_ID, severity=Severity.WARN, message="; ".join(wrong),
             action=t("Run `nexgen local stop`, then `nexgen local use <name>`"),
         )
     return CheckOutcome(

@@ -443,9 +443,7 @@ def dsh_agents_file(home: Path | None = None, env: Mapping[str, str] | None = No
 
 #: Where the Windows installer puts DSH's launcher, relative to `%LOCALAPPDATA%`.
 #: The app ships it inside `resources` and never puts it on the PATH, which is why
-#: the installed-footprint check looks here. The Council seat knows the same
-#: product fact (`council/seat_dsh.py`): this layer cannot import the private
-#: council folder, so the path is stated where the runtime adapter can read it.
+#: the installed-footprint check looks here.
 DSH_WINDOWS_LAUNCHER = (
     Path("Programs") / "DeepSeek Harness" / "resources" / "runtime" / "cli" / "bin" / "dsh.cmd"
 )
