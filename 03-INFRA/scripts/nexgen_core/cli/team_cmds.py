@@ -1,5 +1,5 @@
 # nexgen: one-job reason="show the team the role files describe against this machine and Orca, and propose its bots on request"
-"""The verbs on the neutral bot team: `nexgen team plan` and `nexgen team offer`.
+"""The verbs on the neutral bot team: `nexgen team plan` and `nexgen team offer` (`adopt` is registered here too).
 
 One job: say what the team would be here, and hand Orca the cards that propose
 it. `plan` only reads. `offer` prints the exact `orca bot create --offer`
@@ -15,6 +15,7 @@ import socket
 import subprocess
 
 from nexgen_core import team_plan
+from nexgen_core.cli import team_adopt_cmds
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data
 from nexgen_core.processes import no_window_kwargs
@@ -59,6 +60,8 @@ def _describe(entry: dict) -> str:
     exists = {True: t("already on Orca"), False: t("not on Orca yet"), None: t("Orca did not say")}[entry["exists"]]
     where = {"here": t("belongs on this machine"), "elsewhere": t("belongs on the server"),
              "unknown": t("belongs on the server, and this machine has not recorded its role")}[entry["placement"]]
+    if entry["adopted"]:
+        exists = t("covered by the adopted bot {bot}", bot=entry["adopted"]["name"])
     return t("{name}: {exists}, {where} ({pack}, {tier})", name=entry["name"], exists=exists, where=where,
              pack=entry["pack"], tier=entry["tier"])
 
@@ -180,3 +183,5 @@ def register(sub) -> None:
     q.add_argument("--run", action="store_true", help=t("Hand the offers to Orca instead of only printing them"))
     q.add_argument("--json", action="store_true", help=t("Output in JSON format"))
     q.set_defaults(func=cmd_team_offer)
+
+    team_adopt_cmds.register(tsub)

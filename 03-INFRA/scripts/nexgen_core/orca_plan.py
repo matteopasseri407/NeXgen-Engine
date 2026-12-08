@@ -87,7 +87,11 @@ def _local_models_step() -> list[dict]:
 def _team_step(step_id: str, entries: list[dict], command: str, waiting: str) -> dict:
     """Done when every one of these roles has its bot; a step left to do says where its command works."""
     status = "not-applicable" if not entries else "done" if all(e["exists"] for e in entries) else "todo"
-    how = t("Run it from a bot's chat: the person presses Create on each card.") if status == "todo" else ""
+    how = ""
+    if status == "todo":
+        missing = "|".join(e["id"] for e in entries if not e["exists"])
+        how = t("New card: run it from a bot's chat, the person presses Create. A bot Orca already has instead: "
+                "nexgen team adopt --bot <name or id> --role {roles}", roles=missing)
     return _step(step_id, status, "bot", command, waiting or how)
 
 
@@ -103,10 +107,11 @@ def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.Or
             if entry["placement"] != "here":
                 continue
             name = f"{entry['proposal']['name']}: {automation.name}"
+            bot = (entry["adopted"] or entry["proposal"])["name"]
             command = shlex.join(["orca", "automations", "create", "--name", name, "--trigger", automation.when,
-                                  "--prompt", automation.asks, "--bot", entry["proposal"]["name"], "--json"])
+                                  "--prompt", automation.asks, "--bot", bot, "--json"])
             steps.append(_step(f"automation:{role.id}:{_slug(automation.name)}", "done" if name in have else "todo",
-                               "bot", command, t("Needs the {bot} bot to exist first.", bot=entry["proposal"]["name"])
+                               "bot", command, t("Needs the {bot} bot to exist first.", bot=bot)
                                if entry["exists"] is not True else ""))
     return steps
 

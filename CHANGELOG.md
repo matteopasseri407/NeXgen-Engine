@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen team adopt --bot <name or id> --role <role>` records on this machine that a bot Orca already has covers a role (`--list`, `--remove`, `--dry-run`, `--json`), so `team plan` and `orca plan` count it and no duplicate is proposed. The bot is not touched.
+
 ### Fixed
 
 - `nexgen orca plan`, the `nexgen-machine-manager` skill and the daily-use pages now say `nexgen team offer --run`, run from a bot's chat, where the person presses Create; without `--run` nothing reached Orca.

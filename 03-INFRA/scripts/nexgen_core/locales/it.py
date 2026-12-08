@@ -273,8 +273,54 @@ MESSAGES: dict[str, str] = {
     'These {count} updates passed the deterministic checks:': 'Questi {count} aggiornamenti hanno passato i controlli:',
     '{held} items stay held (never touched by this command):': '{held} voci restano ferme (questo comando non le tocca):',
     'Raise these {count} pins? [s/N] ': 'Alzo questi {count} pin? [s/N] ',
-    "Run it from a bot's chat: the person presses Create on each card.":
-        'Va lanciato dalla chat di un bot: la persona preme Crea su ogni scheda.',
+    "New card: run it from a bot's chat, the person presses Create. A bot Orca already has instead: nexgen team adopt --bot <name or id> --role {roles}":
+        'Scheda nuova: va lanciato dalla chat di un bot, la persona preme Crea. Per un bot che Orca ha già, invece: nexgen team adopt --bot <nome o id> --role {roles}',
+    "The adopted bots in {path} cannot be read: fix or delete that file, then run 'nexgen team adopt' again.":
+        "Non riesco a leggere i bot adottati in {path}: correggi o cancella quel file, poi rilancia 'nexgen team adopt'.",
+    'No bot is adopted on this machine.':
+        'Su questa macchina nessun bot è adottato.',
+    'not on Orca any more':
+        'non più su Orca',
+    '{role}: {bot} ({id}), {state}':
+        '{role}: {bot} ({id}), {state}',
+    'Nothing to change.':
+        'Niente da cambiare.',
+    'Say which role to forget.':
+        "Di' quale ruolo dimenticare.",
+    'Forgot the adopted bot of {role}.':
+        'Ho dimenticato il bot adottato per {role}.',
+    'Would forget the adopted bot of {role}.':
+        'Dimenticherei il bot adottato per {role}.',
+    'Say which bot covers which role.':
+        "Di' quale bot copre quale ruolo.",
+    "Orca did not answer 'orca bot list', so the bot cannot be checked.":
+        "Orca non ha risposto a 'orca bot list', quindi il bot non si può controllare.",
+    'Open Orca, then run the command again.':
+        'Apri Orca, poi rilancia il comando.',
+    'Orca has no bot with the name or id {bot}.':
+        "Orca non ha nessun bot con il nome o l'id {bot}.",
+    "See the names and ids with 'orca bot list --json'.":
+        "Guarda nomi e id con 'orca bot list --json'.",
+    'More than one bot is called {bot}: {ids}':
+        'Più di un bot si chiama {bot}: {ids}',
+    'Run the command again with the id instead of the name.':
+        "Rilancia il comando con l'id al posto del nome.",
+    '{bot} now covers {role} on this machine.':
+        'Ora {bot} copre {role} su questa macchina.',
+    'Would record that {bot} covers {role} on this machine.':
+        'Scriverei che {bot} copre {role} su questa macchina.',
+    'Say that a bot Orca already has covers a role on this machine':
+        'Scrivi che un bot già presente in Orca copre un ruolo su questa macchina',
+    "Name or id of the bot, as 'orca bot list' shows it":
+        "Nome o id del bot, come lo mostra 'orca bot list'",
+    'The role the bot covers':
+        'Il ruolo che il bot copre',
+    'List the adopted bots':
+        'Elenca i bot adottati',
+    'Forget the adopted bot of a role':
+        'Dimentica il bot adottato per un ruolo',
+    'covered by the adopted bot {bot}':
+        'coperto dal bot adottato {bot}',
     'Nothing moved.': 'Non ho mosso niente.',
     "'{what}': pin already moved, skipped": "'{what}': pin già mosso, saltato",
     "'{what}': pin {old} -> {new}": "'{what}': pin {old} -> {new}",

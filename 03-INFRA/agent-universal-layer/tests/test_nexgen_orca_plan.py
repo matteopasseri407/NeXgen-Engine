@@ -30,7 +30,7 @@ def test_orca_plan_on_a_fresh_orca_lists_what_is_left(world, capsys, monkeypatch
     assert steps["team"] == {**steps["team"], "status": "todo", "who": "bot", "command": "nexgen team offer --run"}
     assert steps["machine-bot"]["command"] == "nexgen team offer --role machine --run"
     for step_id in ("team", "machine-bot"):
-        assert steps[step_id]["note"] == "Run it from a bot's chat: the person presses Create on each card."
+        assert steps[step_id]["note"].startswith("New card: run it from a bot's chat, the person presses Create.")
     assert steps["automation:machine:weekly-health-check"]["command"].startswith("orca automations create --name ")
     assert steps["automation:machine:weekly-health-check"]["who"] == "bot"
 

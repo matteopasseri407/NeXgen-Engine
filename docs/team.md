@@ -31,6 +31,12 @@ outside the chat until you say so, saves durable facts to the Vault without bein
 4. **The team.** `nexgen team plan` shows what would be proposed (add `--pack mail`, `--pack automations` or `--pack council`
    for the optional ones). Ask any bot to run `nexgen team offer --run`, then press **Create** on each card. A second run
    proposes nothing that already exists.
+
+   **Bots you already have.** If one of your bots already does a role, do not accept a second card: run
+   `nexgen team adopt --bot <name or id> --role <role>`. It records on this computer that the bot covers the role, and
+   `nexgen team plan` and `nexgen orca plan` count it as present. The bot itself is not touched, and Orca is only asked
+   `orca bot list --json`. Add `--dry-run` to look first, `--list` to see what is adopted, `--remove --role <role>` to
+   undo it, `--json` for a bot. Repeat it on each computer: the record is not synced.
 5. **The Machine bot.** Ask it for the status: one line, then at most five lines of numbers. Ask it to prepare Orca and it
    walks `nexgen orca plan`, asking before each step.
 
