@@ -37,7 +37,7 @@ def computer(tmp_path, monkeypatch):
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
     for name in ("VAULT_LIBRARY_URL", "VAULT_LIBRARY_TOKEN", "NEXGEN_SECRETS_ENV"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr("nexgen_core.checks.security_checks._machine_gives", lambda name, home: False)
+    monkeypatch.setattr("nexgen_core.machine_variables.machine_gives", lambda name, home: False)
     vault = tmp_path / "vault"
     for folder in ("01-NOTES", "02-PROJECTS", "04-NOW", "99-SECRETS"):
         (vault / folder).mkdir(parents=True)

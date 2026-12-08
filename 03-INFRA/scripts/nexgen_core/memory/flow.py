@@ -51,6 +51,21 @@ def _unchanged(current: record.Memory) -> Plan:
     return Plan(current=current, lines=[line])
 
 
+def _company_part(vault: Path, chosen: choices.Choice) -> tuple[list[dict[str, str]], list[str]]:
+    """The steps of the company's spaces, or the line saying they come once the engine's libraries are there.
+
+    The installer plans before it creates the environment: reading the spaces registry needs a library
+    that may not exist yet, and the same plan is made again afterwards.
+    """
+    try:
+        from nexgen_core.memory import company
+    except ModuleNotFoundError as missing:
+        if (missing.name or "").startswith("nexgen_core"):
+            raise
+        return [], [t("The company's spaces are worked out once the engine's libraries are installed.")]
+    return company.steps(chosen, *company.preview(vault, chosen)), []
+
+
 def decide(args: argparse.Namespace, vault: Path, *, interactive: bool, home: Path | None = None) -> Plan:
     """The plan for this run. Raises `choice.ChoiceError` on options that cannot be applied."""
     current = record.current(home)
@@ -69,8 +84,8 @@ def decide(args: argparse.Namespace, vault: Path, *, interactive: bool, home: Pa
         args = questions.ask(args)
     chosen = choices.from_args(args)
     steps = summary.steps(chosen, current, vault)
+    lines = summary.describe(chosen, current, vault)
     if chosen.company:
-        from nexgen_core.memory import company  # needs the engine's libraries: not at the top, see `company`
-
-        steps += company.steps(chosen, *company.preview(vault, chosen))
-    return Plan(current=current, choice=chosen, lines=summary.describe(chosen, current, vault), steps=steps)
+        more_steps, more_lines = _company_part(vault, chosen)
+        steps, lines = steps + more_steps, lines + more_lines
+    return Plan(current=current, choice=chosen, lines=lines, steps=steps)

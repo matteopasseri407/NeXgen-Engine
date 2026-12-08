@@ -36,7 +36,7 @@ def machine(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
     # Whatever memory server the host knows about is not this fake computer's.
     monkeypatch.delenv("VAULT_LIBRARY_URL", raising=False)
-    monkeypatch.setattr("nexgen_core.checks.security_checks._machine_gives", lambda name, home: False)
+    monkeypatch.setattr("nexgen_core.machine_variables.machine_gives", lambda name, home: False)
     vault = tmp_path / "vault"
     for name in bootstrap.SCAFFOLD_FILES:
         target = vault / name

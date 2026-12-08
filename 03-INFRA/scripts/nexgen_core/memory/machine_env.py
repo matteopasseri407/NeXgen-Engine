@@ -10,6 +10,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from nexgen_core import machine_variables
 from nexgen_core.files import atomic_write_text
 from nexgen_core.paths import resolve_home
 
@@ -48,6 +49,4 @@ def visible(name: str, home: Path | None = None) -> bool:
     """Whether this process has it, or the computer hands it to the programs it starts."""
     if os.environ.get(name):
         return True
-    from nexgen_core.checks.security_checks import _machine_gives
-
-    return _machine_gives(name, home)
+    return machine_variables.machine_gives(name, home)

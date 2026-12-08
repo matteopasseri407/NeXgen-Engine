@@ -3690,4 +3690,6 @@ MESSAGES: dict[str, str] = {
         'Procedo?',
     'Nothing was written.':
         'Non è stato scritto niente.',
+    "The company's spaces are worked out once the engine's libraries are installed.":
+        "Gli spazi dell'azienda vengono calcolati dopo l'installazione delle librerie del motore.",
 }
