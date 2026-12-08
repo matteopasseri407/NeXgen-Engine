@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from nexgen_core import folder_users, i18n
+from nexgen_core import folder_users, i18n, process_table
 from nexgen_core.cli import main
 from nexgen_core.processes import no_window_kwargs
 
@@ -41,6 +41,10 @@ if args[:2] == ["worktree", "ps"]:
     ok({"worktrees": here, "truncated": scenario.get("truncated", False)})
 if args[:2] == ["terminal", "list"]:
     ok({"terminals": scenario.get("terminals", []), "truncated": False})
+if args[:2] == ["terminal", "close"]:
+    ok({"closed": True})
+if args[:2] == ["project", "setups"]:
+    ok({"setups": scenario.get("setups", [])})
 if args[:2] == ["orchestration", "run-list"]:
     ok({"runs": [{"id": run} for run in scenario.get("runs", {})]})
 if args[:2] == ["orchestration", "worker-list"]:
@@ -181,6 +185,7 @@ def world(tmp_path, monkeypatch):
     made = World(tmp_path)
     # No test looks at the real processes of the computer: each one sets its own pretend ones.
     monkeypatch.setattr(folder_users, "running", lambda: list(made.processes))
+    monkeypatch.setattr(process_table, "running", lambda: [])  # nothing real can ever be signalled
     monkeypatch.setenv("FAKE_ORCA_SCENARIO", str(made.scenario))
     i18n.set_language("en")
     yield made

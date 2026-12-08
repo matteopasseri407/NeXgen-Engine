@@ -248,7 +248,7 @@ def test_publish_pushes_ahead_work_and_never_overwrites_a_mirror_with_its_own_co
     assert again_ok is True and again  # nothing new to publish is still a success, with a message
 
 
-def test_publish_stops_when_the_remote_moved_under_an_explicit_file_commit(tmp_path: Path) -> None:
+def test_publish_rebases_only_its_commit_when_the_remote_moved_under_an_explicit_file(tmp_path: Path) -> None:
     origin = _bare(tmp_path / "origin.git")
     repo = _init_repo(tmp_path / "work")
     _commit_file(repo, "note.md", "one", "seed")
@@ -264,7 +264,7 @@ def test_publish_stops_when_the_remote_moved_under_an_explicit_file_commit(tmp_p
     (repo / "note.md").write_text("mine", encoding="utf-8")
     ok, message = git_ops.publish_changes(repo, "main", "origin", commit_msg="mine", files_to_commit=["note.md"])
 
-    assert ok is False and "origin/main" in message
-    assert _run_git(repo, "log", "-1", "--format=%s") == "mine"  # the selected commit stays local
-    assert _run_git(origin, "log", "-1", "--format=%s", "main") == "rival commit"
+    assert ok is True, message
+    assert _run_git(repo, "log", "-2", "--format=%s").split("\n") == ["mine", "rival commit"]
+    assert _run_git(origin, "log", "-1", "--format=%s", "main") == "mine"
     assert git_ops.list_quarantine_branches(repo) == []

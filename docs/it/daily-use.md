@@ -37,7 +37,7 @@ motore, che non fanno mai domande e rispondono in una forma che un bot legge, e 
 | "Cosa ha messo da parte il sync?" | `nexgen vault quarantine --json`; per cancellarne uno, `--delete <ramo> --yes` |
 | "Usa quel remoto per il Vault." | `nexgen config authoritative_remote <nome> --dry-run --json`, poi senza |
 | "Prepara Orca." | `nexgen orca plan --json`, poi ogni passo |
-| "Sparecchia." | `nexgen orca clean --json`, poi `nexgen orca clean --apply --json` |
+| "Fai la pulizia di fine lavoro." | `nexgen orca clean --json`, poi `nexgen orca clean --apply --json` (workspace e aiutanti orfani; `--terminals` chiude anche i terminali fermi) |
 | "Proponi la squadra." | `nexgen team plan --json`, poi `nexgen team offer --run` dalla chat di un bot; premi tu **Crea** |
 | "Usa il modello locale." | `nexgen local use <nome> --json` |
 

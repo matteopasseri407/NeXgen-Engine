@@ -99,6 +99,23 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
+#: Orca lists each agent's model ids without prices: the name of its cheapest family is all there is to go by.
+#: An agent not named here keeps its bot's own model, and the step says so.
+LIGHTEST_FAMILY = {"claude": "haiku", "codex": "luna"}
+
+
+def _lightest_model(state: team_plan.OrcaState, bot: str) -> str:
+    """The newest model of the cheapest family the bot's agent offers, or nothing when that cannot be told."""
+    agent = next((str(b.get("agent") or "") for b in state.bots or [] if str(b.get("name")) == bot), "")
+    family = LIGHTEST_FAMILY.get(agent)
+    if not family or not state.binary:
+        return ""
+    result = _json(state.binary, "agent", "models", "--agent", agent, "--json")
+    models = result.get("models") if result else None
+    ids = [str(m.get("id")) for m in models or [] if isinstance(m, dict)]
+    return next((model for model in ids if f"-{family}" in model), "")
+
+
 def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.OrcaState, host: str) -> list[dict]:
     have = {str(a.get("name")) for a in _listed(state, "automations", "automations")}
     steps = []
@@ -109,10 +126,17 @@ def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.Or
             name = f"{entry['proposal']['name']}: {automation.name}"
             bot = (entry["adopted"] or entry["proposal"])["name"]
             command = shlex.join(["orca", "automations", "create", "--name", name, "--trigger", automation.when,
-                                  "--prompt", automation.asks, "--bot", bot, "--json"])
+                                  "--prompt", automation.asks, "--bot", bot, "--json",
+                                  *(["--precheck", automation.precheck] if automation.precheck else [])])
+            note = t("Needs the {bot} bot to exist first.", bot=bot) if entry["exists"] is not True else ""
+            if automation.lightest and name not in have:
+                model = _lightest_model(state, bot)
+                if model:
+                    command += " " + shlex.join(["--model", model])
+                elif not note:
+                    note = t("No cheaper model could be told apart for this agent: it runs on the bot's own.")
             steps.append(_step(f"automation:{role.id}:{_slug(automation.name)}", "done" if name in have else "todo",
-                               "bot", command, t("Needs the {bot} bot to exist first.", bot=bot)
-                               if entry["exists"] is not True else ""))
+                               "bot", command, note))
     return steps
 
 

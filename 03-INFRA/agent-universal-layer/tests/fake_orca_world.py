@@ -42,6 +42,8 @@ elif args[:2] == ["bot", "create"]:
         print(json.dumps({"ok": False, "error": {"code": "runtime_error", "message": "The runtime is busy."}}))
         sys.exit(1)
     ok({"offered": True})
+elif args[:2] == ["agent", "models"]:
+    ok({"models": [{"id": i} for i in scenario.get("models", [])]})
 elif args[:2] == ["automations", "list"]:
     ok({"automations": scenario.get("automations", [])})
 elif args[:2] == ["plugin", "list"]:

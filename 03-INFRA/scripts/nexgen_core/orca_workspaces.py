@@ -101,6 +101,16 @@ def terminals(binary: str) -> list[dict]:
     return _rows(binary, "terminals", "terminal", "list", "--limit", LIST_LIMIT)[0]
 
 
+def project_setups(binary: str) -> list[dict]:
+    """Where each project is set up, as Orca registers it (`project setups`)."""
+    return _rows(binary, "setups", "project", "setups")[0]
+
+
+def close_terminal(binary: str, handle: str) -> tuple[bool, str]:
+    ok, _result, said = _call(binary, "terminal", "close", "--terminal", handle)
+    return ok, said
+
+
 def open_workers(binary: str) -> Workers:
     """Where a worker still has its terminal, and which workers' chats are over.
 
