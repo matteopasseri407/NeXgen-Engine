@@ -39,7 +39,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | the team of bots, or prepare Orca | `nexgen team plan --json`, then `nexgen team offer`; `nexgen orca plan --json`, then each step with a yes |
 | which local models answer, who holds the machine; check it before every local job: `safe` false means a model runs outside the lock or two answer together (read `problems` for the fix) | `nexgen local status --json` |
 | use or free a local model | `nexgen local use <name> --dry-run --json` first, then `nexgen local use <name> --json` or `nexgen local stop --json`; if refused (code 3) say who holds it and until when, never `--force` on your own |
-| machine upkeep, only when asked by name (each: `--dry-run --json` first, then after a yes) | `nexgen pull`, `nexgen vault publish`, `nexgen runtime ensure`, `nexgen role set`, `nexgen modules add`, `nexgen modules set`, `nexgen modules remove`, `nexgen stack up`, `nexgen stack down`, `nexgen deploy vault-mcp` (on a server with memory spaces, one of them: `nexgen deploy vault-mcp --space <name> --json`) |
+| machine upkeep, only when asked by name (each: `--dry-run --json` first, then after a yes) | `nexgen pull`, `nexgen vault publish`, `nexgen runtime ensure`, `nexgen role set`, `nexgen modules add`, `nexgen modules set`, `nexgen modules remove`, `nexgen stack up`, `nexgen stack down`, `nexgen deploy vault-mcp` |
 
 Turning on or off, adding or removing aligns at once: read `applied`; if false,
 say its `reason` and run its `remedy`. For several changes in a row add
