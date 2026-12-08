@@ -197,7 +197,7 @@ def _converge_once(
     if not files_to_commit:
         return _rebase_or_quarantine(repo_dir, remote, branch)
     if selected_only(repo_dir, files_to_commit, committed, rh):
-        return replay_and_push(repo_dir, remote, branch)
+        return replay_and_push(repo_dir, remote, branch, files_to_commit)
     # An explicit-file caller did not authorize committing,
     # stashing, rebasing or quarantining another writer's work.
     return t(

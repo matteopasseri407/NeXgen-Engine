@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import update_channel, updater_lock
+from nexgen_core import update_channel, updater_exec, updater_lock, updater_pin, updater_record
 from nexgen_core.i18n import t
 from nexgen_core.lock import LockTimeoutError, host_mutation
 from nexgen_core.updater_errors import EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, PostMergeError, UpdateError
@@ -43,16 +43,18 @@ def roll_back(
     memory: only an unattended rollback marks the release as rejected, since
     a person who asked for it can decide to try again.
     """
-    print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
+    # One line here; the whole of it is in the record of the attempt.
+    print(f"nexgen update: ERROR: {(str(exc).splitlines() or [''])[0]}", file=sys.stderr)
     print(f"The {'unattended ' if unattended else ''}update to {target.label} failed; going back to {previous_label}.", file=sys.stderr)
     if not _put_engine_back(u, exc, state_dir, target):
         return EXIT_ROLLBACK_FAILED
     notes = _realign(u, exc, entry=entry, data_repo=data_repo, pin_file=pin_file, previous_label=previous_label)
     if unattended:
         u._record_rejected(state_dir, target.ref, str(exc))
+    exc.notes = tuple(notes)
     for note in notes:
-        print(f"nexgen update: WARNING: {note}", file=sys.stderr)
-    _say_rolled_back(target, previous_label, unattended=unattended, cut_off=cut_off)
+        print(f"nexgen update: WARNING: {(note.splitlines() or [''])[0]}", file=sys.stderr)
+    _say_rolled_back(exc, target, previous_label, unattended=unattended, cut_off=cut_off)
     return EXIT_ROLLED_BACK
 
 
@@ -89,8 +91,9 @@ def _realign(
             )
         except UpdateError as pin_exc:
             notes.append(f"the engine pin was not restored: {pin_exc}")
+    updater_pin.drop_unpublished_pins(data_repo)  # a push cut short, or refused twice, must leave nothing behind
     try:
-        realigned = u._run([*entry, "apply"], cwd=data_repo, check=False, capture=False)
+        realigned = updater_exec.run_when_free(u, [*entry, "apply"], cwd=data_repo, capture=False)
     except (UpdateError, OSError) as apply_exc:
         notes.append(f"nexgen sync from the restored tree could not run ({type(apply_exc).__name__})")
     else:
@@ -99,7 +102,9 @@ def _realign(
     return notes
 
 
-def _say_rolled_back(target: update_channel.TargetPlan, previous_label: str, *, unattended: bool, cut_off: bool) -> None:
+def _say_rolled_back(
+    exc: PostMergeError, target: update_channel.TargetPlan, previous_label: str, *, unattended: bool, cut_off: bool,
+) -> None:
     if unattended:
         print(
             f"Rolled back to {previous_label}. Unattended updates will skip {target.label}; "
@@ -109,7 +114,10 @@ def _say_rolled_back(target: update_channel.TargetPlan, previous_label: str, *, 
     elif cut_off:
         print(f"Rolled back to {previous_label}; the update starts again from there.", file=sys.stderr)
     else:
-        print(f"Rolled back to {previous_label}. Fix the failure above, then run 'nexgen update' again.", file=sys.stderr)
+        print(t(
+            "Rolled back to {previous}: {reason}. {todo}", previous=previous_label,
+            reason=updater_record.reason(exc.step, exc.cause), todo=updater_record.next_step(exc.step),
+        ), file=sys.stderr)
 
 
 def report_post_merge_error(u, exc: PostMergeError, pin_file: Path | None) -> int:
@@ -162,6 +170,7 @@ def recover_failed_update(
     previous_label: str,
     report: Report,
 ) -> int:
+    exc.step = (report.error or {}).get("step", "")
     code = u._roll_back(
         exc, entry=entry, data_repo=data_repo, pin_file=pin_file,
         state_dir=state_dir, target=target, previous_label=previous_label, unattended=args.unattended,

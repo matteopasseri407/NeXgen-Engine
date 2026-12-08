@@ -2003,6 +2003,22 @@ MESSAGES: dict[str, str] = {
         "L'aggiornamento precedente a {target} è stato interrotto al passo '{step}': prima rimetto la macchina su {previous}.",
     "Wait for the running update to finish, then run it again.":
         "Aspetta che l'aggiornamento in corso finisca, poi rilancialo.",
+    "Another alignment is running on this machine; trying again in {seconds}s...":
+        "Un altro allineamento è in corso su questa macchina; riprovo tra {seconds}s...",
+    "Rolled back to {previous}: {reason}. {todo}": "Tornato a {previous}: {reason}. {todo}",
+    "the new version could not be merged": "la versione nuova non si è unita",
+    "the engine pin was not published": "il pin del motore non è stato pubblicato",
+    "'nexgen sync' failed": "'nexgen sync' non è riuscito",
+    "a server stack did not rebuild": "un servizio del server non si è ricostruito",
+    "the check after the update found a new problem": "il controllo dopo l'aggiornamento ha trovato un problema nuovo",
+    "a step of the update failed": "un passo dell'aggiornamento non è riuscito",
+    "Check the connection to the Vault, then run 'nexgen update' again.":
+        "Controlla il collegamento al Vault, poi rilancia 'nexgen update'.",
+    "Run 'nexgen doctor', then 'nexgen update' again.": "Lancia 'nexgen doctor', poi di nuovo 'nexgen update'.",
+    "The record of this update could not be written: {error}": "Il registro di questo aggiornamento non è stato scritto: {error}",
+    "The last update, to {target}, was undone: {reason}.": "L'ultimo aggiornamento, a {target}, è stato annullato: {reason}.",
+    "The last update, to {target}, failed and could not be undone: {reason}.":
+        "L'ultimo aggiornamento, a {target}, è fallito e non si è potuto annullare: {reason}.",
     "A program is holding a file of the engine open; trying again in {seconds}s...":
         "Un programma tiene aperto un file del motore; riprovo fra {seconds}s...",
     " A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.":
