@@ -2016,6 +2016,9 @@ MESSAGES: dict[str, str] = {
         "Controlla il collegamento al Vault, poi rilancia 'nexgen update'.",
     "Run 'nexgen doctor', then 'nexgen update' again.": "Lancia 'nexgen doctor', poi di nuovo 'nexgen update'.",
     "The record of this update could not be written: {error}": "Il registro di questo aggiornamento non è stato scritto: {error}",
+    "The last update, to {target}, was undone: {reason}.": "L'ultimo aggiornamento, a {target}, è stato annullato: {reason}.",
+    "The last update, to {target}, failed and could not be undone: {reason}.":
+        "L'ultimo aggiornamento, a {target}, è fallito e non si è potuto annullare: {reason}.",
     "A program is holding a file of the engine open; trying again in {seconds}s...":
         "Un programma tiene aperto un file del motore; riprovo fra {seconds}s...",
     " A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.":

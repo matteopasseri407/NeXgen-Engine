@@ -21,6 +21,7 @@ of any engine release.
 - Going back leaves no unpublished pin commit in the Vault, and one left by an earlier attempt no longer stops the next update.
 - `nexgen update` waits when another alignment of this machine holds the lock, instead of going back; `nexgen vault push` answers that case with exit 75.
 - Every `nexgen update` leaves a record (the last five, in `update-log/` of the state folder), and one that goes back ends with a single line saying why and what to do.
+- `nexgen doctor` warns in one line when the last update was undone, with the reason from its record.
 
 ## [4.1.6] - 2026-12-08
 
