@@ -40,6 +40,8 @@ def linux_table(proc: Path = Path("/proc"), ticks: int | None = None, uid: int |
         try:
             head, _, tail = (folder / "stat").read_text(encoding="utf-8", errors="replace").rpartition(")")
             fields = tail.split()
+            if fields[0] in ("Z", "X"):  # ended, only waiting to be collected by its parent: not running
+                continue
             ppid, started = int(fields[1]), boot + int(fields[19]) / ticks
             mine = folder.stat().st_uid == uid
         except (OSError, ValueError, IndexError):  # nexgen: allow reason="a process that just ended"

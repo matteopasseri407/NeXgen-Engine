@@ -129,6 +129,33 @@ def test_the_linux_table_reads_parent_start_and_unit(tmp_path):
     assert entry == Entry(42, 7, "orca-provider-e", ("node", "bridge"), 1005.0, True, "app.scope")
 
 
+def test_a_linux_zombie_is_not_running_so_closing_it_succeeds(tmp_path):
+    """A process that ended stays in /proc, state Z, until its parent collects it."""
+    (tmp_path / "stat").write_text("btime 1000\n", encoding="utf-8")
+    folder = tmp_path / "42"
+    folder.mkdir()
+    (folder / "cgroup").write_text("0::/app.scope\n", encoding="utf-8")
+
+    def become(state: str, command: bytes) -> None:
+        (folder / "stat").write_text(f"42 (python) {state} 1 " + "0 " * 17 + "500 0\n", encoding="utf-8")
+        (folder / "cmdline").write_bytes(command)
+
+    def table() -> list[Entry]:
+        return process_table.linux_table(tmp_path, ticks=100, uid=folder.stat().st_uid)
+
+    become("S", b"python3\0lazy-mcp.py\0")
+    orphans = orphan_helpers.find(table(), now=NOW, windows=False, own_pid=-1)
+    sent: list[tuple[int, bool]] = []
+
+    def send(pid: int, force: bool) -> None:
+        sent.append((pid, force))
+        become("Z", b"")
+
+    orphan_helpers.close(orphans, processes=table, send=send, wait=0)
+
+    assert [o.verdict for o in orphans] == ["closed"] and sent == [(42, False)] and table() == []
+
+
 def _sleeper(*extra: str) -> subprocess.Popen:
     return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *extra], **no_window_kwargs())
 
