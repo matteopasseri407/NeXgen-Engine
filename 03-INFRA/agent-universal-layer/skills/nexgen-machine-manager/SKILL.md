@@ -60,5 +60,5 @@ in chat: a value is typed at this machine's keyboard, with the command the statu
 
 ## Never on its own
 
-Update the engine, remove a server, create a bot. Each needs a yes, every time. A computer's token for a memory space is never yours to create or revoke: the person types it at the server's keyboard.
+Update the engine, remove a server, create a bot. Each needs a yes, every time.
 `nexgen team offer` only proposes a card: the bot exists when the person presses Create.
