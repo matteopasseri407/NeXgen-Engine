@@ -46,7 +46,8 @@ of any engine release.
 - `nexgen doctor` says in one line which installed assistants have no save reminder at the end of a session.
 - The profile a new Vault starts with names `nexgen sync` and `nexgen doctor`, not the old `agent-sync` and `agent-doctor`; the codebase map no longer mentions the removed supervisor.
 - `nexgen mcp plan` shows only the assistants installed on this computer; `--json` still lists them all and adds `installed`.
-- `nexgen doctor` warns when a local model answers outside the lock (started by hand, or its use expired); the documentation says one model at a time is guaranteed only through `nexgen local use`.
+- `nexgen doctor` warns when a local model answers outside the lock (started by hand, or, for Strata and Unsloth, its use expired); the documentation says one model at a time is guaranteed only through `nexgen local use`.
+- A llama.cpp or own-command server that `nexgen local use` started and is still running after its use ended is not a doctor warning: the doctor says since when, with `nexgen local stop`.
 - `nexgen orca plan` no longer calls a bot adopted with `nexgen team adopt` extra and suggests removing it.
 - `nexgen skills list` shows, between name and description, the CLIs each skill is on for (`all` when every one).
 - `nexgen thirdparty status` suggests `nexgen mcp update --check` for an MCP server, not the skills command.

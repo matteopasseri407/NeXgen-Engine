@@ -3,8 +3,8 @@
 One job: say whether `~/.config/nexgen/local-models.yaml` is usable. It speaks only when the file
 exists (most machines declare no local model), and then checks what breaks a bot's first step: the
 file parses, every start program and model file is found, no other program sits on a model's port,
-the models that answer together fit the card, none answers outside the lock `nexgen local use` takes,
-and for Strata and Unsloth models the program's own settings can be read and are not contradicted.
+the models that answer together fit the card, none that `nexgen local use` did not start answers outside
+the lock it takes (one it started and left running is only said), and for Strata and Unsloth models the program's own settings can be read and are not contradicted.
 """
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def _broken(specs: list, path: Path, responding: list[str]) -> CheckOutcome | No
 
 def check_local_models() -> CheckOutcome | None:
     """None when no file is declared; else green, or a warning naming what to fix."""
-    from nexgen_local import model_slot
+    from nexgen_local import lock_check, model_slot
     from nexgen_local.models_config import ModelsConfigError, load_models, models_file
 
     path = models_file()
@@ -83,13 +83,17 @@ def check_local_models() -> CheckOutcome | None:
     problem = _broken(specs, path, responding) or _own_settings(specs, path)
     if problem is not None:
         return problem
-    if state["problems"]:
-        return _warn("; ".join(state["problems"]), t("Run `nexgen local stop`, then `nexgen local use <name>`"))
+    ours = lock_check.started_by_use(specs, state["outside_the_lock"])
+    foreign = [name for name in state["outside_the_lock"] if name not in ours]
+    wrong = model_slot.problems(responding, specs) + lock_check.messages(foreign)
+    left = [lock_check.left_running(name) for name in ours]
+    if wrong:
+        return _warn("; ".join([*wrong, *left]), t("Run `nexgen local stop`, then `nexgen local use <name>`"))
     message = (t("{count} local models declared, their start programs exist, at most one answers", count=len(specs))
                if len(responding) < 2 else
                t("{count} local models declared, {running} answer and fit the card together",
                  count=len(specs), running=len(responding)))
     contexts = [t("{name} context {ctx} from {source}", name=spec.name, ctx=spec.ctx, source=spec.ctx_source)
                 for spec in specs if spec.ctx_source]
-    message = "; ".join([message, *contexts])
+    message = "; ".join([message, *left, *contexts])
     return CheckOutcome(id=CHECK_ID, severity=Severity.OK, message=message)

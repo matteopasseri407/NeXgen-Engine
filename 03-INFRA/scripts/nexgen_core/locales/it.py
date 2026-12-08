@@ -21,6 +21,10 @@ Regole per chi traduce:
 from __future__ import annotations
 
 MESSAGES: dict[str, str] = {
+    "{name} is still running with no use on record: `nexgen local stop` frees the card":
+        "{name} è ancora acceso e non risulta nessun uso: `nexgen local stop` libera la scheda",
+    "{name} is still running, its use ended {minutes} min ago: `nexgen local stop` frees the card":
+        "{name} è ancora acceso, il suo uso è finito da {minutes} min: `nexgen local stop` libera la scheda",
     "Show the engine version and exit": "Mostra la versione del motore ed esce",
     # --- Il referto ---------------------------------------------------------
     "Problems detected that need your attention:": "Cose che richiedono la tua attenzione:",

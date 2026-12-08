@@ -132,11 +132,20 @@ def identity(pid: int) -> dict[str, str]:
         return found
 
 
+def _same(found: dict[str, str], record: dict) -> bool:
+    return bool(found) and found["created"] == record.get("created") and (
+        os.path.normcase(found["exe"]) == os.path.normcase(str(record.get("exe", ""))))
+
+
+def is_ours(record: dict) -> bool:
+    """Whether the process of `record` is running and is still the one that was started."""
+    return bool(record) and _same(identity(int(record["pid"])), record)
+
+
 def kill_if_ours(pid: int, record: dict) -> bool:
     """End the tree only when the id is still the process of `record`; False, and nothing ended, otherwise."""
     with _held(pid) as found:
-        ours = bool(found) and found["created"] == record.get("created") and (
-            os.path.normcase(found["exe"]) == os.path.normcase(str(record.get("exe", ""))))
+        ours = _same(found, record)
         if ours:
             kill_tree(pid)
         return ours

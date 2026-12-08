@@ -53,7 +53,8 @@ scrivono accettano `--dry-run`. Nessuno fa domande o mette in coda.
 
 Che i modelli accesi stiano sulla scheda è garantito solo per chi passa da `nexgen local use`. Il blocco non ferma un
 modello avviato a mano o da un altro programma, e non ferma nemmeno quello rimasto acceso dopo la scadenza dell'uso.
-Questi vengono solo segnalati: da `nexgen local status` e da `nexgen doctor`.
+Questi vengono solo segnalati: da `nexgen local status` e da `nexgen doctor`. Un server llama.cpp o con comandi tuoi
+avviato proprio da `use` e rimasto acceso per il doctor non è un avviso: dice da quanto è finito l'uso.
 
 ## La regola per un bot su un modello locale
 
@@ -117,7 +118,7 @@ duraturi e non chiede mai segreti in chat. Un bot la cui chat gira SU un modello
 al bot Macchina (che gira su un piano) di "accendere <nome>", poi parla con il bot del modello.
 
 Il doctor controlla il file quando esiste: programmi, file dei modelli, porte occupate da altri, memoria, impostazioni
-diverse da quelle del programma e un modello che risponde fuori dal blocco.
+diverse da quelle del programma e un modello che risponde fuori dal blocco senza essere stato avviato da `use`.
 Segnala anche un bot il cui nome o cartella dice `local`/`locale` (o indicato dall'adattatore) quando nessun
 `opencode.json` nella sua cartella fissa un modello di questo computer e vieta gli altri fornitori, o quando dopo di
 allora gli ha risposto un modello in cloud: è un avviso finché nessuna voce dichiara `chat: opencode-adapter`, e da

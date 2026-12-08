@@ -52,7 +52,8 @@ All commands take `--json` (on failure: `ok: false`, `error`, `remedy`, non-zero
 
 What fits the card is guaranteed only for whoever goes through `nexgen local use`. The lock does not stop a model
 started by hand or by another program, and a model left running after its use expired is not stopped either. Those
-are only reported: by `nexgen local status` and by `nexgen doctor`.
+are only reported: by `nexgen local status` and by `nexgen doctor`. A llama.cpp or own-command server that `use`
+itself started and is left running is no warning for the doctor: it says how long ago the use ended.
 
 ## The rule for a bot on a local model
 
@@ -109,7 +110,7 @@ and never asks for secrets in chat. A bot whose chat runs ON a stopped model can
 bot (it runs on a plan) to "turn on <name>", then talk to the model's bot.
 
 The doctor checks the file when it exists: programs, model files, ports taken by others, memory, settings that
-differ from the program's own, and a model answering outside the lock. It also reports a bot whose name or folder says `local` (or that the adapter names)
+differ from the program's own, and a model answering outside the lock that `use` did not start. It also reports a bot whose name or folder says `local` (or that the adapter names)
 when no `opencode.json` in its folder pins a model of this computer and denies the other providers, or when a
 cloud model answered it since: a warning while no entry declares `chat: opencode-adapter`, a failure from then
 on (a failure would make `nexgen update` undo itself before you could declare one). For a llama.cpp bot write that file yourself: `model`, and under `policies` a

@@ -79,10 +79,18 @@ def last_use(held: dict[str, str]) -> dict | None:
     return {"model": name, "until": held[name]}
 
 
+def ended_minutes(name: str) -> int | None:
+    """Minutes since the use of this model ran out; None when no past use is on record."""
+    until = _until(_recorded().get(name))
+    return int((now() - until).total_seconds() // 60) if until and until <= now() else None
+
+
 def mark_use(name: str, minutes: int, responding: set[str]) -> str:
-    """Record `name` as in use for `minutes`, keeping the other live uses of the models that answer."""
+    """Record `name` as in use for `minutes`, keeping the other uses of the models that answer.
+
+    An expired one holds nothing (`active_uses`), but says since when its model has been left running."""
     until = (now() + timedelta(minutes=minutes)).isoformat(timespec="seconds")
-    uses = {**active_uses(responding), name: until}
+    uses = {**{other: end for other, end in _recorded().items() if other in responding}, name: until}
     write("usage.json", {"model": name, "until": until, "since": now().isoformat(timespec="seconds"), "uses": uses})
     return until
 
