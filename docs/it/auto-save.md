@@ -66,7 +66,7 @@ fine del suo primo turno. Non compare nemmeno una sessione che ha salvato una vo
 
 ## Controllarlo, spegnerlo
 
-`nexgen doctor` ha una riga per questo: acceso o spento, e quali promemoria ha ogni assistente. Per spegnerli tutti,
+`nexgen doctor` ha una riga per questo: acceso o spento, e quali promemoria ha ogni assistente. Esegue anche ogni script una volta, con un evento che non cambia niente, e segnala quello mancante o rotto. Per spegnerli tutti,
 scrivi `save_reminders: false` nel tuo Vault, in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`; il prossimo `nexgen sync`
 toglie solo ciò che aveva aggiunto il motore. `save_reminder_tool_calls` nello stesso file cambia il 15.
 

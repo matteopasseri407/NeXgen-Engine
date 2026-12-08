@@ -348,6 +348,9 @@ class CodexRuntime(Runtime):
             return f"codex: save reminders removed from {hooks_path}"
         return f"codex: save reminder files updated in {codex_dir}" if files_changed else None
 
+    def reminder_dir(self, home: Path) -> Path:
+        return codex_home(home)
+
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
         """The reminder events Codex's hooks.json really carries (read-only, tolerant of a bad file)."""
         hooks = _read_object(_hooks_path(home)).get("hooks")

@@ -191,6 +191,9 @@ class AntigravityRuntime(Runtime):
         self.atomic_write(hooks_path, json.dumps(updated, indent=2) + "\n")
         return f"antigravity: save reminder {'registered in' if settings.enabled else 'removed from'} {hooks_path}"
 
+    def reminder_dir(self, home: Path) -> Path:
+        return self._hooks_path(home).parent
+
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
         """`SessionStart` and `Stop` when hooks.json carries our key with flat handlers for them."""
         try:

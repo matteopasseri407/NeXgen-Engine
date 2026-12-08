@@ -276,6 +276,9 @@ class OpenCodeRuntime(Runtime):
             return None
         return f"opencode: save reminder {'updated' if existed else 'deposited'} in the plugin directory {plugin_dir}"
 
+    def reminder_dir(self, home: Path) -> Path:
+        return self._reminder_dir(home)
+
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
         """`compaction` when the plugin directory is there and its sidecar says on (read-only)."""
         plugin_dir = self._reminder_dir(home)

@@ -261,6 +261,9 @@ class ClaudeRuntime(Runtime):
             del data["hooks"][event]
         return True
 
+    def reminder_dir(self, home: Path) -> Path:
+        return home / ".claude"
+
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
         """The reminder events Claude's own settings really carry (read-only, tolerant of a bad file)."""
         try:

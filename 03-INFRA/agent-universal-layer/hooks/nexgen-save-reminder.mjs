@@ -5,6 +5,7 @@
 //   node nexgen-save-reminder.mjs <claude|codex|antigravity> <stop>
 //   node nexgen-save-reminder.mjs codex precompact
 //   node nexgen-save-reminder.mjs dsh stop <the harness's sessions folder>
+//   node nexgen-save-reminder.mjs <cli> selftest      (the doctor: says the script runs, changes nothing)
 //
 //   precompact: Codex only, one line on screen before the context is summarized. Claude Code is
 //     asked after the summary instead (claude-vault-checkpoint.mjs): a line before it never reaches
@@ -164,7 +165,9 @@ function stop(cli, config, payload) {
 try {
   const [cli, event, sessions] = process.argv.slice(2);
   const config = loadConfig();
-  if (config && ["claude", "codex", "antigravity", "dsh"].includes(cli)) {
+  if (event === "selftest") {
+    process.stdout.write(JSON.stringify({ ok: config !== null }) + "\n");
+  } else if (config && ["claude", "codex", "antigravity", "dsh"].includes(cli)) {
     const payload = readStdin();
     const out = cli === "dsh" ? (event === "stop" ? dshStop(config, payload, sessions) : "")
       : event === "precompact" ? precompact(cli) : event === "stop" ? stop(cli, config, payload) : "";

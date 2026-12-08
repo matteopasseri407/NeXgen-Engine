@@ -2,12 +2,14 @@
 
 The switch is `save_reminders` in the private permission manifest (on unless it says false). One line
 says which way it is; when it is on, one line per installed CLI says which reminder events that CLI
-really has registered, read from the CLI's own files. Read-only.
+really has registered, read from the CLI's own files, whether the deployed scripts answer and whether
+the CLI will run them; one more line counts the sessions that never saved. Read-only.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
+from nexgen_core.checks.save_reminder_probe import broken_scripts
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_state_dir
 from nexgen_core.report import CheckOutcome, Severity
@@ -144,6 +146,7 @@ def _unsaved(home: Path) -> CheckOutcome:
         message=t("Sessions that did work and saved nothing: {count}, the oldest from {days} days ago.",
                   count=len(waiting), days=days),
         action=t("List them with 'nexgen vault unsaved', then ask a bot to write to the Vault what is missing."),
+        shown=True,
     )
 
 
@@ -207,6 +210,15 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
                 action=t("Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.", cli=runtime.name),
             ))
             continue
+        if broken := broken_scripts(runtime.name, runtime.reminder_dir(home)):
+            outcomes.append(CheckOutcome(
+                id=f"save_reminders.{runtime.name}",
+                severity=Severity.BROKEN,
+                message=t("{cli}: the save reminder is registered but does not run: {files} is missing or broken.",
+                          cli=runtime.name, files=", ".join(broken)),
+                action=t("Run 'nexgen sync' to put the files back, then 'nexgen doctor' again."),
+            ))
+            continue
         if skipped := runtime.untrusted_reminders(home):
             outcomes.append(CheckOutcome(
                 id=f"save_reminders.{runtime.name}",
@@ -214,6 +226,7 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
                 message=t("{cli}: the save reminder is written for {events} but not accepted, so Codex skips it.",
                           cli=runtime.name, events=", ".join(skipped)),
                 action=t("Run /hooks inside Codex and trust the NeXgen save reminder hooks."),
+                shown=True,
             ))
             continue
         outcomes.append(CheckOutcome(

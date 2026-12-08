@@ -65,7 +65,7 @@ ended. A session that saved once and then went on working is not listed either.
 
 ## Check it, turn it off
 
-`nexgen doctor` has a line for it: on or off, and which reminders each assistant has. To turn every reminder off, put
+`nexgen doctor` has a line for it: on or off, and which reminders each assistant has. It also runs each script once, on an event that changes nothing, and reports one that is missing or broken. To turn every reminder off, put
 `save_reminders: false` in your Vault, in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`; the next `nexgen sync` takes
 back only what the engine added. `save_reminder_tool_calls` in the same file changes the 15.
 

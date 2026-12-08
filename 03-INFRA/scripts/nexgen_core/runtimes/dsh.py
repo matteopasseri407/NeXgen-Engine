@@ -107,6 +107,11 @@ class DshRuntime(Runtime):
         self.atomic_write(patch, text)
         return True
 
+    def reminder_dir(self, home: Path) -> Path:
+        from nexgen_core.runtimes.dsh_hooks import hooks_dir
+
+        return hooks_dir(home)
+
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
         import yaml
 

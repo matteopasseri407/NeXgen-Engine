@@ -3529,6 +3529,10 @@ MESSAGES: dict[str, str] = {
         '{cli}: il promemoria di salvataggio è scritto per {events} ma non è stato accettato, quindi Codex lo salta.',
     'Run /hooks inside Codex and trust the NeXgen save reminder hooks.':
         'Apri /hooks dentro Codex e accetta i ganci del promemoria di salvataggio di NeXgen.',
+    '{cli}: the save reminder is registered but does not run: {files} is missing or broken.':
+        '{cli}: il promemoria di salvataggio è registrato ma non funziona: {files} manca o è rotto.',
+    "Run 'nexgen sync' to put the files back, then 'nexgen doctor' again.":
+        "Esegui 'nexgen sync' per rimettere i file, poi di nuovo 'nexgen doctor'.",
     'No session is waiting to be saved.': 'Nessuna sessione aspetta di essere salvata.',
     'Sessions that did work and saved nothing: {count}, the oldest from {days} days ago.':
         'Sessioni che hanno lavorato senza salvare niente: {count}, la più vecchia di {days} giorni fa.',
