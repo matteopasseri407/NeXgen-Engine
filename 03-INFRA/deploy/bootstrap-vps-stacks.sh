@@ -23,7 +23,13 @@ docker compose -f ocr/docker-compose.yml --env-file .env up -d --build
 # the bare repo + worktree first (idempotent), then start the container.
 # VAULT_MCP_ENABLED=0 skips the whole stack (e.g. a VPS that only hosts n8n
 # for a Local-Only install, which has no remote vault at all).
-if [ "${VAULT_MCP_ENABLED:-1}" != "0" ]; then
+# A server with memory spaces runs one instance each: starting the single one here would replace one of them.
+if [ "${VAULT_MCP_ENABLED:-1}" != "0" ] && compgen -G "spaces/*/docker-compose.yml" >/dev/null; then
+  echo "==> vault-mcp runs one instance per memory space: update them with 'nexgen deploy vault-mcp'"
+  for instance in spaces/*/instance.env; do
+    echo "  health: curl -s http://127.0.0.1:$(sed -n 's/^VAULT_MCP_PORT=//p' "$instance" | tr -d '\r')/healthz  (${instance%/instance.env})"
+  done
+elif [ "${VAULT_MCP_ENABLED:-1}" != "0" ]; then
   echo "==> vault-mcp"
   bash vault-mcp/provision-vault-repo.sh
   ensure_env_value VAULT_MCP_UID "$(id -u)"

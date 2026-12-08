@@ -81,3 +81,18 @@ def test_a_role_leaves_a_skill_without_views_and_takes_back_the_old_ones(tmp_pat
     assert not (mat.claude_dir / "payroll").exists()
     assert (mat.claude_dir / "vault-save" / "SKILL.md").is_file()
     assert "payroll" not in (mat.active_dir / "INDEX.md").read_text(encoding="utf-8")
+
+
+def test_folder_rules_under_the_old_name_are_a_warning_that_puts_the_server_first(tmp_path):
+    layer = tmp_path / "vault" / "03-INFRA" / "agent-universal-layer"
+    layer.mkdir(parents=True)
+    (layer / "spaces.yaml").write_text("spaces: []\n", encoding="utf-8")
+
+    (outcome,) = check_spaces(tmp_path / "vault")
+
+    assert (outcome.id, outcome.severity) == ("spaces.rooms_file", Severity.WARN)
+    assert outcome.action.index("nexgen deploy vault-mcp") < outcome.action.index("git mv")
+    (layer / "rooms.yaml").write_text("rooms: []\n", encoding="utf-8")
+    assert [o.severity for o in check_spaces(tmp_path / "vault")] == [Severity.BROKEN]
+    (layer / "spaces.yaml").unlink()
+    assert check_spaces(tmp_path / "vault") == []

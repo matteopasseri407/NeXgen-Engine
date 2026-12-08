@@ -182,7 +182,10 @@ def next_steps(old: str, new: str) -> list[dict]:
     """What a person still has to do after the registry went from `old` to `new`."""
     before = reader.parse(old) if old.strip() else Registry({})
     after = reader.parse(new) if new.strip() else Registry({})
-    steps = [_step("server", t("create the note repository and its server instance for '{space}' (port {port})",
+    # Publishing comes first: the server's token command reads the registry it has received.
+    steps = [_step("here", t("publish the Vault so the other computers receive the registry"), "nexgen vault push")
+             ] if new != old else []
+    steps += [_step("server", t("create the note repository and its server instance for '{space}' (port {port})",
                                space=name, port=space.port), f"nexgen deploy vault-mcp --space {name}")
              for name, space in after.spaces.items() if name not in before.spaces and name != COMMON]
     steps += [_step("server", t("stop the server instance of '{space}'; its repository stays", space=name))
@@ -196,6 +199,4 @@ def next_steps(old: str, new: str) -> list[dict]:
         for space in had:
             if space not in has:
                 steps += _taken(space, computer)
-    if new != old:
-        steps.append(_step("here", t("publish the Vault so the other computers receive the registry"), "nexgen vault push"))
     return steps

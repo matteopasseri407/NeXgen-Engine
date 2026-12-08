@@ -12,10 +12,25 @@ of any engine release.
 
 ### Added
 
+- **Memory spaces.** A `spaces.yaml` beside the MCP manifest gives each computer only the note connectors it is granted; optional roles narrow spaces, MCP servers and skills. Without the file nothing changes (`docs/spaces.md`).
+- `nexgen space list|show|add|remove|grant|revoke` and `nexgen role assign|unassign`; `nexgen doctor` checks each space's token; `nexgen plan --json` lists this computer's spaces.
+- One `vault-mcp` instance per memory space (`nexgen deploy vault-mcp [--space]`), one token per computer (read or read-write), a single write door on each space repository, an optional `bot` on write tools (server 0.6.0).
+- The notes server can run without Docker and stops when its starter closes its input (`VAULT_MCP_STOP_ON_STDIN_CLOSE`).
 - `orca.yaml`, beside the MCP manifest, names the Orca plugins and bots each computer should have, by computer or role.
 - `nexgen orca apply` offers the missing bots and prints the commands for the rest; it never installs, updates or enables a plugin and removes nothing.
 - `nexgen orca plan` lists what is missing, extra or different, and `nexgen sync` and `nexgen doctor` say it in one line.
 - `nexgen doctor` says what the bots do not see when the Orca service has a configuration folder of its own (`XDG_CONFIG_HOME`), and prints the links.
+
+### Changed
+
+- The `common` space's door lets through a push that only changes `03-INFRA/` and keeps the history, so `nexgen vault push` still delivers the manifest and the registry. Any other push is refused and the refusal gives the steps for a new computer's first alignment.
+- The folder rules of one notes server (4.0.0 called them spaces) are now **rooms**: `rooms.yaml`. `spaces.yaml` is still read for this release and `nexgen doctor` asks for the rename. Rebuild the server first, then rename: an older server does not know the new name and would open every room.
+- A write refused because the Vault has uncommitted changes names the files the caller may read and says what to do.
+
+### Fixed
+
+- A manifest entry with a comment on its key line is found, and editing a list or a switch keeps the comments.
+- A write that cannot take the lock is refused; a push can no longer undo a note write (on a server already installed, the push hook that waits for the lock arrives when `bootstrap-vps.sh` runs again); on Windows the server's git commands open no window and do not inherit its input.
 
 ## [4.0.5] - 2026-12-08
 

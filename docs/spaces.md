@@ -53,11 +53,16 @@ repository is left on the server. Roles themselves are written in the file by a 
 
 A bot never creates, receives or shows a token. After a grant a person:
 
-1. on the server, runs `nexgen deploy vault-mcp --space administration` for a new space, then creates the
-   computer's token (`python -m vault_mcp_server.admin add --space administration --id office-3`);
-2. at the keyboard of that computer runs `nexgen secret set VAULT_ADMINISTRATION_URL --this-host`
-   and `nexgen secret set VAULT_ADMINISTRATION_TOKEN --this-host`;
-3. publishes the Vault with `nexgen vault push`; the computer aligns at its next sync.
+1. publishes the Vault with `nexgen vault push`, so the server has the new registry (a server already running
+   spaces accepts this on `common` while only `03-INFRA/` changes: [one door for writing](vault-company-access.md));
+2. on the server, runs `nexgen deploy vault-mcp --space administration` for a new space, then creates the
+   computer's token (from `03-INFRA/deploy/vault-mcp/src`:
+   `python3 -m vault_mcp_server.admin add --space administration --id office-3`);
+3. at the keyboard of that computer runs `nexgen secret set VAULT_ADMINISTRATION_URL --this-host`
+   and `nexgen secret set VAULT_ADMINISTRATION_TOKEN --this-host`; the computer aligns at its next sync.
+
+Moving a server that already runs one instance: keep for `common` the port it answers on today (8081 for the
+stack this engine ships).
 
 `--this-host` matters: a key stored without it can be read by every computer of the Vault.
 
@@ -69,5 +74,6 @@ token opens the space until it is revoked on the server. Then run `nexgen secret
 A role narrows what is set up, not what a person at that computer can do by hand: the wall is the token of each
 space. Read-only is enforced by the server, through the token it gives that computer.
 
-Keeping some **folders** of one Vault to some computers, inside a single server, is a different tool:
+Keeping some **folders** of one Vault to some computers, inside a single server, is a different tool, called
+**rooms**:
 [Vault access in a company](vault-company-access.md).
