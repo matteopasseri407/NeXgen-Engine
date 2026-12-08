@@ -12,6 +12,7 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen orca plan` keeps the `panel` step to do, and `nexgen doctor` warns, when Orca runs an older panel than the engine ships; both give the install command. The engine installs nothing.
 - `lazy-mcp` no longer answers a notification or a client's response; the error it sent to `notifications/roots/list_changed` made Antigravity close it.
 ### Changed
 
