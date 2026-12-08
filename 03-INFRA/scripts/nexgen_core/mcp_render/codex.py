@@ -1,7 +1,8 @@
 """Codex MCP dialect (TOML `~/.codex/config.toml`).
 
 Its one job: keep the `[mcp_servers.*]` sections of Codex's own TOML file in step
-with the manifest, and leave every other byte of that file to the app. tomlkit
+with the manifest (and the local models' `[model_providers.nexgen-local-*]`), and leave every other byte of
+that file to the app. tomlkit
 does the round-trip, so the app's tables (`[apps.*]`, `[plugins.*]`,
 `[marketplaces.*]`, `notify`), its comments and its key order survive a render
 instead of being rebuilt line by line.
@@ -16,6 +17,7 @@ from tomlkit.items import Table, Whitespace
 from tomlkit.toml_document import TOMLDocument
 
 from nexgen_core.i18n import t
+from nexgen_core.mcp_render import local_providers
 from nexgen_core.paths import codex_config
 
 #: The per-server keys this renderer writes. Every other key of a managed section is the
@@ -184,11 +186,32 @@ def _apply(document: TOMLDocument, servers: dict, managed: set, unmounted: set) 
     _separate(document, table)
 
 
+def _apply_providers(document: TOMLDocument, previous: dict, specs: list | None) -> None:
+    """The local models' `[model_providers.*]` tables; a file with nothing of ours to change is not edited."""
+    current = previous.get("model_providers", {})
+    if specs is None or not isinstance(current, dict):
+        return
+    wanted = local_providers.codex_entries(specs)
+    ours = {key for key in current if key.startswith("nexgen-local-")}
+    if {key: current[key] for key in ours} == wanted:
+        return
+    if "model_providers" not in document:
+        document["model_providers"] = tomlkit.table(is_super_table=True)
+    table = document["model_providers"]
+    for key in ours:
+        del table[key]
+    for key, values in wanted.items():
+        entry = tomlkit.table()
+        entry.update(values)
+        table[key] = entry
+
+
 def _validate_unchanged(generated, previous, managed, unmounted) -> None:
     # The in-place edit must also preserve the parsed meaning.
     # Unusual valid TOML layouts may be refused, never silently rewritten
     # into different settings or a missing private connector.
-    if any(generated.get(key) != value for key, value in previous.items() if key != "mcp_servers"):
+    kept = local_providers.without_ours(generated)
+    if any(kept.get(key) != value for key, value in local_providers.without_ours(previous).items() if key != "mcp_servers"):
         raise ValueError("Codex rendering would change unrelated settings; original preserved.")
     old_servers = previous.get("mcp_servers", {})
     if not isinstance(old_servers, dict):
@@ -199,10 +222,11 @@ def _validate_unchanged(generated, previous, managed, unmounted) -> None:
             raise ValueError("Codex rendering would change an unmanaged connector; original preserved.")
 
 
-def _render_text(cfg_file, servers, managed, unmounted) -> str:
+def _render_text(cfg_file, servers, managed, unmounted, specs) -> str:
     """One full pass over the file as it is on disk right now: read, rebuild, verify."""
     document, previous = _load_document(cfg_file)
     _apply(document, servers, managed, unmounted)
+    _apply_providers(document, previous, specs)
     content = tomlkit.dumps(document)
     _validate_unchanged(tomllib.loads(content), previous, managed, unmounted)
     return content
@@ -230,9 +254,10 @@ def render(renderer, write: bool = False) -> tuple[bool, str]:
     cfg_file = codex_config(renderer.home)
     retired = renderer.retired_server_names()
     unmounted, managed = _managed_sets(renderer, servers, retired)
-    content = _render_text(cfg_file, servers, managed, unmounted)
+    specs = local_providers.declared(renderer.home)
+    content = _render_text(cfg_file, servers, managed, unmounted, specs)
     if write:
         if cfg_file.is_file() and not renderer.previewing:
-            content = _render_text(cfg_file, servers, managed, unmounted)
+            content = _render_text(cfg_file, servers, managed, unmounted, specs)
         renderer._backup_and_write(cfg_file, content)
     return True, t("Codex configuration updated")

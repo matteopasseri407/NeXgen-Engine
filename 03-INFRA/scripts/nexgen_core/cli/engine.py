@@ -262,25 +262,9 @@ def cmd_plan(args) -> int:
     if getattr(args, "json", False):
         print(json.dumps(plan.to_dict(), indent=2, ensure_ascii=False))
     else:
-        print(t("Plan for {vault} (engine {version}, branch {branch}, commit {commit})",
-                vault=plan.vault, version=plan.engine_version,
-                branch=plan.branch or "?", commit=plan.commit or "?"))
-        if plan.memory:
-            print(safe_text(f"  {plan.memory['message']}"))
-        for note in plan.git_notes:
-            print(f"  git: {note}")
-        if plan.drift:
-            print(t("DRIFT: an apply would change or unblock the following:"))
-            for action in plan.planned_actions:
-                print(f"  -> {action}")
-        else:
-            print(t("No drift in the probed domains (see 'not checked here' below for the rest)."))
-        for line in plan.in_sync:
-            print(t("  aligned: {line}", line=line))
-        for line in plan.needs_attention:
-            print(t("  needs attention: {line}", line=line))
-        for line in plan.not_checked:
-            print(t("  not checked here: {line}", line=line))
+        from nexgen_core.cli.plan_view import print_plan
+
+        print_plan(plan)
     if getattr(args, "check", False) and plan.drift:
         return 1
     return 0

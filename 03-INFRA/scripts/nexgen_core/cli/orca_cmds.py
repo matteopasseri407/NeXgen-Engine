@@ -52,7 +52,7 @@ def cmd_orca_plan(args) -> int:
 
     engine_root = resolve_engine_root()
     try:
-        core = [r for r in load_team(team_dir(engine_root)) if r.pack == "core"]
+        team = load_team(team_dir(engine_root))
     except TeamError as exc:
         if getattr(args, "json", False):
             machine_out.emit(machine_out.failure(
@@ -65,9 +65,11 @@ def cmd_orca_plan(args) -> int:
         for problem in exc.problems:
             print(f"  - {problem}")
         return 2
+    core = [r for r in team if r.pack == "core"]
     state = team_plan.read_orca()
     steps = orca_plan.build_steps(core, state, resolve_vault_data(),
-                                  plugin_dir=engine_root.parent / orca_panel.PLUGIN_DIRNAME)
+                                  plugin_dir=engine_root.parent / orca_panel.PLUGIN_DIRNAME,
+                                  local_template=next((r for r in team if r.id == "local"), None))
     found, error = _alignment()  # a wrong orca.yaml is said here, and never takes the checklist away
     if args.json:
         payload = {"orca": orca_json(state), "steps": steps}

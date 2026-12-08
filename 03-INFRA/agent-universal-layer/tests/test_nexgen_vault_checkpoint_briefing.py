@@ -21,7 +21,7 @@ TEXT = (HOOKS / "vault-briefing.txt").read_text(encoding="utf-8").strip()
 NODE = shutil.which("node") or "node"
 
 
-def _run(script: Path, env: dict[str, str], source: str = "compact") -> str:
+def _run(script: Path, env: dict[str, str], source: str = "resume") -> str:
     event = json.dumps({"hook_event_name": "SessionStart", "source": source})
     done = subprocess.run(
         [NODE, str(script)], input=event, capture_output=True, text=True,
@@ -66,6 +66,12 @@ def test_no_text_anywhere_is_silence_not_an_error(tmp_path: Path) -> None:
     shutil.copyfile(SCRIPT, lone)
 
     assert _run(lone, _env(tmp_path)) == ""
+
+
+def test_the_briefing_is_true_for_a_new_session_too() -> None:
+    """Antigravity hands it to a brand new session: it must not claim one was resumed or summarized."""
+    assert TEXT.startswith("[KnowledgeVault briefing] If the task touches")
+    assert "resumed" not in TEXT and "compacted" not in TEXT
 
 
 def test_a_fresh_session_receives_nothing(tmp_path: Path) -> None:

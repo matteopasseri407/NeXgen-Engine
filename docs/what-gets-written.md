@@ -284,15 +284,20 @@ a machine whose alerts reach nobody (set `AGENT_ALERT_WEBHOOK_URL`).
     the acceptance, so the first cycle prints what you have to confirm, and `nexgen doctor` reports "registered but
     not trusted" (and "changed after it was accepted") until you do. `approval_policy` and `sandbox_mode` are Codex's
     own settings and are not written either.
-  - Save reminders (with or without a guardrail body): `nexgen-save-reminder.mjs` and its sidecar go to each CLI's own
-    config folder, and the engine appends its handlers **after** every hook that is not its own, so Codex's positional
-    consent for the other hooks is never disturbed. Claude gets `claude-vault-checkpoint.mjs` on `SessionStart`, a line
-    on `PreCompact` and a once-per-session reminder on `Stop`; Codex the last two; Antigravity only `Stop` (it has no
-    compaction event), under the key `nexgen-save-reminder` in `~/.gemini/config/hooks.json`; OpenCode a plugin directory
-    `nexgen-save-reminder/` that adds the line to its compaction. `Stop` speaks only when the session made at least 15
-    tool calls (`save_reminder_tool_calls` in the permission manifest) and wrote nothing through `vault-library`. One
-    line, `save_reminders: false` in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, takes all of them back,
-    and `nexgen doctor` says which way it is.
+  - Save reminders (with or without a guardrail body): `nexgen-save-reminder.mjs`, the two files it imports
+    (`nexgen-save-scan.mjs`, `nexgen-save-ledger.mjs`) and their sidecar go to each CLI's own config folder, and the
+    engine appends its handlers **after** every hook that is not its own, so Codex's positional consent for the other
+    hooks is never disturbed. Claude gets `claude-vault-checkpoint.mjs` on `SessionStart` and a reminder on `Stop`
+    (what an older engine registered on `PreCompact` is taken back); Codex `PreCompact` and `Stop`; Antigravity
+    `SessionStart` and `Stop` (it has no compaction event), under the key `nexgen-save-reminder` in
+    `~/.gemini/config/hooks.json`; OpenCode a plugin directory `nexgen-save-reminder/` that adds a line to its
+    compaction. `Stop` speaks only when the session made at least 15 tool calls (`save_reminder_tool_calls` in the
+    permission manifest) and no write through `vault-library` succeeded. One line, `save_reminders: false` in
+    `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, takes all of them back, and `nexgen doctor` says which
+    way it is.
+  - The `Stop` reminder also writes in the engine's state directory: `save-reminder/<cli>-<session>` (how many times
+    that session was reminded) and `unsaved-sessions/<cli>-<session>.json` (date, assistant, session id, working
+    folder, number of tool calls, path of the session's log). Nothing of the conversation is copied.
 - Windows only, and only if your private vault ships `03-INFRA/scripts/local-model-agent.ps1` (a bring-your-own
   adapter, never part of the public engine): that script is relinked, or copied when symlink privileges are
   unavailable, to `~/.local/bin/local-model-agent.ps1`, alongside two stable wrappers,

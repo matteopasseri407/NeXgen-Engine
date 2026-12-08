@@ -31,7 +31,10 @@ the session.
    `vault-library` are already committed.
 5. Verify the writes landed (read the note back or check
    `recent_activity`), then report what was saved as one short list.
-6. If `nexgen doctor` reports a quarantine branch (`quarantine/*`), read its
+6. If this machine is yours to look after, run `nexgen vault unsaved`: for each
+   session listed, read its log, write to the Vault what is durable and
+   missing, then close it with `nexgen vault unsaved --done <id>`.
+7. If `nexgen doctor` reports a quarantine branch (`quarantine/*`), read its
    diff with `nexgen vault quarantine --diff <branch>`, reconcile the intended
    changes into the canonical files, publish with `nexgen vault push`, and remove
    the branch with `nexgen vault quarantine --delete <branch> --yes`.

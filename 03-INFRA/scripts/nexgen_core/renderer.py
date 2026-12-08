@@ -38,6 +38,7 @@ from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkou
     resolve_vault_data,
 )
 
+from nexgen_core.deposit_env import read_deposit  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.mcp_render import IS_WINDOWS  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.mcp_placement import DIRECT, GATEWAY, GATEWAY_CLI_ENV, place  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.mcp_retirement import remember_declared, retired_names  # noqa: E402 - sys.path shim for cloned checkout
@@ -72,6 +73,8 @@ class McpRenderer:
         #: Error text per target from the last :meth:`render_all`, for the
         #: callers that must say why a target failed (the guard does).
         self.last_errors: dict[str, str] = {}
+        #: What the secrets deposit holds: a variable kept only there is on this computer too.
+        self.deposit = read_deposit()
         self.path_placeholders = {
             "AGENT_ENGINE_ROOT": str(self.engine_root),
             "AGENT_VAULT_DATA": str(self.vault_data),
@@ -93,7 +96,12 @@ class McpRenderer:
         inside whatever the branch chose. Unknown templates fail the render:
         literal `{{ }}` in a CLI config is the quiet wrong."""
         expanded = expand_inline_templates(text, self.template_context)
-        return expand_placeholders(expanded, self.path_placeholders)
+        stored = {name: value for name, value in self.deposit.items() if not os.environ.get(name)}
+        return expand_placeholders(expanded, {**stored, **self.path_placeholders})
+
+    def has_env(self, name: str) -> bool:
+        """Whether this computer has the variable, in the environment or in the deposit."""
+        return bool(os.environ.get(name) or self.deposit.get(name))
 
     def _normalize_windows_shim(self, exe: str) -> str:
         """Normalizes common executables on Windows (npx -> npx.cmd, python3 -> python)."""
@@ -184,7 +192,7 @@ class McpRenderer:
         import logging
 
         req_env = srv.get("require_env")
-        if req_env and not os.environ.get(req_env):
+        if req_env and not self.has_env(req_env):
             return None
 
         # Windows override
@@ -330,7 +338,7 @@ class McpRenderer:
             return gated_desktop_names(self)
         return {
             name for name, srv in self._manifest_servers().items()
-            if srv.get("require_env") and not os.environ.get(srv["require_env"])
+            if srv.get("require_env") and not self.has_env(srv["require_env"])
             and place(srv, cli_target).kind == DIRECT
         }
 

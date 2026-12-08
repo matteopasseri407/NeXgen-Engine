@@ -18,10 +18,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlparse
 
+from nexgen_core.checks import key_probe
 from nexgen_core.config import RUNTIMES, load_mcp_manifest
+from nexgen_core.deposit_env import is_here
 from nexgen_core.i18n import t
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.spaces import node as spaces_node
 
 #: Per-server timeout for the reachability probe (seconds). Deliberately
 #: short: the probe is per-connector, not cumulative across the whole
@@ -125,6 +128,73 @@ def _probe_many(targets: list[tuple[str, str]], timeout: float) -> dict[str, tup
     return {name: answer for (name, _url), answer in zip(targets, answers)}
 
 
+def _bearer_name(entry: dict) -> str:
+    """The variable holding the bearer key of an HTTP connector, or "" when there is none to try."""
+    auth = entry.get("auth")
+    if not entry.get("url") or not isinstance(auth, dict) or auth.get("type") != "bearer":
+        return ""
+    return str(auth.get("env") or "")
+
+
+def _key_answers(renderer, entries: dict[str, dict], timeout: float) -> dict[str, tuple[str, int | None]]:
+    """Try the key of every reachable connector that has one here, at the same time."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    tries = []
+    for name, entry in entries.items():
+        variable = _bearer_name(entry)
+        key = os.environ.get(variable) or renderer.deposit.get(variable) if variable else None
+        if key:
+            tries.append((name, str(entry["url"]), key))
+    if not tries:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(PROBE_WORKERS, len(tries))) as pool:
+        answers = list(pool.map(lambda one: key_probe.ask(one[1], one[2], timeout), tries))
+    return {one[0]: answer for one, answer in zip(tries, answers)}
+
+
+def _key_command(manifest_path: Path, name: str, variable: str) -> str:
+    """The command that stores a new key; a space's key belongs to this computer alone."""
+    registry = spaces_node.registry_path(manifest_path)
+    spaces = spaces_node.reader.load(registry) if registry.is_file() else None
+    own = spaces is not None and any(space.connector == name for space in spaces.spaces.values())
+    return f"nexgen secret set {variable}" + (" --this-host" if own else "")
+
+
+def _key_outcome(name: str, status: int | None, answer: str, command: str) -> CheckOutcome:
+    """What a connector that is reachable said about the key."""
+    id_ = f"mcp.reachable.{name}"
+    if answer == key_probe.ACCEPTED:
+        return CheckOutcome(id=id_, severity=Severity.OK,
+                            message=t("MCP connector '{name}' reachable and the key is accepted", name=name))
+    if answer == key_probe.REFUSED:
+        return CheckOutcome(
+            id=id_, severity=Severity.BROKEN,
+            message=t("MCP connector '{name}' is reachable but refuses this computer's key (HTTP {status}).",
+                      name=name, status=status),
+            action=t("Ask for a new key, then at this computer's keyboard run: {command}", command=command),
+        )
+    said = f"HTTP {status}" if status else t("no answer")
+    return CheckOutcome(
+        id=id_, severity=Severity.UNDETERMINED,
+        message=t("MCP connector '{name}' is reachable, but the key could not be tried ({detail}).",
+                  name=name, detail=said),
+        action=t("Check that the service behind '{name}' is running, then rerun the doctor.", name=name),
+    )
+
+
+def _resolved_anywhere(renderer) -> dict[str, dict]:
+    """Every server some CLI of this machine is given, resolved once."""
+    resolved: dict[str, dict] = {}
+    for cli in RUNTIMES:
+        try:
+            for name, entry in renderer.load_resolved_servers(cli).items():
+                resolved.setdefault(name, entry)
+        except (OSError, ValueError):
+            continue
+    return resolved
+
+
 def check_mcp_reachability(
     vault_data: Path, home: Path, timeout: float = PROBE_TIMEOUT_SECONDS
 ) -> list[CheckOutcome]:
@@ -140,13 +210,7 @@ def check_mcp_reachability(
         return []
 
     renderer = McpRenderer(vault_data=vault_data, home=home)
-    resolved: dict[str, dict] = {}
-    for cli in RUNTIMES:
-        try:
-            for name, entry in renderer.load_resolved_servers(cli).items():
-                resolved.setdefault(name, entry)
-        except (OSError, ValueError):
-            continue
+    resolved = _resolved_anywhere(renderer)
 
     targets: list[tuple[str, str]] = []
     for name, entry in sorted(resolved.items()):
@@ -156,12 +220,17 @@ def check_mcp_reachability(
         if target:
             targets.append((name, target))
     answers = _probe_many(targets, timeout)
+    keys = _key_answers(renderer, {n: resolved[n] for n, _ in targets if answers[n][0] == Severity.OK}, timeout)
 
     outcomes: list[CheckOutcome] = []
     for name, _target in targets:
         severity, detail = answers[name]
         id_ = f"mcp.reachable.{name}"
-        if severity == Severity.OK:
+        if name in keys:
+            answer, status = keys[name]
+            command = _key_command(manifest_path, name, _bearer_name(resolved[name]))
+            outcomes.append(_key_outcome(name, status, answer, command))
+        elif severity == Severity.OK:
             outcomes.append(CheckOutcome(
                 id=id_, severity=Severity.OK,
                 message=t("MCP connector '{name}' reachable", name=name),
@@ -202,7 +271,6 @@ def check_cloud_connector_key(
     presence alone — the value is not compared, formatted or logged, so no
     report, alert or CI log can carry it.
     """
-    values = os.environ if env is None else env
     try:
         data = load_mcp_manifest(manifest_path)
     except (OSError, ValueError):
@@ -229,7 +297,7 @@ def check_cloud_connector_key(
             severity=Severity.UNDETERMINED,
             message=t("The {name} connector declares no key to check.", name=CLOUD_CONNECTOR),
         )
-    if values.get(gate):
+    if env.get(gate) if env is not None else is_here(gate):
         return CheckOutcome(
             id="mcp.cloud_key",
             severity=Severity.OK,

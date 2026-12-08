@@ -5,7 +5,8 @@
 //
 // One event, one script:
 //   SessionStart (source resume|compact): inject a short briefing so a reloaded/compacted
-//     session re-grounds in the vault instead of guessing.
+//     session re-grounds in the vault instead of guessing. After a summary on Claude Code it also
+//     asks to save: before the summary the text reaches only whoever writes it, not the model.
 //
 // The briefing TEXT is not written here: it is the data file `vault-briefing.txt` beside
 // this script. Deploy the .txt next to this file; without it the hook falls back to the
@@ -20,6 +21,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BRIEFING_NAME = "vault-briefing.txt";
+const SAVE_AFTER_SUMMARY =
+  "[KnowledgeVault] Your context was just summarized: save to the Vault now any durable fact from before the " +
+  "summary that is not saved yet (a decision, a changed direction, a result that cost work), and fix the notes " +
+  "it contradicts. If there is none, carry on.";
 
 // Where the text can be, nearest first. A deployer that copies only this script (the old
 // vault agent-sync did) must not silence the briefing: the installed engine ships the text too.
@@ -72,6 +77,7 @@ process.stdin.on("end", () => {
       const briefing = briefingText();
       if (briefing) parts.push(briefing);
     }
+    if (cli === "claude" && source === "compact") parts.push(SAVE_AFTER_SUMMARY);
     context = parts.join("\n\n");
   }
 

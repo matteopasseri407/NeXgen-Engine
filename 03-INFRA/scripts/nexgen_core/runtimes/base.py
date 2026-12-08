@@ -123,6 +123,16 @@ class Runtime(ABC):
         del home
         return ()
 
+    def reminder_dir(self, home: Path) -> Path | None:
+        """Where this CLI's reminder scripts are deployed, or None when it carries none."""
+        del home
+        return None
+
+    def untrusted_reminders(self, home: Path) -> tuple[str, ...]:
+        """Registered reminder events the CLI will not run until a person accepts them (none for most CLIs)."""
+        del home
+        return ()
+
     def sync_reminder_files(
         self, directory: Path, home: Path, engine_hooks_dir: Path, settings: ReminderSettings, sources: tuple[str, ...],
     ) -> bool:

@@ -15,6 +15,10 @@ from pathlib import Path
 from typing import Any
 
 SCRIPT_NAME = "nexgen-save-reminder.mjs"
+SCAN_NAME = "nexgen-save-scan.mjs"
+LEDGER_NAME = "nexgen-save-ledger.mjs"
+#: The files a CLI needs for the reminder script to run: it imports the log reader and the register beside it.
+REMINDER_SOURCES = (SCRIPT_NAME, SCAN_NAME, LEDGER_NAME)
 CONFIG_NAME = "nexgen-save-reminder.config.json"
 CHECKPOINT_NAME = "claude-vault-checkpoint.mjs"
 BRIEFING_NAME = "vault-briefing.txt"

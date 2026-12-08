@@ -108,6 +108,7 @@ def test_install_guardrail_idempotente(tmp_path: Path, monkeypatch) -> None:
 def test_firme_pubbliche_invariate() -> None:
     assert list(inspect.signature(OpenCodeRuntime.is_installed).parameters) == ["self", "home"]
     assert list(inspect.signature(OpenCodeRuntime.guardrail_sidecar).parameters) == ["self", "home"]
+    assert list(inspect.signature(OpenCodeRuntime.reminder_dir).parameters) == ["self", "home"]
     assert list(inspect.signature(OpenCodeRuntime.install_guardrail).parameters) == [
         "self",
         "home",
@@ -124,5 +125,6 @@ def test_firme_pubbliche_invariate() -> None:
         "guardrail_sidecar",
         "install_guardrail",
         "install_save_reminders",
+        "reminder_dir",  # the doctor runs the scripts it finds there
         "save_reminder_events",
     }

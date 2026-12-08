@@ -6,7 +6,6 @@ answers "unchanged".
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -100,7 +99,7 @@ def key_names_here() -> set[str]:
     """The key names this computer holds (deposit or environment); never a value."""
     from nexgen_core import deposit_env
 
-    return set(deposit_env.read_deposit()) | {name for name, value in os.environ.items() if value}
+    return deposit_env.names_here()
 
 
 def status(registry: Registry, computer: str | None = None, held: set[str] | None = None) -> list[dict]:

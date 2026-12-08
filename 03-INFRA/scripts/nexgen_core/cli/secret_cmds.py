@@ -31,11 +31,35 @@ def cmd_secret_status(args) -> int:
     if not result["missing"]:
         print(t("No key is missing ({count} present).", count=result["present"]))
         return 0
-    print(t("{count} key(s) missing:", count=len(result["missing"])))
-    for item in result["missing"]:
-        print("  " + t("{name}: used by {servers}", name=item["name"], servers=", ".join(item["used_by"])))
-        print("    " + t("At this machine's keyboard, run: nexgen secret set {name}", name=item["name"]))
+    _print_missing(result["missing"])
     return 0
+
+
+def _print_missing(missing: list[dict]) -> None:
+    """Secrets first, then the configuration variables, each with the command that really provides it."""
+    for kind, title in (("secret", t("{count} key(s) missing:", count=_count(missing, "secret"))),
+                        ("config", t("{count} configuration variable(s) missing (not secrets):",
+                                     count=_count(missing, "config")))):
+        items = [item for item in missing if item["kind"] == kind]
+        if items:
+            print(title)
+        for item in items:
+            print("  " + t("{name}: used by {servers}", name=item["name"], servers=", ".join(item["used_by"])))
+            print("    " + _how(item))
+
+
+def _count(missing: list[dict], kind: str) -> int:
+    return sum(item["kind"] == kind for item in missing)
+
+
+def _how(item: dict) -> str:
+    command = item["command"]
+    if command is None:
+        return t("The engine has no command that sets it: add it to this computer's user environment, "
+                 "then run 'nexgen sync'.")
+    if command.startswith("nexgen stack up"):
+        return t("If that service runs on this computer: {command}", command=command)
+    return t("At this machine's keyboard, run: {command}", command=command)
 
 
 def register(sub) -> None:

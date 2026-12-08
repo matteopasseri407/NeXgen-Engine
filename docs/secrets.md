@@ -18,7 +18,7 @@ them to the assistants and servers that need them. You type a key once; nobody e
 
 ## The four commands
 
-- `nexgen secret status`: which keys the servers need and this machine lacks, by name.
+- `nexgen secret status`: which keys the servers need and this machine lacks, by name; configuration variables (not secrets) are listed apart, each with the command that provides it, or said to have none.
 - `nexgen secret set <NAME>`: asks for the value at the keyboard, hidden. `--this-host` keeps it on this machine only.
 - `nexgen secret remove <NAME>`: takes it out. `--revoked` says the key is dead, so it can never be stored again.
 - `nexgen secret list`: the names stored, never a value.
