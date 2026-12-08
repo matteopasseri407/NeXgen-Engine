@@ -13,6 +13,7 @@ of any engine release.
 ### Fixed
 
 - A mistyped command no longer offers the verbs 4.0 removed (`council`, `quota`, `models`, `openclaw`, `usage`, `bootstrap-alerts`, `mcp bridge`, the old `tool` ones) among the choices; typing one still says where it went.
+- `nexgen update --target` with a version that does not exist now names the latest published ones, in your language.
 
 ## [4.0.5] - 2026-12-08
 

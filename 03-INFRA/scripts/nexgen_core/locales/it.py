@@ -3285,4 +3285,6 @@ MESSAGES: dict[str, str] = {
     'A drop-in replaces the command of an engine unit and is no longer needed, remove it: {paths}': "Un drop-in sostituisce il comando di un'unità del motore e non serve più, toglilo: {paths}",
     "Delete the file, then run 'systemctl --user daemon-reload'.": "Cancella il file, poi lancia 'systemctl --user daemon-reload'.",
     'No drop-in replaces the command of an engine unit.': "Nessun drop-in sostituisce il comando di un'unità del motore.",
+    '{tag} is not a published version. The latest published ones: {latest}. Run it again with one of these after --target, or without --target for the newest.':
+        '{tag} non è una versione pubblicata. Le ultime pubblicate: {latest}. Rilancia con una di queste dopo --target, oppure senza --target per la più nuova.',
 }
