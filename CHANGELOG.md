@@ -10,6 +10,18 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen doctor` warns, by name, about the Orca bots whose agent gets no save reminder at the end of a turn; it says nothing without Orca.
+- Claude Code gets instructions for the summary (list what is not saved), and Claude Code and Codex are asked once, at the first end of turn after a summary, when nothing was written to the Vault since it. Run `nexgen sync` to register the new Claude Code hook.
+- OpenCode counts its tool calls and, at the end of a turn, notes unsaved sessions and attaches the reminder, without queuing a model call.
+
+### Fixed
+
+- A successful Vault write no longer silences the save reminder for the rest of a session: calls and reminders are counted again from each write, and the unsaved-session entry closes and opens again with the same rule.
+- The end-of-turn hook reads only what a session log gained since the last time, instead of the whole log at every turn.
+- The HTTP bridge for MCP servers exits when its client closes the input or sends SIGTERM, SIGHUP or SIGINT, instead of staying alive after the session.
+
 ## [4.1.2] - 2026-12-08
 
 ### Added

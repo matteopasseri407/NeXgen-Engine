@@ -16,27 +16,43 @@ Due righe nelle istruzioni che ogni assistente legge:
 
 ## I promemoria
 
-In una sessione lunga una regola si può dimenticare, quindi il motore aggiunge alcuni piccoli promemoria. Parlano soltanto,
-non bloccano mai, e tacciono se qualcosa va storto.
+In una sessione lunga una regola si può dimenticare, quindi il motore aggiunge alcuni piccoli promemoria. A decidere cosa
+vale la pena salvare resta il modello: nessun gancio chiama un modello, e un gancio che fallisce tace.
 
 | Momento | Cosa succede |
 |---|---|
 | La sessione comincia | L'assistente riceve un breve riepilogo dal Vault (Claude Code, Antigravity, DeepSeek Harness). |
-| La conversazione viene accorciata | A Claude Code si chiede di salvare subito dopo. OpenCode chiede al riassunto di elencare ciò che non è salvato. Codex mostra prima una riga a schermo. |
-| Finisce un turno | Dopo almeno 15 chiamate a strumenti e nessuna scrittura riuscita nel Vault, due righe gli chiedono di salvare; di nuovo ogni altre 30 chiamate, al massimo 4 volte per sessione. |
+| La conversazione viene accorciata | A Claude Code si dice di elencare nel riassunto ciò che non è salvato, e di salvare subito dopo. OpenCode chiede al riassunto lo stesso elenco. Codex mostra prima una riga a schermo. |
+| Il primo turno che finisce dopo un riassunto | Claude Code e Codex: se dal riassunto non è stato scritto niente nel Vault, il turno viene trattenuto una volta e si chiede di salvare, oppure di dire in una riga che non c'è niente da salvare. Mai mentre un gancio sta già trattenendo il turno. |
+| Finisce un turno | Dopo almeno 15 chiamate a strumenti dall'ultima scrittura riuscita nel Vault (o dall'inizio) si chiede di salvare; di nuovo ogni altre 30 chiamate, al massimo 4 volte. Ogni scrittura riuscita fa ripartire il conteggio e le 4 volte. |
 
 | Assistente | Inizio | Prima dell'accorciamento | Fine | Provato con il programma vero |
 |---|---|---|---|---|
-| Claude Code | sì, in una sessione ripresa e dopo un riassunto | no (glielo si chiede subito dopo il riassunto) | sì | l'inizio di una sessione ripresa e la fine; la richiesta dopo il riassunto non l'abbiamo ancora vista |
+| Claude Code | sì, in una sessione ripresa e dopo un riassunto | sì (istruzioni per il riassunto) | sì | l'inizio di una sessione ripresa e la fine; attorno a un riassunto non abbiamo ancora visto niente |
 | Codex | no | il messaggio arriva a schermo, non al modello | sì (accetta i nuovi hook una volta in `/hooks`) | la fine |
-| OpenCode | non ha l'hook | sì (lo legge solo la richiesta di riassunto) | non ha l'hook | il gancio scatta; l'elenco nel riassunto non è provato con un modello vero |
+| OpenCode | non ha l'hook | sì (lo legge solo la richiesta di riassunto) | sì (il promemoria è un'istruzione di sessione, letta al passo successivo) | il gancio del riassunto scatta; la fine del turno e l'elenco nel riassunto non sono provati con un modello vero |
 | Antigravity | sì, in una sessione nuova e in una ripresa con `--conversation` | non ha l'hook | sì | l'inizio e la fine |
 | DeepSeek Harness | sì, in una sessione ripresa | non ha l'hook | sì | la fine |
 | OpenClaw | no | no | no | niente da provare |
 
+Chi conta il lavoro e cosa è coperto:
+
+| Assistente | Fine del turno | Una richiesta dopo il riassunto | Nell'elenco dei non salvati | Conteggio preso da |
+|---|---|---|---|---|
+| Claude Code | gancio `Stop` | sì | sì | il registro della sessione |
+| Codex | gancio `Stop` | sì | sì | il registro della sessione |
+| OpenCode | eventi `session.idle` e `session.execution.*` | no | sì | il gancio degli strumenti del plugin |
+| Antigravity | gancio `Stop` | no: non documenta un evento per il riassunto, resta il solo promemoria | sì | il registro della sessione |
+| DeepSeek Harness | gancio `Stop`, nei profili con il ponte | no | solo dove la sandbox lascia scrivere il gancio | il registro della sessione |
+| OpenClaw | nessuno | no | no | non si conta |
+
+Una chat lunga non rallenta la fine del turno: il gancio salva dove si è fermato a leggere il registro e legge solo ciò
+che si è aggiunto. Fa eccezione DeepSeek Harness, dove il gancio non può salvare quella posizione e legge il registro
+per intero.
+
 DeepSeek Harness ha questi promemoria solo nei profili con il suo ponte facoltativo dei ganci: vedi
 [clis.md](clis.md). `nexgen doctor` dice in una riga quali assistenti di quel computer restano senza promemoria a fine
-sessione.
+sessione, e avvisa, per nome, sui bot di Orca il cui agente non ne ha (letti da `orca bot list`; senza Orca tace).
 
 «Provato» vuol dire che una sessione vera l'ha mostrato. Dove la tabella dice che il messaggio arriva a schermo, il
 promemoria lo vedi tu ma l'assistente no, quindi non salva nulla per questo. Dove l'hook non esiste, l'unica protezione è
@@ -50,19 +66,19 @@ Il motore non tiene un conteggio delle scritture nel Vault per sessione. Cosa pu
   `git -C <il tuo Vault> log --since="7 days ago" --oneline` è l'elenco vero di ciò che è stato salvato, con le date.
   Una settimana di lavoro senza commit vuol dire che la regola non viene seguita.
 - **Sessioni che dovevano salvare e non l'hanno fatto.** `nexgen vault unsaved` le elenca (`--json` per un bot).
-  Ognuna è una sessione oltre soglia senza scritture riuscite nel Vault: data, assistente, sessione, cartella di
-  lavoro, numero di chiamate e dove sta il suo registro, mai il contenuto. Una scrittura arrivata più tardi nella stessa
-  sessione la toglie. Quando un bot ha letto il registro e scritto nel Vault ciò che mancava,
-  `nexgen vault unsaved --done <id>` la chiude. `nexgen doctor` dice quante aspettano e avvisa quando la più vecchia ha
-  più di 7 giorni. Quante volte ogni sessione è stata avvisata sta nella cartella `save-reminder` della cartella di
-  stato del motore.
+  Ognuna è una sessione oltre soglia dall'ultima scrittura riuscita nel Vault: data, assistente, sessione, cartella di
+  lavoro, numero di chiamate da quella scrittura e dove sta il suo registro, mai il contenuto. Una scrittura riuscita
+  chiude la voce, che si riapre se la sessione supera di nuovo la soglia. Quando un bot ha letto il registro e scritto
+  nel Vault ciò che mancava, `nexgen vault unsaved --done <id>` la chiude. `nexgen doctor` dice quante aspettano e avvisa
+  quando la più vecchia ha più di 7 giorni. Quante volte ogni sessione è stata avvisata sta nella cartella
+  `save-reminder` della cartella di stato del motore.
 
 Per fare quell'elenco non si chiama nessun modello, e niente distilla una sessione da solo: lo fa un bot o una persona.
 
-**Cosa l'elenco non copre.** Lo scrive il gancio di fine turno, quindi non vede: OpenCode (non ha quel gancio);
-DeepSeek Harness senza il ponte dei ganci, e con il ponte solo dove la sandbox del gancio lo lascia scrivere nella
-cartella di stato; Codex finché non accetti i ganci in `/hooks`; OpenClaw; una sessione chiusa o caduta prima della
-fine del suo primo turno. Non compare nemmeno una sessione che ha salvato una volta e poi ha continuato a lavorare.
+**Cosa l'elenco non copre.** Si scrive alla fine di un turno, quindi non vede: DeepSeek Harness senza il ponte dei
+ganci, e con il ponte solo dove la sandbox del gancio lo lascia scrivere nella cartella di stato; Codex finché non
+accetti i ganci in `/hooks`; OpenClaw; una sessione chiusa o caduta prima della fine del suo primo turno; i subagenti
+di OpenCode.
 
 ## Controllarlo, spegnerlo
 
