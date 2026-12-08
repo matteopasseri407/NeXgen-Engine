@@ -54,7 +54,8 @@ repository is left on the server. Roles themselves are written in the file by a 
 A bot never creates, receives or shows a token. After a grant a person:
 
 1. publishes the Vault with `nexgen vault push`, so the server has the new registry (a server already running
-   spaces accepts this on `common` while only `03-INFRA/` changes: [one door for writing](vault-company-access.md));
+   spaces accepts this on `common` while only `03-INFRA/` changes: [one door for writing](vault-company-access.md)).
+   A computer recorded as the server does not publish from its copy: make the change on a computer that does;
 2. on the server, runs `nexgen deploy vault-mcp --space administration` for a new space, then creates the
    computer's token (from `03-INFRA/deploy/vault-mcp/src`:
    `python3 -m vault_mcp_server.admin add --space administration --id office-3`);

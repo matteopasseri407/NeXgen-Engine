@@ -3708,4 +3708,6 @@ MESSAGES: dict[str, str] = {
         "Il connettore MCP '{name}' è raggiungibile, ma non è stato possibile provare la chiave ({detail}).",
     'no answer':
         'nessuna risposta',
+    'this computer does not publish from its copy of the Vault, so what was written here reaches nobody: run the same command on a computer that publishes the Vault, then there':
+        'questo computer non pubblica dalla sua copia del Vault, quindi ciò che è stato scritto qui non arriva a nessuno: esegui lo stesso comando su un computer che pubblica il Vault, e poi lì',
 }
