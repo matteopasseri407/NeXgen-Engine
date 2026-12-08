@@ -18,6 +18,7 @@ of any engine release.
 - The table of `docs/auto-save.md` now matches what the engine registers: Antigravity also has the start reminder, and DeepSeek Harness and OpenClaw have their rows.
 - `nexgen doctor` says in one line which installed assistants have no save reminder at the end of a session.
 - The profile a new Vault starts with names `nexgen sync` and `nexgen doctor`, not the old `agent-sync` and `agent-doctor`; the codebase map no longer mentions the removed supervisor.
+- `nexgen mcp plan` shows only the assistants installed on this computer; `--json` still lists them all and adds `installed`.
 
 ## [4.0.5] - 2026-12-08
 
