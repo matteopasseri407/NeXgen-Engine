@@ -41,6 +41,7 @@ from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkou
 from nexgen_core.mcp_render import IS_WINDOWS  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.mcp_placement import DIRECT, GATEWAY, GATEWAY_CLI_ENV, place  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.mcp_retirement import remember_declared, retired_names  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.spaces import node as spaces_node  # noqa: E402 - sys.path shim for cloned checkout
 
 
 class McpRenderer:
@@ -229,6 +230,8 @@ class McpRenderer:
         servers: dict[str, dict[str, Any]] = {}
         if self.manifest_path.is_file():
             servers = load_mcp_manifest(self.manifest_path).get("servers", {})
+        # The spaces and the role of this computer, before the local trials: a trial is this machine's own choice.
+        servers = spaces_node.effective(servers, self.manifest_path)
         try:
             from nexgen_core import mcp_trials
 

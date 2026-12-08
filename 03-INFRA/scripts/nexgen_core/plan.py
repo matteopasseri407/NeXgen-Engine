@@ -61,6 +61,8 @@ class SyncPlan:
     not_checked: list[str] = field(default_factory=list)
     #: Per CLI: whether its own files match, and the lines that say what differs (`nexgen plan --json`).
     per_cli: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: This computer's memory spaces, or None where there is no spaces registry (then the key is absent).
+    spaces: list[dict] | None = None
 
     @property
     def drift(self) -> bool:
@@ -69,7 +71,9 @@ class SyncPlan:
 
     def to_dict(self) -> dict:
         """Machine-readable dump, with the provenance of where it came from."""
+        extra = {} if self.spaces is None else {"spaces": self.spaces}
         return {
+            **extra,
             "engine_version": self.engine_version,
             "vault": self.vault,
             "branch": self.branch,
@@ -325,9 +329,23 @@ def _build_sync_plan_impl(
     # must — state it as what an apply would do.
     plan.planned_actions.extend(_missing_config_actions(vault, home_dir))
     plan.per_cli = _per_cli_alignment(vault, home_dir, engine)
+    plan.spaces = _spaces_here(plan, vault)
 
     plan.not_checked.extend(_plan_limits(home_dir, vault))
     return plan
+
+
+def _spaces_here(plan: SyncPlan, vault: Path) -> list[dict] | None:
+    """Spaces, access and whether each key is here (names only); None with no registry."""
+    from nexgen_core.spaces import node
+    from nexgen_core.spaces.reader import SpacesError
+
+    try:
+        registry = node.registry_of_vault(vault)
+    except SpacesError as exc:
+        plan.planned_actions.append(f"[spaces] {exc}")
+        return []
+    return None if registry is None else node.status(registry)
 
 
 def _plan_limits(home: Path, vault: Path) -> list[str]:

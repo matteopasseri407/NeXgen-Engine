@@ -76,6 +76,7 @@ from nexgen_core.checks.reachability_checks import (  # noqa: E402 - sys.path sh
     check_mcp_reachability,
 )
 from nexgen_core.checks.save_reminder_checks import check_save_reminders  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.checks.space_checks import check_spaces  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.security_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_engine_rules_newer,
     check_leak_patterns_twin,

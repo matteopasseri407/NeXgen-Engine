@@ -77,13 +77,14 @@ def manifest_servers(vault_data: Path | None, *, strict: bool = False) -> dict[s
     """The manifest's servers after the machine's own state; {} when it cannot be read, or an error when `strict`."""
     from nexgen_core.config import load_mcp_manifest
     from nexgen_core.mcp_state import apply_state_overrides
+    from nexgen_core.spaces import node as spaces_node
 
     root = Path(vault_data) if vault_data is not None else resolve_vault_data()
     manifest = root / MANIFEST_RELATIVE
     if not manifest.is_file():
         return {}
     try:
-        servers = load_mcp_manifest(manifest).get("servers", {})
+        servers = spaces_node.effective(load_mcp_manifest(manifest).get("servers", {}), manifest)
         servers = apply_state_overrides(servers)
     except (OSError, ValueError, TypeError):  # nexgen: allow reason="a missing or unreadable manifest loads no name, and must not stop the command the timers launch"
         if strict:

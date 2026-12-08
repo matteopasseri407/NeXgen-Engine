@@ -120,6 +120,15 @@ def _environment_vault() -> tuple[Path, str | None, bool, Path | None, Path | No
     return vault_root, vault_token, write_enabled, git_dir, clients_file
 
 
+def _search_limits() -> tuple[int, int]:
+    """The default and the largest number of results a search returns."""
+    default = _get_int("DEFAULT_SEARCH_LIMIT", 10)
+    largest = _get_int("MAX_SEARCH_LIMIT", max(default, 25))
+    if default > largest:
+        raise ValueError("DEFAULT_SEARCH_LIMIT cannot be greater than MAX_SEARCH_LIMIT")
+    return default, largest
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     vault_root: Path
@@ -150,18 +159,14 @@ class Settings:
     semantic_max_limit: int
     clients_file: Path | None
     allow_legacy_token: bool
+    probe_token: str | None = None
+    stop_on_stdin_close: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
         vault_root, vault_token, write_enabled, git_dir, clients_file = _environment_vault()
 
-        default_search_limit = _get_int("DEFAULT_SEARCH_LIMIT", 10)
-        max_search_limit = _get_int(
-            "MAX_SEARCH_LIMIT",
-            max(default_search_limit, 25),
-        )
-        if default_search_limit > max_search_limit:
-            raise ValueError("DEFAULT_SEARCH_LIMIT cannot be greater than MAX_SEARCH_LIMIT")
+        default_search_limit, max_search_limit = _search_limits()
 
         # The read index excludes 99-SECRETS by default, same as the write
         # path: read_note/search on a secrets tree is exactly the recovery
@@ -210,4 +215,6 @@ class Settings:
             semantic_max_limit=_get_int("SEMANTIC_MAX_LIMIT", 10),
             clients_file=clients_file,
             allow_legacy_token=_get_bool("VAULT_MCP_ALLOW_LEGACY_TOKEN", False),
+            probe_token=os.getenv("VAULT_PROBE_TOKEN", "").strip() or None,
+            stop_on_stdin_close=_get_bool("VAULT_MCP_STOP_ON_STDIN_CLOSE", False),
         )
