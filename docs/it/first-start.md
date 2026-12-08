@@ -32,7 +32,8 @@ Le ultime righe dicono "Pronto." quando il doctor non trova niente che non va. S
 quale comando lo sistema. Poi:
 
 1. `nexgen orca plan` elenca i passi che preparano Orca qui: il bot, il pannello, la squadra. Il tuo bot può farli uno a uno.
-2. Scrivi al tuo bot in Orca. Fa lui il resto, e chiede prima di cambiare qualcosa.
+2. Scrivi al tuo bot in Orca. Fa lui il resto, e chiede prima di cambiare qualcosa. Il bot esiste solo dopo che premi **Crea** sulla sua scheda in Orca.
+3. Per la squadra di bot, `nexgen team plan` mostra cosa verrebbe proposto, e `nexgen team offer --run` manda le schede a Orca. Vedi [team.md](team.md).
 
 ## Altri modi di installare
 
@@ -49,5 +50,6 @@ I ruoli dei computer sono in [team.md](team.md).
 
 ## Se qualcosa va storto
 
-`nexgen doctor` dice cosa non va con parole semplici, una riga per cosa, con il comando che lo sistema. `nexgen sync`
-riallinea il computer, e si può lanciare due volte senza danni. Per togliere tutto, vedi [uninstall.md](uninstall.md).
+`nexgen doctor` dice cosa non va con parole semplici, una riga per cosa, con il comando che lo sistema. `nexgen init`
+allinea già il computer la prima volta. Lancia `nexgen sync` di nuovo solo quando cambia qualcosa, per esempio un server
+o una skill nuova; si può lanciare due volte senza danni. Per togliere tutto, vedi [uninstall.md](uninstall.md).

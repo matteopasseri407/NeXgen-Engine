@@ -65,10 +65,12 @@ class Waiter:
 
     def __init__(self, *, servers: Callable[[], dict[str, dict[str, Any]]],
                  new_handle: Callable[[str, dict[str, Any]], lazy_server_handle.ServerHandle],
-                 audit_path: Callable[[], str]) -> None:
+                 audit_path: Callable[[], str],
+                 remember_tools: Callable[[str, list[str]], None] | None = None) -> None:
         self._servers = servers
         self._new_handle = new_handle
         self._audit_path = audit_path
+        self._remember_tools = remember_tools
         self.handles: dict[str, lazy_server_handle.ServerHandle] = {}
         self.loaded: set[tuple[str, str]] = set()
         self._rid = 1000
@@ -130,6 +132,14 @@ class Waiter:
                 self.loaded = {(s, t) for (s, t) in self.loaded if s != name}
             return h
 
+    def _visible_tools(self, name: str, handle: lazy_server_handle.ServerHandle) -> list[dict[str, Any]]:
+        """The server's tools this gateway offers, their names noted down so they can be shown without starting it."""
+        tools = [t for t in handle.tools_list() if handle.visible(t.get("name", ""))]
+        if tools and self._remember_tools is not None:
+            with AUDIT_LOCK:
+                self._remember_tools(name, [str(t.get("name", "")) for t in tools])
+        return tools
+
     def index(self) -> dict[str, Any]:
         servers = self._servers()
         result: dict[str, Any] = {"servers": {}, "budget_tokens": INDEX_MAX_TOKENS,
@@ -142,7 +152,7 @@ class Waiter:
                                            "unavailable": True}
                 continue
             handle = self._handle(name, servers[name])
-            tools = [t for t in handle.tools_list() if handle.visible(t.get("name", ""))]
+            tools = self._visible_tools(name, handle)
             entries = []
             for t in tools:
                 desc = (t.get("description") or "").split("\n", 1)[0][:100]
@@ -178,7 +188,7 @@ class Waiter:
         if servers[server].get("_unavailable"):
             return {"error": f"server '{server}' is unavailable: {servers[server]['_unavailable']}"}
         handle = self._handle(server, servers[server])
-        tools = [t for t in handle.tools_list() if handle.visible(t.get("name", ""))]
+        tools = self._visible_tools(server, handle)
         for t in tools:
             if t.get("name") == tool:
                 self._audit(server, tool, "load")

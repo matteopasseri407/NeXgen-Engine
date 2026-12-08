@@ -7,7 +7,9 @@ Due pannelli nella barra laterale destra di Orca, e un worker che parla con il m
   C'è anche la Preparazione di Orca: i passi di `nexgen orca plan`, ognuno fatto, da fare o non necessario qui, con la riga da copiare quando tocca alla persona. Nessun bottone crea bot: i bot nascono solo dalla scheda di Orca.
 - `NeXgen: strumenti` mostra un elenco di server MCP e skill, con un interruttore per ogni CLI restituita dal motore. Un clic chiede al motore cosa cambierebbe (`--dry-run`), lo dice in una frase, aspetta il sì e solo allora scrive. Con un motore più vecchio della 4.0 gli interruttori restano spenti.
 
-La versione 0.3.1 richiede una nuova approvazione in Orca. Version 0.3.1 requires a new approval in Orca.
+La scheda di `lazy-mcp` si apre: dentro, ogni server dietro il gateway con a cosa serve, chiamate e ultimo uso su questa macchina, le chiavi che gli mancano (per nome), gli strumenti già noti e l'interruttore «Carica sempre direttamente», con anteprima e conferma. Aprirla non avvia nessun server.
+
+La versione 0.3.2 richiede una nuova approvazione in Orca. Version 0.3.2 requires a new approval in Orca.
 
 ## Quanto pesa
 
@@ -60,6 +62,7 @@ Comandi che leggono soltanto:
     nexgen doctor --json --summary
     nexgen plan --json
     nexgen mcp plan --json
+    nexgen mcp plan --inside --json
     nexgen update --check --json
     nexgen skills update --check --json
     nexgen mcp update --check --json
@@ -71,6 +74,7 @@ Comandi che leggono soltanto:
     nexgen skill target NOME --cli CLI on|off --json --dry-run
     nexgen mcp remove NOME --json --dry-run
     nexgen mcp add NOME ... --json --dry-run
+    nexgen mcp exposure NOME eager|lazy --json --dry-run
     nexgen skill add NOME ... --json --dry-run
     nexgen skill remove NOME --json --dry-run
 
@@ -80,6 +84,7 @@ Comandi che cambiano qualcosa, e partono solo dopo che la persona ha confermato 
     nexgen skill target NOME --cli CLI on|off --json
     nexgen mcp remove NOME --json
     nexgen mcp add NOME ... --json
+    nexgen mcp exposure NOME eager|lazy --json
     nexgen skill add NOME ... --json
     nexgen skill remove NOME --json
     nexgen skills update --approve NOME --json
@@ -98,6 +103,8 @@ Sostituisci i segnaposto con i dati reali, senza scrivere valori segreti in chat
 | Stato e controllo macchina | Mostrami stato e controllo NeXgen. | `nexgen info --json --no-doctor`, `nexgen doctor --json --summary`, `nexgen plan --json` |
 | Preparazione Orca | Mostrami i passi per preparare Orca. | `nexgen orca plan --json` |
 | Elenco strumenti e chiavi mancanti | Mostrami server, skill e nomi delle chiavi mancanti. | `nexgen info --json --no-doctor`, `nexgen mcp plan --json`, `nexgen secret status --json` |
+| Guarda dentro lazy-mcp | Cosa c'è dentro lazy-mcp? Cosa non uso mai? | `nexgen mcp plan --inside --json` |
+| Monta un server direttamente o rimettilo dietro il gateway | Anteprima, poi chiedimi conferma per montare NOME direttamente (o dietro il gateway). | `nexgen mcp exposure NOME eager` oppure `lazy`, prima con `--dry-run --json`, poi con `--json` |
 | Accendi o spegni un server | Anteprima, poi chiedimi conferma per accendere o spegnere NOME su CLI. | `nexgen mcp target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
 | Accendi o spegni una skill | Anteprima, poi chiedimi conferma per accendere o spegnere la skill NOME su CLI. | `nexgen skill target NOME --cli CLI on` oppure `off`, prima con `--dry-run --json`, poi con `--json` |
 | Aggiungi un server MCP | Prepara il server NOME con comando o indirizzo e CLI indicate, mostrami l'anteprima e chiedimi conferma. | `nexgen mcp add NOME --targets CLI --command COMANDO --json --dry-run`, poi senza `--dry-run`; per HTTP usa `--url INDIRIZZO` |

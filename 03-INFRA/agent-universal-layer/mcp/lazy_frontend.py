@@ -15,15 +15,18 @@ import sys
 import threading
 from typing import Any
 
-from lazy_server_handle import PROTOCOL_VERSION
+from lazy_server_handle import LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION
 from mcp_stdio import use_utf8
 
 SERVER_NAME = "lazy-mcp"
 SERVER_VERSION = "0.2.1"
 FRAMING = "headers"
-SUPPORTED_PROTOCOL_VERSIONS = ("2026-07-28", "2025-11-25", "2025-03-26", "2024-11-05")
+SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, "2025-11-25", LEGACY_PROTOCOL_VERSION, "2025-03-26", "2024-11-05")
 UNSUPPORTED_PROTOCOL_VERSION = -32022
-SERVER_CAPABILITIES: dict[str, Any] = {"tools": {"listChanged": False}}
+SERVER_CAPABILITIES: dict[str, Any] = {"tools": {"listChanged": False}, "resources": {}, "prompts": {}}
+#: The gateway has no resources or prompts, but a client that asks gets an empty list, not an error.
+EMPTY_LISTS = {"resources/list": "resources", "resources/templates/list": "resourceTemplates",
+               "prompts/list": "prompts"}
 
 LIST_TTL_MS = 60000
 LIST_CACHE_SCOPE = "private"
@@ -269,6 +272,9 @@ def _handle(req: dict[str, Any], waiter) -> None:
         return
     if method == "tools/list":
         _result(req_id, {"tools": _meta_tools()}, ttl_ms=LIST_TTL_MS, cache_scope=LIST_CACHE_SCOPE)
+        return
+    if method in EMPTY_LISTS:
+        _result(req_id, {EMPTY_LISTS[method]: []}, ttl_ms=LIST_TTL_MS, cache_scope=LIST_CACHE_SCOPE)
         return
     if method == "tools/call":
         _handle_tool(req_id, req.get("params") or {}, waiter)
