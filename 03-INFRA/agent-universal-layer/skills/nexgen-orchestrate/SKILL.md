@@ -25,3 +25,9 @@ frontier quota on what a command, a test, a script or a cheaper worker can do sa
 7. **Local models** are a fallback, not the normal lane: offline, private or NDA work, tiny mechanical transforms.
    Check `nexgen local status` first and never load a large model while the machine is busy. The worker's own
    adapter is `03-INFRA/agent-universal-layer/instructions/LOCAL-WORKER.md`; `docs/local-models.md` has the setup.
+8. **Keep the computer usable.** At most 4 local workers at once; queue the rest (`--deps`) or run them on another
+   computer (`--on`). A worker runs only the tests of the files it touched, with at most 2 processes, never `-n auto`.
+   One full check at a time, run by whoever integrates. Say this in each worker's brief.
+9. **Clear the table.** When a wave ends, the coordinator runs `nexgen orca clean`, then `nexgen orca clean --apply`,
+   and reports what stayed and why. Tell the person that Orca also has an automatic cleanup, off by default, in
+   Settings → Workspace Cleanup.

@@ -5,8 +5,7 @@ description: Govern NeXgen on this machine from a chat, often on a phone. Use wh
 
 # Machine manager
 
-The person talks to you from a chat, usually on a phone. Run the engine's
-commands, which never ask questions, and reply in a few lines.
+The person talks to you from a chat, usually on a phone. Run the engine's commands, which never ask questions, and reply in a few lines.
 
 ## Request to command
 
@@ -19,6 +18,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | set this machine up for the first time | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes |
 | status, health, what is out of line | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`); `nexgen plan --json`; to repair what it can: `nexgen doctor --fix --dry-run --json`, then `nexgen doctor --fix --json` after a yes |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
+| clear the table, clean up the finished workspaces | `nexgen orca clean --json` (say what can go and what stays, and why), then `nexgen orca clean --apply --json` after a yes |
 | is there an engine update | `nexgen update --check --json`, then `nexgen update --yes --json` after a yes |
 | are third-party skills or servers out of date, and what a held update changes | `nexgen skills update --check --json`, `nexgen mcp update --check --json`; the changes: `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
 | update third-party skills or servers | `nexgen skills update --json` (or `nexgen mcp update --json`); a held one only after a yes: `--approve <name>` |

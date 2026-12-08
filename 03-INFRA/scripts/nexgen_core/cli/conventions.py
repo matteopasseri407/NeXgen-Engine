@@ -11,7 +11,7 @@ import argparse
 
 #: Visible commands that change something: each must offer `--dry-run` (look, change nothing) and `--json`.
 WRITES = frozenset({
-    ("sync",), ("update",), ("skills", "update"), ("mcp", "update"), ("skills", "target"), ("mcp", "target"),
+    ("sync",), ("update",), ("skills", "update"), ("mcp", "update"), ("skills", "target"), ("mcp", "target"), ("orca", "clean"),
     ("mcp", "add"), ("mcp", "remove"), ("skills", "add"), ("skills", "remove"), ("vault", "push"), ("vault", "groom"),
     ("init",), ("local", "use"), ("local", "stop"), ("secret", "set"), ("secret", "remove"),
     ("mcp", "exposure"),
