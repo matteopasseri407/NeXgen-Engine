@@ -10,12 +10,13 @@ import shlex
 from pathlib import Path
 from typing import NamedTuple
 
-from nexgen_core.paths import resolve_engine_root
 from nexgen_core.update_channel import ChannelError, version_tuple
 
 #: Where the plugin folder sits next to the engine's `03-INFRA`, and the manifest that names it.
 PLUGIN_DIRNAME = "orca-plugin"
 PLUGIN_MANIFEST = "orca-plugin.json"
+#: The id that manifest declares. Whether an entry is the panel must not depend on what this computer has installed.
+PANEL_ID = "nexgen"
 
 
 class Shipped(NamedTuple):
@@ -48,14 +49,9 @@ def shipped(folder: Path | None) -> Shipped | None:
     return Shipped(folder, plugin_id, str(manifest.get("version") or ""))
 
 
-def own() -> Shipped | None:
-    """The panel this install ships."""
-    return shipped(resolve_engine_root().parent / PLUGIN_DIRNAME)
-
-
-def is_panel(key: str, panel: Shipped) -> bool:
+def is_panel(key: str, plugin_id: str = PANEL_ID) -> bool:
     """Orca keys a plugin `<publisher>.<id>` (a folder install is `local.<id>`), so the id decides, not the publisher."""
-    return panel.plugin_id in (key, key.partition(".")[2])
+    return plugin_id in (key, key.partition(".")[2])
 
 
 def _version(value: object) -> tuple[int, int, int] | None:
@@ -68,7 +64,7 @@ def _version(value: object) -> tuple[int, int, int] | None:
 def installed(plugins: list, panel: Shipped) -> Installed:
     """With more than one copy listed, the newest one counts."""
     versions = [str(p.get("version") or "") for p in plugins if isinstance(p, dict)
-                and is_panel(str(p.get("pluginKey", "")), panel)]
+                and is_panel(str(p.get("pluginKey", "")), panel.plugin_id)]
     if not versions:
         return Installed(False, None)
     parsed, ours = [_version(v) for v in versions], _version(panel.version)

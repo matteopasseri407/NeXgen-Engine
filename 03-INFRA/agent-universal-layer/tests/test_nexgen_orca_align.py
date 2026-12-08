@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
 
-from nexgen_core import doctor_registry, orca_align, orca_wanted  # noqa: E402
+from nexgen_core import doctor_registry, orca_align, orca_panel, orca_wanted  # noqa: E402
 from nexgen_core.checks import orca_checks  # noqa: E402
 from nexgen_core.cli import engine  # noqa: E402
 
@@ -241,3 +241,20 @@ def test_a_wrong_file_does_not_take_the_checklist_away_from_the_panel(world, cap
     code, out = _found(world, capsys, "orca", "plan", "--json")
 
     assert code == 0 and out["steps"] and "unknown key 'plugin'" in out["alignment"]["error"]
+
+
+def test_the_engine_panel_is_known_without_any_engine_folder_on_the_computer(world, monkeypatch, tmp_path):
+    monkeypatch.setenv("AGENT_ENGINE_ROOT", str(tmp_path / "no-engine" / "03-INFRA"))
+    with pytest.raises(orca_wanted.OrcaFileError, match="leave it out") as caught:
+        orca_wanted.parse("plugins:\n  local.nexgen: {}\n")
+    assert caught.value.problems[0].line == 2
+
+    _write(world, "plugins: {}\n")
+    world.set(plugins=[_plugin("local.nexgen", "0.0.1")])
+    assert orca_align.alignment(world.tmp_path / "vault").differences == ()
+
+
+def test_the_panel_id_the_rule_uses_is_the_one_the_plugin_declares():
+    folder = Path(__file__).resolve().parents[3] / orca_panel.PLUGIN_DIRNAME
+
+    assert orca_panel.shipped(folder).plugin_id == orca_panel.PANEL_ID

@@ -97,11 +97,10 @@ def _plugin_differences(wanted: list[Plugin], listed: list[dict]) -> list[Differ
     have = {str(p.get("pluginKey")): p for p in listed}
     found = [d for plugin in wanted if (d := _plugin_difference(plugin, have.get(plugin.key)))]
     keys = {plugin.key for plugin in wanted}
-    panel = orca_panel.own()  # its version is `orca_panel`'s to follow, so here it is never extra
     found += [Difference("plugin", key, "extra", "person", ("orca", "plugin", "uninstall", key),
                          t("Not in orca.yaml for this computer: keep it by adding it there, or remove it."))
               for key, p in have.items() if key not in keys and not p.get("bundled") and not p.get("isDev")
-              and not (panel and orca_panel.is_panel(key, panel))]
+              and not orca_panel.is_panel(key)]  # the panel's version is `orca_panel`'s to follow: never extra
     return found
 
 

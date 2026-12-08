@@ -106,8 +106,7 @@ def _target(check: _Check, raw: dict, where: tuple, known_roles: set[str]) -> tu
 def _plugin(check: _Check, key: str, raw, known_roles: set[str]) -> Plugin:
     where = ("plugins", key)
     _safe(check, key, where)
-    panel = orca_panel.own()
-    if panel and orca_panel.is_panel(key, panel):
+    if orca_panel.is_panel(key):
         check.add(where, t("'{key}' is the engine's own panel", key=key),
                   t("leave it out: 'nexgen orca plan' and 'nexgen doctor' already follow its version"))
     raw = check.mapping(raw, where, _PLUGIN)
