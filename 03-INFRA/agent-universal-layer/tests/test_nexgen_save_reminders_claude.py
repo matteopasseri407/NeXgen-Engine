@@ -60,14 +60,29 @@ def test_the_checkpoint_and_both_reminders_are_appended_after_every_foreign_hook
         assert hooks[event][: len(theirs)] == theirs  # same bytes, same positions
     assert hooks["PreToolUse"] == FOREIGN["PreToolUse"]
     assert _commands(hooks["SessionStart"])[-1] == f'node "{claude / "claude-vault-checkpoint.mjs"}"'
-    assert _commands(hooks["PreCompact"])[-1] == f'node "{claude / "nexgen-save-reminder.mjs"}" claude precompact'
+    assert hooks["PreCompact"] == FOREIGN["PreCompact"]  # nothing of ours before a summary
     assert _commands(hooks["Stop"])[-1] == f'node "{claude / "nexgen-save-reminder.mjs"}" claude stop'
     assert len(hooks["Stop"]) == 3 and len(hooks["SessionStart"]) == 2
     assert (claude / "vault-briefing.txt").is_file() and (claude / "claude-vault-checkpoint.mjs").is_file()
     sidecar = json.loads((claude / "nexgen-save-reminder.config.json").read_text(encoding="utf-8"))
     assert sidecar["enabled"] is True and sidecar["threshold"] == 15 and sidecar["stateDir"]
     assert "registered" in action
-    assert set(ClaudeRuntime().save_reminder_events(home)) == {"SessionStart", "PreCompact", "Stop"}
+    assert set(ClaudeRuntime().save_reminder_events(home)) == {"SessionStart", "Stop"}
+
+
+def test_what_older_engines_left_before_a_summary_is_taken_back_and_only_that(tmp_path):
+    claude = tmp_path / "home" / ".claude"
+    old = [
+        *FOREIGN["PreCompact"],
+        {"hooks": [{"type": "command", "command": f'node "{claude / "claude-vault-checkpoint.mjs"}"'}]},
+        {"hooks": [{"type": "command", "command": f'node "{claude / "nexgen-save-reminder.mjs"}" claude precompact'}]},
+    ]
+    home, path = _home(tmp_path, {**FOREIGN, "PreCompact": old})
+
+    ClaudeRuntime().install_save_reminders(home, HOOKS, ON)
+
+    assert _hooks(path)["PreCompact"] == FOREIGN["PreCompact"]
+    assert ClaudeRuntime().install_save_reminders(home, HOOKS, ON) is None
 
 
 def test_a_second_render_changes_nothing(tmp_path):

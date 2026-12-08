@@ -279,6 +279,7 @@ def test_the_opencode_plugin_appends_a_system_part_on_v2_compaction_event(tmp_pa
     system = json.loads(done.stdout)["system"]
     assert len(system) == 2
     assert system[1]["type"] == "text" and "save to the Vault" in system[1]["text"]
+    assert "Not saved to the Vault yet" in system[1]["text"]  # the list the summary itself must carry
 
     (plugin / "nexgen-save-reminder.config.json").write_text(json.dumps({"enabled": False}), encoding="utf-8")
     off = subprocess.run(

@@ -229,5 +229,5 @@ def test_plan_declares_missing_save_reminder_events_for_antigravity(sandbox, mon
 
     plan = build_sync_plan()
 
-    assert any("antigravity" in line and "PreCompact" in line and "SessionStart" in line and "--resume" in line for line in plan.not_checked)
+    assert any("antigravity" in line and "PreCompact" in line and "SessionStart" in line and "--conversation" in line for line in plan.not_checked)
     assert not any("antigravity" in line and "PreCompact" in line for line in plan.planned_actions)

@@ -30,7 +30,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | add or remove a skill | `nexgen skill add <name> --source vault` (or `--source <owner/repo>`) `--dry-run --json` first, then without it; if it answers `waiting`, only after a yes add `--approve`; `nexgen skill remove <name> --json` (an engine skill: `skill target` instead) |
 | rebuild skills, or follow the engine's own | `nexgen skills sync --dry-run --json`, `nexgen skills index --dry-run --json`, `nexgen skills adopt --json`; then without `--dry-run` after a yes |
 | take a CLI's own servers into the manifest | `nexgen import --from <cli> --json`, then add `--apply` after a yes |
-| what the sync set aside | `nexgen vault quarantine --json`; delete only after a yes: `nexgen vault quarantine --delete <branch> --yes --json` |
+| what the sync set aside; sessions that worked and saved nothing (the doctor counts them) | `nexgen vault quarantine --json`; delete only after a yes: `nexgen vault quarantine --delete <branch> --yes --json`; for the sessions: `nexgen vault unsaved --json`, read each log, write to the Vault only what is durable and missing, then `nexgen vault unsaved --done <id> --json` |
 | change which remote leads the Vault | `nexgen config authoritative_remote <name> --dry-run --json`, then without after a yes |
 | which keys are missing or stored, do the servers answer | `nexgen secret status --json`, `nexgen secret list --json`, `nexgen mcp check --json`; `nexgen secret set <NAME> --dry-run --json` and `nexgen secret remove <NAME> --dry-run --json` only preview (a value is typed at the keyboard) |
 | publish the Vault | `nexgen vault push --dry-run --json`, then `nexgen vault push --json` after a yes |

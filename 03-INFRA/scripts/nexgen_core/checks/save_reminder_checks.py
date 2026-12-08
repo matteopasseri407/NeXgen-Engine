@@ -2,23 +2,28 @@
 
 The switch is `save_reminders` in the private permission manifest (on unless it says false). One line
 says which way it is; when it is on, one line per installed CLI says which reminder events that CLI
-really has registered, read from the CLI's own files. Read-only.
+really has registered, read from the CLI's own files, whether the deployed scripts answer and whether
+the CLI will run them; one more line counts the sessions that never saved. Read-only.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
+from nexgen_core.checks.save_reminder_probe import broken_scripts
 from nexgen_core.i18n import t
+from nexgen_core.paths import resolve_state_dir
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.runtimes import REGISTRY
 from nexgen_core.save_reminders import read_settings
+from nexgen_core.unsaved_sessions import age_days, open_sessions
 
-#: What each CLI can carry: Claude the briefing, the compaction line and the end-of-session reminder;
-#: Codex the last two; Antigravity only the end of the session (it has no compaction event); OpenCode
+#: What each CLI can carry: Claude the briefing (with the request to save after a summary) and the
+#: end-of-session reminder; Codex a line before a summary and the end; Antigravity the briefing and the
+#: end (it has no compaction event); OpenCode
 #: only the compaction line (it has no end-of-turn hook); DeepSeek Harness the briefing and the end of the
 #: session, and only in the profiles that have its hook bridge.
 EXPECTED_EVENTS = {
-    "claude": ("SessionStart", "PreCompact", "Stop"),
+    "claude": ("SessionStart", "Stop"),
     "codex": ("PreCompact", "Stop"),
     "antigravity": ("SessionStart", "Stop"),
     "opencode": ("compaction",),
@@ -28,8 +33,8 @@ EXPECTED_EVENTS = {
 UNSUPPORTED_EVENT_NOTES = {
     "codex": "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.",
     "antigravity": (
-        "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no "
-        "PreCompact (compaction) event; SessionStart and Stop are wired for save reminders."
+        "antigravity: this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save "
+        "reminders, and both were seen working, the start also on a session resumed with --conversation."
     ),
     "opencode": "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.",
     "dsh": (
@@ -108,7 +113,7 @@ def _without_end_reminder(home: Path) -> list[str]:
             profiles = [profile for profile, bridge, row in states if not (bridge and row)]
             if profiles or not states:
                 bare.append(f"{name} ({', '.join(profiles)})" if profiles else name)
-        elif "Stop" not in runtime.save_reminder_events(home):
+        elif "Stop" not in runtime.save_reminder_events(home) or "Stop" in runtime.untrusted_reminders(home):
             bare.append(name)
     return bare
 
@@ -121,6 +126,27 @@ def _end_coverage(home: Path) -> CheckOutcome:
         severity=Severity.OK,
         message=t("No save reminder at the end of a session on this computer: {clis}. Save by hand there.", clis=", ".join(bare))
         if bare else t("Every installed CLI has a save reminder at the end of a session."),
+    )
+
+
+#: Past this many days a session nobody distilled is a warning: the CLI may soon delete its log.
+UNSAVED_WARN_DAYS = 7
+
+
+def _unsaved(home: Path) -> CheckOutcome:
+    """One line: how many sessions did real work and never saved, and how old the oldest one is."""
+    waiting = open_sessions(resolve_state_dir(home))
+    if not waiting:
+        return CheckOutcome(id="save_reminders.unsaved", severity=Severity.OK,
+                            message=t("No session is waiting to be saved."))
+    days = age_days(waiting[0])
+    return CheckOutcome(
+        id="save_reminders.unsaved",
+        severity=Severity.WARN if days > UNSAVED_WARN_DAYS else Severity.OK,
+        message=t("Sessions that did work and saved nothing: {count}, the oldest from {days} days ago.",
+                  count=len(waiting), days=days),
+        action=t("List them with 'nexgen vault unsaved', then ask a bot to write to the Vault what is missing."),
+        shown=True,
     )
 
 
@@ -167,8 +193,8 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
         id="save_reminders.switch",
         severity=Severity.OK,
         message=t(
-            "Save reminders are on: a reminder at the end of a session with at least {count} tool calls and no "
-            "vault write, and one before the context is summarized.",
+            "Save reminders are on: from {count} tool calls with no vault write, the assistant is asked to save at "
+            "the end of a turn, again every 30 more calls and at most 4 times in a session.",
             count=settings.threshold,
         ),
     )]
@@ -184,10 +210,30 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
                 action=t("Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.", cli=runtime.name),
             ))
             continue
+        if broken := broken_scripts(runtime.name, runtime.reminder_dir(home)):
+            outcomes.append(CheckOutcome(
+                id=f"save_reminders.{runtime.name}",
+                severity=Severity.BROKEN,
+                message=t("{cli}: the save reminder is registered but does not run: {files} is missing or broken.",
+                          cli=runtime.name, files=", ".join(broken)),
+                action=t("Run 'nexgen sync' to put the files back, then 'nexgen doctor' again."),
+            ))
+            continue
+        if skipped := runtime.untrusted_reminders(home):
+            outcomes.append(CheckOutcome(
+                id=f"save_reminders.{runtime.name}",
+                severity=Severity.WARN,
+                message=t("{cli}: the save reminder is written for {events} but not accepted, so Codex skips it.",
+                          cli=runtime.name, events=", ".join(skipped)),
+                action=t("Run /hooks inside Codex and trust the NeXgen save reminder hooks."),
+                shown=True,
+            ))
+            continue
         outcomes.append(CheckOutcome(
             id=f"save_reminders.{runtime.name}",
             severity=Severity.OK,
             message=t("{cli}: the save reminder is registered for {events}.", cli=runtime.name, events=", ".join(EXPECTED_EVENTS[runtime.name])),
         ))
     outcomes.append(_end_coverage(home))
+    outcomes.append(_unsaved(home))
     return outcomes

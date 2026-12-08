@@ -12,6 +12,7 @@ of any engine release.
 
 ### Added
 
+- A session that passes the threshold without a Vault write is noted in a local register (date, assistant, session, folder, number of calls, where its log is; never its content). `nexgen vault unsaved` lists those sessions (`--json`) and `--done <id>` closes one; `nexgen doctor` says how many there are, and warns past 7 days.
 - Local models: declare a llama.cpp model by its fields with `nexgen local add|remove|list`; two run together only when their video memory fits.
 - Each declared llama.cpp model is a local provider in OpenCode and Codex, never the default, and `nexgen orca plan` proposes one bot per model.
 - Strata and Unsloth Studio models run with the settings saved in their own programs, started and stopped through them; the context is read from them and shown with its source.
@@ -24,6 +25,12 @@ of any engine release.
 
 ### Fixed
 
+- The save reminder sees the Vault writes Codex records, and those that go through `lazy-mcp`. A write that failed, or a search that only names a write tool, no longer silences it.
+- A session that goes on without saving is asked again every 30 further tool calls, at most 4 times, instead of once.
+- Claude Code is asked to save right after a summary, where the model reads it; the line before a summary, which reached it too late, is no longer registered and the old one is taken back by `nexgen sync`. OpenCode asks the summary itself to list what is not saved yet.
+- `nexgen doctor` no longer says Codex's save reminders are fine when Codex would skip them: it checks that `Stop` and `PreCompact` were accepted in `/hooks`.
+- `nexgen doctor` runs each save reminder script, hidden and with a short limit: one that is missing or broken is reported as a fault, with `nexgen sync` as the fix.
+- The Vault briefing no longer says the session was resumed or summarized: a new session receives it too.
 - A model server started in the background opens no console window.
 - `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
 - A llama.cpp or own-command server that `nexgen local use` started and is still running after its use ended is not a doctor warning: the doctor says since when, with `nexgen local stop`.

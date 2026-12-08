@@ -33,6 +33,8 @@ def setup(tmp_path: Path):
     deployed = tmp_path / "cli"
     deployed.mkdir()
     shutil.copyfile(SCRIPT, deployed / SCRIPT.name)
+    for name in ("nexgen-save-scan.mjs", "nexgen-save-ledger.mjs"):
+        shutil.copyfile(HOOKS / name, deployed / name)
     state = tmp_path / "state"
 
     def write_config(**over) -> None:
@@ -90,6 +92,33 @@ def test_the_second_stop_of_a_session_is_silent(setup, tmp_path):
     assert [p.name for p in (state / "save-reminder").iterdir()] == ["claude-s1"]
     # another session is its own
     assert _run(deployed, "claude", "stop", {**payload, "session_id": "s2"}) != ""
+
+
+def test_a_session_that_goes_on_unsaved_is_asked_again_every_thirty_calls_four_times_in_all(setup, tmp_path):
+    deployed, state, _cfg = setup
+
+    def stop(calls: int) -> bool:
+        path = _transcript(tmp_path, [CLAUDE_CALL] * calls)
+        return _run(deployed, "claude", "stop", {"session_id": "long", "transcript_path": str(path)}) != ""
+
+    assert stop(15) is True
+    assert stop(44) is False
+    assert stop(45) is True
+    assert stop(74) is False
+    assert [stop(75), stop(105)] == [True, True]
+    assert stop(500) is False  # four reminders are the most a session gets
+    mark = json.loads((state / "save-reminder" / "claude-long").read_text(encoding="utf-8"))
+    assert mark == {"warned": 4, "calls": 105}
+
+
+def test_the_empty_mark_of_an_older_engine_counts_as_the_first_reminder(setup, tmp_path):
+    deployed, state, _cfg = setup
+    (state / "save-reminder").mkdir(parents=True)
+    (state / "save-reminder" / "claude-old").write_text("", encoding="utf-8")
+    payload = {"session_id": "old", "transcript_path": str(_transcript(tmp_path, [CLAUDE_CALL] * 40))}
+    assert _run(deployed, "claude", "stop", payload) == ""
+    payload["transcript_path"] = str(_transcript(tmp_path, [CLAUDE_CALL] * 70))
+    assert _run(deployed, "claude", "stop", payload) != ""
 
 
 def test_below_the_threshold_is_silent_and_the_threshold_is_configurable(setup, tmp_path):
@@ -182,10 +211,27 @@ def test_antigravity_counts_real_planner_tool_calls_and_sees_mcp_vault_writes(se
     assert _run(deployed, "antigravity", "stop", {"conversationId": "g-eager", "transcriptPath": str(eager_saved)}) == ""
 
 
+def test_after_a_summary_claude_is_asked_to_save_and_a_resumed_session_is_not(setup):
+    deployed, _state, _cfg = setup
+
+    def start(source: str, cli: str = "claude") -> str:
+        done = subprocess.run(
+            [NODE, str(HOOKS / "claude-vault-checkpoint.mjs"), cli], capture_output=True, text=True,
+            input=json.dumps({"hook_event_name": "SessionStart", "source": source}), encoding="utf-8",
+            timeout=60, check=False,
+        )
+        assert done.returncode == 0, done.stderr
+        return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
+
+    assert "save to the Vault now" in start("compact")
+    assert "save to the Vault now" not in start("resume")
+
+
 def test_before_compaction_one_line_and_each_cli_gets_its_own_shape(setup):
     deployed, _state, _cfg = setup
-    claude = _run(deployed, "claude", "precompact", {"trigger": "auto"})
-    assert len(claude.strip().splitlines()) == 1 and "Vault" in claude and "summar" in claude
+    # Claude Code is asked after the summary instead: a registration left before it says nothing.
+    assert _run(deployed, "claude", "precompact", {"trigger": "auto"}) == ""
     codex = json.loads(_run(deployed, "codex", "precompact", {}))
-    assert "Vault" in codex["systemMessage"]
+    assert "Vault" in codex["systemMessage"] and "summar" in codex["systemMessage"]
+    assert len(codex["systemMessage"].splitlines()) == 1
     assert _run(deployed, "antigravity", "precompact", {}) == ""  # Antigravity has no such event

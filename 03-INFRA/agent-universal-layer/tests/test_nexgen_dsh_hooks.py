@@ -178,6 +178,8 @@ REMINDED = {"type": "user/message", "data": {
     ([_call("bash"), _call("bash")], True),
     ([_call("bash"), _call("mcp__vault-library__append_note")], False),
     ([_call("bash"), _call("bash"), REMINDED], False),
+    ([_call("bash"), _call("bash"), REMINDED, *[_call("bash")] * 29], False),
+    ([_call("bash"), _call("bash"), REMINDED, *[_call("bash")] * 30], True),
 ])
 def test_the_end_of_a_session_is_reminded_from_its_own_log(tmp_path: Path, events: list[dict], reminded: bool):
     _profile(tmp_path, "headless", bridge=True)

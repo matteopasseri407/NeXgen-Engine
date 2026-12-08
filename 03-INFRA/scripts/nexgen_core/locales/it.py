@@ -751,12 +751,12 @@ MESSAGES: dict[str, str] = {
     "Could not read the bootstrap or the rules: {error}": "Non riesco a leggere il bootstrap o le regole: {error}",
     "Save reminders are off (save_reminders: false in the permission manifest).": "I promemoria di salvataggio sono spenti (save_reminders: false nel manifest dei permessi).",
     "Remove that line from the manifest to turn them on again.": "Togli quella riga dal manifest per riaccenderli.",
-    "Save reminders are on: a reminder at the end of a session with at least {count} tool calls and no vault write, and one before the context is summarized.": "I promemoria di salvataggio sono accesi: uno a fine sessione con almeno {count} chiamate a strumenti e nessuna scrittura nel Vault, e uno prima che il contesto venga riassunto.",
+    "Save reminders are on: from {count} tool calls with no vault write, the assistant is asked to save at the end of a turn, again every 30 more calls and at most 4 times in a session.": "I promemoria di salvataggio sono accesi: da {count} chiamate a strumenti senza scritture nel Vault, a fine turno si chiede all'assistente di salvare, di nuovo ogni altre 30 chiamate e al massimo 4 volte per sessione.",
     "{cli}: the save reminder is not registered for {events}.": "{cli}: il promemoria di salvataggio non è registrato per {events}.",
     "Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.": "Lancia 'nexgen sync' per registrarlo. {cli} deve anche essere stato avviato almeno una volta su questa macchina.",
     "{cli}: the save reminder is registered for {events}.": "{cli}: il promemoria di salvataggio è registrato per {events}.",
     "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.": "codex: nessun gancio SessionStart per il riepilogo in questa CLI; sono agganciati PreCompact e Stop per i promemoria.",
-    "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save reminders.": "antigravity: SessionStart gira solo sulle sessioni nuove (non su --resume), e questa CLI non ha l'evento PreCompact (compattazione); sono agganciati SessionStart e Stop per i promemoria.",
+    "antigravity: this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save reminders, and both were seen working, the start also on a session resumed with --conversation.": "antigravity: questa CLI non ha l'evento PreCompact (compattazione); sono agganciati SessionStart e Stop per i promemoria, e li abbiamo visti scattare entrambi, l'inizio anche riprendendo una sessione con --conversation.",
     "dsh: its hook bridge has no PreCompact (compaction) event; SessionStart and Stop are wired in the "
     "profiles that have the bridge, and SessionStart may miss the first request.":
         "dsh: il suo ponte per i ganci non ha l'evento PreCompact (compattazione); SessionStart e Stop sono "
@@ -3527,6 +3527,32 @@ MESSAGES: dict[str, str] = {
         'nexgen vault map: non c\'è nessuna nota \'{note}\'. Indica il percorso, il nome del file o il titolo. Per cercarla con una parola che contiene: git -C "{vault}" grep -il "<parola>" -- "*.md"',
     'No save reminder at the end of a session on this computer: {clis}. Save by hand there.':
         'Su questo computer restano senza promemoria di salvataggio a fine sessione: {clis}. Lì salva a mano.',
+    '{cli}: the save reminder is written for {events} but not accepted, so Codex skips it.':
+        '{cli}: il promemoria di salvataggio è scritto per {events} ma non è stato accettato, quindi Codex lo salta.',
+    'Run /hooks inside Codex and trust the NeXgen save reminder hooks.':
+        'Apri /hooks dentro Codex e accetta i ganci del promemoria di salvataggio di NeXgen.',
+    '{cli}: the save reminder is registered but does not run: {files} is missing or broken.':
+        '{cli}: il promemoria di salvataggio è registrato ma non funziona: {files} manca o è rotto.',
+    "Run 'nexgen sync' to put the files back, then 'nexgen doctor' again.":
+        "Esegui 'nexgen sync' per rimettere i file, poi di nuovo 'nexgen doctor'.",
+    'No session is waiting to be saved.': 'Nessuna sessione aspetta di essere salvata.',
+    'Sessions that did work and saved nothing: {count}, the oldest from {days} days ago.':
+        'Sessioni che hanno lavorato senza salvare niente: {count}, la più vecchia di {days} giorni fa.',
+    "List them with 'nexgen vault unsaved', then ask a bot to write to the Vault what is missing.":
+        "Elencale con 'nexgen vault unsaved', poi chiedi a un bot di scrivere nel Vault ciò che manca.",
+    'List the sessions that did real work and never saved it': 'Elenca le sessioni che hanno lavorato senza salvare niente',
+    'Close one session, once what it produced is in the Vault': 'Chiude una sessione, quando ciò che ha prodotto è nel Vault',
+    "There is no open session named '{id}'.": "Non c'è nessuna sessione aperta di nome '{id}'.",
+    "List them with 'nexgen vault unsaved', then run the command again.":
+        "Elencale con 'nexgen vault unsaved', poi ripeti il comando.",
+    'Would close {id}. Nothing was changed.': 'Chiuderebbe {id}. Niente è stato modificato.',
+    'Closed {id}.': 'Chiusa {id}.',
+    'Sessions with work and no save ({count}), oldest first:': 'Sessioni con lavoro e nessun salvataggio ({count}), dalla più vecchia:',
+    '  {id}  {date}  {calls} tool calls  {folder}': '  {id}  {date}  {calls} chiamate a strumenti  {folder}',
+    '    log: {path}': '    registro: {path}',
+    '    log: {path} (no longer there)': '    registro: {path} (non c\'è più)',
+    'After writing to the Vault what one produced, close it: nexgen vault unsaved --done <id>':
+        'Dopo aver scritto nel Vault ciò che una ha prodotto, chiudila: nexgen vault unsaved --done <id>',
     'Every installed CLI has a save reminder at the end of a session.':
         'Ogni CLI installata ha il promemoria di salvataggio a fine sessione.',
     # --- La memoria di nexgen init --------------------------------------------

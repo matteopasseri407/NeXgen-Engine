@@ -15,7 +15,7 @@ WRITES = frozenset({
     ("mcp", "add"), ("mcp", "remove"), ("skills", "add"), ("skills", "remove"), ("vault", "push"), ("vault", "groom"),
     ("init",), ("local", "use"), ("local", "stop"),
     ("local", "add"), ("local", "remove"), ("secret", "set"), ("secret", "remove"),
-    ("mcp", "exposure"), ("team", "adopt"), ("orca", "apply"),
+    ("mcp", "exposure"), ("team", "adopt"), ("orca", "apply"), ("vault", "unsaved"),
 })
 
 #: Visible commands that only read: each still offers `--json` when it prints a result.

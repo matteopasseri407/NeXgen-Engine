@@ -31,6 +31,7 @@ from nexgen_core.save_reminders import (
     BRIEFING_NAME,
     CHECKPOINT_NAME,
     HOOK_TIMEOUT_SECONDS,
+    REMINDER_SOURCES,
     SCRIPT_NAME,
     ReminderSettings,
 )
@@ -166,7 +167,7 @@ class AntigravityRuntime(Runtime):
         hooks_path = self._hooks_path(home)
         adapter_dir = hooks_path.parent
         files_changed = self.sync_reminder_files(
-            adapter_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME, CHECKPOINT_NAME, BRIEFING_NAME),
+            adapter_dir, home, engine_hooks_dir, settings, (*REMINDER_SOURCES, CHECKPOINT_NAME, BRIEFING_NAME),
         )
         current = self._load_json(hooks_path, label="hooks.json") or {}
         # Relative to the hooks.json directory, which is Antigravity's working directory for hooks
@@ -189,6 +190,9 @@ class AntigravityRuntime(Runtime):
         self.backup(hooks_path)
         self.atomic_write(hooks_path, json.dumps(updated, indent=2) + "\n")
         return f"antigravity: save reminder {'registered in' if settings.enabled else 'removed from'} {hooks_path}"
+
+    def reminder_dir(self, home: Path) -> Path:
+        return self._hooks_path(home).parent
 
     def save_reminder_events(self, home: Path) -> tuple[str, ...]:
         """`SessionStart` and `Stop` when hooks.json carries our key with flat handlers for them."""
