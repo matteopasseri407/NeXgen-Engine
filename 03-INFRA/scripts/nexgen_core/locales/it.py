@@ -3867,10 +3867,6 @@ MESSAGES: dict[str, str] = {
         'Salva le impostazioni del modello in Strata o Unsloth Studio e controlla {path}',
     "Take those fields out of {path}: the program's own settings are used":
         'Togli quei campi da {path}: valgono le impostazioni del programma',
-    'No Unsloth API key in the environment for: {names}':
-        "Nessuna chiave API di Unsloth nell'ambiente per: {names}",
-    'Create an API key in Unsloth Studio and set it in the variable named by `api_key_env`':
-        'Crea una chiave API in Unsloth Studio e mettila nella variabile indicata da `api_key_env`',
     'Pins the bot to {model}. Write nothing private to it before this is done.':
         'Fissa il bot su {model}. Non scrivergli niente di privato prima che sia fatto.',
     '{name} ({engine}): context {ctx} tokens, from {source}':
@@ -3907,8 +3903,6 @@ MESSAGES: dict[str, str] = {
         "Modello '{name}': `chat` può essere solo `{value}`",
     "Model '{name}': `bot` must be the name of the bot, as text":
         "Modello '{name}': `bot` deve essere il nome del bot, in testo",
-    '{name}: the variable {variable} with the Unsloth API key is not set':
-        '{name}: la variabile {variable} con la chiave API di Unsloth non è impostata',
     "Strata profile '{profile}' cannot be read from {path} ({error})":
         "Il profilo Strata '{profile}' non si legge da {path} ({error})",
     'Unsloth Studio has no readable saved settings for {model} in {path} ({error})':
@@ -4007,4 +4001,76 @@ MESSAGES: dict[str, str] = {
         'Per questo agente non si distingue un modello più economico: gira su quello del bot.',
     'Conflict: {files} changed both here and on {remote}/{branch}. Nothing was pushed; the commit stays local.':
         'Conflitto: {files} è cambiato sia qui sia su {remote}/{branch}. Non è stato inviato niente; il commit resta in locale.',
+    'Quota of {provider} unknown: the main automation runs, not the reserve.':
+        "Quota di {provider} sconosciuta: parte l'automazione principale, non la riserva.",
+    '{provider} has quota ({numbers}).':
+        '{provider} ha ancora quota ({numbers}).',
+    '{provider} is out of quota ({numbers}).':
+        '{provider} ha finito la quota ({numbers}).',
+    "Exit 0 while a provider still has quota; for an automation's precheck":
+        "Esce 0 finché un fornitore ha quota; da mettere come controllo davanti a un'automazione",
+    'The agent whose plan to read, such as claude or codex':
+        "L'agente di cui leggere il piano, per esempio claude o codex",
+    'Out of quota when any window reaches this percent (default: 95)':
+        'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
+    'The opposite: exit 0 only when the provider is out of quota':
+        'Il contrario: esce 0 solo se il fornitore ha finito la quota',
+    '{where}: only {allowed} are understood':
+        '{where}: si capiscono solo {allowed}',
+    "{where}: 'agent' and 'model' must each be one id, without spaces":
+        "{where}: 'agent' e 'model' devono essere un identificativo ciascuno, senza spazi",
+    "'{name}' already exists: add this check to it if it has none: {check}":
+        "'{name}' esiste già: se non ha questo controllo, aggiungilo: {check}",
+    'One line; exit 0 when something needs attention, 1 when nothing does':
+        "Una riga; esce 0 se c'è qualcosa da guardare, 1 se non c'è niente",
+    "'--check' only reads: run it without '--fix' and '--dry-run'.":
+        "'--check' legge soltanto: lancialo senza '--fix' e senza '--dry-run'.",
+    '{broken} to fix, {warnings} warnings':
+        '{broken} da sistemare, {warnings} avvisi',
+    'Rebase failed: {error}':
+        'Riallineamento fallito: {error}',
+    'The key is saved but not published ({why}): run nexgen vault push {files}':
+        'La chiave è salvata ma non pubblicata ({why}): esegui nexgen vault push {files}',
+    'MCP bridge':
+        'ponte MCP',
+    'MCP server':
+        'server MCP',
+    'headless browser':
+        'browser senza testa',
+    '{count} orphaned MCP bridges, the oldest {minutes} minutes old':
+        '{count} ponti MCP orfani, il più vecchio di {minutes} minuti',
+    '{count} orphaned MCP servers, the oldest {minutes} minutes old':
+        '{count} server MCP orfani, il più vecchio di {minutes} minuti',
+    '{count} orphaned headless browsers, the oldest {minutes} minutes old':
+        '{count} browser senza testa orfani, il più vecchio di {minutes} minuti',
+    '{name}: no Unsloth API key here: run `nexgen secret set {variable}`':
+        "{name}: qui non c'è la chiave API di Unsloth: esegui `nexgen secret set {variable}`",
+    'Create an API key in Unsloth Studio, then `nexgen secret set <NAME>` with the name in `api_key_env`':
+        'Crea una chiave API in Unsloth Studio, poi `nexgen secret set <NOME>` con il nome scritto in `api_key_env`',
+    'No Unsloth API key here for: {names}':
+        'Qui manca la chiave API di Unsloth per: {names}',
+    'Create an API key in Unsloth Studio, then run `nexgen secret set {variable}`':
+        'Crea una chiave API in Unsloth Studio, poi esegui `nexgen secret set {variable}`',
+    "The chat bot cannot receive its key, not in this computer's deposit: {names}":
+        'Il bot di chat non può ricevere la chiave, non è nel deposito di questo computer: {names}',
+    "Run `nexgen sync` (it copies Strata's own key), or `nexgen secret set {variable}`":
+        'Esegui `nexgen sync` (copia da sé la chiave di Strata) oppure `nexgen secret set {variable}`',
+    'The chat bot cannot receive its key until the next sync: {names}':
+        'Il bot di chat non può ricevere la chiave fino al prossimo sync: {names}',
+    'Run `nexgen sync`':
+        'Esegui `nexgen sync`',
+    "{models}: Strata's key was not saved on this computer: {why}":
+        '{models}: la chiave di Strata non è stata salvata su questo computer: {why}',
+    "{models}: Strata's key saved on this computer as {variable}":
+        '{models}: chiave di Strata salvata su questo computer come {variable}',
+    '{models} have different Strata keys: give each its own `api_key_env`':
+        '{models} hanno chiavi Strata diverse: dai a ciascuno il suo `api_key_env`',
+    'The key files of the chat bots were not written: {why}':
+        'I file delle chiavi dei bot di chat non sono stati scritti: {why}',
+    '{name}: still starting after {seconds} seconds ({state})':
+        '{name}: ancora in avvio dopo {seconds} secondi ({state})',
+    'no answer yet':
+        'ancora nessuna risposta',
+    ', last start took {seconds} s':
+        ', ultimo avvio in {seconds} s',
 }

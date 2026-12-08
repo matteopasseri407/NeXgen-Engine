@@ -21,8 +21,12 @@ When none is visible, say so and ask for it; never invent plausible output.
 **Time.** For deadlines, schedules, "latest" or any recent fact, read `04-NOW/current-focus.md`, check the host clock
 (`date`) and put the current year in the search. Never trust your training cutoff for today's date.
 
+**Tools before models.** What a command, search or test can answer, ask it, not a model or another bot.
+
 **Closing.** Close substantial work with what was done, what you verified, risks and untested scope, and the next
-step. Bring back conclusions, files touched, commands run; do not dump raw logs.
+step. Accept a worker's result on its evidence, not its word. Before closing, do the end-of-work cleanup of what you
+opened and save to the Vault what stays true, without being asked. Bring back conclusions, files touched, commands
+run; do not dump raw logs.
 
 **Alerts and deliverables.** An alert they read directly says what broke, how serious, and the one action to take.
 Text they will send or publish follows their writing language and style from the profile and is edited to sound like

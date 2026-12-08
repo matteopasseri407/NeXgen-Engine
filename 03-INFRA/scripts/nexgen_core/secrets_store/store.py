@@ -52,9 +52,21 @@ def enroll(layout: Layout) -> list[str]:
                 layout.public_key.chmod(0o600)
                 break
     warnings += acl.restrict(layout.public_key)
-    layout.recipients_dir.mkdir(parents=True, exist_ok=True)
-    atomic_write_bytes(layout.recipients_dir / f"{layout.host}.pub", (machine_public_key(layout) + "\n").encode("utf-8"))
+    _register_recipient(layout)
     return warnings
+
+
+def _register_recipient(layout: Layout) -> None:
+    """Write this machine's recipient file only when its key differs, keeping the line endings it has.
+
+    A rewrite that changed only the line endings left the Vault with a modified file after every `secret set`.
+    """
+    layout.recipients_dir.mkdir(parents=True, exist_ok=True)
+    path = layout.recipients_dir / f"{layout.host}.pub"
+    held = path.read_bytes() if path.is_file() else b""
+    wanted = machine_public_key(layout).encode("utf-8")
+    if held.strip() != wanted:
+        atomic_write_bytes(path, wanted + (b"\r\n" if b"\r\n" in held else b"\n"))
 
 
 def recipients(layout: Layout, payload: dict | None = None) -> list[str]:

@@ -17,5 +17,6 @@ spaces:
 automations:
   - name: Mail digest
     when: "30 9 * * *"
+    sensitive: true
     asks: Read the mail the rules left in the inbox and report in a few lines what needs me.
 pack: mail

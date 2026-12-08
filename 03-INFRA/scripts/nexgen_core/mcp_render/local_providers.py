@@ -7,7 +7,8 @@ model or provider is never set: a local model is used when a person or a bot ask
 A Strata or Unsloth model gets no provider: it is talked to through that program's own chat, and a
 provider an earlier engine wrote for one is taken out. The exception is declared per model, `chat:
 opencode-adapter`: OpenCode (V2 only, never Codex) then gets a provider that carries the context and the
-sampling read from the program, and the NAME of the variable holding the server's key.
+sampling read from the program, the NAME of the variable holding the server's key and a `{file:...}`
+reference to the private file with its value (`key_files`), never the value.
 
 A machine that declares no such model, and carries no such entry, gets no change at all.
 """
@@ -16,6 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from nexgen_core import key_files
 from nexgen_core.i18n import t
 from nexgen_local import llama_cpp
 from nexgen_local.models_config import OWN_PROGRAMS, ModelsConfigError, ModelSpec, load_models, models_file
@@ -69,8 +71,10 @@ def opencode_entry(spec: ModelSpec, v2: bool) -> dict[str, Any]:
         package = {"package": "@opencode/ai/providers/openai-compatible", "settings": address}
     else:
         package = {"npm": "@ai-sdk/openai-compatible", "options": address}
-    if spec.chat:  # a program of its own: its saved sampling and the name of its key's variable
+    if spec.chat:  # a program of its own: its saved sampling, its key's variable and the private file holding it
         package["env"] = [spec.api_key_env]
+        if v2:  # Orca starts a bot's OpenCode without the deposit's variables: the file is how the key gets there
+            address["apiKey"] = key_files.reference(spec.api_key_env)
         if spec.sampling:
             model["body"] = dict(spec.sampling)
     return {"name": f"{spec.name} ({spec.engine}, this computer)", **package, "models": {served: model}}

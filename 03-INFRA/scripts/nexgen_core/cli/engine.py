@@ -95,6 +95,8 @@ def _register_doctor(sub) -> None:
                    help=t("Print how long each check took, slowest first"))
     p.add_argument("--dry-run", dest="dry_run", action="store_true",
                    help=t("With --fix: list what it would change and write nothing"))
+    p.add_argument("--check", action="store_true",
+                   help=t("One line; exit 0 when something needs attention, 1 when nothing does"))
     p.set_defaults(func=cmd_doctor)
 
 
@@ -207,16 +209,27 @@ def cmd_sync(args) -> int:
         skip_mcp=getattr(args, "skip_mcp", False),
     )
     if getattr(args, "json", False):
-        return _sync_json(run)
+        return _sync_json(run, args.mode)
     res = run()
     for act in res.actions_taken:
         mark, text = _action_mark(act)
         print(f"  {mark} {text}")
     print(res.message)
+    for line in _local_key_lines(args.mode):
+        print(f"  {_safe_mark('!')} {line}")
     orca = _orca_line()
     if orca:
         print(f"  {_safe_mark('!')} {orca}")
     return res.exit_code
+
+
+def _local_key_lines(mode: str) -> list[str]:
+    """Bring the local chat bots' keys up to date. After the cycle: publishing the store takes the same lock."""
+    if mode not in ("apply", "guard"):
+        return []
+    from nexgen_core import local_keys
+
+    return local_keys.bring()
 
 
 def _orca_line() -> str | None:
@@ -226,7 +239,7 @@ def _orca_line() -> str | None:
     return sync_line(resolve_vault_data())
 
 
-def _sync_json(run) -> int:
+def _sync_json(run, mode: str = "") -> int:
     """`sync --json`: what the alignment did as one object; failure carries the reason and the next command."""
     from nexgen_core.cli import machine_out
 
@@ -242,6 +255,9 @@ def _sync_json(run) -> int:
     # A warning or an error is something the cycle reported, not something it changed.
     changed = any(not (is_error(act) or is_warning(act)) for act in res.actions_taken)
     payload = {"changed": changed, "actions": actions, "message": res.message}
+    keys = _local_key_lines(mode)
+    if keys:
+        payload["local_keys"] = keys
     orca = _orca_line()
     if orca:
         payload["orca"] = orca
@@ -289,6 +305,8 @@ def cmd_init(args) -> int:
 def cmd_doctor(args) -> int:
     from nexgen_core.doctor import Doctor, diagnose, render_report
 
+    if getattr(args, "check", False):
+        return _doctor_check(args)
     if getattr(args, "dry_run", False):
         if not getattr(args, "fix", False):
             return _refuse_dry_run(as_json=args.json)
@@ -302,6 +320,28 @@ def cmd_doctor(args) -> int:
         timings=getattr(args, "timings", False),
         strict=args.strict,
     )
+
+
+def _doctor_check(args) -> int:
+    """The precheck of a health round: only reads, and says whether a model is worth waking."""
+    from nexgen_core.cli import machine_out
+    from nexgen_core.doctor import diagnose
+
+    if args.fix or args.dry_run:
+        error = t("'--check' only reads: run it without '--fix' and '--dry-run'.")
+        if args.json:
+            machine_out.emit(machine_out.failure(error, "nexgen doctor --check"))
+        else:
+            print(error, file=sys.stderr)
+        return 2
+    report = diagnose(summary=True)
+    broken, warnings = len(report.broken), len(report.warnings)
+    dirty = bool(broken or warnings)
+    if args.json:
+        machine_out.emit({"ok": True, "changed": False, "dirty": dirty, "fail": broken, "warn": warnings})
+    else:
+        print(t("{broken} to fix, {warnings} warnings", broken=broken, warnings=warnings))
+    return 0 if dirty else 1
 
 
 def _refuse_dry_run(*, as_json: bool) -> int:

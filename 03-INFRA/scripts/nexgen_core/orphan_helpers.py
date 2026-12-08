@@ -51,15 +51,17 @@ NEVER = re.compile(r"llama[-_]server|\bollama\b|\bvllm\b|lm[-_ ]?studio|\bstrata
 
 
 #: A command line can carry a key, and what is printed reaches a chat.
-ADDRESS = re.compile(r"\b([a-z][a-z0-9+.-]*://)(?:[^/\s@]*@)?([^/\s?#]+)[^\s]*", re.IGNORECASE)
+#: Addresses are left out whole, host included: an internal one must not be shown either.
+ADDRESS = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s]+|\blocalhost(?::\d+)?\b|(?<![\w.@])(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?![\w.])"
+                     r"|\b(?:[a-z0-9-]+\.)+[a-z]{2,}:\d+\b|\[[0-9a-f:]+\](?::\d+)?", re.IGNORECASE)
 NAMED_SECRET = re.compile(r"((?:token|key|secret|password|authorization|bearer|header)[\w-]*(?:[=:]\s*|\s+))[^\s]+",
                           re.IGNORECASE)
 OPAQUE = re.compile(r"(?<![\w])(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{24,}(?![\w])")
 
 
 def shown(line: str) -> str:
-    """The command line as it may be printed: addresses stop at the host, key-like values are left out."""
-    line = ADDRESS.sub(r"\1\2/...", line)
+    """The command line as `--json` may carry it: no address and no key-like value."""
+    line = ADDRESS.sub("...", line)
     return OPAQUE.sub("...", NAMED_SECRET.sub(r"\1...", line))[:200]
 
 
@@ -71,9 +73,12 @@ class Orphan:
     minutes: int
     created: float
     verdict: str = "orphan"  #: `orphan`, then `closed`, `forced` or `still running`
+    kind: str = "server"  #: `bridge`, `server` or `browser`
+    server: str = ""  #: the configured MCP server, when the command line says which
+    words: tuple[str, ...] = ()  #: the raw command line, to find that name; never shown
 
     def to_dict(self) -> dict:
-        return {key: value for key, value in asdict(self).items() if key != "created"}
+        return {key: value for key, value in asdict(self).items() if key not in ("created", "words")}
 
 
 def _program(text: str) -> str:
@@ -105,6 +110,13 @@ def is_helper(entry: Entry) -> bool:
         # Chrome writes its whole command line as one word on Linux, so the line is searched, not the words.
         return "--headless" in line and bool(DRIVEN.search(line))
     return any(RUNNERS.match(name) for name in _names(entry)) and bool(HELPERS.search(line))
+
+
+def _kind(entry: Entry) -> str:
+    """What sort of helper this is: an MCP bridge, an MCP server or a headless browser."""
+    if _is_browser(entry):
+        return "browser"
+    return "bridge" if "mcp-http-bridge" in _line(entry) else "server"
 
 
 def _owns_a_session(entry: Entry) -> bool:
@@ -188,7 +200,8 @@ def find(entries: list[Entry], keep: tuple[str, ...] = (), *, now: float | None 
                 or not _abandoned(entry, by_pid, windows)):
             continue
         found[entry.pid] = Orphan(entry.pid, _program(entry.name) or "?", shown(_line(entry)),
-                                  int((now - entry.created) // 60), entry.created)
+                                  int((now - entry.created) // 60), entry.created,
+                                  kind=_kind(entry), words=entry.argv)
     inside = {child.pid for top in found for child in tree(by_pid[top], entries, keep)[1:]}
     return [orphan for pid, orphan in sorted(found.items()) if pid not in inside]
 

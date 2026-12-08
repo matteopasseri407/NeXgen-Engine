@@ -37,6 +37,8 @@ class Automation:
     asks: str
     precheck: str = ""  #: a command with no model: the run starts only when it exits 0
     lightest: bool = False  #: run it on the cheapest model the bot's agent offers
+    reserve: bool = False  #: propose a twin on the tier's reserve model, for when the plan is out
+    sensitive: bool = False  #: sensitive data: no twin, no other model, skipped when the plan is out
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,14 @@ def _automations(raw: dict, where: str, problems: list[str]) -> tuple[Automation
             problems.append(t("{where}: {key} '{value}' is not one of {allowed}",
                               where=where, key="model", value=item["model"], allowed="lightest"))
             continue
-        found.append(Automation(name=name, when=str(item["when"]), asks=str(item["asks"]).strip(),
+        flags = {key: item.get(key, False) for key in ("reserve", "sensitive")}
+        wrong = next((key for key, value in flags.items() if not isinstance(value, bool)), None)
+        if wrong or all(flags.values()):  # sensitive data never goes to a reserve
+            key = wrong or "reserve"
+            problems.append(t("{where}: {key} '{value}' is not one of {allowed}", where=where, key=key,
+                              value=item[key], allowed="false" if not wrong else "true, false"))
+            continue
+        found.append(Automation(**flags, name=name, when=str(item["when"]), asks=str(item["asks"]).strip(),
                                 precheck=str(item.get("precheck") or "").strip(),
                                 lightest=item.get("model") == "lightest"))
     return tuple(found)

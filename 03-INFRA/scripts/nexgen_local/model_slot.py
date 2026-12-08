@@ -17,7 +17,7 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from filelock import FileLock
 from filelock import Timeout as LockTimeout
@@ -25,7 +25,7 @@ from filelock import Timeout as LockTimeout
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs, windows_command_argv
 
-from . import lock_check, preflight, slot_state, strata_engine, unsloth_engine, video_memory
+from . import lock_check, preflight, slot_state, start_progress, strata_engine, unsloth_engine, video_memory
 from .model_process import identity, kill_if_ours, kill_tree, pid_alive, probe
 from .models_config import ModelSpec
 from .slot_state import clock
@@ -94,6 +94,7 @@ def status(specs: list[ModelSpec]) -> Outcome:
         {
             "name": spec.name, "responding": spec.name in responding, "in_use": spec.name in held,
             "opencode_model": spec.opencode_model, "note": spec.note, "vram_gb": spec.vram_gb,
+            "last_start_seconds": slot_state.start_seconds(spec.name),
         }
         for spec in specs
     ]
@@ -348,14 +349,15 @@ def _unknown(specs: list[ModelSpec], name: str) -> Outcome:
     return Outcome.failure(EXIT_INVALID, "unknown_model", t("Unknown model '{name}'; declared: {known}", name=name, known=known))
 
 
-def use(specs: list[ModelSpec], name: str, minutes: int, *, force: bool) -> Outcome:
-    """Make `name` the model this machine runs, for `minutes` more minutes."""
+def use(specs: list[ModelSpec], name: str, minutes: int, *, force: bool,
+        say: Callable[[str], None] | None = None) -> Outcome:
+    """Make `name` the model this machine runs, for `minutes` more minutes; `say` gets the progress of a start."""
     spec = next((s for s in specs if s.name == name), None)
     if spec is None:
         return _unknown(specs, name)
     try:
         with _lock():
-            return _use_locked(specs, spec, minutes, force)
+            return _use_locked(specs, spec, minutes, force, say)
     except LockTimeout:
         return _in_progress()
 
@@ -376,7 +378,22 @@ def _blocker(specs: list[ModelSpec], spec: ModelSpec, force: bool) -> tuple[Outc
     return None, responding, leaving
 
 
-def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bool) -> Outcome:
+def _timed_start(spec: ModelSpec, say: Callable[[str], None] | None) -> tuple[Outcome | None, int]:
+    """Start the model with signs of life; the failure (or None) and the seconds it took."""
+    began = time.monotonic()
+    taken = preflight.port_taken(spec)
+    if taken:
+        return Outcome.failure(EXIT_FAILED, *taken), 0
+    with start_progress.heartbeat(spec, say):
+        failure = start_model(spec)
+    seconds = int(round(time.monotonic() - began))
+    if failure is None:
+        slot_state.record_start_seconds(spec.name, seconds)
+    return failure, seconds
+
+
+def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bool,
+                say: Callable[[str], None] | None) -> Outcome:
     """The decision itself, with the machine lock held."""
     refusal, responding, leaving = _blocker(specs, spec, force)
     if refusal is not None:
@@ -388,20 +405,20 @@ def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bo
         if reason:
             return Outcome.failure(EXIT_FAILED, "stop_failed", reason, stopped=stopped)
         stopped.append(other.name)
-    action = "renewed"
+    action, took = "renewed", {}
     if spec.name not in responding:
-        taken = preflight.port_taken(spec)
-        failure = Outcome.failure(EXIT_FAILED, *taken) if taken else start_model(spec)
+        failure, seconds = _timed_start(spec, say)
+        took = {"seconds": seconds}
         if failure is not None:
             if not set(responding) - set(stopped):
                 slot_state.forget("usage.json")
-            failure.payload["stopped"] = stopped
+            failure.payload.update(stopped=stopped, **took)
             return failure
         action = "started"
     until = slot_state.mark_use(spec.name, minutes, set(responding) - set(stopped) | {spec.name})
     return Outcome(EXIT_OK, {
         "ok": True, "action": action, "model": spec.name, "opencode_model": spec.opencode_model,
-        "until": until, "stopped": stopped, **({"notes": notes} if notes else {}),
+        "until": until, "stopped": stopped, **took, **({"notes": notes} if notes else {}),
     })
 
 

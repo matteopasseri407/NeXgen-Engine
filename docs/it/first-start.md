@@ -76,6 +76,21 @@ quale comando lo sistema. Poi:
 2. Scrivi al tuo bot in Orca. Fa lui il resto, e chiede prima di cambiare qualcosa. Il bot esiste solo dopo che premi **Crea** sulla sua scheda in Orca.
 3. Per la squadra di bot, `nexgen team plan` mostra cosa verrebbe proposto, e `nexgen team offer --run` manda le schede a Orca. Vedi [team.md](team.md).
 
+## Cosa trovi pronto, e l'unica scelta da fare
+
+Pronto senza configurare niente:
+
+- Le regole operative, come skill che ogni assistente può caricare: `nexgen-orchestrate` e `nexgen-working-style`.
+- Il promemoria di salvataggio a fine lavoro, e la regola di salvare i fatti durevoli senza che venga chiesto.
+- Due automazioni proposte da `nexgen orca plan`, ognuna dietro un controllo senza modello: la salute settimanale e la
+  pulizia di fine lavoro quotidiana. Non parte niente finché il bot Machine non esiste e non le accetti; dopo averlo
+  creato rilancia il piano, e i comandi indicano il modello più economico.
+
+L'unica scelta è tua: **quale modello decide e quali eseguono**. Scegli un modello forte per i bot che pianificano e
+verificano, e modelli più economici per le automazioni. Per scriverlo una volta sola, con una riserva facoltativa,
+copia `03-INFRA/agent-universal-layer/mcp/team-models.yaml.example` in `team-models.yaml` nella stessa cartella. Vedi
+[team.md](team.md).
+
 ## Altri modi di installare
 
 - **Come pacchetto**: `uv tool install git+https://github.com/matteopasseri407/NeXgen-Engine` (oppure `pipx install`). Un

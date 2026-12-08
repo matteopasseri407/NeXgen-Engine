@@ -66,7 +66,7 @@ def test_auto_commit_infra_preserves_other_staged_work(tmp_path):
     assert git(repo, "diff", "--cached", "--name-only").splitlines() == ["other.txt"]
 
 
-def test_remote_divergence_preserves_selected_commit_and_other_staged_work(tmp_path):
+def test_remote_divergence_sends_the_selected_commit_and_preserves_other_staged_work(tmp_path):
     repo = repository(tmp_path)
     remote = tmp_path / "remote.git"
     git(repo, "init", "--bare", "--initial-branch=main", str(remote))
@@ -88,8 +88,8 @@ def test_remote_divergence_preserves_selected_commit_and_other_staged_work(tmp_p
     staged = git(repo, "show", ":other.txt")
     remote_head = git(remote, "rev-parse", "main")
     ok, _ = publish_changes(repo, commit_msg="selected", files_to_commit=["selected.txt"])
-    assert not ok
+    assert ok
     assert git(repo, "show", "--pretty=", "--name-only", "HEAD").splitlines() == ["selected.txt"]
     assert git(repo, "show", ":other.txt") == staged
     assert git(repo, "diff", "--cached", "--name-only").splitlines() == ["other.txt"]
-    assert git(remote, "rev-parse", "main") == remote_head
+    assert git(remote, "rev-parse", "main~1") == remote_head
