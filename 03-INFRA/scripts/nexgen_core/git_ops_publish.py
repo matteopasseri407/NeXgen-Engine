@@ -4,7 +4,7 @@ One job: turn local work into a published state without ever losing it. It commi
 what was asked (or the tracked infra files), refuses to push to the engine's public
 repository, fetches and compares heads, then pushes when ahead, fast-forwards when
 behind and rebases when diverged (a failed rebase parks the local commits in
-quarantine), and finally updates the mirrors, reporting a mirror failure without
+quarantine), tries again when another computer pushed in between, and finally updates the mirrors, reporting a mirror failure without
 invalidating the primary.
 """
 from __future__ import annotations
@@ -21,6 +21,9 @@ from nexgen_core.git_ops_state import (
     sent_without_names,
 )
 from nexgen_core.i18n import t
+
+#: How many more times a push is tried when the remote advanced under it.
+PUSH_RETRIES = 3
 
 
 def fast_forward_merge(repo_dir: Path, remote: str = "origin", branch: str = "main") -> tuple[bool, str]:
@@ -82,7 +85,7 @@ def _publish_changes_impl(
     lh, rh, mb = heads
 
     if lh != rh:
-        error = _converge_with_remote(repo_dir, remote, branch, files_to_commit, lh, rh, mb)
+        error = _converge_with_remote(repo_dir, remote, branch, files_to_commit, committed, heads)
         if error is not None:
             return False, error
         published = mb != lh  # a fast-forward brings commits in and sends none out
@@ -153,12 +156,42 @@ def _fetch_and_resolve_heads(
 
 
 def _converge_with_remote(
-    repo_dir: Path, remote: str, branch: str, files_to_commit: list[str] | None, lh: str, rh: str, mb: str,
+    repo_dir: Path, remote: str, branch: str, files_to_commit: list[str] | None, committed: bool,
+    heads: tuple[str, str, str],
 ) -> str | None:
-    """Local and remote heads differ: push when ahead, fast-forward when behind, else reconcile.
+    """Local and remote heads differ: reconcile them, again while another computer keeps pushing in between.
 
     Returns None once the branches agree, otherwise the message that stops the publication.
     """
+    for attempt in range(PUSH_RETRIES + 1):
+        error = _converge_once(repo_dir, remote, branch, files_to_commit, committed, heads)
+        if error is None or attempt == PUSH_RETRIES:
+            return error
+        heads, unread = _fetch_and_resolve_heads(repo_dir, remote, branch, committed)
+        lh, rh, mb = heads
+        # Only a remote that advanced is worth another try: any other refusal would only repeat itself.
+        if unread is not None or mb in (rh, lh) or (files_to_commit and not _only_our_commit(repo_dir, committed, rh)):
+            return error
+        if git_ops_run.run_git(repo_dir, "diff", "--name-only", "--diff-filter=U").stdout.strip():
+            return error
+    return error
+
+
+def _only_our_commit(repo_dir: Path, committed: bool, remote_head: str) -> bool:
+    """Whether rebasing moves nothing but the commit this publication made: no other commit, no unsaved work."""
+    if not committed:
+        return False
+    ahead = git_ops_run.run_git(repo_dir, "rev-list", "--count", f"{remote_head}..HEAD")
+    dirty = git_ops_run.run_git(repo_dir, "status", "--porcelain", "--untracked-files=no")
+    return ahead.returncode == 0 and ahead.stdout.strip() == "1" and dirty.returncode == 0 and not dirty.stdout.strip()
+
+
+def _converge_once(
+    repo_dir: Path, remote: str, branch: str, files_to_commit: list[str] | None, committed: bool,
+    heads: tuple[str, str, str],
+) -> str | None:
+    """Push when ahead, fast-forward when behind, else reconcile."""
+    lh, rh, mb = heads
     if mb == rh:
         # We're ahead: normal push
         p_res = git_ops_run.run_git(repo_dir, "push", remote, branch)
@@ -169,15 +202,39 @@ def _converge_with_remote(
         # We're behind: fast-forward
         ff_ok, ff_msg = fast_forward_merge(repo_dir, remote=remote, branch=branch)
         return None if ff_ok else ff_msg
-    if files_to_commit:
-        # An explicit-file caller did not authorize committing,
-        # stashing, rebasing or quarantining another writer's work.
+    if not files_to_commit:
+        return _rebase_or_quarantine(repo_dir, remote, branch)
+    if _only_our_commit(repo_dir, committed, rh):
+        return _rebase_our_commit(repo_dir, remote, branch)
+    # An explicit-file caller did not authorize committing,
+    # stashing, rebasing or quarantining another writer's work.
+    return t(
+        "{remote}/{branch} moved during publication. The selected commit stays local; "
+        "resolve the divergence before retrying. Other staged work is unchanged.",
+        remote=remote, branch=branch,
+    )
+
+
+def _rebase_our_commit(repo_dir: Path, remote: str, branch: str) -> str | None:
+    """Replay the one commit just made on top of what arrived, and push it. A real conflict stops here."""
+    rebase_res = git_ops_run.run_git(repo_dir, "rebase", f"{remote}/{branch}")
+    if rebase_res.returncode != 0:
+        clashing = git_ops_run.run_git(repo_dir, "diff", "--name-only", "--diff-filter=U").stdout.split("\n")
+        if git_ops_run.run_git(repo_dir, "rebase", "--abort").returncode != 0:
+            return t(
+                "Rebase failed and could not be aborted cleanly: resolve the state by hand "
+                "('git rebase --abort', 'git stash list'), then retry. Nothing was pushed."
+            )
         return t(
-            "{remote}/{branch} moved during publication. The selected commit stays local; "
-            "resolve the divergence before retrying. Other staged work is unchanged.",
+            "Conflict: {files} changed both here and on {remote}/{branch}. Nothing was pushed; "
+            "the commit stays local.",
+            files=", ".join(name for name in clashing if name) or rebase_res.stderr.strip(),
             remote=remote, branch=branch,
         )
-    return _rebase_or_quarantine(repo_dir, remote, branch)
+    p_res = git_ops_run.run_git(repo_dir, "push", remote, branch)
+    if p_res.returncode != 0:
+        return t("Push after rebase failed: {error}", error=p_res.stderr)
+    return None
 
 
 def _stash_unsaved_work(repo_dir: Path) -> bool:

@@ -43,7 +43,7 @@ segreto in chat.
 
 ### A lavoro finito
 
-Chiedi al bot Machine di sparecchiare. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
+Chiedi al bot Machine di ripulire a fine lavoro. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
 prova, e perché ognuno degli altri resta. Dopo il tuo sì, `--apply` toglie quelli che si possono togliere, uno alla
 volta: nessuno dentro (nessun worker, nessun agente), nessun processo in corso che usi la cartella (la riga lo nomina), niente fuori dai commit, nessun file
 ignorato che andrebbe perso, e il contenuto già in `origin/developer` (o nel ramo predefinito), anche quando un commit lì
@@ -51,10 +51,28 @@ ha esattamente gli stessi file, come dopo un ramo ricomposto in un commit solo. 
 elencata e conta come nessuno solo se Orca ha rilasciato tutti i suoi compiti, non tiene un processo per lei e da allora
 non vi è successo niente; ogni altra chat trattiene il workspace, e così quello aperto sullo schermo. Un messaggio
 scritto e non ancora inviato non si vede. Non forza mai, non
-cancella rami, non ferma processi e non tocca il workspace principale né quelli di cartella. Un terminale con la shell
+cancella rami, non ferma processi che usano un workspace e non tocca il workspace principale né quelli di cartella. Un terminale con la shell
 dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un altro utente, o con privilegi elevati, non
 si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
 su un computer.
+
+Lo stesso comando toglie anche quello che una sessione finita lascia indietro, su Windows e Linux:
+
+- **Aiutanti orfani**: ponti e server MCP, e browser senza testa che qualcosa stava pilotando, da un elenco chiuso di
+  righe di comando, vivi da più di 10 minuti e senza sopra una CLI agente, Orca o un altro programma vivo. Su Linux il
+  systemd dell'utente, `orca-provider-exec` e `orca-agents` li adottano soltanto, quindi non contano come sessione.
+  `--apply` chiede loro di chiudersi e forza dopo pochi secondi quello che resta. Mai in elenco: Orca, un browser con
+  finestra, i server dei modelli locali, i servizi di systemd.
+- **Terminali** senza output da più di 24 ore: solo segnalati. `--apply --terminals` li chiude.
+- **Progetti** la cui cartella non esiste più: segnalati con il comando di Orca `orca project setup-delete`, che lanci tu.
+
+Senza Orca si elencano solo gli aiutanti. Quello che va lasciato stare si scrive in `~/.config/nexgen/clean-keep.txt`,
+una voce per riga: una cartella, o un pezzo di riga di comando. `--check` stampa una riga ed esce 0 se `--apply`
+toglierebbe qualcosa, 1 se no; con `--terminals` contano anche i terminali fermi. `--json` vale ovunque.
+
+`nexgen orca plan` propone per il bot Machine la **pulizia di fine lavoro quotidiana**: Orca lancia prima
+`nexgen orca clean --check`, così nessun modello parte se non c'è niente da togliere, e su Claude e Codex indica il loro
+modello più economico (gli altri agenti restano su quello del bot).
 
 Per ogni altro computer ripeti i passi da 1 a 3 e il 5. Il Coordinator sta sul server, quindi a una workstation vengono
 offerti il Developer e un bot Machine col nome di quel computer.

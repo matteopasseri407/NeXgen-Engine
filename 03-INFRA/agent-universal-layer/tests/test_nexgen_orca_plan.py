@@ -45,7 +45,33 @@ def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
 
     assert {k: v["status"] for k, v in _steps(out).items()} == {
         "orca": "done", "server-secrets": "not-applicable", "panel": "done", "team": "done",
-        "machine-bot": "done", "automation:machine:weekly-health-check": "done"}
+        "machine-bot": "done", "automation:machine:weekly-health-check": "done",
+        "automation:machine:daily-end-of-work-cleanup": "todo"}
+
+
+def test_the_daily_cleanup_runs_behind_its_check_on_the_agents_cheapest_model(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("socket.gethostname", lambda: "pc-1")
+    world.set(bots=[{**_bot("machine@pc-1"), "name": "Machine pc-1", "agent": "claude"}],
+              models=["claude-opus-9", "claude-haiku-9", "claude-haiku-8"])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+    command = _steps(out)["automation:machine:daily-end-of-work-cleanup"]["command"]
+
+    assert "--precheck 'nexgen orca clean --check'" in command and command.endswith("--model claude-haiku-9")
+    assert "nexgen orca clean --apply" in command and "'0 8 * * *'" in command
+    assert "--precheck" not in _steps(out)["automation:machine:weekly-health-check"]["command"]
+
+
+def test_an_agent_with_no_cheaper_family_keeps_the_bots_model_and_says_so(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("socket.gethostname", lambda: "pc-1")
+    world.set(bots=[{**_bot("machine@pc-1"), "name": "Machine pc-1", "agent": "antigravity"}], models=["some-model"])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+    step = _steps(out)["automation:machine:daily-end-of-work-cleanup"]
+
+    assert "--model" not in step["command"] and "No cheaper model" in step["note"]
 
 
 def _linux_without_screen(monkeypatch):

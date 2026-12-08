@@ -18,7 +18,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | set this machine up for the first time, or its memory (here, a server, a company; does it work) | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes; the memory: add `nexgen init --memory local` (or `--memory server --server-url <address>`, `--memory new-server`, `--for company`), check with `nexgen memory status --json`; its token is typed at the keyboard |
 | status, health, what is out of line | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`); `nexgen plan --json`; to repair what it can: `nexgen doctor --fix --dry-run --json`, then `nexgen doctor --fix --json` after a yes |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
-| clear the table, clean up the finished workspaces | `nexgen orca clean --json` (say what can go and what stays, and why), then `nexgen orca clean --apply --json` after a yes |
+| end-of-work cleanup: finished workspaces, orphaned helpers, idle terminals | `nexgen orca clean --json` (say what can go and what stays), then `nexgen orca clean --apply --json` after a yes; add `--terminals` only if asked |
 | is there an engine update | `nexgen update --check --json`, then `nexgen update --yes --json` after a yes |
 | are third-party skills or servers out of date, and what a held update changes | `nexgen skills update --check --json`, `nexgen mcp update --check --json`; the changes: `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
 | update third-party skills or servers | `nexgen skills update --json` (or `nexgen mcp update --json`); a held one only after a yes: `--approve <name>` |

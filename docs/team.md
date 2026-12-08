@@ -42,16 +42,34 @@ outside the chat until you say so, saves durable facts to the Vault without bein
 
 ### When the work is done
 
-Ask the Machine bot to clear the table. `nexgen orca clean` only lists: which workspaces can go, with the proof, and why
+Ask the Machine bot for the end-of-work cleanup. `nexgen orca clean` only lists: which workspaces can go, with the proof, and why
 each other one stays. After your yes, `--apply` removes those that can go, one at a time: nobody inside (no worker, no
 agent), no running process using its folder (the line names it), nothing uncommitted, no ignored file that would be
 lost, and the content already in `origin/developer` (or the default branch), also when a commit there has exactly the
 same files, as after a branch is rebuilt as one commit. The chat of a finished worker stays listed and counts as nobody
 only when Orca released all its tasks, holds no process for it and nothing happened in it since; any other chat keeps
 the workspace, and so does the workspace open on screen. A message typed and not yet sent is invisible. It never forces, never deletes a branch,
-never stops a process, and never touches the main or a folder workspace. A terminal whose shell sits in the folder is
+never stops a process that is using a workspace, and never touches the main or a folder workspace. A terminal whose shell sits in the folder is
 such a process: close it first. A process of another user, or an elevated one, cannot be seen. Orca also has an automatic cleanup in Settings → Workspace Cleanup,
 off by default. Keep at most 4 workers at once on one computer.
+
+The same command also clears what a finished session leaves behind, on Windows and Linux:
+
+- **Orphaned helpers**: MCP bridges and servers, and headless browsers something was driving, from a closed list of
+  command lines, running for more than 10 minutes with no agent CLI, Orca or other living program above them. On Linux
+  the user's systemd, `orca-provider-exec` and `orca-agents` only adopt them, so they do not count as a session.
+  `--apply` asks them to end and forces what is still there a few seconds later. Never listed: Orca, a browser with a
+  window, local model servers, systemd services.
+- **Terminals** with no output for more than 24 hours: only reported. `--apply --terminals` closes them.
+- **Projects** whose folder is gone: reported with Orca's own `orca project setup-delete` command, which you run.
+
+Without Orca only the helpers are listed. What must be left alone goes in `~/.config/nexgen/clean-keep.txt`, one entry
+per line: a folder, or a piece of a command line. `--check` prints one line and exits 0 when `--apply` would remove
+something, 1 when it would not; with `--terminals` idle terminals count too. `--json` works everywhere.
+
+`nexgen orca plan` proposes a **daily end-of-work cleanup** for the Machine bot: Orca runs `nexgen orca clean --check` first, so no
+model is started when there is nothing to remove, and on Claude and Codex it names their cheapest model (other agents
+keep the bot's own).
 
 For each further computer, repeat steps 1 to 3 and 5. The Coordinator lives on the server, so a workstation is offered
 the Developer and a Machine bot named after that computer.
