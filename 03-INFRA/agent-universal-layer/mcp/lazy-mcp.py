@@ -196,13 +196,17 @@ def _expand_templates(text: str) -> str:
 
 def _resolve_manifest() -> dict[str, Any]:
     """The manifest this gateway serves: the file, the trials, then this machine's own switches."""
-    return lazy_manifest.machine_manifest(_read_manifest())
+    return lazy_manifest.machine_manifest(_read_manifest(), _manifest_path())
+
+
+def _manifest_path() -> Path:
+    vault = Path(os.environ.get("AGENT_VAULT_DATA") or os.environ.get("KNOWLEDGE_VAULT_PATH")
+                 or str(Path.home() / "KnowledgeVault"))
+    return vault / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
 
 
 def _read_manifest() -> dict[str, Any]:
-    vault = Path(os.environ.get("AGENT_VAULT_DATA") or os.environ.get("KNOWLEDGE_VAULT_PATH")
-                 or str(Path.home() / "KnowledgeVault"))
-    path = vault / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
+    path = _manifest_path()
     if not path.is_file():
         return {}
     try:

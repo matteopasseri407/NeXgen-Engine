@@ -22,6 +22,7 @@ from nexgen_core.paths import (
 )
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.spaces import node as spaces_node
 
 
 def _orphans_allowlist(manifest_path: Path) -> set[str]:
@@ -218,7 +219,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
     del home  # manifest-level check: same answer on every machine shape
     manifest_path = vault_data / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     try:
-        servers = load_mcp_manifest(manifest_path).get("servers", {}) or {}
+        servers = spaces_node.allowed(load_mcp_manifest(manifest_path).get("servers", {}) or {}, manifest_path)
     except Exception:  # noqa: BLE001 - the manifest check already reports an unreadable manifest
         return CheckOutcome(
             id="mcp.unresolved_refs",

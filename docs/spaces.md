@@ -1,0 +1,73 @@
+# Memory spaces
+
+🇮🇹 [Italiano](it/spaces.md)
+
+One Vault for everybody is the default and stays so. A company that needs some notes read by a few computers only
+declares **spaces**: one shared by everyone, the others restricted. Each space is its own note server, with its own
+repository, port and tokens. Access is given to a **computer**: every bot on it has the same access.
+
+## The registry
+
+`spaces.yaml` sits beside the MCP manifest, in `03-INFRA/agent-universal-layer/mcp/` of your Vault. The engine ships
+[an example](../03-INFRA/agent-universal-layer/mcp/spaces.yaml.example). Without the file nothing changes.
+
+Take a company of ten people: ten computers and a server.
+
+| Space | Who gets it |
+|---|---|
+| `common`, company knowledge | all computers (`nodes: all`) |
+| `administration`, invoices and payroll | `office-1` and `server` write, `office-2` reads |
+| `client-nda`, one client under NDA | the computers with the role `project-lead` |
+
+A computer is named as it answers to `hostname`, written in lowercase. A **role** (optional) carries spaces to read or write, the MCP
+servers and the skills of a computer: what a role leaves out is neither mounted nor shown as a skill. A space that
+lists a computer wins over its role, and a role wins over `nodes: all`.
+
+## What each computer gets
+
+For each space it has, a connector (`vault-library` for `common`, `vault-administration`, ...) in every assistant. A
+space it does not have does not appear at all. Each one reads two keys: `VAULT_<SPACE>_URL` and
+`VAULT_<SPACE>_TOKEN` (`common` keeps `VAULT_LIBRARY_URL` and `VAULT_LIBRARY_TOKEN`).
+
+`nexgen doctor` checks both ways: a missing token is a fault, a token of a space this computer does not have is a
+warning. `nexgen plan --json` lists this computer's spaces. Only names are ever printed.
+
+## From a phone, through a bot
+
+```sh
+nexgen space list --json
+nexgen space show administration --json
+nexgen space add personnel --title "Personnel" --node office-1 --dry-run --json
+nexgen space grant client-nda design-2 --dry-run --json
+nexgen space grant administration office-3 --read-only --dry-run --json
+nexgen space revoke administration office-3 --dry-run --json
+nexgen role assign design-2 project-lead --dry-run --json
+nexgen role unassign design-2 --dry-run --json
+```
+
+Without `--dry-run` the command changes one line of the registry (comments stay), aligns the computer it runs on and
+answers with `applied` and `next_steps`. `nexgen space remove <name>` takes a space out of the registry; its
+repository is left on the server. Roles themselves are written in the file by a person.
+
+## What wants a keyboard
+
+A bot never creates, receives or shows a token. After a grant a person:
+
+1. on the server, runs `nexgen deploy vault-mcp --space administration` for a new space, then creates the
+   computer's token (`python -m vault_mcp_server.admin add --space administration --id office-3`);
+2. at the keyboard of that computer runs `nexgen secret set VAULT_ADMINISTRATION_URL --this-host`
+   and `nexgen secret set VAULT_ADMINISTRATION_TOKEN --this-host`;
+3. publishes the Vault with `nexgen vault push`; the computer aligns at its next sync.
+
+`--this-host` matters: a key stored without it can be read by every computer of the Vault.
+
+**Taking access away** needs the server too. `revoke` removes the connector at the computer's next sync, but the
+token opens the space until it is revoked on the server. Then run `nexgen secret remove VAULT_ADMINISTRATION_TOKEN`.
+
+## Limits
+
+A role narrows what is set up, not what a person at that computer can do by hand: the wall is the token of each
+space. Read-only is enforced by the server, through the token it gives that computer.
+
+Keeping some **folders** of one Vault to some computers, inside a single server, is a different tool:
+[Vault access in a company](vault-company-access.md).

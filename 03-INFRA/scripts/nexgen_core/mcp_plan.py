@@ -12,6 +12,7 @@ from typing import Any
 
 from nexgen_core.cli import machine_out
 from nexgen_core.config import ConfigError, load_mcp_manifest
+from nexgen_core.spaces import node as spaces_node
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS, DIRECT, GATEWAY, GATEWAY_KIND, gateway_servers_for, place, problems
 
@@ -22,7 +23,7 @@ def _build_impl(manifest_path) -> dict[str, Any]:
     """The plan as data: rows per server, the gateway's served set per CLI, what would change, what is incoherent."""
     from nexgen_core import mcp_trials
 
-    servers = mcp_trials.overlay(load_mcp_manifest(manifest_path).get("servers", {}))
+    servers = mcp_trials.overlay(spaces_node.effective(load_mcp_manifest(manifest_path).get("servers", {}), manifest_path))
     rows = []
     for name, srv in servers.items():
         placements = {cli: place(srv, cli) for cli in CLIS}

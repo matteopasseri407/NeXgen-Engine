@@ -37,6 +37,8 @@ HIDDEN_WRITES = frozenset({
     ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
     ("import",), ("stack", "down"), ("vault", "quarantine"), ("config",),
     ("secret", "set-host"), ("secret", "rename"), ("browser", "mode"),
+    ("space", "add"), ("space", "remove"), ("space", "grant"), ("space", "revoke"),
+    ("role", "assign"), ("role", "unassign"),
 })
 HIDDEN_READS = frozenset({
     ("runtime", "check"), ("tool", "now"), ("maintainer", "status"), ("preflight",),
@@ -47,6 +49,7 @@ HIDDEN_READS = frozenset({
     ("usage",), ("bootstrap-alerts",), ("mcp", "bridge"), ("tool", "quota"), ("tool", "usage"),  # retired: one line
     ("vault",), ("skills",), ("stack",), ("deploy",), ("modules",), ("tool",),
     ("thirdparty",), ("role",), ("team",), ("orca",), ("secret",), ("browser",),
+    ("space",), ("space", "list"), ("space", "show"),
     ("secret", "get"), ("secret", "set-oauth"),  # always refused, nothing changes
 })
 
