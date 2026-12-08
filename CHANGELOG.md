@@ -26,7 +26,7 @@ of any engine release.
 ### Fixed
 
 - A manifest entry with a comment on its key line is found, and editing a list or a switch keeps the comments.
-- A write that cannot take the lock is refused; a push can no longer undo a note write; on Windows the server's git commands open no window and do not inherit its input.
+- A write that cannot take the lock is refused; a push can no longer undo a note write (on a server already installed, the push hook that waits for the lock arrives when `bootstrap-vps.sh` runs again); on Windows the server's git commands open no window and do not inherit its input.
 
 ## [4.0.5] - 2026-12-08
 
