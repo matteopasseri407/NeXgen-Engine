@@ -3720,4 +3720,10 @@ MESSAGES: dict[str, str] = {
         'Se quel servizio gira su questo computer: {command}',
     "At this machine's keyboard, run: {command}":
         'Alla tastiera di questa macchina, esegui: {command}',
+    'Within 15 minutes, only if this computer holds notes the server does not have; otherwise skip these three steps.':
+        'Entro 15 minuti, solo se questo computer ha note che il server non ha; altrimenti salta questi tre passi.',
+    "On the server: the common space refuses a computer's first notes. This opens it for 15 minutes.":
+        'Sul server: lo spazio comune rifiuta le prime note di un computer. Questo lo apre per 15 minuti.',
+    'On the server, right after the push.':
+        "Sul server, subito dopo l'invio.",
 }

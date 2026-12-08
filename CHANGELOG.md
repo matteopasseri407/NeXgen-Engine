@@ -18,6 +18,7 @@ of any engine release.
 - On a computer that does not publish from its copy of the Vault (the server role), `space` and `role assign` no longer ask for `nexgen vault push` there: they say to make the change on a computer that publishes.
 - A `systemctl` that refuses (daemon-reload, the timers, a missing command) is a warning in `nexgen sync` with what to do, not a ticked line.
 - `nexgen secret status` lists configuration variables apart from secrets, names the command that provides each or says there is none, and no longer reports `DEPS_WORKSPACE`, which the engine fills in itself.
+- A company setup lists ahead the three steps that let the common space take a computer's first notes, instead of leaving them to the refusal.
 
 ## [4.1.0] - 2026-12-08
 
