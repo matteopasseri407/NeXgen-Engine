@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `lazy-mcp` no longer answers a notification or a client's response; the error it sent to `notifications/roots/list_changed` made Antigravity close it.
+
 ## [4.0.2] - 2026-12-08
 
 ### Added

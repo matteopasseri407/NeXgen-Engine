@@ -472,3 +472,52 @@ def test_a_list_the_gateway_has_nothing_for_is_empty_not_an_error(waiter, method
 
     assert "error" not in reply
     assert reply["result"][key] == []
+
+
+# ------------------------------------------------------------------ messages that get no answer
+
+# What antigravity-client puts on every request, as recorded on a real machine.
+AGY_META = {"_meta": {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientInfo": {"name": "antigravity-client", "version": "v1.0.0"},
+    "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}, "url": {}},
+                                                   "roots": {"listChanged": True}},
+}}
+
+
+def _everything_written(w: Waiter, messages: list[dict]) -> list[dict]:
+    """Send the whole stream without waiting, close it, and return every line the gateway wrote."""
+    stream = "".join(json.dumps({"jsonrpc": "2.0", **message}) + chr(10) for message in messages)
+    out, _ = w.proc.communicate(stream, timeout=30)
+    return [json.loads(line) for line in out.splitlines()]
+
+
+def test_the_recorded_antigravity_opening_gets_two_replies_and_the_session_goes_on(waiter):
+    replies = _everything_written(waiter({}), [
+        {"id": 1, "method": "server/discover", "params": AGY_META},
+        {"method": "notifications/roots/list_changed", "params": {}},
+        {"id": 2, "method": "tools/list", "params": AGY_META},
+    ])
+
+    assert [reply["id"] for reply in replies] == [1, 2]
+    assert "2026-07-28" in replies[0]["result"]["supportedVersions"]
+    assert [t["name"] for t in replies[1]["result"]["tools"]] == ["lazy_list", "lazy_load", "lazy_call", "lazy_mutate"]
+
+
+def test_no_well_formed_message_is_ever_answered_with_a_null_id(waiter):
+    replies = _everything_written(waiter({}), [
+        {"method": "notifications/initialized"},
+        {"method": "notifications/cancelled", "params": {"requestId": 9}},
+        {"method": "notifications/not/known"},
+        {"method": "tools/list"},
+        {"method": "tools/call", "params": {"name": "lazy_list", "arguments": {}}},
+        {"method": "ping", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "1999-01-01"}}},
+        {"id": 4, "result": {}},
+        {"id": 5, "error": {"code": -32601, "message": "the client has no such method"}},
+        {"id": "a", "method": "ping"},
+        {"id": 7, "method": "not/known"},
+    ])
+
+    assert [reply["id"] for reply in replies] == ["a", 7]
+    assert "error" not in replies[0]
+    assert replies[1]["error"]["code"] == -32601
