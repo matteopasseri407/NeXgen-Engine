@@ -21,6 +21,20 @@ Regole per chi traduce:
 from __future__ import annotations
 
 MESSAGES: dict[str, str] = {
+    # --- Quello che i ganci dicono (nexgen_core/save_reminders.py) -----------
+    # Una frase sola, al massimo 140 caratteri: una persona può leggerla in chat.
+    "NeXgen: if the task touches the user's world, first do one targeted Vault read (rule 'Probe first').":
+        "NeXgen: se il compito riguarda il mondo dell'utente, prima una lettura mirata nel Vault (regola «Probe first»).",
+    "NeXgen: context just summarized: save to the Vault any lasting fact still unsaved (skill vault-save), then carry on.":
+        "NeXgen: contesto appena riassunto: salva nel Vault ciò che vale nel tempo (skill vault-save), poi prosegui.",
+    "NeXgen: in the summary, list the lasting facts not yet saved to the Vault, to be saved at the next turn.":
+        "NeXgen: nel riassunto elenca i fatti durevoli non ancora salvati nel Vault, da salvare al turno successivo.",
+    "NeXgen: the context is being summarized; if nothing then reaches the Vault, a reminder follows.":
+        "NeXgen: il contesto viene riassunto; se poi non si salva nulla nel Vault, arriva un promemoria.",
+    "NeXgen: nothing saved to the Vault since the summary: save what lasts (skill vault-save), or say there is nothing.":
+        "NeXgen: dal riassunto il Vault è fermo: salva ciò che vale nel tempo (skill vault-save), o dì che non c'è nulla.",
+    "NeXgen: before closing, save to the Vault what will still matter (skill vault-save); if nothing, say so and go on.":
+        "NeXgen: prima di chiudere salva nel Vault ciò che vale nel tempo (skill vault-save); se non c'è nulla, dillo e prosegui.",
     "{name} is still running with no use on record: `nexgen local stop` frees the card":
         "{name} è ancora acceso e non risulta nessun uso: `nexgen local stop` libera la scheda",
     "{name} is still running, its use ended {minutes} min ago: `nexgen local stop` frees the card":

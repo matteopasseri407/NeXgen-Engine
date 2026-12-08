@@ -183,12 +183,12 @@ function harnessRow(row, state) {
 }
 
 // DeepSeek Harness. `reminded` lists how many calls had run each time our reminder was in the log since
-// the last successful write.
-export function scanHarness(text, marker) {
+// the last successful write. `markers`: the phrases any of which is our reminder.
+export function scanHarness(text, markers) {
   const state = newState();
   const reminded = new Set();
   for (const line of text.split("\n")) {
-    if (line.includes('"hooks-claude-code"') && line.includes(marker)) reminded.add(state.calls);
+    if (line.includes('"hooks-claude-code"') && markers.some((marker) => line.includes(marker))) reminded.add(state.calls);
     if (!line.startsWith('{"type":"tool/')) continue;
     try {
       harnessRow(JSON.parse(line), state);

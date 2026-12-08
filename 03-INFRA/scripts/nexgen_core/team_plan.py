@@ -51,6 +51,15 @@ def read_orca() -> OrcaState:
     return OrcaState(binary, match.group(1), [b for b in bots if isinstance(b, dict)] if isinstance(bots, list) else None)
 
 
+#: Keys of a listed bot that say it lives on another computer.
+ELSEWHERE_KEYS = ("server", "client", "computer", "onClient", "on")
+
+
+def bots_here(bots: list[dict]) -> list[dict]:
+    """The listed bots that live on this computer: Orca lists those of paired computers beside them."""
+    return [bot for bot in bots if not any(bot.get(key) for key in ELSEWHERE_KEYS)]
+
+
 def marker(role: Role, host: str) -> str:
     """The text that tells a bot's purpose which role it was proposed for."""
     suffix = f"@{host}" if role.lives == "every-machine" else ""

@@ -19,7 +19,7 @@ from nexgen_core.checks.save_reminder_checks import check_save_reminders
 from nexgen_core.plan import build_sync_plan
 from nexgen_core.runtimes.base import GuardrailError
 from nexgen_core.runtimes.dsh import DshRuntime
-from nexgen_core.save_reminders import ReminderSettings
+from nexgen_core.save_reminders import ReminderSettings, hook_texts
 
 HOOKS = REAL_VAULT / "03-INFRA" / "agent-universal-layer" / "hooks"
 ON = ReminderSettings(enabled=True, threshold=2)
@@ -189,6 +189,16 @@ def test_the_end_of_a_session_is_reminded_from_its_own_log(tmp_path: Path, event
     out = _hook(tmp_path, "Stop", {"session_id": "s1", "transcript_path": "", "stop_hook_active": False})
 
     assert (json.loads(out)["decision"] == "block") if reminded else (out == "")
+
+
+def test_the_reminder_the_log_already_holds_is_the_one_said_today(tmp_path: Path):
+    """`REMINDED` above is the sentence an older engine gave; this is the one the sidecar carries."""
+    _profile(tmp_path, "headless", bridge=True)
+    DshRuntime().install_save_reminders(tmp_path, HOOKS, ON)
+    said = {"type": "user/message", "data": {"source": {"kind": "hooks-claude-code"}, "content": hook_texts()["stop"]}}
+    _log(tmp_path, "s1", [_call("bash"), _call("bash"), said])
+
+    assert _hook(tmp_path, "Stop", {"session_id": "s1", "transcript_path": "", "stop_hook_active": False}) == ""
 
 
 def test_a_node_that_reads_one_zstd_frame_per_call_still_sees_the_whole_log(tmp_path: Path, monkeypatch):

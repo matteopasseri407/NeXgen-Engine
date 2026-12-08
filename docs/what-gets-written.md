@@ -285,7 +285,8 @@ a machine whose alerts reach nobody (set `AGENT_ALERT_WEBHOOK_URL`).
     not trusted" (and "changed after it was accepted") until you do. `approval_policy` and `sandbox_mode` are Codex's
     own settings and are not written either.
   - Save reminders (with or without a guardrail body): `nexgen-save-reminder.mjs`, the two files it imports
-    (`nexgen-save-scan.mjs`, `nexgen-save-ledger.mjs`) and their sidecar go to each CLI's own config folder, and the
+    (`nexgen-save-scan.mjs`, `nexgen-save-ledger.mjs`) and their sidecar (switch, threshold and the sentences the
+    reminders say, in the engine's language) go to each CLI's own config folder, and the
     engine appends its handlers **after** every hook that is not its own, so Codex's positional consent for the other
     hooks is never disturbed. Claude gets `claude-vault-checkpoint.mjs` on `SessionStart` and a reminder on `Stop`
     (what an older engine registered on `PreCompact` is taken back); Codex `PreCompact` and `Stop`; Antigravity

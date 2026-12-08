@@ -26,6 +26,12 @@ worth saving: no hook calls a model, and a hook that fails says nothing.
 | The first turn that ends after a summary | Claude Code and Codex: if nothing was written to the Vault since the summary, the turn is held once and the assistant is asked to save, or to say in one line that there is nothing to save. Never while a hook is already holding the turn. |
 | A turn ends | After at least 15 tool calls since the last successful Vault write (or since the start), it is asked to save; again every 30 further calls, 4 times at most. Each successful write starts the count and the 4 again. |
 
+Each reminder is one short sentence starting with `NeXgen:`, in the language of the engine (English or Italian); what
+counts as a lasting fact stays in the rules and in the `vault-save` skill. The sentences are written in the reminders'
+settings file by `nexgen sync`. At the start of a session Claude Code adds them to the assistant's context without
+showing them in the chat. Before a summary and at the end of a turn Claude Code has no hidden channel, so you can read
+the sentence there, and for a summary it also prints its own line naming the hook command, which the engine cannot turn off.
+
 | Assistant | Start | Before shortening | End | Tried with the real program |
 |---|---|---|---|---|
 | Claude Code | yes, on a resumed session and after a summary | yes (instructions for the summary) | yes | the start of a resumed session and the end; nothing around a summary has been seen yet |

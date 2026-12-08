@@ -11,17 +11,18 @@
 //     first `stop` after that summary asks once to save when no vault write succeeded since it (never
 //     while the CLI is already continuing because of a hook). On stdout: Claude Code takes plain text as
 //     instructions for the summary; Codex ignores plain text and only shows a `systemMessage` on screen.
-//   stop: two lines when the session did real work (at least `threshold` tool calls) since its last
+//   stop: one sentence when the session did real work (at least `threshold` tool calls) since its last
 //     successful vault write, or since its start; repeated as nexgen-save-due.mjs says. The tool calls and
 //     writes in the transcript the CLI names in its payload decide that (nexgen-save-scan.mjs, read from
 //     where the last call stopped, nexgen-save-resume.mjs). A CLI that names none gets silence.
 //   DeepSeek Harness names no transcript and never says it is continuing: its own session log,
 //     read-only, says how many tools ran and whether this session was already reminded.
 //
+// What it says comes from the sidecar: one short sentence, since a person may read it in the chat.
 // It is a reminder, never a gate: it only ever asks the model to look, and a session the CLI is
 // itself continuing is left alone. Any failure exits 0 in silence
 // so a broken hook can never stop a CLI. The settings live in the sidecar
-// `nexgen-save-reminder.config.json` beside this file ({enabled, threshold, stateDir}), read on
+// `nexgen-save-reminder.config.json` beside this file ({enabled, threshold, stateDir, texts}), read on
 // every call; without it, or with `enabled: false`, nothing is said.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -34,25 +35,14 @@ import { readWork, saveKept } from "./nexgen-save-resume.mjs";
 import { scanHarness } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
-const SUMMARY_TEXT =
-  "[KnowledgeVault] In this summary add a section headed 'Not saved to the Vault yet' listing every durable fact " +
-  "of the conversation that was not written to the Vault (a decision, a changed direction, a result that cost " +
-  "work), or the word 'nothing' if there is none.";
-const AFTER_SUMMARY_TEXT =
-  "[KnowledgeVault] Your context was summarized and nothing has been written to the Vault since: save now any " +
-  "durable fact of this session that is not saved yet (a decision, a changed direction, a result that cost work), " +
-  "or say in one line that there is nothing to save.";
-//: A phrase of STOP_TEXT: how a harness log shows this session was already reminded.
-const MARKER = "wrote nothing to the Vault";
+//: A phrase of the reminder older engines gave: a harness log that holds it was already reminded.
+const OLD_MARKER = "wrote nothing to the Vault";
 
-const COMPACT_TEXT =
-  "[KnowledgeVault] Your context is about to be summarized: first save to the Vault any durable fact " +
-  "from this session that is not saved yet (a decision, a changed direction, a result that cost work), " +
-  "and fix the notes it contradicts.";
-const STOP_TEXT =
-  "[KnowledgeVault] This session did substantial work and wrote nothing to the Vault since its last save " +
-  "(or its start): check whether that work produced a decision, a changed direction or a result that cost work, and save it to its canonical note now.\n" +
-  "If nothing durable came out of it, just say so in one line.";
+// What to say, from the sidecar (the engine writes it in its own language). Without it, nothing is said.
+function textOf(config, key) {
+  const text = config.texts && config.texts[key];
+  return typeof text === "string" ? text : "";
+}
 
 function loadConfig() {
   try {
@@ -108,11 +98,12 @@ function zstdText(data) {
 // The harness's own log is its mark: it holds each reminder and how many calls had run by then.
 function dshStop(config, payload, sessions) {
   const log = dshLog(sessions, payload.session_id);
-  const work = scanHarness(log.text, MARKER);
+  const reason = textOf(config, "stop");
+  const work = scanHarness(log.text, [reason, OLD_MARKER].filter(Boolean));
   if (log.file) noteSession(config.stateDir, sessionOf("dsh", payload, log.file), work, thresholdOf(config));
   if (work.sinceWrite < thresholdOf(config) || work.reminded.length >= MAX_REMINDERS) return "";
   if (work.reminded.length && work.calls < Math.max(...work.reminded) + REPEAT_EVERY) return "";
-  return JSON.stringify({ decision: "block", reason: STOP_TEXT }) + "\n";
+  return reason ? JSON.stringify({ decision: "block", reason }) + "\n" : "";
 }
 
 // The session the payload describes and the work its log holds; null without a log that can be read.
@@ -135,7 +126,10 @@ function precompact(cli, config, payload) {
     const compact = { lastWrite: found.work.lastWrite };
     saveKept(config.stateDir, found.session.key, { ...found.kept, compact });
   }
-  return cli === "codex" ? JSON.stringify({ systemMessage: COMPACT_TEXT }) + "\n" : SUMMARY_TEXT + "\n";
+  // Codex shows a `systemMessage` to the person and gives it to no model, so it says what will happen.
+  const text = textOf(config, cli === "codex" ? "compactNotice" : "summary");
+  if (!text) return "";
+  return cli === "codex" ? JSON.stringify({ systemMessage: text }) + "\n" : text + "\n";
 }
 
 // Once per summary: the mark is taken away before anything is said, and where that fails nothing is.
@@ -152,7 +146,8 @@ function stop(cli, config, payload) {
   // Noted before anything is said, continuation included: that is where a save asked for lands.
   noteSession(config.stateDir, session, work, thresholdOf(config));
   if (payload.stop_hook_active === true || payload.continuationActive === true) return "";
-  const reason = afterSummary(config, found) ? AFTER_SUMMARY_TEXT : dueNow(config, session.key, work) ? STOP_TEXT : "";
+  const due = afterSummary(config, found) ? "afterSummary" : dueNow(config, session.key, work) ? "stop" : "";
+  const reason = textOf(config, due);
   if (!reason) return "";
   const answer = { decision: cli === "antigravity" ? "continue" : "block", reason };
   return JSON.stringify(answer) + "\n";
