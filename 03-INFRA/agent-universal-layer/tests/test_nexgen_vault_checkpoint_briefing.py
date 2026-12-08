@@ -70,7 +70,7 @@ def test_no_text_anywhere_is_silence_not_an_error(tmp_path: Path) -> None:
 
 def test_the_briefing_is_true_for_a_new_session_too() -> None:
     """Antigravity hands it to a brand new session: it must not claim one was resumed or summarized."""
-    assert TEXT.startswith("[KnowledgeVault briefing] If the task touches")
+    assert TEXT.startswith("NeXgen: if the task touches")
     assert "resumed" not in TEXT and "compacted" not in TEXT
 
 

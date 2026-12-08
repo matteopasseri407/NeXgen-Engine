@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- The save reminders and the session briefing are one short `NeXgen:` sentence each (140 characters at most), in English or Italian, written by `nexgen sync` into their settings file instead of long English paragraphs inside the scripts. Same moments, same counts. Run `nexgen sync` to get them.
+
 ### Added
 
 - `nexgen orca clean` also lists the helpers whose session is over (MCP bridges and servers, driven headless browsers), Orca terminals idle for more than a day and projects whose folder is gone. `--apply` closes the helpers; terminals only with `--terminals`; projects are only reported. `~/.config/nexgen/clean-keep.txt` lists what to leave alone, `--check` is a model-free test for an automation, and `nexgen orca plan` proposes a daily end-of-work cleanup for the Machine bot.

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from nexgen_core.processes import no_window_kwargs
-from nexgen_core.save_reminders import REMINDER_SOURCES, SCRIPT_NAME
+from nexgen_core.save_reminders import REMINDER_SOURCES, SCRIPT_NAME, hook_texts
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 NODE = shutil.which("node") or "node"
@@ -36,7 +36,7 @@ def chat(tmp_path: Path):
     for name in REMINDER_SOURCES:
         shutil.copyfile(HOOKS / name, deployed / name)
     (deployed / "nexgen-save-reminder.config.json").write_text(
-        json.dumps({"enabled": True, "threshold": 15, "stateDir": str(state)}), encoding="utf-8")
+        json.dumps({"enabled": True, "threshold": 15, "stateDir": str(state), "texts": hook_texts()}), encoding="utf-8")
     log.write_bytes(b"")
 
     class Chat:
@@ -120,7 +120,7 @@ def _after_summary(out: str) -> bool:
     if not out:
         return False
     answer = json.loads(out)
-    return answer["decision"] == "block" and "summarized" in answer["reason"]
+    return answer["decision"] == "block" and answer["reason"] == hook_texts()["afterSummary"]
 
 
 def test_the_first_stop_after_a_summary_asks_once(chat):

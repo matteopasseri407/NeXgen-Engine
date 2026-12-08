@@ -8,9 +8,9 @@
 //     session re-grounds in the vault instead of guessing. After a summary on Claude Code it also
 //     asks to save: before the summary the text reaches only whoever writes it, not the model.
 //
-// The briefing TEXT is not written here: it is the data file `vault-briefing.txt` beside
-// this script. Deploy the .txt next to this file; without it the hook falls back to the
-// copy the installed engine carries.
+// No TEXT is written here: both sentences come from the sidecar the engine writes beside this
+// script, in its language. Without a sidecar the briefing is the English data file
+// `vault-briefing.txt` beside this script, or else the copy the installed engine carries.
 //
 // The hook only injects context; the actual write still needs the model. It never blocks,
 // never writes, never prints secrets. On any error it exits 0 silently (must not break
@@ -21,10 +21,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BRIEFING_NAME = "vault-briefing.txt";
-const SAVE_AFTER_SUMMARY =
-  "[KnowledgeVault] Your context was just summarized: save to the Vault now any durable fact from before the " +
-  "summary that is not saved yet (a decision, a changed direction, a result that cost work), and fix the notes " +
-  "it contradicts. If there is none, carry on.";
+const CONFIG_NAME = "nexgen-save-reminder.config.json";
+
+// What the engine wrote for the hooks to say, in its language; nothing for a script deployed alone.
+function sidecarTexts() {
+  try {
+    const path = join(dirname(fileURLToPath(import.meta.url)), CONFIG_NAME);
+    return JSON.parse(readFileSync(path, "utf8")).texts || {};
+  } catch {
+    return {};
+  }
+}
 
 // Where the text can be, nearest first. A deployer that copies only this script (the old
 // vault agent-sync did) must not silence the briefing: the installed engine ships the text too.
@@ -68,16 +75,17 @@ process.stdin.on("end", () => {
   const name = event.hook_event_name || event.hookEventName || "";
   const source = event.source || event.trigger || "";
   let context = "";
+  const texts = sidecarTexts();
 
   if (name === "SessionStart") {
     const parts = [];
     // Brief only when context was actually lost (resume/after-compact) on Claude;
     // Antigravity invokes SessionStart on new sessions only, with no source/resume field.
     if (cli === "antigravity" || source === "resume" || source === "compact") {
-      const briefing = briefingText();
+      const briefing = texts.briefing || briefingText();
       if (briefing) parts.push(briefing);
     }
-    if (cli === "claude" && source === "compact") parts.push(SAVE_AFTER_SUMMARY);
+    if (cli === "claude" && source === "compact" && texts.resumed) parts.push(texts.resumed);
     context = parts.join("\n\n");
   }
 
