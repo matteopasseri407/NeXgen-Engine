@@ -34,7 +34,8 @@ def register(sub) -> None:
     q.add_argument("mode", nargs="?", choices=["preview", "apply"], default="preview",
                    help=t("Preview proposed changes (default) or apply them"))
     q.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Preview only, even with 'apply'"))
-    q.add_argument("--yes", action="store_true", help=t("With 'apply': stands for the typed 'yes', so nothing is asked"))
+    q.add_argument("--yes", action="store_true", help=t("With 'apply': stands for the typed 'yes' and runs the saved preview, so nothing is asked"))
+    q.add_argument("--proposal", metavar="ID", help=t("With 'apply': the saved preview to run (default: the last one)"))
     q.add_argument("--json", action="store_true", help=t("Output in JSON format: one object saying what changed"))
     q.set_defaults(func=cmd_groom)
 
@@ -111,6 +112,8 @@ def cmd_push(args) -> int:
 def cmd_groom(args) -> int:
     from nexgen_core.cli import machine_out
     from nexgen_core.tools.vault_groom import main as groom_main
+    from nexgen_core.vault import proposals
+    from nexgen_core.vault.audit import EXIT_STALE
 
     mode = getattr(args, "mode", None)
     if getattr(args, "dry_run", False):
@@ -119,6 +122,8 @@ def cmd_groom(args) -> int:
     confirmed = mode == "apply" and getattr(args, "yes", False)
     if confirmed:
         argv.append("--yes")
+    if mode == "apply" and getattr(args, "proposal", None) is not None:
+        argv.extend(["--proposal", args.proposal])
     argv.extend(_all(args))
     if not getattr(args, "json", False):
         return groom_main(argv)
@@ -126,8 +131,14 @@ def cmd_groom(args) -> int:
     code, out, err = machine_out.run_quietly(lambda: groom_main(argv))
     error_line = machine_out.first_line(err, out)
     payload = {"mode": mode or "preview", "changed": _head() != before, "output": out.splitlines()}
+    if code == 0 and payload["mode"] == "preview":
+        saved = proposals.latest_id(proposals.state_dir())
+        if saved:
+            payload["proposal"] = saved
     remedy = t("Run 'nexgen vault groom' to preview what it would do, and 'nexgen doctor' if it still fails.")
-    if mode == "apply" and not confirmed:
+    if mode == "apply" and code == EXIT_STALE:
+        remedy = t("Run 'nexgen vault groom --json', show it to the person, then after a yes run: nexgen vault groom apply --yes --proposal <id> --json")
+    elif mode == "apply" and not confirmed:
         remedy = t("After the person's yes, run: nexgen vault groom apply --yes --json")
     return machine_out.finish(code, payload, error=error_line, remedy=remedy)
 

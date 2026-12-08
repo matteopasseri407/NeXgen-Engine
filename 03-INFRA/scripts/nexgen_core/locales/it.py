@@ -2439,8 +2439,28 @@ MESSAGES: dict[str, str] = {
         "quale NeXgen Engine segue questa macchina: stable (versioni pubblicate, predefinito), nightly (la punta di developer, firmata e verde nei controlli richiesti) o beta (l'ultimo commit firmato che la prova notturna completa ha superato). Nightly e beta sono chiusi su un'installazione la cui configurazione privata non li apre. La scelta viene ricordata; senza l'opzione si usa il canale ricordato",
     'remember on this machine how large a jump --unattended may take (a major one never), then exit':
         'ricorda su questa macchina quanto grande può essere il salto di --unattended (mai una versione maggiore), poi esce',
-    "With 'apply': stands for the typed 'yes', so nothing is asked":
-        "Con 'apply': vale come lo 'yes' scritto, quindi non viene chiesto niente",
+    "With 'apply': stands for the typed 'yes' and runs the saved preview, so nothing is asked":
+        "Con 'apply': vale come lo 'yes' scritto ed esegue l'anteprima salvata, quindi non viene chiesto niente",
+    "With 'apply': the saved preview to run (default: the last one)":
+        "Con 'apply': l'anteprima salvata da eseguire (predefinita: l'ultima)",
+    "nexgen vault groom: {reason} Nothing was done: run 'nexgen vault groom' for a new preview.":
+        "nexgen vault groom: {reason} Non è stato fatto niente: lancia 'nexgen vault groom' per una nuova anteprima.",
+    "there is no saved preview '{id}'.": "non c'è nessuna anteprima salvata '{id}'.",
+    "the saved preview '{id}' cannot be read.": "l'anteprima salvata '{id}' non si può leggere.",
+    "the text of the saved preview '{id}' was changed after it was shown.":
+        "il testo dell'anteprima salvata '{id}' è cambiato dopo che è stato mostrato.",
+    "there is no saved preview to apply.": "non c'è nessuna anteprima salvata da applicare.",
+    "the saved preview belongs to another Vault.": "l'anteprima salvata è di un altro Vault.",
+    "the Vault changed since that preview.": "il Vault è cambiato da quell'anteprima.",
+    "nexgen vault groom: the Vault changed since that preview. Nothing was done: run 'nexgen vault groom' for a new preview.":
+        "nexgen vault groom: il Vault è cambiato da quell'anteprima. Non è stato fatto niente: lancia 'nexgen vault groom' per una nuova anteprima.",
+    "This preview was not saved: the Vault has uncommitted changes. Commit them and preview again to apply it from a chat.":
+        "Questa anteprima non è stata salvata: il Vault ha modifiche senza commit. Fai il commit e rifai l'anteprima per poterla applicare da una chat.",
+    "proposal: {id}": "proposta: {id}",
+    "To run exactly this one after a yes: nexgen vault groom apply --yes --proposal {id}":
+        "Per eseguire esattamente questa dopo un sì: nexgen vault groom apply --yes --proposal {id}",
+    "Run 'nexgen vault groom --json', show it to the person, then after a yes run: nexgen vault groom apply --yes --proposal <id> --json":
+        "Lancia 'nexgen vault groom --json', mostrala alla persona, poi dopo un sì lancia: nexgen vault groom apply --yes --proposal <id> --json",
     "nexgen vault groom: nobody can type the confirmation here, nothing was done. After the person's yes, run: nexgen vault groom apply --yes":
         "nexgen vault groom: qui nessuno può scrivere la conferma, non è stato fatto niente. Dopo il sì della persona, lancia: nexgen vault groom apply --yes",
     "After the person's yes, run: nexgen vault groom apply --yes --json":
