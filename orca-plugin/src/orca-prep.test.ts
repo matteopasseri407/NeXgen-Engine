@@ -17,7 +17,7 @@ async function ask(rules: FakeRule[]): Promise<{ result: OrcaPrep; calls: string
 }
 
 test('legge i passi e li porta così come sono', async () => {
-  const plan = { orca: {}, steps: [{ id: 'panel', status: 'todo', who: 'person', command: 'orca plugin install nexgen.panel', note: 'x' }, { id: 'team', status: 'strano', who: 'altro', command: 'nexgen team offer', note: '' }, { nome: 'senza id' }] }
+  const plan = { orca: {}, steps: [{ id: 'panel', status: 'todo', who: 'person', command: 'orca plugin install nexgen.panel', note: 'x' }, { id: 'team', status: 'strano', who: 'altro', command: 'nexgen team offer --run', note: '' }, { nome: 'senza id' }] }
   const { result, calls } = await ask([{ match: 'orca plan', out: JSON.stringify(plan) }])
   assert.deepEqual(calls, ['orca plan --json'])
   assert.equal(result.ok, true)
