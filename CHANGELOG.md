@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.7] - 2026-12-08
+
 ### Fixed
 
 - `nexgen orca plan` no longer puts a quota check or a reserve twin on an agent that has no plan in Orca's list (a local model, for one): that round would never have started. The step says so.
