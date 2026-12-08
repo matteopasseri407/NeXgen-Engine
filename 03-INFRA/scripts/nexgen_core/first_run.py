@@ -175,7 +175,7 @@ def _write_profile(
         ("profile", profile),
         ("clis", ", ".join(clis) if clis else t("none detected yet")),
         ("machines", machines),
-        ("sync_method", "agent-sync" if profile == "MULTI" else "manual"),
+        ("sync_method", "nexgen sync" if profile == "MULTI" else "manual"),
     ):
         text, done = _fill(text, field, value)
         if done:

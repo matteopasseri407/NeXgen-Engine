@@ -75,6 +75,23 @@ class NotDeployedHere(DeployError):
 
 
 @dataclass(frozen=True)
+class Unit:
+    """One instance to rebuild: how it is started, asked and put back.
+
+    The single instance of a server, or one per memory space (`space_deploy.py`). The compose service
+    is `vault-mcp` in every case; what differs is the container, the files and the port.
+    """
+
+    container: str
+    compose: Path
+    env_files: tuple[Path, ...]
+    token: str
+    url: str
+    #: The compose file and environment that start what ran before.
+    rollback: tuple[Path, tuple[Path, ...]]
+
+
+@dataclass(frozen=True)
 class DeployResult:
     """What a rebuild did, in the order it did it."""
 
@@ -143,9 +160,9 @@ def _git_commit(engine_root: Path, runner: Callable[..., subprocess.CompletedPro
     return commit
 
 
-def _current_image(runner: Callable[..., subprocess.CompletedProcess[str]]) -> str | None:
+def _current_image(runner: Callable[..., subprocess.CompletedProcess[str]], container: str) -> str | None:
     """The image the running container was created from, or None when it is not running."""
-    result = runner(["docker", "inspect", "--format", "{{.Config.Image}}", SERVICE])
+    result = runner(["docker", "inspect", "--format", "{{.Config.Image}}", container])
     image = (result.stdout or "").strip()
     return image if result.returncode == 0 and image else None
 
@@ -184,8 +201,9 @@ def _backup_source(source: Path, state_dir: Path) -> Path:
     return target
 
 
-def _compose(compose: Path, env_file: Path, *args: str) -> list[str]:
-    return ["docker", "compose", "--env-file", str(env_file), "-f", str(compose), *args]
+def _compose(compose: Path, env_files: Sequence[Path], *args: str) -> list[str]:
+    named = [part for env_file in env_files for part in ("--env-file", str(env_file))]
+    return ["docker", "compose", *named, "-f", str(compose), *args]
 
 
 def _roll_back(
@@ -194,7 +212,7 @@ def _roll_back(
     backup: Path,
     source: Path,
     compose: Path,
-    env_file: Path,
+    env_files: Sequence[Path],
     runner: Callable[..., Any],
     out: Callable[[str], None],
 ) -> list[str]:
@@ -210,7 +228,7 @@ def _roll_back(
     else:
         tag = f"{previous_image}{ROLLBACK_SUFFIX}"
         tagged = runner(["docker", "tag", tag, previous_image])
-        restored = runner(_compose(compose, env_file, "up", "-d", "--no-build", SERVICE))
+        restored = runner(_compose(compose, env_files, "up", "-d", "--no-build", SERVICE))
         if tagged.returncode == 0 and restored.returncode == 0:
             notes.append(t("the previous image is back: {image}", image=previous_image))
         else:
@@ -239,8 +257,8 @@ def published_url() -> str:
 
 def _prepare(
     engine_root: Path, source: Path | None, env_file: Path | None, environ: Mapping[str, str] | None,
-) -> tuple[Path, Path, Path, str]:
-    """The build context, its compose file and the token the probe needs.
+) -> tuple[Path, Unit]:
+    """The build context and the single instance it describes.
 
     Checked before anything is touched, because each of these missing means the
     rebuild would either start nothing or start it without auth.
@@ -260,7 +278,27 @@ def _prepare(
             "no VAULT_LIBRARY_TOKEN in {file}: the service would refuse to start. Run bootstrap-vps.sh first",
             file=secrets_file,
         ))
-    return source_path, compose_file, secrets_file, token
+    return source_path, Unit(
+        container=SERVICE, compose=compose_file, env_files=(secrets_file,), token=token,
+        url=published_url(), rollback=(compose_file, (secrets_file,)),
+    )
+
+
+def _keep_previous(
+    source_path: Path, state_dir: Path, tree: Path, container: str,
+    *, runner: Callable[..., Any], out: Callable[[str], None],
+) -> tuple[Path, str | None]:
+    """Save the source and the image as this deploy found them, then bring the source up to date."""
+    # Backup before the sync: what rollback must restore is the source as this
+    # deploy found it, not the copy it is about to write.
+    backup = _backup_source(source_path, state_dir)
+    out(t("  previous source saved in {dir}", dir=backup))
+    _sync_source(tree, source_path, out)
+    previous_image = _current_image(runner, container)
+    if previous_image:
+        runner(["docker", "tag", previous_image, f"{previous_image}{ROLLBACK_SUFFIX}"])
+        out(t("  previous image kept as {tag}", tag=f"{previous_image}{ROLLBACK_SUFFIX}"))
+    return backup, previous_image
 
 
 def deploy(
@@ -270,50 +308,47 @@ def deploy(
     env_file: Path | None = None,
     state_dir: Path | None = None,
     environ: Mapping[str, str] | None = None,
+    unit: Unit | None = None,
     out: Callable[[str], None] = print,
     runner: Callable[..., subprocess.CompletedProcess[str]] = run_command,
     probe_fn: Callable[..., list[str]] = probe.probe,
     attempts: int = PROBE_ATTEMPTS,
     delay: float = PROBE_DELAY_SECONDS,
 ) -> DeployResult:
-    """Rebuild `vault-mcp` from this engine, prove it answers, or put the old one back."""
+    """Rebuild one `vault-mcp` instance from this engine, prove it answers, or put the old one back."""
     tree = engine_tree(engine_root)
-    source_path, compose_file, secrets_file, token = _prepare(engine_root, source, env_file, environ)
+    if unit is None:
+        source_path, unit = _prepare(engine_root, source, env_file, environ)
+    else:
+        source_path = source_dir(engine_root, source, environ=environ)
 
     commit = _git_commit(tree, runner)
     short = alignment.short_commit(commit) or commit
-    out(t("Deploying {service} from engine commit {commit}", service=SERVICE, commit=short))
-
-    # Backup before the sync: what rollback must restore is the source as this
-    # deploy found it, not the copy it is about to write.
-    backup = _backup_source(source_path, state_dir or resolve_state_dir())
-    out(t("  previous source saved in {dir}", dir=backup))
-    _sync_source(tree, source_path, out)
-    previous_image = _current_image(runner)
-    if previous_image:
-        runner(["docker", "tag", previous_image, f"{previous_image}{ROLLBACK_SUFFIX}"])
-        out(t("  previous image kept as {tag}", tag=f"{previous_image}{ROLLBACK_SUFFIX}"))
+    out(t("Deploying {service} from engine commit {commit}", service=unit.container, commit=short))
+    backup, previous_image = _keep_previous(
+        source_path, state_dir or resolve_state_dir(), tree, unit.container, runner=runner, out=out,
+    )
 
     def undo() -> None:
         """The one rollback, used by every step that can fail below."""
         _roll_back(
-            previous_image=previous_image, backup=backup, source=source_path, compose=compose_file,
-            env_file=secrets_file, runner=runner, out=out,
+            previous_image=previous_image, backup=backup, source=source_path, compose=unit.rollback[0],
+            env_files=unit.rollback[1], runner=runner, out=out,
         )
 
     try:
-        _rebuild(compose_file, secrets_file, runner=runner, out=out, commit=commit)
+        _rebuild(unit.compose, unit.env_files, runner=runner, out=out, commit=commit)
     except DeployError:
         undo()
         raise
-    tools = _wait_for_probe(
-        address=published_url(), token=token, attempts=attempts, delay=delay, probe_fn=probe_fn, out=out,
+    tools = probe.wait_for(
+        address=unit.url, token=unit.token, attempts=attempts, delay=delay, probe_fn=probe_fn, out=out,
     )
     if tools is None:
         undo()
         raise DeployError(t(
             "the rebuilt service did not answer the MCP protocol: {service} is back on the code that worked",
-            service=SERVICE,
+            service=unit.container,
         ))
 
     out(t("  it answers MCP with {count} tool(s)", count=len(tools)))
@@ -325,7 +360,7 @@ def deploy(
 
 def _rebuild(
     compose: Path,
-    env_file: Path,
+    env_files: Sequence[Path],
     *,
     runner: Callable[..., subprocess.CompletedProcess[str]],
     out: Callable[[str], None],
@@ -338,32 +373,10 @@ def _rebuild(
     n8n.
     """
     out(t("  building {service}...", service=SERVICE))
-    build = runner(_compose(compose, env_file, "build", SERVICE), env={COMMIT_ENV: commit})
+    build = runner(_compose(compose, env_files, "build", SERVICE), env={COMMIT_ENV: commit})
     if build.returncode != 0:
         raise DeployError(t("the build failed: {detail}", detail=_last_line(build)))
     out(t("  starting {service}...", service=SERVICE))
-    started = runner(_compose(compose, env_file, "up", "-d", "--no-build", SERVICE))
+    started = runner(_compose(compose, env_files, "up", "-d", "--no-build", SERVICE))
     if started.returncode != 0:
         raise DeployError(t("the service did not start: {detail}", detail=_last_line(started)))
-
-
-def _wait_for_probe(
-    *,
-    address: str,
-    token: str,
-    attempts: int,
-    delay: float,
-    probe_fn: Callable[..., list[str]],
-    out: Callable[[str], None],
-) -> list[str] | None:
-    """Ask the MCP protocol until it answers or the attempts run out."""
-    last = ""
-    for attempt in range(1, attempts + 1):
-        try:
-            return probe_fn(address, token=token, timeout=probe.REQUEST_TIMEOUT_SECONDS)
-        except probe.ProbeError as exc:
-            last = str(exc)
-        if attempt < attempts:
-            time.sleep(delay)
-    out(t("  the probe failed: {detail}", detail=last))
-    return None

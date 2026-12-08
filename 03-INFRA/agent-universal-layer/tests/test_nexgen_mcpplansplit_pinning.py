@@ -104,3 +104,32 @@ def test_firme_pubbliche_invariate() -> None:
     assert list(inspect.signature(mcp_plan.build).parameters) == ["manifest_path"]
     assert list(inspect.signature(mcp_plan.render).parameters) == ["plan"]
     assert list(inspect.signature(mcp_plan.main).parameters) == ["as_json"]
+
+
+def test_the_command_shows_only_the_clis_installed_here(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    import json
+
+    from nexgen_core import renderer
+    from nexgen_core.runtimes import REGISTRY
+
+    manifest = _fake_manifest(tmp_path, monkeypatch)
+
+    class _Renderer:
+        manifest_path = manifest
+        home = tmp_path
+
+    monkeypatch.setattr(renderer, "McpRenderer", _Renderer)
+    for name, runtime in REGISTRY.items():
+        monkeypatch.setattr(runtime, "is_installed", lambda _home, name=name: name == "claude")
+
+    mcp_plan.main()
+    table = capsys.readouterr().out
+    mcp_plan.main(as_json=True)
+    data = json.loads(capsys.readouterr().out)
+
+    assert "claude" in table
+    assert not [cli for cli in ("codex", "opencode", "antigravity", "dsh", "openclaw") if cli in table]
+    assert data["installed"] == ["claude"]
+    assert "openclaw" in data["rows"][0]["cells"], "the panel still reads every CLI"

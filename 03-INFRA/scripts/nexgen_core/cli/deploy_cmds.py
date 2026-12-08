@@ -22,6 +22,10 @@ def register(sub) -> None:
         "--source", metavar="DIR", default=None,
         help=t("The directory the container is built from, when it is not this engine's own deploy/vault-mcp"),
     )
+    q.add_argument(
+        "--space", metavar="NAME", default=None,
+        help=t("Deploy one space of spaces.yaml; without it, every space (or the single instance)"),
+    )
     machine_out.add_write_options(q)
     q.set_defaults(func=cmd_vault_mcp)
 
@@ -51,6 +55,10 @@ def cmd_vault_mcp(args) -> int:
         ))
         print(t("On a machine that runs the connectors itself, use 'nexgen stack up': it does not need a rebuild."))
         return 2
+    from nexgen_core.deploy import space_deploy
+
+    if getattr(args, "space", None) is not None or space_deploy.has_registry(resolve_vault_data()):
+        return _cmd_spaces(args, engine_root, resolve_vault_data())
     if getattr(args, "dry_run", False):
         payload = {"ok": True, "changed": False, "dry_run": True, "service": vault_mcp.SERVICE,
                    "source": str(args.source) if args.source else None}
@@ -77,4 +85,47 @@ def cmd_vault_mcp(args) -> int:
         return 0
     print(t("{service} is on engine commit {commit} (previous source kept in {backup})",
             service=vault_mcp.SERVICE, commit=result.commit, backup=result.backup))
+    return 0
+
+
+def _refuse(args, error: str) -> int:
+    """A deploy that could not be done, in the form the caller asked for."""
+    if args.json:
+        machine_out.emit(machine_out.failure(error, t("Check the deployment and retry.")))
+    else:
+        print(error)
+    return 1
+
+
+def _cmd_spaces(args, engine_root: Path, vault_data: Path) -> int:
+    """One instance per space of the registry: preview them, or deploy them in order."""
+    from nexgen_core.deploy import space_deploy, vault_mcp
+
+    done: list = []
+    try:
+        if args.dry_run:
+            return _show_plan(args, space_deploy.plan(engine_root, vault_data, args.space))
+        space_deploy.deploy_spaces(
+            engine_root, vault_data, only=args.space, done=done,
+            source=None if args.source is None else Path(args.source), state_dir=resolve_state_dir(),
+            out=(lambda _line: None) if args.json else print,
+        )
+    except vault_mcp.DeployError as exc:
+        return _refuse(args, str(exc))
+    spaces = [{"space": name, "commit": result.commit, "backup": str(result.backup)} for name, result in done]
+    if args.json:
+        machine_out.emit({"ok": True, "changed": True, "service": vault_mcp.SERVICE, "spaces": spaces})
+        return 0
+    for item in spaces:
+        print(t("Space '{space}' is on engine commit {commit}", space=item["space"], commit=item["commit"]))
+    return 0
+
+
+def _show_plan(args, plan: list[dict]) -> int:
+    if args.json:
+        machine_out.emit({"ok": True, "changed": False, "dry_run": True, "service": "vault-mcp", "spaces": plan})
+        return 0
+    for item in plan:
+        print(t("Would rebuild space '{space}': container {container}, port {port}, repository {repository}",
+                space=item["space"], container=item["container"], port=item["port"], repository=item["repository"]))
     return 0

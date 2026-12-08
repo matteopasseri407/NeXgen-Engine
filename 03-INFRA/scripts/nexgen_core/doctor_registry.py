@@ -16,6 +16,22 @@ if TYPE_CHECKING:
 
 
 
+def _orca_checks(run, home, vault, apply_remedies: bool) -> None:
+    """What this machine's Orca does and does not carry."""
+    run("orca", lambda: __import__("nexgen_core.checks.orca_checks", fromlist=["check_orca"]).check_orca(home, vault))
+    # An Orca account copies no plugin and no bot between computers: one line compares this one with `orca.yaml`.
+    run("orca.alignment", lambda: __import__("nexgen_core.orca_align",
+                                             fromlist=["check_orca_alignment"]).check_orca_alignment(vault))
+    run("orca.config_home", lambda: __import__("nexgen_core.checks.orca_config_home",
+                                               fromlist=["check_orca_config_home"]).check_orca_config_home(home))
+    # The unit Orca runs as never loads `~/.config/nexgen/secrets.env` by itself:
+    # the bots it starts then answer 401 from the Vault. Linux/systemd only.
+    run("orca.secrets_deposit",
+        lambda: __import__("nexgen_core.checks.orca_checks",
+                           fromlist=["check_orca_secrets_deposit"]).check_orca_secrets_deposit(
+            home, vault, fix=apply_remedies))
+
+
 def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> None:
     """The machine itself: its folders, its launchers, its last cycle, and the
     CLIs that read what a render wrote."""
@@ -32,13 +48,7 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     run("guardrail.codex_trust", lambda: u.check_codex_guardrail_trust(home))
     # One setting turns the save reminders off; the doctor says which way it is and who carries them.
     run("save_reminders", lambda: u.check_save_reminders(home, vault))
-    run("orca", lambda: __import__("nexgen_core.checks.orca_checks", fromlist=["check_orca"]).check_orca(home, vault))
-    # The unit Orca runs as never loads `~/.config/nexgen/secrets.env` by itself:
-    # the bots it starts then answer 401 from the Vault. Linux/systemd only.
-    run("orca.secrets_deposit",
-        lambda: __import__("nexgen_core.checks.orca_checks",
-                           fromlist=["check_orca_secrets_deposit"]).check_orca_secrets_deposit(
-            home, vault, fix=apply_remedies))
+    _orca_checks(run, home, vault, apply_remedies)
     # A `posture:` block in the private manifest is no longer applied: one line says so
     # instead of failing, because the value left in the manifest is the owner's to remove.
     run("permissions.posture", lambda: u.check_permission_posture(vault))

@@ -18,6 +18,8 @@ from nexgen_core.spaces.model import ALL, Registry, Role, Space, env_names
 FILE_NAME = "spaces.yaml"
 NAME_RE = re.compile(r"[a-z][a-z0-9-]{0,40}")
 COMPUTER_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
+#: A repository name becomes a folder on the server.
+REPO_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _TOP = ("schema_version", "spaces", "roles", "nodes")
 _SPACE = ("title", "connector", "repo", "port", "nodes", "read_only_nodes")
 _ROLE = ("spaces", "mcp", "skills")
@@ -105,6 +107,9 @@ def _space(check: _Check, name: str, raw) -> Space | None:
     connector = raw.get("connector")
     if isinstance(connector, str) and connector and not MCP_SERVER_NAME_RE.fullmatch(connector):
         check.add((*where, "connector"), t("'{name}' is not a connector name", name=connector), t("use letters, digits and dashes"))
+    repo = raw.get("repo")
+    if isinstance(repo, str) and repo.strip() and not REPO_RE.fullmatch(repo.strip()):
+        check.add((*where, "repo"), t("'{name}' is not a repository name", name=repo), t("use letters, digits, dots, dashes and underscores"))
     port = raw.get("port")
     if not isinstance(port, int) or isinstance(port, bool) or not 0 < port < 65536:
         check.add((*where, "port"), t("space '{name}' needs a port number", name=name), t("add 'port: 8788', one per space"))

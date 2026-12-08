@@ -159,6 +159,11 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
     # The suite reads the engine's English: a maintainer's Italian system language must not decide what a test sees.
     # A test about another language says so itself (`i18n.set_language`, or its own NEXGEN_LANG).
     monkeypatch.setenv("NEXGEN_LANG", "en")
+    # The engine remembers the language it detected, and a module that builds the parser while it is collected
+    # detects it before the line above: forget it, so every test reads the variable.
+    from nexgen_core import i18n
+
+    monkeypatch.setattr(i18n, "_language", None)
 
 
 @dataclass

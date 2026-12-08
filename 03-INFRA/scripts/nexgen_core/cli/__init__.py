@@ -48,7 +48,19 @@ def _version_footer() -> str:
         return ""
 
 
-class _RootParser(argparse.ArgumentParser):
+class _CommandParser(argparse.ArgumentParser):
+    """Every command's parser: a wrong verb is answered with the verbs that exist, never the retired ones."""
+
+    def _check_value(self, action, value) -> None:
+        if not isinstance(action, argparse._SubParsersAction):  # noqa: SLF001 - argparse has no public hook
+            super()._check_value(action, value)
+        elif value not in action.choices:
+            shown = ", ".join(name for name, child in action.choices.items() if not getattr(child, "retired", False))
+            message = argparse._("invalid choice: %(value)r (choose from %(choices)s)")  # type: ignore[attr-defined]
+            raise argparse.ArgumentError(action, message % {"value": value, "choices": shown})
+
+
+class _RootParser(_CommandParser):
     """The root parser prints the person's help page, not argparse's flat list of every verb."""
 
     def format_help(self) -> str:
@@ -70,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--version", action="version", version=f"NeXgen Engine {__version__}{_version_footer()}",
         help=t("Show the engine version and exit"),
     )
-    sub = parser.add_subparsers(dest="command", metavar="command", parser_class=argparse.ArgumentParser)
+    sub = parser.add_subparsers(dest="command", metavar="command", parser_class=_CommandParser)
     for group in GROUPS:
         group.register(sub)
     return parser

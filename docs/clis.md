@@ -9,7 +9,7 @@ what it does not. A blank is a thing the engine does not do for that assistant, 
 |---|---|---|---|---|---|
 | Claude Code | `~/.claude/CLAUDE.md` points to the canonical rules | `~/.claude.json` | `~/.claude/skills` | start, before compaction, end of session | |
 | Codex | `~/.codex/AGENTS.md` | `~/.codex/config.toml` | `~/.codex/skills` and the shared folder | before compaction, end of session | |
-| Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json` | three folders it reads | end of session | no compaction event to hook |
+| Antigravity | `~/.gemini/config/AGENTS.md` | `~/.gemini/config/mcp_config.json` | three folders it reads | start (new session) and end of session | no compaction event to hook |
 | OpenCode | `~/.config/opencode/AGENTS.md` | `mcp.servers` of its config | shared `~/.agents/skills` | before compaction | no end-of-turn hook |
 | OpenClaw | a marked block on top of each agent workspace's `AGENTS.md` | `mcp.servers` in `~/.openclaw/openclaw.json` | shared `~/.agents/skills` | none | its guard plugin and everything else the engine once ran for it |
 | DeepSeek Harness | `$DSH_HOME/AGENTS.md`, a link to the canonical rules | one patch per profile, see below | shared `~/.agents/skills` | start (resumed session) and end of session, only where the profile has the optional hook bridge | no guardrail; no line before compaction (the bridge has no such event) |

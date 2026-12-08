@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse
 from .access import AccessPolicy
 from .clients import LEGACY_CLIENT, ClientRegistry, ClientsFileError, Identity, sanitize_agent_label, serving
 from .config import Settings
-from .spaces import SpacesFileError
+from .rooms import RoomsFileError
 
 #: How much of a refused request's body is read before the refusal: past it the connection just closes.
 _REFUSED_BODY_LIMIT = 1024 * 1024
@@ -75,7 +75,7 @@ class McpSecurityMiddleware:
             policy = AccessPolicy(settings.vault_root, enforcing=settings.clients_file is not None)
             registry = ClientRegistry(
                 settings.clients_file,
-                known_spaces=lambda: policy.space_map().names,
+                known_rooms=lambda: policy.room_map().names,
                 legacy_token=settings.vault_token,
                 allow_legacy_token=settings.allow_legacy_token,
             )
@@ -120,7 +120,7 @@ class McpSecurityMiddleware:
         token = _extract_token(headers)
         try:
             client = self.registry.authenticate(token)
-        except (ClientsFileError, SpacesFileError) as exc:
+        except (ClientsFileError, RoomsFileError) as exc:
             # The detail names server files, so it goes to the operator's log, not to the caller.
             print(f"ERROR: cannot authenticate, the access files are unusable: {exc}", file=sys.stderr)
             return JSONResponse(

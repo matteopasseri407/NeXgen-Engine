@@ -49,6 +49,17 @@ scrivono accettano `--dry-run`. Nessuno fa domande o mette in coda.
   avviato (stessa data di creazione e stesso programma); altrimenti non chiude niente e lo dice. `nexgen local status`: sola lettura; `safe` è falso
   quando un modello gira fuori dal blocco o quelli accesi non stanno sulla scheda (`problems` dice cosa fare).
 
+## Cosa è garantito
+
+Che i modelli accesi stiano sulla scheda è garantito solo per chi passa da `nexgen local use`. Il blocco non ferma un
+modello avviato a mano o da un altro programma, e non ferma nemmeno quello rimasto acceso dopo la scadenza dell'uso.
+Questi vengono solo segnalati: da `nexgen local status` e da `nexgen doctor`.
+
+## La regola per un bot su un modello locale
+
+Primo passo di ogni turno: `nexgen local use <nome> --json`. Se è rifiutato, dillo alla persona e non insistere.
+Un bot con l'adattatore di chat non ha strumenti: il suo modello lo accendi prima tu, o il bot Macchina.
+
 ## Poca memoria video
 
 I modelli girano uno alla volta, a meno che ognuno dichiari `vram_gb` e la somma stia in `gpu_vram_gb` (o, se non lo
@@ -106,7 +117,7 @@ duraturi e non chiede mai segreti in chat. Un bot la cui chat gira SU un modello
 al bot Macchina (che gira su un piano) di "accendere <nome>", poi parla con il bot del modello.
 
 Il doctor controlla il file quando esiste: programmi, file dei modelli, porte occupate da altri, memoria, impostazioni
-diverse da quelle del programma.
+diverse da quelle del programma e un modello che risponde fuori dal blocco.
 Segnala anche un bot il cui nome o cartella dice `local`/`locale` (o indicato dall'adattatore) quando nessun
 `opencode.json` nella sua cartella fissa un modello di questo computer e vieta gli altri fornitori, o quando dopo di
 allora gli ha risposto un modello in cloud: è un avviso finché nessuna voce dichiara `chat: opencode-adapter`, e da

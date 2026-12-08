@@ -42,6 +42,7 @@ def test_grant_changes_one_line_keeps_the_comments_and_says_what_a_person_does(t
     assert "nexgen secret set VAULT_ADMINISTRATION_TOKEN --this-host" in commands
     assert "nexgen secret set VAULT_ADMINISTRATION_URL --this-host" in commands
     assert "python -m vault_mcp_server.admin add --space administration --id office-3" in commands
+    assert commands[0] == "nexgen vault push"  # the server must have the registry before it hands out a token
 
 
 def test_a_dry_run_writes_nothing_and_a_repeat_changes_nothing(tmp_path, monkeypatch, capsys, aligned):

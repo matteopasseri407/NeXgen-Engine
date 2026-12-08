@@ -1,7 +1,7 @@
 """Does the deployed half of this installation run the same engine commit as the checkout?
 
 One job: turn the three commit identities into the doctor's one line,
-`deploy.alignment`. It is silent on a machine that runs nothing under
+`deploy.alignment`, for the single instance or for every memory space's instance. It is silent on a machine that runs nothing under
 `03-INFRA/deploy/`, because "you have no server" is not a finding.
 
 The gap it exists for: on a Cloud-Server install the engine on the VPS updates
@@ -12,16 +12,23 @@ report said so.
 """
 from __future__ import annotations
 
+import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from nexgen_core.deploy import alignment
+from nexgen_core import roles
+from nexgen_core.deploy import alignment, space_units
 from nexgen_core.i18n import t
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.spaces import SpacesError
 
 CHECK_ID = "deploy.alignment"
 
 #: The one command that closes the gap, on the machine that runs the stack.
 REMEDY = "nexgen deploy vault-mcp"
+
+#: With several instances the line takes the severity of the worst one.
+_WORST_FIRST = (Severity.BROKEN, Severity.WARN, Severity.UNDETERMINED, Severity.OK)
 
 
 def check_deploy_alignment(
@@ -30,7 +37,36 @@ def check_deploy_alignment(
     """The alignment line, or None on a machine with no deployed stack to align."""
     if not alignment.deploy_matters(home=home, vault_data=vault_data):
         return None
-    state = alignment.measure(engine_root=engine_root, vault_data=vault_data, mcp_address=mcp_address)
+    try:
+        on_server = roles.declared_role(home=home, vault_root=vault_data) == roles.SERVER_ROLE
+        spaces = {} if mcp_address else space_units.addresses(vault_data, os.environ, on_server=on_server)
+    except SpacesError as exc:
+        return CheckOutcome(id=CHECK_ID, severity=Severity.BROKEN, message=str(exc),
+                            action=t("Fix spaces.yaml in the Vault, then run '{command}' on the server.", command=REMEDY))
+    if spaces:
+        return _check_spaces(spaces, vault_data, engine_root)
+    return _outcome_of(alignment.measure(engine_root=engine_root, vault_data=vault_data, mcp_address=mcp_address))
+
+
+def _check_spaces(spaces: dict[str, str], vault_data: Path, engine_root: Path) -> CheckOutcome:
+    """Every instance asked at once, answered as one line that names each space."""
+    with ThreadPoolExecutor(max_workers=len(spaces)) as pool:
+        states = pool.map(
+            lambda url: alignment.measure(engine_root=engine_root, vault_data=vault_data, mcp_address=url),
+            spaces.values(),
+        )
+        outcomes = [(name, _outcome_of(state)) for name, state in zip(spaces, states)]
+    worst = min((outcome for _name, outcome in outcomes), key=lambda item: _WORST_FIRST.index(item.severity))
+    return CheckOutcome(
+        id=CHECK_ID,
+        severity=worst.severity,
+        message=" ".join(f"[{name}] {outcome.message}" for name, outcome in outcomes),
+        action=worst.action,
+    )
+
+
+def _outcome_of(state: alignment.Alignment) -> CheckOutcome:
+    """What one instance's reading means."""
     if state.engine is None:
         return CheckOutcome(
             id=CHECK_ID,

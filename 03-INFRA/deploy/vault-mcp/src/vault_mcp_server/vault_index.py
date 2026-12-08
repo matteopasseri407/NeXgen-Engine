@@ -79,17 +79,17 @@ class IndexMixin:
         """The index as the caller of this request may see it: every tool reads through here.
 
         The one cached index holds every note the server may ever show. Each request narrows it to the
-        notes its client may read, so a note of another space is absent from what any tool computes:
+        notes its client may read, so a note of another room is absent from what any tool computes:
         not a hit, a title, a count, a link target or a suggestion.
         """
         base = self._get_base_index()
         allowed = self._policy.read_filter()
         if allowed is None:
             return base
-        spaces = self._policy.space_map()
+        rooms = self._policy.room_map()
         reach = self._policy.client().read
-        if self._views is None or self._views[0] is not base or self._views[1] is not spaces:
-            self._views = (base, spaces, {})
+        if self._views is None or self._views[0] is not base or self._views[1] is not rooms:
+            self._views = (base, rooms, {})
         views = self._views[2]
         if reach not in views:
             views[reach] = _assemble_index([record for record in base.records if allowed(record.rel_path)])

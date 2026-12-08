@@ -20,6 +20,7 @@ from nexgen_core.mcp_placement import CLIS, DIRECT, GATEWAY, gateway_serves, pla
 from nexgen_core.mcp_state import apply_state_overrides
 from nexgen_core.modules import load_catalog
 from nexgen_core.paths import resolve_home
+from nexgen_core.spaces import node as spaces_node
 
 ENGINE = Path(__file__).resolve().parents[2]
 _ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -91,7 +92,7 @@ def _row(name: str, srv: dict[str, Any], seen: dict[str, Any] | None, since: str
 
 def build(manifest_path) -> dict[str, Any]:
     """The view as data: since when this machine has a log, and one row per server, most used first."""
-    declared = load_mcp_manifest(manifest_path).get("servers", {})
+    declared = spaces_node.effective(load_mcp_manifest(manifest_path).get("servers", {}), manifest_path)
     servers = apply_state_overrides(mcp_trials.overlay(declared))
     log = lazy_records.audit_log_path()
     since, usage = lazy_records.read_usage(log)

@@ -77,6 +77,7 @@ def _vault(tmp_path: Path, monkeypatch) -> Path:
     subprocess.run(["git", "-C", str(vault), "commit", "-qm", "init"], check=True)
     monkeypatch.setenv("KNOWLEDGE_VAULT_PATH", str(vault))
     monkeypatch.setenv("NEXGEN_DISABLE_HOST_MUTATIONS", "1")
+    monkeypatch.setenv("GROOM_STATE_DIR", str(tmp_path / "groom-state"))
     return vault
 
 
@@ -129,8 +130,23 @@ def test_vault_groom_accepts_yes_and_dry_run_forces_the_preview(tmp_path, monkey
 
     assert main(["vault", "groom", "apply", "--yes"]) == 0
     assert main(["vault", "groom", "apply", "--dry-run"]) == 0
-    assert seen == [["apply"], []]
+    assert seen == [["apply", "--yes"], []]
     capsys.readouterr()
+
+
+def test_vault_groom_apply_without_yes_and_without_a_keyboard_is_refused(tmp_path, monkeypatch, capsys):
+    from nexgen_core.vault import groom
+
+    _vault(tmp_path, monkeypatch)
+    started = []
+    monkeypatch.setattr("nexgen_core.keyboard.present", lambda: False)
+    monkeypatch.setattr(groom, "get_runner", lambda *a: started.append(a))  # no model is ever started
+
+    code = main(["vault", "groom", "apply", "--json"])
+    reply = json.loads(capsys.readouterr().out)
+
+    assert code == 2 and started == []
+    assert reply["ok"] is False and "apply --yes" in reply["error"] and "apply --yes" in reply["remedy"]
 
 
 def test_mcp_add_json_failure_has_error_and_remedy(sandbox, capsys):

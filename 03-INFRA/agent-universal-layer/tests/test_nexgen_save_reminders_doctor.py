@@ -7,6 +7,7 @@ import pytest
 from conftest import REAL_VAULT
 from nexgen_core.checks.save_reminder_checks import check_save_reminders
 from nexgen_core.report import Severity
+from nexgen_core.runtimes import REGISTRY
 from nexgen_core.runtimes.claude import ClaudeRuntime
 from nexgen_core.save_reminders import ReminderSettings
 
@@ -70,3 +71,35 @@ def test_the_doctor_runs_it():
     import nexgen_core.doctor as doctor
 
     assert "check_save_reminders" in Path(doctor.__file__).read_text(encoding="utf-8")
+
+
+def test_one_line_names_every_installed_cli_without_an_end_of_session_reminder(tmp_path, monkeypatch):
+    home, vault = _home(tmp_path), tmp_path / "vault"
+    monkeypatch.setattr("nexgen_core.runtimes.opencode.shutil.which", lambda name: f"/fake/{name}")
+    monkeypatch.setattr(REGISTRY["openclaw"], "is_installed", lambda _home: True)
+    monkeypatch.setattr(REGISTRY["dsh"], "is_installed", lambda _home: False)
+
+    def line():
+        found = [o for o in check_save_reminders(home, vault) if o.id == "save_reminders.session_end"]
+        assert len(found) == 1 and found[0].severity is Severity.OK
+        return found[0].message
+
+    # Claude can carry the reminder but nothing registered it yet: it is uncovered too.
+    assert "claude" in line() and "opencode" in line() and "openclaw" in line()
+    ClaudeRuntime().install_save_reminders(home, HOOKS, ReminderSettings())
+    assert "claude" not in line() and "opencode" in line() and "openclaw" in line()
+
+
+def test_a_harness_profile_without_the_bridge_is_named_in_that_line(tmp_path, monkeypatch):
+    home, vault = _home(tmp_path), tmp_path / "vault"
+    monkeypatch.setattr(REGISTRY["openclaw"], "is_installed", lambda _home: False)
+    monkeypatch.setattr(REGISTRY["dsh"], "is_installed", lambda _home: True)
+    monkeypatch.setattr(
+        "nexgen_core.runtimes.dsh_hooks.profile_states",
+        lambda _home: [("desktop", True, True), ("web", False, False)],
+    )
+    ClaudeRuntime().install_save_reminders(home, HOOKS, ReminderSettings())
+
+    message = next(o.message for o in check_save_reminders(home, vault) if o.id == "save_reminders.session_end")
+
+    assert "dsh (web)" in message and "desktop" not in message

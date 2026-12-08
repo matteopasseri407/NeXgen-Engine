@@ -3,8 +3,8 @@
 One job: say whether `~/.config/nexgen/local-models.yaml` is usable. It speaks only when the file
 exists (most machines declare no local model), and then checks what breaks a bot's first step: the
 file parses, every start program and model file is found, no other program sits on a model's port,
-the models that answer together fit the card, and for Strata and Unsloth models the program's own
-settings can be read and the declaration does not contradict them.
+the models that answer together fit the card, none answers outside the lock `nexgen local use` takes,
+and for Strata and Unsloth models the program's own settings can be read and are not contradicted.
 """
 from __future__ import annotations
 
@@ -77,13 +77,14 @@ def check_local_models() -> CheckOutcome | None:
         specs = load_models(path)
     except ModelsConfigError as exc:
         return _warn(exc.message, t("Fix {path}; docs/local-models.md shows a valid example", path=path))
-    responding = model_slot.answering(specs)
+    # `status` is read-only and already judges both: models that do not fit together, and one nobody holds.
+    state = model_slot.status(specs).payload
+    responding = [row["name"] for row in state["models"] if row["responding"]]
     problem = _broken(specs, path, responding) or _own_settings(specs, path)
     if problem is not None:
         return problem
-    together = model_slot.problems(responding, specs)
-    if together:
-        return _warn(together[0], t("Run `nexgen local stop`, then `nexgen local use <name>`"))
+    if state["problems"]:
+        return _warn("; ".join(state["problems"]), t("Run `nexgen local stop`, then `nexgen local use <name>`"))
     message = (t("{count} local models declared, their start programs exist, at most one answers", count=len(specs))
                if len(responding) < 2 else
                t("{count} local models declared, {running} answer and fit the card together",

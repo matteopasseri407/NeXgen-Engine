@@ -1,16 +1,19 @@
-"""Which space a note belongs to: the one fact every access decision starts from.
+"""Which room a note belongs to: the one fact every access decision starts from.
 
-One job: read `03-INFRA/agent-universal-layer/spaces.yaml` and answer "which spaces claim this path".
+One job: read `03-INFRA/agent-universal-layer/rooms.yaml` and answer "which rooms claim this path".
 Why it exists: a company vault needs rooms (a management folder only two machines may see), and the room
 rules must live in the versioned vault, changed by an administrator from git, never through this server.
+A room is a folder rule inside one server; a memory space (`nexgen_core.spaces`) is a server of its own.
+Until this release rooms were called spaces: `spaces.yaml` in the same folder, and a `spaces:` first line,
+are still read. Both files at once are refused, so no rule is dropped without anyone seeing it.
 
 Rules the rest of the server relies on:
-- a note is claimed by every space whose patterns match the path or one of its parent folders; a note nobody
-  claims belongs to the implicit space `comune`; a client may touch a note only when it holds ALL the spaces
+- a note is claimed by every room whose patterns match the path or one of its parent folders; a note nobody
+  claims belongs to the implicit room `comune`; a client may touch a note only when it holds ALL the rooms
   that claim it (the conservative reading of an overlap);
 - matching is case-insensitive, so `02-Direzione/` cannot dodge a rule written for `02-DIREZIONE/**`;
-- a path that cannot be classified (`..`, absolute, NUL) belongs to a space nobody holds, so it is denied;
-- no file means one space, `comune`, holding everything: the server behaves as it did before spaces existed;
+- a path that cannot be classified (`..`, absolute, NUL) belongs to a room nobody holds, so it is denied;
+- no file means one room, `comune`, holding everything: the server behaves as it did before rooms existed;
 - a malformed file is an error, never a silently open vault.
 
 The container ships without PyYAML, so the file is read by a small strict reader of the one shape it uses
@@ -23,23 +26,25 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-COMMON_SPACE = "comune"
-SPACES_RELATIVE_PATH = "03-INFRA/agent-universal-layer/spaces.yaml"
+COMMON_ROOM = "comune"
+ROOMS_RELATIVE_PATH = "03-INFRA/agent-universal-layer/rooms.yaml"
+#: The old name of the file, read for this release only.
+OLD_ROOMS_RELATIVE_PATH = "03-INFRA/agent-universal-layer/spaces.yaml"
 #: Held by nobody: what an unclassifiable path belongs to.
 UNCLAIMABLE = "\0unclaimable"
 
-SPACE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+ROOM_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _KEY_LINE_RE = re.compile(r"^(?P<indent>\s*)(?P<dash>-\s+)?(?P<key>[A-Za-z_]+):(?:\s+(?P<value>.*))?$")
 _ITEM_LINE_RE = re.compile(r"^(?P<indent>\s*)-\s+(?P<value>.+)$")
 _UNQUOTED_FORBIDDEN_START = set("*&!|>%@`{}[]?:,#'\"")
 
 
-class SpacesFileError(ValueError):
-    """The spaces file exists but cannot be trusted: the server must not start, or serve, on it."""
+class RoomsFileError(ValueError):
+    """The rooms file exists but cannot be trusted: the server must not start, or serve, on it."""
 
 
 @dataclass(frozen=True, slots=True)
-class Space:
+class Room:
     name: str
     patterns: tuple[re.Pattern[str], ...]
 
@@ -62,15 +67,15 @@ def _scalar(raw: str, where: str) -> str:
     """One scalar as YAML would read it, refusing the forms this reader does not model."""
     text = raw.strip()
     if not text:
-        raise SpacesFileError(f"{where}: empty value")
+        raise RoomsFileError(f"{where}: empty value")
     if text[0] in "'\"":
         if len(text) < 2 or text[-1] != text[0]:
-            raise SpacesFileError(f"{where}: unbalanced quote in {text!r}")
+            raise RoomsFileError(f"{where}: unbalanced quote in {text!r}")
         return text[1:-1]
     if text[0] in _UNQUOTED_FORBIDDEN_START:
-        raise SpacesFileError(f"{where}: quote values that start with {text[0]!r}: {text!r}")
+        raise RoomsFileError(f"{where}: quote values that start with {text[0]!r}: {text!r}")
     if ": " in text or text.endswith(":"):
-        raise SpacesFileError(f"{where}: quote values that contain a colon: {text!r}")
+        raise RoomsFileError(f"{where}: quote values that contain a colon: {text!r}")
     return text
 
 
@@ -79,10 +84,10 @@ def _inline_list(raw: str, where: str) -> list[str]:
     return [_scalar(part, where) for part in inner.split(",")] if inner else []
 
 
-def _parse_spaces_text(text: str, source: str) -> list[tuple[str, list[str]]]:
-    """The `(name, paths)` pairs of the file: a strict reader of `spaces: [{name, paths}]`."""
+def _parse_rooms_text(text: str, source: str) -> list[tuple[str, list[str]]]:
+    """The `(name, paths)` pairs of the file: a strict reader of `rooms: [{name, paths}]`."""
     entries: list[tuple[str, list[str]]] = []
-    seen_root = False
+    root_key = ""
     in_paths = False
     for number, original in enumerate(text.splitlines(), start=1):
         line = _strip_comment(original)
@@ -90,15 +95,15 @@ def _parse_spaces_text(text: str, source: str) -> list[tuple[str, list[str]]]:
             continue
         where = f"{source}:{number}"
         if "\t" in line[: len(line) - len(line.lstrip())]:
-            raise SpacesFileError(f"{where}: tabs are not allowed as indentation")
-        if not seen_root:
+            raise RoomsFileError(f"{where}: tabs are not allowed as indentation")
+        if not root_key:
             root = _KEY_LINE_RE.match(line)
-            if not root or root["indent"] or root["dash"] or root["key"] != "spaces":
-                raise SpacesFileError(f"{where}: the file must start with 'spaces:'")
+            if not root or root["indent"] or root["dash"] or root["key"] not in ("rooms", "spaces"):
+                raise RoomsFileError(f"{where}: the file must start with 'rooms:'")
             value = (root["value"] or "").strip()
             if value and value != "[]":
-                raise SpacesFileError(f"{where}: 'spaces:' takes a list of entries (or []), not {value!r}")
-            seen_root = True
+                raise RoomsFileError(f"{where}: '{root['key']}:' takes a list of entries (or []), not {value!r}")
+            root_key = root["key"]
             continue
         item = _KEY_LINE_RE.match(line)
         if item and item["dash"] and item["key"] == "name":
@@ -110,15 +115,15 @@ def _parse_spaces_text(text: str, source: str) -> list[tuple[str, list[str]]]:
                 entries[-1][1].extend(_inline_list(value, where))
                 in_paths = False
             elif value:
-                raise SpacesFileError(f"{where}: 'paths:' takes a list, not {value!r}")
+                raise RoomsFileError(f"{where}: 'paths:' takes a list, not {value!r}")
             else:
                 in_paths = True
         elif in_paths and (path_item := _ITEM_LINE_RE.match(line)):
             entries[-1][1].append(_scalar(path_item["value"], where))
         else:
-            raise SpacesFileError(f"{where}: cannot read {original.strip()!r}; the file holds only 'name' and 'paths' per space")
-    if not seen_root:
-        raise SpacesFileError(f"{source}: empty file; write 'spaces: []' for no named space")
+            raise RoomsFileError(f"{where}: cannot read {original.strip()!r}; the file holds only 'name' and 'paths' per room")
+    if not root_key:
+        raise RoomsFileError(f"{source}: empty file; write 'rooms: []' for no named room")
     return entries
 
 
@@ -139,7 +144,7 @@ def _glob_regex(pattern: str, where: str) -> re.Pattern[str]:
     """A folder glob as a regex over the lower-cased path: `*` stays in one segment, `**` crosses folders."""
     normalized = _normalize_path(pattern.rstrip("/") or pattern)
     if normalized is None or any(part == ".." for part in pattern.replace("\\", "/").split("/")):
-        raise SpacesFileError(f"{where}: path pattern {pattern!r} must be relative to the vault and free of '..'")
+        raise RoomsFileError(f"{where}: path pattern {pattern!r} must be relative to the vault and free of '..'")
     out: list[str] = []
     index = 0
     while index < len(normalized):
@@ -161,53 +166,59 @@ def _glob_regex(pattern: str, where: str) -> re.Pattern[str]:
     return re.compile("".join(out))
 
 
-class SpaceMap:
-    """The spaces of one vault, and which of them claim a given path."""
+class RoomMap:
+    """The rooms of one vault, and which of them claim a given path."""
 
-    def __init__(self, spaces: tuple[Space, ...] = ()) -> None:
-        self._spaces = spaces
-        self.names = frozenset({COMMON_SPACE, *(space.name for space in spaces)})
+    def __init__(self, rooms: tuple[Room, ...] = ()) -> None:
+        self._rooms = rooms
+        self.names = frozenset({COMMON_ROOM, *(room.name for room in rooms)})
 
     @classmethod
-    def from_text(cls, text: str, source: str = SPACES_RELATIVE_PATH) -> SpaceMap:
-        spaces: list[Space] = []
+    def from_text(cls, text: str, source: str = ROOMS_RELATIVE_PATH) -> RoomMap:
+        rooms: list[Room] = []
         seen: set[str] = set()
-        for name, paths in _parse_spaces_text(text, source):
-            where = f"{source} (space {name!r})"
-            if not SPACE_NAME_RE.match(name):
-                raise SpacesFileError(f"{where}: a space name is lower case letters, digits, '-' and '_'")
-            if name == COMMON_SPACE:
-                raise SpacesFileError(f"{where}: '{COMMON_SPACE}' is implicit (everything no space claims): do not declare it")
+        for name, paths in _parse_rooms_text(text, source):
+            where = f"{source} (room {name!r})"
+            if not ROOM_NAME_RE.match(name):
+                raise RoomsFileError(f"{where}: a room name is lower case letters, digits, '-' and '_'")
+            if name == COMMON_ROOM:
+                raise RoomsFileError(f"{where}: '{COMMON_ROOM}' is implicit (everything no room claims): do not declare it")
             if name in seen:
-                raise SpacesFileError(f"{where}: declared twice")
+                raise RoomsFileError(f"{where}: declared twice")
             if not paths:
-                raise SpacesFileError(f"{where}: a space needs at least one path pattern")
+                raise RoomsFileError(f"{where}: a room needs at least one path pattern")
             seen.add(name)
-            spaces.append(Space(name, tuple(_glob_regex(path, where) for path in paths)))
-        return cls(tuple(spaces))
+            rooms.append(Room(name, tuple(_glob_regex(path, where) for path in paths)))
+        return cls(tuple(rooms))
 
     @classmethod
-    def from_vault(cls, vault_root: Path) -> SpaceMap:
-        """The map of the vault's spaces file; one space with everything when the file is absent."""
-        path = vault_root / SPACES_RELATIVE_PATH
-        if not path.is_file():
+    def from_vault(cls, vault_root: Path) -> RoomMap:
+        """The map of the vault's rooms file; one room with everything when there is none."""
+        found = [name for name in (ROOMS_RELATIVE_PATH, OLD_ROOMS_RELATIVE_PATH) if (vault_root / name).is_file()]
+        if not found:
             return cls()
+        if len(found) > 1:
+            raise RoomsFileError(
+                f"{ROOMS_RELATIVE_PATH} and {OLD_ROOMS_RELATIVE_PATH} both exist: keep every rule in rooms.yaml "
+                "and delete spaces.yaml"
+            )
+        source, path = found[0], vault_root / found[0]
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
-            raise SpacesFileError(f"{SPACES_RELATIVE_PATH}: cannot be read: {exc}") from exc
-        return cls.from_text(text)
+            raise RoomsFileError(f"{source}: cannot be read: {exc}") from exc
+        return cls.from_text(text, source)
 
-    def spaces_of(self, rel_path: str) -> frozenset[str]:
-        """Every space that claims the path, or `comune` alone when none does."""
+    def rooms_of(self, rel_path: str) -> frozenset[str]:
+        """Every room that claims the path, or `comune` alone when none does."""
         normalized = _normalize_path(rel_path)
         if normalized is None:
             return frozenset({UNCLAIMABLE})
         parts = normalized.split("/")
         prefixes = ["/".join(parts[:count]) for count in range(1, len(parts) + 1)]
         claimed = {
-            space.name
-            for space in self._spaces
-            if any(pattern.fullmatch(prefix) for pattern in space.patterns for prefix in prefixes)
+            room.name
+            for room in self._rooms
+            if any(pattern.fullmatch(prefix) for pattern in room.patterns for prefix in prefixes)
         }
-        return frozenset(claimed) or frozenset({COMMON_SPACE})
+        return frozenset(claimed) or frozenset({COMMON_ROOM})

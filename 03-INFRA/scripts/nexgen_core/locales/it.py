@@ -273,7 +273,60 @@ MESSAGES: dict[str, str] = {
     'These {count} updates passed the deterministic checks:': 'Questi {count} aggiornamenti hanno passato i controlli:',
     '{held} items stay held (never touched by this command):': '{held} voci restano ferme (questo comando non le tocca):',
     'Raise these {count} pins? [s/N] ': 'Alzo questi {count} pin? [s/N] ',
+    "New card: run it from a bot's chat, the person presses Create. A bot Orca already has instead: nexgen team adopt --bot <name or id> --role {roles}":
+        'Scheda nuova: va lanciato dalla chat di un bot, la persona preme Crea. Per un bot che Orca ha già, invece: nexgen team adopt --bot <nome o id> --role {roles}',
+    "The adopted bots in {path} cannot be read: fix or delete that file, then run 'nexgen team adopt' again.":
+        "Non riesco a leggere i bot adottati in {path}: correggi o cancella quel file, poi rilancia 'nexgen team adopt'.",
+    'No bot is adopted on this machine.':
+        'Su questa macchina nessun bot è adottato.',
+    'not on Orca any more':
+        'non più su Orca',
+    '{role}: {bot} ({id}), {state}':
+        '{role}: {bot} ({id}), {state}',
+    'Nothing to change.':
+        'Niente da cambiare.',
+    'Say which role to forget.':
+        "Di' quale ruolo dimenticare.",
+    'Forgot the adopted bot of {role}.':
+        'Ho dimenticato il bot adottato per {role}.',
+    'Would forget the adopted bot of {role}.':
+        'Dimenticherei il bot adottato per {role}.',
+    'Say which bot covers which role.':
+        "Di' quale bot copre quale ruolo.",
+    "Orca did not answer 'orca bot list', so the bot cannot be checked.":
+        "Orca non ha risposto a 'orca bot list', quindi il bot non si può controllare.",
+    'Open Orca, then run the command again.':
+        'Apri Orca, poi rilancia il comando.',
+    'Orca has no bot with the name or id {bot}.':
+        "Orca non ha nessun bot con il nome o l'id {bot}.",
+    "See the names and ids with 'orca bot list --json'.":
+        "Guarda nomi e id con 'orca bot list --json'.",
+    'More than one bot is called {bot}: {ids}':
+        'Più di un bot si chiama {bot}: {ids}',
+    'Run the command again with the id instead of the name.':
+        "Rilancia il comando con l'id al posto del nome.",
+    '{bot} now covers {role} on this machine.':
+        'Ora {bot} copre {role} su questa macchina.',
+    'Would record that {bot} covers {role} on this machine.':
+        'Scriverei che {bot} copre {role} su questa macchina.',
+    'Say that a bot Orca already has covers a role on this machine':
+        'Scrivi che un bot già presente in Orca copre un ruolo su questa macchina',
+    "Name or id of the bot, as 'orca bot list' shows it":
+        "Nome o id del bot, come lo mostra 'orca bot list'",
+    'The role the bot covers':
+        'Il ruolo che il bot copre',
+    'List the adopted bots':
+        'Elenca i bot adottati',
+    "Run 'nexgen team adopt --list' once the file is fixed.":
+        "Dopo aver corretto il file, lancia 'nexgen team adopt --list'.",
+    'Forget the adopted bot of a role':
+        'Dimentica il bot adottato per un ruolo',
+    'covered by the adopted bot {bot}':
+        'coperto dal bot adottato {bot}',
     'Nothing moved.': 'Non ho mosso niente.',
+    'all': 'tutte',
+    "Nobody can type here, so nothing moved. After the person's yes, run for each item: nexgen skills update --approve <name> (an MCP server: nexgen mcp update --approve <name>)":
+        "Qui nessuno può scrivere, quindi non ho mosso niente. Dopo il sì della persona, lancia per ogni voce: nexgen skills update --approve <nome> (per un server MCP: nexgen mcp update --approve <nome>)",
     "'{what}': pin already moved, skipped": "'{what}': pin già mosso, saltato",
     "'{what}': pin {old} -> {new}": "'{what}': pin {old} -> {new}",
     "'{what}': {old} -> {new}": "'{what}': {old} -> {new}",
@@ -2015,8 +2068,8 @@ MESSAGES: dict[str, str] = {
         'un comando per tipo le muove: nexgen skills update, nexgen mcp update',
     'read what changed (the command shows it), then approve it, or edit the file named here':
         'leggi cosa è cambiato (il comando lo mostra), poi approvala, oppure modifica il file indicato qui',
-    'no upstream answer yet: the hourly watch does it, or nexgen skills update --check now':
-        'nessuna risposta da monte: lo fa il controllo orario, oppure lancia nexgen skills update --check adesso',
+    'no upstream answer yet: the hourly watch does it, or run the command on its line now':
+        'nessuna risposta da monte: lo fa il controllo orario, oppure lancia adesso il comando sulla sua riga',
     'One command per kind moves them: {skills}, {mcp}':
         'Un comando per tipo le muove: {skills}, {mcp}',
     "Run '{command}': it raises every cleared pin and says what it did.":
@@ -2386,8 +2439,32 @@ MESSAGES: dict[str, str] = {
         "quale NeXgen Engine segue questa macchina: stable (versioni pubblicate, predefinito), nightly (la punta di developer, firmata e verde nei controlli richiesti) o beta (l'ultimo commit firmato che la prova notturna completa ha superato). Nightly e beta sono chiusi su un'installazione la cui configurazione privata non li apre. La scelta viene ricordata; senza l'opzione si usa il canale ricordato",
     'remember on this machine how large a jump --unattended may take (a major one never), then exit':
         'ricorda su questa macchina quanto grande può essere il salto di --unattended (mai una versione maggiore), poi esce',
-    'Apply without asking (it never asks; accepted so a bot can say it)':
-        'Applica senza chiedere (non chiede mai; si accetta perché un bot possa dirlo)',
+    "With 'apply': stands for the typed 'yes' and runs the saved preview, so nothing is asked":
+        "Con 'apply': vale come lo 'yes' scritto ed esegue l'anteprima salvata, quindi non viene chiesto niente",
+    "With 'apply': the saved preview to run (default: the last one)":
+        "Con 'apply': l'anteprima salvata da eseguire (predefinita: l'ultima)",
+    "nexgen vault groom: {reason} Nothing was done: run 'nexgen vault groom' for a new preview.":
+        "nexgen vault groom: {reason} Non è stato fatto niente: lancia 'nexgen vault groom' per una nuova anteprima.",
+    "there is no saved preview '{id}'.": "non c'è nessuna anteprima salvata '{id}'.",
+    "the saved preview '{id}' cannot be read.": "l'anteprima salvata '{id}' non si può leggere.",
+    "the text of the saved preview '{id}' was changed after it was shown.":
+        "il testo dell'anteprima salvata '{id}' è cambiato dopo che è stato mostrato.",
+    "there is no saved preview to apply.": "non c'è nessuna anteprima salvata da applicare.",
+    "the saved preview belongs to another Vault.": "l'anteprima salvata è di un altro Vault.",
+    "the Vault changed since that preview.": "il Vault è cambiato da quell'anteprima.",
+    "nexgen vault groom: the Vault changed since that preview. Nothing was done: run 'nexgen vault groom' for a new preview.":
+        "nexgen vault groom: il Vault è cambiato da quell'anteprima. Non è stato fatto niente: lancia 'nexgen vault groom' per una nuova anteprima.",
+    "This preview was not saved: the Vault has uncommitted changes. Commit them and preview again to apply it from a chat.":
+        "Questa anteprima non è stata salvata: il Vault ha modifiche senza commit. Fai il commit e rifai l'anteprima per poterla applicare da una chat.",
+    "proposal: {id}": "proposta: {id}",
+    "To run exactly this one after a yes: nexgen vault groom apply --yes --proposal {id}":
+        "Per eseguire esattamente questa dopo un sì: nexgen vault groom apply --yes --proposal {id}",
+    "Run 'nexgen vault groom --json', show it to the person, then after a yes run: nexgen vault groom apply --yes --proposal <id> --json":
+        "Lancia 'nexgen vault groom --json', mostrala alla persona, poi dopo un sì lancia: nexgen vault groom apply --yes --proposal <id> --json",
+    "nexgen vault groom: nobody can type the confirmation here, nothing was done. After the person's yes, run: nexgen vault groom apply --yes":
+        "nexgen vault groom: qui nessuno può scrivere la conferma, non è stato fatto niente. Dopo il sì della persona, lancia: nexgen vault groom apply --yes",
+    "After the person's yes, run: nexgen vault groom apply --yes --json":
+        'Dopo il sì della persona, lancia: nexgen vault groom apply --yes --json',
     'List what would be published, publish nothing':
         'Elenca cosa verrebbe pubblicato, senza pubblicare niente',
     'Output in JSON format: one object saying what changed':
@@ -3226,7 +3303,19 @@ MESSAGES: dict[str, str] = {
     'Developer realigned to main: {sha}.': 'Developer riallineato a main: {sha}.',
     '{label} path does not exist: {path}': "il percorso '{label}' non esiste: {path}",
     '{label} is not inside a Git repository: {path}': "'{label}': la cartella non è dentro un repository Git: {path}",
+    "no space '{space}' in {file}": "nessuno spazio '{space}' in {file}",
+    "the repository of space '{space}' could not be prepared (exit {code})": "il repository dello spazio '{space}' non si è potuto preparare (uscita {code})",
+    'no VAULT_MCP_UID in {file}: run bootstrap-vps.sh first': 'manca VAULT_MCP_UID in {file}: lancia prima bootstrap-vps.sh',
+    "Space '{space}' on port {port}": "Spazio '{space}' sulla porta {port}",
+    'Deploy one space of spaces.yaml; without it, every space (or the single instance)': "Ricostruisce un solo spazio di spaces.yaml; senza, tutti (o l'istanza unica)",
+    "Space '{space}' is on engine commit {commit}": "Lo spazio '{space}' è sul commit {commit} del motore",
+    "Would rebuild space '{space}': container {container}, port {port}, repository {repository}": "Ricostruirei lo spazio '{space}': container {container}, porta {port}, repository {repository}",
+    "Fix spaces.yaml in the Vault, then run '{command}' on the server.": "Correggi spaces.yaml nel Vault, poi lancia '{command}' sul server.",
     # --- Spazi di memoria ----------------------------------------------------
+    'Both {new} and {old} exist: the notes server refuses to serve until one is left': 'Esistono sia {new} sia {old}: il server delle note rifiuta di rispondere finché non ne resta uno',
+    "Keep every rule in {new}, delete {old}, then run 'nexgen vault push'.": "Tieni tutte le regole in {new}, cancella {old}, poi lancia 'nexgen vault push'.",
+    'The folder rules of the notes server are still in {old}: they are now called rooms, and the old name is read for this release only': 'Le regole di cartella del server delle note sono ancora in {old}: ora si chiamano rooms, e il nome vecchio è letto solo in questa versione',
+    "First rebuild the server ('nexgen deploy vault-mcp'): an older one does not know the new name and would open every room. Then run 'git mv {old} {new}' in the Vault, make its first line 'rooms:' and run 'nexgen vault push'.": "Prima ricostruisci il server ('nexgen deploy vault-mcp'): uno più vecchio non conosce il nome nuovo e aprirebbe tutte le stanze. Poi lancia 'git mv {old} {new}' nel Vault, metti 'rooms:' come prima riga e lancia 'nexgen vault push'.",
     'first revoke the old token: its access changes': 'prima revoca il token vecchio: il suo accesso cambia',
     'There is no spaces registry yet.': "Il registro degli spazi non c'è ancora.",
     "Create the first space with 'nexgen space add <name> --title <title>'.": "Crea il primo spazio con 'nexgen space add <name> --title <title>'.",
@@ -3334,6 +3423,43 @@ MESSAGES: dict[str, str] = {
     'If that is wrong, run: nexgen space grant <space> {computer}': 'Se è un errore esegui: nexgen space grant <space> {computer}',
     'This computer holds the keys of its {count} space(s), and no other': "Questo computer ha le chiavi dei suoi {count} spazi, e nessun'altra",
     'The spaces registry is not valid: {error}': 'Il registro degli spazi non è valido: {error}',
+    "'{name}' is not a repository name": "'{name}' non è un nome di repository",
+    'use letters, digits, dots, dashes and underscores': 'usa lettere, cifre, punti, trattini e trattini bassi',
+    "'{key}' must be a text": "'{key}' deve essere un testo",
+    'write it in quotes': 'scrivilo tra virgolette',
+    'this looks like a secret': 'questo sembra un segreto',
+    'remove it: this file never holds a key, a token or a password': 'toglilo: questo file non contiene mai chiavi, token o password',
+    'this value cannot be handed to Orca safely': 'questo valore non si può passare a Orca in sicurezza',
+    'leave out " % ^ & | < > ! and do not start it with a dash': 'togli " % ^ & | < > ! e non farlo iniziare con un trattino',
+    "unknown role '{role}'": "ruolo '{role}' sconosciuto",
+    "bot '{name}' has no purpose": "il bot '{name}' non ha uno scopo",
+    "add 'purpose: ...' (one sentence) or 'template: ...'": "aggiungi 'purpose: ...' (una frase) o 'template: ...'",
+    'Here {installed}, wanted {wanted}.': 'Qui {installed}, voluta {wanted}.',
+    "It waits for a person's approval on this computer.": "Aspetta l'approvazione di una persona su questo computer.",
+    'Not in orca.yaml for this computer: keep it by adding it there, or remove it.': 'Non è in orca.yaml per questo computer: per tenerlo aggiungilo lì, altrimenti toglilo.',
+    "Choose the model {model} on the card or in the bot's settings.": 'Scegli il modello {model} sulla scheda o nelle impostazioni del bot.',
+    "Here it runs on {installed}, wanted {wanted}: change it in the bot's settings in Orca.": 'Qui gira su {installed}, voluto {wanted}: cambialo nelle impostazioni del bot in Orca.',
+    'Not in orca.yaml for this computer: keep it by adding it there, or remove it in Orca.': 'Non è in orca.yaml per questo computer: per tenerlo aggiungilo lì, altrimenti toglilo in Orca.',
+    '{missing} missing, {different} different, {extra} extra': 'mancanti {missing}, diversi {different}, in più {extra}',
+    'orca.yaml cannot be used: {error}': 'orca.yaml non si può usare: {error}',
+    "Fix the line named above, then run 'nexgen orca plan'.": "Correggi la riga indicata sopra, poi esegui 'nexgen orca plan'.",
+    'Orca is not installed here, so orca.yaml has nothing to align.': 'Orca non è installato qui, quindi orca.yaml non ha niente da allineare.',
+    'Orca did not answer, so its alignment with orca.yaml is unknown.': 'Orca non ha risposto, quindi non si sa se è allineato a orca.yaml.',
+    "Orca's plugins and bots here match orca.yaml.": 'Plugin e bot di Orca qui corrispondono a orca.yaml.',
+    'Orca on this computer differs from orca.yaml: {counts}.': 'Orca su questo computer è diverso da orca.yaml: {counts}.',
+    "Run 'nexgen orca plan' to see each one, then 'nexgen orca apply'.": "Esegui 'nexgen orca plan' per vederli, poi 'nexgen orca apply'.",
+    'The card is in the chat: the person presses Create.': 'La scheda è in chat: la persona preme Create.',
+    'This Vault has no orca.yaml, so there is nothing to align.': "Questo Vault non ha orca.yaml, quindi non c'è niente da allineare.",
+    'Orca could not take every offer.': 'Orca non è riuscito a prendere tutte le proposte.',
+    "'{key}' is the engine's own panel": "'{key}' è il pannello del motore",
+    "leave it out: 'nexgen orca plan' and 'nexgen doctor' already follow its version":
+        "toglilo: 'nexgen orca plan' e 'nexgen doctor' ne seguono già la versione",
+    "Read the message of each failed entry, then run 'nexgen orca apply' again.": "Leggi il messaggio di ogni voce fallita, poi esegui di nuovo 'nexgen orca apply'.",
+    'Offer the bots orca.yaml wants here and print the commands that stay with a person':
+        'Propone i bot che orca.yaml vuole qui e stampa i comandi che restano a una persona',
+    'The Orca service has its own configuration folder, and its bots find there what you have.': 'Il servizio Orca ha una sua cartella di configurazione, e i suoi bot ci trovano quello che hai tu.',
+    'The Orca service ({unit}) keeps its configuration in {service}, not in {user}, so its bots do not see: {names}.': 'Il servizio Orca ({unit}) tiene la configurazione in {service}, non in {user}, quindi i suoi bot non vedono: {names}.',
+    'Run: {commands}. Then start a new bot chat.': 'Esegui: {commands}. Poi apri una nuova chat del bot.',
     "No screen here: the browser now runs headless on this computer ('nexgen browser mode' changes it). Download it once: {command}": "Qui non c'è uno schermo: su questo computer il browser ora gira headless (si cambia con 'nexgen browser mode'). Scaricalo una volta: {command}",
     'Browser mode on this computer: {mode}': 'Modo del browser su questo computer: {mode}',
     'It keeps its sign-ins in {path}': 'Gli accessi restano in {path}',
@@ -3391,6 +3517,14 @@ MESSAGES: dict[str, str] = {
     'A drop-in replaces the command of an engine unit and is no longer needed, remove it: {paths}': "Un drop-in sostituisce il comando di un'unità del motore e non serve più, toglilo: {paths}",
     "Delete the file, then run 'systemctl --user daemon-reload'.": "Cancella il file, poi lancia 'systemctl --user daemon-reload'.",
     'No drop-in replaces the command of an engine unit.': "Nessun drop-in sostituisce il comando di un'unità del motore.",
+    '{tag} is not a published version. The latest published ones: {latest}. Run it again with one of these after --target, or without --target for the newest.':
+        '{tag} non è una versione pubblicata. Le ultime pubblicate: {latest}. Rilancia con una di queste dopo --target, oppure senza --target per la più nuova.',
+    'nexgen vault map: there is no note \'{note}\'. Give its path, file name or title. To find it by a word it contains: git -C "{vault}" grep -il "<word>" -- "*.md"':
+        'nexgen vault map: non c\'è nessuna nota \'{note}\'. Indica il percorso, il nome del file o il titolo. Per cercarla con una parola che contiene: git -C "{vault}" grep -il "<parola>" -- "*.md"',
+    'No save reminder at the end of a session on this computer: {clis}. Save by hand there.':
+        'Su questo computer restano senza promemoria di salvataggio a fine sessione: {clis}. Lì salva a mano.',
+    'Every installed CLI has a save reminder at the end of a session.':
+        'Ogni CLI installata ha il promemoria di salvataggio a fine sessione.',
     # Local models served by llama.cpp.
     '{count} local models declared, {running} answer and fit the card together':
         '{count} modelli locali dichiarati, {running} rispondono e stanno insieme sulla scheda',

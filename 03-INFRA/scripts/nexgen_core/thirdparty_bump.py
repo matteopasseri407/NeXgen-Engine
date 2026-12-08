@@ -214,7 +214,10 @@ def bump_batch(
     try:
         answer = input_fn(safe_text(t("Raise these {count} pins? [s/N] ", count=len(raisable))))
     except EOFError:
-        return 0
+        print(t("Nobody can type here, so nothing moved. After the person's yes, run for each item: "
+                "nexgen skills update --approve <name> (an MCP server: nexgen mcp update --approve <name>)"),
+              file=sys.stderr)
+        return 2
     if answer.strip().lower() not in {"s", "si", "y", "yes"}:
         print(t("Nothing moved."))
         return 0

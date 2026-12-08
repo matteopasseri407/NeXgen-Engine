@@ -21,7 +21,7 @@ non bloccano mai, e tacciono se qualcosa va storto.
 
 | Momento | Cosa succede |
 |---|---|
-| La sessione comincia | L'assistente riceve un breve riepilogo dal Vault (Claude). |
+| La sessione comincia | L'assistente riceve un breve riepilogo dal Vault (Claude Code, Antigravity, DeepSeek Harness). |
 | Prima che la conversazione venga accorciata | Una riga gli ricorda di salvare prima ciò che conta. |
 | La sessione finisce | Se ha fatto almeno 15 chiamate a strumenti e non ha scritto niente nel Vault, una riga gli chiede di salvare. |
 
@@ -30,7 +30,13 @@ non bloccano mai, e tacciono se qualcosa va storto.
 | Claude Code | sì | sì | sì | tutti e tre |
 | Codex | no | il messaggio arriva a schermo, non al modello | sì (accetta i nuovi hook una volta in `/hooks`) | la fine |
 | OpenCode | non ha l'hook | sì | non ha l'hook | prima dell'accorciamento |
-| Antigravity | no | no | sì | non provato: l'hook è scritto dalla sua documentazione e non l'abbiamo visto funzionare |
+| Antigravity | sì, in una sessione nuova (non con `--resume`) | non ha l'hook | sì | non provato: gli hook sono scritti dalla sua documentazione e non li abbiamo visti funzionare |
+| DeepSeek Harness | sì, in una sessione ripresa | non ha l'hook | sì | la fine |
+| OpenClaw | no | no | no | niente da provare |
+
+DeepSeek Harness ha questi promemoria solo nei profili con il suo ponte facoltativo dei ganci: vedi
+[clis.md](clis.md). `nexgen doctor` dice in una riga quali assistenti di quel computer restano senza promemoria a fine
+sessione.
 
 «Provato» vuol dire che una sessione vera l'ha mostrato. Dove la tabella dice che il messaggio arriva a schermo, il
 promemoria lo vedi tu ma l'assistente no, quindi non salva nulla per questo. Dove l'hook non esiste, l'unica protezione è

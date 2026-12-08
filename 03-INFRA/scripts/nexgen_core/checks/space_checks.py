@@ -2,7 +2,8 @@
 
 One job: compare the key names this machine has (deposit or environment) with the spaces `spaces.yaml` gives it,
 both ways: a missing key is a fault, a key of a space it is not given is a warning. Names only, never a value.
-With no registry there is nothing to say.
+With no registry there is nothing to say about keys. It also names a Vault whose folder rules (rooms) still
+sit under their old file name, which was the other thing called spaces.
 """
 from __future__ import annotations
 
@@ -12,6 +13,31 @@ from nexgen_core.i18n import t
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.spaces import node
 from nexgen_core.spaces.reader import SpacesError
+
+#: The folder rules of one notes server (`vault_mcp_server.rooms`): the new name, and the old one it still reads.
+ROOMS_FILE = Path("03-INFRA") / "agent-universal-layer" / "rooms.yaml"
+OLD_ROOMS_FILE = Path("03-INFRA") / "agent-universal-layer" / "spaces.yaml"
+
+
+def _old_rooms_file(vault_data: Path) -> list[CheckOutcome]:
+    """The rename the person has to make. Order matters: an older server does not know the new name."""
+    if not (Path(vault_data) / OLD_ROOMS_FILE).is_file():
+        return []
+    old, new = OLD_ROOMS_FILE.as_posix(), ROOMS_FILE.as_posix()
+    if (Path(vault_data) / ROOMS_FILE).is_file():
+        return [CheckOutcome(
+            id="spaces.rooms_file", severity=Severity.BROKEN,
+            message=t("Both {new} and {old} exist: the notes server refuses to serve until one is left", new=new, old=old),
+            action=t("Keep every rule in {new}, delete {old}, then run 'nexgen vault push'.", new=new, old=old),
+        )]
+    return [CheckOutcome(
+        id="spaces.rooms_file", severity=Severity.WARN,
+        message=t("The folder rules of the notes server are still in {old}: they are now called rooms, "
+                  "and the old name is read for this release only", old=old),
+        action=t("First rebuild the server ('nexgen deploy vault-mcp'): an older one does not know the new name "
+                 "and would open every room. Then run 'git mv {old} {new}' in the Vault, make its first line "
+                 "'rooms:' and run 'nexgen vault push'.", old=old, new=new),
+    )]
 
 
 def _missing(rows: list[dict]) -> list[CheckOutcome]:
@@ -38,6 +64,11 @@ def _missing(rows: list[dict]) -> list[CheckOutcome]:
 
 
 def check_spaces(vault_data: Path) -> list[CheckOutcome]:
+    """The registry is readable, this computer's keys match it, and no folder rules sit under the old name."""
+    return _old_rooms_file(vault_data) + _check_registry(vault_data)
+
+
+def _check_registry(vault_data: Path) -> list[CheckOutcome]:
     """The registry is readable, and this computer's keys match it."""
     try:
         registry = node.registry_of_vault(vault_data)

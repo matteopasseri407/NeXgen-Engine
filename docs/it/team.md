@@ -32,6 +32,12 @@ segreto in chat.
 4. **La squadra.** `nexgen team plan` mostra cosa verrebbe proposto (aggiungi `--pack mail`, `--pack automations` o
    `--pack council` per i pacchetti facoltativi). Chiedi a un bot di lanciare `nexgen team offer --run`, poi premi **Crea**
    su ogni scheda. Un secondo giro non propone niente di ciò che esiste già.
+
+   **I bot che hai già.** Se un tuo bot fa già un ruolo, non accettare una seconda scheda: lancia
+   `nexgen team adopt --bot <nome o id> --role <ruolo>`. Scrive su questo computer che quel bot copre il ruolo, e
+   `nexgen team plan` e `nexgen orca plan` lo contano come presente. Il bot non viene toccato, e a Orca si chiede solo
+   `orca bot list --json`. Aggiungi `--dry-run` per guardare prima, `--list` per vedere cosa è adottato,
+   `--remove --role <ruolo>` per annullare, `--json` per un bot. Ripetilo su ogni computer: il dato non viaggia.
 5. **Il bot Machine.** Chiedigli lo stato: una riga, poi al massimo cinque righe di numeri. Chiedigli di preparare Orca e
    percorre `nexgen orca plan`, chiedendo prima di ogni passo.
 
@@ -55,6 +61,10 @@ offerti il Developer e un bot Machine col nome di quel computer.
 
 ## Chi può leggere cosa
 
+Le note che solo alcuni computer devono leggere vanno in **spazi di memoria**: un server delle note per ogni spazio, con
+il suo repository e un token per computer. Vedi [spaces.md](spaces.md). Uno strumento più leggero tiene alcune cartelle
+di un solo Vault ad alcuni computer:
+
 Di norma il Vault ha una sola chiave e chiunque la abbia legge e scrive tutto. Per dare a ogni computer la sua chiave,
 registrare chi ha scritto ogni nota e tenere alcune cartelle solo ad alcuni computer, si impostano le regole di accesso
 sul server del Vault: vedi [vault-company-access.md](vault-company-access.md). Controlla solo la porta MCP del Vault.
@@ -62,7 +72,11 @@ Chi può leggere il repository del Vault o il server legge tutto quello che c'è
 
 ## I limiti di oggi
 
-- Il modello è un profilo e un Vault per persona, o per una piccola squadra che si fida del tutto: niente segreti per
+- Non c'è ancora un'installazione aziendale guidata: `nexgen init` non chiede per chi è la memoria. Gli spazi si
+  preparano a mano, seguendo [spaces.md](spaces.md), e ogni token lo crea e lo salva una persona alla tastiera.
+- Le cartelle che un ruolo della squadra nomina sono solo testo nella scheda del bot e non bloccano niente. A limitare
+  la lettura sono il token di uno spazio o le regole di accesso di una stanza.
+- Senza spazi, il modello è un profilo e un Vault per persona, o per una piccola squadra che si fida del tutto: niente segreti per
   persona, niente registro per persona. Più persone su un solo server condiviso vuol dire fiducia reciproca totale. Vedi [SECURITY.it.md](../../SECURITY.it.md).
 - La licenza è PolyForm Noncommercial 1.0.0 e non si offre una licenza commerciale ([COMMERCIAL.md](../../COMMERCIAL.md)).
   Provarlo dentro un'azienda va bene; usarlo dentro un lavoro pagato non è coperto.

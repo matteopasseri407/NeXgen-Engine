@@ -54,16 +54,16 @@ class VaultService(IndexMixin, LinksMixin, GitMixin, WritesMixin):
         self._policy = AccessPolicy(settings.vault_root, enforcing=settings.clients_file is not None)
         self._cached_index: VaultIndex | None = None
         self._cache_expires_at = 0.0
-        # Views of the one index, per client reach: (index, spaces map, {read spaces: view}).
+        # Views of the one index, per client reach: (index, rooms map, {read rooms: view}).
         self._views: tuple[VaultIndex, object, dict[frozenset[str], VaultIndex]] | None = None
 
     @property
     def root(self) -> Path:
         return self._settings.vault_root
 
-    def space_names(self) -> frozenset[str]:
-        """The spaces the vault's spaces file defines (plus `comune`): what a client may be granted."""
-        return self._policy.space_map().names
+    def room_names(self) -> frozenset[str]:
+        """The rooms the vault's rooms file defines (plus `comune`): what a client may be granted."""
+        return self._policy.room_map().names
 
     def read_filter(self):
         """The test of which paths this request's client may read, or None when it may read all."""

@@ -44,6 +44,7 @@ def _register_utilities(sub) -> None:
 def _register_update_notifier(tsub) -> None:
     """A retired verb that stays as a no-op: shell hooks and boot tasks written by older engines still call it."""
     q = tsub.add_parser("update-notifier")
+    q.retired = True
     # The flags those hooks pass: refusing them as typos would print an error at every shell start.
     for flag in ("--shell-check", "--boot", "--force"):
         q.add_argument(flag, action="store_true", help=argparse.SUPPRESS)
@@ -89,6 +90,7 @@ def _register_retired(sub, table: dict[str, str]) -> None:
     """One parser per retired verb of `table`, under whichever group it used to live in."""
     for verb in table:
         parser = sub.add_parser(verb)
+        parser.retired = True  # answers when typed, left out of the choices a wrong verb is shown
         parser.add_argument("args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
         parser.set_defaults(func=_retired_verb(verb, table))
 
