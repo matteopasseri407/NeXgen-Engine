@@ -21,6 +21,10 @@ of any engine release.
 - The proposed weekly health check starts behind `nexgen doctor --check` on the cheapest model, and the mail digest is marked sensitive. Automations you already created are not touched.
 - The `nexgen-orchestrate` and `nexgen-working-style` skills carry the operating rules for a team that holds on small plans.
 
+### Fixed
+
+- The Vault MCP server undoes a note write whose commit fails (only that path, in the index and on disk) and returns git's error, instead of refusing every later write for "uncommitted changes".
+
 ## [4.1.5] - 2026-12-08
 
 ### Changed
