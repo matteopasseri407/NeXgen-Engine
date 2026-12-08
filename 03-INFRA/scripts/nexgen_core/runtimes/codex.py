@@ -53,6 +53,8 @@ _HOOK_TIMEOUT_SECONDS = 10
 
 #: The save reminders' events in hooks.json, and the argument the script takes for each.
 _REMINDER_EVENTS = {"PreCompact": "precompact", "Stop": "stop"}
+#: What Codex calls those events in `[hooks.state]`, where it keeps the person's consent.
+_REMINDER_STATE_EVENTS = {"PreCompact": "pre_compact", "Stop": "stop"}
 
 #: What `guardrail_trust` can answer, once the hook is registered.
 TRUSTED = "trusted"
@@ -65,11 +67,11 @@ def _hooks_path(home: Path) -> Path:
     return codex_home(home) / "hooks.json"
 
 
-def _trust_record_path(home: Path) -> Path:
+def _trust_record_path(home: Path, name: str = "codex-trust.json") -> Path:
     """Where the engine remembers which declaration it asked Codex to accept (machine state)."""
     from nexgen_core.paths import resolve_state_dir
 
-    return resolve_state_dir(home) / "guardrail" / "codex-trust.json"
+    return resolve_state_dir(home) / "guardrail" / name
 
 
 def _read_object(path: Path) -> dict:
@@ -177,7 +179,7 @@ def _definition_fingerprint(group: dict) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _trusted_hash(home: Path, group_index: int, handler_index: int) -> str | None:
+def _trusted_hash(home: Path, group_index: int, handler_index: int, state_event: str = _HOOK_STATE_EVENT) -> str | None:
     """The hash Codex recorded for the hook at this slot, or None.
 
     Codex keeps it in `[hooks.state]` of its own config.toml, under the key
@@ -199,7 +201,7 @@ def _trusted_hash(home: Path, group_index: int, handler_index: int) -> str | Non
         if len(parts) != 4 or not isinstance(entry, dict):
             continue
         source, event, group, handler = parts
-        if (event, group, handler) != (_HOOK_STATE_EVENT, str(group_index), str(handler_index)):
+        if (event, group, handler) != (state_event, str(group_index), str(handler_index)):
             continue
         if os.path.normcase(os.path.abspath(source)) != os.path.normcase(os.path.abspath(_hooks_path(home))):
             continue
@@ -243,6 +245,47 @@ def guardrail_trust(home: Path) -> str | None:
     return STALE if record.get("carried") else UNTRUSTED
 
 
+def _reminder_command(home: Path, event: str) -> str:
+    return f'node "{codex_home(home) / SCRIPT_NAME}" codex {_REMINDER_EVENTS[event]}'
+
+
+def _reminder_record_path(home: Path, event: str) -> Path:
+    return _trust_record_path(home, f"codex-trust-{_REMINDER_STATE_EVENTS[event]}.json")
+
+
+def _reminder_accepted(home: Path, event: str, slot: tuple[int, int, dict]) -> bool:
+    """Whether Codex will run the reminder at this slot, from its own record of the person's consent.
+
+    No hash at the slot means nobody accepted it. A hash is not enough when the engine saw one there
+    before the person could have answered (a removed hook leaves its own behind). A hook registered
+    before the engine kept that memory is taken at Codex's word.
+    """
+    group_index, handler_index, group = slot
+    trusted = _trusted_hash(home, group_index, handler_index, _REMINDER_STATE_EVENTS[event])
+    if trusted is None:
+        return False
+    record = _read_object(_reminder_record_path(home, event))
+    if not record:
+        return True
+    return (
+        record.get("slot") == group_index
+        and record.get("definition") == _definition_fingerprint(group)
+        and trusted != record.get("trustedHash")
+    )
+
+
+def _remember_reminder_trust(home: Path, hooks: dict, written: set[str]) -> None:
+    """Keep the baseline of each reminder the engine wrote now, or already keeps one for."""
+    for event in _REMINDER_EVENTS:
+        slot = _our_slot(hooks.get(event) or [], _reminder_command(home, event))
+        path = _reminder_record_path(home, event)
+        if slot is None or not (event in written or path.is_file()):
+            continue
+        group_index, handler_index, group = slot
+        trusted = _trusted_hash(home, group_index, handler_index, _REMINDER_STATE_EVENTS[event])
+        _remember_trust(home, group, trusted, group_index, path)
+
+
 def _adapter_command(home: Path) -> str:
     """The exact `command` string registered for this adapter; the hook is found by it."""
     return f'node "{codex_home(home) / _ADAPTER_NAME}"'
@@ -278,12 +321,15 @@ class CodexRuntime(Runtime):
         if not hooks[_HOOKS_EVENT]:
             del hooks[_HOOKS_EVENT]  # `_load_hooks` adds an empty list; it is not ours to write
         registered = False
-        for event, argument in _REMINDER_EVENTS.items():
+        written: set[str] = set()
+        for event in _REMINDER_EVENTS:
             if settings.enabled:
                 events = hooks.setdefault(event, [])
                 if not isinstance(events, list):
                     raise GuardrailError(f"codex: {hooks_path}: hooks.{event} must be a list")
-                registered |= append_handler(events, f'node "{codex_dir / SCRIPT_NAME}" codex {argument}')
+                if append_handler(events, _reminder_command(home, event)):
+                    written.add(event)
+                    registered = True
             elif isinstance(hooks.get(event), list) and drop_handlers(hooks[event], (SCRIPT_NAME,)):
                 registered = True
                 if not hooks[event]:
@@ -291,6 +337,8 @@ class CodexRuntime(Runtime):
         if registered:
             self.backup(hooks_path)
             self.atomic_write(hooks_path, json.dumps(data, indent=2) + "\n")
+        if settings.enabled:
+            _remember_reminder_trust(home, hooks, written)
         if registered and settings.enabled:
             return (
                 f"codex: save reminders registered in {hooks_path}; Codex skips them until you accept them: "
@@ -306,6 +354,14 @@ class CodexRuntime(Runtime):
         if not isinstance(hooks, dict):
             return ()
         return tuple(event for event in _REMINDER_EVENTS if handler_registered(hooks.get(event), SCRIPT_NAME))
+
+    def untrusted_reminders(self, home: Path) -> tuple[str, ...]:
+        """The registered reminder events Codex would skip, because nobody accepted them in `/hooks`."""
+        hooks = _read_object(_hooks_path(home)).get("hooks")
+        if not isinstance(hooks, dict):
+            return ()
+        slots = {event: _our_slot(hooks.get(event) or [], _reminder_command(home, event)) for event in _REMINDER_EVENTS}
+        return tuple(event for event, slot in slots.items() if slot and not _reminder_accepted(home, event, slot))
 
     def install_guardrail(self, home: Path, hook_source: Path, engine_hooks_dir: Path) -> str | None:
         if not self._is_safe_hook_filename(hook_source.name):
@@ -354,7 +410,9 @@ class CodexRuntime(Runtime):
         return None
 
 
-def _remember_trust(home: Path, group: dict, trusted: str | None, group_index: int) -> None:
+def _remember_trust(
+    home: Path, group: dict, trusted: str | None, group_index: int, record_path: Path | None = None,
+) -> None:
     """Record the declaration the engine is asking Codex to accept, and where it started from.
 
     Written only when the declaration changes, or when the group sits at another slot than the
@@ -372,7 +430,7 @@ def _remember_trust(home: Path, group: dict, trusted: str | None, group_index: i
     from nexgen_core.files import atomic_write_text
 
     fingerprint = _definition_fingerprint(group)
-    path = _trust_record_path(home)
+    path = record_path or _trust_record_path(home)
     previous = _read_object(path)
     rebaseline = previous.get("slot", group_index) != group_index
     if (

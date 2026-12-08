@@ -3525,6 +3525,10 @@ MESSAGES: dict[str, str] = {
         'nexgen vault map: non c\'è nessuna nota \'{note}\'. Indica il percorso, il nome del file o il titolo. Per cercarla con una parola che contiene: git -C "{vault}" grep -il "<parola>" -- "*.md"',
     'No save reminder at the end of a session on this computer: {clis}. Save by hand there.':
         'Su questo computer restano senza promemoria di salvataggio a fine sessione: {clis}. Lì salva a mano.',
+    '{cli}: the save reminder is written for {events} but not accepted, so Codex skips it.':
+        '{cli}: il promemoria di salvataggio è scritto per {events} ma non è stato accettato, quindi Codex lo salta.',
+    'Run /hooks inside Codex and trust the NeXgen save reminder hooks.':
+        'Apri /hooks dentro Codex e accetta i ganci del promemoria di salvataggio di NeXgen.',
     'No session is waiting to be saved.': 'Nessuna sessione aspetta di essere salvata.',
     'Sessions that did work and saved nothing: {count}, the oldest from {days} days ago.':
         'Sessioni che hanno lavorato senza salvare niente: {count}, la più vecchia di {days} giorni fa.',

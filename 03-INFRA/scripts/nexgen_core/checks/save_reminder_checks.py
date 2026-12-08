@@ -111,7 +111,7 @@ def _without_end_reminder(home: Path) -> list[str]:
             profiles = [profile for profile, bridge, row in states if not (bridge and row)]
             if profiles or not states:
                 bare.append(f"{name} ({', '.join(profiles)})" if profiles else name)
-        elif "Stop" not in runtime.save_reminder_events(home):
+        elif "Stop" not in runtime.save_reminder_events(home) or "Stop" in runtime.untrusted_reminders(home):
             bare.append(name)
     return bare
 
@@ -205,6 +205,15 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
                 severity=Severity.WARN,
                 message=t("{cli}: the save reminder is not registered for {events}.", cli=runtime.name, events=", ".join(missing)),
                 action=t("Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.", cli=runtime.name),
+            ))
+            continue
+        if skipped := runtime.untrusted_reminders(home):
+            outcomes.append(CheckOutcome(
+                id=f"save_reminders.{runtime.name}",
+                severity=Severity.WARN,
+                message=t("{cli}: the save reminder is written for {events} but not accepted, so Codex skips it.",
+                          cli=runtime.name, events=", ".join(skipped)),
+                action=t("Run /hooks inside Codex and trust the NeXgen save reminder hooks."),
             ))
             continue
         outcomes.append(CheckOutcome(
