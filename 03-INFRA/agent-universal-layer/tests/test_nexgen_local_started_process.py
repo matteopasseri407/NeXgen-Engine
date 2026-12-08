@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,7 +22,7 @@ from local_engines_box import Box  # noqa: E402
 
 from nexgen_core import i18n  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
-from nexgen_local import model_process, slot_state  # noqa: E402
+from nexgen_local import model_process, slot_state, video_memory  # noqa: E402
 
 
 @pytest.fixture
@@ -147,3 +148,19 @@ def test_a_start_records_what_identifies_the_process_that_is_running(box: Box, c
 
     assert record["created"] and record["exe"]
     assert model_process.identity(record["pid"]) == {"created": record["created"], "exe": record["exe"]}
+
+
+def test_what_ps_and_nvidia_smi_print_is_read_as_utf8_whatever_the_machine_speaks(monkeypatch):
+    asked: list[tuple] = []
+
+    def fake_run(argv, **kwargs):
+        asked.append((kwargs.get("encoding"), kwargs.get("errors")))
+        return SimpleNamespace(stdout="4096" + chr(10))
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(video_memory.shutil, "which", lambda name: "nvidia-smi")
+    assert video_memory._detected() == 4.0
+    monkeypatch.setattr(model_process.Path, "exists", lambda self: False)  # no /proc: the `ps` way
+    model_process._posix_identity(1)
+
+    assert asked == [("utf-8", "replace")] * 3

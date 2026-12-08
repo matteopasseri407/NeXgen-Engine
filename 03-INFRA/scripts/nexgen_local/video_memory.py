@@ -25,7 +25,7 @@ def _detected() -> float | None:
     try:
         done = subprocess.run(
             [program, "--query-gpu=memory.total", "--format=csv,noheader,nounits"], capture_output=True,
-            stdin=subprocess.DEVNULL, text=True, timeout=DETECT_SECONDS, check=True, **no_window_kwargs())
+            stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=DETECT_SECONDS, check=True, **no_window_kwargs())
         total = sum(float(line) for line in done.stdout.split())
     except (OSError, ValueError, subprocess.SubprocessError):  # nexgen: allow reason="a card that cannot be asked is an unknown card: one model at a time"
         return None

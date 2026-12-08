@@ -109,7 +109,7 @@ def _posix_identity(pid: int) -> dict[str, str]:
             boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
             exe = os.readlink(f"/proc/{pid}/exe").removesuffix(" (deleted)")
             return {} if fields[0] == "Z" else {"created": f"{boot}:{fields[19]}", "exe": exe}
-        asked = [subprocess.run(["ps", "-o", column, "-p", str(pid)], capture_output=True, text=True, timeout=10,
+        asked = [subprocess.run(["ps", "-o", column, "-p", str(pid)], capture_output=True, encoding="utf-8", errors="replace", timeout=10,
                                 stdin=subprocess.DEVNULL, check=True, env={**os.environ, "LC_ALL": "C"},
                                 **no_window_kwargs()).stdout.strip() for column in ("lstart=", "comm=")]
         return {"created": asked[0], "exe": asked[1]} if all(asked) else {}
