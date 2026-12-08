@@ -6,6 +6,7 @@ computes the plan, and the JSON view prints that object as it is.
 from __future__ import annotations
 
 from nexgen_core.i18n import t
+from nexgen_core.marks import safe_text
 from nexgen_core.plan import SyncPlan
 
 
@@ -14,6 +15,8 @@ def print_plan(plan: SyncPlan) -> None:
     print(t("Plan for {vault} (engine {version}, branch {branch}, commit {commit})",
             vault=plan.vault, version=plan.engine_version,
             branch=plan.branch or "?", commit=plan.commit or "?"))
+    if plan.memory:
+        print(safe_text(f"  {plan.memory['message']}"))
     for note in plan.git_notes:
         print(f"  git: {note}")
     if plan.drift:

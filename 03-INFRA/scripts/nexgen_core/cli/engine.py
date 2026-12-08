@@ -272,8 +272,9 @@ def cmd_plan(args) -> int:
 
 def cmd_init(args) -> int:
     from nexgen_core import bootstrap
+    from nexgen_core.memory import choice as memory_choice
 
-    argv: list[str] = []
+    argv: list[str] = memory_choice.forwarded(args)
     if getattr(args, "check", False):
         # `init --check` used to drop the flag and run the real installation.
         argv.append("--check")

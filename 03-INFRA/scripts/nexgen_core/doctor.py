@@ -19,6 +19,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core import doctor_registry  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.memory import status as memory_status  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.updater_view import ModuleView  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks import schedule  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.engine_skill_declarations import companion_skill_notes  # noqa: E402 - sys.path shim for cloned checkout
@@ -358,6 +359,8 @@ def diagnose(*, summary: bool = False, fix: bool = False) -> Report:
     if not summary:  # the summary line is parsed by hooks and the updater: nothing goes before it
         for line in companion_skill_notes(doctor.vault_data, doctor.engine_root):
             report.note(line)
+        home = getattr(doctor, "home", None)  # absent means the home of whoever runs it
+        report.note(memory_status.read(doctor.vault_data, doctor.engine_root, home).line())
     for message, count in logged:
         shown = message if count < 2 else t("{message} ({count} times)", message=message, count=count)
         report.add(CheckOutcome(id="log.warning", severity=Severity.WARN, message=shown, shown=True))

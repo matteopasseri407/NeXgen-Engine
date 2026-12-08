@@ -17,6 +17,12 @@ of any engine release.
 - Strata and Unsloth Studio models run with the settings saved in their own programs, started and stopped through them; the context is read from them and shown with its source.
 - `chat: opencode-adapter` (off unless declared) pins an Orca chat bot to one Strata or Unsloth model: OpenCode only carries the chat, with tools and other providers denied.
 - `nexgen doctor` checks the declared models (programs, files, ports, memory, settings that differ from the program's own) and reports a bot that says it is local without being pinned to a model of this computer: a warning until a `chat: opencode-adapter` is declared (so `nexgen update` is not undone), a failure from then on.
+- `nexgen init` asks who the memory is for and where it lives: this computer, a server, or a company. Each question
+  has an option (`--for`, `--memory`, `--server-url`, `--company-role`, `--spaces`), the plan is shown before anything
+  is written, and an existing installation is left as it is.
+- A memory on one computer with no server and no Docker: each assistant starts the notes server on the Vault's Git
+  folder, and every commit says which assistant wrote it. The wheel carries the server.
+- `nexgen memory status`; `nexgen doctor` and `nexgen plan` say the form of the memory and what is missing.
 - `nexgen team adopt --bot <name or id> --role <role>` records on this machine that a bot Orca already has covers a role (`--list`, `--remove`, `--dry-run`, `--json`), so `team plan` and `orca plan` count it and no duplicate is proposed. The bot is not touched.
 - **Memory spaces.** A `spaces.yaml` beside the MCP manifest gives each computer only the note connectors it is granted; optional roles narrow spaces, MCP servers and skills. Without the file nothing changes (`docs/spaces.md`).
 - `nexgen space list|show|add|remove|grant|revoke` and `nexgen role assign|unassign`; `nexgen doctor` checks each space's token; `nexgen plan --json` lists this computer's spaces.

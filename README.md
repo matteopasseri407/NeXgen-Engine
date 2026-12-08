@@ -32,11 +32,12 @@ can read.
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
 cd ~/KnowledgeVault
-sh install.sh        # Windows PowerShell: .\install.ps1. It runs nexgen init, which asks one question.
+sh install.sh        # Windows PowerShell: .\install.ps1. It runs nexgen init, which asks about your memory.
 nexgen orca plan     # the steps that set Orca up here
 ```
 
-Then write to your bot in Orca. The bot exists only after you press **Create** on its card in Orca. `nexgen init --yes` asks nothing. Other ways to install are in [docs/first-start.md](docs/first-start.md).
+Then write to your bot in Orca. The bot exists only after you press **Create** on its card in Orca. `nexgen init --yes` asks nothing and keeps the memory on this computer.
+The memory can also live on your server, or be shared by a company: the three forms, and other ways to install, are in [docs/first-start.md](docs/first-start.md).
 
 ## Three things to know
 

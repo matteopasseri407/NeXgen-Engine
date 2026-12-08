@@ -3529,6 +3529,171 @@ MESSAGES: dict[str, str] = {
         'Su questo computer restano senza promemoria di salvataggio a fine sessione: {clis}. Lì salva a mano.',
     'Every installed CLI has a save reminder at the end of a session.':
         'Ogni CLI installata ha il promemoria di salvataggio a fine sessione.',
+    # --- La memoria di nexgen init --------------------------------------------
+    'Could not set {name} for later sessions. Run: setx {name} {url}':
+        'Non sono riuscito a impostare {name} per le prossime sessioni. Esegui: setx {name} {url}',
+    'The memory is served on this computer: each assistant starts it when it needs it.':
+        'La memoria è servita da questo computer: ogni assistente la avvia quando gli serve.',
+    'Memory form recorded: {form}.':
+        'Forma della memoria annotata: {form}.',
+    '{name} set to {url}; it reaches programs opened from now on.':
+        '{name} impostata a {url}: la ricevono i programmi aperti da adesso.',
+    'Who the memory is for: only me, or a company or group':
+        "Per chi è la memoria: solo per me, oppure per un'azienda o un gruppo",
+    'Where the memory lives: on this computer, on a server you have, or on one you are preparing':
+        'Dove vive la memoria: su questo computer, su un server che hai già, o su uno che stai preparando',
+    'Address of the memory server (never put a token in it)':
+        'Indirizzo del server della memoria (mai un token dentro)',
+    'Company only: the role of this computer':
+        'Solo azienda: il ruolo di questo computer',
+    'Company only: other memory spaces to create, separated by commas':
+        'Solo azienda: altri spazi di memoria da creare, separati da virgole',
+    "'{url}' is not a server address.":
+        "'{url}' non è l'indirizzo di un server.",
+    'Pass --server-url like https://memory.example.com/mcp':
+        'Passa --server-url scritto così: https://memory.example.com/mcp',
+    'The server address must not contain a password or a token.':
+        "L'indirizzo del server non deve contenere password o token.",
+    "Pass the address only; the token is typed later with 'nexgen secret set'.":
+        "Passa solo l'indirizzo: il token si scrive dopo con 'nexgen secret set'.",
+    "'{name}' is not a valid space name.":
+        "'{name}' non è un nome di spazio valido.",
+    "Use lower case letters, digits and '-', like administration.":
+        "Usa lettere minuscole, cifre e '-', come administration.",
+    'A company memory needs a server: spaces and roles do not exist on one computer alone.':
+        "La memoria di un'azienda richiede un server: spazi e ruoli non esistono su un computer solo.",
+    'Pass --memory server --server-url ADDRESS, or --memory new-server.':
+        'Passa --memory server --server-url INDIRIZZO, oppure --memory new-server.',
+    '--computer-name, --company-role and --spaces are for a company memory.':
+        "--computer-name, --company-role e --spaces valgono per la memoria di un'azienda.",
+    'Add --for company, or remove those options.':
+        'Aggiungi --for company, oppure togli quelle opzioni.',
+    'A memory on a server needs its address.':
+        'Per una memoria su server serve il suo indirizzo.',
+    'Add --server-url https://HOST/mcp':
+        'Aggiungi --server-url https://HOST/mcp',
+    '--server-url only goes with --memory server.':
+        '--server-url va solo con --memory server.',
+    'Remove --server-url or use --memory server.':
+        'Togli --server-url oppure usa --memory server.',
+    'Memory of this computer: {form}. Left as it is. To change it: nexgen init --memory local|server|new-server':
+        "Memoria di questo computer: {form}. Lasciata com'è. Per cambiarla: nexgen init --memory local|server|new-server",
+    'Memory of this computer: {form}.':
+        'Memoria di questo computer: {form}.',
+    'Do you want to change it?':
+        'Vuoi cambiarla?',
+    '1=a server you already have / 2=you are preparing it now':
+        '1=un server che hai già / 2=lo stai preparando adesso',
+    'Enter=on this computer / 2=a server you already have / 3=you are preparing a server now':
+        'Invio=su questo computer / 2=un server che hai già / 3=stai preparando adesso un server',
+    'Where does the memory live?':
+        'Dove vive la memoria?',
+    'Its role in the company? (for example office, sales; Enter to skip)':
+        'Il suo ruolo in azienda? (per esempio office, sales; Invio per saltare)',
+    'Everybody gets the common memory. Other spaces to create? For example: {examples}':
+        'Tutti hanno la memoria comune. Altri spazi da creare? Per esempio: {examples}',
+    'comma separated; Enter for none':
+        'separate da virgole; Invio per nessuna',
+    'The address of the server?':
+        "L'indirizzo del server?",
+    'Is this memory just for you, or for a company or a group?':
+        "Questa memoria è solo per te, oppure per un'azienda o un gruppo?",
+    'Enter=just me / c=company':
+        'Invio=solo per me / c=azienda',
+    'Memory: {form}.':
+        'Memoria: {form}.',
+    'To complete it: {steps}':
+        'Per completarla: {steps}',
+    'Set it up with: {command}':
+        'Si imposta con: {command}',
+    'Complete.':
+        'Completa.',
+    'the notes folder is not a Git repository':
+        'la cartella delle note non è un repository Git',
+    'the notes server is not part of this installation':
+        'il server delle note non fa parte di questa installazione',
+    'the assistants are not connected to it':
+        'gli assistenti non sono collegati',
+    'the server is not connected yet':
+        'il server non è ancora collegato',
+    'the server address {name}':
+        "l'indirizzo del server {name}",
+    "this computer's token {name}":
+        'il token di questo computer {name}',
+    'minimal, on this computer':
+        'minimale, su questo computer',
+    'with a server':
+        'con server',
+    'company':
+        'aziendale',
+    'not set up':
+        'non impostata',
+    'The memory stays on this computer, in {vault}: every assistant writes into it. No server and no Docker.':
+        'La memoria resta su questo computer, in {vault}: ci scrivono tutti gli assistenti. Niente server e niente Docker.',
+    "This computer is '{computer}' (role: {role}). Memory spaces: {spaces}.":
+        "Questo computer è '{computer}' (ruolo: {role}). Spazi di memoria: {spaces}.",
+    'Your notes stay on this computer too: they become the content of the common space once you push them to the server.':
+        'Le tue note restano anche qui: diventano il contenuto dello spazio comune quando le invii al server.',
+    'This computer stops using the server {url}. Nothing on the server is touched.':
+        'Questo computer smette di usare il server {url}. Sul server non si tocca niente.',
+    "Only while the server's memory is still empty: your notes become the common space. Never force the push.":
+        "Solo finché la memoria del server è vuota: le tue note diventano lo spazio comune. Non forzare mai l'invio.",
+    "After the push: this computer takes the server's copy as the true one.":
+        "Dopo l'invio: questo computer prende per vera la copia del server.",
+    "Type this computer's token for the server. It needs the 'age' program.":
+        "Scrivi il token di questo computer per il server. Serve il programma 'age'.",
+    'Until your server is ready the memory stays on this computer, in {vault}.':
+        'Finché il server non è pronto la memoria resta su questo computer, in {vault}.',
+    'The memory lives on the server {url}. Its address goes into the variable {name}.':
+        "La memoria vive sul server {url}. L'indirizzo va nella variabile {name}.",
+    'The token is typed by you at this keyboard: this installation never asks for it.':
+        "Il token lo scrivi tu a questa tastiera: l'installazione non lo chiede mai.",
+    'Run it on the server, then open the tunnel from this computer: ssh -L 127.0.0.1:8081:127.0.0.1:8081 USER@SERVER -N':
+        'Eseguilo sul server, poi apri il tunnel da questo computer: ssh -L 127.0.0.1:8081:127.0.0.1:8081 USER@SERVER -N',
+    'When the server answers, run this on each computer.':
+        'Quando il server risponde, eseguilo su ogni computer.',
+    'whose address is already set':
+        'il cui indirizzo è già impostato',
+    'The memory starts and offers {count} tools.':
+        'La memoria si avvia e offre {count} strumenti.',
+    'The memory of this computer: its form and whether it answers':
+        'La memoria di questo computer: la sua forma e se risponde',
+    'The form of the memory, what is missing, and a real start of it':
+        'La forma della memoria, cosa manca, e un avvio vero',
+    'The memory did not start: {error}':
+        'La memoria non si è avviata: {error}',
+    "Run 'nexgen doctor', then try again.":
+        "Esegui 'nexgen doctor', poi riprova.",
+    'Memory spaces written in {path}.':
+        'Spazi di memoria scritti in {path}.',
+    'The memory spaces already say this: nothing changed.':
+        'Gli spazi di memoria dicono già così: non è cambiato niente.',
+    "The memory spaces know this computer as '{name}', its hostname.":
+        "Gli spazi di memoria conoscono questo computer come '{name}', il suo hostname.",
+    'Leave out --computer-name, or pass {name}.':
+        'Togli --computer-name, oppure passa {name}.',
+    "Company only: this computer's hostname, as a check":
+        "Solo azienda: l'hostname di questo computer, come controllo",
+    "The space '{name}' already exists: whoever runs the company decides who gets it.":
+        "Lo spazio '{name}' esiste già: chi lo riceve lo decide chi gestisce l'azienda.",
+    "First write the role '{role}' under 'roles:' in {path}, then run this.":
+        "Prima scrivi il ruolo '{role}' sotto 'roles:' in {path}, poi esegui questo.",
+    'a valid spaces registry':
+        'un registro degli spazi valido',
+    'the spaces registry':
+        'il registro degli spazi',
+    "this computer's role '{role}'":
+        "il ruolo '{role}' di questo computer",
+    'Memory: here is what I will do':
+        'Memoria: ecco cosa farò',
+    'The memory':
+        'La memoria',
+    'Go ahead?':
+        'Procedo?',
+    'Nothing was written.':
+        'Non è stato scritto niente.',
+    "The company's spaces are worked out once the engine's libraries are installed.":
+        "Gli spazi dell'azienda vengono calcolati dopo l'installazione delle librerie del motore.",
     # Local models served by llama.cpp.
     '{count} local models declared, {running} answer and fit the card together':
         '{count} modelli locali dichiarati, {running} rispondono e stanno insieme sulla scheda',

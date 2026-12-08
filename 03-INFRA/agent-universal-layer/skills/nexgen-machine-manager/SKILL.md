@@ -15,7 +15,7 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 
 | The person asks | You run |
 |---|---|
-| set this machine up for the first time | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes |
+| set this machine up for the first time, or its memory (here, a server, a company; does it work) | `nexgen init --dry-run --json`, then `nexgen init --yes --json` after a yes; the memory: add `nexgen init --memory local` (or `--memory server --server-url <address>`, `--memory new-server`, `--for company`), check with `nexgen memory status --json`; its token is typed at the keyboard |
 | status, health, what is out of line | `nexgen doctor --json --summary` (the full list: `nexgen doctor --json`); `nexgen plan --json`; to repair what it can: `nexgen doctor --fix --dry-run --json`, then `nexgen doctor --fix --json` after a yes |
 | align this machine | `nexgen sync --dry-run --json`, then `nexgen sync --json` after a yes |
 | clear the table, clean up the finished workspaces | `nexgen orca clean --json` (say what can go and what stays, and why), then `nexgen orca clean --apply --json` after a yes |

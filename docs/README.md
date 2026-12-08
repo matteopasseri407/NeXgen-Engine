@@ -4,7 +4,7 @@
 
 Start at the top. Each page is short and written for a person, not for a developer.
 
-1. [First start](first-start.md): install, one question, then write to your bot.
+1. [First start](first-start.md): install, choose where the memory lives, then write to your bot.
 2. [Every day, from the phone](daily-use.md): what to ask the bot, with example sentences and the command it runs.
 3. [Updating](updating.md): the engine, skills and servers made by others, approving, going back.
 4. [Team and company](team.md): the roles, setting up a company, who may read what in the Vault.

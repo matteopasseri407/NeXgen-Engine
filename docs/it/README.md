@@ -4,7 +4,7 @@
 
 Parti dall'alto. Ogni pagina è corta ed è scritta per una persona, non per uno sviluppatore.
 
-1. [Primo avvio](first-start.md): installare, una domanda, poi scrivere al tuo bot.
+1. [Primo avvio](first-start.md): installare, scegliere dove vive la memoria, poi scrivere al tuo bot.
 2. [Ogni giorno, dal telefono](daily-use.md): cosa chiedere al bot, con frasi di esempio e il comando che lancia.
 3. [Aggiornare](updating.md): il motore, le skill e i server fatti da altri, approvare, tornare indietro.
 4. [Squadra e azienda](team.md): i ruoli, mettere su un'azienda, chi può leggere cosa nel Vault.
