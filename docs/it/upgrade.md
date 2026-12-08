@@ -209,6 +209,10 @@ Due cose restano manuali, e il doctor lo dice invece di far finta del contrario.
 dichiari il loro commit, quindi una release che li tocca è ancora segnalata da `CHANGELOG.md` e distribuita rieseguendo
 `bootstrap-vps.sh`; e un server il cui container è stato costruito da una copia del sorgente fuori dal checkout nomina
 quella cartella una volta con `NEXGEN_VAULT_MCP_SRC`, che il deploy riaggiorna dall'albero del motore a ogni esecuzione.
+Quella copia (data anche con `--source <cartella>`) tiene il suo file compose: il sorgente va nel contesto di build che
+il file dichiara, si usa il `.env` accanto al file quando c'è, e il deploy fallisce se poi il server dichiara un commit
+diverso da quello appena costruito, o nessuno. Un file compose tuo deve quindi passare l'argomento di build
+`NEXGEN_ENGINE_COMMIT`.
 
 Un'installazione Local-Only non ha niente di tutto questo: nessuna VPS, nessun `deploy/`, niente da aggiornare due
 volte.

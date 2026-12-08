@@ -225,6 +225,73 @@ def test_a_copy_elsewhere_is_refreshed_from_the_engine_tree(tmp_path: Path):
     assert not (result.backup / "Dockerfile").exists()
 
 
+def _installation(tmp_path: Path, context: str = "../..") -> tuple[Path, Path]:
+    """A server's own folder: its compose file two levels down, its `.env` beside it, built from `context`."""
+    root = tmp_path / "server"
+    stack = root / "examples" / "host"
+    stack.mkdir(parents=True)
+    (root / "src" / "vault_mcp_server").mkdir(parents=True)
+    (root / "src" / "vault_mcp_server" / "__init__.py").write_text("old\n", encoding="utf-8")
+    (root / "notes.txt").write_text("the server's own\n", encoding="utf-8")
+    (stack / "docker-compose.yml").write_text(
+        f"services:\n  vault-mcp:\n    build:\n      context: {context}\n", encoding="utf-8")
+    (stack / ".env").write_text("VAULT_LIBRARY_TOKEN=its-own\n", encoding="utf-8")
+    return root, stack
+
+
+def _says(monkeypatch: pytest.MonkeyPatch, commit: str) -> None:
+    monkeypatch.setattr(probe, "get_json", lambda url, **_: ({"engine_commit": commit}, ""))
+
+
+@pytest.mark.parametrize("context", ["../..", "${BUILD_ROOT:-../..}"])
+def test_the_source_goes_to_the_folder_the_compose_file_builds_from(tmp_path: Path, monkeypatch, context):
+    root, stack = _installation(tmp_path, context)
+    runner, tokens = FakeRunner(), []
+    _says(monkeypatch, SHORT)
+
+    result = _deploy(tmp_path, source=stack, runner=runner,
+                     probe_fn=lambda url, *, token, timeout: tokens.append(token) or list(TOOLS))
+
+    assert "__version__" in (root / "src" / "vault_mcp_server" / "__init__.py").read_text(encoding="utf-8")
+    assert not (stack / "src").exists() and result.source == root.resolve()
+    assert (result.backup / "src" / "vault_mcp_server" / "__init__.py").read_text(encoding="utf-8") == "old\n"
+    assert not (result.backup / "notes.txt").exists()
+    composed = [call for call in runner.calls if call[:2] == ["docker", "compose"]]
+    assert composed and all(call[2:4] == ["--env-file", str(stack.resolve() / ".env")] for call in composed)
+    assert tokens == ["its-own"]
+
+
+@pytest.mark.parametrize("said", ["fedcba987", ""])
+def test_a_server_that_does_not_say_the_commit_just_built_is_not_a_success(tmp_path: Path, monkeypatch, said):
+    _, stack = _installation(tmp_path)
+    _says(monkeypatch, said)
+
+    with pytest.raises(vault_mcp.DeployError) as caught:
+        _deploy(tmp_path, source=stack)
+
+    assert SHORT in str(caught.value) and (said or "no commit") in str(caught.value)
+    assert "\n" not in str(caught.value)
+
+
+def test_a_failed_build_restores_the_folder_it_was_built_from(tmp_path: Path):
+    root, stack = _installation(tmp_path)
+
+    with pytest.raises(vault_mcp.DeployError):
+        _deploy(tmp_path, source=stack, runner=FakeRunner(fail="build"))
+
+    assert (root / "src" / "vault_mcp_server" / "__init__.py").read_text(encoding="utf-8") == "old\n"
+
+
+def test_a_build_context_that_is_no_folder_is_refused_before_anything_runs(tmp_path: Path):
+    _, stack = _installation(tmp_path, "../../absent")
+    runner = FakeRunner()
+
+    with pytest.raises(vault_mcp.NotDeployedHere, match="absent"):
+        _deploy(tmp_path, source=stack, runner=runner)
+
+    assert runner.calls == []
+
+
 def test_a_copy_without_its_compose_file_is_refused(tmp_path: Path):
     copy = tmp_path / "nowhere"
     copy.mkdir()

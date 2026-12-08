@@ -2357,8 +2357,6 @@ MESSAGES: dict[str, str] = {
         'Smetti di prendere un modulo esterno su questa macchina',
     'The CLI whose live config to read':
         "L'assistente di cui leggere la configurazione viva",
-    "The directory the container is built from, when it is not this engine's own deploy/vault-mcp":
-        'La cartella da cui si costruisce il contenitore, se non è il deploy/vault-mcp del motore',
     "The engine's modules: what is installed where":
         'I moduli del motore: cosa è installato dove',
     'The neighbourhood of one note instead of the whole map':
@@ -4019,6 +4017,16 @@ MESSAGES: dict[str, str] = {
         '{bot}: il suo file di OpenCode è vecchio, lancia `nexgen sync`',
     '{bot}: if its chat says "model not found", choose {model} or {short} in Orca':
         '{bot}: se la sua chat dice «model not found», in Orca scegli {model} o {short}',
+    "The folder of your own compose file; the source goes where that file builds from":
+        "La cartella del tuo file compose; il sorgente va dove quel file costruisce",
+    "{compose} could not be read ({error})":
+        "{compose} non si legge ({error})",
+    "{compose} builds from '{context}', which is not a folder here":
+        "{compose} costruisce da '{context}', che qui non è una cartella",
+    "{service} answers but names {said}, not the commit {commit} just built: check what {compose} builds":
+        "{service} risponde ma dichiara {said}, non il commit {commit} appena costruito: controlla cosa costruisce {compose}",
+    "no commit":
+        "nessun commit",
     'Out of quota when any window reaches this percent (default: 95)':
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':
