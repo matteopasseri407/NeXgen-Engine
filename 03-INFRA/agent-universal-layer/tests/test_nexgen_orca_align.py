@@ -1,4 +1,4 @@
-"""`orca.yaml` against a pretend Orca: what differs here, what `orca apply` runs and what it leaves to a person."""
+"""`orca.yaml` against a pretend Orca: what differs here, what `orca apply` offers and what it leaves to a person."""
 # ruff: noqa: F811
 from __future__ import annotations
 
@@ -19,12 +19,9 @@ from nexgen_core import doctor_registry, orca_align, orca_wanted  # noqa: E402
 from nexgen_core.checks import orca_checks  # noqa: E402
 from nexgen_core.cli import engine  # noqa: E402
 
-ENGINE_ROOT = Path(__file__).resolve().parents[3]
-
 HOME_WITH_THREE_PCS = """\
 schema_version: 1
 plugins:
-  local.nexgen: {source: engine}
   acme.dusk: {}
   acme.notes: {source: acme/notes-panel, version: 1.4.0}
   acme.gpu: {computers: [pc-3]}
@@ -64,7 +61,7 @@ def fleet(world, monkeypatch):
     monkeypatch.setattr(socket, "gethostname", lambda: "pc-1")
     _write(world, HOME_WITH_THREE_PCS)
     world.set(plugins=[_plugin("acme.notes", "1.3.0"), _plugin("someone.extra"),
-                       _plugin("stablyai.theme", bundled=True), _plugin("local.draft", isDev=True)],
+                       _plugin("stablyai.theme", bundled=True), _plugin("local.draft", isDev=True), _plugin("local.nexgen", "0.0.1")],
               bots=[{"name": "Night watch", "agent": "claude", "specialty": "Checks."},
                     {"name": "Old bot", "agent": "claude", "specialty": "Old."},
                     {"name": "Elsewhere", "agent": "claude", "server": {"name": "vps"}},
@@ -78,33 +75,30 @@ def test_plan_says_what_is_missing_extra_and_different_on_this_computer(fleet, c
     alignment = out["alignment"]
     assert code == 0 and alignment["computer"] == "pc-1" and alignment["aligned"] is False
     assert {i["id"]: (i["state"], i["who"]) for i in alignment["differences"]} == {
-        "local.nexgen": ("missing", "engine"), "acme.dusk": ("missing", "engine"),
-        "acme.notes": ("version", "engine"), "someone.extra": ("extra", "person"),
+        "acme.dusk": ("missing", "person"),
+        "acme.notes": ("version", "person"), "someone.extra": ("extra", "person"),
         "Reviewer": ("missing", "bot"), "Night watch": ("agent", "person"), "Old bot": ("extra", "person")}
     items = _by_id(alignment["differences"])
+    assert "local.nexgen" not in items  # the older engine panel is `orca_panel`'s to report, not this list's
     assert items["acme.notes"]["command"] == "orca plugin install acme/notes-panel --ref v1.4.0"
     assert items["acme.dusk"]["command"] == "orca plugin install acme.dusk"
-    assert items["local.nexgen"]["command"] == f"orca plugin install {(ENGINE_ROOT / 'orca-plugin').as_posix()}"
     assert items["Reviewer"]["command"] == (
         "orca bot create --offer --name Reviewer --purpose 'Reads pull requests and reports risks.' "
         "--agent claude --does 'Model: sonnet. Skills: vault-save.' --json")
     assert "steps" in out  # the checklist the command already printed is still there
 
 
-def test_apply_runs_what_needs_no_person_and_never_approves_or_removes(fleet, capsys):
-    fleet.set(plugins=[_plugin("someone.extra")], bots=[], needs_approval=["acme/notes-panel"])
+def test_apply_offers_bots_and_never_installs_updates_or_enables_a_plugin(fleet, capsys):
+    fleet.set(plugins=[_plugin("someone.extra")], bots=[])
 
     code, out = _found(fleet, capsys, "orca", "apply", "--json")
 
     results = _by_id(out["results"])
     assert code == 0 and out["changed"] is True
-    assert results["acme.dusk"]["status"] == "done"
-    assert results["acme.notes"]["status"] == "approval"
+    assert {results[i]["status"] for i in ("acme.dusk", "acme.notes", "someone.extra")} == {"left"}
     assert results["acme.notes"]["command"] == "orca plugin install acme/notes-panel --ref v1.4.0"
     assert results["Reviewer"]["status"] == "offered"
-    assert results["someone.extra"]["status"] == "left"
-    calls = fleet.calls()
-    assert not any("--approve" in c or "uninstall" in c or "disable" in c for c in calls)
+    assert [c for c in fleet.calls() if c[:1] == ["plugin"] and c[1] != "list"] == []
     assert all("--offer" in c for c in fleet.creates())
 
 
@@ -116,16 +110,25 @@ def test_apply_dry_run_runs_nothing(fleet, capsys):
     assert not fleet.creates() and not [c for c in fleet.calls() if c[:2] == ["plugin", "install"]]
 
 
-def test_apply_outside_a_bot_chat_prints_the_offer_instead_and_a_failure_is_reported(fleet, capsys):
-    fleet.set(plugins=[], bots=[], create="refuse", broken=["acme.dusk"])
+def test_apply_outside_a_bot_chat_prints_the_offer_instead(fleet, capsys):
+    fleet.set(plugins=[], bots=[], create="refuse")
+
+    code, out = _found(fleet, capsys, "orca", "apply", "--json")
+
+    results = _by_id(out["results"])
+    assert code == 0 and out["changed"] is False
+    assert results["Reviewer"]["status"] == "refused" and results["Reviewer"]["command"].startswith("orca bot create --offer")
+    assert len(fleet.creates()) == 1
+
+
+def test_an_offer_orca_cannot_take_is_reported_as_a_failure(fleet, capsys):
+    fleet.set(plugins=[], bots=[], create="fail")
 
     code, out = _found(fleet, capsys, "orca", "apply", "--json")
 
     results = _by_id(out["results"])
     assert code == 1 and out["ok"] is False
-    assert (results["acme.dusk"]["status"], results["acme.dusk"]["message"]) == ("failed", "Git cannot read it.")
-    assert results["Reviewer"]["status"] == "refused" and results["Reviewer"]["command"].startswith("orca bot create --offer")
-    assert len(fleet.creates()) == 1
+    assert (results["Reviewer"]["status"], results["Reviewer"]["message"]) == ("failed", "The runtime is busy.")
 
 
 def test_a_disabled_or_pending_plugin_is_told_apart(world, capsys):
@@ -136,7 +139,7 @@ def test_a_disabled_or_pending_plugin_is_told_apart(world, capsys):
     _, out = _found(world, capsys, "orca", "plan", "--json")
 
     assert {i["id"]: (i["state"], i["who"]) for i in out["alignment"]["differences"]} == {
-        "a.off": ("disabled", "engine"), "a.waiting": ("disabled", "person"), "a.bad": ("broken", "person")}
+        "a.off": ("disabled", "person"), "a.waiting": ("disabled", "person"), "a.bad": ("broken", "person")}
 
 
 def test_a_company_gives_plugins_by_the_roles_of_the_spaces_registry(world, capsys, monkeypatch):
@@ -161,6 +164,7 @@ def test_a_company_gives_plugins_by_the_roles_of_the_spaces_registry(world, caps
     ("plugins:\n  a.b: {source: 'https://user:pw@host/r.git'}\n", "looks like a secret"),
     ("bots:\n  X: {purpose: 'a & calc'}\n", "cannot be handed to Orca safely"),
     ("plugins:\n  a.b: {source: --approve}\n", "cannot be handed to Orca safely"),
+    ("plugins:\n  local.nexgen: {}\n", "leave it out"),
 ])
 def test_a_wrong_file_is_refused_with_its_line(text, said):
     with pytest.raises(orca_wanted.OrcaFileError, match=said) as caught:

@@ -3416,12 +3416,15 @@ MESSAGES: dict[str, str] = {
     "Orca's plugins and bots here match orca.yaml.": 'Plugin e bot di Orca qui corrispondono a orca.yaml.',
     'Orca on this computer differs from orca.yaml: {counts}.': 'Orca su questo computer è diverso da orca.yaml: {counts}.',
     "Run 'nexgen orca plan' to see each one, then 'nexgen orca apply'.": "Esegui 'nexgen orca plan' per vederli, poi 'nexgen orca apply'.",
-    'Orca asks a person to approve it on this computer: run the command, read what it grants.': 'Orca chiede che una persona lo approvi su questo computer: esegui il comando e leggi cosa concede.',
     'The card is in the chat: the person presses Create.': 'La scheda è in chat: la persona preme Create.',
     'This Vault has no orca.yaml, so there is nothing to align.': "Questo Vault non ha orca.yaml, quindi non c'è niente da allineare.",
-    'Orca could not run every command.': 'Orca non è riuscito a eseguire tutti i comandi.',
+    'Orca could not take every offer.': 'Orca non è riuscito a prendere tutte le proposte.',
+    "'{key}' is the engine's own panel": "'{key}' è il pannello del motore",
+    "leave it out: 'nexgen orca plan' and 'nexgen doctor' already follow its version":
+        "toglilo: 'nexgen orca plan' e 'nexgen doctor' ne seguono già la versione",
     "Read the message of each failed entry, then run 'nexgen orca apply' again.": "Leggi il messaggio di ogni voce fallita, poi esegui di nuovo 'nexgen orca apply'.",
-    "Bring Orca's plugins and bots here to what orca.yaml wants, as far as no person is needed": 'Porta plugin e bot di Orca qui a quanto chiede orca.yaml, per quanto non serva una persona',
+    'Offer the bots orca.yaml wants here and print the commands that stay with a person':
+        'Propone i bot che orca.yaml vuole qui e stampa i comandi che restano a una persona',
     'The Orca service has its own configuration folder, and its bots find there what you have.': 'Il servizio Orca ha una sua cartella di configurazione, e i suoi bot ci trovano quello che hai tu.',
     'The Orca service ({unit}) keeps its configuration in {service}, not in {user}, so its bots do not see: {names}.': 'Il servizio Orca ({unit}) tiene la configurazione in {service}, non in {user}, quindi i suoi bot non vedono: {names}.',
     'Run: {commands}. Then start a new bot chat.': 'Esegui: {commands}. Poi apri una nuova chat del bot.',

@@ -6,7 +6,8 @@ One job: turn the file beside the MCP manifest into `Wanted`, or raise naming th
 An Orca account copies nothing between computers, so the Vault carries the list. It carries no bot memory (that
 stays on each computer) and no secret. `computers` are computer names; `roles` are the roles `spaces.yaml`
 assigns, or `server` and `workstation` as `nexgen role set` records them. With neither, an entry is for every
-computer. A section that is absent is not managed; an unknown key is an error, never skipped.
+computer. A section that is absent is not managed; an unknown key is an error, never skipped. The engine's own
+panel does not go here: `orca_panel` follows its version for `orca plan` and the doctor.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from nexgen_core import orca_panel
 from nexgen_core import roles as machine_roles
 from nexgen_core.i18n import t
 from nexgen_core.paths import mcp_manifest
@@ -40,7 +42,7 @@ class OrcaFileError(SpacesError):
 @dataclass(frozen=True)
 class Plugin:
     key: str  #: as `orca plugin list` prints it: `<publisher>.<id>`
-    source: str  #: what `orca plugin install` takes, or `engine` for this engine's own panel
+    source: str  #: what `orca plugin install` takes
     version: str
     computers: tuple[str, ...] = ()
     roles: tuple[str, ...] = ()
@@ -104,6 +106,10 @@ def _target(check: _Check, raw: dict, where: tuple, known_roles: set[str]) -> tu
 def _plugin(check: _Check, key: str, raw, known_roles: set[str]) -> Plugin:
     where = ("plugins", key)
     _safe(check, key, where)
+    panel = orca_panel.own()
+    if panel and orca_panel.is_panel(key, panel):
+        check.add(where, t("'{key}' is the engine's own panel", key=key),
+                  t("leave it out: 'nexgen orca plan' and 'nexgen doctor' already follow its version"))
     raw = check.mapping(raw, where, _PLUGIN)
     computers, roles = _target(check, raw, where, known_roles)
     return Plugin(key, _text(check, raw, "source", where) or key,

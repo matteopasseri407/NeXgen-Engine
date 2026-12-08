@@ -4,9 +4,9 @@ nexgen: one-job reason="compare what orca.yaml wants on this computer with what 
 One job: read Orca with its public commands (`plugin list`, `bot list`) and return one `Difference` per plugin or
 bot that is missing, extra or not as declared. Nothing here writes.
 
-`who` says who can close it: `engine` (`orca apply` runs the command, and Orca itself stops when a plugin that
-runs code needs approval), `bot` (an offer card, which Orca accepts from a bot's chat only) or `person`. The
-engine never carries an approval fingerprint and never removes anything.
+`who` says who can close it: `bot` (an offer card, which Orca accepts from a bot's chat only) or `person`. Every
+plugin difference is a person's: installing, updating or enabling a plugin is their approval. The engine's own
+panel is left to `orca_panel`, and nothing is ever removed.
 """
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from nexgen_core.checks.orca_checks import _json
 from nexgen_core.config import ConfigError
 from nexgen_core.i18n import t
 from nexgen_core.orca_wanted import Bot, Plugin, Wanted
-from nexgen_core.paths import resolve_engine_root
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.spaces import node
 
@@ -35,7 +34,7 @@ class Difference:
     kind: str  #: `plugin` or `bot`
     id: str
     state: str  #: `missing`, `extra`, `version`, `disabled`, `broken` or `agent`
-    who: str  #: `engine`, `bot` or `person`
+    who: str  #: `bot` or `person`
     argv: tuple[str, ...] = ()
     note: str = ""
 
@@ -58,46 +57,34 @@ class Alignment:
                 "differences": [d.to_dict() for d in self.differences]}
 
 
-def _engine_panel() -> Path:
-    return resolve_engine_root().parent / orca_panel.PLUGIN_DIRNAME
-
-
 def _is_folder(source: str) -> bool:
     return source.startswith(("/", ".", "~")) or bool(re.match(r"[A-Za-z]:[\\/]", source))
 
 
 def _install(plugin: Plugin) -> tuple[str, ...]:
     """The `orca plugin install` that brings this plugin, at its version when the source can be pinned."""
-    source = _engine_panel().as_posix() if plugin.source == "engine" else plugin.source
+    source = plugin.source
     command = ("orca", "plugin", "install", source)
     pinnable = "/" in source and not _is_folder(source) and "#" not in source and "@" not in source.rsplit("/", 1)[-1]
     return (*command, "--ref", f"v{plugin.version}") if plugin.version and pinnable else command
-
-
-def _wanted_version(plugin: Plugin) -> str:
-    """The declared version; for the engine's own panel, the one its folder carries."""
-    if plugin.version or plugin.source != "engine":
-        return plugin.version
-    panel = orca_panel.shipped(_engine_panel())
-    return panel.version if panel else ""
 
 
 def _plugin_difference(plugin: Plugin, have: dict | None) -> Difference | None:
     """What separates one wanted plugin from what Orca lists under its key."""
     key = plugin.key
     if have is None:
-        return Difference("plugin", key, "missing", "engine", _install(plugin))
-    wanted, installed = _wanted_version(plugin), str(have.get("version") or "")
+        return Difference("plugin", key, "missing", "person", _install(plugin))
+    wanted, installed = plugin.version, str(have.get("version") or "")
     if wanted and installed != wanted:
         # A catalog install moves with `update`; a folder or a tag is installed again from the declared source.
         source = plugin.source
-        reinstall = source == "engine" or _is_folder(source) or "/" in source
+        reinstall = _is_folder(source) or "/" in source
         command = _install(plugin) if reinstall else ("orca", "plugin", "update", key)
-        return Difference("plugin", key, "version", "engine", command,
+        return Difference("plugin", key, "version", "person", command,
                           t("Here {installed}, wanted {wanted}.", installed=installed or "?", wanted=wanted))
     status = have.get("status")
     if status == "disabled":
-        return Difference("plugin", key, "disabled", "engine", ("orca", "plugin", "enable", key))
+        return Difference("plugin", key, "disabled", "person", ("orca", "plugin", "enable", key))
     if status == "pending" or have.get("needsReconsent") is True:
         return Difference("plugin", key, "disabled", "person", ("orca", "plugin", "enable", key),
                           t("It waits for a person's approval on this computer."))
@@ -110,9 +97,11 @@ def _plugin_differences(wanted: list[Plugin], listed: list[dict]) -> list[Differ
     have = {str(p.get("pluginKey")): p for p in listed}
     found = [d for plugin in wanted if (d := _plugin_difference(plugin, have.get(plugin.key)))]
     keys = {plugin.key for plugin in wanted}
+    panel = orca_panel.own()  # its version is `orca_panel`'s to follow, so here it is never extra
     found += [Difference("plugin", key, "extra", "person", ("orca", "plugin", "uninstall", key),
                          t("Not in orca.yaml for this computer: keep it by adding it there, or remove it."))
-              for key, p in have.items() if key not in keys and not p.get("bundled") and not p.get("isDev")]
+              for key, p in have.items() if key not in keys and not p.get("bundled") and not p.get("isDev")
+              and not (panel and orca_panel.is_panel(key, panel))]
     return found
 
 

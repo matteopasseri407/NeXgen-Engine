@@ -38,19 +38,14 @@ elif args[:2] == ["bot", "create"]:
     if scenario.get("create") == "refuse":
         print(json.dumps({"ok": False, "error": {"code": "invalid_argument", "message": "Run this from a bot's chat."}}))
         sys.exit(1)
+    if scenario.get("create") == "fail":
+        print(json.dumps({"ok": False, "error": {"code": "runtime_error", "message": "The runtime is busy."}}))
+        sys.exit(1)
     ok({"offered": True})
 elif args[:2] == ["automations", "list"]:
     ok({"automations": scenario.get("automations", [])})
 elif args[:2] == ["plugin", "list"]:
     ok({"plugins": scenario.get("plugins", [])})
-elif args[:1] == ["plugin"] and args[1] in ("install", "update", "enable"):
-    if args[2] in scenario.get("needs_approval", []):
-        print(json.dumps({"ok": False, "error": {"code": "approval_required", "message": "Approval needed."}}))
-        sys.exit(3)
-    if args[2] in scenario.get("broken", []):
-        print(json.dumps({"ok": False, "error": {"code": "git_auth_failed", "message": "Git cannot read it."}}))
-        sys.exit(1)
-    ok({"installed": args[2]})
 else:
     sys.exit(2)
 '''

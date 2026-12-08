@@ -1,26 +1,20 @@
-# nexgen: one-job reason="the two verbs on this computer's Orca: list what is left or differs, and close what needs no person"
+# nexgen: one-job reason="the two verbs on this computer's Orca: list what is left or differs, and offer the missing bots"
 """The verbs `nexgen orca plan` and `nexgen orca apply`.
 
 One job: print the steps `orca_plan` builds and the differences from `orca.yaml` `orca_align` finds, and on
-`apply` run the commands that need no person. `plan` never writes. `apply` never passes an approval to Orca,
-never removes anything, and hands bots over as offer cards only; what is left it prints as exact commands.
+`apply` hand the missing bots to Orca as offer cards. `plan` never writes. `apply` runs no plugin command and
+removes nothing; what is left it prints as exact commands.
 """
 from __future__ import annotations
 
 import json
-import subprocess
 
 from nexgen_core import orca_align, orca_panel, orca_plan, team_plan
 from nexgen_core.cli.team_cmds import _hand_to_orca, orca_json
 from nexgen_core.config import ConfigError
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data
-from nexgen_core.processes import no_window_kwargs
 from nexgen_core.team_roles import TeamError, load_team, team_dir
-
-INSTALL_TIMEOUT_SECONDS = 180  #: an install clones a repository
-APPROVAL_EXIT_CODE = 3  #: `orca plugin` says a person has to approve; nothing was written
-
 
 def _alignment():
     """(the alignment or None without `orca.yaml`, the error text of a file that cannot be used)."""
@@ -91,51 +85,30 @@ def cmd_orca_plan(args) -> int:
     return 0
 
 
-def _run_plugin(argv: tuple[str, ...], binary: str) -> tuple[str, str]:
-    """Run one plugin command without an approval: `done`, `approval` or `failed`, and what Orca said."""
-    try:
-        done = subprocess.run([binary, *argv[1:], "--json"], capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=INSTALL_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL,
-                              check=False, **no_window_kwargs())
-    except (OSError, subprocess.SubprocessError) as exc:
-        return "failed", str(exc)
-    if done.returncode == APPROVAL_EXIT_CODE:
-        return "approval", t("Orca asks a person to approve it on this computer: run the command, read what it grants.")
-    if done.returncode == 0:
-        return "done", ""
-    try:
-        said = json.loads(done.stdout)["error"]["message"]
-    except (ValueError, KeyError, TypeError):  # nexgen: allow reason="a reply that is not the error object is shown as text"
-        said = f"{done.stdout} {done.stderr}"
-    return "failed", " ".join(str(said).split())[:200]
-
-
 def _apply(found, dry_run: bool) -> list[dict]:
-    """One result per difference: `done`, `offered`, `would-run`, `approval`, `refused`, `failed` or `left`."""
+    """One result per difference: `offered`, `would-run`, `refused`, `failed` or `left`."""
     results, offers_refused = [], False
     for difference in found.differences:
         item = {**difference.to_dict(), "status": "left", "message": ""}
         results.append(item)
-        if difference.who == "person" or (difference.who == "bot" and offers_refused):
+        if difference.who != "bot" or offers_refused:
             continue
         if dry_run:
             item["status"] = "would-run"
-        elif difference.who == "engine":
-            item["status"], item["message"] = _run_plugin(difference.argv, found.binary)
+            continue
+        item["status"], said = _hand_to_orca(list(difference.argv), found.binary)
+        if item["status"] == "offered":
+            item["message"] = t("The card is in the chat: the person presses Create.")
+        elif item["status"] == "refused":
+            offers_refused = True
+            item["message"] = t("Orca refused: an offer can only be made from a bot's chat. It has to be run from a bot, in chat.")
         else:
-            item["status"], said = _hand_to_orca(list(difference.argv), found.binary)
-            if item["status"] == "offered":
-                item["message"] = t("The card is in the chat: the person presses Create.")
-            elif item["status"] == "refused":
-                offers_refused = True
-                item["message"] = t("Orca refused: an offer can only be made from a bot's chat. It has to be run from a bot, in chat.")
-            else:
-                item["message"] = " ".join(said.split())[:200]
+            item["message"] = " ".join(said.split())[:200]
     return results
 
 
 def cmd_orca_apply(args) -> int:
-    """Close what needs no person; print the exact command for the rest."""
+    """Offer the missing bots; print the exact command for the rest."""
     from nexgen_core.cli import machine_out
 
     found, error = _alignment()
@@ -160,10 +133,10 @@ def cmd_orca_apply(args) -> int:
         return 1 if silent else 0
     results = _apply(found, args.dry_run)
     code = 1 if any(r["status"] == "failed" for r in results) else 0
-    changed = any(r["status"] in ("done", "offered") for r in results)
+    changed = any(r["status"] == "offered" for r in results)
     if args.json:
         return machine_out.finish(code, {"changed": changed, "dry_run": args.dry_run, "results": results},
-                                  error=t("Orca could not run every command."),
+                                  error=t("Orca could not take every offer."),
                                   remedy=t("Read the message of each failed entry, then run 'nexgen orca apply' again."))
     if not results:
         print(t("Orca's plugins and bots here match orca.yaml."))
@@ -187,6 +160,6 @@ def register(sub) -> None:
     q.add_argument("--json", action="store_true", help=t("Output in JSON format"))
     q.set_defaults(func=cmd_orca_plan)
 
-    q = osub.add_parser("apply", help=t("Bring Orca's plugins and bots here to what orca.yaml wants, as far as no person is needed"))
+    q = osub.add_parser("apply", help=t("Offer the bots orca.yaml wants here and print the commands that stay with a person"))
     machine_out.add_write_options(q)
     q.set_defaults(func=cmd_orca_apply)
