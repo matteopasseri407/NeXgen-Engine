@@ -18,6 +18,8 @@ SERVER_COMMANDS = (
     "git clone https://github.com/matteopasseri407/NeXgen-Engine.git && "
     "bash NeXgen-Engine/03-INFRA/deploy/bootstrap-vps.sh"
 )
+#: The file that opens the common space's write door for 15 minutes (`single-door-hook.sh`).
+COMMON_DOOR = "/opt/knowledge-vault.git/nexgen-allow-push"
 TOKEN_COMMAND = f"nexgen secret set {record.TOKEN_VARIABLE} --this-host"
 
 
@@ -75,6 +77,27 @@ def _move_notes(vault: Path) -> list[dict[str, str]]:
     ]
 
 
+def _first_notes(choice: Choice, current: record.Memory, vault: Path) -> list[dict[str, str]]:
+    """The first notes of a company computer: the common space refuses them until a person opens its door."""
+    if current.form == record.MINIMAL:
+        send, *after = _move_notes(vault)
+    else:
+        send, after = _step("first-notes", "person", "nexgen vault push",
+                            t("Within 15 minutes, only if this computer holds notes the server does not have; "
+                              "otherwise skip these three steps.")), []
+    if not choice.company:
+        return [send, *after] if current.form == record.MINIMAL else []
+    if current.form in (record.SERVER, record.COMPANY):
+        return []
+    return [
+        _step("open-door", "person", f"touch {COMMON_DOOR}",
+              t("On the server: the common space refuses a computer's first notes. This opens it for 15 minutes.")),
+        send,
+        _step("close-door", "person", f"rm {COMMON_DOOR}", t("On the server, right after the push.")),
+        *after,
+    ]
+
+
 def steps(choice: Choice, current: record.Memory, vault: Path) -> list[dict[str, str]]:
     """What is still open once the choice has been applied, in order."""
     if choice.where == choices.PREPARING:
@@ -89,6 +112,4 @@ def steps(choice: Choice, current: record.Memory, vault: Path) -> list[dict[str,
         return []
     open_steps = [_step("memory-token", "person", TOKEN_COMMAND,
                         t("Type this computer's token for the server. It needs the 'age' program."))]
-    if current.form == record.MINIMAL:
-        open_steps += _move_notes(vault)
-    return open_steps
+    return open_steps + _first_notes(choice, current, vault)

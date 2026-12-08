@@ -14,7 +14,12 @@ from pathlib import Path
 from nexgen_core import git_ops_run, secret_shapes
 from nexgen_core.git_ops_quarantine import quarantine_diverged_commits
 from nexgen_core.git_ops_remote import assert_safe_git_refs, engine_upstream_remotes
-from nexgen_core.git_ops_state import auto_commit_infra_files, get_uncommitted_files
+from nexgen_core.git_ops_state import (
+    auto_commit_infra_files,
+    get_uncommitted_files,
+    pending_changes,
+    sent_without_names,
+)
 from nexgen_core.i18n import t
 
 
@@ -80,7 +85,7 @@ def _publish_changes_impl(
         error = _converge_with_remote(repo_dir, remote, branch, files_to_commit, lh, rh, mb)
         if error is not None:
             return False, error
-        published = True
+        published = mb != lh  # a fast-forward brings commits in and sends none out
 
     mirror_notes = _push_mirrors(repo_dir, remote, branch, mirrors)
     return _publish_summary(committed or published, mirror_notes)
@@ -89,11 +94,17 @@ def _publish_changes_impl(
 def _commit_selected_work(
     repo_dir: Path, commit_msg: str | None, files_to_commit: list[str] | None,
 ) -> tuple[bool, str | None]:
-    """Stages and commits what the caller named. Returns (committed, error message or None)."""
+    """Stages and commits what the caller named, or the pending infrastructure files when no file is named.
+
+    Returns (committed, error message or None).
+    """
     if not commit_msg:
         return False, None
-    if files_to_commit:
-        add_res = git_ops_run.run_git(repo_dir, "add", "--", *files_to_commit)
+    # Only what is not in the index yet: a staged deletion has no path left to add.
+    to_add = files_to_commit or [path for path, status in pending_changes(repo_dir).items()
+                                 if status[1] != " " and sent_without_names(path, status)]
+    if to_add:
+        add_res = git_ops_run.run_git(repo_dir, "add", "--", *to_add)
         if add_res.returncode != 0:
             return False, t("git add failed: {error}", error=add_res.stderr)
 

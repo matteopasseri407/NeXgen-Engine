@@ -10,9 +10,10 @@ from collections.abc import Callable
 from nexgen_core import apply_change, deposit_env
 from nexgen_core.cli import machine_out, switch
 from nexgen_core.i18n import t
-from nexgen_core.paths import mcp_manifest, resolve_state_dir, resolve_vault_data
+from nexgen_core.paths import mcp_manifest, resolve_engine_root, resolve_state_dir, resolve_vault_data
 from nexgen_core.spaces import changes, edit, env_names, load, node
 from nexgen_core.spaces.reader import SpacesError
+from nexgen_core.vault_readonly import readonly_reason
 
 
 def registry_path():
@@ -45,12 +46,17 @@ def _align(skills: bool) -> Callable[[], dict]:
     return align
 
 
+def _publishes_here() -> bool:
+    """Whether 'nexgen vault push' works on this computer: the same question the publisher asks."""
+    return not readonly_reason(resolve_vault_data(), engine_root=resolve_engine_root())
+
+
 def apply_registry_change(args, change: Callable[[str], str], *, done: str, subject: dict, skills: bool = False) -> int:
     """Write one change of the registry, align, and say what a person still has to do."""
     path = registry_path()
     try:
         old, new = edit.write(path, change, state_dir=resolve_state_dir(), dry_run=args.dry_run)
-        steps = changes.next_steps(old, new) if new != old else []
+        steps = changes.next_steps(old, new, publishes_here=_publishes_here()) if new != old else []
     except edit.ChangeError as exc:
         return _fail(args, str(exc), exc.remedy)
     except SpacesError as exc:

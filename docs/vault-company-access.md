@@ -112,7 +112,7 @@ the branch moves forward (no rewrite, no other branch) and only files under `03-
 The other spaces take no push at all.
 
 **First alignment of a new computer** that holds notes the server does not have yet: its push is refused, and
-the refusal prints these three steps. A person does them, with a shell on the server:
+the refusal prints these three steps, and `nexgen init --for company` lists them ahead. A person does them, with a shell on the server:
 
 1. on the server: `touch <repo>.git/nexgen-allow-push`;
 2. on that computer, within 15 minutes: `nexgen vault push`;

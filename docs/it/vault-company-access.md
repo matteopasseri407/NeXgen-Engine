@@ -114,7 +114,7 @@ il ramo avanza (nessuna riscrittura, nessun altro ramo) e cambiano solo file sot
 Gli altri spazi non accettano nessun push.
 
 **Primo allineamento di un computer nuovo** che ha note che il server non ha ancora: il suo push è rifiutato,
-e il rifiuto stampa questi tre passi. Li fa una persona, con una shell sul server:
+e il rifiuto stampa questi tre passi, che `nexgen init --for company` elenca già prima. Li fa una persona, con una shell sul server:
 
 1. sul server: `touch <repo>.git/nexgen-allow-push`;
 2. su quel computer, entro 15 minuti: `nexgen vault push`;

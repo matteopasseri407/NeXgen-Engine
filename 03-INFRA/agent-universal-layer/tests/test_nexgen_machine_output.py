@@ -84,6 +84,7 @@ def _vault(tmp_path: Path, monkeypatch) -> Path:
 def test_vault_push_dry_run_lists_what_would_go_and_publishes_nothing(tmp_path, monkeypatch, capsys):
     vault = _vault(tmp_path, monkeypatch)
     (vault / "note.md").write_text("two\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(vault), "add", "note.md"], check=True)
     head = subprocess.run(["git", "-C", str(vault), "rev-parse", "HEAD"], capture_output=True, text=True).stdout
 
     code = main(["vault", "push", "--dry-run", "--json"])

@@ -13,7 +13,8 @@ import argparse
 WRITES = frozenset({
     ("sync",), ("update",), ("skills", "update"), ("mcp", "update"), ("skills", "target"), ("mcp", "target"), ("orca", "clean"),
     ("mcp", "add"), ("mcp", "remove"), ("skills", "add"), ("skills", "remove"), ("vault", "push"), ("vault", "groom"),
-    ("init",), ("local", "use"), ("local", "stop"), ("secret", "set"), ("secret", "remove"),
+    ("init",), ("local", "use"), ("local", "stop"),
+    ("local", "add"), ("local", "remove"), ("secret", "set"), ("secret", "remove"),
     ("mcp", "exposure"), ("team", "adopt"), ("orca", "apply"), ("vault", "unsaved"),
 })
 
@@ -21,6 +22,7 @@ WRITES = frozenset({
 READS = frozenset({
     ("plan",), ("doctor",), ("info",), ("skills", "list"), ("mcp", "plan"), ("team", "plan"), ("team", "offer"),
     ("orca", "plan"), ("vault", "map"), ("secret", "status"), ("secret", "list"), ("local", "status"),
+    ("local", "list"),
 })
 
 #: Visible commands that can stop and ask a person: each must offer `--yes` so nothing waits on a keyboard.
@@ -55,7 +57,7 @@ HIDDEN_READS = frozenset({
 #: The dispatcher hands these complete argument vectors to a different parser.
 EXCEPTIONS = {
     ("secret", "doctor"): "Old verb of a Vault's own manager: runs 'doctor' and 'secret status' in turn.",
-    ("local",): "The local parser's status, use and stop are checked by their own tests.",
+    ("local",): "The local parser's verbs are checked by their own tests.",
     ("release",): "Maintainer keyboard flow publishes externally and has its own resumable steps.",
     ("tool", "open"): "Launches an interactive application.",
     ("tool", "chrome"): "Retired verb: says what replaced it and exits 2, changing nothing.",

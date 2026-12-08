@@ -23,6 +23,7 @@ from nexgen_core.git_ops import (  # noqa: E402 - sys.path shim for cloned check
     publish_changes,
     resolve_remotes,
 )
+from nexgen_core.git_ops_state import pending_changes  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.lock import host_mutation  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data  # noqa: E402 - sys.path shim for cloned checkout
@@ -86,9 +87,15 @@ class Publisher:
                 files_to_commit=files,
             )
 
-            if success:
-                return 0, msg
-            return 1, msg
+            if not success:
+                return 1, msg
+            left = [] if files else sorted(pending_changes(self.vault_data))
+            if left:
+                return 1, msg + "\n" + t(
+                    "Not published, still waiting here: {files}. Publish each one by name: nexgen vault push <file>",
+                    files=", ".join(left),
+                )
+            return 0, msg
 
 
 def _build_parser() -> argparse.ArgumentParser:

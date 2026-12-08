@@ -95,5 +95,5 @@ Your bot runs these. You can run them too.
 
 ## License
 
-PolyForm Noncommercial License 1.0.0: free to use, change and self-host for noncommercial purposes. Running it as part
-of paid work is not covered, and for that [COMMERCIAL.md](COMMERCIAL.md) says what to do. The terms are in [LICENSE](LICENSE).
+PolyForm Noncommercial License 1.0.0: free to use, change and self-host for noncommercial purposes. Use inside a company
+or for paid work needs a written agreement with the author; [COMMERCIAL.md](COMMERCIAL.md) says how to ask. The terms are in [LICENSE](LICENSE).

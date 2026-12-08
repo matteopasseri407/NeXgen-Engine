@@ -74,13 +74,43 @@ def _usage(parser) -> int:
     return 0
 
 
-def _pending_files(files: list[str] | None) -> list[str]:
-    """The Vault paths git says have changes, optionally only among `files`."""
+def _pending_files(files: list[str] | None) -> dict[str, str]:
+    """The Vault paths git says have changes (optionally only among `files`), with their status letters."""
+    from nexgen_core.git_ops_state import pending_changes
+    from nexgen_core.paths import resolve_vault_data
+
+    return pending_changes(resolve_vault_data(), files)
+
+
+def _on_a_remote() -> bool:
+    """Whether the Vault's current commit is on a remote: only then was anything published."""
     from nexgen_core.git_ops import run_git
     from nexgen_core.paths import resolve_vault_data
 
-    done = run_git(resolve_vault_data(), "status", "--porcelain", *(["--", *files] if files else []))
-    return [line[3:].strip() for line in done.stdout.splitlines() if line.strip()]
+    return bool(run_git(resolve_vault_data(), "branch", "-r", "--contains", "HEAD").stdout.strip())
+
+
+def _preview_push(files: list[str] | None, as_json: bool) -> int:
+    """Say what a push would send and what it would leave here, and change nothing."""
+    from nexgen_core.cli import machine_out
+    from nexgen_core.git_ops_state import sent_without_names
+
+    pending = _pending_files(files)
+    sent = [path for path, status in pending.items() if files or sent_without_names(path, status)]
+    stay = [path for path in pending if path not in sent]
+    if as_json:
+        extra = {"would_stay": stay} if stay else {}
+        machine_out.emit({"ok": True, "changed": False, "dry_run": True, "would_publish": sent, **extra})
+        return 0
+    if not pending:
+        print(t("Nothing to publish: the Vault has no unsaved changes."))
+    if sent:
+        print(t("Would publish {count} file(s):", count=len(sent)))
+        print("\n".join(f"  {name}" for name in sent))
+    if stay:
+        print(t("Would stay here, publish by name ({count}):", count=len(stay)))
+        print("\n".join(f"  {name}" for name in stay))
+    return 0
 
 
 def cmd_push(args) -> int:
@@ -90,22 +120,18 @@ def cmd_push(args) -> int:
     files = args.files or None
     as_json = getattr(args, "json", False)
     if getattr(args, "dry_run", False):
-        pending = _pending_files(files)
-        if as_json:
-            machine_out.emit({"ok": True, "changed": False, "dry_run": True, "would_publish": pending})
-        elif pending:
-            print(t("Would publish {count} file(s):", count=len(pending)))
-            print("\n".join(f"  {name}" for name in pending))
-        else:
-            print(t("Nothing to publish: the Vault has no unsaved changes."))
-        return 0
-    before = _pending_files(files) if as_json else []
+        return _preview_push(files, as_json)
+    before = _pending_files(files) if as_json else {}
+    head = _head() if as_json else ""
     code, msg = Publisher().publish(message=args.message, files=files)
     if not as_json:
         print(msg)
         return code
+    after = _pending_files(files)
+    sent = [path for path in before if path not in after] if _on_a_remote() else []
     return machine_out.finish(
-        code, {"changed": code == 0 and bool(before), "published": before if code == 0 else [], "message": msg},
+        code, {"changed": _head() != head, "published": sent, "message": msg},
+        error=msg,
         remedy=t("Run 'nexgen doctor' to see what blocks the Vault, then run 'nexgen vault push' again."),
     )
 

@@ -13,6 +13,15 @@ of any engine release.
 ### Added
 
 - A session that passes the threshold without a Vault write is noted in a local register (date, assistant, session, folder, number of calls, where its log is; never its content). `nexgen vault unsaved` lists those sessions (`--json`) and `--done <id>` closes one; `nexgen doctor` says how many there are, and warns past 7 days.
+- Local models: declare a llama.cpp model by its fields with `nexgen local add|remove|list`; two run together only when their video memory fits.
+- Each declared llama.cpp model is a local provider in OpenCode and Codex, never the default, and `nexgen orca plan` proposes one bot per model.
+- Strata and Unsloth Studio models run with the settings saved in their own programs, started and stopped through them; the context is read from them and shown with its source.
+- `chat: opencode-adapter` (off unless declared) pins an Orca chat bot to one Strata or Unsloth model: OpenCode only carries the chat, with tools and other providers denied.
+- `nexgen doctor` checks the declared models (programs, files, ports, memory, settings that differ from the program's own) and reports a bot that says it is local without being pinned to a model of this computer: a warning until a `chat: opencode-adapter` is declared (so `nexgen update` is not undone), a failure from then on.
+
+### Changed
+
+- The licence documents (`COMMERCIAL.md`, README, `docs/team.md`) say that noncommercial use is free and that use inside a company or for paid work needs a written agreement with the author, who is contacted through the GitHub profile of the repository owner; no commercial licence is described as unavailable.
 
 ### Fixed
 
@@ -22,6 +31,16 @@ of any engine release.
 - `nexgen doctor` no longer says Codex's save reminders are fine when Codex would skip them: it checks that `Stop` and `PreCompact` were accepted in `/hooks`.
 - `nexgen doctor` runs each save reminder script, hidden and with a short limit: one that is missing or broken is reported as a fault, with `nexgen sync` as the fix.
 - The Vault briefing no longer says the session was resumed or summarized: a new session receives it too.
+- A model server started in the background opens no console window.
+- `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
+- A llama.cpp or own-command server that `nexgen local use` started and is still running after its use ended is not a doctor warning: the doctor says since when, with `nexgen local stop`.
+- `nexgen vault push` with no file now commits and sends the pending infrastructure files (a new `spaces.yaml` included), says what stays here with an error, and never reports as published what was not sent.
+- The doctor and `nexgen plan` ask one place whether a variable is here (environment or secrets deposit): a key kept only in the deposit is no longer reported missing, its server is checked again, and a missing token next to a stored address is seen.
+- The doctor tries this computer's key on every reachable HTTP connector: a wrong or revoked key is a fault of its own, with the command that stores a new one, no longer "reachable".
+- On a computer that does not publish from its copy of the Vault (the server role), `space` and `role assign` no longer ask for `nexgen vault push` there: they say to make the change on a computer that publishes.
+- A `systemctl` that refuses (daemon-reload, the timers, a missing command) is a warning in `nexgen sync` with what to do, not a ticked line.
+- `nexgen secret status` lists configuration variables apart from secrets, names the command that provides each or says there is none, and no longer reports `DEPS_WORKSPACE`, which the engine fills in itself.
+- A company setup lists ahead the three steps that let the common space take a computer's first notes, instead of leaving them to the refusal.
 
 ## [4.1.0] - 2026-12-08
 

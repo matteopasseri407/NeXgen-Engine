@@ -1,0 +1,33 @@
+"""A model server started in the background never shows a console window, not even for a moment.
+
+The owner's rule for every terminal NeXgen opens. Proved on how the process is asked to start, without
+starting one: a test that checks windows by opening processes can itself put one on the screen.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from nexgen_local import model_slot  # noqa: E402
+from nexgen_local.models_config import ModelSpec  # noqa: E402
+
+NO_WINDOW, NEW_GROUP, DETACHED, NEW_CONSOLE = 0x08000000, 0x00000200, 0x00000008, 0x00000010
+
+
+def test_a_server_started_in_the_background_shows_no_console_window(tmp_path, monkeypatch):
+    flags = model_slot._detach_kwargs(True)["creationflags"]
+    assert flags & NO_WINDOW and flags & NEW_GROUP and not flags & (DETACHED | NEW_CONSOLE)
+
+    asked: dict = {}
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, **kwargs: asked.update(kwargs))
+    model_slot._spawn(ModelSpec("quiet", ("llama-server",), None, "http://127.0.0.1:1/health", "local/quiet", "", 5))
+    expected = model_slot._detach_kwargs(model_slot.os.name == "nt")
+    assert asked.get("creationflags") == expected.get("creationflags")
+    assert asked.get("start_new_session") == expected.get("start_new_session")
+    assert asked["stdin"] == subprocess.DEVNULL and not asked.get("shell")  # no prompt to wait on, no shell window

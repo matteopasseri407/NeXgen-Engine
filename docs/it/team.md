@@ -78,7 +78,6 @@ Chi può leggere il repository del Vault o il server legge tutto quello che c'è
   la lettura sono il token di uno spazio o le regole di accesso di una stanza.
 - Senza spazi, il modello è un profilo e un Vault per persona, o per una piccola squadra che si fida del tutto: niente segreti per
   persona, niente registro per persona. Più persone su un solo server condiviso vuol dire fiducia reciproca totale. Vedi [SECURITY.it.md](../../SECURITY.it.md).
-- La licenza è PolyForm Noncommercial 1.0.0 e non si offre una licenza commerciale ([COMMERCIAL.md](../../COMMERCIAL.md)).
-  Provarlo dentro un'azienda va bene; usarlo dentro un lavoro pagato non è coperto.
+- La licenza è PolyForm Noncommercial 1.0.0: l'uso non commerciale è libero. L'uso in azienda o per un lavoro pagato richiede un accordo scritto con l'autore; per chiederlo vedi [COMMERCIAL.md](../../COMMERCIAL.md).
 - Il vecchio elenco "Team members" in `99-INDEX/USER-PROFILE.md` (di chi sono le skill, con `AGENT_TEAM_MEMBER`)
   funziona ancora ed è descritto in [lazy-skills.md](lazy-skills.md). Smista le skill; non è un confine di sicurezza.

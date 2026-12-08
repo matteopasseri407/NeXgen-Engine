@@ -91,5 +91,5 @@ Li lancia il tuo bot. Puoi lanciarli anche tu.
 
 ## Licenza
 
-PolyForm Noncommercial License 1.0.0: uso, modifica e self-hosting liberi per scopi non commerciali. Usarlo dentro un
-lavoro pagato non è coperto, e per quel caso [COMMERCIAL.md](COMMERCIAL.md) dice cosa fare. I termini sono in [LICENSE](LICENSE).
+PolyForm Noncommercial License 1.0.0: uso, modifica e self-hosting liberi per scopi non commerciali. Usarlo in azienda o
+dentro un lavoro pagato richiede un accordo scritto con l'autore; [COMMERCIAL.md](COMMERCIAL.md) dice come chiederlo. I termini sono in [LICENSE](LICENSE).

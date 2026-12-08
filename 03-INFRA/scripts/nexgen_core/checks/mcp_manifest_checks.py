@@ -5,14 +5,13 @@ the files a CLI already has on disk: they never launch a server.
 """
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 
 from nexgen_core.checks.mcp_rendered import CLI_RENDER_SPECS, expected_and_rendered
 from nexgen_core.checks.mcp_shared import _allowlist_from_raw
 from nexgen_core.config import load_mcp_manifest
-from nexgen_core.deposit_env import is_secret_candidate
+from nexgen_core.deposit_env import is_here, is_secret_candidate
 from nexgen_core.i18n import t
 from nexgen_core.memory import local as memory_local
 from nexgen_core.paths import (
@@ -210,7 +209,7 @@ def _raw_ref_strings(value) -> list[str]:
 
 
 def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
-    """${NAME} references no environment on this machine provides.
+    """${NAME} references this machine has neither in its environment nor in its deposit.
 
     The renderer expands them against the process environment and falls
     back to an empty string, so a server whose secret was skipped at
@@ -238,7 +237,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
         if "<hidden>" in blob:
             missing.append(f"{name}: <hidden> placeholder never replaced by hand")
         for var in sorted(set(_EXACT_REF_RE.findall(blob))):
-            if is_secret_candidate(var) and not os.environ.get(var):
+            if is_secret_candidate(var) and not is_here(var):
                 missing.append(f"{name}: {var}")
     if missing:
         return CheckOutcome(
