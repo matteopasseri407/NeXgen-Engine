@@ -30,6 +30,7 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen orca plan` no longer calls a bot adopted with `nexgen team adopt` extra and suggests removing it.
 - `nexgen skills list` shows, between name and description, the CLIs each skill is on for (`all` when every one).
 - `nexgen thirdparty status` suggests `nexgen mcp update --check` for an MCP server, not the skills command.
 - The older `skills bump` question, with no keyboard, now exits 2 and names `nexgen skills update --approve <name>` instead of ending in success having done nothing.

@@ -258,3 +258,30 @@ def test_the_panel_id_the_rule_uses_is_the_one_the_plugin_declares():
     folder = Path(__file__).resolve().parents[3] / orca_panel.PLUGIN_DIRNAME
 
     assert orca_panel.shipped(folder).plugin_id == orca_panel.PANEL_ID
+
+
+def test_a_bot_adopted_for_the_team_is_not_called_extra(world, capsys):
+    _write(world, "schema_version: 1\nbots:\n  Reviewer: {purpose: Reads pull requests.}\n")
+    world.set(bots=[{"id": "b-1", "name": "Builder", "specialty": "code"},
+                    {"id": "b-2", "name": "Stray", "specialty": "other"}])
+    _run(capsys, "team", "adopt", "--bot", "Builder", "--role", "developer")
+
+    _, out = _found(world, capsys, "orca", "plan", "--json")
+
+    differences = {(d["id"], d["state"]) for d in out["alignment"]["differences"]}
+    assert differences == {("Reviewer", "missing"), ("Stray", "extra")}
+    _, applied = _found(world, capsys, "orca", "apply", "--dry-run", "--json")
+    assert "Builder" not in {r["id"] for r in applied["results"]}
+
+
+def test_an_unreadable_adoption_record_is_one_doctor_warning(world):
+    from nexgen_core import team_adopted
+
+    _write(world, "schema_version: 1\nbots: {}\n")
+    path = team_adopted.record_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{", encoding="utf-8")
+
+    outcome = orca_align.check_orca_alignment(world.tmp_path / "vault")
+
+    assert outcome.severity.name == "WARN" and "team-adopted.json" in outcome.message

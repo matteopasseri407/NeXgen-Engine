@@ -317,6 +317,8 @@ MESSAGES: dict[str, str] = {
         'Il ruolo che il bot copre',
     'List the adopted bots':
         'Elenca i bot adottati',
+    "Run 'nexgen team adopt --list' once the file is fixed.":
+        "Dopo aver corretto il file, lancia 'nexgen team adopt --list'.",
     'Forget the adopted bot of a role':
         'Dimentica il bot adottato per un ruolo',
     'covered by the adopted bot {bot}':
