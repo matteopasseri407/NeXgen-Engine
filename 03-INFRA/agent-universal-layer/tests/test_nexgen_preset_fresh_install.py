@@ -13,11 +13,13 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_nexgen_init_short import REPO_ROOT, _no_keyboard, machine  # noqa: E402,F401 - fixture used by name
+import test_nexgen_init_short  # noqa: E402
+from test_nexgen_init_short import REPO_ROOT, _no_keyboard  # noqa: E402
 
 from nexgen_core import bootstrap, i18n, save_reminders  # noqa: E402
 from nexgen_core.cli import main  # noqa: E402
 
+machine = test_nexgen_init_short.machine  # the fixture, used by name
 SKILLS = Path("03-INFRA") / "agent-universal-layer" / "skills"
 
 

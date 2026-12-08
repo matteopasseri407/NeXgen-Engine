@@ -8,7 +8,10 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fake_orca_world import _run, world  # noqa: E402,F401 - the fixture is used by name
+import fake_orca_world  # noqa: E402
+from fake_orca_world import _run  # noqa: E402
+
+world = fake_orca_world.world  # the fixture, used by name
 
 
 def _limits(**used):

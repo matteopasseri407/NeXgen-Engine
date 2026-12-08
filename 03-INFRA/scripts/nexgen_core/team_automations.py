@@ -10,7 +10,6 @@ twin and never leaves the bot's own model: when that plan is out, the round is s
 """
 from __future__ import annotations
 
-import re
 import shlex
 
 from nexgen_core import team_models, team_plan

@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
+import fake_orca_world  # noqa: E402
+from fake_orca_world import _bot, _run  # noqa: E402
 
 from nexgen_core import team_automations, team_models, team_plan, team_roles  # noqa: E402
 
@@ -21,6 +22,7 @@ tiers:
     model: small-one
     reserve: {agent: codex, model: spare-one}
 """
+world = fake_orca_world.world  # the fixture, used by name
 HEALTH = "automation:machine:weekly-health-check"
 CLEANUP = "automation:machine:daily-end-of-work-cleanup"
 
