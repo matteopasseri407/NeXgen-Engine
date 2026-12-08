@@ -24,7 +24,7 @@ of any engine release.
 
 ### Changed
 
-- The "Team and company" page says that memory spaces per computer and the company installation arrive with 4.1.
+- The "Team and company" page points to memory spaces and says what is still missing: a guided company installation.
 - CI installs from scratch on every release too (`e2e-install` on a push to `main`), and the nightly Windows suite has 45 minutes instead of 25, which cancelled it most nights.
 - The `common` space's door lets through a push that only changes `03-INFRA/` and keeps the history, so `nexgen vault push` still delivers the manifest and the registry. Any other push is refused and the refusal gives the steps for a new computer's first alignment.
 - The folder rules of one notes server (4.0.0 called them spaces) are now **rooms**: `rooms.yaml`. `spaces.yaml` is still read for this release and `nexgen doctor` asks for the rename. Rebuild the server first, then rename: an older server does not know the new name and would open every room.
