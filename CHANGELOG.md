@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-08
+
 ### Added
 
 - A session that passes the threshold without a Vault write is noted in a local register (date, assistant, session, folder, number of calls, where its log is; never its content). `nexgen vault unsaved` lists those sessions (`--json`) and `--done <id>` closes one; `nexgen doctor` says how many there are, and warns past 7 days.
