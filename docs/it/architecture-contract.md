@@ -4,7 +4,7 @@
 
 Questo documento definisce il comportamento che ogni componente deve conservare quando la sua implementazione cambia.
 Registra anche i vincoli di progetto e il debito da controllare durante un refactor. Per l'indice attuale dei moduli e
-dei simboli vedi [codebase-map.md](codebase-map.md).
+dei simboli vedi [codebase-map.md](codebase-map.md); `python 03-INFRA/scripts/codebase_map.py --lang it` la stampa file per file.
 
 ## 1. Gli invarianti
 

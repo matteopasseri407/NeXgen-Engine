@@ -16,6 +16,10 @@ from nexgen_core.i18n import t
 
 def dispatch(lane_args: list[str]) -> int:
     """Hand the arguments to the lane's own CLI, unchanged."""
+    if lane_args[:1] == ["sup"]:
+        print(t("The 'local sup' verb was removed in NeXgen Engine 4.0: use Orca to supervise workers."),
+              file=sys.stderr)
+        return 2
     try:
         from nexgen_local.cli import main as lane_main
     except ImportError:

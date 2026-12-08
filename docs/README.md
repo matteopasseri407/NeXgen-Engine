@@ -25,6 +25,6 @@ Start at the top. Each page is short and written for a person, not for a develop
 - [Memory spaces](spaces.md): one shared memory and restricted ones, which computers get each, roles.
 - [Orca on several computers](orca-alignment.md): one file keeps plugins and bots aligned, and what stays with you.
 - [Vault access in a company](vault-company-access.md): one key per computer, spaces, who wrote what.
-- [Map of the code](codebase-map.md): generated, one line per module.
+- [Map of the code](codebase-map.md): its sections; a script prints one line per module.
 - [Branches and releases](agent-lanes.md): where work happens and how a release goes out.
 - [Uninstall](uninstall.md), [Security](../SECURITY.md), [Contributing](../CONTRIBUTING.md).

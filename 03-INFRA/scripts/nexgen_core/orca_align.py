@@ -10,18 +10,16 @@ engine never carries an approval fingerprint and never removes anything.
 """
 from __future__ import annotations
 
-import json
 import re
 import shlex
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from nexgen_core import orca_wanted, team_plan
+from nexgen_core import orca_panel, orca_wanted, team_plan
 from nexgen_core.checks.orca_checks import _json
 from nexgen_core.config import ConfigError
 from nexgen_core.i18n import t
-from nexgen_core.orca_plan import PLUGIN_DIRNAME, PLUGIN_MANIFEST, _plugin_id
 from nexgen_core.orca_wanted import Bot, Plugin, Wanted
 from nexgen_core.paths import resolve_engine_root
 from nexgen_core.report import CheckOutcome, Severity
@@ -61,7 +59,7 @@ class Alignment:
 
 
 def _engine_panel() -> Path:
-    return resolve_engine_root().parent / PLUGIN_DIRNAME
+    return resolve_engine_root().parent / orca_panel.PLUGIN_DIRNAME
 
 
 def _is_folder(source: str) -> bool:
@@ -78,10 +76,10 @@ def _install(plugin: Plugin) -> tuple[str, ...]:
 
 def _wanted_version(plugin: Plugin) -> str:
     """The declared version; for the engine's own panel, the one its folder carries."""
-    if plugin.version or plugin.source != "engine" or _plugin_id(_engine_panel()) is None:
+    if plugin.version or plugin.source != "engine":
         return plugin.version
-    manifest = json.loads((_engine_panel() / PLUGIN_MANIFEST).read_text(encoding="utf-8"))
-    return str(manifest.get("version") or "")
+    panel = orca_panel.shipped(_engine_panel())
+    return panel.version if panel else ""
 
 
 def _plugin_difference(plugin: Plugin, have: dict | None) -> Difference | None:

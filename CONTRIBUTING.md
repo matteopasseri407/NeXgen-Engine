@@ -33,6 +33,23 @@ function may exist but never grow) and the full pytest suite. It stops on the fi
 or release. For a bounded change, pass the relevant test file first and run the full command before integration. Fix
 new lint findings rather than regenerating the baseline.
 
+The gate before a push runs the tests of each unpublished `fix` commit, two commits at a time, and prints a line as each
+one is settled. A green proof is remembered outside the repository, so the next push does not run it again. Set
+`NEXGEN_GATE_JOBS` to change the number of commits judged together, and `NEXGEN_GATE_MEMORY=0` to run every proof again.
+On Windows, prefer a Python that is not from the Microsoft Store: Windows can close all of the Store Python's processes at
+once, and `check_engine.py` and `discipline init` warn about it.
+
+Before any proof, the gate runs the leak scan CI runs on every unpublished commit, merges included. A value that a
+later commit removes is still refused, so remake the commit that added it. It needs `gitleaks` and refuses without it.
+
+### Sharing the computer
+
+`check_engine.py` runs below normal priority, and so do ruff, the gate, pytest and their children;
+`NEXGEN_LOW_PRIORITY=0` keeps it normal. Every pytest run, typed by hand too, takes one of 2 seats on this computer
+(`NEXGEN_TEST_SLOTS`, 0 for no limit) and says when it is waiting for one; if the lock files cannot be created, or none
+frees up within an hour, it runs anyway. Both are off in CI. The gate takes the seat itself before each proof run, so the
+wait does not count in the run's 10 minutes; if no seat frees up in an hour it refuses and says the computer was busy.
+
 ### Where the suite puts its temporary files
 
 On Windows `%TEMP%` is `C:\Users\<you>\AppData\Local\Temp`, inside your home, and anything that watches the home with one
@@ -55,6 +72,8 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Skill catalog page (`~/.agents/skills/INDEX.md`) | `nexgen_core/skill_index.py` | `test_nexgen_skill_deps.py` |
 | Where a process puts its scratch files | `nexgen_core/scratch.py`; caller is `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Host locking | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
+| Seats for heavy test runs, low priority | `nexgen_core/heavy_slots.py`, `nexgen_core/processes.py` | `test_nexgen_heavy_slots.py`, `test_nexgen_low_priority.py` |
+| Removing finished Orca workspaces | `nexgen_core/orca_clean.py`; Orca reads in `orca_workspaces.py`; processes using a folder in `folder_users.py` | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
