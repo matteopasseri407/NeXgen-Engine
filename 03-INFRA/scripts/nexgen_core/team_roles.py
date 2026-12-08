@@ -35,6 +35,8 @@ class Automation:
     name: str
     when: str  #: a cron expression, as `orca automations create --trigger` takes it
     asks: str
+    precheck: str = ""  #: a command with no model: the run starts only when it exits 0
+    lightest: bool = False  #: run it on the cheapest model the bot's agent offers
 
 
 @dataclass(frozen=True)
@@ -74,7 +76,13 @@ def _automations(raw: dict, where: str, problems: list[str]) -> tuple[Automation
         if not (name and item.get("when") and item.get("asks")):
             problems.append(t("{where}: automation '{name}' needs 'when' and 'asks'", where=where, name=name))
             continue
-        found.append(Automation(name=name, when=str(item["when"]), asks=str(item["asks"]).strip()))
+        if item.get("model") not in (None, "lightest"):  # a band, never a model's name
+            problems.append(t("{where}: {key} '{value}' is not one of {allowed}",
+                              where=where, key="model", value=item["model"], allowed="lightest"))
+            continue
+        found.append(Automation(name=name, when=str(item["when"]), asks=str(item["asks"]).strip(),
+                                precheck=str(item.get("precheck") or "").strip(),
+                                lightest=item.get("model") == "lightest"))
     return tuple(found)
 
 
