@@ -4037,4 +4037,16 @@ MESSAGES: dict[str, str] = {
         'Riallineamento fallito: {error}',
     'The key is saved but not published ({why}): run nexgen vault push {files}':
         'La chiave è salvata ma non pubblicata ({why}): esegui nexgen vault push {files}',
+    'MCP bridge':
+        'ponte MCP',
+    'MCP server':
+        'server MCP',
+    'headless browser':
+        'browser senza testa',
+    '{count} orphaned MCP bridges, the oldest {minutes} minutes old':
+        '{count} ponti MCP orfani, il più vecchio di {minutes} minuti',
+    '{count} orphaned MCP servers, the oldest {minutes} minutes old':
+        '{count} server MCP orfani, il più vecchio di {minutes} minuti',
+    '{count} orphaned headless browsers, the oldest {minutes} minutes old':
+        '{count} browser senza testa orfani, il più vecchio di {minutes} minuti',
 }

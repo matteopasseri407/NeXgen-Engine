@@ -86,7 +86,7 @@ def test_what_is_printed_carries_no_key():
     line = (f"node bridge.mjs https://{signed_in}/mcp-0a1b2c3d?k=1 --api-key fc-123 "
             "--token=abc q1w2e3r4t5y6u7i8o9p0a1s2d3")
 
-    assert orphan_helpers.shown(line) == "node bridge.mjs https://vault.example.org/... --api-key ... --token=... ..."
+    assert orphan_helpers.shown(line) == "node bridge.mjs ... --api-key ... --token=... ..."
 
 
 def test_closing_is_gentle_first_forced_after_and_spares_a_browser_with_a_window():

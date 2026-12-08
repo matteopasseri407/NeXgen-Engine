@@ -8,7 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from nexgen_core import clean_keep, orca_clean, orca_leftovers, orca_workspaces, orphan_helpers, process_table
+from nexgen_core import (
+    clean_keep,
+    orca_clean,
+    orca_leftovers,
+    orca_workspaces,
+    orphan_helper_names,
+    orphan_helpers,
+    process_table,
+)
 from nexgen_core.checks.orca_checks import _binary
 from nexgen_core.cli import machine_out
 from nexgen_core.folder_users import Unreadable
@@ -48,6 +56,7 @@ def collect(binary: str | None, into: str | None, applying: bool, closing: bool)
     keep = clean_keep.load()
     try:
         found.helpers = orphan_helpers.find(process_table.running(), keep)
+        orphan_helper_names.name(found.helpers)
         if applying and found.helpers:
             orphan_helpers.close(found.helpers, keep)
     except Unreadable as exc:
@@ -98,11 +107,36 @@ def _print_helpers(found: Table) -> None:
     if not found.helpers:
         return
     print("\n" + t("Orphaned helpers (their session is over)"))
+    for line in _helper_lines(found.helpers):
+        print(line)
+
+
+#: Past this many of one kind, the kind gets one line instead of one line each.
+LISTED_PER_KIND = 5
+
+
+def _helper_lines(helpers: list) -> list[str]:
+    """One line per helper (kind, server, age, pid), or one per kind when they are many; never a command line."""
     words = {"orphan": "", "closed": t("closed"), "forced": t("closed by force"),
              "still running": t("still running")}
-    for helper in found.helpers:
-        said = f" [{words[helper.verdict]}]" if words[helper.verdict] else ""
-        print(f"- pid {helper.pid}, " + t("{minutes} min", minutes=helper.minutes) + f": {helper.command}{said}")
+    kinds = {"bridge": t("MCP bridge"), "server": t("MCP server"), "browser": t("headless browser")}
+    many = {"bridge": "{count} orphaned MCP bridges, the oldest {minutes} minutes old",
+            "server": "{count} orphaned MCP servers, the oldest {minutes} minutes old",
+            "browser": "{count} orphaned headless browsers, the oldest {minutes} minutes old"}
+    lines = []
+    for kind, title in kinds.items():
+        group = [h for h in helpers if h.kind == kind]
+        if len(group) > LISTED_PER_KIND:
+            said = ", ".join(f"{words[v]}: {sum(h.verdict == v for h in group)}"
+                             for v in words if words[v] and any(h.verdict == v for h in group))
+            lines.append("- " + t(many[kind], count=len(group), minutes=max(h.minutes for h in group))
+                         + (f" [{said}]" if said else ""))
+            continue
+        for helper in group:
+            said = f" [{words[helper.verdict]}]" if words[helper.verdict] else ""
+            named = f" {helper.server}" if helper.server else ""
+            lines.append(f"- {title}{named}, " + t("{minutes} min", minutes=helper.minutes) + f", pid {helper.pid}{said}")
+    return lines
 
 
 def _print_leftovers(found: Table) -> None:
