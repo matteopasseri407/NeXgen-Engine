@@ -167,8 +167,8 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
         id="save_reminders.switch",
         severity=Severity.OK,
         message=t(
-            "Save reminders are on: a reminder at the end of a session with at least {count} tool calls and no "
-            "vault write, and one before the context is summarized.",
+            "Save reminders are on: from {count} tool calls with no vault write, the assistant is asked to save at "
+            "the end of a turn, again every 30 more calls and at most 4 times in a session.",
             count=settings.threshold,
         ),
     )]

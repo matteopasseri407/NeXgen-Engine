@@ -747,7 +747,7 @@ MESSAGES: dict[str, str] = {
     "Could not read the bootstrap or the rules: {error}": "Non riesco a leggere il bootstrap o le regole: {error}",
     "Save reminders are off (save_reminders: false in the permission manifest).": "I promemoria di salvataggio sono spenti (save_reminders: false nel manifest dei permessi).",
     "Remove that line from the manifest to turn them on again.": "Togli quella riga dal manifest per riaccenderli.",
-    "Save reminders are on: a reminder at the end of a session with at least {count} tool calls and no vault write, and one before the context is summarized.": "I promemoria di salvataggio sono accesi: uno a fine sessione con almeno {count} chiamate a strumenti e nessuna scrittura nel Vault, e uno prima che il contesto venga riassunto.",
+    "Save reminders are on: from {count} tool calls with no vault write, the assistant is asked to save at the end of a turn, again every 30 more calls and at most 4 times in a session.": "I promemoria di salvataggio sono accesi: da {count} chiamate a strumenti senza scritture nel Vault, a fine turno si chiede all'assistente di salvare, di nuovo ogni altre 30 chiamate e al massimo 4 volte per sessione.",
     "{cli}: the save reminder is not registered for {events}.": "{cli}: il promemoria di salvataggio non è registrato per {events}.",
     "Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.": "Lancia 'nexgen sync' per registrarlo. {cli} deve anche essere stato avviato almeno una volta su questa macchina.",
     "{cli}: the save reminder is registered for {events}.": "{cli}: il promemoria di salvataggio è registrato per {events}.",

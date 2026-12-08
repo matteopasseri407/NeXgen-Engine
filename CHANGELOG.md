@@ -13,6 +13,7 @@ of any engine release.
 ### Fixed
 
 - The save reminder sees the Vault writes Codex records, and those that go through `lazy-mcp`. A write that failed, or a search that only names a write tool, no longer silences it.
+- A session that goes on without saving is asked again every 30 further tool calls, at most 4 times, instead of once.
 
 ## [4.1.0] - 2026-12-08
 

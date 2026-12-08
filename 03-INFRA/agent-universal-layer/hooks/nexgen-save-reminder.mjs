@@ -7,14 +7,14 @@
 //
 //   precompact: one line before the context is summarized, asking the model to save what is
 //     durable and not saved yet.
-//   stop: at most once per session, two lines, and only when the session did real work (at least
+//   stop: two lines, repeated every REPEAT_EVERY further calls and at most MAX_REMINDERS times, and only when the session did real work (at least
 //     `threshold` tool calls) and no vault write succeeded. The tool calls and writes in the transcript
 //     the CLI names in its payload decide that (nexgen-save-scan.mjs). A CLI that names none gets silence.
 //   DeepSeek Harness names no transcript and never says it is continuing: its own session log,
 //     read-only, says how many tools ran and whether this session was already reminded.
 //
-// It is a reminder, never a gate: it only ever asks the model to look, and a session it already
-// reminded, or one the CLI is itself continuing, is left alone. Any failure exits 0 in silence
+// It is a reminder, never a gate: it only ever asks the model to look, and a session the CLI is
+// itself continuing is left alone. Any failure exits 0 in silence
 // so a broken hook can never stop a CLI. The settings live in the sidecar
 // `nexgen-save-reminder.config.json` beside this file ({enabled, threshold, stateDir}), read on
 // every call; without it, or with `enabled: false`, nothing is said.
@@ -27,6 +27,9 @@ import { scanHarness, scanTranscript } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
 const DEFAULT_THRESHOLD = 15;
+//: After the first reminder: how many further calls with no write earn the next one, and the cap per session.
+const REPEAT_EVERY = 30;
+const MAX_REMINDERS = 4;
 //: A phrase of STOP_TEXT: how a harness log shows this session was already reminded.
 const MARKER = "wrote nothing to the Vault";
 
@@ -62,14 +65,23 @@ function sessionKey(cli, payload, transcript) {
   return `${cli}-${raw.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80)}`;
 }
 
-// The placeholder is the "once": created before the reminder is printed, so a CLI that cannot
-// keep it hears nothing rather than the same reminder every turn.
-function claimSession(config, key) {
+// The session's mark keeps how many times it was reminded and at how many calls. It is written before
+// the reminder is printed, so a CLI that cannot keep it hears nothing rather than one every turn.
+function dueNow(config, key, calls) {
   try {
     const dir = join(config.stateDir, "save-reminder");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, key), "", { flag: "wx" });
-    return true;
+    const mark = join(dir, key);
+    if (!existsSync(mark)) {
+      writeFileSync(mark, JSON.stringify({ warned: 1, calls }), { flag: "wx" });
+      return true;
+    }
+    const kept = readFileSync(mark, "utf8");
+    // An empty mark is an older engine's: that session was reminded once, count from here.
+    const last = kept ? JSON.parse(kept) : { warned: 1, calls };
+    const due = kept !== "" && last.warned < MAX_REMINDERS && calls >= last.calls + REPEAT_EVERY;
+    if (due || !kept) writeFileSync(mark, JSON.stringify(due ? { warned: last.warned + 1, calls } : last));
+    return due;
   } catch {
     return false;
   }
@@ -103,23 +115,22 @@ function zstdText(data) {
   return Buffer.concat(parts).toString("utf8");
 }
 
+// The harness's own log is its mark: it holds each reminder and how many calls had run by then.
 function dshStop(config, payload, sessions) {
   const { calls, wrote, reminded } = scanHarness(dshLog(sessions, payload.session_id), MARKER);
-  if (reminded.length || calls < thresholdOf(config) || wrote) return "";
+  if (wrote || calls < thresholdOf(config) || reminded.length >= MAX_REMINDERS) return "";
+  if (reminded.length && calls < Math.max(...reminded) + REPEAT_EVERY) return "";
   return JSON.stringify({ decision: "block", reason: STOP_TEXT }) + "\n";
 }
 
-function substantialAndUnsaved(config, payload) {
+function sessionWork(payload) {
   const transcript = payload.transcript_path || payload.transcriptPath;
   if (typeof transcript !== "string" || !transcript) return null;
-  let text;
   try {
-    text = readFileSync(transcript, "utf8");
+    return { transcript, ...scanTranscript(readFileSync(transcript, "utf8")) };
   } catch {
     return null;
   }
-  const { calls, wrote } = scanTranscript(text);
-  return calls >= thresholdOf(config) && !wrote ? transcript : null;
 }
 
 function precompact(cli) {
@@ -130,8 +141,9 @@ function precompact(cli) {
 
 function stop(cli, config, payload) {
   if (payload.stop_hook_active === true || payload.continuationActive === true) return "";
-  const transcript = substantialAndUnsaved(config, payload);
-  if (!transcript || !claimSession(config, sessionKey(cli, payload, transcript))) return "";
+  const work = sessionWork(payload);
+  if (!work || work.wrote || work.calls < thresholdOf(config)) return "";
+  if (!dueNow(config, sessionKey(cli, payload, work.transcript), work.calls)) return "";
   const answer = cli === "antigravity"
     ? { decision: "continue", reason: STOP_TEXT }
     : { decision: "block", reason: STOP_TEXT };

@@ -93,6 +93,33 @@ def test_the_second_stop_of_a_session_is_silent(setup, tmp_path):
     assert _run(deployed, "claude", "stop", {**payload, "session_id": "s2"}) != ""
 
 
+def test_a_session_that_goes_on_unsaved_is_asked_again_every_thirty_calls_four_times_in_all(setup, tmp_path):
+    deployed, state, _cfg = setup
+
+    def stop(calls: int) -> bool:
+        path = _transcript(tmp_path, [CLAUDE_CALL] * calls)
+        return _run(deployed, "claude", "stop", {"session_id": "long", "transcript_path": str(path)}) != ""
+
+    assert stop(15) is True
+    assert stop(44) is False
+    assert stop(45) is True
+    assert stop(74) is False
+    assert [stop(75), stop(105)] == [True, True]
+    assert stop(500) is False  # four reminders are the most a session gets
+    mark = json.loads((state / "save-reminder" / "claude-long").read_text(encoding="utf-8"))
+    assert mark == {"warned": 4, "calls": 105}
+
+
+def test_the_empty_mark_of_an_older_engine_counts_as_the_first_reminder(setup, tmp_path):
+    deployed, state, _cfg = setup
+    (state / "save-reminder").mkdir(parents=True)
+    (state / "save-reminder" / "claude-old").write_text("", encoding="utf-8")
+    payload = {"session_id": "old", "transcript_path": str(_transcript(tmp_path, [CLAUDE_CALL] * 40))}
+    assert _run(deployed, "claude", "stop", payload) == ""
+    payload["transcript_path"] = str(_transcript(tmp_path, [CLAUDE_CALL] * 70))
+    assert _run(deployed, "claude", "stop", payload) != ""
+
+
 def test_below_the_threshold_is_silent_and_the_threshold_is_configurable(setup, tmp_path):
     deployed, _state, cfg = setup
     path = _transcript(tmp_path, [CLAUDE_CALL] * 4)
