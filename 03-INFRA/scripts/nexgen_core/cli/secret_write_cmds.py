@@ -12,7 +12,7 @@ from nexgen_core import keyboard
 from nexgen_core.cli import machine_out
 from nexgen_core.i18n import t
 from nexgen_core.secrets_store import layout as store_layout
-from nexgen_core.secrets_store import operations
+from nexgen_core.secrets_store import operations, publish
 from nexgen_core.secrets_store.age_cli import SecretsError
 
 
@@ -55,11 +55,15 @@ def cmd_secret_set(args) -> int:
         return _fail(args, str(exc), exc.remedy)
     for warning in result["warnings"]:
         print(f"[secrets] [warn] {warning}", file=sys.stderr)
+    published, why = publish.publish(store_layout.current())
     if args.json:
-        machine_out.emit({"ok": True, "changed": True, **{k: v for k, v in result.items() if k != "warnings"}})
+        machine_out.emit({"ok": True, "changed": True, **{k: v for k, v in result.items() if k != "warnings"},
+                          "published": published, **({"publish_error": why} if why else {})})
     else:
         print(t("{name} stored ({scope}); {count} key(s) ready for this machine's tools.",
                 name=result["name"], scope=where, count=result["exported"]))
+        if why:
+            print(why)
     return 0
 
 
@@ -75,12 +79,16 @@ def cmd_secret_remove(args) -> int:
             result = operations.remove_value(layout, args.name, revoked=args.revoked)
     except SecretsError as exc:
         return _fail(args, str(exc), exc.remedy)
+    published, why = (False, "") if args.dry_run else publish.publish(layout)
     if args.json:
-        machine_out.emit({"ok": True, "changed": not args.dry_run, "dry_run": args.dry_run, **result})
+        machine_out.emit({"ok": True, "changed": not args.dry_run, "dry_run": args.dry_run, **result,
+                          "published": published, **({"publish_error": why} if why else {})})
     elif args.dry_run:
         print(t("Would remove {name}.", name=args.name))
     else:
         print(t("{name} removed.", name=args.name))
+        if why:
+            print(why)
     return 0
 
 

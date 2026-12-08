@@ -6,9 +6,10 @@ so every write in the history names the machine and the agent that made it.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
-from typing import Any
+from typing import Any, Iterator
 
 from .note_text import _hash_text
 
@@ -115,7 +116,6 @@ class GitMixin:
         commit = self._run_git(["commit-tree", tree, *parents, "-m", message, "-m", trailers], check=True)
         moved = self._run_git_raw(["update-ref", "-m", f"commit: {message}", "HEAD", commit, base])
         if moved.returncode != 0:
-            self._abandon_write(rel_path)
             raise RuntimeError(
                 "The vault changed while this note was being written. Nothing was written: "
                 "call read_note and retry."
@@ -123,11 +123,37 @@ class GitMixin:
         return commit
 
 
-    def _abandon_write(self, rel_path: str) -> None:
-        """Put the one path this write touched back to what the branch holds now."""
-        self._run_git_raw(["reset", "-q", "HEAD", "--", rel_path])
-        if self._run_git_raw(["checkout", "-q", "HEAD", "--", rel_path]).returncode != 0:
-            (self.root / rel_path).unlink(missing_ok=True)
+    @contextlib.contextmanager
+    def _undone_on_failure(self, rel_path: str, base: str) -> Iterator[None]:
+        """Around one write and its commit: if either fails, the path goes back and git's error goes up.
+
+        Left written or staged, that one path would refuse every later write of every client.
+        """
+        target = self.root / rel_path
+        before = target.read_bytes() if target.exists() else None
+        try:
+            yield
+        except Exception:
+            self._abandon_write(rel_path, before, base)
+            raise
+
+
+    def _abandon_write(self, rel_path: str, before: bytes | None, base: str) -> None:
+        """Put the one path this write touched back: to `before`, or to the branch if a push moved it."""
+        head = self._run_git_raw(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.strip()
+        if head:
+            self._run_git_raw(["reset", "-q", "HEAD", "--", rel_path])
+        else:
+            self._run_git_raw(["rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", rel_path])
+        self._cached_index = None
+        target = self.root / rel_path
+        if head != base:
+            if self._run_git_raw(["checkout", "-q", "HEAD", "--", rel_path]).returncode != 0:
+                target.unlink(missing_ok=True)
+        elif before is None:
+            target.unlink(missing_ok=True)
+        elif not target.exists() or target.read_bytes() != before:
+            target.write_bytes(before)
 
 
     def _normalize_commit_message(self, message: str) -> str:

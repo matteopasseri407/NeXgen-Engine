@@ -4,6 +4,7 @@ The order inside each tool is the contract: write enabled, then the path
 (`_resolve_write_path`, which holds the rooms file and the client's write
 room), then the lock, a clean tree and the compare-and-swap hash, then the
 atomic file write and the commit, which moves the branch only from where the check found it.
+A write or commit that fails is undone for that one path.
 """
 
 from __future__ import annotations
@@ -38,8 +39,9 @@ class WritesMixin:
             base = self._ensure_git_clean()
             if target_path.exists():
                 raise FileExistsError(f"Note already exists: {rel_path}")
-            self._write_note_file(target_path, content)
-            result = self._commit_note(rel_path, message or f"vault: create {rel_path}", action="created", base=base)
+            with self._undone_on_failure(rel_path, base):
+                self._write_note_file(target_path, content)
+                result = self._commit_note(rel_path, message or f"vault: create {rel_path}", action="created", base=base)
             result["unresolved_links"] = self._link_advisory(content, rel_path)
             return result
 
@@ -60,8 +62,9 @@ class WritesMixin:
                 new_content = f"{previous}{separator}{clean_append}"
             else:
                 new_content = clean_append
-            self._write_note_file(target_path, new_content, already_validated=True)
-            result = self._commit_note(rel_path, message or f"vault: append {rel_path}", action="appended", base=base)
+            with self._undone_on_failure(rel_path, base):
+                self._write_note_file(target_path, new_content, already_validated=True)
+                result = self._commit_note(rel_path, message or f"vault: append {rel_path}", action="appended", base=base)
             result["old_content_hash"] = old_hash
             result["unresolved_links"] = self._link_advisory(clean_append, rel_path)
             return result
@@ -92,8 +95,9 @@ class WritesMixin:
                     "(it changed since you read it, or the hash belongs to another note). "
                     "Call read_note and retry with the content_hash it returns."
                 )
-            self._write_note_file(target_path, content)
-            result = self._commit_note(rel_path, message or f"vault: update {rel_path}", action="updated", base=base)
+            with self._undone_on_failure(rel_path, base):
+                self._write_note_file(target_path, content)
+                result = self._commit_note(rel_path, message or f"vault: update {rel_path}", action="updated", base=base)
             result["old_content_hash"] = current_hash
             result["unresolved_links"] = self._link_advisory(content, rel_path)
             return result
@@ -140,13 +144,14 @@ class WritesMixin:
             if section.end < len(current) and not new_span.endswith("\n\n"):
                 new_span += "\n"
             new_content = f"{current[: section.start]}{new_span}{current[section.end :]}"
-            self._write_note_file(target_path, new_content)
-            result = self._commit_note(
-                rel_path,
-                message or f"vault: update section {section.text} in {rel_path}",
-                action="updated_section",
-                base=base,
-            )
+            with self._undone_on_failure(rel_path, base):
+                self._write_note_file(target_path, new_content)
+                result = self._commit_note(
+                    rel_path,
+                    message or f"vault: update section {section.text} in {rel_path}",
+                    action="updated_section",
+                    base=base,
+                )
             result["section"] = section.heading
             result["old_section_hash"] = span_hash
             result["new_section_hash"] = _hash_text(new_span)

@@ -21,6 +21,16 @@ of any engine release.
 - The proposed weekly health check starts behind `nexgen doctor --check` on the cheapest model, and the mail digest is marked sensitive. Automations you already created are not touched.
 - The `nexgen-orchestrate` and `nexgen-working-style` skills carry the operating rules for a team that holds on small plans.
 
+### Fixed
+
+- The Vault MCP server undoes a note write whose commit fails (only that path, in the index and on disk) and returns git's error, instead of refusing every later write for "uncommitted changes".
+- `nexgen vault push <file>` realigns with a remote that is already ahead, also with other work pending: only the selected commit is replayed, and it stops only for a real conflict on the same file.
+- `nexgen secret set` and `secret remove` publish the encrypted store themselves, and this computer's recipient file is rewritten only when its content changes, keeping its line endings.
+- `nexgen orca clean` shows each orphaned helper as kind, configured server name, age and pid (one summary line past five of a kind) instead of its command line; `--json` stays complete and carries no address.
+- A chat bot on a Strata or Unsloth model now receives its server's key: Strata's own key is copied to this computer's deposit at each `nexgen sync`, the bot's OpenCode file points at a private per-key file instead of relying on a variable Orca does not set, and `nexgen doctor` says when the key cannot get there.
+- `nexgen local` reads the key named by `api_key_env` from the environment, then from this computer's deposit; `key_missing` names `nexgen secret set <NAME>`.
+- `nexgen local use` of a slow model prints a line every 30 seconds with the time passed and the state the program reports; `--json` carries `seconds`, and `nexgen local status` shows how long the last start took.
+
 ## [4.1.5] - 2026-12-08
 
 ### Changed

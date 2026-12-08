@@ -2,8 +2,9 @@
 
 One job: say the context (and, for Strata, the port and model name) the person set INSIDE that program.
 It is read again every time the declaration is loaded, never copied into the declaration: a copy goes
-stale the day the person changes a setting there. Everything is opened read-only, and no key or token
-the same files hold is ever returned, printed or logged.
+stale the day the person changes a setting there. Everything is opened read-only. The one secret ever
+returned is the key of Strata's own server, by `strata_key`, to be put in this computer's deposit; it is
+never printed or logged.
 """
 from __future__ import annotations
 
@@ -45,6 +46,17 @@ def strata_profile_dir() -> Path:
         base = os.environ.get("APPDATA")
         return (Path(base) if base else resolve_home() / "AppData" / "Roaming") / "Strata" / "profiles"
     return Path(os.environ.get("XDG_CONFIG_HOME") or resolve_home() / ".config") / "strata" / "profiles"
+
+
+def strata_key(profile: str) -> str:
+    """The key Strata generated for this profile's server, or "" when it has none or cannot be read."""
+    try:
+        saved = json.loads((strata_profile_dir() / f"{profile}.json").read_text(encoding="utf-8-sig"))
+        run = json.loads(Path(saved["source_config"]).read_text(encoding="utf-8-sig"))
+        key = (saved.get("overrides") or {}).get("api_key") or run.get("api_key")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # nexgen: allow reason="an unreadable profile is reported by `strata`, which reads the same files"
+        return ""
+    return key.strip() if isinstance(key, str) else ""
 
 
 def strata(profile: str) -> Source:

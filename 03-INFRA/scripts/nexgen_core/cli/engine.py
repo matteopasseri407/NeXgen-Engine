@@ -209,16 +209,27 @@ def cmd_sync(args) -> int:
         skip_mcp=getattr(args, "skip_mcp", False),
     )
     if getattr(args, "json", False):
-        return _sync_json(run)
+        return _sync_json(run, args.mode)
     res = run()
     for act in res.actions_taken:
         mark, text = _action_mark(act)
         print(f"  {mark} {text}")
     print(res.message)
+    for line in _local_key_lines(args.mode):
+        print(f"  {_safe_mark('!')} {line}")
     orca = _orca_line()
     if orca:
         print(f"  {_safe_mark('!')} {orca}")
     return res.exit_code
+
+
+def _local_key_lines(mode: str) -> list[str]:
+    """Bring the local chat bots' keys up to date. After the cycle: publishing the store takes the same lock."""
+    if mode not in ("apply", "guard"):
+        return []
+    from nexgen_core import local_keys
+
+    return local_keys.bring()
 
 
 def _orca_line() -> str | None:
@@ -228,7 +239,7 @@ def _orca_line() -> str | None:
     return sync_line(resolve_vault_data())
 
 
-def _sync_json(run) -> int:
+def _sync_json(run, mode: str = "") -> int:
     """`sync --json`: what the alignment did as one object; failure carries the reason and the next command."""
     from nexgen_core.cli import machine_out
 
@@ -244,6 +255,9 @@ def _sync_json(run) -> int:
     # A warning or an error is something the cycle reported, not something it changed.
     changed = any(not (is_error(act) or is_warning(act)) for act in res.actions_taken)
     payload = {"changed": changed, "actions": actions, "message": res.message}
+    keys = _local_key_lines(mode)
+    if keys:
+        payload["local_keys"] = keys
     orca = _orca_line()
     if orca:
         payload["orca"] = orca

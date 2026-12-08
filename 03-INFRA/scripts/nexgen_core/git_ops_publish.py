@@ -4,7 +4,7 @@ One job: turn local work into a published state without ever losing it. It commi
 what was asked (or the tracked infra files), refuses to push to the engine's public
 repository, fetches and compares heads, then pushes when ahead, fast-forwards when
 behind and rebases when diverged (a failed rebase parks the local commits in
-quarantine), tries again when another computer pushed in between, and finally updates the mirrors, reporting a mirror failure without
+quarantine; named files are replayed aside by `git_ops_replay`), tries again when another computer pushed in between, and finally updates the mirrors, reporting a mirror failure without
 invalidating the primary.
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ from nexgen_core.git_ops_state import (
     pending_changes,
     sent_without_names,
 )
+from nexgen_core.git_ops_replay import replay_and_push, selected_only
 from nexgen_core.i18n import t
 
 #: How many more times a push is tried when the remote advanced under it.
@@ -170,20 +171,11 @@ def _converge_with_remote(
         heads, unread = _fetch_and_resolve_heads(repo_dir, remote, branch, committed)
         lh, rh, mb = heads
         # Only a remote that advanced is worth another try: any other refusal would only repeat itself.
-        if unread is not None or mb in (rh, lh) or (files_to_commit and not _only_our_commit(repo_dir, committed, rh)):
+        if unread is not None or mb in (rh, lh) or (files_to_commit and not selected_only(repo_dir, files_to_commit, committed, rh)):
             return error
         if git_ops_run.run_git(repo_dir, "diff", "--name-only", "--diff-filter=U").stdout.strip():
             return error
     return error
-
-
-def _only_our_commit(repo_dir: Path, committed: bool, remote_head: str) -> bool:
-    """Whether rebasing moves nothing but the commit this publication made: no other commit, no unsaved work."""
-    if not committed:
-        return False
-    ahead = git_ops_run.run_git(repo_dir, "rev-list", "--count", f"{remote_head}..HEAD")
-    dirty = git_ops_run.run_git(repo_dir, "status", "--porcelain", "--untracked-files=no")
-    return ahead.returncode == 0 and ahead.stdout.strip() == "1" and dirty.returncode == 0 and not dirty.stdout.strip()
 
 
 def _converge_once(
@@ -204,8 +196,8 @@ def _converge_once(
         return None if ff_ok else ff_msg
     if not files_to_commit:
         return _rebase_or_quarantine(repo_dir, remote, branch)
-    if _only_our_commit(repo_dir, committed, rh):
-        return _rebase_our_commit(repo_dir, remote, branch)
+    if selected_only(repo_dir, files_to_commit, committed, rh):
+        return replay_and_push(repo_dir, remote, branch)
     # An explicit-file caller did not authorize committing,
     # stashing, rebasing or quarantining another writer's work.
     return t(
@@ -213,28 +205,6 @@ def _converge_once(
         "resolve the divergence before retrying. Other staged work is unchanged.",
         remote=remote, branch=branch,
     )
-
-
-def _rebase_our_commit(repo_dir: Path, remote: str, branch: str) -> str | None:
-    """Replay the one commit just made on top of what arrived, and push it. A real conflict stops here."""
-    rebase_res = git_ops_run.run_git(repo_dir, "rebase", f"{remote}/{branch}")
-    if rebase_res.returncode != 0:
-        clashing = git_ops_run.run_git(repo_dir, "diff", "--name-only", "--diff-filter=U").stdout.split("\n")
-        if git_ops_run.run_git(repo_dir, "rebase", "--abort").returncode != 0:
-            return t(
-                "Rebase failed and could not be aborted cleanly: resolve the state by hand "
-                "('git rebase --abort', 'git stash list'), then retry. Nothing was pushed."
-            )
-        return t(
-            "Conflict: {files} changed both here and on {remote}/{branch}. Nothing was pushed; "
-            "the commit stays local.",
-            files=", ".join(name for name in clashing if name) or rebase_res.stderr.strip(),
-            remote=remote, branch=branch,
-        )
-    p_res = git_ops_run.run_git(repo_dir, "push", remote, branch)
-    if p_res.returncode != 0:
-        return t("Push after rebase failed: {error}", error=p_res.stderr)
-    return None
 
 
 def _stash_unsaved_work(repo_dir: Path) -> bool:
