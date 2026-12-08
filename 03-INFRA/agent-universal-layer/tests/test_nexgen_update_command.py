@@ -352,13 +352,21 @@ def test_missing_noninteractive_confirmation_fails_without_moving(tmp_path, caps
 def test_unknown_target_fails_closed(tmp_path, capsys):
     updater = _load_updater()
     _origin, engine = _upgrade_fixture(tmp_path)
+    from nexgen_core import i18n
 
-    result = updater.main(
-        ["--check", "--target", "v9.9.9"], environ=_env(engine)
-    )
+    i18n.set_language("it")
+    try:
+        result = updater.main(
+            ["--check", "--target", "v9.9.9"], environ=_env(engine)
+        )
+    finally:
+        i18n.set_language(None)
 
     assert result == 1
-    assert "not a released tag merged into origin/main" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert "v9.9.9 non è una versione pubblicata" in said
+    # The remedy: the published versions, by name.
+    assert "Le ultime pubblicate: v0.2.0, v0.1.0." in said and "--target" in said
 
 
 @pytest.mark.parametrize("status", ["bad", "untrusted"])

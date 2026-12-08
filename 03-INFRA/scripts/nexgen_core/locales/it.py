@@ -3519,4 +3519,12 @@ MESSAGES: dict[str, str] = {
     'A drop-in replaces the command of an engine unit and is no longer needed, remove it: {paths}': "Un drop-in sostituisce il comando di un'unità del motore e non serve più, toglilo: {paths}",
     "Delete the file, then run 'systemctl --user daemon-reload'.": "Cancella il file, poi lancia 'systemctl --user daemon-reload'.",
     'No drop-in replaces the command of an engine unit.': "Nessun drop-in sostituisce il comando di un'unità del motore.",
+    '{tag} is not a published version. The latest published ones: {latest}. Run it again with one of these after --target, or without --target for the newest.':
+        '{tag} non è una versione pubblicata. Le ultime pubblicate: {latest}. Rilancia con una di queste dopo --target, oppure senza --target per la più nuova.',
+    'nexgen vault map: there is no note \'{note}\'. Give its path, file name or title. To find it by a word it contains: git -C "{vault}" grep -il "<word>" -- "*.md"':
+        'nexgen vault map: non c\'è nessuna nota \'{note}\'. Indica il percorso, il nome del file o il titolo. Per cercarla con una parola che contiene: git -C "{vault}" grep -il "<parola>" -- "*.md"',
+    'No save reminder at the end of a session on this computer: {clis}. Save by hand there.':
+        'Su questo computer restano senza promemoria di salvataggio a fine sessione: {clis}. Lì salva a mano.',
+    'Every installed CLI has a save reminder at the end of a session.':
+        'Ogni CLI installata ha il promemoria di salvataggio a fine sessione.',
 }

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nexgen_core import update_channel_ci
+from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.update_channel_errors import ChannelError, ChannelNotProved, ChannelRefused  # noqa: F401
 from nexgen_core.updater_view import ModuleView
@@ -146,7 +147,10 @@ def stable_target(engine_repo: Path, requested: str | None = None) -> TargetPlan
     else:
         tag = requested if requested.startswith("v") else f"v{requested}"
         if tag not in tags:
-            raise ChannelError(f"{tag} is not a released tag merged into origin/main")
+            raise ChannelError(t(
+                "{tag} is not a published version. The latest published ones: {latest}. Run it again with one "
+                "of these after --target, or without --target for the newest.", tag=tag, latest=", ".join(tags[:3]),
+            ))
     return TargetPlan(
         channel=DEFAULT_CHANNEL, ref=tag,
         rev=_git(engine_repo, "rev-parse", f"{tag}^{{commit}}").stdout.strip(),

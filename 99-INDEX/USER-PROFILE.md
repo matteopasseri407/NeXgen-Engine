@@ -6,10 +6,10 @@ This file contains the user's personal context and hardware specifics. Agents mu
 
 ## Installation profile
 
-- **profile**: `[MINIMAL | MULTI]` — MINIMAL = 1 CLI on 1 machine. MULTI = 2+ CLIs and/or 2+ machines, uses `agent-sync` to propagate. Most "single source / propagate to all / cross-platform" rules in `AGENTS.md` are conditional on `profile: MULTI`.
+- **profile**: `[MINIMAL | MULTI]` — MINIMAL = 1 CLI on 1 machine. MULTI = 2+ CLIs and/or 2+ machines, uses `nexgen sync` to propagate. Most "single source / propagate to all / cross-platform" rules in `AGENTS.md` are conditional on `profile: MULTI`.
 - **clis**: `[list of installed CLIs, e.g. claude-code | codex | opencode | antigravity]`
 - **machines**: `[list of machines, e.g. primary (this one) | secondary (optional)]`
-- **sync_method**: `[manual | agent-sync]` — in MINIMAL, just install the CLI and mount MCP/skills by hand; in MULTI, use the `agent-sync` provisioner to align every CLI and machine to the canonical source.
+- **sync_method**: `[manual | nexgen sync]` — in MINIMAL, just install the CLI and mount MCP/skills by hand; in MULTI, use `nexgen sync` to align every CLI and machine to the canonical source.
 
 ## Host Awareness
 
@@ -63,12 +63,12 @@ all; see `docs/lazy-skills.md`.
 
 - **Mode**: `[LOCAL-ONLY] or [CLOUD-SERVER]`
 
-Mode declares a MINIMUM baseline that `agent-doctor` verifies, never a maximum.
+Mode declares a MINIMUM baseline that `nexgen doctor` verifies, never a maximum.
 It only decides which connector checks are "expected" (a real FAIL if
 missing/unreachable) versus correct-by-design for a Local-Only install. You
 can always add more than Mode declares — upgrading from Local-Only to
 Cloud-Server, or wiring in a single cloud connector while staying local for
-everything else — and `agent-doctor` recognizes it automatically the moment
+everything else — and `nexgen doctor` recognizes it automatically the moment
 the matching environment variable is set, with no manual edits to the doctor
 itself required.
 

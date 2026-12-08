@@ -410,3 +410,13 @@ def test_init_problem_lines_survive_a_cp850_console(tmp_path, monkeypatch):
     assert bootstrap.main(["--local", "--root", str(vault)]) == 1
     out.flush()
     assert "->" in buf.getvalue().decode("cp850")
+
+
+def test_a_new_profile_names_only_commands_that_exist_today(tmp_path):
+    vault = _vault(tmp_path)
+    write_user_profile(vault, profile="MULTI", clis=["claude", "codex"], machines="two")
+
+    text = (vault / "99-INDEX" / "USER-PROFILE.md").read_text(encoding="utf-8")
+
+    assert "- **sync_method**: `nexgen sync`" in text
+    assert "agent-sync" not in text and "agent-doctor" not in text

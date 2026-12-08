@@ -16,9 +16,10 @@ Cuore del motore: un solo pacchetto Python, nativo su Linux e Windows.
 
 ## 03-INFRA/scripts/nexgen_local
 
-La parte della corsia locale rimasta al motore: il server MCP Drive e le cartelle di compito del
-supervisore. Il ciclo sui modelli, il registro dei tool, i livelli e le suite di valutazione sono
-stati eliminati il 5 dicembre 2026, e le loro righe sono andate con loro.
+La parte della corsia locale rimasta al motore: il server MCP Drive con i suoi connettori e le proposte
+di caricamento, e `nexgen local`, che tiene un modello locale alla volta. Il ciclo sui modelli, il registro
+dei tool, i livelli e le suite di valutazione sono stati eliminati il 5 dicembre 2026, e le loro righe sono
+andate con loro.
 
 ## 03-INFRA/agent-universal-layer/mcp
 

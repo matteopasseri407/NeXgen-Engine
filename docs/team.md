@@ -58,6 +58,10 @@ the Developer and a Machine bot named after that computer.
 
 ## Who may read what
 
+Notes that only some computers may read go in **memory spaces**: one note server per space, with its own repository and
+one token per computer. See [spaces.md](spaces.md). A lighter tool keeps some folders of a single Vault to some
+computers:
+
 By default the Vault has one key and everybody who has it reads and writes everything. To give each computer its own key,
 record who wrote each note, and keep some folders to some computers, set up access rules on the Vault server: see
 [vault-company-access.md](vault-company-access.md). It controls the Vault's MCP door only. Whoever can read the Vault's
@@ -65,7 +69,11 @@ repository or the server reads everything in it.
 
 ## The limits today
 
-- The model is one profile and one Vault per person or per small team that fully trusts itself: no per-person secrets,
+- There is no guided company installation yet: `nexgen init` does not ask who the memory is for. Spaces are set up by
+  hand, following [spaces.md](spaces.md), and a person at a keyboard creates and stores each token.
+- The folders a team role names are only text in the bot's card and block nothing. What restricts reading is the token
+  of a space, or the access rules of a room.
+- Without spaces, the model is one profile and one Vault per person or per small team that fully trusts itself: no per-person secrets,
   no per-person audit. Several people on one shared server back end means full mutual trust. See [SECURITY.md](../SECURITY.md).
 - The licence is PolyForm Noncommercial 1.0.0, and no commercial licence is offered ([COMMERCIAL.md](../COMMERCIAL.md)).
   Trying it inside a company is fine; running it as part of paid work is not covered.
