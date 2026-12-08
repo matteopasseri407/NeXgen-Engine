@@ -11,7 +11,7 @@ Non aprire un altro ramo per una correzione o per un rilascio.
 
 <a id="releasing"></a>
 
-`nexgen release ship` esegue un rilascio intero da un checkout di sviluppo.
+`nexgen release ship` esegue un rilascio intero da un checkout di sviluppo. Esiste solo dove sono installati gli strumenti del maintainer; un'installazione normale non lo ha.
 Lancialo su `developer` con l'albero pulito:
 
 ```sh

@@ -54,7 +54,8 @@ _VBS_TEMPLATE = (
     'processEnv("KNOWLEDGE_VAULT_PATH") = "{vault}"\r\n'
     'processEnv("KNOWLEDGE_VAULT_BRANCH") = "{branch}"\r\n'
     'script = "{script}"\r\n'
-    'shell.Run "cmd.exe /c " & Chr(34) & script & Chr(34) '
-    '& " {mode}", 0, True\r\n'
+    # The command's exit code becomes the wrapper's, so the task's record says how the run ended.
+    'WScript.Quit shell.Run("cmd.exe /c " & Chr(34) & script & Chr(34) '
+    '& " {mode}", 0, True)\r\n'
 )
 

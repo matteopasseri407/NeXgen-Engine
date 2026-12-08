@@ -59,6 +59,20 @@ def powershell_literal(text: str) -> str:
     return "'" + "".join(ch * 2 if ch in _POWERSHELL_QUOTES else ch for ch in text) + "'"
 
 
+def is_store_python(interpreter: str) -> bool:
+    """Whether this interpreter is the Microsoft Store's, directly or as the base of a venv.
+
+    Windows keeps those under a `WindowsApps` folder and can close all their processes at once.
+    A venv's own python.exe is elsewhere, so its `pyvenv.cfg` is read for the Python it stands on.
+    """
+    paths = [interpreter]
+    config = Path(interpreter).parent.parent / "pyvenv.cfg"
+    if config.is_file():
+        lines = config.read_text(encoding="utf-8", errors="replace").splitlines()
+        paths += [line.partition("=")[2] for line in lines if line.partition("=")[0].strip() == "home"]
+    return any("windowsapps" in path.strip().lower().replace("\\", "/").split("/") for path in paths)
+
+
 def split_command_line(command: str) -> list[str]:
     """A typed command line as argv for this platform.
 

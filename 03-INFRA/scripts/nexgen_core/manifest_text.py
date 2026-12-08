@@ -47,6 +47,11 @@ def set_entry_list(text: str, name: str, key: str, values: list[str]) -> str | N
     return _set_field(text, name, key, _flow_list(values), ("[",))
 
 
+def set_entry_word(text: str, name: str, key: str, value: str, known: tuple[str, ...]) -> str | None:
+    """The manifest text with one single-word field of one entry set, or None if it holds something else."""
+    return _set_field(text, name, key, value, known + tuple(f'"{word}"' for word in known))
+
+
 def _set_field(text: str, name: str, key: str, rendered: str, owned: tuple[str, ...]) -> str | None:
     """Replace or insert one field of one entry; `owned` is how the value being replaced may start."""
     span = entry_span(text, name)

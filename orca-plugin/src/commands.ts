@@ -166,6 +166,7 @@ export const COMMANDS = {
   doctor: spec('nexgen doctor --json --summary', false, 60_000, () => ['doctor', '--json', '--summary']),
   plan: spec('nexgen plan --json', false, 45_000, () => ['plan', '--json']),
   mcpPlan: spec('nexgen mcp plan --json', false, 30_000, () => ['mcp', 'plan', '--json']),
+  mcpInside: spec('nexgen mcp plan --inside --json', false, 30_000, () => ['mcp', 'plan', '--inside', '--json']),
   updateCheck: spec('nexgen update --check --json', false, 40_000, () => ['update', '--check', '--json']),
   skillsCheck: spec('nexgen skills update --check --json', false, 40_000, () => [
     'skills',
@@ -226,6 +227,14 @@ export const COMMANDS = {
   mcpAddDry: spec('nexgen mcp add NOME ... --json --dry-run', false, 30_000, (input: McpAddSpecInput) =>
     buildMcpAddArgs(input, true)
   ),
+  mcpExposureDry: spec('nexgen mcp exposure NOME eager|lazy --json --dry-run', false, 30_000, (name: string, exposure: 'eager' | 'lazy') => [
+    'mcp',
+    'exposure',
+    named(name, 'nome'),
+    exposure,
+    '--json',
+    '--dry-run'
+  ]),
   skillAddDry: spec('nexgen skill add NOME ... --json --dry-run', false, 120_000, (input: SkillAddSpecInput) => buildSkillAddArgs(input, true)),
   skillRemoveDry: spec('nexgen skill remove NOME --json --dry-run', false, 30_000, (name: string) => ['skill', 'remove', named(name, 'nome'), '--json', '--dry-run']),
   // Scritture: partono solo dopo il sì della persona.
@@ -256,6 +265,13 @@ export const COMMANDS = {
   mcpAdd: spec('nexgen mcp add NOME ... --json', true, 30_000, (input: McpAddSpecInput) =>
     buildMcpAddArgs(input, false)
   ),
+  mcpExposure: spec('nexgen mcp exposure NOME eager|lazy --json', true, 60_000, (name: string, exposure: 'eager' | 'lazy') => [
+    'mcp',
+    'exposure',
+    named(name, 'nome'),
+    exposure,
+    '--json'
+  ]),
   skillAdd: spec('nexgen skill add NOME ... --json', true, 120_000, (input: SkillAddSpecInput) => buildSkillAddArgs(input, false)),
   skillRemove: spec('nexgen skill remove NOME --json', true, 30_000, (name: string) => ['skill', 'remove', named(name, 'nome'), '--json']),
   skillsApprove: spec('nexgen skills update --approve NOME --json', true, 110_000, (name: string) => [
