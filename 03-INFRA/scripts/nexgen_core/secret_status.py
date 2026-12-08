@@ -8,7 +8,6 @@ one is kept, so the answer can be shown to a person or to a bot in a chat as it 
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from nexgen_core import deposit_env
@@ -28,8 +27,7 @@ def status(vault_data: Path | None = None) -> dict:
         raise SecretStatusError(str(manifest))
     servers = deposit_env.manifest_servers(root, strict=True)
     users = {name: who for name, who in deposit_env.env_users(servers).items() if deposit_env.is_secret_candidate(name)}
-    stored = set(deposit_env.read_deposit()) | {name for name, value in os.environ.items() if value}
-    have = {deposit_env.env_key(name) for name in stored}
+    have = deposit_env.names_here()
     missing = [{"name": name, "used_by": sorted(users[name])} for name in sorted(users)
                if deposit_env.env_key(name) not in have]
     return {"missing": missing, "present": len(users) - len(missing)}

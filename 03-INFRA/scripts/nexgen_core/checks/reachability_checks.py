@@ -11,7 +11,6 @@ on this machine, so what decides whether it is there at all is its key.
 """
 from __future__ import annotations
 
-import os
 import re
 import socket
 from collections.abc import Mapping
@@ -19,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from nexgen_core.config import RUNTIMES, load_mcp_manifest
+from nexgen_core.deposit_env import is_here
 from nexgen_core.i18n import t
 from nexgen_core.renderer import McpRenderer
 from nexgen_core.report import CheckOutcome, Severity
@@ -202,7 +202,6 @@ def check_cloud_connector_key(
     presence alone — the value is not compared, formatted or logged, so no
     report, alert or CI log can carry it.
     """
-    values = os.environ if env is None else env
     try:
         data = load_mcp_manifest(manifest_path)
     except (OSError, ValueError):
@@ -229,7 +228,7 @@ def check_cloud_connector_key(
             severity=Severity.UNDETERMINED,
             message=t("The {name} connector declares no key to check.", name=CLOUD_CONNECTOR),
         )
-    if values.get(gate):
+    if env.get(gate) if env is not None else is_here(gate):
         return CheckOutcome(
             id="mcp.cloud_key",
             severity=Severity.OK,

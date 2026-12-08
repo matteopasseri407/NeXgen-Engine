@@ -193,6 +193,17 @@ def read_deposit() -> dict[str, str]:
     return values
 
 
+def names_here() -> set[str]:
+    """The names of the variables this computer has, in the environment or in the deposit; never a value."""
+    stored = {name for name, value in read_deposit().items() if value}
+    return {env_key(name) for name in stored | {name for name, value in os.environ.items() if value}}
+
+
+def is_here(name: str) -> bool:
+    """The one answer to "does this computer have this variable", for every check that asks."""
+    return env_key(name) in names_here()
+
+
 def load_deposit_into_environment() -> None:
     """Put the deposit's declared keys into this process, without replacing what it already has.
 

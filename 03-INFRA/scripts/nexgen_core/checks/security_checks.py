@@ -7,7 +7,7 @@ from typing import Any
 
 from nexgen_core.config import load_mcp_manifest
 from nexgen_core.checks.rules_remedy import add_the_lines, take_the_core
-from nexgen_core.deposit_env import read_deposit
+from nexgen_core.deposit_env import is_here, read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.machine_variables import environment_d_values as _environment_d_values  # noqa: F401 - read from here by name
 from nexgen_core.machine_variables import machine_gives as _machine_gives
@@ -237,11 +237,15 @@ def _missing_tokens(data: dict[str, Any], home: Path | None) -> list[str]:
             continue
         # The server is active only if its require_env is satisfied.
         req_env = srv.get("require_env")
-        if req_env and not os.environ.get(req_env):
+        if req_env and not is_here(req_env):
             continue
         if _token_present(srv, env_name, home):
             continue
-        missing.append(f"{name} (requires {env_name})")
+        if is_here(env_name):
+            missing.append(t("{name} ({variable} is stored on this computer, but the shell that starts the "
+                             "assistants does not have it)", name=name, variable=env_name))
+        else:
+            missing.append(f"{name} (requires {env_name})")
 
     return missing
 

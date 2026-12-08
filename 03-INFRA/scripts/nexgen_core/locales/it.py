@@ -3696,4 +3696,6 @@ MESSAGES: dict[str, str] = {
         'Non pubblicati, restano qui in attesa: {files}. Pubblicali uno per uno con il nome: nexgen vault push <file>',
     'Would stay here, publish by name ({count}):':
         'Resterebbero qui, da pubblicare con il nome ({count}):',
+    '{name} ({variable} is stored on this computer, but the shell that starts the assistants does not have it)':
+        "{name} ({variable} è conservata su questo computer, ma la shell che avvia gli assistenti non ce l'ha)",
 }
