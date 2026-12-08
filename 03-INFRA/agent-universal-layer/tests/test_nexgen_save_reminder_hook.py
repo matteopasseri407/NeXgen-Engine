@@ -33,7 +33,7 @@ def setup(tmp_path: Path):
     deployed = tmp_path / "cli"
     deployed.mkdir()
     shutil.copyfile(SCRIPT, deployed / SCRIPT.name)
-    for name in ("nexgen-save-scan.mjs", "nexgen-save-ledger.mjs"):
+    for name in ("nexgen-save-scan.mjs", "nexgen-save-ledger.mjs", "nexgen-save-due.mjs", "nexgen-save-resume.mjs"):
         shutil.copyfile(HOOKS / name, deployed / name)
     state = tmp_path / "state"
 
@@ -229,8 +229,9 @@ def test_after_a_summary_claude_is_asked_to_save_and_a_resumed_session_is_not(se
 
 def test_before_compaction_one_line_and_each_cli_gets_its_own_shape(setup):
     deployed, _state, _cfg = setup
-    # Claude Code is asked after the summary instead: a registration left before it says nothing.
-    assert _run(deployed, "claude", "precompact", {"trigger": "auto"}) == ""
+    # Claude Code takes plain text on stdout as instructions for the summary.
+    claude = _run(deployed, "claude", "precompact", {"trigger": "auto"})
+    assert "Not saved to the Vault yet" in claude and not claude.startswith("{")
     codex = json.loads(_run(deployed, "codex", "precompact", {}))
     assert "Vault" in codex["systemMessage"] and "summar" in codex["systemMessage"]
     assert len(codex["systemMessage"].splitlines()) == 1

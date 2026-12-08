@@ -47,10 +47,9 @@ _GUARDRAIL_MATCHERS_COVERING = (None, "", "*", _GUARDRAIL_MATCHER)
 #: Claude's own settings is the observable fact that Claude receives a briefing.
 CHECKPOINT_HOOK_NAME = CHECKPOINT_NAME
 
-#: The events the save reminders use: the briefing (and, after a summary, the request to save) and the end of a turn.
-_REMINDER_EVENTS = ("SessionStart", "Stop")
-#: Where older engines put our handlers and a sync takes them back: before a summary nothing reaches the model.
-_RETIRED_EVENT = "PreCompact"
+#: The events the save reminders use: the briefing (and, after a summary, the request to save), the instructions
+#: for a summary and its mark, and the end of a turn.
+_REMINDER_EVENTS = ("SessionStart", "PreCompact", "Stop")
 
 
 def adapter_name() -> str:
@@ -217,11 +216,12 @@ class ClaudeRuntime(Runtime):
         script = claude_dir / SCRIPT_NAME
         return {
             "SessionStart": f'node "{claude_dir / CHECKPOINT_NAME}"',
+            "PreCompact": f'node "{script}" claude precompact',
             "Stop": f'node "{script}" claude stop',
         }
 
     def install_save_reminders(self, home: Path, engine_hooks_dir: Path, settings: ReminderSettings) -> str | None:
-        """The vault briefing on `SessionStart` and a reminder on `Stop`; or none of them.
+        """The briefing on `SessionStart`, the mark on `PreCompact` and the reminder on `Stop`; or none of them.
 
         Each handler is appended to its event's list, so another tool's hooks keep their positions;
         switched off, only the handlers that name our two scripts are taken back.
@@ -233,7 +233,8 @@ class ClaudeRuntime(Runtime):
         files_changed = self.sync_reminder_files(
             claude_dir, home, engine_hooks_dir, settings, (*REMINDER_SOURCES, CHECKPOINT_NAME, BRIEFING_NAME),
         )
-        registered = self._drop_ours(data, _RETIRED_EVENT)
+        # Older engines also ran the briefing before a summary, where its text never reached the model.
+        registered = self._drop_ours(data, "PreCompact", (CHECKPOINT_NAME,))
         for event, command in self._reminder_commands(claude_dir).items():
             if settings.enabled:
                 groups = data.setdefault("hooks", {}).setdefault(event, [])
@@ -252,10 +253,10 @@ class ClaudeRuntime(Runtime):
         return None
 
     @staticmethod
-    def _drop_ours(data: dict[str, Any], event: str) -> bool:
+    def _drop_ours(data: dict[str, Any], event: str, needles: tuple[str, ...] = (SCRIPT_NAME, CHECKPOINT_NAME)) -> bool:
         """Take our handlers out of one event, and the event itself when nothing else was there."""
         groups = (data.get("hooks") or {}).get(event)
-        if not isinstance(groups, list) or not drop_handlers(groups, (SCRIPT_NAME, CHECKPOINT_NAME)):
+        if not isinstance(groups, list) or not drop_handlers(groups, needles):
             return False
         if not groups:
             del data["hooks"][event]
@@ -272,7 +273,7 @@ class ClaudeRuntime(Runtime):
             return ()
         if not isinstance(hooks, dict):
             return ()
-        needles = {"SessionStart": CHECKPOINT_NAME, "Stop": SCRIPT_NAME}
+        needles = {"SessionStart": CHECKPOINT_NAME, "PreCompact": SCRIPT_NAME, "Stop": SCRIPT_NAME}
         return tuple(event for event in _REMINDER_EVENTS if handler_registered(hooks.get(event), needles[event]))
 
 

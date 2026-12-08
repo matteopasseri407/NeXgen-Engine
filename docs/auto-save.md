@@ -16,27 +16,43 @@ Two lines in the instructions every assistant reads:
 
 ## The reminders
 
-A rule can be forgotten in a long session, so the engine adds a few small reminders. They only speak, never block,
-and say nothing if anything goes wrong.
+A rule can be forgotten in a long session, so the engine adds a few small reminders. The model still decides what is
+worth saving: no hook calls a model, and a hook that fails says nothing.
 
 | Moment | What happens |
 |---|---|
 | The session starts | The assistant gets a short briefing from the Vault (Claude Code, Antigravity, DeepSeek Harness). |
-| The conversation is shortened | Claude Code is asked to save right after it. OpenCode asks the summary to list what is not saved yet. Codex shows a line on screen before it. |
-| A turn ends | After at least 15 tool calls and no successful Vault write, two lines ask it to save; again every 30 further calls, 4 times at most in a session. |
+| The conversation is shortened | Claude Code is told to list in the summary what is not saved, and is asked to save right after it. OpenCode asks the summary for the same list. Codex shows a line on screen before it. |
+| The first turn that ends after a summary | Claude Code and Codex: if nothing was written to the Vault since the summary, the turn is held once and the assistant is asked to save, or to say in one line that there is nothing to save. Never while a hook is already holding the turn. |
+| A turn ends | After at least 15 tool calls since the last successful Vault write (or since the start), it is asked to save; again every 30 further calls, 4 times at most. Each successful write starts the count and the 4 again. |
 
 | Assistant | Start | Before shortening | End | Tried with the real program |
 |---|---|---|---|---|
-| Claude Code | yes, on a resumed session and after a summary | no (it is asked right after the summary instead) | yes | the start of a resumed session and the end; the request after a summary has not been seen yet |
+| Claude Code | yes, on a resumed session and after a summary | yes (instructions for the summary) | yes | the start of a resumed session and the end; nothing around a summary has been seen yet |
 | Codex | no | the message reaches the screen, not the model | yes (accept the new hooks once in `/hooks`) | the end |
-| OpenCode | no hook exists | yes (only the summary request reads it) | no hook exists | the hook fires; the list in the summary has not been tried with a real model |
+| OpenCode | no hook exists | yes (only the summary request reads it) | yes (the reminder is a session instruction, read at the next step) | the compaction hook fires; the end of a turn and the summary list have not been tried with a real model |
 | Antigravity | yes, on a new session and on one resumed with `--conversation` | no hook exists | yes | the start and the end |
 | DeepSeek Harness | yes, on a resumed session | no hook exists | yes | the end |
 | OpenClaw | no | no | no | nothing to try |
 
+What counts the work and what covers it:
+
+| Assistant | End of turn | One request after a summary | In the unsaved list | Counted from |
+|---|---|---|---|---|
+| Claude Code | `Stop` hook | yes | yes | the session's log |
+| Codex | `Stop` hook | yes | yes | the session's log |
+| OpenCode | `session.idle` and `session.execution.*` events | no | yes | the plugin's tool hook |
+| Antigravity | `Stop` hook | no: it documents no event for a summary | yes | the session's log |
+| DeepSeek Harness | `Stop` hook, in profiles with the bridge | no | only where the sandbox lets the hook write | the session's log |
+| OpenClaw | none | no | no | not counted |
+
+A long chat does not make the end of a turn slower: the hook saves where it stopped reading the log and reads only what
+was added. DeepSeek Harness is the exception, its hook cannot save that position and reads its log whole.
+
 DeepSeek Harness has these reminders only in the profiles that carry its optional hook bridge: see
 [clis.md](clis.md). `nexgen doctor` says in one line which assistants of that computer have no reminder at the end of a
-session.
+session, and warns, by name, about the Orca bots whose agent has none (read from `orca bot list`; without Orca it says
+nothing).
 
 "Tried" means a real session showed it. Where the table says the message reaches the screen, you see the reminder but the
 assistant does not, so it saves nothing because of it. Where no hook exists, the rule in the instructions is the only
@@ -50,18 +66,18 @@ The engine keeps no count of Vault writes per session. What you can read:
   `git -C <your Vault> log --since="7 days ago" --oneline` is the real list of what was saved, with dates. A week of
   working sessions with no commits means the rule is not being followed.
 - **Sessions that should have saved and did not.** `nexgen vault unsaved` lists them (`--json` for a bot). Each one is
-  a session past the threshold with no successful Vault write: date, assistant, session, working folder, number of tool
-  calls and where its log is, never its content. A write later in the same session removes it. When a bot has read the
-  log and written to the Vault what was missing, `nexgen vault unsaved --done <id>` closes it. `nexgen doctor` says how
-  many are waiting and warns when the oldest is more than 7 days old. How many times each session was reminded is in the
-  `save-reminder` folder of the engine's state directory.
+  a session past the threshold since its last successful Vault write: date, assistant, session, working folder, number
+  of tool calls since that write and where its log is, never its content. A successful write closes the entry, and it
+  opens again if the session passes the threshold once more. When a bot has read the log and written to the Vault what
+  was missing, `nexgen vault unsaved --done <id>` closes it. `nexgen doctor` says how many are waiting and warns when the
+  oldest is more than 7 days old. How many times each session was reminded is in the `save-reminder` folder of the
+  engine's state directory.
 
 No model is called to build that list, and nothing distils a session by itself: a bot or a person does.
 
-**Not covered by the list.** It is written by the end-of-turn hook, so it does not see: OpenCode (it has no such hook);
-DeepSeek Harness without its hook bridge, and with it only where the hook's sandbox lets it write to the state
-directory; Codex until you accept the hooks in `/hooks`; OpenClaw; a session closed or crashed before its first turn
-ended. A session that saved once and then went on working is not listed either.
+**Not covered by the list.** It is written at the end of a turn, so it does not see: DeepSeek Harness without its hook
+bridge, and with it only where the hook's sandbox lets it write to the state directory; Codex until you accept the
+hooks in `/hooks`; OpenClaw; a session closed or crashed before its first turn ended; the subagents of OpenCode.
 
 ## Check it, turn it off
 

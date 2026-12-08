@@ -761,7 +761,15 @@ MESSAGES: dict[str, str] = {
     "profiles that have the bridge, and SessionStart may miss the first request.":
         "dsh: il suo ponte per i ganci non ha l'evento PreCompact (compattazione); SessionStart e Stop sono "
         "collegati nei profili che hanno il ponte, e SessionStart può non arrivare alla prima richiesta.",
-    "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.": "opencode: nessun gancio SessionStart o Stop in questa CLI; è agganciata solo la compattazione per i promemoria.",
+    "Orca bots with no save reminder at the end of a turn: {bots}.":
+        "Bot di Orca senza promemoria di salvataggio a fine turno: {bots}.",
+    "Run 'nexgen sync'; for an agent that has no such hook, ask the bot to save before you close.":
+        "Lancia 'nexgen sync'; per un agente che non ha quel gancio, chiedi al bot di salvare prima di chiudere.",
+    "    log: kept by {cli} itself, session {session}":
+        "    registro: tenuto da {cli}, sessione {session}",
+    "opencode: no SessionStart hook in this CLI; compaction and the end of a turn are wired for save reminders.":
+        "opencode: questa CLI non ha un gancio SessionStart; per i promemoria di salvataggio sono collegati il "
+        "riassunto e la fine del turno.",
     "Could not compare the Vault's AGENTS.md with the rules this engine ships.": "Non riesco a confrontare l'AGENTS.md del Vault con le regole che il motore spedisce.",
     "The Vault's AGENTS.md has every rule this engine ships.": "L'AGENTS.md del Vault ha tutte le regole che il motore spedisce.",
     "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md, which keeps its own copy: {rules}": "{count} regole che il motore spedisce mancano nell'AGENTS.md del tuo Vault, che tiene una copia propria: {rules}",
