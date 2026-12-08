@@ -127,7 +127,7 @@ def commit_split_pin(
     head = git_ops_run.run_git(data_repo, "rev-parse", "HEAD")
     before = head.stdout.strip() if head.returncode == 0 else ""
     try:
-        atomic_write_text(pin_file, f"{target_head}\n")
+        atomic_write_text(pin_file, f"{target_head}\n", newline="\n")  # the same bytes from every computer
     except OSError as exc:
         raise UpdateError(f"cannot update engine pin {pin_file}: {exc}") from exc
     _push_pin(u, pin_file, target, data_repo, entry, before)

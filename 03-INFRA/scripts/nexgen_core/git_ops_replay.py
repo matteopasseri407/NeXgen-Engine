@@ -3,7 +3,8 @@
 One job: put the selected commit on top of what arrived without touching anyone else's pending work.
 The replay happens in a throwaway checkout, so a conflict leaves the Vault exactly as it was, and the
 branch moves with git's two-way read-tree, which keeps what is staged or edited and refuses to
-overwrite it.
+overwrite it. A commit whose change already arrived is dropped, not reported as a conflict, and the engine
+pin is the last writer's: every computer publishes it, and an update must not go back because another got there first.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 from nexgen_core import git_ops_run
+from nexgen_core.deploy.alignment import PIN_PATH
 from nexgen_core.i18n import t
 
 
@@ -42,7 +44,22 @@ def _conflict(files: list[str], detail: str, remote: str, branch: str) -> str:
     )
 
 
-def _replayed_head(repo_dir: Path, remote: str, branch: str) -> tuple[str, str | None]:
+def _pick(side: Path, commit: str, prefer: tuple[str, ...]) -> str | None:
+    """One commit on top of the side checkout. None when it is there, or when the remote already had its change."""
+    picked = git_ops_run.run_git(side, "cherry-pick", "--allow-empty", *prefer, commit, timeout=120)
+    if picked.returncode == 0:
+        return None
+    redundant = (
+        git_ops_run.run_git(side, "rev-parse", "--quiet", "--verify", "CHERRY_PICK_HEAD").returncode == 0
+        and git_ops_run.run_git(side, "diff", "--cached", "--quiet").returncode == 0
+        and not _names(side, "diff", "--name-only", "--diff-filter=U")
+    )
+    if redundant and git_ops_run.run_git(side, "cherry-pick", "--skip", timeout=120).returncode == 0:
+        return None
+    return picked.stderr.strip()
+
+
+def _replayed_head(repo_dir: Path, remote: str, branch: str, prefer: tuple[str, ...]) -> tuple[str, str | None]:
     """The local commits applied on the remote's head in a throwaway checkout: (new commit, error)."""
     with tempfile.TemporaryDirectory(prefix="nexgen-replay-") as holder:
         side = Path(holder) / "tree"
@@ -51,20 +68,21 @@ def _replayed_head(repo_dir: Path, remote: str, branch: str) -> tuple[str, str |
         if added.returncode != 0:
             return "", t("Rebase failed: {error}", error=added.stderr.strip())
         try:
-            picked = git_ops_run.run_git(side, "cherry-pick", "--allow-empty", f"{remote}/{branch}..{branch}",
-                                         timeout=120)
-            if picked.returncode != 0:
-                return "", _conflict(_names(side, "diff", "--name-only", "--diff-filter=U"),
-                                     picked.stderr.strip(), remote, branch)
+            for commit in _names(repo_dir, "rev-list", "--reverse", f"{remote}/{branch}..{branch}"):
+                refused = _pick(side, commit, prefer)
+                if refused is not None:
+                    return "", _conflict(_names(side, "diff", "--name-only", "--diff-filter=U"), refused, remote, branch)
             return git_ops_run.run_git(side, "rev-parse", "HEAD").stdout.strip(), None
         finally:
             git_ops_run.run_git(repo_dir, "worktree", "remove", "--force", str(side), timeout=120)
 
 
-def replay_and_push(repo_dir: Path, remote: str, branch: str) -> str | None:
+def replay_and_push(repo_dir: Path, remote: str, branch: str, files: list[str]) -> str | None:
     """Replay the selected commit on top of what arrived and push it. None when it was sent."""
     old = git_ops_run.run_git(repo_dir, "rev-parse", "HEAD").stdout.strip()
-    new, error = _replayed_head(repo_dir, remote, branch)
+    # "theirs" is, for a cherry-pick, the commit being replayed: this computer's pin.
+    pin_only = [name.replace("\\", "/") for name in files] == [PIN_PATH.as_posix()]
+    new, error = _replayed_head(repo_dir, remote, branch, ("-X", "theirs") if pin_only else ())
     if error is not None:
         return error
     git_ops_run.run_git(repo_dir, "update-index", "-q", "--refresh")
