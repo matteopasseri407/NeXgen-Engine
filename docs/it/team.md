@@ -40,7 +40,11 @@ segreto in chat.
 Chiedi al bot Machine di sparecchiare. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
 prova, e perché ognuno degli altri resta. Dopo il tuo sì, `--apply` toglie quelli che si possono togliere, uno alla
 volta: nessuno dentro (nessun worker, nessun agente), nessun processo in corso che usi la cartella (la riga lo nomina), niente fuori dai commit, nessun file
-ignorato che andrebbe perso, e il contenuto già in `origin/developer` (o nel ramo predefinito). Non forza mai, non
+ignorato che andrebbe perso, e il contenuto già in `origin/developer` (o nel ramo predefinito), anche quando un commit lì
+ha esattamente gli stessi file, come dopo un ramo ricomposto in un commit solo. La chat di un worker concluso resta
+elencata e conta come nessuno solo se Orca ha rilasciato tutti i suoi compiti, non tiene un processo per lei e da allora
+non vi è successo niente; ogni altra chat trattiene il workspace, e così quello aperto sullo schermo. Un messaggio
+scritto e non ancora inviato non si vede. Non forza mai, non
 cancella rami, non ferma processi e non tocca il workspace principale né quelli di cartella. Un terminale con la shell
 dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un altro utente, o con privilegi elevati, non
 si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
