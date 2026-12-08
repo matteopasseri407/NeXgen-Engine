@@ -3710,4 +3710,6 @@ MESSAGES: dict[str, str] = {
         'nessuna risposta',
     'this computer does not publish from its copy of the Vault, so what was written here reaches nobody: run the same command on a computer that publishes the Vault, then there':
         'questo computer non pubblica dalla sua copia del Vault, quindi ciò che è stato scritto qui non arriva a nessuno: esegui lo stesso comando su un computer che pubblica il Vault, e poi lì',
+    "systemd did not reload the user units: {reason}. Run 'systemctl --user daemon-reload' from a login session of this user, then 'nexgen sync'.":
+        "systemd non ha ricaricato le unità dell'utente: {reason}. Esegui 'systemctl --user daemon-reload' da una sessione di accesso di questo utente, poi 'nexgen sync'.",
 }
