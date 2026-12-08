@@ -32,6 +32,12 @@ segreto in chat.
 4. **La squadra.** `nexgen team plan` mostra cosa verrebbe proposto (aggiungi `--pack mail`, `--pack automations` o
    `--pack council` per i pacchetti facoltativi). Chiedi a un bot di lanciare `nexgen team offer --run`, poi premi **Crea**
    su ogni scheda. Un secondo giro non propone niente di ciò che esiste già.
+
+   **I bot che hai già.** Se un tuo bot fa già un ruolo, non accettare una seconda scheda: lancia
+   `nexgen team adopt --bot <nome o id> --role <ruolo>`. Scrive su questo computer che quel bot copre il ruolo, e
+   `nexgen team plan` e `nexgen orca plan` lo contano come presente. Il bot non viene toccato, e a Orca si chiede solo
+   `orca bot list --json`. Aggiungi `--dry-run` per guardare prima, `--list` per vedere cosa è adottato,
+   `--remove --role <ruolo>` per annullare, `--json` per un bot. Ripetilo su ogni computer: il dato non viaggia.
 5. **Il bot Machine.** Chiedigli lo stato: una riga, poi al massimo cinque righe di numeri. Chiedigli di preparare Orca e
    percorre `nexgen orca plan`, chiedendo prima di ogni passo.
 

@@ -34,9 +34,19 @@ matches: a, b. Call search_notes…"; "expected_hash does not match … Call
 read_note and retry with the content_hash it returns"), never as a bare
 "Error executing tool read_note".
 
-Every write is serialized with a process lock, restricted to Markdown paths
-(`99-SECRETS` and `.git` are always refused), and committed to the bare repo
-as author "Vault MCP" — so vault history stays clean and attributable.
+Every write is serialized with a file lock in the Git directory, which the
+`post-receive` checkout also takes. A writer that cannot get it is told that
+nothing was written and to retry. Writes are restricted to Markdown paths
+(`99-SECRETS` and `.git` are always refused) and committed to the bare repo
+as author "Vault MCP" (`<computer> via Vault MCP` with a clients file), so
+vault history stays clean and attributable. The commit is made only if the
+branch has not moved since the write began. Each write tool takes an optional
+`bot` argument, recorded as the `Agent:` trailer.
+
+With a memory-space registry there is one instance per space, one token per
+computer and no pushes into its repository: see
+[docs/vault-company-access.md](../../../docs/vault-company-access.md), which
+also covers running the server without Docker.
 
 ## Deploy (part of the standard VPS stack)
 
@@ -83,8 +93,10 @@ VAULT_LIBRARY_TOKEN=<the value bootstrap-vps.sh wrote into the VPS .env>
 | `MAX_WRITE_BYTES` | `262144` | Per-write size cap |
 | `EXCLUDE_PATH_PREFIXES` | `99-SECRETS` | Prefixes hidden from the read index (`read_note`, `search_notes`, `list_related`, `map_overview`), comma-separated. The operator list ADDS to a fixed floor of `99-SECRETS`: naming other prefixes never reopens the secrets folder |
 | `WRITE_EXCLUDE_PATH_PREFIXES` | `99-SECRETS,.git` | Never writable, regardless of token, comma-separated. The operator list ADDS to a fixed floor of `99-SECRETS` and `.git`: naming other prefixes never reopens them |
-| `VAULT_MCP_CLIENTS_FILE` | unset | One key per machine, and spaces with access rules: see [docs/vault-company-access.md](../../../docs/vault-company-access.md). Unset keeps the single token |
+| `VAULT_MCP_CLIENTS_FILE` | unset | One key per machine, and rooms (folders only some keys may see): see [docs/vault-company-access.md](../../../docs/vault-company-access.md). Unset keeps the single token |
 | `VAULT_MCP_ALLOW_LEGACY_TOKEN` | `false` | With a clients file, lets the single `VAULT_TOKEN` keep working as the full-access client `default` |
+| `VAULT_PROBE_TOKEN` | unset | A read-only token the deploy uses to check the instance it started; set by `nexgen deploy vault-mcp` for a space |
+| `VAULT_MCP_STOP_ON_STDIN_CLOSE` | `false` | Without Docker: stop cleanly when the program that started the server closes its input |
 | `SEMANTIC_ENABLED` | `false` | Optional semantic-search sidecar (not bundled; leave off) |
 
 The container runs read-only (`read_only: true`, `tmpfs /tmp`) as the host

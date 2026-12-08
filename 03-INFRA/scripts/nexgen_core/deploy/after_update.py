@@ -17,7 +17,7 @@ import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from nexgen_core.deploy import vault_mcp
+from nexgen_core.deploy import space_deploy, vault_mcp
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs
 
@@ -90,8 +90,8 @@ def deploy_after_update(
         # The stack's own source moves with the engine, which is already merged:
         # `deploy` reads the new tree and backs up whatever it replaces.
         try:
-            vault_mcp.deploy(
-                engine_repo / "03-INFRA",
+            space_deploy.deploy_installed(
+                engine_repo / "03-INFRA", vault_data,
                 state_dir=state_dir, out=out, runner=runner,
             )
         except vault_mcp.NotDeployedHere as exc:

@@ -22,6 +22,8 @@ Parti dall'alto. Ogni pagina è corta ed è scritta per una persona, non per uno
 - [Cosa viene scritto, e cosa è installato](what-gets-written.md): ogni file creato dagli installer e dal sync, e di chi è ogni server e ogni skill.
 - [Dettagli sugli aggiornamenti](upgrade.md): canali, il Python del motore, i server su un server, e i pacchetti di rilascio.
 - [Server lazy](lazy-mcp.md) e [skill lazy](lazy-skills.md): come funzionano il gateway e la libreria di skill.
+- [Spazi di memoria](spaces.md): una memoria comune e quelle ristrette, quali computer le ricevono, i ruoli.
+- [Orca su più computer](orca-alignment.md): un file tiene allineati plugin e bot, e cosa resta a te.
 - [Accessi al Vault in azienda](vault-company-access.md): una chiave per computer, spazi, chi ha scritto cosa.
 - [Mappa del codice](codebase-map.md): le sezioni; uno script stampa una riga per modulo.
 - [Rami e rilasci](agent-lanes.md): dove si lavora e come esce un rilascio.

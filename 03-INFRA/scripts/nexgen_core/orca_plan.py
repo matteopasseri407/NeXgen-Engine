@@ -84,6 +84,17 @@ def _local_models_step() -> list[dict]:
     return [_step("local-models", "todo", "person", command, outcome.message)]
 
 
+def _team_step(step_id: str, entries: list[dict], command: str, waiting: str) -> dict:
+    """Done when every one of these roles has its bot; a step left to do says where its command works."""
+    status = "not-applicable" if not entries else "done" if all(e["exists"] for e in entries) else "todo"
+    how = ""
+    if status == "todo":
+        missing = "|".join(e["id"] for e in entries if not e["exists"])
+        how = t("New card: run it from a bot's chat, the person presses Create. A bot Orca already has instead: "
+                "nexgen team adopt --bot <name or id> --role {roles}", roles=missing)
+    return _step(step_id, status, "bot", command, waiting or how)
+
+
 def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
@@ -96,10 +107,11 @@ def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.Or
             if entry["placement"] != "here":
                 continue
             name = f"{entry['proposal']['name']}: {automation.name}"
+            bot = (entry["adopted"] or entry["proposal"])["name"]
             command = shlex.join(["orca", "automations", "create", "--name", name, "--trigger", automation.when,
-                                  "--prompt", automation.asks, "--bot", entry["proposal"]["name"], "--json"])
+                                  "--prompt", automation.asks, "--bot", bot, "--json"])
             steps.append(_step(f"automation:{role.id}:{_slug(automation.name)}", "done" if name in have else "todo",
-                               "bot", command, t("Needs the {bot} bot to exist first.", bot=entry["proposal"]["name"])
+                               "bot", command, t("Needs the {bot} bot to exist first.", bot=bot)
                                if entry["exists"] is not True else ""))
     return steps
 
@@ -118,9 +130,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
     entries = team_plan.build_plan(core, state, vault_data, host)
     here = [e for e in entries if e["placement"] == "here"]
     base = [e for e in here if e["id"] != "machine"]
-    steps.append(_step("team", "not-applicable" if not base else "done" if all(e["exists"] for e in base) else "todo",
-                       "bot", "nexgen team offer", waiting))
-    machine = next((e for e in here if e["id"] == "machine"), None)
-    steps.append(_step("machine-bot", "not-applicable" if machine is None else "done" if machine["exists"] else "todo",
-                       "bot", "nexgen team offer --role machine", waiting))
+    steps.append(_team_step("team", base, "nexgen team offer --run", waiting))
+    machine = [e for e in here if e["id"] == "machine"]
+    steps.append(_team_step("machine-bot", machine, "nexgen team offer --role machine --run", waiting))
     return steps + _automation_steps(core, entries, state, host)

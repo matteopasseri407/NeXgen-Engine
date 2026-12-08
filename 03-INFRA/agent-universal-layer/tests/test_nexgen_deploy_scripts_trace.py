@@ -36,7 +36,7 @@ BODIES = {
            '[ "$1" != "--git-dir=$VAULT_BARE_DIR" ] || [ -n "${FAKE_GIT_HAS_BRANCH:-}" ] || exit 1',
 }
 FAKES = ["docker", "git", "openssl", "sudo", "ufw", "sshd", "id", "find", "date", "curl", "tailscale",
-         "apt-get", "systemctl", "chown"]
+         "apt-get", "systemctl", "chown", "flock"]
 PLUMBING = ["dirname", "basename", "cat", "chmod", "grep", "tail", "cut", "awk", "mktemp", "mv", "ls", "mkdir",
             "tr", "rm", "env", "sed", "head", "sort", "touch", "bash", "sh", "stat", "readlink", "uname"]
 
@@ -51,7 +51,7 @@ def _fake(bin_dir: Path, name: str) -> None:
 
 def _sandbox(tmp_path: Path, without: tuple[str, ...] = ()) -> tuple[dict, Path, Path]:
     root = tmp_path / "root"
-    shutil.copytree(DEPLOY, root, ignore=shutil.ignore_patterns("__pycache__", ".env", "backups"))
+    shutil.copytree(DEPLOY, root, ignore=shutil.ignore_patterns("__pycache__", ".env", "backups", "spaces"))
     bin_dir, tools = tmp_path / "bin", tmp_path / "tools"
     bin_dir.mkdir()
     tools.mkdir()
@@ -94,7 +94,7 @@ def _trace(script: str, args: list[str], tmp_path: Path, *, extra_env=None, stdi
     if prepare:
         prepare(root, tmp_path)
     done = subprocess.run([BASH, (root / script).as_posix(), *args], env=env, input=stdin.encode(), cwd=tmp_path,
-                          capture_output=True, check=False)
+                          capture_output=True, check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     stdout, stderr = done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
     calls = (tmp_path / "calls.log").read_text(encoding="utf-8")
     dotenv = "(no .env)" + chr(10)
@@ -133,6 +133,16 @@ def _dotenv_with_uid(root: Path, tmp: Path) -> None:
         handle.write("VAULT_MCP_UID=\nVAULT_MCP_GID=\n")
 
 
+def _dotenv_with_spaces(root: Path, tmp: Path) -> None:
+    # A server whose vault-mcp is deployed per memory space: the single instance must not be started.
+    _dotenv_with_uid(root, tmp)
+    for name, port in (("administration", 8788), ("common", 8787)):
+        folder = root / "spaces" / name
+        folder.mkdir(parents=True)
+        (folder / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+        (folder / "instance.env").write_text(f"VAULT_MCP_PORT={port}\n", encoding="utf-8", newline="\n")
+
+
 def _old_archives(root: Path, tmp: Path) -> None:
     backups = tmp / "backups"
     backups.mkdir()
@@ -153,6 +163,7 @@ SCENARIOS = {
                                     extra_env={"FAKE_UID": "0", "VAULT_MCP_ENABLED": "0"}),
     "bootstrap-no-ufw": dict(script=BOOT, prepare=_dotenv, without=("ufw",), extra_env={"FAKE_GIT_HAS_BRANCH": "1"}),
     "bootstrap-no-env": dict(script=BOOT),
+    "bootstrap-spaces": dict(script=BOOT, prepare=_dotenv_with_spaces),
     "bootstrap-fresh-template": dict(script=BOOT, prepare=_fresh_copy),
     "backup-all": dict(script=BACKUP, args=["backup", "all"], prepare=_old_archives,
                        extra_env={"FAKE_RUNNING": "abc123\n", "RETENTION_COUNT": "2"}),

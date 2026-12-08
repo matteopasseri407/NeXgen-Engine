@@ -79,16 +79,21 @@ def _spawn_env(entry_env: dict[str, str]) -> dict[str, str]:
     return {**os.environ, **{str(k): str(v) for k, v in entry_env.items()}}
 
 
+def _servers_here(renderer) -> dict[str, Any]:
+    """The servers this computer serves: those of its spaces and role, plus its own trials."""
+    from nexgen_core import mcp_trials
+    from nexgen_core.config import load_mcp_manifest
+    from nexgen_core.spaces import node as spaces_node
+
+    declared = load_mcp_manifest(renderer.manifest_path).get("servers", {})
+    return mcp_trials.overlay(spaces_node.effective(declared, renderer.manifest_path))
+
+
 def _check_gateway_impl(renderer, cli: str, *, timeout: float = 90.0) -> CliResult:
     result = CliResult(cli)
     started = time.monotonic()
     entry = renderer.load_resolved_servers(cli).get(GATEWAY)
-    from nexgen_core import mcp_trials
-    from nexgen_core.config import load_mcp_manifest
-
-    # Trials are served too (this machine only), so they are part of what the gateway must offer.
-    manifest_servers = mcp_trials.overlay(load_mcp_manifest(renderer.manifest_path).get("servers", {}))
-    expected = gateway_servers_for(manifest_servers, cli)
+    expected = gateway_servers_for(_servers_here(renderer), cli)
     if entry is None:
         if expected:
             result.ok = False
@@ -236,10 +241,7 @@ def check_direct(renderer, cli: str, name: str, *, timeout: float = 60.0) -> Dir
 
 
 def _verify_servers_impl(renderer, names: list[str], *, timeout: float = 120.0) -> list[str]:
-    from nexgen_core import mcp_trials
-    from nexgen_core.config import load_mcp_manifest
-
-    servers = mcp_trials.overlay(load_mcp_manifest(renderer.manifest_path).get("servers", {}))
+    servers = _servers_here(renderer)
     problems: list[str] = []
     gateways: dict[str, CliResult] = {}
     for name in names:

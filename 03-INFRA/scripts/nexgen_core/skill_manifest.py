@@ -36,6 +36,7 @@ from nexgen_core.skill_sources import (  # noqa: E402
     SkillEntry,
     is_safe_skill_name,
 )
+from nexgen_core.spaces import node as spaces_node  # noqa: E402
 
 
 def _extract_frontmatter_description(path: Path) -> str:
@@ -100,6 +101,7 @@ def load_entries(vault_data: Path, engine_root: Path, library_dir: Path) -> dict
 
     data = load_skills_manifest(manifest_file)
     shipped_root = shipped_skills_root(engine_root)
+    role_skills = spaces_node.skills_allowed(vault_data)
     skills: dict[str, SkillEntry] = {}
     for name, raw in data.get("skills", {}).items():
         entry = SkillEntry(
@@ -142,6 +144,8 @@ def load_entries(vault_data: Path, engine_root: Path, library_dir: Path) -> dict
                         entry.description = desc
                         break
 
+        if role_skills is not None and name not in role_skills:
+            entry.targets, entry.withheld = [], True
         skills[name] = entry
 
     return skills

@@ -1,8 +1,8 @@
 """`nexgen skill list --json`: the declared skills as a bot can read them.
 
-The human list is a name and a description; a bot asked "which skills are on
-for Codex" needs origin, exposure, targets, whether the bytes are in the
-library, and the pin. Without `--json` nothing changes.
+The human list is a name, the CLIs and a description; a bot asked "which skills
+are on for Codex" needs origin, exposure, targets, whether the bytes are in the
+library, and the pin.
 """
 from __future__ import annotations
 
@@ -58,6 +58,24 @@ def test_a_materialized_skill_says_so(sandbox):
     rows = {row["name"]: row for row in list_payload(home=sandbox.home, vault_data=sandbox.vault)["skills"]}
 
     assert rows["fake-skill-a"]["in_library"] is True
+
+
+def test_the_human_list_says_on_which_clis_each_skill_is_on(sandbox, capsys):
+    from nexgen_core import i18n
+
+    i18n.set_language("en")
+    manifest = _manifest(sandbox)
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8")
+        + "\n  fake-everywhere:\n    origin: vault\n    targets: [claude, codex, antigravity, opencode, openclaw, dsh]\n"
+        + "  fake-nowhere:\n    origin: vault\n    targets: []\n",
+        encoding="utf-8",
+    )
+
+    assert skills_main(["list"]) == 0
+    on = {line.split("\t")[0]: line.split("\t")[1] for line in capsys.readouterr().out.splitlines()}
+
+    assert (on["fake-skill-a"], on["fake-everywhere"], on["fake-nowhere"]) == ("claude,codex", "all", "-")
 
 
 def test_the_human_list_is_unchanged(sandbox, capsys):

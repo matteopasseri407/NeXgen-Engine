@@ -250,3 +250,19 @@ def test_the_sessions_variables_are_looked_up_under_the_engines_home(tmp_path, m
     mcp_inside._missing_env({"require_env": "IDLE_TOKEN"})
 
     assert set(asked) == {str(tmp_path / "sandbox" / ".config")}
+
+
+def test_a_server_the_role_of_this_computer_leaves_out_is_not_listed(machine, monkeypatch):
+    from nexgen_core import modules
+
+    manifest, _state = machine
+    manifest.with_name("spaces.yaml").write_text(
+        "spaces:\n"
+        "  common: {title: Company, connector: vault-library, repo: knowledge-vault, port: 8787, nodes: all}\n"
+        "roles:\n"
+        "  reader: {mcp: [vault-library, idle]}\n"
+        "nodes:\n"
+        "  office-1: reader\n", encoding="utf-8")
+    monkeypatch.setattr(modules, "current_host", lambda: "office-1")
+
+    assert [row["server"] for row in mcp_inside.build(manifest)["servers"]] == ["idle"]

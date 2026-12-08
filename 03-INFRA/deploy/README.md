@@ -90,6 +90,11 @@ makes (handshake and tool list) over the URL the manifest already has. If the pr
 back, restores the saved source and exits non-zero saying what it did. It never touches n8n or the OCR stack, and it
 prints no secrets.
 
+With a memory-space registry (`mcp/spaces.yaml` in the Vault) the same command deploys one instance per space:
+`--space <name>` for one, `--dry-run` for the plan, `--json` for one object. It writes `spaces/<name>/` here (not
+tracked by Git) and creates each space's repository. Computer tokens are issued by a person afterwards:
+[docs/vault-company-access.md](../../docs/vault-company-access.md).
+
 Two things stay manual:
 
 - **Restarting `vault-mcp` interrupts every agent currently writing to the vault.** Notes are Git-committed per write,
