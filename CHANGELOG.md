@@ -27,6 +27,13 @@ of any engine release.
 - A model server started in the background opens no console window.
 - `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
 - A llama.cpp or own-command server that `nexgen local use` started and is still running after its use ended is not a doctor warning: the doctor says since when, with `nexgen local stop`.
+- `nexgen vault push` with no file now commits and sends the pending infrastructure files (a new `spaces.yaml` included), says what stays here with an error, and never reports as published what was not sent.
+- The doctor and `nexgen plan` ask one place whether a variable is here (environment or secrets deposit): a key kept only in the deposit is no longer reported missing, its server is checked again, and a missing token next to a stored address is seen.
+- The doctor tries this computer's key on every reachable HTTP connector: a wrong or revoked key is a fault of its own, with the command that stores a new one, no longer "reachable".
+- On a computer that does not publish from its copy of the Vault (the server role), `space` and `role assign` no longer ask for `nexgen vault push` there: they say to make the change on a computer that publishes.
+- A `systemctl` that refuses (daemon-reload, the timers, a missing command) is a warning in `nexgen sync` with what to do, not a ticked line.
+- `nexgen secret status` lists configuration variables apart from secrets, names the command that provides each or says there is none, and no longer reports `DEPS_WORKSPACE`, which the engine fills in itself.
+- A company setup lists ahead the three steps that let the common space take a computer's first notes, instead of leaving them to the refusal.
 
 ## [4.1.0] - 2026-12-08
 

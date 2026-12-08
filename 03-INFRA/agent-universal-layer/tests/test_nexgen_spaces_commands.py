@@ -6,7 +6,7 @@ import json
 import pytest
 from spaces_fixtures import EXAMPLE, company
 
-from nexgen_core import apply_change
+from nexgen_core import apply_change, roles
 from nexgen_core.cli import main
 from nexgen_core.spaces import parse
 
@@ -141,3 +141,20 @@ def test_an_edit_keeps_windows_line_endings(tmp_path, monkeypatch, capsys, align
 
     raw = (mcp / "spaces.yaml").read_bytes()
     assert raw.count(b"\r\n") == raw.count(b"\n")
+
+
+@pytest.mark.parametrize("argv", [
+    ("space", "grant", "administration", "office-3"),
+    ("role", "assign", "office-3", "project-lead"),
+])
+def test_on_the_server_the_publish_step_points_to_a_computer_that_publishes(tmp_path, monkeypatch, capsys, aligned, argv):
+    company(tmp_path, monkeypatch, registry=REGISTRY)
+    monkeypatch.delenv("AGENT_STATE_DIR", raising=False)
+    assert roles.declare_role(roles.SERVER_ROLE)
+
+    code, answer = _run(capsys, *argv)
+
+    publish = [step for step in answer["next_steps"] if step["command"] == "nexgen vault push"]
+    assert code == 0 and [step["where"] for step in publish] == ["another computer"]
+    assert "run the same command on a computer that publishes the Vault" in publish[0]["what"]
+

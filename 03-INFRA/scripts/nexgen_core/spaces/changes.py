@@ -178,13 +178,22 @@ def _taken(space: str, computer: str) -> list[dict]:
     ]
 
 
-def next_steps(old: str, new: str) -> list[dict]:
+def _publish_step(publishes_here: bool) -> dict:
+    """How the new registry leaves: a server's copy never publishes, so there the change is made elsewhere."""
+    if publishes_here:
+        return _step("here", t("publish the Vault so the other computers receive the registry"), "nexgen vault push")
+    return _step("another computer",
+                 t("this computer does not publish from its copy of the Vault, so what was written here reaches "
+                   "nobody: run the same command on a computer that publishes the Vault, then there"),
+                 "nexgen vault push")
+
+
+def next_steps(old: str, new: str, *, publishes_here: bool = True) -> list[dict]:
     """What a person still has to do after the registry went from `old` to `new`."""
     before = reader.parse(old) if old.strip() else Registry({})
     after = reader.parse(new) if new.strip() else Registry({})
     # Publishing comes first: the server's token command reads the registry it has received.
-    steps = [_step("here", t("publish the Vault so the other computers receive the registry"), "nexgen vault push")
-             ] if new != old else []
+    steps = [_publish_step(publishes_here)] if new != old else []
     steps += [_step("server", t("create the note repository and its server instance for '{space}' (port {port})",
                                space=name, port=space.port), f"nexgen deploy vault-mcp --space {name}")
              for name, space in after.spaces.items() if name not in before.spaces and name != COMMON]

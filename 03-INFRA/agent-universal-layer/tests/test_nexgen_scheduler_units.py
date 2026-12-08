@@ -321,3 +321,20 @@ def test_install_systemd_units_without_a_shim_writes_nothing(tmp_path: Path, mon
 
     assert not (home / ".config" / "systemd" / "user").exists()
     assert any("timer not armed" in line for line in logged)
+
+
+def test_a_refused_daemon_reload_is_a_warning_that_says_what_to_do(tmp_path: Path, monkeypatch) -> None:
+    """It used to reach the person as a ticked line."""
+    monkeypatch.delenv("NEXGEN_DISABLE_HOST_MUTATIONS", raising=False)
+    home, engine, vault = _unit_sandbox(tmp_path)
+    monkeypatch.setattr(scheduler, "_resolve_cmd", lambda name: "/fake/bin/systemctl")
+    monkeypatch.setattr(scheduler, "_run_external", lambda args, **k: subprocess.CompletedProcess(
+        args, 1 if "daemon-reload" in args else 0, "", "Failed to connect to bus"))
+    logged: list[str] = []
+
+    assert not scheduler.install_systemd_units(
+        home=home, engine_root=engine, vault_data=vault, vault=vault, log=logged.append
+    )
+
+    failure = [line for line in logged if "Failed to connect to bus" in line]
+    assert len(failure) == 1 and failure[0].startswith("[WARN] ") and "nexgen sync" in failure[0]

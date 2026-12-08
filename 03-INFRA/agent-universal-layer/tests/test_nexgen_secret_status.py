@@ -89,3 +89,24 @@ def test_an_unreadable_manifest_is_an_error_with_a_remedy(sandbox, monkeypatch, 
     reply = json.loads(capsys.readouterr().out)
     assert code != 0
     assert reply["ok"] is False and reply["error"] and reply["remedy"]
+
+
+def test_a_configuration_variable_is_not_offered_as_a_secret(sandbox, monkeypatch, capsys):
+    manifest = sandbox.mcp_dir / "manifest.yaml"
+    manifest.write_text(json.dumps({"schema_version": 1, "servers": {"demo": {
+        "command": "demo", "args": ["${DEMO_VENV}", "${N8N_TUNNEL_PORT}", "${DEPS_WORKSPACE}", "${DEMO_TOKEN}"],
+        "targets": ["claude"]}}}), encoding="utf-8")
+    _deposit(sandbox, monkeypatch, "")
+    for name in ("DEMO_VENV", "N8N_TUNNEL_PORT", "DEPS_WORKSPACE", "DEMO_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+
+    _code, reply = _status(capsys)
+    assert {item["name"]: (item["kind"], item["command"]) for item in reply["missing"]} == {
+        "DEMO_TOKEN": ("secret", "nexgen secret set DEMO_TOKEN"),
+        "DEMO_VENV": ("config", None),
+        "N8N_TUNNEL_PORT": ("config", "nexgen stack up n8n"),
+    }
+    assert main(["secret", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "configuration variable(s) missing (not secrets)" in out
+    assert "nexgen secret set DEMO_VENV" not in out and "no command that sets it" in out

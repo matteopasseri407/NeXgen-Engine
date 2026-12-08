@@ -3893,4 +3893,38 @@ MESSAGES: dict[str, str] = {
         'Dichiara `chat: opencode-adapter` per il suo modello in local-models.yaml, poi esegui `nexgen sync` (docs/local-models.md)',
     '{name}: process {pid} is not the one nexgen started, or cannot be checked: nothing was closed and its record was removed':
         '{name}: il processo {pid} non è quello avviato da nexgen, o non si può verificare: non è stato chiuso niente e la sua riga è stata tolta',
+    'Not published, still waiting here: {files}. Publish each one by name: nexgen vault push <file>':
+        'Non pubblicati, restano qui in attesa: {files}. Pubblicali uno per uno con il nome: nexgen vault push <file>',
+    'Would stay here, publish by name ({count}):':
+        'Resterebbero qui, da pubblicare con il nome ({count}):',
+    '{name} ({variable} is stored on this computer, but the shell that starts the assistants does not have it)':
+        "{name} ({variable} è conservata su questo computer, ma la shell che avvia gli assistenti non ce l'ha)",
+    "MCP connector '{name}' reachable and the key is accepted":
+        "Connettore MCP '{name}' raggiungibile e chiave accettata",
+    "MCP connector '{name}' is reachable but refuses this computer's key (HTTP {status}).":
+        "Il connettore MCP '{name}' è raggiungibile ma rifiuta la chiave di questo computer (HTTP {status}).",
+    "Ask for a new key, then at this computer's keyboard run: {command}":
+        'Fatti dare una chiave nuova, poi alla tastiera di questo computer esegui: {command}',
+    "MCP connector '{name}' is reachable, but the key could not be tried ({detail}).":
+        "Il connettore MCP '{name}' è raggiungibile, ma non è stato possibile provare la chiave ({detail}).",
+    'no answer':
+        'nessuna risposta',
+    'this computer does not publish from its copy of the Vault, so what was written here reaches nobody: run the same command on a computer that publishes the Vault, then there':
+        'questo computer non pubblica dalla sua copia del Vault, quindi ciò che è stato scritto qui non arriva a nessuno: esegui lo stesso comando su un computer che pubblica il Vault, e poi lì',
+    "systemd did not reload the user units: {reason}. Run 'systemctl --user daemon-reload' from a login session of this user, then 'nexgen sync'.":
+        "systemd non ha ricaricato le unità dell'utente: {reason}. Esegui 'systemctl --user daemon-reload' da una sessione di accesso di questo utente, poi 'nexgen sync'.",
+    '{count} configuration variable(s) missing (not secrets):':
+        '{count} variabile/i di configurazione mancante/i (non sono segreti):',
+    "The engine has no command that sets it: add it to this computer's user environment, then run 'nexgen sync'.":
+        "Il motore non ha un comando che la imposta: aggiungila alle variabili d'ambiente dell'utente di questo computer, poi esegui 'nexgen sync'.",
+    'If that service runs on this computer: {command}':
+        'Se quel servizio gira su questo computer: {command}',
+    "At this machine's keyboard, run: {command}":
+        'Alla tastiera di questa macchina, esegui: {command}',
+    'Within 15 minutes, only if this computer holds notes the server does not have; otherwise skip these three steps.':
+        'Entro 15 minuti, solo se questo computer ha note che il server non ha; altrimenti salta questi tre passi.',
+    "On the server: the common space refuses a computer's first notes. This opens it for 15 minutes.":
+        'Sul server: lo spazio comune rifiuta le prime note di un computer. Questo lo apre per 15 minuti.',
+    'On the server, right after the push.':
+        "Sul server, subito dopo l'invio.",
 }

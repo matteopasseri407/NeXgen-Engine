@@ -93,3 +93,15 @@ def test_status_names_the_missing_keys_of_each_space(computer, capsys, monkeypat
 
     assert "nexgen secret set VAULT_STAFF_TOKEN --this-host" in missing
     assert "nexgen secret set VAULT_STAFF_URL --this-host" in missing
+
+
+def test_the_next_steps_say_ahead_how_the_common_space_takes_the_first_notes(computer, capsys, monkeypatch):
+    _persisted(monkeypatch)
+
+    _code, report = _init(computer, capsys, *COMPANY, "--yes")
+
+    commands = [step["command"] for step in report["todo"]]
+    opened = commands.index("touch /opt/knowledge-vault.git/nexgen-allow-push")
+    assert commands[opened + 1] == "nexgen vault push"
+    assert commands[opened + 2] == "rm /opt/knowledge-vault.git/nexgen-allow-push"
+

@@ -49,7 +49,7 @@ def _valid_name(value: Any) -> set[str]:
 
 
 #: `${NAME}` values the engine itself fills in while rendering: never a key a person stores.
-_ENGINE_PROVIDED = frozenset({"AGENT_ENGINE_ROOT", "AGENT_VAULT_DATA", "KNOWLEDGE_VAULT_PATH"})
+_ENGINE_PROVIDED = frozenset({"AGENT_ENGINE_ROOT", "AGENT_VAULT_DATA", "DEPS_WORKSPACE", "KNOWLEDGE_VAULT_PATH"})
 
 #: Variables the operating system or the session sets: paths and identity, never a key.
 _SYSTEM_PROVIDED = frozenset({
@@ -191,6 +191,17 @@ def read_deposit() -> dict[str, str]:
         index += 1
     _CACHE = (signature, values)
     return values
+
+
+def names_here() -> set[str]:
+    """The names of the variables this computer has, in the environment or in the deposit; never a value."""
+    stored = {name for name, value in read_deposit().items() if value}
+    return {env_key(name) for name in stored | {name for name, value in os.environ.items() if value}}
+
+
+def is_here(name: str) -> bool:
+    """The one answer to "does this computer have this variable", for every check that asks."""
+    return env_key(name) in names_here()
 
 
 def load_deposit_into_environment() -> None:

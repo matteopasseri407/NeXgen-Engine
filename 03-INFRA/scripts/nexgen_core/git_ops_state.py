@@ -181,6 +181,32 @@ def get_uncommitted_files(repo_dir: Path) -> list[str]:
     return files
 
 
+#: Registries an engine command writes and then asks to publish: sent even when git does not track them yet.
+_ENGINE_WRITTEN = ("03-INFRA/agent-universal-layer/mcp/spaces.yaml",)
+
+
+def pending_changes(repo_dir: Path, files: list[str] | None = None) -> dict[str, str]:
+    """Every path git reports as not committed, new files included, with its two status letters."""
+    paths = ["--", *files] if files else []
+    r = git_ops_run.run_git(repo_dir, "status", "--porcelain=v1", "-z", "--untracked-files=all", *paths)
+    found: dict[str, str] = {}
+    chunks = iter((r.stdout or "").split("\0") if r.returncode == 0 else [])
+    for entry in chunks:
+        if len(entry) <= 3:
+            continue
+        found[entry[3:]] = entry[:2]
+        if "R" in entry[:2]:
+            next(chunks, None)  # the source path of a rename
+    return found
+
+
+def sent_without_names(path: str, status: str) -> bool:
+    """Whether a publish that names no file takes this change: staged by a person, or infrastructure."""
+    if status == "??":
+        return path in _ENGINE_WRITTEN
+    return status[0] != " " or is_infra_file(path)
+
+
 def check_conflicts_or_rebase(repo_dir: Path) -> str | None:
     """Checks whether a rebase or merge is in progress."""
     git_dir_r = git_ops_run.run_git(repo_dir, "rev-parse", "--git-dir")

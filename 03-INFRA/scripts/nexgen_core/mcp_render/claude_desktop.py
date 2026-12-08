@@ -160,7 +160,7 @@ def gated_desktop_names(renderer) -> set[str]:
         name for name, srv in raw.items()
         if isinstance(srv, dict) and srv.get("enabled") is not False
         and _desktop_allowed(srv) and name != GATEWAY
-        and srv.get("require_env") and not os.environ.get(srv["require_env"])
+        and srv.get("require_env") and not renderer.has_env(srv["require_env"])
     } - set(renderer.retired_server_names())
 
 

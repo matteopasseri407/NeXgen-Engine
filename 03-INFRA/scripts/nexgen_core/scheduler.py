@@ -24,7 +24,8 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from nexgen_core import scheduler_path
+from nexgen_core import scheduler_path, scheduler_systemd
+from nexgen_core.action_notes import WARN
 from nexgen_core.files import prune_backups
 from nexgen_core.i18n import t
 from nexgen_core.retired_update_check import remove_update_check_files
@@ -228,14 +229,13 @@ def install_systemd_units(
             "The 'nexgen' command is not under ~/.local/bin yet, so the recurring check is not scheduled "
             "(timer not armed). Run 'nexgen init' to install it; the next run tries again."
         )
-        log(warning)
+        log(WARN + warning)
         print(warning, file=sys.stderr)
         return False
 
     unit_dir = home / ".config" / "systemd" / "user"
     unit_dir.mkdir(parents=True, exist_ok=True)
     changed = False
-    healthy = True
     command_before = _exec_start(unit_dir / "agent-sync.service")
     for path, content, label in (
         (unit_dir / "agent-sync.service", _systemd_service_content(home, engine_root, vault_data, vault), "agent-sync.service set"),
@@ -250,26 +250,12 @@ def install_systemd_units(
 
     systemctl = _resolve_cmd("systemctl")
     if not systemctl:
-        log("systemd: systemctl not found — files written but the timers are NOT enabled")
+        log(WARN + "systemd: systemctl not found — files written but the timers are NOT enabled")
         return False
-    if changed:
-        r = _run_external([systemctl, "--user", "daemon-reload"], timeout=30)
-        if r.returncode != 0:
-            log(f"systemd: user daemon-reload failed: {(r.stderr or r.stdout).strip()}")
-            healthy = False
-    if command_before not in (None, _exec_start(unit_dir / "agent-sync.service")):
-        # The failed state belongs to the command just replaced: kept, the doctor after an update would count a
-        # failure the update repaired, and undo it. Nothing to do when systemd refuses.
-        _run_external([systemctl, "--user", "reset-failed", "agent-sync.service"], timeout=30)
-    r = _run_external([systemctl, "--user", "enable", "--now", "agent-sync.timer", "agent-heartbeat.timer"], timeout=30)
-    if r.returncode != 0:
-        log(t(
-            "The recurring check could not start: {reason}. On a machine without a screen, run "
-            "'loginctl enable-linger $USER', then 'nexgen sync'.",
-            reason=(r.stderr or r.stdout).strip(),
-        ))
-        healthy = False
-    return healthy
+    return scheduler_systemd.activate(
+        _run_external, systemctl, reload=changed, log=log,
+        replaced_command=command_before not in (None, _exec_start(unit_dir / "agent-sync.service")),
+    )
 
 
 def _scheduled_task_invokes_wrapper(task_name: str, wrapper_path: Path) -> bool:
