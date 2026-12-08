@@ -10,6 +10,9 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `lazy-mcp` no longer answers a notification or a client's response; the error it sent to `notifications/roots/list_changed` made Antigravity close it.
 ### Changed
 
 - The gate before a push does not run a `fix` commit's tests again once they came out green on the same trees, gate rules and Python environment; refusals are always judged again.

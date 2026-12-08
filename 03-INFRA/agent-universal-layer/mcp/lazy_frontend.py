@@ -237,6 +237,10 @@ def _handle_tool(req_id: Any, params: dict[str, Any], waiter) -> None:
 
 
 def _handle(req: dict[str, Any], waiter) -> None:
+    # JSON-RPC 2.0: a message without an id is a notification and is never answered, whatever its method.
+    # A message with a result or an error and no method is a response: nothing to answer either.
+    if "id" not in req or ("method" not in req and ("result" in req or "error" in req)):
+        return
     method = req.get("method")
     req_id = req.get("id")
 
@@ -264,8 +268,6 @@ def _handle(req: dict[str, Any], waiter) -> None:
             "capabilities": SERVER_CAPABILITIES,
             "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
         })
-        return
-    if method in ("notifications/initialized",):
         return
     if method == "ping":
         _result(req_id, {})
