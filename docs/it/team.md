@@ -62,6 +62,9 @@ Chi può leggere il repository del Vault o il server legge tutto quello che c'è
 
 ## I limiti di oggi
 
+- Gli spazi di memoria per computer e l'installazione aziendale non sono nella 4.0: arrivano con la 4.1. Oggi i ruoli
+  nominano i loro spazi come testo nella scheda del bot, che non blocca niente; l'unica restrizione sono le regole di
+  accesso sul server del Vault descritte sopra.
 - Il modello è un profilo e un Vault per persona, o per una piccola squadra che si fida del tutto: niente segreti per
   persona, niente registro per persona. Più persone su un solo server condiviso vuol dire fiducia reciproca totale. Vedi [SECURITY.it.md](../../SECURITY.it.md).
 - La licenza è PolyForm Noncommercial 1.0.0 e non si offre una licenza commerciale ([COMMERCIAL.md](../../COMMERCIAL.md)).

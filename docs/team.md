@@ -59,6 +59,9 @@ repository or the server reads everything in it.
 
 ## The limits today
 
+- Memory spaces per computer and the company installation are not in 4.0: they arrive with 4.1. Today the roles name
+  their spaces as text in the bot's card, which blocks nothing; the access rules on the Vault server above are the only
+  restriction.
 - The model is one profile and one Vault per person or per small team that fully trusts itself: no per-person secrets,
   no per-person audit. Several people on one shared server back end means full mutual trust. See [SECURITY.md](../SECURITY.md).
 - The licence is PolyForm Noncommercial 1.0.0, and no commercial licence is offered ([COMMERCIAL.md](../COMMERCIAL.md)).

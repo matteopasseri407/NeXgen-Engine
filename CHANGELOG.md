@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- The "Team and company" page says that memory spaces per computer and the company installation arrive with 4.1.
+
 ### Fixed
 
 - A mistyped command no longer offers the verbs 4.0 removed (`council`, `quota`, `models`, `openclaw`, `usage`, `bootstrap-alerts`, `mcp bridge`, the old `tool` ones) among the choices; typing one still says where it went.
