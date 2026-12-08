@@ -18,6 +18,10 @@ of any engine release.
 - `chat: opencode-adapter` (off unless declared) pins an Orca chat bot to one Strata or Unsloth model: OpenCode only carries the chat, with tools and other providers denied.
 - `nexgen doctor` checks the declared models (programs, files, ports, memory, settings that differ from the program's own) and reports a bot that says it is local without being pinned to a model of this computer: a warning until a `chat: opencode-adapter` is declared (so `nexgen update` is not undone), a failure from then on.
 
+### Changed
+
+- The licence documents (`COMMERCIAL.md`, README, `docs/team.md`) say that noncommercial use is free and that use inside a company or for paid work needs a written agreement with the author, who is contacted through the GitHub profile of the repository owner; no commercial licence is described as unavailable.
+
 ### Fixed
 
 - A model server started in the background opens no console window.
