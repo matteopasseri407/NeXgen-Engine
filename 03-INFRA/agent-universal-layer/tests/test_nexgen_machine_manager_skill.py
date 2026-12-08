@@ -167,6 +167,16 @@ def test_the_shipped_doctor_and_update_skills_use_the_current_output_and_names()
         assert old not in update, old
 
 
+def test_the_pages_that_propose_the_team_hand_the_cards_to_orca():
+    _, body = _frontmatter()
+    pages = [body] + [(ENGINE.parent / "docs" / page).read_text(encoding="utf-8")
+                      for page in ("daily-use.md", "it/daily-use.md")]
+
+    for text in pages:
+        assert "nexgen team offer --run" in text
+        assert "`nexgen team offer`" not in text  # without --run it only prints the commands
+
+
 def test_the_daily_pages_have_a_line_for_every_command_a_bot_can_run_now():
     wanted = ["mcp try", "mcp promote", "mcp drop", "mcp check", "skills sync", "skills index", "skills adopt",
               "stack down", "import --from", "vault quarantine", "config authoritative_remote"]

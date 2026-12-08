@@ -48,6 +48,31 @@ def _valid_name(value: Any) -> set[str]:
     return {value} if isinstance(value, str) and _NAME.fullmatch(value) else set()
 
 
+#: `${NAME}` values the engine itself fills in while rendering: never a key a person stores.
+_ENGINE_PROVIDED = frozenset({"AGENT_ENGINE_ROOT", "AGENT_VAULT_DATA", "KNOWLEDGE_VAULT_PATH"})
+
+#: Variables the operating system or the session sets: paths and identity, never a key.
+_SYSTEM_PROVIDED = frozenset({
+    "ALLUSERSPROFILE", "APPDATA", "COMMONPROGRAMFILES", "COMPUTERNAME", "COMSPEC", "HOME", "HOMEDRIVE", "HOMEPATH",
+    "HOSTNAME", "LANG", "LOCALAPPDATA", "LOGNAME", "PATH", "PATHEXT", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMW6432",
+    "PUBLIC", "PWD", "SHELL", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR", "USER", "USERNAME", "USERPROFILE",
+    "WINDIR", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "XDG_STATE_HOME",
+})
+
+
+def env_key(name: str, windows: bool | None = None) -> str:
+    """A variable name as this system compares it: Windows ignores the letter case, the others do not."""
+    return name.upper() if (os.name == "nt" if windows is None else windows) else name
+
+
+def is_secret_candidate(name: str) -> bool:
+    """Whether a name the manifest cites can be a key at all, not one the engine or the system already provides.
+
+    Any letter case, on every system: a shared manifest carries the Windows spellings to Linux too.
+    """
+    return name.upper() not in _ENGINE_PROVIDED | _SYSTEM_PROVIDED
+
+
 def manifest_servers(vault_data: Path | None, *, strict: bool = False) -> dict[str, Any]:
     """The manifest's servers after the machine's own state; {} when it cannot be read, or an error when `strict`."""
     from nexgen_core.config import load_mcp_manifest

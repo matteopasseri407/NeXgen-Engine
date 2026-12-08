@@ -273,7 +273,60 @@ MESSAGES: dict[str, str] = {
     'These {count} updates passed the deterministic checks:': 'Questi {count} aggiornamenti hanno passato i controlli:',
     '{held} items stay held (never touched by this command):': '{held} voci restano ferme (questo comando non le tocca):',
     'Raise these {count} pins? [s/N] ': 'Alzo questi {count} pin? [s/N] ',
+    "New card: run it from a bot's chat, the person presses Create. A bot Orca already has instead: nexgen team adopt --bot <name or id> --role {roles}":
+        'Scheda nuova: va lanciato dalla chat di un bot, la persona preme Crea. Per un bot che Orca ha già, invece: nexgen team adopt --bot <nome o id> --role {roles}',
+    "The adopted bots in {path} cannot be read: fix or delete that file, then run 'nexgen team adopt' again.":
+        "Non riesco a leggere i bot adottati in {path}: correggi o cancella quel file, poi rilancia 'nexgen team adopt'.",
+    'No bot is adopted on this machine.':
+        'Su questa macchina nessun bot è adottato.',
+    'not on Orca any more':
+        'non più su Orca',
+    '{role}: {bot} ({id}), {state}':
+        '{role}: {bot} ({id}), {state}',
+    'Nothing to change.':
+        'Niente da cambiare.',
+    'Say which role to forget.':
+        "Di' quale ruolo dimenticare.",
+    'Forgot the adopted bot of {role}.':
+        'Ho dimenticato il bot adottato per {role}.',
+    'Would forget the adopted bot of {role}.':
+        'Dimenticherei il bot adottato per {role}.',
+    'Say which bot covers which role.':
+        "Di' quale bot copre quale ruolo.",
+    "Orca did not answer 'orca bot list', so the bot cannot be checked.":
+        "Orca non ha risposto a 'orca bot list', quindi il bot non si può controllare.",
+    'Open Orca, then run the command again.':
+        'Apri Orca, poi rilancia il comando.',
+    'Orca has no bot with the name or id {bot}.':
+        "Orca non ha nessun bot con il nome o l'id {bot}.",
+    "See the names and ids with 'orca bot list --json'.":
+        "Guarda nomi e id con 'orca bot list --json'.",
+    'More than one bot is called {bot}: {ids}':
+        'Più di un bot si chiama {bot}: {ids}',
+    'Run the command again with the id instead of the name.':
+        "Rilancia il comando con l'id al posto del nome.",
+    '{bot} now covers {role} on this machine.':
+        'Ora {bot} copre {role} su questa macchina.',
+    'Would record that {bot} covers {role} on this machine.':
+        'Scriverei che {bot} copre {role} su questa macchina.',
+    'Say that a bot Orca already has covers a role on this machine':
+        'Scrivi che un bot già presente in Orca copre un ruolo su questa macchina',
+    "Name or id of the bot, as 'orca bot list' shows it":
+        "Nome o id del bot, come lo mostra 'orca bot list'",
+    'The role the bot covers':
+        'Il ruolo che il bot copre',
+    'List the adopted bots':
+        'Elenca i bot adottati',
+    "Run 'nexgen team adopt --list' once the file is fixed.":
+        "Dopo aver corretto il file, lancia 'nexgen team adopt --list'.",
+    'Forget the adopted bot of a role':
+        'Dimentica il bot adottato per un ruolo',
+    'covered by the adopted bot {bot}':
+        'coperto dal bot adottato {bot}',
     'Nothing moved.': 'Non ho mosso niente.',
+    'all': 'tutte',
+    "Nobody can type here, so nothing moved. After the person's yes, run for each item: nexgen skills update --approve <name> (an MCP server: nexgen mcp update --approve <name>)":
+        "Qui nessuno può scrivere, quindi non ho mosso niente. Dopo il sì della persona, lancia per ogni voce: nexgen skills update --approve <nome> (per un server MCP: nexgen mcp update --approve <nome>)",
     "'{what}': pin already moved, skipped": "'{what}': pin già mosso, saltato",
     "'{what}': pin {old} -> {new}": "'{what}': pin {old} -> {new}",
     "'{what}': {old} -> {new}": "'{what}': {old} -> {new}",
@@ -2015,8 +2068,8 @@ MESSAGES: dict[str, str] = {
         'un comando per tipo le muove: nexgen skills update, nexgen mcp update',
     'read what changed (the command shows it), then approve it, or edit the file named here':
         'leggi cosa è cambiato (il comando lo mostra), poi approvala, oppure modifica il file indicato qui',
-    'no upstream answer yet: the hourly watch does it, or nexgen skills update --check now':
-        'nessuna risposta da monte: lo fa il controllo orario, oppure lancia nexgen skills update --check adesso',
+    'no upstream answer yet: the hourly watch does it, or run the command on its line now':
+        'nessuna risposta da monte: lo fa il controllo orario, oppure lancia adesso il comando sulla sua riga',
     'One command per kind moves them: {skills}, {mcp}':
         'Un comando per tipo le muove: {skills}, {mcp}',
     "Run '{command}': it raises every cleared pin and says what it did.":
@@ -2388,8 +2441,32 @@ MESSAGES: dict[str, str] = {
         "quale NeXgen Engine segue questa macchina: stable (versioni pubblicate, predefinito), nightly (la punta di developer, firmata e verde nei controlli richiesti) o beta (l'ultimo commit firmato che la prova notturna completa ha superato). Nightly e beta sono chiusi su un'installazione la cui configurazione privata non li apre. La scelta viene ricordata; senza l'opzione si usa il canale ricordato",
     'remember on this machine how large a jump --unattended may take (a major one never), then exit':
         'ricorda su questa macchina quanto grande può essere il salto di --unattended (mai una versione maggiore), poi esce',
-    'Apply without asking (it never asks; accepted so a bot can say it)':
-        'Applica senza chiedere (non chiede mai; si accetta perché un bot possa dirlo)',
+    "With 'apply': stands for the typed 'yes' and runs the saved preview, so nothing is asked":
+        "Con 'apply': vale come lo 'yes' scritto ed esegue l'anteprima salvata, quindi non viene chiesto niente",
+    "With 'apply': the saved preview to run (default: the last one)":
+        "Con 'apply': l'anteprima salvata da eseguire (predefinita: l'ultima)",
+    "nexgen vault groom: {reason} Nothing was done: run 'nexgen vault groom' for a new preview.":
+        "nexgen vault groom: {reason} Non è stato fatto niente: lancia 'nexgen vault groom' per una nuova anteprima.",
+    "there is no saved preview '{id}'.": "non c'è nessuna anteprima salvata '{id}'.",
+    "the saved preview '{id}' cannot be read.": "l'anteprima salvata '{id}' non si può leggere.",
+    "the text of the saved preview '{id}' was changed after it was shown.":
+        "il testo dell'anteprima salvata '{id}' è cambiato dopo che è stato mostrato.",
+    "there is no saved preview to apply.": "non c'è nessuna anteprima salvata da applicare.",
+    "the saved preview belongs to another Vault.": "l'anteprima salvata è di un altro Vault.",
+    "the Vault changed since that preview.": "il Vault è cambiato da quell'anteprima.",
+    "nexgen vault groom: the Vault changed since that preview. Nothing was done: run 'nexgen vault groom' for a new preview.":
+        "nexgen vault groom: il Vault è cambiato da quell'anteprima. Non è stato fatto niente: lancia 'nexgen vault groom' per una nuova anteprima.",
+    "This preview was not saved: the Vault has uncommitted changes. Commit them and preview again to apply it from a chat.":
+        "Questa anteprima non è stata salvata: il Vault ha modifiche senza commit. Fai il commit e rifai l'anteprima per poterla applicare da una chat.",
+    "proposal: {id}": "proposta: {id}",
+    "To run exactly this one after a yes: nexgen vault groom apply --yes --proposal {id}":
+        "Per eseguire esattamente questa dopo un sì: nexgen vault groom apply --yes --proposal {id}",
+    "Run 'nexgen vault groom --json', show it to the person, then after a yes run: nexgen vault groom apply --yes --proposal <id> --json":
+        "Lancia 'nexgen vault groom --json', mostrala alla persona, poi dopo un sì lancia: nexgen vault groom apply --yes --proposal <id> --json",
+    "nexgen vault groom: nobody can type the confirmation here, nothing was done. After the person's yes, run: nexgen vault groom apply --yes":
+        "nexgen vault groom: qui nessuno può scrivere la conferma, non è stato fatto niente. Dopo il sì della persona, lancia: nexgen vault groom apply --yes",
+    "After the person's yes, run: nexgen vault groom apply --yes --json":
+        'Dopo il sì della persona, lancia: nexgen vault groom apply --yes --json',
     'List what would be published, publish nothing':
         'Elenca cosa verrebbe pubblicato, senza pubblicare niente',
     'Output in JSON format: one object saying what changed':

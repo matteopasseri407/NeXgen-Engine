@@ -1,6 +1,9 @@
 """Run the skill CLI while the original module keeps its replaceable facade."""
 from __future__ import annotations
 
+from nexgen_core.config import SKILL_TARGETS
+from nexgen_core.i18n import t
+
 
 def cli_apply(mat, flag_migrate, ok_mark, err_mark, facade):
     """Apply the skill materialization and report its actions."""
@@ -70,9 +73,11 @@ def cli_show(mat, cmd, positional, facade):
 
 
 def cli_list(mat):
-    """List the managed skill names and descriptions."""
+    """List each managed skill: its name, the CLIs it is on for (as sync writes it) and its description."""
     for name, s in sorted(mat.load_manifest().items()):
-        print(f"{name}\t{s.description or '-'}")
+        targets = s.targets or []
+        on = t("all") if SKILL_TARGETS <= set(targets) else ",".join(targets) or "-"
+        print(f"{name}\t{on}\t{s.description or '-'}")
     return 0
 
 

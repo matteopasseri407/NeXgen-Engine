@@ -9,7 +9,8 @@ It only reads, and talks to Orca only with its public commands. The engine never
 creates a bot: `offer_command` builds the card the person accepts or declines.
 A bot is recognised by a stable marker the proposal puts first in its purpose
 (`[nexgen-role:<id>]`, with `@<computer>` for a role every machine has): Orca
-shortens the purpose it lists, so the marker has to be at the start.
+shortens the purpose it lists, so the marker has to be at the start. A bot made
+before NeXgen counts when a person adopted it for the role (`team_adopted`).
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nexgen_core import roles as machine_roles
+from nexgen_core import team_adopted
 from nexgen_core.checks.orca_checks import _VERSION_RE, _binary, _json, _run
 from nexgen_core.config import load_mcp_manifest, load_skills_manifest
 from nexgen_core.i18n import t
@@ -127,10 +129,15 @@ def select_roles(all_roles: list[Role], packs: list[str], role_ids: list[str] | 
 
 
 def build_plan(selected: list[Role], state: OrcaState, vault_data: Path, host: str | None = None) -> list[dict]:
-    """One entry per role: placement, whether its bot exists, what is missing and what would be proposed."""
+    """One entry per role: placement, whether its bot exists (proposed or adopted), what is missing and the proposal."""
     host = host or socket.gethostname()
     machine_role = machine_roles.declared_role(vault_root=vault_data)
     have = _have(vault_data)
-    return [{"id": r.id, "name": r.name, "pack": r.pack, "tier": r.tier, "lives": r.lives,
-             "placement": placement(r, machine_role), "exists": _exists(r, state, host),
-             "missing": _missing(r, have, vault_data), "proposal": proposal(r, host)} for r in selected]
+    adopted = team_adopted.load()
+    entries = []
+    for r in selected:
+        bot = team_adopted.covering(adopted.get(r.id), state.bots)
+        entries.append({"id": r.id, "name": r.name, "pack": r.pack, "tier": r.tier, "lives": r.lives,
+                        "placement": placement(r, machine_role), "exists": True if bot else _exists(r, state, host),
+                        "adopted": bot, "missing": _missing(r, have, vault_data), "proposal": proposal(r, host)})
+    return entries

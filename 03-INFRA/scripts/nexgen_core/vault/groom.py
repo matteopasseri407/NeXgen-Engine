@@ -2,7 +2,8 @@
 
 `preview` (the default) is read-only and never writes anything. `apply` is
 the guarded flow: propose (read-only), show the tranche, require "yes",
-execute inside a throwaway clone with no `origin`, and promote into the
+(or, for a yes given after an earlier preview, take that saved preview without
+proposing again: `proposals.py`) execute inside a throwaway clone with no `origin`, and promote into the
 real vault only if the audit (`audit.py`) is clean. The safety rules live
 in `gate.py`; this module lines them up in the right order.
 """
@@ -20,8 +21,8 @@ from pathlib import Path
 from nexgen_core import keyboard
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
-from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_vault_data
-from nexgen_core.vault import audit, gate, prompts
+from nexgen_core.paths import resolve_engine_root, resolve_vault_data
+from nexgen_core.vault import audit, gate, prompts, proposals
 from nexgen_core.vault.git_utils import GitCommandError, git
 from nexgen_core.vault.runner import Runner, RunnerError, get_runner
 
@@ -93,16 +94,28 @@ def _preview_phase(
     return (result.text, resolved, result.exit_code)
 
 
-def _validate_apply(plan_record: Path, tranche_hash: str, vault: Path, output) -> bool:
-    """Verify the confirmed plan and clean vault before preparing a clone."""
+def _validate_apply(plan_record: Path, tranche_hash: str, vault: Path, output, approved_head: str | None) -> int:
+    """Verify the confirmed plan and the vault before preparing a clone: 0, or the exit code of the refusal."""
     try:
         gate.verify_hash_unchanged(plan_record, tranche_hash)
         gate.require_clean_tree(vault)
     except (gate.GateError, OSError) as exc:
         # No clone exists yet, so nothing needs to be cleaned up here.
         output(str(exc))
-        return False
-    return True
+        return 1
+    if approved_head is not None and git(vault, "rev-parse", "HEAD").strip() != approved_head:
+        output(t("nexgen vault groom: the Vault changed since that preview. Nothing was done: run 'nexgen vault groom' for a new preview."))
+        return audit.EXIT_STALE
+    return 0
+
+
+def _write_pass(runner: Runner, clone_dir: Path, plan_record: Path, tranche_hash: str, tranche: str) -> tuple[Path, int]:
+    """Execute the approved tranche inside the clone; returns the log of the pass and its exit code."""
+    prompt = prompts.build_write_prompt(PLAYBOOK, str(plan_record), tranche_hash, tranche)
+    log = make_log_path(".execute")
+    result = runner.run_write(prompt, clone_dir)
+    log.write_text(result.text, encoding="utf-8")
+    return log, result.exit_code
 
 
 def _apply_phase(
@@ -117,6 +130,7 @@ def _apply_phase(
     push_if_clean: bool,
     input_func: Callable[[str], str] = keyboard.ask,
     output: Callable[[str], object] = print,
+    approved_head: str | None = None,
 ) -> tuple[dict | None, int]:
     """Confirm, gate, execute inside the clone, and audit. None record = early abort."""
     plan_record = gate.write_plan_record(state_dir, timestamp, tranche)
@@ -126,8 +140,9 @@ def _apply_phase(
         output(t("nexgen vault groom: cancelled, no changes to the vault."))
         return (None, 0)
 
-    if not _validate_apply(plan_record, tranche_hash, vault, output):
-        return (None, 1)
+    refused = _validate_apply(plan_record, tranche_hash, vault, output, approved_head)
+    if refused:
+        return (None, refused)
 
     base = git(vault, "rev-parse", "HEAD").strip()
     branch = git(vault, "rev-parse", "--abbrev-ref", "HEAD").strip()
@@ -139,10 +154,7 @@ def _apply_phase(
         return (None, 1)
 
     archive_root = resolve_archive_root(vault)
-    write_prompt = prompts.build_write_prompt(PLAYBOOK, str(plan_record), tranche_hash, tranche)
-    write_log = make_log_path(".execute")
-    write_result = runner.run_write(write_prompt, clone_dir)
-    write_log.write_text(write_result.text, encoding="utf-8")
+    write_log, write_exit = _write_pass(runner, clone_dir, plan_record, tranche_hash, tranche)
 
     request = audit.AuditRequest(
         vault=vault,
@@ -158,7 +170,7 @@ def _apply_phase(
         plan_record=plan_record,
         propose_log=propose_log,
         write_log=write_log,
-        write_exit_code=write_result.exit_code,
+        write_exit_code=write_exit,
         push_if_clean=push_if_clean,
         engine_scripts=engine_scripts,
     )
@@ -239,6 +251,69 @@ def apply(
     )
 
 
+def apply_saved(
+    *,
+    vault: Path,
+    runner: Runner,
+    state_dir: Path,
+    timestamp: str,
+    engine_scripts: Path | None,
+    push_if_clean: bool,
+    saved: proposals.Proposal,
+    input_func: Callable[[str], str] = keyboard.ask,
+    output: Callable[[str], object] = print,
+) -> int:
+    """Executes a preview already shown, as saved: no second propose pass."""
+    record, exit_code = _apply_phase(
+        vault=vault,
+        runner=runner,
+        state_dir=state_dir,
+        timestamp=timestamp,
+        tranche=saved.tranche,
+        propose_log=saved.log,
+        engine_scripts=engine_scripts,
+        push_if_clean=push_if_clean,
+        input_func=input_func,
+        output=output,
+        approved_head=saved.head,
+    )
+    if record is None:
+        return exit_code
+    return _publish_phase(
+        state_dir=state_dir, timestamp=timestamp, record=record, exit_code=exit_code, output=output
+    )
+
+
+def preview_and_keep(*, vault: Path, runner: Runner, state_dir: Path, log_path: Path | None) -> int:
+    """A preview, saved with the commit it was computed on so that a later yes can run exactly it."""
+    proposals.forget_latest(state_dir)
+    head = proposals.clean_head(vault)
+    log = log_path or make_log_path(".preview")
+    code = preview(vault=vault, runner=runner, log_path=log)
+    tranche = log.read_text(encoding="utf-8") if code == 0 else ""
+    if not tranche.strip():
+        return code
+    if head is None:
+        print(t("This preview was not saved: the Vault has uncommitted changes. Commit them and preview again to apply it from a chat."))
+        return code
+    timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    proposal_id = proposals.save(state_dir, vault=vault, head=head, tranche=tranche, log=log, timestamp=timestamp)
+    print(t("proposal: {id}", id=proposal_id))
+    print(t("To run exactly this one after a yes: nexgen vault groom apply --yes --proposal {id}", id=proposal_id))
+    return code
+
+
+def _apply_options(options: list[str]) -> tuple[bool, str | None]:
+    """`--yes` and `--proposal <id>` (or `--proposal=<id>`) as given after the mode."""
+    wanted = None
+    for index, option in enumerate(options):
+        if option == "--proposal":
+            wanted = options[index + 1] if index + 1 < len(options) else ""
+        elif option.startswith("--proposal="):
+            wanted = option.partition("=")[2]
+    return "--yes" in options, wanted
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     mode = args[0] if args else "preview"
@@ -253,7 +328,22 @@ def main(argv: list[str] | None = None) -> int:
         print(t("nexgen vault groom: unknown mode '{mode}'\n\n{usage}", mode=mode, usage=usage()), file=sys.stderr)
         return 2
 
+    confirmed, wanted = _apply_options(args[1:])
+    if mode == "apply" and not confirmed and not keyboard.present():
+        # Checked before the propose pass: without anyone to confirm it, a model call would only be thrown away.
+        print(t("nexgen vault groom: nobody can type the confirmation here, nothing was done. "
+                "After the person's yes, run: nexgen vault groom apply --yes"), file=sys.stderr)
+        return 2
+
     vault = resolve_vault_data()
+    state_dir = proposals.state_dir()
+    saved = None
+    if mode == "apply" and (confirmed or wanted is not None) and vault.is_dir():
+        try:
+            saved = proposals.load(state_dir, vault, wanted)
+        except proposals.ProposalError as exc:
+            print(str(exc), file=sys.stderr)
+            return audit.EXIT_STALE
     print(t("nexgen vault groom: vault = {vault}", vault=vault), file=sys.stderr)
     if not vault.is_dir():
         print(t("nexgen vault groom: the vault does not exist or is not a folder: {vault}", vault=vault), file=sys.stderr)
@@ -261,7 +351,6 @@ def main(argv: list[str] | None = None) -> int:
 
     runner_name = os.environ.get("GROOM_RUNNER", DEFAULT_RUNNER)
     model = os.environ.get("GROOM_MODEL", DEFAULT_MODEL)
-    state_dir = Path(os.environ.get("GROOM_STATE_DIR") or resolve_home() / ".local" / "state" / "vault-groom")
     log_override = os.environ.get("GROOM_LOG")
     log_path = Path(log_override) if log_override else None
 
@@ -272,17 +361,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if mode == "preview":
-        return preview(vault=vault, runner=active_runner, log_path=log_path)
+        return preview_and_keep(vault=vault, runner=active_runner, state_dir=state_dir, log_path=log_path)
 
     timestamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     engine_scripts = resolve_engine_root() / "scripts"
     push_if_clean = os.environ.get("GROOM_NOPUSH", "0") != "1"
-    return apply(
-        vault=vault,
-        runner=active_runner,
-        state_dir=state_dir,
-        timestamp=timestamp,
-        engine_scripts=engine_scripts,
-        push_if_clean=push_if_clean,
-        log_path=log_path,
-    )
+    common = {"vault": vault, "runner": active_runner, "state_dir": state_dir, "timestamp": timestamp,
+              "engine_scripts": engine_scripts, "push_if_clean": push_if_clean}
+    if saved is None:
+        return apply(**common, log_path=log_path)
+    return apply_saved(**common, saved=saved, input_func=(lambda _prompt: "yes") if confirmed else keyboard.ask)

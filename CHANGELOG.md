@@ -12,6 +12,7 @@ of any engine release.
 
 ### Added
 
+- `nexgen team adopt --bot <name or id> --role <role>` records on this machine that a bot Orca already has covers a role (`--list`, `--remove`, `--dry-run`, `--json`), so `team plan` and `orca plan` count it and no duplicate is proposed. The bot is not touched.
 - **Memory spaces.** A `spaces.yaml` beside the MCP manifest gives each computer only the note connectors it is granted; optional roles narrow spaces, MCP servers and skills. Without the file nothing changes (`docs/spaces.md`).
 - `nexgen space list|show|add|remove|grant|revoke` and `nexgen role assign|unassign`; `nexgen doctor` checks each space's token; `nexgen plan --json` lists this computer's spaces.
 - One `vault-mcp` instance per memory space (`nexgen deploy vault-mcp [--space]`), one token per computer (read or read-write), a single write door on each space repository, an optional `bot` on write tools (server 0.6.0).
@@ -29,6 +30,13 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen orca plan` no longer calls a bot adopted with `nexgen team adopt` extra and suggests removing it.
+- `nexgen skills list` shows, between name and description, the CLIs each skill is on for (`all` when every one).
+- `nexgen thirdparty status` suggests `nexgen mcp update --check` for an MCP server, not the skills command.
+- The older `skills bump` question, with no keyboard, now exits 2 and names `nexgen skills update --approve <name>` instead of ending in success having done nothing.
+- `nexgen secret status` and the doctor no longer ask to store variables the engine or the system provides (`ProgramFiles`, `AGENT_VAULT_DATA`), and `secret status` ignores the letter case of names on Windows.
+- `nexgen vault groom apply --yes` now counts `--yes` as the typed confirmation and runs exactly the preview already shown (saved with an id and the Vault commit, `--proposal <id>`), without asking the model again; with no saved preview or a changed Vault it refuses. Without `--yes` and without a keyboard it exits 2 and says what to run, instead of cancelling with success.
+- `nexgen orca plan`, the `nexgen-machine-manager` skill and the daily-use pages now say `nexgen team offer --run`, run from a bot's chat, where the person presses Create; without `--run` nothing reached Orca.
 - A manifest entry with a comment on its key line is found, and editing a list or a switch keeps the comments.
 - A write that cannot take the lock is refused; a push can no longer undo a note write (on a server already installed, the push hook that waits for the lock arrives when `bootstrap-vps.sh` runs again); on Windows the server's git commands open no window and do not inherit its input.
 

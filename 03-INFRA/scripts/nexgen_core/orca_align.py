@@ -16,7 +16,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from nexgen_core import orca_panel, orca_wanted, team_plan
+from nexgen_core import orca_panel, orca_wanted, team_adopted, team_plan
 from nexgen_core.checks.orca_checks import _json
 from nexgen_core.config import ConfigError
 from nexgen_core.i18n import t
@@ -116,6 +116,7 @@ def offer_command(bot: Bot) -> tuple[str, ...]:
 
 
 def _bot_differences(wanted: list[Bot], listed: list[dict]) -> list[Difference]:
+    adopted = {bot["id"] for bot in team_adopted.load().values()}  # `nexgen team`'s too: never extra
     here = {str(b.get("name")).casefold(): b for b in listed if not any(b.get(k) for k in _ELSEWHERE)}
     found = []
     for bot in wanted:
@@ -130,7 +131,8 @@ def _bot_differences(wanted: list[Bot], listed: list[dict]) -> list[Difference]:
     names = {bot.name.casefold() for bot in wanted}
     found += [Difference("bot", str(b.get("name")), "extra", "person",
                          note=t("Not in orca.yaml for this computer: keep it by adding it there, or remove it in Orca."))
-              for name, b in here.items() if name not in names and _TEAM_MARKER not in str(b.get("specialty"))]
+              for name, b in here.items() if name not in names and _TEAM_MARKER not in str(b.get("specialty"))
+              and str(b.get("id")) not in adopted]
     return found
 
 
@@ -182,6 +184,8 @@ def check_orca_alignment(vault_data: Path) -> CheckOutcome | None:
     except ConfigError as exc:
         return line(Severity.WARN, t("orca.yaml cannot be used: {error}", error=exc),
                     t("Fix the line named above, then run 'nexgen orca plan'."))
+    except team_adopted.AdoptionError as exc:
+        return line(Severity.WARN, str(exc), t("Run 'nexgen team adopt --list' once the file is fixed."))
     if found is None:
         return None
     if found.orca == "absent":

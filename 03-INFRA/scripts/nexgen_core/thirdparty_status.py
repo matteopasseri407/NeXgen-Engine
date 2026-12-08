@@ -46,13 +46,15 @@ _LEGEND = (
     (LOOK, "read what changed (the command shows it), then approve it, or edit the file named here"),
     (FLOATING, "nothing here decides what runs: pin a version in the manifest, or let whoever serves it decide"),
     (BY_HAND, "a component of a module: replace it where it runs, after trying it"),
-    (UNCHECKED, "no upstream answer yet: the hourly watch does it, or nexgen skills update --check now"),
+    (UNCHECKED, "no upstream answer yet: the hourly watch does it, or run the command on its line now"),
 )
 
 #: The command that raises what the guardian cleared, per kind: a skill and an MCP server have one each.
 UPDATE = {"skill": "nexgen skills update", "mcp": "nexgen mcp update"}
-#: The command that looks at upstream now and writes nothing.
-CHECK = "nexgen skills update --check"
+#: The command that looks at upstream now and writes nothing, per kind. A module's component has none of its
+#: own and takes the skills one.
+CHECKS = {"skill": "nexgen skills update --check", "mcp": "nexgen mcp update --check"}
+CHECK = CHECKS["skill"]
 
 #: The file a held item is pinned in, per kind.
 _MANIFEST = {"mcp": "mcp/manifest.yaml", "skill": "skills.manifest.yaml"}
@@ -118,6 +120,7 @@ def policy_and_command(kind: str, origin: str, pin_state: str, update: dict,
         if stale:
             return BY_HAND, ""
         return (PINNED, "") if update.get("state") == "current" else (UNCHECKED, CHECK)
+    check = CHECKS.get(kind, CHECK)
     if stale:
         if tier == TIER_AUTO:
             return AUTO, ""
@@ -125,7 +128,7 @@ def policy_and_command(kind: str, origin: str, pin_state: str, update: dict,
             return YES, UPDATE[kind]
         if not tier:
             # A newer version with no verdict covering it: the watch ran, the judge has not yet.
-            return UNCHECKED, CHECK
+            return UNCHECKED, check
         if origin == "upstream":
             return LOOK, _installer_command(pin)
         # A held item can be read and approved by name; the command shows what changes first.
@@ -138,7 +141,7 @@ def policy_and_command(kind: str, origin: str, pin_state: str, update: dict,
         return FLOATING, _edit(kind)
     if pin_state == "none":
         return FLOATING, ""
-    return (PINNED, "") if update.get("state") == "current" else (UNCHECKED, CHECK)
+    return (PINNED, "") if update.get("state") == "current" else (UNCHECKED, check)
 
 
 def _item(kind: str, row: dict, pin_state: str, origin: str = "") -> Item:
@@ -234,7 +237,7 @@ def render(items: list[Item], checked_at: float | None, now: float | None = None
     age = extensions.age_text(checked_at, now)
     if age is None:
         lines.append(t("Upstream was never checked on this machine yet: the hourly watch does it, or run {command}.",
-                       command=CHECK))
+                       command=", ".join(CHECKS.values())))
     else:
         lines.append(t("Upstream last checked {age} ago, by the hourly dependency watch.", age=age))
     lines.append("")
