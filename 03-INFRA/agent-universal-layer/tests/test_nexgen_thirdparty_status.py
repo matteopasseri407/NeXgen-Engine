@@ -46,7 +46,9 @@ def _english():
     ("skill", "upstream", "pinned", {"state": "stale", "tier": "hold", "pinned": "4.8.0"},
      "impeccable@4.8.0", ("look", "npx impeccable update")),
     # a newer version the judge has not covered yet: the bump command recomputes the verdicts
-    ("mcp", "", "pinned", {"state": "stale"}, "", ("unchecked", "nexgen skills update --check")),
+    ("mcp", "", "pinned", {"state": "stale"}, "", ("unchecked", "nexgen mcp update --check")),
+    ("skill", "github", "pinned", {"state": "stale"}, "", ("unchecked", "nexgen skills update --check")),
+    ("mcp", "", "pinned", {"state": "n/a"}, "", ("unchecked", "nexgen mcp update --check")),
     # nothing moved
     ("mcp", "", "pinned", {"state": "current", "upstream": "3.25.3"}, "", ("pinned", "")),
     # no version at all in the launcher: it changes without anyone here deciding
@@ -217,6 +219,8 @@ def test_a_machine_never_checked_says_so_instead_of_reading_as_up_to_date(machin
         (machine["state"] / "nexgen" / name).unlink()
     text, items = _report(machine)
     assert "never checked on this machine yet" in text
+    checks = {(item.kind, item.command) for item in items if item.policy == "unchecked"}
+    assert checks == {("mcp", "nexgen mcp update --check"), ("skill", "nexgen skills update --check")}
     # Nothing may read as "up to date": the two honest answers are "unchecked" and "no pin at all".
     assert {item.policy for item in items} == {"unchecked", "floating"}
 

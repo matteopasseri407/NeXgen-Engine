@@ -2065,8 +2065,8 @@ MESSAGES: dict[str, str] = {
         'un comando per tipo le muove: nexgen skills update, nexgen mcp update',
     'read what changed (the command shows it), then approve it, or edit the file named here':
         'leggi cosa è cambiato (il comando lo mostra), poi approvala, oppure modifica il file indicato qui',
-    'no upstream answer yet: the hourly watch does it, or nexgen skills update --check now':
-        'nessuna risposta da monte: lo fa il controllo orario, oppure lancia nexgen skills update --check adesso',
+    'no upstream answer yet: the hourly watch does it, or run the command on its line now':
+        'nessuna risposta da monte: lo fa il controllo orario, oppure lancia adesso il comando sulla sua riga',
     'One command per kind moves them: {skills}, {mcp}':
         'Un comando per tipo le muove: {skills}, {mcp}',
     "Run '{command}': it raises every cleared pin and says what it did.":
