@@ -24,8 +24,6 @@ from nexgen_core.orca_wanted import Bot, Plugin, Wanted
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.spaces import node
 
-#: Keys of a listed bot that say it lives on another computer.
-_ELSEWHERE = ("server", "client", "computer")
 _TEAM_MARKER = "[nexgen-role:"  #: bots of `nexgen team`, which that command manages
 
 
@@ -117,7 +115,7 @@ def offer_command(bot: Bot) -> tuple[str, ...]:
 
 def _bot_differences(wanted: list[Bot], listed: list[dict]) -> list[Difference]:
     adopted = {bot["id"] for bot in team_adopted.load().values()}  # `nexgen team`'s too: never extra
-    here = {str(b.get("name")).casefold(): b for b in listed if not any(b.get(k) for k in _ELSEWHERE)}
+    here = {str(b.get("name")).casefold(): b for b in team_plan.bots_here(listed)}
     found = []
     for bot in wanted:
         have = here.get(bot.name.casefold())

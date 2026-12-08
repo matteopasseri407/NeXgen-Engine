@@ -47,3 +47,10 @@ def test_silent_when_the_reminders_are_off(tmp_path, monkeypatch):
     manifest.parent.mkdir(parents=True)
     manifest.write_text("save_reminders: false\n", encoding="utf-8")
     assert _check(tmp_path, monkeypatch, BOTS, ["claude"]) is None
+
+
+@pytest.mark.parametrize("where", ["server", "client", "computer", "onClient", "on"])
+def test_a_bot_of_another_computer_is_not_judged_here(tmp_path, monkeypatch, where):
+    away = {"name": "Away", "agent": "some-agent", where: {"name": "other-computer"}}
+    assert _check(tmp_path, monkeypatch, [away], []) is None
+    assert "Away" not in _check(tmp_path, monkeypatch, [away, BOTS[2]], []).message

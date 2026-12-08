@@ -13,6 +13,7 @@ of any engine release.
 ### Fixed
 
 - The HTTP bridge for MCP servers now ends when its input does: it closes its requests towards the server, stops its child and exits within a few seconds, instead of staying alive on an open event stream.
+- `nexgen doctor` judges only the bots of this computer when it names those with no save reminder.
 
 ## [4.1.3] - 2026-12-08
 
