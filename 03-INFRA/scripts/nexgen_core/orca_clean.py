@@ -2,18 +2,20 @@
 
 nexgen: one-job reason="judge each workspace as removable or kept, and remove the removable ones one by one"
 One job: a workspace can go only when all of this holds: nobody is in it (no worker
-with a terminal, no agent), `git status` is empty, no ignored file would be lost, and
-its content is already in the integration branch (its head is there, or `git cherry`
+with a terminal, no agent), no running process uses its folder, `git status` is empty,
+no ignored file would be lost, and its content is already in the integration branch (its head is there, or `git cherry`
 finds every commit there as a patch). Whatever cannot be proven keeps the workspace,
 with the reason. Removal is Orca's own, never forced; branches are never deleted.
 """
 from __future__ import annotations
 
+import functools
 import os
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from nexgen_core import orca_workspaces
+from nexgen_core import folder_users, orca_workspaces
 from nexgen_core.git_ops_run import run_git
 from nexgen_core.i18n import t
 from nexgen_core.paths import is_inside
@@ -111,8 +113,28 @@ def _git_state(path: Path, into: str | None) -> tuple[bool, str]:
     return merged_proof(path, ref)
 
 
-def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary: str) -> Verdict:
-    """The verdict for one row of `orca worktree ps`."""
+def processes_now() -> list[folder_users.Process] | str:
+    """The running processes, or why they cannot be listed."""
+    try:
+        return folder_users.running()
+    except folder_users.Unreadable as exc:
+        return str(exc)
+
+
+def in_use(folder: Path, processes: list[folder_users.Process] | str) -> str:
+    """Why a process keeps this folder, or an empty string when none does."""
+    if isinstance(processes, str):
+        return t("the running processes could not be checked: {why}", why=processes)
+    users = folder_users.using(folder, processes)
+    if not users:
+        return ""
+    named = ", ".join(f"{p.name} (pid {p.pid})" for p in users[:3])
+    return t("running processes use its folder: {names}", names=named + (f" +{len(users) - 3}" if users[3:] else ""))
+
+
+def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary: str,
+          processes: Callable[[], list[folder_users.Process] | str] = processes_now) -> Verdict:
+    """The verdict for one row of `orca worktree ps`. `processes` is asked only for one that could go."""
     path = str(row.get("path") or "")
     worktree_id = str(row.get("worktreeId") or "")
     branch = str(row.get("branch") or "").removeprefix("refs/heads/")
@@ -139,6 +161,9 @@ def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary
     else:
         verdict.head = _out(folder, "rev-parse", "--short=8", "HEAD") or ""
         can_go, verdict.reason = _git_state(folder, into)
+        held = in_use(folder, processes()) if can_go else ""
+        if held:
+            can_go, verdict.reason = False, held
         verdict.verdict = "removable" if can_go else "keep"
     return verdict
 
@@ -148,7 +173,8 @@ def survey(binary: str, into: str | None, workers: set[str] | None = None) -> li
     if workers is None:
         workers = orca_workspaces.open_workers(binary)
     inside = orca_workspaces.occupancy(binary, workers)
-    return [judge(row, inside, into, binary) for row in orca_workspaces.workspaces(binary)]
+    once = functools.cache(processes_now)  # one look at the processes for the whole listing
+    return [judge(row, inside, into, binary, once) for row in orca_workspaces.workspaces(binary)]
 
 
 def refresh(verdicts_of: list[Verdict]) -> list[str]:

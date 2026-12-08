@@ -69,7 +69,7 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Where a process puts its scratch files | `nexgen_core/scratch.py`; caller is `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Host locking | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Seats for heavy test runs, low priority | `nexgen_core/heavy_slots.py`, `nexgen_core/processes.py` | `test_nexgen_heavy_slots.py`, `test_nexgen_low_priority.py` |
-| Removing finished Orca workspaces | `nexgen_core/orca_clean.py`; Orca reads in `orca_workspaces.py` | `test_nexgen_orca_clean.py` |
+| Removing finished Orca workspaces | `nexgen_core/orca_clean.py`; Orca reads in `orca_workspaces.py`; processes using a folder in `folder_users.py` | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |

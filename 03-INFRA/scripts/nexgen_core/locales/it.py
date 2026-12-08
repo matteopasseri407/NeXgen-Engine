@@ -1854,6 +1854,10 @@ MESSAGES: dict[str, str] = {
         "'orca {command}' ha restituito solo una parte dell'elenco.",
     'a worker still has its terminal open in it':
         'un worker ha ancora il suo terminale aperto lì',
+    'the running processes could not be checked: {why}':
+        'non è stato possibile controllare i processi in corso: {why}',
+    'running processes use its folder: {names}':
+        'processi in corso usano la sua cartella: {names}',
     'an agent is open in it':
         "c'è un agente aperto",
     'Orca cannot say what one of its terminals is running':

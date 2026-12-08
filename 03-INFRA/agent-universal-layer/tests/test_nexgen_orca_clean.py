@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from nexgen_core import i18n
+from nexgen_core import folder_users, i18n
 from nexgen_core.cli import main
 from nexgen_core.processes import no_window_kwargs
 
@@ -93,6 +93,7 @@ class World:
         _git(self.main, "remote", "add", "origin", str(origin))
         _git(self.main, "push", "-q", "origin", "main", "main:developer")
         _git(self.main, "fetch", "-q", "origin")
+        self.processes: list[folder_users.Process] = []
         self.scenario = tmp_path / "scenario.json"
         self.log = tmp_path / "calls.log"
         self.answers: dict = {"log": str(self.log), "main": str(self.main), "worktrees": []}
@@ -147,6 +148,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     made = World(tmp_path)
+    # No test looks at the real processes of the computer: each one sets its own pretend ones.
+    monkeypatch.setattr(folder_users, "running", lambda: list(made.processes))
     monkeypatch.setenv("FAKE_ORCA_SCENARIO", str(made.scenario))
     i18n.set_language("en")
     yield made
@@ -253,6 +256,57 @@ def test_somebody_inside_keeps_the_workspace(world, capsys):
     assert found["terminal"] == ("keep", "an agent is open in it")
     assert found["shell"][0] == "removable" and found["finished"][0] == "removable"
     assert [w["shells"] for w in answer["workspaces"] if w["name"] == "shell"] == [1]
+
+
+def test_a_process_using_the_folder_keeps_the_workspace_and_is_named(world, capsys):
+    """The environment's python, a shell sitting in the folder; a process elsewhere keeps nothing."""
+    busy = world.workspace("busy")
+    shell = world.workspace("shell")
+    world.workspace("free")
+    elsewhere = str(world.root / "spaces" / "free-not-really")
+    world.processes = [
+        folder_users.Process(41, "python.exe", (str(busy / ".venv" / "Scripts" / "python.exe"),)),
+        folder_users.Process(42, "pwsh.exe", (str(world.root / "pwsh.exe"), str(shell))),
+        folder_users.Process(43, "other", (elsewhere,)),
+    ]
+
+    _code, answer = _clean(capsys, "--apply")
+
+    found = _by_name(answer)
+    assert found["busy"] == ("keep", "running processes use its folder: python.exe (pid 41)")
+    assert found["shell"] == ("keep", "running processes use its folder: pwsh.exe (pid 42)")
+    assert found["free"][0] == "removed"
+    assert world.removed() == ["free"] and busy.is_dir() and shell.is_dir()
+
+
+def test_a_process_that_appears_after_the_listing_still_stops_the_removal(world, capsys, monkeypatch):
+    late = world.workspace("late")
+    looks: list[int] = []
+
+    def running():
+        looks.append(1)
+        return [] if len(looks) < 3 else [folder_users.Process(7, "node", (str(late),))]
+
+    monkeypatch.setattr(folder_users, "running", running)
+
+    _code, answer = _clean(capsys, "--apply")
+
+    assert _by_name(answer)["late"] == ("keep", "running processes use its folder: node (pid 7)")
+    assert late.is_dir() and world.removed() == []
+
+
+def test_when_the_processes_cannot_be_listed_nothing_is_removed(world, capsys, monkeypatch):
+    done = world.workspace("done")
+
+    def unreadable():
+        raise folder_users.Unreadable("no list here")
+
+    monkeypatch.setattr(folder_users, "running", unreadable)
+
+    _code, answer = _clean(capsys, "--apply")
+
+    assert _by_name(answer)["done"] == ("keep", "the running processes could not be checked: no list here")
+    assert done.is_dir() and world.removed() == []
 
 
 def test_from_a_coordinators_terminal_every_run_is_asked(world, capsys):

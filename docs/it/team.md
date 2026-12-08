@@ -39,10 +39,11 @@ segreto in chat.
 
 Chiedi al bot Machine di sparecchiare. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
 prova, e perché ognuno degli altri resta. Dopo il tuo sì, `--apply` toglie quelli che si possono togliere, uno alla
-volta: nessuno dentro (nessun worker, nessun agente), niente fuori dai commit, nessun file ignorato che andrebbe perso,
-e il contenuto già in `origin/developer` (o nel ramo predefinito). Non forza mai, non cancella rami e non tocca il
-workspace principale né quelli di cartella; i terminali senza agente di un workspace tolto si chiudono con lui. Orca ha
-anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
+volta: nessuno dentro (nessun worker, nessun agente), nessun processo in corso che usi la cartella (la riga lo nomina), niente fuori dai commit, nessun file
+ignorato che andrebbe perso, e il contenuto già in `origin/developer` (o nel ramo predefinito). Non forza mai, non
+cancella rami, non ferma processi e non tocca il workspace principale né quelli di cartella. Un terminale con la shell
+dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un altro utente, o con privilegi elevati, non
+si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
 su un computer.
 
 Per ogni altro computer ripeti i passi da 1 a 3 e il 5. Il Coordinator sta sul server, quindi a una workstation vengono
