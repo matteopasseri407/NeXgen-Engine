@@ -74,6 +74,28 @@ toglierebbe qualcosa, 1 se no; con `--terminals` contano anche i terminali fermi
 `nexgen orca clean --check`, così nessun modello parte se non c'è niente da togliere, e su Claude e Codex indica il loro
 modello più economico (gli altri agenti restano su quello del bot).
 
+### Le automazioni di base e il modello di riserva
+
+`nexgen orca plan` propone due automazioni per il bot Machine, ognuna dietro un controllo senza modello: la salute
+settimanale (`nexgen doctor --check`: esce 0 se qualcosa è rotto o dà un avviso) e la pulizia quotidiana di cui sopra.
+
+Su quale modello gira ogni gradino si scrive una volta sola, in `team-models.yaml` accanto al manifest MCP: copia
+`03-INFRA/agent-universal-layer/mcp/team-models.yaml.example`. Senza il file i bot restano sui loro modelli, e le due
+automazioni prendono quello più economico di Claude e Codex quando il bot esiste.
+
+Un gradino può indicare una `reserve` su un altro agente. Un'automazione ricorrente che la ammette viene allora
+proposta due volte, con lo stesso orario e lo stesso testo: la principale gira solo finché il suo agente ha quota, la
+gemella sul modello di riserva solo quando non ne ha. Un controllo che l'automazione aveva già vale per entrambe.
+Un'automazione marcata come dati delicati (il riepilogo della posta) non ha mai una gemella e non cambia modello: se il
+suo piano è finito, quel giro salta.
+
+Il controllo è `nexgen orca quota <agente>`. Legge solo `orca account list --json` (sessione, settimana e mese, quando
+Orca li ha) ed esce 0 finché ogni finestra nota è sotto il 95% (`--below` la sposta), 1 altrimenti; `--missing` è il
+contrario e `--json` dà i numeri. Se Orca non sa rispondere, parte la principale, non la gemella, e una riga su stderr
+lo dice. Un'automazione creata prima del file non ha il controllo di quota: `nexgen orca plan` indica quale aggiungere.
+
+La riserva vale solo per le automazioni. La chat di un bot non si può spostare su un altro modello da fuori: serve Orca.
+
 Per ogni altro computer ripeti i passi da 1 a 3 e il 5. Il Coordinator sta sul server, quindi a una workstation vengono
 offerti il Developer e un bot Machine col nome di quel computer.
 
