@@ -16,6 +16,7 @@ of any engine release.
 
 ### Fixed
 
+- The older `skills bump` question, with no keyboard, now exits 2 and names `nexgen skills update --approve <name>` instead of ending in success having done nothing.
 - `nexgen secret status` and the doctor no longer ask to store variables the engine or the system provides (`ProgramFiles`, `AGENT_VAULT_DATA`), and `secret status` ignores the letter case of names on Windows.
 - `nexgen vault groom apply --yes` now counts `--yes` as the typed confirmation; without it and without a keyboard it exits 2 and says what to run, instead of cancelling with success.
 - `nexgen orca plan`, the `nexgen-machine-manager` skill and the daily-use pages now say `nexgen team offer --run`, run from a bot's chat, where the person presses Create; without `--run` nothing reached Orca.

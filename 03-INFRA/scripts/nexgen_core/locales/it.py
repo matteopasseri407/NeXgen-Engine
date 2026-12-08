@@ -322,6 +322,8 @@ MESSAGES: dict[str, str] = {
     'covered by the adopted bot {bot}':
         'coperto dal bot adottato {bot}',
     'Nothing moved.': 'Non ho mosso niente.',
+    "Nobody can type here, so nothing moved. After the person's yes, run for each item: nexgen skills update --approve <name> (an MCP server: nexgen mcp update --approve <name>)":
+        "Qui nessuno può scrivere, quindi non ho mosso niente. Dopo il sì della persona, lancia per ogni voce: nexgen skills update --approve <nome> (per un server MCP: nexgen mcp update --approve <nome>)",
     "'{what}': pin already moved, skipped": "'{what}': pin già mosso, saltato",
     "'{what}': pin {old} -> {new}": "'{what}': pin {old} -> {new}",
     "'{what}': {old} -> {new}": "'{what}': {old} -> {new}",
