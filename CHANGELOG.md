@@ -19,6 +19,7 @@ of any engine release.
 - `nexgen doctor` says in one line which installed assistants have no save reminder at the end of a session.
 - The profile a new Vault starts with names `nexgen sync` and `nexgen doctor`, not the old `agent-sync` and `agent-doctor`; the codebase map no longer mentions the removed supervisor.
 - `nexgen mcp plan` shows only the assistants installed on this computer; `--json` still lists them all and adds `installed`.
+- `nexgen doctor` warns when a local model answers outside the lock (started by hand, or its use expired); the documentation says one model at a time is guaranteed only through `nexgen local use`.
 
 ## [4.0.5] - 2026-12-08
 
