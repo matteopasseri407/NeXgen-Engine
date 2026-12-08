@@ -21,6 +21,7 @@ of any engine release.
 - Claude Code is asked to save right after a summary, where the model reads it; the line before a summary, which reached it too late, is no longer registered and the old one is taken back by `nexgen sync`. OpenCode asks the summary itself to list what is not saved yet.
 - `nexgen doctor` no longer says Codex's save reminders are fine when Codex would skip them: it checks that `Stop` and `PreCompact` were accepted in `/hooks`.
 - `nexgen doctor` runs each save reminder script, hidden and with a short limit: one that is missing or broken is reported as a fault, with `nexgen sync` as the fix.
+- The Vault briefing no longer says the session was resumed or summarized: a new session receives it too.
 
 ## [4.1.0] - 2026-12-08
 
