@@ -13,6 +13,7 @@ Start at the top. Each page is short and written for a person, not for a develop
 7. [Local models](local-models.md): one model that runs on your computer, one at a time.
 8. [The panel in Orca](panel.md): the same things, in two panels.
 9. [Keys and passwords](secrets.md): where they are kept, the four commands, what a bot can and cannot do.
+10. [Add-ons](addons.md): separate projects that work with NeXgen and Orca; the engine does not install them.
 
 ## For whoever works on the engine
 

@@ -84,6 +84,8 @@ RETIRED = {
 HISTORY: dict[str, dict[str, str]] = {
     "docs/browser.md": {"agent-chrome": "tells a person who used the removed way what was taken away"},
     "docs/it/browser.md": {"agent-chrome": "tells a person who used the removed way what was taken away"},
+    "docs/addons.md": {"Telegram as a channel": "puntatore a un componente esterno, non un canale del motore"},
+    "docs/it/addons.md": {"Telegram as a channel": "puntatore a un componente esterno, non un canale del motore"},
 }
 
 _BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
