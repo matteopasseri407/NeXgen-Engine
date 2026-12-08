@@ -17,6 +17,7 @@ of any engine release.
 - The doctor tries this computer's key on every reachable HTTP connector: a wrong or revoked key is a fault of its own, with the command that stores a new one, no longer "reachable".
 - On a computer that does not publish from its copy of the Vault (the server role), `space` and `role assign` no longer ask for `nexgen vault push` there: they say to make the change on a computer that publishes.
 - A `systemctl` that refuses (daemon-reload, the timers, a missing command) is a warning in `nexgen sync` with what to do, not a ticked line.
+- `nexgen secret status` lists configuration variables apart from secrets, names the command that provides each or says there is none, and no longer reports `DEPS_WORKSPACE`, which the engine fills in itself.
 
 ## [4.1.0] - 2026-12-08
 

@@ -18,7 +18,7 @@ e le dà agli assistenti e ai server che le usano. La scrivi una volta; nessun a
 
 ## I quattro comandi
 
-- `nexgen secret status`: quali chiavi servono ai server e a questa macchina mancano, per nome.
+- `nexgen secret status`: quali chiavi servono ai server e a questa macchina mancano, per nome; le variabili di configurazione (non sono segreti) sono elencate a parte, ognuna col comando che la fornisce, oppure è detto che non esiste.
 - `nexgen secret set <NOME>`: chiede il valore alla tastiera, nascosto. `--this-host` lo tiene solo su questa macchina.
 - `nexgen secret remove <NOME>`: la toglie. `--revoked` dice che la chiave è morta, così non si potrà più salvare.
 - `nexgen secret list`: i nomi salvati, mai un valore.

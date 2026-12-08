@@ -49,7 +49,7 @@ def _valid_name(value: Any) -> set[str]:
 
 
 #: `${NAME}` values the engine itself fills in while rendering: never a key a person stores.
-_ENGINE_PROVIDED = frozenset({"AGENT_ENGINE_ROOT", "AGENT_VAULT_DATA", "KNOWLEDGE_VAULT_PATH"})
+_ENGINE_PROVIDED = frozenset({"AGENT_ENGINE_ROOT", "AGENT_VAULT_DATA", "DEPS_WORKSPACE", "KNOWLEDGE_VAULT_PATH"})
 
 #: Variables the operating system or the session sets: paths and identity, never a key.
 _SYSTEM_PROVIDED = frozenset({

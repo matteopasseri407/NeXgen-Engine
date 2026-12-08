@@ -3712,4 +3712,12 @@ MESSAGES: dict[str, str] = {
         'questo computer non pubblica dalla sua copia del Vault, quindi ciò che è stato scritto qui non arriva a nessuno: esegui lo stesso comando su un computer che pubblica il Vault, e poi lì',
     "systemd did not reload the user units: {reason}. Run 'systemctl --user daemon-reload' from a login session of this user, then 'nexgen sync'.":
         "systemd non ha ricaricato le unità dell'utente: {reason}. Esegui 'systemctl --user daemon-reload' da una sessione di accesso di questo utente, poi 'nexgen sync'.",
+    '{count} configuration variable(s) missing (not secrets):':
+        '{count} variabile/i di configurazione mancante/i (non sono segreti):',
+    "The engine has no command that sets it: add it to this computer's user environment, then run 'nexgen sync'.":
+        "Il motore non ha un comando che la imposta: aggiungila alle variabili d'ambiente dell'utente di questo computer, poi esegui 'nexgen sync'.",
+    'If that service runs on this computer: {command}':
+        'Se quel servizio gira su questo computer: {command}',
+    "At this machine's keyboard, run: {command}":
+        'Alla tastiera di questa macchina, esegui: {command}',
 }
