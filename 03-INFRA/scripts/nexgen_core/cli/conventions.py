@@ -49,6 +49,7 @@ HIDDEN_READS = frozenset({
     ("thirdparty",), ("role",), ("team",), ("orca",), ("secret",), ("browser",),
     ("space",), ("space", "list"), ("space", "show"),
     ("secret", "get"), ("secret", "set-oauth"),  # always refused, nothing changes
+    ("memory",), ("memory", "status"),
 })
 
 #: The dispatcher hands these complete argument vectors to a different parser.

@@ -33,6 +33,7 @@ from nexgen_core.git_ops import (
 )
 from nexgen_core.i18n import t
 from nexgen_core.mcp_placement import CLIS
+from nexgen_core.memory import status as memory_status
 from nexgen_core.paths import (
     antigravity_config,
     claude_config,
@@ -61,6 +62,8 @@ class SyncPlan:
     not_checked: list[str] = field(default_factory=list)
     #: Per CLI: whether its own files match, and the lines that say what differs (`nexgen plan --json`).
     per_cli: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: The form of the memory of this computer and what it lacks (`nexgen_core.memory.status`).
+    memory: dict[str, Any] = field(default_factory=dict)
     #: This computer's memory spaces, or None where there is no spaces registry (then the key is absent).
     spaces: list[dict] | None = None
 
@@ -85,6 +88,7 @@ class SyncPlan:
             "needs_attention": list(self.needs_attention),
             "not_checked": list(self.not_checked),
             "per_cli": self.per_cli,
+            "memory": self.memory,
         }
 
 
@@ -300,6 +304,8 @@ def _build_sync_plan_impl(
     )
 
     _plan_revision(plan, vault)
+    found = memory_status.read(vault, engine, home_dir)
+    plan.memory = {**found.as_dict(), "message": found.line()}
 
     plan.git_notes, git_actions = _git_probe(vault)
     plan.planned_actions.extend(git_actions)

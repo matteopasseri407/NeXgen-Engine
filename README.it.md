@@ -32,11 +32,12 @@ controlla che lo siano ancora, tiene i segreti in un posto solo e ricorda in fil
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
 cd ~/KnowledgeVault
-sh install.sh        # Windows PowerShell: .\install.ps1. Lancia nexgen init, che fa una domanda.
+sh install.sh        # Windows PowerShell: .\install.ps1. Lancia nexgen init, che chiede della memoria.
 nexgen orca plan     # i passi che preparano Orca qui
 ```
 
-Poi scrivi al tuo bot in Orca. Il bot esiste solo dopo che premi **Crea** sulla sua scheda in Orca. `nexgen init --yes` non chiede niente. Gli altri modi di installare sono in [docs/it/first-start.md](docs/it/first-start.md).
+Poi scrivi al tuo bot in Orca. Il bot esiste solo dopo che premi **Crea** sulla sua scheda in Orca. `nexgen init --yes` non chiede niente e tiene la memoria su questo computer.
+La memoria può anche stare su un tuo server, o essere condivisa da un'azienda: le tre forme, e gli altri modi di installare, sono in [docs/it/first-start.md](docs/it/first-start.md).
 
 ## Tre cose da sapere
 

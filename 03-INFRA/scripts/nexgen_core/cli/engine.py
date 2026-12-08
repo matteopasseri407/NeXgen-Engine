@@ -265,6 +265,8 @@ def cmd_plan(args) -> int:
         print(t("Plan for {vault} (engine {version}, branch {branch}, commit {commit})",
                 vault=plan.vault, version=plan.engine_version,
                 branch=plan.branch or "?", commit=plan.commit or "?"))
+        if plan.memory:
+            print(safe_text(f"  {plan.memory['message']}"))
         for note in plan.git_notes:
             print(f"  git: {note}")
         if plan.drift:
@@ -286,8 +288,9 @@ def cmd_plan(args) -> int:
 
 def cmd_init(args) -> int:
     from nexgen_core import bootstrap
+    from nexgen_core.memory import choice as memory_choice
 
-    argv: list[str] = []
+    argv: list[str] = memory_choice.forwarded(args)
     if getattr(args, "check", False):
         # `init --check` used to drop the flag and run the real installation.
         argv.append("--check")

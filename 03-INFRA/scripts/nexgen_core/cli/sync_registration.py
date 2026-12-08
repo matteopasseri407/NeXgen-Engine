@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from nexgen_core.i18n import t
 from nexgen_core.cli.machine_out import add_write_options
+from nexgen_core.memory import choice as memory_choice
 
 
 def register_plan_and_init(sub, cmd_plan, cmd_init) -> None:
@@ -23,6 +24,7 @@ def register_plan_and_init(sub, cmd_plan, cmd_init) -> None:
     p.add_argument("--check", "--dry-run", dest="check", action="store_true",
                    help=t("Checks only: no questions and no writes"))
     p.add_argument("--root", default=None, help=t("Vault root (default: the repository folder)"))
+    memory_choice.add_options(p)
     p.set_defaults(func=cmd_init)
 
 

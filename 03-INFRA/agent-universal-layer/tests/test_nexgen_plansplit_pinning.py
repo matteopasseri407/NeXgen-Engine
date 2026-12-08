@@ -71,7 +71,7 @@ def test_build_sync_plan_su_env_finto_ritorna_piano_atteso(
     assert set(payload) == {
         "engine_version", "vault", "branch", "commit", "drift",
         "git_notes", "planned_actions", "in_sync",
-        "needs_attention", "not_checked", "per_cli",
+        "needs_attention", "not_checked", "per_cli", "memory",
     }
     assert payload["vault"] == str(vault)
     assert payload["drift"] == plan.drift

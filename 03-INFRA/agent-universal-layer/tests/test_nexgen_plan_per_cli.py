@@ -33,7 +33,7 @@ def test_the_existing_fields_keep_their_names(sandbox):
 
     assert {
         "engine_version", "vault", "branch", "commit", "drift", "git_notes",
-        "planned_actions", "in_sync", "needs_attention", "not_checked", "per_cli",
+        "planned_actions", "in_sync", "needs_attention", "not_checked", "per_cli", "memory",
     } == set(payload)
 
 

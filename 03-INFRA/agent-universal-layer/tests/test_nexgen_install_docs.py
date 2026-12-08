@@ -20,6 +20,9 @@ from test_nexgen_docs_commands import _check  # noqa: E402 - the parser walker i
 
 PAGES = [
     REPO / "AI-INSTALLER.md",
+    REPO / "INIT.md",
+    REPO / "README.md",
+    REPO / "README.it.md",
     REPO / "00-START-HERE.md",
     REPO / "03-INFRA" / "deploy" / "README.md",
     REPO / "03-INFRA" / "vault-grooming-playbook.md",
