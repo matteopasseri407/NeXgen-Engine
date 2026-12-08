@@ -198,6 +198,10 @@ Two things remain manual, and the doctor says so instead of pretending otherwise
 reports their commit, so a release touching them is still signalled by `CHANGELOG.md` and deployed by re-running
 `bootstrap-vps.sh`; and a server whose container was built from a copy of the source outside the checkout names that
 directory once with `NEXGEN_VAULT_MCP_SRC`, which the deploy refreshes from the engine tree on every run.
+That copy (also given as `--source <folder>`) keeps its own compose file: the source goes to the build context the file
+declares, the `.env` beside the file is used when there is one, and the deploy fails when the server then reports
+another commit, or none, than the one just built. A compose file of your own therefore has to pass the
+`NEXGEN_ENGINE_COMMIT` build argument.
 
 A Local-Only install has none of this: no VPS, no `deploy/`, nothing to upgrade twice.
 

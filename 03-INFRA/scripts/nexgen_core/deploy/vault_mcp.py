@@ -11,6 +11,9 @@ image now carries the commit it was built from and the deploy is the one place
 that writes it, so the answer to "is the server on the same code as the engine"
 is a comparison instead of an archaeology of hand commands.
 
+A copy elsewhere has its own compose file: the source goes to the folder that file builds from, the `.env`
+beside it is the one used, and the deploy succeeds only when the server then names the commit just built.
+
 The backup is deliberately two things: the source directory as it was (a file
 copy, because the copy on a server may not be a git checkout) and the running
 image under its own tag (because a rebuild can fail at any layer).
@@ -26,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from nexgen_core.deploy import alignment, probe
+from nexgen_core.deploy import alignment, build_context, probe
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_state_dir
@@ -89,6 +92,8 @@ class Unit:
     url: str
     #: The compose file and environment that start what ran before.
     rollback: tuple[Path, tuple[Path, ...]]
+    #: Where an installation's own compose file builds from; None keeps the source folder.
+    context: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -190,12 +195,23 @@ def _sync_source(from_tree: Path, to_dir: Path, out: Callable[[str], None]) -> N
     out(t("  source refreshed from the engine tree in {dir}", dir=to_dir))
 
 
-def _backup_source(source: Path, state_dir: Path) -> Path:
-    """Keep the source as it was, in the machine's own state directory."""
+def _backup_source(source: Path, state_dir: Path, entries: Sequence[str] | None = None) -> Path:
+    """Keep the source as it was, in the machine's own state directory.
+
+    `entries` limits it to the service's own files, for a build folder that holds other things too.
+    """
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     target = state_dir / "deploy-backups" / f"{SERVICE}-{stamp}"
     try:
-        shutil.copytree(source, target, dirs_exist_ok=True)
+        if entries is None:
+            shutil.copytree(source, target, dirs_exist_ok=True)
+        else:
+            target.mkdir(parents=True, exist_ok=True)
+            for origin in (source / entry for entry in entries):
+                if origin.is_dir():
+                    shutil.copytree(origin, target / origin.name, dirs_exist_ok=True)
+                elif origin.is_file():
+                    shutil.copy2(origin, target / origin.name)
     except OSError as exc:
         raise DeployError(t("the previous source could not be saved ({error}); nothing was rebuilt", error=exc)) from exc
     return target
@@ -271,7 +287,15 @@ def _prepare(
             "(pass --source with the directory that holds both)",
             compose=compose_file,
         ))
-    secrets_file = env_file or env_path(engine_root)
+    own_copy = source_path.resolve() != engine_tree(engine_root).resolve()
+    beside = compose_file.parent / ".env"
+    secrets_file = env_file or (beside if own_copy and beside.is_file() else env_path(engine_root))
+    context = None
+    if own_copy:
+        try:
+            context = build_context.declared(compose_file, SERVICE, secrets.read_env_file(secrets_file))
+        except ValueError as exc:
+            raise NotDeployedHere(str(exc)) from exc
     token = secrets.read_env_file(secrets_file).get("VAULT_LIBRARY_TOKEN", "")
     if not token:
         raise NotDeployedHere(t(
@@ -280,18 +304,18 @@ def _prepare(
         ))
     return source_path, Unit(
         container=SERVICE, compose=compose_file, env_files=(secrets_file,), token=token,
-        url=published_url(), rollback=(compose_file, (secrets_file,)),
+        url=published_url(), rollback=(compose_file, (secrets_file,)), context=context,
     )
 
 
 def _keep_previous(
     source_path: Path, state_dir: Path, tree: Path, container: str,
-    *, runner: Callable[..., Any], out: Callable[[str], None],
+    *, entries: Sequence[str] | None, runner: Callable[..., Any], out: Callable[[str], None],
 ) -> tuple[Path, str | None]:
     """Save the source and the image as this deploy found them, then bring the source up to date."""
     # Backup before the sync: what rollback must restore is the source as this
     # deploy found it, not the copy it is about to write.
-    backup = _backup_source(source_path, state_dir)
+    backup = _backup_source(source_path, state_dir, entries)
     out(t("  previous source saved in {dir}", dir=backup))
     _sync_source(tree, source_path, out)
     previous_image = _current_image(runner, container)
@@ -322,17 +346,20 @@ def deploy(
     else:
         source_path = source_dir(engine_root, source, environ=environ)
 
+    # Where the source goes and comes back from: what the build reads, when that is not the folder given.
+    built_from = unit.context or source_path
+    entries = None if built_from.resolve() == source_path.resolve() else SOURCE_ENTRIES
     commit = _git_commit(tree, runner)
     short = alignment.short_commit(commit) or commit
     out(t("Deploying {service} from engine commit {commit}", service=unit.container, commit=short))
     backup, previous_image = _keep_previous(
-        source_path, state_dir or resolve_state_dir(), tree, unit.container, runner=runner, out=out,
+        built_from, state_dir or resolve_state_dir(), tree, unit.container, entries=entries, runner=runner, out=out,
     )
 
     def undo() -> None:
         """The one rollback, used by every step that can fail below."""
         _roll_back(
-            previous_image=previous_image, backup=backup, source=source_path, compose=unit.rollback[0],
+            previous_image=previous_image, backup=backup, source=built_from, compose=unit.rollback[0],
             env_files=unit.rollback[1], runner=runner, out=out,
         )
 
@@ -352,10 +379,21 @@ def deploy(
         ))
 
     out(t("  it answers MCP with {count} tool(s)", count=len(tools)))
+    if unit.context is not None:
+        _same_commit(unit, short)
     return DeployResult(
-        commit=short, source=source_path, backup=backup,
+        commit=short, source=built_from, backup=backup,
         previous_image=previous_image, tools=tuple(tools),
     )
+
+
+def _same_commit(unit: Unit, built: str) -> None:
+    """An answering server may still run old code: only the commit it publishes says which."""
+    body, _ = probe.get_json(alignment.health_url(unit.url))
+    said = alignment.short_commit(str((body or {}).get(alignment.COMMIT_FIELD) or ""))
+    if said != built:
+        raise DeployError(t("{service} answers but names {said}, not the commit {commit} just built: check what {compose} builds",
+                            service=unit.container, said=said or t("no commit"), commit=built, compose=unit.compose))
 
 
 def _rebuild(

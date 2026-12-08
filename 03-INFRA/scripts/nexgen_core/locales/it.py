@@ -2003,6 +2003,22 @@ MESSAGES: dict[str, str] = {
         "L'aggiornamento precedente a {target} è stato interrotto al passo '{step}': prima rimetto la macchina su {previous}.",
     "Wait for the running update to finish, then run it again.":
         "Aspetta che l'aggiornamento in corso finisca, poi rilancialo.",
+    "Another alignment is running on this machine; trying again in {seconds}s...":
+        "Un altro allineamento è in corso su questa macchina; riprovo tra {seconds}s...",
+    "Rolled back to {previous}: {reason}. {todo}": "Tornato a {previous}: {reason}. {todo}",
+    "the new version could not be merged": "la versione nuova non si è unita",
+    "the engine pin was not published": "il pin del motore non è stato pubblicato",
+    "'nexgen sync' failed": "'nexgen sync' non è riuscito",
+    "a server stack did not rebuild": "un servizio del server non si è ricostruito",
+    "the check after the update found a new problem": "il controllo dopo l'aggiornamento ha trovato un problema nuovo",
+    "a step of the update failed": "un passo dell'aggiornamento non è riuscito",
+    "Check the connection to the Vault, then run 'nexgen update' again.":
+        "Controlla il collegamento al Vault, poi rilancia 'nexgen update'.",
+    "Run 'nexgen doctor', then 'nexgen update' again.": "Lancia 'nexgen doctor', poi di nuovo 'nexgen update'.",
+    "The record of this update could not be written: {error}": "Il registro di questo aggiornamento non è stato scritto: {error}",
+    "The last update, to {target}, was undone: {reason}.": "L'ultimo aggiornamento, a {target}, è stato annullato: {reason}.",
+    "The last update, to {target}, failed and could not be undone: {reason}.":
+        "L'ultimo aggiornamento, a {target}, è fallito e non si è potuto annullare: {reason}.",
     "A program is holding a file of the engine open; trying again in {seconds}s...":
         "Un programma tiene aperto un file del motore; riprovo fra {seconds}s...",
     " A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.":
@@ -2357,8 +2373,6 @@ MESSAGES: dict[str, str] = {
         'Smetti di prendere un modulo esterno su questa macchina',
     'The CLI whose live config to read':
         "L'assistente di cui leggere la configurazione viva",
-    "The directory the container is built from, when it is not this engine's own deploy/vault-mcp":
-        'La cartella da cui si costruisce il contenitore, se non è il deploy/vault-mcp del motore',
     "The engine's modules: what is installed where":
         'I moduli del motore: cosa è installato dove',
     'The neighbourhood of one note instead of the whole map':
@@ -4007,10 +4021,30 @@ MESSAGES: dict[str, str] = {
         '{provider} ha ancora quota ({numbers}).',
     '{provider} is out of quota ({numbers}).':
         '{provider} ha finito la quota ({numbers}).',
-    "Exit 0 while a provider still has quota; for an automation's precheck":
-        "Esce 0 finché un fornitore ha quota; da mettere come controllo davanti a un'automazione",
-    'The agent whose plan to read, such as claude or codex':
-        "L'agente di cui leggere il piano, per esempio claude o codex",
+    "Exit 0 while a provider has quota, 2 for an unknown name; for an automation":
+        "Esce 0 se il fornitore ha quota, 2 se il nome è sconosciuto; per un'automazione",
+    'Whose plan to read, such as claude, codex or opencode-go':
+        'Di chi leggere il piano, per esempio claude, codex o opencode-go',
+    "Unknown provider '{provider}': use one of {names}.":
+        "Fornitore '{provider}' sconosciuto: usa uno tra {names}.",
+    "Model '{name}': `aliases` must be a list of `provider/model` ids that name no online service":
+        "Modello '{name}': `aliases` deve essere un elenco di id `fornitore/modello` che non nomini un servizio online",
+    '{bot}: its OpenCode file is out of date, run `nexgen sync`':
+        '{bot}: il suo file di OpenCode è vecchio, lancia `nexgen sync`',
+    '{bot}: if its chat says "model not found", choose {model} or {short} in Orca':
+        '{bot}: se la sua chat dice «model not found», in Orca scegli {model} o {short}',
+    "The folder of your own compose file; the source goes where that file builds from":
+        "La cartella del tuo file compose; il sorgente va dove quel file costruisce",
+    "{compose} could not be read ({error})":
+        "{compose} non si legge ({error})",
+    "{compose} builds from '{context}', which is not a folder here":
+        "{compose} costruisce da '{context}', che qui non è una cartella",
+    "{service} answers but names {said}, not the commit {commit} just built: check what {compose} builds":
+        "{service} risponde ma dichiara {said}, non il commit {commit} appena costruito: controlla cosa costruisce {compose}",
+    "no commit":
+        "nessun commit",
+    "{agent} has no plan in Orca's list: no quota check, no reserve.":
+        "{agent} non ha un piano nell'elenco di Orca: nessun controllo quota, nessuna riserva.",
     'Out of quota when any window reaches this percent (default: 95)':
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':

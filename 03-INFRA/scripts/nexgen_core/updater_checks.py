@@ -6,6 +6,7 @@ function takes the `updater` module's view first (so a test that replaces `updat
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 import time
@@ -27,6 +28,15 @@ def doctor(u, entry: list[str], *, data_repo: Path) -> tuple[int | None, int]:
     counts = {name: re.search(rf"\b{name}=(\d+)\b", text) for name in ("FAIL", "OK", "WARN")}
     number = {name: int(found.group(1)) if found else None for name, found in counts.items()}
     return DoctorOutcome(number["FAIL"], result.returncode, number["OK"], number["WARN"])
+
+
+def first_problem(u, entry: list[str], *, data_repo: Path) -> str:
+    """What the first broken check of the doctor says: the summary the update reads carries numbers only."""
+    result = u._run([*entry, "doctor", "--json"], cwd=data_repo, check=False)
+    try:
+        return str(json.loads(result.stdout)["broken"][0]["message"])
+    except (ValueError, KeyError, IndexError, TypeError):  # nexgen: allow reason="no readable list means no name to add to the reason"
+        return ""
 
 
 def readable(u, outcome: tuple, *, label: str) -> None:

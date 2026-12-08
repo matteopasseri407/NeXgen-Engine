@@ -20,7 +20,7 @@ def register(sub) -> None:
     q = ssub.add_parser("vault-mcp", help=t("Rebuild the vault write door, probe it, and roll it back if it fails"))
     q.add_argument(
         "--source", metavar="DIR", default=None,
-        help=t("The directory the container is built from, when it is not this engine's own deploy/vault-mcp"),
+        help=t("The folder of your own compose file; the source goes where that file builds from"),
     )
     q.add_argument(
         "--space", metavar="NAME", default=None,

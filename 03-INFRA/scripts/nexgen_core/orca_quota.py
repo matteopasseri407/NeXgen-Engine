@@ -3,7 +3,7 @@
 nexgen: one-job reason="answer one yes or no for an automation's precheck from Orca's public account list, with no model"
 One job: read the session, week and month windows of one provider and nothing else. The engine keeps no
 cache, asks no provider and reads no credential: when Orca cannot say, the answer is "unknown" and the
-caller decides which side is safe.
+caller decides which side is safe. A name Orca's list does not hold is not "unknown" but a mistake.
 """
 from __future__ import annotations
 
@@ -17,25 +17,72 @@ BELOW = 95.0
 #: Orca refreshes a stale reading before it answers; Orca's own precheck limit is 60 seconds.
 TIMEOUT_SECONDS = 45
 #: Where Orca files the reading of an agent whose id is not the key it uses.
-_KEYS = {"opencode": "opencodeGo", "opencode-go": "opencodeGo"}
+_AGENTS = {"opencode": "opencodeGo", "opencode2": "opencodeGo"}
+#: How a key of Orca's list is shown to a person when it is not spelled as the agent is.
+_SHOWN = {"opencodeGo": ("opencode", "opencode-go")}
 
 
-def windows(binary: str | None, provider: str) -> dict[str, float] | None:
-    """Percent used per known window of this provider, or None when Orca cannot say."""
+class UnknownProvider(ValueError):
+    """A name that matches nothing in Orca's list; `valid` holds the names that do."""
+
+    def __init__(self, valid: list[str]) -> None:
+        super().__init__(", ".join(valid))
+        self.valid = valid
+
+
+def _plain(name: str) -> str:
+    return name.strip().casefold().replace("-", "").replace("_", "")
+
+
+def _key(limits: dict, provider: str) -> str | None:
+    """Orca's key for this name; None when Orca lists no plan at all. `limits` also carries flags and targets."""
+    plans = [key for key, value in limits.items()
+             if (value is None or isinstance(value, dict)) and not key.endswith("Target")]
+    if not plans:
+        return None
+    name = _plain(provider)
+    wanted = _plain(_AGENTS.get(name, name))
+    found = next((key for key in plans if _plain(key) == wanted), None)
+    if found is None:
+        raise UnknownProvider(sorted(shown for key in plans for shown in _SHOWN.get(key, (key,))))
+    return found
+
+
+def account_limits(binary: str | None) -> dict | None:
+    """Orca's list of plans as it prints it, or None when Orca cannot say."""
     if not binary:
         return None
     try:
         done = subprocess.run([binary, "account", "list", "--json"], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=TIMEOUT_SECONDS,
                               stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
-        data = json.loads(done.stdout or "") if done.returncode == 0 else None
-    except (OSError, ValueError, subprocess.SubprocessError):  # nexgen: allow reason="no usable reply is the answer 'unknown'"
+        limits = json.loads(done.stdout or "")["result"]["rateLimits"] if done.returncode == 0 else None
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):  # nexgen: allow reason="no usable reply is the answer 'unknown'"
         return None
-    name = provider.strip().lower()
+    return limits if isinstance(limits, dict) else None
+
+
+def has_plan(limits: dict | None, agent: str) -> bool:
+    """Whether there is a quota to check for this agent; yes when Orca cannot say, as before."""
     try:
-        entry = data["result"]["rateLimits"][_KEYS.get(name, name)]
+        _key(limits or {}, agent)
+    except UnknownProvider:  # nexgen: allow reason="an agent Orca lists no plan for is the answer 'no'"
+        return False
+    return True
+
+
+def windows(binary: str | None, provider: str) -> dict[str, float] | None:
+    """Percent used per known window of this provider, or None when Orca cannot say; `UnknownProvider` for a typo."""
+    limits = account_limits(binary)
+    if limits is None:
+        return None
+    try:
+        key = _key(limits, provider)
+        if key is None:
+            return None
+        entry = limits[key]
         found = {window: (entry.get(window) or {}).get("usedPercent") for window in WINDOWS}
-    except (KeyError, TypeError, AttributeError):  # nexgen: allow reason="a provider Orca does not list is 'unknown'"
+    except (TypeError, AttributeError):  # nexgen: allow reason="a plan with no readable windows is 'unknown'"
         return None
     known = {window: float(used) for window, used in found.items() if isinstance(used, (int, float))}
     return known or None
