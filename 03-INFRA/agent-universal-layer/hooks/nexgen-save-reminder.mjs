@@ -2,11 +2,13 @@
 // NeXgen Engine -- save reminder for Claude Code, Codex, Antigravity and DeepSeek Harness (mechanism only, no policy).
 //
 // Registered by the guard as the `command` of two hooks, with the CLI and the event as arguments:
-//   node nexgen-save-reminder.mjs <claude|codex|antigravity> <stop|precompact>
+//   node nexgen-save-reminder.mjs <claude|codex|antigravity> <stop>
+//   node nexgen-save-reminder.mjs codex precompact
 //   node nexgen-save-reminder.mjs dsh stop <the harness's sessions folder>
 //
-//   precompact: one line before the context is summarized, asking the model to save what is
-//     durable and not saved yet.
+//   precompact: Codex only, one line on screen before the context is summarized. Claude Code is
+//     asked after the summary instead (claude-vault-checkpoint.mjs): a line before it never reaches
+//     the model in time, so a registration an older engine left there now answers nothing.
 //   stop: two lines, repeated every REPEAT_EVERY further calls and at most MAX_REMINDERS times, and only when the session did real work (at least
 //     `threshold` tool calls) and no vault write succeeded. The tool calls and writes in the transcript
 //     the CLI names in its payload decide that (nexgen-save-scan.mjs). A CLI that names none gets silence.
@@ -141,7 +143,6 @@ function sessionWork(payload) {
 }
 
 function precompact(cli) {
-  if (cli === "claude") return COMPACT_TEXT + "\n";
   if (cli === "codex") return JSON.stringify({ systemMessage: COMPACT_TEXT }) + "\n";
   return "";
 }

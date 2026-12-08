@@ -752,7 +752,7 @@ MESSAGES: dict[str, str] = {
     "Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.": "Lancia 'nexgen sync' per registrarlo. {cli} deve anche essere stato avviato almeno una volta su questa macchina.",
     "{cli}: the save reminder is registered for {events}.": "{cli}: il promemoria di salvataggio è registrato per {events}.",
     "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.": "codex: nessun gancio SessionStart per il riepilogo in questa CLI; sono agganciati PreCompact e Stop per i promemoria.",
-    "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save reminders.": "antigravity: SessionStart gira solo sulle sessioni nuove (non su --resume), e questa CLI non ha l'evento PreCompact (compattazione); sono agganciati SessionStart e Stop per i promemoria.",
+    "antigravity: this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save reminders, and both were seen working, the start also on a session resumed with --conversation.": "antigravity: questa CLI non ha l'evento PreCompact (compattazione); sono agganciati SessionStart e Stop per i promemoria, e li abbiamo visti scattare entrambi, l'inizio anche riprendendo una sessione con --conversation.",
     "dsh: its hook bridge has no PreCompact (compaction) event; SessionStart and Stop are wired in the "
     "profiles that have the bridge, and SessionStart may miss the first request.":
         "dsh: il suo ponte per i ganci non ha l'evento PreCompact (compattazione); SessionStart e Stop sono "

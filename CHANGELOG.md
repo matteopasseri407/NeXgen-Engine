@@ -18,6 +18,7 @@ of any engine release.
 
 - The save reminder sees the Vault writes Codex records, and those that go through `lazy-mcp`. A write that failed, or a search that only names a write tool, no longer silences it.
 - A session that goes on without saving is asked again every 30 further tool calls, at most 4 times, instead of once.
+- Claude Code is asked to save right after a summary, where the model reads it; the line before a summary, which reached it too late, is no longer registered and the old one is taken back by `nexgen sync`. OpenCode asks the summary itself to list what is not saved yet.
 
 ## [4.1.0] - 2026-12-08
 

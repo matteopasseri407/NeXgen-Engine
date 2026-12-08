@@ -21,7 +21,7 @@ TEXT = (HOOKS / "vault-briefing.txt").read_text(encoding="utf-8").strip()
 NODE = shutil.which("node") or "node"
 
 
-def _run(script: Path, env: dict[str, str], source: str = "compact") -> str:
+def _run(script: Path, env: dict[str, str], source: str = "resume") -> str:
     event = json.dumps({"hook_event_name": "SessionStart", "source": source})
     done = subprocess.run(
         [NODE, str(script)], input=event, capture_output=True, text=True,
