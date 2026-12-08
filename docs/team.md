@@ -88,7 +88,8 @@ digest) never has a twin and never changes model: when its plan is out, that run
 The check is `nexgen orca quota <agent>`. It reads only `orca account list --json` (session, week and month, where
 Orca has them) and exits 0 while every known window is under 95% (`--below` moves it), 1 otherwise; `--missing` is the
 opposite and `--json` gives the numbers. When Orca cannot say, the main round starts, the twin does not, and a line on
-stderr says so. A round created before the file existed has no quota check: `nexgen orca plan` shows which one to add.
+stderr says so. A name is matched ignoring case, hyphens and underscores (`opencode-go` and
+`opencodeGo` are one plan); a name Orca does not list exits 2 and prints the valid ones. A round created before the file existed has no quota check: `nexgen orca plan` shows which one to add.
 
 The reserve covers automations only. A bot's own chat cannot be moved to another model from outside: that needs Orca.
 

@@ -4007,10 +4007,12 @@ MESSAGES: dict[str, str] = {
         '{provider} ha ancora quota ({numbers}).',
     '{provider} is out of quota ({numbers}).':
         '{provider} ha finito la quota ({numbers}).',
-    "Exit 0 while a provider still has quota; for an automation's precheck":
-        "Esce 0 finché un fornitore ha quota; da mettere come controllo davanti a un'automazione",
-    'The agent whose plan to read, such as claude or codex':
-        "L'agente di cui leggere il piano, per esempio claude o codex",
+    "Exit 0 while a provider has quota, 2 for an unknown name; for an automation":
+        "Esce 0 se il fornitore ha quota, 2 se il nome è sconosciuto; per un'automazione",
+    'Whose plan to read, such as claude, codex or opencode-go':
+        'Di chi leggere il piano, per esempio claude, codex o opencode-go',
+    "Unknown provider '{provider}': use one of {names}.":
+        "Fornitore '{provider}' sconosciuto: usa uno tra {names}.",
     'Out of quota when any window reaches this percent (default: 95)':
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':

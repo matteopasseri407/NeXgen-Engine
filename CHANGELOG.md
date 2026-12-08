@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `nexgen orca quota` no longer reads a mistyped provider as "has quota": a name Orca does not list exits 2 and prints the valid ones, with or without `--missing`. Names are matched ignoring case, hyphens and underscores, so `opencodeGo` and `opencode-go` are the same plan.
+
 ## [4.1.6] - 2026-12-08
 
 ### Added

@@ -72,3 +72,35 @@ def test_without_orca_the_main_automation_still_starts(world, capsys, monkeypatc
     monkeypatch.delenv("ORCA_CLI_COMMAND")
     monkeypatch.setenv("PATH", str(world.tmp_path / "empty"))
     assert _run(capsys, "orca", "quota", "claude")[0] == 0
+
+
+_PLANS = {"claude": {"session": {"usedPercent": 1}}, "opencodeGo": {"session": {"usedPercent": 99}}, "kimi": None,
+          "minimaxApiKeyConfigured": False, "claudeTarget": {"runtime": "host"}, "inactiveClaudeAccounts": []}
+
+
+@pytest.mark.parametrize("name", ["opencodeGo", "opencodego", "opencode-go", "OpenCode_Go", "opencode", "opencode2"])
+def test_a_plan_is_found_however_its_name_is_spelled(world, capsys, name):
+    world.set(limits=_PLANS)
+    assert _run(capsys, "orca", "quota", name)[0] == 1
+
+
+@pytest.mark.parametrize("name", ["opencodGo", "claudeTarget", "minimaxApiKeyConfigured", ""])
+@pytest.mark.parametrize("extra", [(), ("--missing",), ("--json",)])
+def test_a_name_orca_does_not_list_stops_the_automation_and_says_the_valid_ones(world, capsys, name, extra):
+    from nexgen_core.cli import main
+
+    world.set(limits=_PLANS)
+    assert main(["orca", "quota", name, *extra]) == 2
+    said = capsys.readouterr()
+    assert "claude, kimi, opencode, opencode-go" in said.err
+    assert "Target" not in said.err.split(":", 1)[1] and "Configured" not in said.err.split(":", 1)[1]
+    if "--json" in extra:
+        assert json.loads(said.out)["ok"] is False
+    else:
+        assert said.out == ""
+
+
+def test_a_listed_plan_with_no_windows_stays_unknown(world, capsys):
+    world.set(limits=_PLANS)
+    assert _run(capsys, "orca", "quota", "kimi")[0] == 0
+    assert _run(capsys, "orca", "quota", "kimi", "--missing")[0] == 1

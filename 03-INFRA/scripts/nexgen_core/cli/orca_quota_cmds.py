@@ -1,7 +1,8 @@
 """The verb `nexgen orca quota`: the check with no model that stands in front of an automation.
 
 One job: turn `orca_quota`'s answer into an exit code a precheck reads. 0 starts the run, 1 skips it.
-When the quota is unknown the main automation starts and its reserve twin does not.
+When the quota is unknown the main automation starts and its reserve twin does not. A name Orca does not list
+exits 2, with or without `--missing`, so a typo starts nothing.
 """
 from __future__ import annotations
 
@@ -14,7 +15,14 @@ from nexgen_core.i18n import t
 
 
 def cmd_orca_quota(args) -> int:
-    used = orca_quota.windows(_binary(), args.provider)
+    try:
+        used = orca_quota.windows(_binary(), args.provider)
+    except orca_quota.UnknownProvider as mistake:
+        print(t("Unknown provider '{provider}': use one of {names}.", provider=args.provider,
+                names=", ".join(mistake.valid)), file=sys.stderr)
+        if args.json:
+            machine_out.emit({"ok": False, "changed": False, "provider": args.provider, "valid": mistake.valid})
+        return 2
     room = True if used is None else orca_quota.has_room(used, args.below)
     code = 0 if room != args.missing else 1
     if used is None:
@@ -32,8 +40,8 @@ def cmd_orca_quota(args) -> int:
 
 
 def register(orca_verbs) -> None:
-    q = orca_verbs.add_parser("quota", help=t("Exit 0 while a provider still has quota; for an automation's precheck"))
-    q.add_argument("provider", help=t("The agent whose plan to read, such as claude or codex"))
+    q = orca_verbs.add_parser("quota", help=t("Exit 0 while a provider has quota, 2 for an unknown name; for an automation"))
+    q.add_argument("provider", help=t("Whose plan to read, such as claude, codex or opencode-go"))
     q.add_argument("--below", type=float, default=orca_quota.BELOW,
                    help=t("Out of quota when any window reaches this percent (default: 95)"))
     q.add_argument("--missing", action="store_true",
