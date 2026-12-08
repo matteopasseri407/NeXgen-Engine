@@ -71,6 +71,27 @@ something, 1 when it would not; with `--terminals` idle terminals count too. `--
 model is started when there is nothing to remove, and on Claude and Codex it names their cheapest model (other agents
 keep the bot's own).
 
+### The basic rounds and the reserve model
+
+`nexgen orca plan` proposes two rounds for the Machine bot, each behind a check with no model: the weekly health check
+(`nexgen doctor --check`: exit 0 when something is broken or warns) and the daily cleanup above.
+
+Which model each tier runs on is written once, in `team-models.yaml` beside the MCP manifest: copy
+`03-INFRA/agent-universal-layer/mcp/team-models.yaml.example`. Without the file the bots keep their own models, and the
+two rounds take the cheapest one of Claude and Codex once the bot exists.
+
+A tier may name a `reserve` on another agent. A recurring round that allows it is then proposed twice, with the same
+schedule and the same request: the main one runs only while its agent has quota, the twin on the reserve model only
+when it does not. A check the round already had still applies to both. A round marked as sensitive data (the mail
+digest) never has a twin and never changes model: when its plan is out, that run is skipped.
+
+The check is `nexgen orca quota <agent>`. It reads only `orca account list --json` (session, week and month, where
+Orca has them) and exits 0 while every known window is under 95% (`--below` moves it), 1 otherwise; `--missing` is the
+opposite and `--json` gives the numbers. When Orca cannot say, the main round starts, the twin does not, and a line on
+stderr says so. A round created before the file existed has no quota check: `nexgen orca plan` shows which one to add.
+
+The reserve covers automations only. A bot's own chat cannot be moved to another model from outside: that needs Orca.
+
 For each further computer, repeat steps 1 to 3 and 5. The Coordinator lives on the server, so a workstation is offered
 the Developer and a Machine bot named after that computer.
 

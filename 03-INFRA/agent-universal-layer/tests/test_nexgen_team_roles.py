@@ -127,6 +127,23 @@ def test_an_automation_needs_a_name_a_schedule_and_a_request(tmp_path):
     assert any("scout.yaml: automation 'Daily' needs 'when' and 'asks'" in p for p in err.value.problems)
 
 
+@pytest.mark.parametrize("flags", ["    reserve: maybe\n", "    reserve: true\n    sensitive: true\n"])
+def test_a_reserve_is_a_yes_or_no_and_never_goes_with_sensitive_data(tmp_path, flags):
+    bad = VALID + "automations:\n  - name: Daily\n    when: '0 9 * * *'\n    asks: Look.\n" + flags
+
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(_team(tmp_path, {"scout": bad}))
+
+    assert any("scout.yaml: reserve" in p for p in err.value.problems), err.value.problems
+
+
+def test_the_shipped_health_and_cleanup_rounds_start_behind_a_check_on_the_cheapest_model():
+    machine = next(r for r in team_roles.load_team(SHIPPED) if r.id == "machine")
+
+    assert [(a.precheck, a.lightest, a.reserve) for a in machine.automations] == [
+        ("nexgen doctor --check", True, True), ("nexgen orca clean --check", True, True)]
+
+
 def test_the_shipped_automations_use_five_field_schedules():
     for role in team_roles.load_team(SHIPPED):
         for automation in role.automations:

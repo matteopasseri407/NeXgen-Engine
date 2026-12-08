@@ -21,7 +21,7 @@ WRITES = frozenset({
 #: Visible commands that only read: each still offers `--json` when it prints a result.
 READS = frozenset({
     ("plan",), ("doctor",), ("info",), ("skills", "list"), ("mcp", "plan"), ("team", "plan"), ("team", "offer"),
-    ("orca", "plan"), ("vault", "map"), ("secret", "status"), ("secret", "list"), ("local", "status"),
+    ("orca", "plan"), ("orca", "quota"), ("vault", "map"), ("secret", "status"), ("secret", "list"), ("local", "status"),
     ("local", "list"),
 })
 

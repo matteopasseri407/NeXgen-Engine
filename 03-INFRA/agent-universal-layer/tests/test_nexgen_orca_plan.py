@@ -58,9 +58,11 @@ def test_the_daily_cleanup_runs_behind_its_check_on_the_agents_cheapest_model(wo
     _, out = _run(capsys, "orca", "plan", "--json")
     command = _steps(out)["automation:machine:daily-end-of-work-cleanup"]["command"]
 
-    assert "--precheck 'nexgen orca clean --check'" in command and command.endswith("--model claude-haiku-9")
+    assert "--precheck 'nexgen orca clean --check' --precheck-timeout 300" in command
+    assert command.endswith("--model claude-haiku-9")
     assert "nexgen orca clean --apply" in command and "'0 8 * * *'" in command
-    assert "--precheck" not in _steps(out)["automation:machine:weekly-health-check"]["command"]
+    health = _steps(out)["automation:machine:weekly-health-check"]["command"]
+    assert "--precheck 'nexgen doctor --check'" in health and health.endswith("--model claude-haiku-9")
 
 
 def test_an_agent_with_no_cheaper_family_keeps_the_bots_model_and_says_so(world, capsys, monkeypatch):

@@ -1,0 +1,22 @@
+# Which model decides and which ones do the work. Copy this file to `team-models.yaml` in the same folder of your
+# Vault and keep only the tiers you want to set. Without it the bots keep their own models.
+#
+# Tiers: `frontier` decides, plans and checks; `standard` and `light` do the work; `local` runs on this computer.
+# `agent` is an Orca agent id; `model` is one id from `orca agent models --agent <agent>`.
+# `reserve` is optional: a recurring automation that allows it gets a twin on that model, which runs only when the
+# first agent is out of quota. Give it a different agent, or both run out together.
+# An automation marked sensitive never uses this file's models and never gets a twin.
+#
+# The names below are examples. Use the plans you actually have.
+schema_version: 1
+
+tiers:
+  frontier:
+    agent: claude
+    model: opus
+  light:
+    agent: claude
+    model: haiku
+    reserve:
+      agent: codex
+      model: your-small-codex-model

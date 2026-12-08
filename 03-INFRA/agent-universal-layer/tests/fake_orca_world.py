@@ -46,6 +46,10 @@ elif args[:2] == ["agent", "models"]:
     ok({"models": [{"id": i} for i in scenario.get("models", [])]})
 elif args[:2] == ["automations", "list"]:
     ok({"automations": scenario.get("automations", [])})
+elif args[:2] == ["account", "list"]:
+    if "limits" not in scenario:
+        sys.exit(1)
+    ok({"claude": {"accounts": []}, "rateLimits": scenario["limits"]})
 elif args[:2] == ["plugin", "list"]:
     ok({"plugins": scenario.get("plugins", [])})
 else:

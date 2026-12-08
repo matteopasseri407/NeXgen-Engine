@@ -4007,4 +4007,30 @@ MESSAGES: dict[str, str] = {
         'Per questo agente non si distingue un modello più economico: gira su quello del bot.',
     'Conflict: {files} changed both here and on {remote}/{branch}. Nothing was pushed; the commit stays local.':
         'Conflitto: {files} è cambiato sia qui sia su {remote}/{branch}. Non è stato inviato niente; il commit resta in locale.',
+    'Quota of {provider} unknown: the main automation runs, not the reserve.':
+        "Quota di {provider} sconosciuta: parte l'automazione principale, non la riserva.",
+    '{provider} has quota ({numbers}).':
+        '{provider} ha ancora quota ({numbers}).',
+    '{provider} is out of quota ({numbers}).':
+        '{provider} ha finito la quota ({numbers}).',
+    "Exit 0 while a provider still has quota; for an automation's precheck":
+        "Esce 0 finché un fornitore ha quota; da mettere come controllo davanti a un'automazione",
+    'The agent whose plan to read, such as claude or codex':
+        "L'agente di cui leggere il piano, per esempio claude o codex",
+    'Out of quota when any window reaches this percent (default: 95)':
+        'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
+    'The opposite: exit 0 only when the provider is out of quota':
+        'Il contrario: esce 0 solo se il fornitore ha finito la quota',
+    '{where}: only {allowed} are understood':
+        '{where}: si capiscono solo {allowed}',
+    "{where}: 'agent' and 'model' must each be one id, without spaces":
+        "{where}: 'agent' e 'model' devono essere un identificativo ciascuno, senza spazi",
+    "'{name}' already exists: add this check to it if it has none: {check}":
+        "'{name}' esiste già: se non ha questo controllo, aggiungilo: {check}",
+    'One line; exit 0 when something needs attention, 1 when nothing does':
+        "Una riga; esce 0 se c'è qualcosa da guardare, 1 se non c'è niente",
+    "'--check' only reads: run it without '--fix' and '--dry-run'.":
+        "'--check' legge soltanto: lancialo senza '--fix' e senza '--dry-run'.",
+    '{broken} to fix, {warnings} warnings':
+        '{broken} da sistemare, {warnings} avvisi',
 }

@@ -76,6 +76,21 @@ command fixes it. Then:
 2. Write to your bot in Orca. It runs the rest, and asks before it changes anything. The bot exists only after you press **Create** on its card in Orca.
 3. For the team of bots, `nexgen team plan` shows what would be proposed, and `nexgen team offer --run` sends the cards to Orca. See [team.md](team.md).
 
+## What is ready, and your one choice
+
+Ready without configuring anything:
+
+- The operating rules, as skills every assistant can load: `nexgen-orchestrate` and `nexgen-working-style`.
+- The save reminder at the end of a work session, and the rule to save durable facts without being asked.
+- Two automations proposed by `nexgen orca plan`, each behind a check with no model: the weekly health check and the
+  daily end-of-work cleanup. They start nothing until the Machine bot exists and you accept them; run the plan again
+  after creating it, and the commands name the cheaper model.
+
+The one choice is yours: **which model decides and which ones do the work**. Pick a strong model for the bots that
+plan and check, and cheaper ones for the rounds. To write it down once, with an optional reserve, copy
+`03-INFRA/agent-universal-layer/mcp/team-models.yaml.example` to `team-models.yaml` in the same folder. See
+[team.md](team.md).
+
 ## Other ways to install
 
 - **As a package**: `uv tool install git+https://github.com/matteopasseri407/NeXgen-Engine` (or `pipx install`). A

@@ -10,6 +10,17 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen orca quota <agent>` is a check with no model for an automation: exit 0 while the session, week and month windows Orca reports are under 95% (`--below`), 1 otherwise, `--missing` for the opposite. It reads only `orca account list --json`; when Orca cannot say, the main round starts and the reserve does not.
+- `nexgen doctor --check` exits 0 when something is broken or warns and 1 when nothing does.
+- `team-models.yaml`, beside the MCP manifest, says which model each tier of the team runs on and, optionally, a reserve. `nexgen orca plan` then proposes a recurring round as a pair, the main one with quota and its twin without. A round marked sensitive never has a twin.
+
+### Changed
+
+- The proposed weekly health check starts behind `nexgen doctor --check` on the cheapest model, and the mail digest is marked sensitive. Automations you already created are not touched.
+- The `nexgen-orchestrate` and `nexgen-working-style` skills carry the operating rules for a team that holds on small plans.
+
 ## [4.1.5] - 2026-12-08
 
 ### Changed

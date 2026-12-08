@@ -95,6 +95,8 @@ def _register_doctor(sub) -> None:
                    help=t("Print how long each check took, slowest first"))
     p.add_argument("--dry-run", dest="dry_run", action="store_true",
                    help=t("With --fix: list what it would change and write nothing"))
+    p.add_argument("--check", action="store_true",
+                   help=t("One line; exit 0 when something needs attention, 1 when nothing does"))
     p.set_defaults(func=cmd_doctor)
 
 
@@ -289,6 +291,8 @@ def cmd_init(args) -> int:
 def cmd_doctor(args) -> int:
     from nexgen_core.doctor import Doctor, diagnose, render_report
 
+    if getattr(args, "check", False):
+        return _doctor_check(args)
     if getattr(args, "dry_run", False):
         if not getattr(args, "fix", False):
             return _refuse_dry_run(as_json=args.json)
@@ -302,6 +306,28 @@ def cmd_doctor(args) -> int:
         timings=getattr(args, "timings", False),
         strict=args.strict,
     )
+
+
+def _doctor_check(args) -> int:
+    """The precheck of a health round: only reads, and says whether a model is worth waking."""
+    from nexgen_core.cli import machine_out
+    from nexgen_core.doctor import diagnose
+
+    if args.fix or args.dry_run:
+        error = t("'--check' only reads: run it without '--fix' and '--dry-run'.")
+        if args.json:
+            machine_out.emit(machine_out.failure(error, "nexgen doctor --check"))
+        else:
+            print(error, file=sys.stderr)
+        return 2
+    report = diagnose(summary=True)
+    broken, warnings = len(report.broken), len(report.warnings)
+    dirty = bool(broken or warnings)
+    if args.json:
+        machine_out.emit({"ok": True, "changed": False, "dirty": dirty, "fail": broken, "warn": warnings})
+    else:
+        print(t("{broken} to fix, {warnings} warnings", broken=broken, warnings=warnings))
+    return 0 if dirty else 1
 
 
 def _refuse_dry_run(*, as_json: bool) -> int:
