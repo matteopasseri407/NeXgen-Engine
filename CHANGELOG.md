@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- A page on add-ons (`docs/addons.md` and its Italian twin): separate projects that work with NeXgen and Orca, which the engine does not install. The Telegram bridge `orca-telegram-bridge` is listed with a link to its repository.
+
 ## [4.1.1] - 2026-12-08
 
 ### Added
