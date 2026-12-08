@@ -11,6 +11,9 @@ tells you, in one place, and they use the same commands: nothing the panel does 
 `orca-plugin/` folder of the engine. It needs `nexgen` installed on the same computer; if the panel cannot find it,
 write its path in the plugin setting "nexgen path".
 
+An engine update does not update the panel inside Orca. When Orca runs an older one, the `panel` step is to do again and
+`nexgen doctor` warns, both with the command to run.
+
 ## NeXgen: stato
 
 - The engine version, the last alignment, the doctor's verdict and how many items each CLI sees.

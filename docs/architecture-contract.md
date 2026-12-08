@@ -4,7 +4,7 @@
 
 This document defines the behaviour each component must preserve when its implementation changes. It also records the
 design constraints and the debt to check during a refactor. For the current module and symbol index see
-[codebase-map.md](codebase-map.md).
+[codebase-map.md](codebase-map.md); `python 03-INFRA/scripts/codebase_map.py` prints it file by file.
 
 ## 1. The invariants
 

@@ -1,7 +1,7 @@
 """What the Orca installation beside this engine says about their coexistence.
 
-Four read-only facts: the CLI and its version, a paired device, an MCP server the
-manifest also mounts, and an instruction copy past the tightest harness limit.
+Read-only facts: the CLI and its version, a paired device, an MCP server the manifest
+also mounts, an instruction copy past the tightest harness limit, and an old panel.
 Plus, on Linux, whether the user unit that runs the Orca server loads the secrets
 deposit its bots read: that one is read-only too unless the doctor asks for the fix.
 WARN at worst; an absent Orca is a silent OK. Every command has a short timeout
@@ -17,9 +17,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from nexgen_core import orca_panel
 from nexgen_core.checks.instruction_limits_checks import INSTRUCTION_READERS
 from nexgen_core.i18n import t
-from nexgen_core.paths import mcp_manifest
+from nexgen_core.paths import mcp_manifest, resolve_engine_root
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
 
@@ -250,12 +251,30 @@ def check_orca_secrets_deposit(home: Path, vault_data: Path, *, fix: bool = Fals
     )
 
 
+def _panel(binary: str) -> list[CheckOutcome]:
+    """Whether Orca runs an older panel than the engine ships; nothing to say where the panel is not installed."""
+    panel = orca_panel.shipped(resolve_engine_root().parent / orca_panel.PLUGIN_DIRNAME)
+    result = _json(binary, "plugin", "list", "--json") if panel else None
+    plugins = result.get("plugins") if result else None
+    if panel is None or not isinstance(plugins, list):
+        return []
+    found = orca_panel.installed(plugins, panel)
+    if not found.present:
+        return []
+    if not found.older:
+        return [_line("orca.panel", True, t("Orca runs the panel this engine ships."))]
+    return [_line("orca.panel", False,
+                  t("Orca runs panel {installed}, this engine ships {shipped}.",
+                    installed=found.older, shipped=panel.version),
+                  t("Run it yourself, Orca may ask you to approve it: {command}", command=panel.command))]
+
+
 def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
-    """The four facts, or one silent OK when Orca is not installed at all."""
+    """The facts about Orca, or one silent OK when Orca is not installed at all."""
     binary = _binary()
     done = _run(binary, "--version") if binary else None
     match = _VERSION_RE.match(done.stdout or "") if done is not None and done.returncode == 0 else None
     if binary is None or match is None:
         return [_line("orca.cli", True, t("Orca is not installed here, so there is nothing to compare with it."))]
     return [_line("orca.cli", True, t("Orca {version} answers its CLI.", version=match.group(1))),
-            _paired(binary), _duplicates(binary, vault_data), *_instruction_copies(home)]
+            _paired(binary), _duplicates(binary, vault_data), *_instruction_copies(home), *_panel(binary)]

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from ..files import atomic_write_text
+from ..processes import is_store_python
 from .config import CONFIG_NAME
 from .gitutil import git
 
@@ -72,6 +73,9 @@ def init_project(root: Path, smoke: str = "") -> tuple[list[str], bool]:
     hooks.mkdir(parents=True, exist_ok=True)
     results = [_install_hook(hooks, name) for name in HOOK_COMMANDS]
     done += [line for line, _ in results]
+    if is_store_python(sys.executable):
+        done.append(f"AVVISO: {sys.executable} è il Python del Microsoft Store: Windows può chiuderne in blocco i "
+                    "processi, gate compreso. Meglio rifare init con un altro Python.")
     if not smoke and config_is_new:
         done.append("ATTENZIONE: manca smoke_command, il rapporto resta ROSSO finché non lo definisci")
     return done, all(ok for _, ok in results)
