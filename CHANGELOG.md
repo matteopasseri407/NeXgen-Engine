@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-08
+
 ### Added
 
 - `nexgen init` asks who the memory is for and where it lives: this computer, a server, or a company. Each question
