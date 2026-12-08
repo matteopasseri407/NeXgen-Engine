@@ -112,6 +112,16 @@ def started(name: str) -> dict:
     return row if isinstance(row, dict) and row.get("pid") else {}
 
 
+def record_start_seconds(name: str, seconds: int) -> None:
+    """How long the last successful start of this model took."""
+    write("durations.json", {**read("durations.json"), name: seconds})
+
+
+def start_seconds(name: str) -> int | None:
+    value = read("durations.json").get(name)
+    return value if isinstance(value, int) else None
+
+
 def drop_started(name: str) -> None:
     started = read("started.json")
     if started.pop(name, None) is not None:

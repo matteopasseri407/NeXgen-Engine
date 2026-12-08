@@ -46,6 +46,8 @@ scrivono accettano `--dry-run`. Nessuno fa domande o mette in coda.
   finestra, aspetta il controllo di salute e lo segna in uso (15 minuti se non dici altro). Se non può, dice perché:
   programma mancante, file del modello mancante, porta occupata, memoria insufficiente, nessuna risposta in tempo
   (con le ultime righe del log).
+  Mentre un avvio è in corso stampa ogni 30 secondi una riga con il tempo trascorso e lo stato che il programma
+  riferisce (non con `--json`, che riceve `seconds` nella risposta); `status` mostra quanto è durato l'ultimo avvio.
 - `nexgen local stop`: ferma ciò che risponde e libera l'uso. Chiude un processo solo se è ancora quello che ha
   avviato (stessa data di creazione e stesso programma); altrimenti non chiude niente e lo dice. `nexgen local status`: sola lettura; `safe` è falso
   quando un modello gira fuori dal blocco o quelli accesi non stanno sulla scheda (`problems` dice cosa fare).

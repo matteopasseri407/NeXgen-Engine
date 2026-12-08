@@ -71,6 +71,9 @@ def _status_text(payload: dict) -> str:
     for model in payload["models"]:
         state = t("answering") if model["responding"] else t("down")
         mark = t(" (in use)") if model["in_use"] else ""
+        took = model.get("last_start_seconds")
+        if took is not None:
+            mark += t(", last start took {seconds} s", seconds=took)
         lines.append(f"{model['name']}: {state}{mark}")
     use = payload["in_use"]
     if use:
@@ -109,7 +112,9 @@ def cmd_use(args: argparse.Namespace) -> int:
         return emit(args, outcome, lambda payload: "")
     if getattr(args, "dry_run", False):
         return _run(args, lambda specs: model_slot.use_plan(specs, args.model, args.minutes, force=args.force), _plan_text)
-    return _run(args, lambda specs: model_slot.use(specs, args.model, args.minutes, force=args.force), _use_text)
+    say = None if args.json else lambda line: print(line, flush=True)
+    return _run(args, lambda specs: model_slot.use(specs, args.model, args.minutes, force=args.force, say=say),
+                _use_text)
 
 
 def cmd_stop(args: argparse.Namespace) -> int:

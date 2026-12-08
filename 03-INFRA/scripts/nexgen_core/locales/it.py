@@ -4067,4 +4067,10 @@ MESSAGES: dict[str, str] = {
         '{models} hanno chiavi Strata diverse: dai a ciascuno il suo `api_key_env`',
     'The key files of the chat bots were not written: {why}':
         'I file delle chiavi dei bot di chat non sono stati scritti: {why}',
+    '{name}: still starting after {seconds} seconds ({state})':
+        '{name}: ancora in avvio dopo {seconds} secondi ({state})',
+    'no answer yet':
+        'ancora nessuna risposta',
+    ', last start took {seconds} s':
+        ', ultimo avvio in {seconds} s',
 }
