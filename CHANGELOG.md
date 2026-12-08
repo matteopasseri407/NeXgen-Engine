@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.3] - 2026-12-08
+
 ### Added
 
 - `nexgen doctor` warns, by name, about the Orca bots whose agent gets no save reminder at the end of a turn; it says nothing without Orca.
