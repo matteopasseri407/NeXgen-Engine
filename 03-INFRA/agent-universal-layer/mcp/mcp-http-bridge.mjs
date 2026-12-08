@@ -65,6 +65,9 @@ export function deriveRevisionHeaders(body) {
 function startHeaderShim(target, onReady) {
   const upstream = new URL(target);
   const transport = upstream.protocol === 'https:' ? https : http;
+  // Requests this shim has open towards the real server. An event stream never ends by itself,
+  // and closing the local server does not touch these: left open, they keep the process alive.
+  const outgoing = new Set();
 
   const server = http.createServer((req, res) => {
     const chunks = [];
@@ -88,7 +91,15 @@ function startHeaderShim(target, onReady) {
           answer.pipe(res);   // streamed, so an SSE response is not buffered
         },
       );
+      outgoing.add(proxied);
+      proxied.on('close', () => outgoing.delete(proxied));
+      res.on('close', () => {
+        if (!res.writableFinished)
+          proxied.destroy();  // the local side is gone: nobody is left to receive the answer
+      });
       proxied.on('error', (error) => {
+        if (res.destroyed)
+          return;
         if (!res.headersSent)
           res.writeHead(502, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: `mcp-http-bridge shim: ${error.message}` }));
@@ -99,6 +110,12 @@ function startHeaderShim(target, onReady) {
     });
   });
 
+  server.closeEverything = () => {
+    server.close();
+    server.closeAllConnections();
+    for (const request of outgoing)
+      request.destroy();
+  };
   server.on('error', (error) => {
     fail(`header shim could not start: ${error.message}`);
     process.exit(1);
@@ -199,27 +216,23 @@ function killTree(child, signal) {
   }
 }
 
-/** Requests in flight and open event streams would keep the process alive: they are cut. */
-function closeShim(shim) {
-  shim.close();
-  shim.closeAllConnections();
-}
-
 /**
- * Tie the child to the client: when the wrapper's input closes, or it is told to stop, the child
- * is asked to leave and then made to. A client that ended its session left four of these running
- * for a day, because nothing but the child's own exit ever ended the wrapper.
+ * Tie the child to the client: when the wrapper's input ends, or it is told to stop, the child is
+ * asked to leave and then made to, and the wrapper exits. It exits on purpose, never by waiting for
+ * the event loop to empty: one forgotten handle kept bridges running for a day.
  */
 function supervise(child, shim, packagePin) {
   let stopping = null;  // null while running, else the signal received ('' for a closed input)
   let timer;
+  // One step every GRACE_MS; past the last one the wrapper leaves even if the child never reported.
   const escalate = (steps) => {
     const [signal, ...rest] = steps;
     timer = setTimeout(() => {
-      closeShim(shim);
+      shim.closeEverything();
+      if (!signal)
+        process.exit(stopping ? 128 + (os.constants.signals[stopping] ?? 0) : 0);
       killTree(child, signal);
-      if (rest.length)
-        escalate(rest);
+      escalate(rest);
     }, GRACE_MS);
   };
   const stop = (signal) => {
@@ -227,7 +240,7 @@ function supervise(child, shim, packagePin) {
       return;
     stopping = signal;
     if (signal) {
-      closeShim(shim);
+      shim.closeEverything();
       killTree(child, signal);
       escalate(['SIGKILL']);
     } else {
@@ -237,36 +250,41 @@ function supervise(child, shim, packagePin) {
   };
 
   child.stdin.on('error', () => {});  // a child that left first: its exit is handled below
-  process.stdin.pipe(child.stdin);
-  for (const event of ['end', 'close', 'error'])
-    process.stdin.on(event, () => stop(''));
   for (const signal of STOP_SIGNALS)
     process.on(signal, stop);
-
-  child.on('error', (error) => fail(`unable to launch ${packagePin}: ${error.message}`));
+  child.on('error', (error) => {
+    fail(`unable to launch ${packagePin}: ${error.message}`);
+    shim.closeEverything();
+    process.exit(1);
+  });
   child.on('exit', (code, signal) => {
     clearTimeout(timer);
-    closeShim(shim);
-    process.stdin.destroy();  // an input still open would keep the wrapper alive
+    shim.closeEverything();
     if (stopping !== null)
       killTree(child, 'SIGKILL');  // whatever the child left behind in its group
     const ended = stopping === null ? signal : stopping;  // none after a closed input
-    if (ended) {
-      // Set a truthful exit code BEFORE re-signaling self: if the signal
-      // has a default "ignore" disposition in this wrapper (SIGPIPE is
-      // SIG_IGN in Node), the re-signal is a no-op and the process then
-      // exits via an emptied event loop -- exitCode is what makes that
-      // death report the child's fate instead of a fake 0.
-      process.exitCode = 128 + (os.constants.signals[ended] ?? 0);
-      // The handler above would swallow a re-signal to self.
-      // Detach it first so the signal reaches the default handler and
-      // actually terminates the wrapper (previously: orphaned wrapper).
-      process.removeListener(ended, stop);
-      process.kill(process.pid, ended);
-    } else {
-      process.exitCode = stopping === '' ? 0 : code ?? 1;
-    }
+    if (!ended)
+      process.exit(stopping === '' ? 0 : code ?? 1);
+    // Set a truthful exit code BEFORE re-signaling self: if the signal has a
+    // default "ignore" disposition in this wrapper (SIGPIPE is SIG_IGN in
+    // Node), the re-signal is a no-op, and the timer below then ends the
+    // process with the code that reports the child's fate instead of a fake 0.
+    process.exitCode = 128 + (os.constants.signals[ended] ?? 0);
+    // The handler above would swallow a re-signal to self. Detach it first so
+    // the signal reaches the default handler and actually terminates.
+    process.removeListener(ended, stop);
+    process.kill(process.pid, ended);
+    setTimeout(() => process.exit(), GRACE_MS);
   });
+  // Not `pipe()`: it stops reading when the child's input closes or backs up, and an input nobody
+  // reads never reports its end. MCP messages are small, so nothing is paused. An input that ended
+  // before the child started is still reported here: its end waits in the pipe.
+  process.stdin.on('data', (chunk) => {
+    if (child.stdin.writable)
+      child.stdin.write(chunk);
+  });
+  for (const event of ['end', 'close', 'error'])
+    process.stdin.on(event, () => stop(''));
 }
 
 function invokedAsProgram() {

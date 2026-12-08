@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The HTTP bridge for MCP servers now ends when its input does: it closes its requests towards the server, stops its child and exits within a few seconds, instead of staying alive on an open event stream.
+
 ## [4.1.3] - 2026-12-08
 
 ### Added
