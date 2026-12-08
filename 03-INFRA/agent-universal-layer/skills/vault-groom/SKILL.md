@@ -24,6 +24,8 @@ exit 2. The command is `nexgen vault groom`.
    typed "yes", executes in a throwaway clone with no remote, audits the
    result, and only then promotes it into the real vault. Never work
    around any of that, and never edit vault notes by hand to "help" the
-   groomer.
+   groomer. With no keyboard (a chat), `nexgen vault groom apply --yes` stands
+   for that typed word: only after the user's yes. It proposes afresh and runs
+   that proposal, so report the tranche that ran.
 4. Report what actually changed (or that nothing did), and whether a
    follow-up pass looks worthwhile.

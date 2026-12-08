@@ -81,7 +81,8 @@ not act on.
   read-only: it proposes one tranche and stops. `nexgen vault groom apply` is the guarded flow: it proposes, prints the
   tranche in full and waits for a typed `yes`; anything else aborts with zero changes. Only then does it run the write
   pass, and it hands that pass the exact approved text with its hash. A "yes" relayed on the person's behalf is valid
-  only for the exact tranche shown in that turn. `--dry-run`, `--yes` and `--json` exist for a bot.
+  only for the exact tranche shown in that turn. `--dry-run`, `--yes` and `--json` exist for a bot. `--yes` stands for
+  the typed `yes` and is the one exception: the tranche is proposed afresh, so whoever passes it reports what ran.
 - **The temp-clone gate is the only route to the real Vault.** The command records the Vault's HEAD as `BASE`, clones it
   into the state directory (`GROOM_STATE_DIR`, default `~/.local/state/vault-groom/`), removes the clone's `origin`
   and runs the write pass there. The audit then checks the clone against `BASE`; if the Vault moved meanwhile the run

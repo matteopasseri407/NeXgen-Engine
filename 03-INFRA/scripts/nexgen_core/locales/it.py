@@ -2436,8 +2436,12 @@ MESSAGES: dict[str, str] = {
         "quale NeXgen Engine segue questa macchina: stable (versioni pubblicate, predefinito), nightly (la punta di developer, firmata e verde nei controlli richiesti) o beta (l'ultimo commit firmato che la prova notturna completa ha superato). Nightly e beta sono chiusi su un'installazione la cui configurazione privata non li apre. La scelta viene ricordata; senza l'opzione si usa il canale ricordato",
     'remember on this machine how large a jump --unattended may take (a major one never), then exit':
         'ricorda su questa macchina quanto grande può essere il salto di --unattended (mai una versione maggiore), poi esce',
-    'Apply without asking (it never asks; accepted so a bot can say it)':
-        'Applica senza chiedere (non chiede mai; si accetta perché un bot possa dirlo)',
+    "With 'apply': stands for the typed 'yes', so nothing is asked":
+        "Con 'apply': vale come lo 'yes' scritto, quindi non viene chiesto niente",
+    "nexgen vault groom: nobody can type the confirmation here, nothing was done. After the person's yes, run: nexgen vault groom apply --yes":
+        "nexgen vault groom: qui nessuno può scrivere la conferma, non è stato fatto niente. Dopo il sì della persona, lancia: nexgen vault groom apply --yes",
+    "After the person's yes, run: nexgen vault groom apply --yes --json":
+        'Dopo il sì della persona, lancia: nexgen vault groom apply --yes --json',
     'List what would be published, publish nothing':
         'Elenca cosa verrebbe pubblicato, senza pubblicare niente',
     'Output in JSON format: one object saying what changed':

@@ -16,6 +16,7 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen vault groom apply --yes` now counts `--yes` as the typed confirmation; without it and without a keyboard it exits 2 and says what to run, instead of cancelling with success.
 - `nexgen orca plan`, the `nexgen-machine-manager` skill and the daily-use pages now say `nexgen team offer --run`, run from a bot's chat, where the person presses Create; without `--run` nothing reached Orca.
 
 ## [4.0.5] - 2026-12-08

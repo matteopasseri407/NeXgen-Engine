@@ -34,7 +34,7 @@ def register(sub) -> None:
     q.add_argument("mode", nargs="?", choices=["preview", "apply"], default="preview",
                    help=t("Preview proposed changes (default) or apply them"))
     q.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Preview only, even with 'apply'"))
-    q.add_argument("--yes", action="store_true", help=t("Apply without asking (it never asks; accepted so a bot can say it)"))
+    q.add_argument("--yes", action="store_true", help=t("With 'apply': stands for the typed 'yes', so nothing is asked"))
     q.add_argument("--json", action="store_true", help=t("Output in JSON format: one object saying what changed"))
     q.set_defaults(func=cmd_groom)
 
@@ -116,6 +116,9 @@ def cmd_groom(args) -> int:
     if getattr(args, "dry_run", False):
         mode = "preview"
     argv = [mode] if mode and mode != "preview" else []
+    confirmed = mode == "apply" and getattr(args, "yes", False)
+    if confirmed:
+        argv.append("--yes")
     argv.extend(_all(args))
     if not getattr(args, "json", False):
         return groom_main(argv)
@@ -123,10 +126,10 @@ def cmd_groom(args) -> int:
     code, out, err = machine_out.run_quietly(lambda: groom_main(argv))
     error_line = machine_out.first_line(err, out)
     payload = {"mode": mode or "preview", "changed": _head() != before, "output": out.splitlines()}
-    return machine_out.finish(
-        code, payload, error=error_line,
-        remedy=t("Run 'nexgen vault groom' to preview what it would do, and 'nexgen doctor' if it still fails."),
-    )
+    remedy = t("Run 'nexgen vault groom' to preview what it would do, and 'nexgen doctor' if it still fails.")
+    if mode == "apply" and not confirmed:
+        remedy = t("After the person's yes, run: nexgen vault groom apply --yes --json")
+    return machine_out.finish(code, payload, error=error_line, remedy=remedy)
 
 
 def _head() -> str:

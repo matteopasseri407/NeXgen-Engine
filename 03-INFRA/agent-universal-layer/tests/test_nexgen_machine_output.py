@@ -129,8 +129,28 @@ def test_vault_groom_accepts_yes_and_dry_run_forces_the_preview(tmp_path, monkey
 
     assert main(["vault", "groom", "apply", "--yes"]) == 0
     assert main(["vault", "groom", "apply", "--dry-run"]) == 0
-    assert seen == [["apply"], []]
+    assert seen == [["apply", "--yes"], []]
     capsys.readouterr()
+
+
+@pytest.mark.parametrize("flags, expected_code, expected_answer", [(["--yes"], 0, "yes"), ([], 2, None)])
+def test_vault_groom_apply_takes_yes_as_the_confirmation_and_refuses_without_a_keyboard(
+        tmp_path, monkeypatch, capsys, flags, expected_code, expected_answer):
+    from nexgen_core.vault import groom
+
+    _vault(tmp_path, monkeypatch)
+    answers = []
+    monkeypatch.setattr("nexgen_core.keyboard.present", lambda: False)
+    monkeypatch.setattr(groom, "get_runner", lambda *a: object())  # no model is ever started
+    monkeypatch.setattr(groom, "apply", lambda **kw: answers.append(kw["input_func"]("Proceed? > ")) or 0)
+
+    code = main(["vault", "groom", "apply", *flags, "--json"])
+    reply = json.loads(capsys.readouterr().out)
+
+    assert code == expected_code
+    assert answers == ([expected_answer] if expected_answer else [])
+    if expected_answer is None:
+        assert reply["ok"] is False and "apply --yes" in reply["error"] and "apply --yes" in reply["remedy"]
 
 
 def test_mcp_add_json_failure_has_error_and_remedy(sandbox, capsys):

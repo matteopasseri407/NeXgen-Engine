@@ -253,6 +253,13 @@ def main(argv: list[str] | None = None) -> int:
         print(t("nexgen vault groom: unknown mode '{mode}'\n\n{usage}", mode=mode, usage=usage()), file=sys.stderr)
         return 2
 
+    confirmed = "--yes" in args[1:]
+    if mode == "apply" and not confirmed and not keyboard.present():
+        # Checked before the propose pass: without anyone to confirm it, a model call would only be thrown away.
+        print(t("nexgen vault groom: nobody can type the confirmation here, nothing was done. "
+                "After the person's yes, run: nexgen vault groom apply --yes"), file=sys.stderr)
+        return 2
+
     vault = resolve_vault_data()
     print(t("nexgen vault groom: vault = {vault}", vault=vault), file=sys.stderr)
     if not vault.is_dir():
@@ -285,4 +292,5 @@ def main(argv: list[str] | None = None) -> int:
         engine_scripts=engine_scripts,
         push_if_clean=push_if_clean,
         log_path=log_path,
+        input_func=(lambda _prompt: "yes") if confirmed else keyboard.ask,
     )
