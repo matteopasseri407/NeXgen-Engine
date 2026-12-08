@@ -14,6 +14,7 @@ of any engine release.
 
 - `nexgen orca plan` no longer puts a quota check or a reserve twin on an agent that has no plan in Orca's list (a local model, for one): that round would never have started. The step says so.
 - `nexgen deploy vault-mcp --source <folder>` copies the source where that folder's compose file builds from and uses the `.env` beside it. It no longer reports success when the server then names another commit, or none, than the one just built.
+- A chat-adapter bot answers in plain words: its system prompt now says there are no tools or commands and that Orca's rules about replying by mail or saving memory are to be ignored, instead of the model typing those commands out as its answer. Run `nexgen sync` once.
 - A chat-adapter bot answers in Orca when Orca asks for its model under another id: the bot's file now also declares `local/<name>` and the entry's new `aliases`, all on this computer, instead of refusing with `model not found`. Run `nexgen sync` once; the doctor warns about a file written the old way and, until the bot has answered, names the model to choose in Orca.
 - `nexgen orca quota` no longer reads a mistyped provider as "has quota": a name Orca does not list exits 2 and prints the valid ones, with or without `--missing`. Names are matched ignoring case, hyphens and underscores, so `opencodeGo` and `opencode-go` are the same plan.
 

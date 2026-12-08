@@ -98,10 +98,13 @@ Add `chat: opencode-adapter` to the entry, and `bot: <name>` to use a bot that a
   `aliases: [provider/model]`, for one a bot already chose. All point at this computer; an online service's
   provider id is refused. With no model chosen anywhere, the file's own applies.
 - `nexgen sync` writes `.opencode/opencode.json` in the bot's folder: that model pinned, every other provider
-  denied (`policies`), one bare agent with a one-line system prompt, every tool, MCP server, skill and web search
+  denied (`policies`), one bare agent with a short system prompt, every tool, MCP server, skill and web search
   denied. With the server off the chat fails; it has nowhere to fall back to. Fields: the OpenCode docs on
   [config](https://opencode.ai/docs/config), [policies](https://opencode.ai/docs/policies),
   [agents](https://opencode.ai/docs/agents) and [permissions](https://opencode.ai/docs/permissions).
+- A local chat bot talks with you: it does not answer other bots' mail and does not write memory. Orca still sends
+  it those rules; the system prompt tells the model to ignore them and answer in plain text, which a small model
+  may not always obey.
 - Limits: the model answers inside OpenCode, which still adds the `AGENTS.md` files it finds (your global one and
   the bot's), the date and the environment ([instructions](https://opencode.ai/docs/instructions)). Full agent
   work with Strata stays in its app until Orca accepts custom agents (stablyai/orca issue 2284).

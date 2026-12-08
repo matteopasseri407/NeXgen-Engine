@@ -105,12 +105,15 @@ OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
   Puntano tutti a questo computer; l'id di fornitore di un servizio online è rifiutato.
   Se nessun modello è scelto da nessuna parte, vale quello del file.
 - `nexgen sync` scrive `.opencode/opencode.json` nella cartella del bot: quel modello fissato, ogni altro fornitore
-  vietato (`policies`), un solo agente spoglio con un prompt di una riga, ogni strumento, server MCP, skill e ricerca
-  web vietati.
+  vietato (`policies`), un solo agente spoglio con un breve prompt di sistema, ogni strumento, server MCP, skill e
+  ricerca web vietati.
   A server spento la chat fallisce: non ha dove ripiegare.
   I campi sono quelli della documentazione OpenCode su [config](https://opencode.ai/docs/config),
   [policies](https://opencode.ai/docs/policies), [agents](https://opencode.ai/docs/agents) e
   [permissions](https://opencode.ai/docs/permissions).
+- Un bot di chat locale parla con te: non risponde alla posta degli altri bot e non scrive memoria.
+  Orca gli manda comunque quelle regole; il prompt di sistema dice al modello di ignorarle e di rispondere in
+  chiaro, cosa che un modello piccolo può non rispettare sempre.
 - Limiti: il modello risponde dentro OpenCode, che aggiunge comunque i file `AGENTS.md` che trova (quello globale e
   quello del bot), la data e l'ambiente ([instructions](https://opencode.ai/docs/instructions)).
   Il lavoro da agente pieno di Strata resta nella sua app, finché Orca non accetta agenti personalizzati
