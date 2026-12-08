@@ -12,6 +12,7 @@ import os
 import stat
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -43,13 +44,14 @@ if args[:2] == ["terminal", "list"]:
 if args[:2] == ["orchestration", "run-list"]:
     ok({"runs": [{"id": run} for run in scenario.get("runs", {})]})
 if args[:2] == ["orchestration", "worker-list"]:
+    assert "--full" in args  # only the full rows name a worker's chat session and who took over a terminal
     if value("--run"):
         ok({"workers": scenario["runs"][value("--run")], "scope": {"source": "flag"}})
     pages = scenario.get("worker_pages", [[]])
     at = int(value("--cursor") or 0)
     result = {"workers": pages[at], "scope": {"source": scenario.get("scope", "all")}}
-    if at + 1 < len(pages):
-        result["nextCursor"] = str(at + 1)
+    more = at + 1 < len(pages)
+    result["page"] = {"hasMore": more or scenario.get("lost_cursor", False), "nextCursor": str(at + 1) if more else None}
     ok(result)
 if args[:2] == ["worktree", "rm"]:
     wanted = value("--worktree")[len("id:"):]
@@ -76,6 +78,35 @@ def _commit(folder: Path, name: str, text: str | None = None) -> None:
     (folder / name).write_text(text or name, encoding="utf-8")
     _git(folder, "add", name)
     _git(folder, "commit", "-q", "-m", f"add {name}")
+
+
+def worker(workspace: str, terminal: str | None = "released", dispatch: str = "ctx_1", **more) -> dict:
+    """One row of `worker-list --full`, with the fields read from Orca 1.4.295.
+
+    `session` names the chat the worker ran in; `released_at` is Orca's UTC time to the second;
+    `earlier` lists the dispatches whose terminal this one took over. A `terminal` of None is
+    such an earlier dispatch: Orca leaves it no terminal and no resource of its own.
+    """
+    live = terminal not in ("released", None)
+    resource = None if terminal is None else {
+        "endpointIncarnation": f"structured:{more.get('session', 'nobody')}",
+        "releaseCompletedAt": None if live else more.get("released_at", RELEASED_AT),
+        "priorOwnerDispatchIds": more.get("earlier", [])}
+    return {"dispatchId": dispatch, "workerState": "ready" if live else "succeeded", "terminalState": terminal,
+            "resource": resource,
+            "projection": {"workspace": {"id": workspace}, "liveness": {"verdict": "live" if live else "exited"},
+                           "resource": {"state": {None: "transferred", "released": "released"}.get(terminal, "owned")}}}
+
+
+RELEASED_AT = "2026-12-08 01:23:57"
+RELEASED_MS = int(datetime.fromisoformat(f"{RELEASED_AT}+00:00").timestamp()) * 1000
+
+
+def chat(session: str, **more) -> dict:
+    """A finished worker's entry in the `agents` of `worktree ps`: listed, done, with no process behind it."""
+    return {"orcaSessionId": session, "agentType": "claude", "state": "done", "mainAgent": {"state": "done"},
+            "children": [], "subagentObservation": "unverifiable", "updatedAt": RELEASED_MS - 115_000,
+            "stateStartedAt": RELEASED_MS - 115_000, **more}
 
 
 class World:
@@ -244,8 +275,7 @@ def test_somebody_inside_keeps_the_workspace(world, capsys):
     world.workspace("finished")
     ids = {w["displayName"]: w["worktreeId"] for w in world.answers["worktrees"]}
     world.set(
-        worker_pages=[[{"workspace": ids["finished"], "terminalState": "released"}],
-                      [{"workspace": ids["working"], "terminalState": "reclaimable"}]],
+        worker_pages=[[worker(ids["finished"])], [worker(ids["working"], "reclaimable", dispatch="ctx_2")]],
         terminals=[{"worktreeId": ids["terminal"], "agentIdentity": "codex"}, {"worktreeId": ids["shell"]}])
 
     _code, answer = _clean(capsys)
@@ -256,6 +286,91 @@ def test_somebody_inside_keeps_the_workspace(world, capsys):
     assert found["terminal"] == ("keep", "an agent is open in it")
     assert found["shell"][0] == "removable" and found["finished"][0] == "removable"
     assert [w["shells"] for w in answer["workspaces"] if w["name"] == "shell"] == [1]
+
+
+def test_a_finished_workers_chat_still_listed_keeps_nothing(world, capsys):
+    """Two tasks in one chat: the first dispatch has no terminal left, the second took it over and was released."""
+    world.workspace("finished", agents=[chat("s1")], status="inactive", liveTerminalCount=0)
+    workspace = world.answers["worktrees"][-1]["worktreeId"]
+    world.set(worker_pages=[[worker(workspace, session="s1", dispatch="ctx_2", earlier=["ctx_1"])],
+                            [worker(workspace, None, dispatch="ctx_1")]])
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["finished"] == ("removable", "its head is already in origin/developer")
+
+
+OPEN = "an agent is open in it"
+
+
+@pytest.mark.parametrize("entry, reason", [
+    ({"state": "working", "mainAgent": {"state": "working"}}, OPEN),
+    ({"state": "waiting"}, OPEN),
+    ({"mainAgent": {"state": "working"}}, OPEN),
+    ({"structuredHostOwned": True, "subagentObservation": "live"}, OPEN),  # done, waiting for the next message
+    ({"hasLivePty": True}, OPEN),  # an agent in a terminal
+    ({"children": [{"state": "working"}]}, OPEN),
+    ({"orcaSessionId": "a-persons-own-chat"}, OPEN),
+    ({"updatedAt": None}, OPEN),
+    ({"updatedAt": RELEASED_MS + 60_000}, "somebody used a finished worker's chat after Orca released it"),
+])
+def test_a_chat_that_may_not_be_over_keeps_the_workspace(world, capsys, entry, reason):
+    world.workspace("kept", agents=[{**chat("s1"), **entry}])
+    world.set(worker_pages=[[worker(world.answers["worktrees"][-1]["worktreeId"], session="s1")]])
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["kept"] == ("keep", reason)
+
+
+def test_a_chat_with_a_dispatch_still_running_elsewhere_keeps_its_workspace(world, capsys):
+    world.workspace("kept", agents=[chat("s1")])
+    workspace = world.answers["worktrees"][-1]["worktreeId"]
+    world.set(worker_pages=[[worker(workspace, session="s1"),
+                             worker("repo::elsewhere", "active", dispatch="ctx_2", session="s1")]])
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["kept"] == ("keep", OPEN)
+
+
+def test_an_earlier_dispatch_nobody_took_over_still_holds_and_so_does_the_workspace_on_screen(world, capsys):
+    world.workspace("orphan")
+    world.workspace("on-screen", isActive=True)
+    world.set(worker_pages=[[worker(world.answers["worktrees"][-2]["worktreeId"], None)]])
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["orphan"] == ("keep", "a worker still has its terminal open in it")
+    assert _by_name(answer)["on-screen"] == ("keep", "it is the workspace open in Orca right now")
+
+
+def test_a_branch_rebuilt_as_one_commit_is_known_by_its_identical_content(world, capsys):
+    rebuilt = world.workspace("rebuilt")
+    _commit(rebuilt, "one")
+    _commit(rebuilt, "two")
+    _git(world.main, "merge", "-q", "--squash", "rebuilt")
+    _git(world.main, "commit", "-q", "-m", "one and two as one")
+    _commit(world.main, "later")
+    _git(world.main, "push", "-q", "origin", "main:developer")
+    squashed = _git(world.main, "rev-parse", "HEAD~1")[:8]
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["rebuilt"] == (
+        "removable", f"its content is identical to commit {squashed} of origin/developer")
+
+
+def test_going_back_to_an_older_state_is_not_content_already_there(world, capsys):
+    _commit(world.main, "feature")
+    _git(world.main, "push", "-q", "origin", "main:developer")
+    _git(world.main, "fetch", "-q", "origin")
+    undone = world.workspace("undone")
+    _git(undone, "revert", "--no-edit", "HEAD")
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["undone"] == ("keep", "1 commit(s) are not in origin/developer")
 
 
 def test_a_process_using_the_folder_keeps_the_workspace_and_is_named(world, capsys):
@@ -312,14 +427,15 @@ def test_when_the_processes_cannot_be_listed_nothing_is_removed(world, capsys, m
 def test_from_a_coordinators_terminal_every_run_is_asked(world, capsys):
     world.workspace("other-runs-worker")
     worktree_id = world.answers["worktrees"][-1]["worktreeId"]
-    world.set(scope="bound", runs={"run_a": [], "run_b": [{"workspace": worktree_id, "terminalState": "active"}]})
+    world.set(scope="bound", runs={"run_a": [], "run_b": [worker(worktree_id, "active")]})
 
     _code, answer = _clean(capsys)
 
     assert _by_name(answer)["other-runs-worker"][1] == "a worker still has its terminal open in it"
 
 
-@pytest.mark.parametrize("trouble", [{"silent": "orchestration"}, {"silent": "terminal"}, {"truncated": True}])
+@pytest.mark.parametrize("trouble", [{"silent": "orchestration"}, {"silent": "terminal"}, {"truncated": True},
+                                     {"lost_cursor": True}, {"worker_pages": [[{"terminalState": "released"}]]}])
 def test_a_partial_answer_from_orca_removes_nothing(world, capsys, trouble):
     done = world.workspace("done")
     world.set(**trouble)

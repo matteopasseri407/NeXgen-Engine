@@ -17,6 +17,7 @@ import subprocess
 from dataclasses import dataclass
 
 from nexgen_core.i18n import t
+from nexgen_core.orca_finished import Workers, chat_reason, judge_workers
 from nexgen_core.processes import no_window_kwargs
 
 READ_TIMEOUT_SECONDS = 30
@@ -68,17 +69,26 @@ def _rows(binary: str, field: str, *args: str) -> tuple[list[dict], dict]:
     return [row for row in rows if isinstance(row, dict)], result
 
 
+def _next_cursor(reply: dict, command: tuple[str, ...]) -> object:
+    """Where the next page is: beside the rows, or under `page` in the `--full` view."""
+    page = reply.get("page") if isinstance(reply.get("page"), dict) else {}
+    cursor = reply.get("nextCursor") or page.get("nextCursor")
+    if page.get("hasMore") and not cursor:
+        raise OrcaSilent(t("'orca {command}' returned only part of its list.", command=" ".join(command)))
+    return cursor
+
+
 def _paged(binary: str, field: str, *args: str) -> tuple[list[dict], dict]:
     """Every page of a cursor list, with the first page's reply."""
     rows, first = _rows(binary, field, *args)
-    cursor, seen = first.get("nextCursor"), set()
+    cursor, seen = _next_cursor(first, args[:2]), set()
     while cursor:
         if cursor in seen:
             raise OrcaSilent(t("'orca {command}' returned only part of its list.", command=" ".join(args[:2])))
         seen.add(cursor)
         more, page = _rows(binary, field, *args, "--cursor", str(cursor))
         rows += more
-        cursor = page.get("nextCursor")
+        cursor = _next_cursor(page, args[:2])
     return rows, first
 
 
@@ -91,43 +101,52 @@ def terminals(binary: str) -> list[dict]:
     return _rows(binary, "terminals", "terminal", "list", "--limit", LIST_LIMIT)[0]
 
 
-def open_workers(binary: str) -> set[str]:
-    """The ids of the workspaces where a worker still has its terminal.
+def open_workers(binary: str) -> Workers:
+    """Where a worker still has its terminal, and which workers' chats are over.
 
     Called from a coordinator's own terminal, Orca lists only that Run's workers and
     says so in `scope`: then every Run is asked in turn.
     """
-    command = ("orchestration", "worker-list", "--limit", WORKER_PAGE)
+    command = ("orchestration", "worker-list", "--full", "--limit", WORKER_PAGE)
     rows, first = _paged(binary, "workers", *command)
     scope = first.get("scope")
     if not isinstance(scope, dict) or scope.get("source") != "all":
         runs, _ = _paged(binary, "runs", "orchestration", "run-list", "--limit", WORKER_PAGE)
         for run in runs:
             rows += _paged(binary, "workers", *command, "--run", str(run.get("id")))[0]
-    return {key(str(row.get("workspace", ""))) for row in rows if row.get("terminalState") != "released"}
+    if any(not isinstance(row.get("projection"), dict) for row in rows):
+        raise OrcaSilent(t("'orca {command}' answered in a form this version cannot read.", command=" ".join(command[:2])))
+    holding, released = judge_workers(rows)
+    return Workers({key(workspace) for workspace in holding}, released)
 
 
 @dataclass(frozen=True)
 class Occupancy:
     """Who is inside the workspaces right now."""
 
-    workers: set[str]
+    workers: Workers
     agents: set[str]
     shells: dict[str, int]
 
     def reason(self, row: dict) -> str:
         """Why somebody is still in this workspace, or an empty string."""
         here = key(str(row.get("worktreeId", "")))
-        if here in self.workers:
+        if here in self.workers.holding:
             return t("a worker still has its terminal open in it")
-        if row.get("agents") or here in self.agents:
+        if here in self.agents:
             return t("an agent is open in it")
+        for agent in row.get("agents") or []:
+            why = chat_reason(agent, self.workers.released)
+            if why:
+                return why
+        if row.get("isActive"):
+            return t("it is the workspace open in Orca right now")
         if row.get("unverifiableTerminalCount"):
             return t("Orca cannot say what one of its terminals is running")
         return ""
 
 
-def occupancy(binary: str, workers: set[str]) -> Occupancy:
+def occupancy(binary: str, workers: Workers) -> Occupancy:
     """The agents and plain shells per workspace, beside the workers already read."""
     agents: set[str] = set()
     shells: dict[str, int] = {}
