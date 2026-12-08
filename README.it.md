@@ -36,7 +36,7 @@ sh install.sh        # Windows PowerShell: .\install.ps1. Lancia nexgen init, ch
 nexgen orca plan     # i passi che preparano Orca qui
 ```
 
-Poi scrivi al tuo bot in Orca. `nexgen init --yes` non chiede niente. Gli altri modi di installare sono in [docs/it/first-start.md](docs/it/first-start.md).
+Poi scrivi al tuo bot in Orca. Il bot esiste solo dopo che premi **Crea** sulla sua scheda in Orca. `nexgen init --yes` non chiede niente. Gli altri modi di installare sono in [docs/it/first-start.md](docs/it/first-start.md).
 
 ## Tre cose da sapere
 
@@ -86,7 +86,7 @@ Li lancia il tuo bot. Puoi lanciarli anche tu.
 | OpenCode | **completo** | istruzioni nei file di scope, connettori MCP, plugin e permessi nativi, skill |
 | Antigravity | **completo** | istruzioni, connettori MCP, skill |
 | OpenClaw | **completo** | istruzioni, connettori MCP, skill; nessun promemoria di salvataggio e nessun guardrail, il suo plugin è stato tolto |
-| DeepSeek Harness | **completo** | istruzioni, connettori MCP, skill; nessun promemoria di salvataggio, l'harness non ha un gancio proprio |
+| DeepSeek Harness | **completo** | istruzioni, connettori MCP, skill; promemoria di salvataggio dove il profilo ha il ponte opzionale dei ganci |
 
 ## Licenza
 

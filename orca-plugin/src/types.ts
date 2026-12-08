@@ -48,6 +48,10 @@ export type CliCounts = { cli: CliKey; label: string; on: number; onRequest: num
 export type Stato = {
   engine: Engine
   /** Una riga sola quando il motore c'è ma un comando non ha risposto. */
+  /** Il motore c'è ma è più vecchio del pannello: non conosce la lettura di apertura. */
+  outdated?: boolean
+  /** Falso quando `info` non ha risposto: allora le liste non si mostrano. */
+  loaded?: boolean
   error: string | null
   version: string | null
   host: string | null
@@ -89,6 +93,10 @@ export type MissingKey = { name: string; usedBy: string[] }
 /** La risposta del pannello "Strumenti e skill". */
 export type Strumenti = {
   engine: Engine
+  /** Il motore c'è ma è più vecchio del pannello: non conosce la lettura di apertura. */
+  outdated?: boolean
+  /** Falso quando `info` non ha risposto: allora le liste non si mostrano. */
+  loaded?: boolean
   error: string | null
   clis: CliInfo[]
   rows: ToolRow[]
@@ -103,7 +111,29 @@ export type Strumenti = {
   problems: string[]
   skills: SkillRow[]
   skillsOutside: number
+  /** Vero dopo che la persona ha chiesto chiavi mancanti e prove (`mcp plan`, `secret status`). */
+  checked: boolean
 }
+
+/** Un server dietro lazy-mcp, come lo dice `mcp plan --inside --json`: solo nomi, mai valori. */
+export type GatewayServer = {
+  name: string
+  purpose: string | null
+  /** null quando su questa macchina non c'è un registro: l'uso non si sa. */
+  calls: number | null
+  loads: number | null
+  lastUsed: string | null
+  missingEnv: string[]
+  tools: string[]
+  /** `listed`: l'elenco letto dal gateway. `used`: solo quelli già caricati o chiamati. */
+  toolsSource: 'listed' | 'used' | null
+  directClis: string[]
+}
+
+export type Gateway = { ok: true; since: string | null; servers: GatewayServer[] } | { ok: false; message: string }
+
+/** Cosa il pannello chiede per spostare un server tra il gateway e il montaggio diretto. */
+export type ExposureInput = { name: string; exposure: 'eager' | 'lazy' }
 
 /** Cosa il pannello chiede per accendere o spegnere una voce per una CLI. */
 export type ToggleInput = { kind: 'mcp' | 'skill'; name: string; cli: CliKey; on: boolean }

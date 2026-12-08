@@ -76,13 +76,13 @@ def record_declared_servers(names: Iterable[str], home: Path | None = None) -> N
 def apply_state_overrides(
     servers: dict[str, dict[str, Any]], home: Path | None = None
 ) -> dict[str, dict[str, Any]]:
-    """Apply machine-local server state overrides onto a manifest servers dict."""
+    """Apply machine-local server state overrides, then this machine's browser mode."""
+    from nexgen_core.browser_mode import apply_mode
+
     state = load_mcp_state(home)
     local_servers = state.get("servers")
-    if not isinstance(local_servers, dict) or not local_servers:
-        return dict(servers)
     merged: dict[str, dict[str, Any]] = dict(servers)
-    for name, overrides in local_servers.items():
+    for name, overrides in (local_servers if isinstance(local_servers, dict) else {}).items():
         if name in merged and isinstance(overrides, dict):
             merged[name] = {**merged[name], **overrides}
-    return merged
+    return apply_mode(merged, state, home)

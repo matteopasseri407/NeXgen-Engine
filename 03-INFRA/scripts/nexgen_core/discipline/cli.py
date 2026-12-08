@@ -9,11 +9,14 @@ from pathlib import Path
 from . import gates
 from .config import Config, ConfigError, load, load_gate
 from .health import report, run_smoke
+from .leaks import check_leaks
 from .gitutil import STAGED, Change, GitError, files_at, fork_point, git, parents, repo_root, resolve_base
 from .shellgate import check_shell
 from .sizes import split_queue
 from .scaffold import init_project
 from .violations import CODE_EXT, SHELL_EXT
+
+from nexgen_core.processes import no_window_kwargs
 
 
 def _staged_base(root: Path) -> str:
@@ -55,8 +58,13 @@ def cmd_check(args: argparse.Namespace, per_commit: bool = False) -> int:
 
 
 def cmd_gate(args: argparse.Namespace) -> int:
-    if (refused := _engine_repo_refusal(repo_root(Path.cwd()))):
+    root = repo_root(Path.cwd())
+    if (refused := _engine_repo_refusal(root)):
         return refused
+    # Before the proofs: it takes seconds, and a refused commit has to be remade anyway.
+    if not args.staged and (leaked := check_leaks(root, resolve_base(root, args.base), args.head or "HEAD")):
+        print(gates.render(gates.Outcome(violations=leaked)))
+        return 1
     return cmd_check(args, per_commit=True)
 
 
@@ -106,7 +114,7 @@ def cmd_ci(args: argparse.Namespace) -> int:
 
 
 def _object_exists(root: Path, sha: str) -> bool:
-    return subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True).returncode == 0
+    return subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True, **no_window_kwargs()).returncode == 0
 
 
 def build_parser() -> argparse.ArgumentParser:

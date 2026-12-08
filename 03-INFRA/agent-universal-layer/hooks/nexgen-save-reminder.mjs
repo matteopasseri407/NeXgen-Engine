@@ -1,14 +1,17 @@
 #!/usr/bin/env node
-// NeXgen Engine -- save reminder for Claude Code, Codex and Antigravity (mechanism only, no policy).
+// NeXgen Engine -- save reminder for Claude Code, Codex, Antigravity and DeepSeek Harness (mechanism only, no policy).
 //
 // Registered by the guard as the `command` of two hooks, with the CLI and the event as arguments:
 //   node nexgen-save-reminder.mjs <claude|codex|antigravity> <stop|precompact>
+//   node nexgen-save-reminder.mjs dsh stop <the harness's sessions folder>
 //
 //   precompact: one line before the context is summarized, asking the model to save what is
 //     durable and not saved yet.
 //   stop: at most once per session, two lines, and only when the session did real work (at least
 //     `threshold` tool calls) and wrote nothing to the vault. Two text searches over the transcript
 //     the CLI names in its payload decide that; no parser. A CLI that names none gets silence.
+//   DeepSeek Harness names no transcript and never says it is continuing: its own session log,
+//     read-only, says how many tools ran and whether this session was already reminded.
 //
 // It is a reminder, never a gate: it only ever asks the model to look, and a session it already
 // reminded, or one the CLI is itself continuing, is left alone. Any failure exits 0 in silence
@@ -16,9 +19,10 @@
 // `nexgen-save-reminder.config.json` beside this file ({enabled, threshold, stateDir}), read on
 // every call; without it, or with `enabled: false`, nothing is said.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as zlib from "node:zlib";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
 const DEFAULT_THRESHOLD = 15;
@@ -115,6 +119,46 @@ function claimSession(config, key) {
   }
 }
 
+function thresholdOf(config) {
+  return Number.isInteger(config.threshold) && config.threshold > 0 ? config.threshold : DEFAULT_THRESHOLD;
+}
+
+// DeepSeek Harness: its hook runs inside the agent's sandbox, where nothing of ours can be written,
+// and its bridge names no transcript. The session's own log answers both questions: how much work,
+// and whether this session was already reminded (our reminder is in it, signed by the bridge).
+function dshLog(sessions, id) {
+  if (!sessions || typeof id !== "string" || !/^[A-Za-z0-9._-]+$/.test(id) || !zlib.zstdDecompressSync) return "";
+  for (const project of readdirSync(sessions)) {
+    const file = join(sessions, project, id, "session.v4.jsonl.zstd");
+    if (existsSync(file)) return zstdText(readFileSync(file));
+  }
+  return "";
+}
+
+// The log is frames appended one after another, and Node 22 stops at the end of the first: one call per frame.
+function zstdText(data) {
+  const parts = [];
+  for (let at = 0; at < data.length;) {
+    const { buffer, engine } = zlib.zstdDecompressSync(data.subarray(at), { info: true });
+    parts.push(buffer);
+    if (!engine.bytesWritten) break;
+    at += engine.bytesWritten;
+  }
+  return Buffer.concat(parts).toString("utf8");
+}
+
+function dshStop(config, payload, sessions) {
+  let calls = 0;
+  let wrote = false;
+  for (const line of dshLog(sessions, payload.session_id).split("\n")) {
+    if (line.includes('"hooks-claude-code"') && line.includes("wrote nothing to the Vault")) return "";
+    if (!line.startsWith('{"type":"tool/call"')) continue;
+    calls += 1;
+    if (/"name"\s*:\s*"[^"]*vault-library[^"]*(?:create_note|append_note|update_note|update_section)"/.test(line)) wrote = true;
+  }
+  return calls >= thresholdOf(config) && !wrote ? JSON.stringify({ decision: "block", reason: STOP_TEXT }) + "\n" : "";
+}
+
 function substantialAndUnsaved(config, payload) {
   const transcript = payload.transcript_path || payload.transcriptPath;
   if (typeof transcript !== "string" || !transcript) return null;
@@ -124,9 +168,8 @@ function substantialAndUnsaved(config, payload) {
   } catch {
     return null;
   }
-  const threshold = Number.isInteger(config.threshold) && config.threshold > 0 ? config.threshold : DEFAULT_THRESHOLD;
   const { calls, wrote } = scanTranscript(text);
-  return calls >= threshold && !wrote ? transcript : null;
+  return calls >= thresholdOf(config) && !wrote ? transcript : null;
 }
 
 function precompact(cli) {
@@ -146,11 +189,12 @@ function stop(cli, config, payload) {
 }
 
 try {
-  const [cli, event] = process.argv.slice(2);
+  const [cli, event, sessions] = process.argv.slice(2);
   const config = loadConfig();
-  if (config && ["claude", "codex", "antigravity"].includes(cli)) {
+  if (config && ["claude", "codex", "antigravity", "dsh"].includes(cli)) {
     const payload = readStdin();
-    const out = event === "precompact" ? precompact(cli) : event === "stop" ? stop(cli, config, payload) : "";
+    const out = cli === "dsh" ? (event === "stop" ? dshStop(config, payload, sessions) : "")
+      : event === "precompact" ? precompact(cli) : event === "stop" ? stop(cli, config, payload) : "";
     if (out) process.stdout.write(out);
   }
 } catch {

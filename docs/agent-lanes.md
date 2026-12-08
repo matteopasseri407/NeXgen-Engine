@@ -9,7 +9,7 @@ Do not open another branch for a fix or a release.
 
 ## Releasing
 
-`nexgen release ship` runs a whole release from a development checkout.
+`nexgen release ship` runs a whole release from a development checkout. It exists only where the maintainer tools are installed; an ordinary install does not have it.
 Run it on `developer` with a clean working tree:
 
 ```sh

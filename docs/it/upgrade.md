@@ -80,6 +80,11 @@ così i commit dei dati privati restano sul ramo agganciato. Quando un clone dat
 anche il nome storico `nexgen sync`), confronta il doctor prima e dopo, e non fa mai stash, reset o rollback del lavoro
 tuo da solo.
 
+In un clone dati separato porta prima il Vault, in fast-forward, a ciò che gli altri computer hanno pubblicato. Un Vault
+che non raggiunge il suo remoto, o che ha commit propri mentre il remoto ne ha altri, ferma l'aggiornamento prima di
+installare qualsiasi cosa e dice cosa lanciare. Un pin che il remoto rifiuta viene riportato col motivo di git e
+ritirato, commit e file.
+
 Prima di fare il merge verifica la firma del tag di release contro i firmatari bloccati nella copia che hai già
 installata (vedi [SECURITY.it.md](../../SECURITY.it.md)). Una firma sbagliata, o di una chiave che quella copia non blocca,
 ferma l'aggiornamento in ogni modalità con uscita `70`. Una release che non riesce a verificare affatto, perché non c'è
@@ -151,7 +156,21 @@ bootstrap da una versione precedente al comando.
    era il motore prima dell'aggiornamento. `nexgen update` stampa il comando alla fine (`To go back to the commit before this update`,
    «per tornare al commit prima di questo aggiornamento») e `nexgen update --json` lo riporta come `rollback_command`, con il commit in
    `previous_commit`. A mano è `git -C <cartella del motore> reset --hard <commit prima dell'aggiornamento>`. Non usare un tag di
-   release: il tag non contiene i commit che hai fatto tu e il reset li perderebbe. Poi segnala cosa si è rotto.
+   release: il tag non contiene i commit che hai fatto tu e il reset li perderebbe. Il reset toglie anche i commit fatti dopo
+   l'aggiornamento, quindi metti da parte quello che hai scritto da allora. Poi lancia `nexgen sync`: il reset rimette a posto i
+   file, e solo il sync rimette a posto la macchina (collegamenti delle skill, file degli assistenti). Poi segnala cosa si è rotto.
+
+   **Tornare indietro dopo il salto dalla 3.4.0 alla 4.0.** Quel salto lo esegue l'aggiornatore della 3.4.0, che non stampa
+   nessun comando di ritorno: il commit va cercato a mano.
+   ```bash
+   git -C <cartella del motore> reflog -20
+   ```
+   Prendi il commit della riga subito sotto `merge v4.0.0`, poi:
+   ```bash
+   git -C <cartella del motore> reset --hard <quel commit>
+   nexgen sync
+   nexgen doctor --summary
+   ```
 
 ## Se usi un'installazione Cloud-Server, il server segue il motore da solo
 

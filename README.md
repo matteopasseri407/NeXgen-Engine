@@ -36,7 +36,7 @@ sh install.sh        # Windows PowerShell: .\install.ps1. It runs nexgen init, w
 nexgen orca plan     # the steps that set Orca up here
 ```
 
-Then write to your bot in Orca. `nexgen init --yes` asks nothing. Other ways to install are in [docs/first-start.md](docs/first-start.md).
+Then write to your bot in Orca. The bot exists only after you press **Create** on its card in Orca. `nexgen init --yes` asks nothing. Other ways to install are in [docs/first-start.md](docs/first-start.md).
 
 ## Three things to know
 
@@ -88,7 +88,7 @@ Your bot runs these. You can run them too.
 | OpenCode | **complete** | scope-file instructions, MCP connectors, native plugins/permissions, skills |
 | Antigravity | **complete** | instructions, MCP connectors, skills |
 | OpenClaw | **complete** | instructions, MCP connectors, skills; no save reminder and no guardrail, its plugin was removed |
-| DeepSeek Harness | **complete** | instructions, MCP connectors, skills; no save reminder, the harness has no native hook for it |
+| DeepSeek Harness | **complete** | instructions, MCP connectors, skills; save reminders where its optional hook bridge is added to a profile |
 
 <!-- platform-status:end -->
 

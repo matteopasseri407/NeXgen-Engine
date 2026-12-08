@@ -15,7 +15,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import i18n  # noqa: E402
+from nexgen_core import browser_mode, i18n  # noqa: E402
 from nexgen_core.checks import desktop_checks, security_checks  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
 
@@ -50,8 +50,21 @@ def test_a_machine_with_a_screen_and_no_token_gets_the_one_time_step(tmp_path):
     assert TOKEN in outcome.action
 
 
-def test_a_server_without_a_screen_gets_nothing(tmp_path, monkeypatch):
+def test_a_server_without_a_screen_left_on_the_extension_is_told_the_command(tmp_path, monkeypatch):
     monkeypatch.setattr(desktop_checks, "_has_screen", lambda: False)
+    monkeypatch.setenv("AGENT_STATE_DIR", str(tmp_path / "state"))
+    vault = _vault(tmp_path, "    command: npx\n    args: [x, --extension]\n")
+
+    outcome = desktop_checks.check_browser_extension_token(vault, tmp_path)
+
+    assert outcome is not None and outcome.severity == Severity.WARN
+    assert "nexgen browser mode headless" in outcome.action
+
+
+@pytest.mark.parametrize("chosen", ["headless", "off"])
+def test_a_machine_on_another_mode_hears_nothing_about_the_extension(tmp_path, monkeypatch, chosen):
+    monkeypatch.setenv("AGENT_STATE_DIR", str(tmp_path / "state"))
+    browser_mode.record(chosen)
 
     assert desktop_checks.check_browser_extension_token(_vault(tmp_path), tmp_path) is None
 

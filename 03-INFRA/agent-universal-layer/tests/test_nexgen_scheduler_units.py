@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -197,10 +198,18 @@ def test_a_unit_whose_engine_folder_exists_is_green(tmp_path: Path) -> None:
     assert host_checks.check_unit_engine_root(home).severity is Severity.OK
 
 
-@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the check reads Linux systemd units only")
-def test_no_unit_is_not_a_failure(tmp_path: Path) -> None:
-    """A machine without units has nothing to judge; the timer check owns that question."""
-    assert host_checks.check_unit_engine_root(tmp_path / "home").severity is Severity.UNDETERMINED
+def test_no_unit_is_not_a_failure(tmp_path: Path, monkeypatch) -> None:
+    """A machine without units has nothing to judge: skipped, so `doctor --strict` stays green."""
+    monkeypatch.setattr(host_checks, "sys", SimpleNamespace(platform="linux"))
+    assert host_checks.check_unit_engine_root(tmp_path / "home").severity is Severity.SKIPPED
+
+
+def test_a_unit_that_names_no_engine_folder_stays_undetermined(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(host_checks, "sys", SimpleNamespace(platform="linux"))
+    unit = tmp_path / ".config" / "systemd" / "user" / "agent-sync.service"
+    unit.parent.mkdir(parents=True)
+    unit.write_text("[Service]\n", encoding="utf-8")
+    assert host_checks.check_unit_engine_root(tmp_path).severity is Severity.UNDETERMINED
 
 
 # ------------------------------------------- installing the units themselves

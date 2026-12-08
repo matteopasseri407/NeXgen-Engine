@@ -5,6 +5,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from nexgen_core.processes import no_window_kwargs
+
 STAGED = ":"  # head value meaning "the index"
 IGNORED = ":(exclude).nexgen-discipline"  # review artifacts must not alter the reviewed diff
 #: Windows refuses any path over MAX_PATH unless every command is told to allow it;
@@ -23,7 +25,7 @@ class GitError(RuntimeError):
 
 def git(root: Path, *args: str, check: bool = True) -> str:
     proc = subprocess.run(["git", *OPTIONS, "-C", str(root), *args],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", **no_window_kwargs())
     if check and proc.returncode:
         raise GitError(proc.stderr.strip() or f"git {' '.join(args)} failed")
     return proc.stdout if proc.returncode == 0 else ""
@@ -63,7 +65,7 @@ def _diff_args(base: str, head: str | None) -> list[str]:
 
 
 def show(root: Path, spec: str) -> str | None:
-    proc = subprocess.run(["git", *OPTIONS, "-C", str(root), "show", spec], capture_output=True)
+    proc = subprocess.run(["git", *OPTIONS, "-C", str(root), "show", spec], capture_output=True, **no_window_kwargs())
     return proc.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n") if proc.returncode == 0 else None
 
 
@@ -92,6 +94,19 @@ def changes(root: Path, base: str, head: str | None = None, renames: bool = True
     return result
 
 
+def unpublished(root: Path, base: str, head: str, *flags: str) -> list[str]:
+    """Commits that no remote has yet, oldest first: published history was judged when it was pushed.
+
+    `--not --remotes`, not `^origin/main`: a rewrite of history leaves old
+    commits unreachable from the branch they came from while they are still on a
+    remote, and judging those again asked 181 already published commits for
+    their tests and blocked a push (2026-10-17).
+    """
+    is_commit = git(root, "rev-parse", "--verify", "-q", f"{base}^{{commit}}", check=False).strip()
+    return git(root, "rev-list", "--reverse", *flags, f"{base}..{head}" if is_commit else head,
+               "--not", "--remotes").split()
+
+
 PUBLISHED = ("origin/main", "main")
 
 
@@ -101,7 +116,7 @@ def parents(root: Path, rev: str) -> list[str]:
 
 def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
     proc = subprocess.run(["git", *OPTIONS, "-C", str(root), "merge-base", "--is-ancestor", ancestor, descendant],
-                          capture_output=True)
+                          capture_output=True, **no_window_kwargs())
     return proc.returncode == 0
 
 
@@ -128,7 +143,7 @@ def diff_text(root: Path, base: str, head: str | None = None) -> str:
     if head is None:
         for path in git(root, "ls-files", "--others", "--exclude-standard", "--", ".", IGNORED).splitlines():
             proc = subprocess.run(["git", *OPTIONS, "-C", str(root), "diff", "--no-index", "--", "/dev/null", path],
-                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", **no_window_kwargs())
             text += proc.stdout
     return text
 
@@ -140,7 +155,7 @@ def files_at(root: Path, rev: str, suffixes: tuple[str, ...]) -> dict[str, str]:
     if not names:
         return {}
     proc = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input="".join(f"{rev}:{n}\n" for n in names).encode(),
-                          capture_output=True)
+                          capture_output=True, **no_window_kwargs())
     out, pos, texts = proc.stdout, 0, {}
     for name in names:
         end = out.find(b"\n", pos)

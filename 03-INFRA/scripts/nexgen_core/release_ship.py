@@ -39,11 +39,13 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.i18n import t  # noqa: E402
 from nexgen_core.paths import resolve_engine_root  # noqa: E402
+from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release import bump_version_files, compute_next_version, is_semver, newer_version  # noqa: E402
-from nexgen_core.release_checks import by_name as checks_by_name, commit_checks, pr_head_visible, pr_required_checks, required_annotation, required_checks, verdict  # noqa: E402
+from nexgen_core.release_checks import by_name as checks_by_name, commit_checks, pr_head_visible, pr_required_checks, required_checks, verdict  # noqa: E402
 from nexgen_core.release_gpg import MsysGpgError, check_windows_msys_gpg as _gpg_check  # noqa: E402
 from nexgen_core.release_git import answer as _answer, default_run as _default_run, push_if_ahead  # noqa: E402
 from nexgen_core.release_install import Installer, InstallProblem  # noqa: E402
+from nexgen_core.release_tag import ShipStop, TagStep  # noqa: E402
 
 #: Checks that fail on purpose on this pull request and say nothing about the
 #: release: the lane guard rejects pushes that do not come from a feature lane.
@@ -55,15 +57,8 @@ IGNORED_CHECKS = ("lane-guard",)
 SMOKE_CONTEXT = "smoke-windows" if sys.platform == "win32" else "smoke-local"
 
 
-class ShipStop(Exception):
-    def __init__(self, step: str, reason: str) -> None:
-        super().__init__(f"{step}: {reason}")
-        self.step = step
-        self.reason = reason
-
-
 @dataclass
-class Shipper:
+class Shipper(TagStep):
     repo: Path
     engine_root: Path
     run: Callable[[Sequence[str], Path], subprocess.CompletedProcess[str]] = _default_run
@@ -349,50 +344,6 @@ class Shipper:
         merged_in = self.run(["git", "merge-base", "--is-ancestor", "origin/main", f"origin/{self.branch}"], self.repo)
         return merged_in.returncode == 0
 
-    def _published_tag(self, tag: str) -> bool:
-        """True when origin already has this tag: a rerun reuses the release, it does not remake it."""
-        return bool(self._do("git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}").strip())
-
-    def _local_tag(self, tag: str) -> str | None:
-        """The commit this machine's own tag points at, or None when there is no such tag."""
-        found = self.run(["git", "rev-parse", "--verify", "-q", f"refs/tags/{tag}^{{commit}}"], self.repo)
-        return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else None
-
-    def _tag(self, version: str, sha: str) -> str:
-        tag = f"v{version}"
-        self._enter(f"tag {tag}")
-        if self._published_tag(tag):
-            self.log(f"   {tag} is already on origin: reusing the published tag")
-            return tag
-        # A tag this machine made but never pushed (an interrupted run) is reused, not
-        # remade: `git tag -s` would refuse an existing name and the release would stop
-        # one step from the end.
-        local = self._local_tag(tag)
-        if local is not None and local != sha:
-            raise ShipStop(self._step, f"the local {tag} points at {local[:8]}, not at {sha[:8]}: "
-                                       f"delete it by hand (git tag -d {tag}) and run ship again")
-        created = local is None
-        if created:
-            # The checks this release was verified against travel in the annotation:
-            # release.yml reads the same rule with its own token, which cannot read
-            # main's branch protection.
-            self._do("git", "tag", "-s", tag, "-m", f"Release {tag}",
-                     *required_annotation(self._required_checks()), sha, what="signing the tag")
-        trust = self.engine_root / "scripts" / "nexgen_core" / "release_trust.py"
-        verdict = self.run(
-            [sys.executable, str(trust), tag, "--repo", str(self.repo),
-             "--trust-dir", str(self.engine_root / "agent-universal-layer" / "trust")],
-            self.repo,
-        )
-        if verdict.returncode != 0:
-            line = (verdict.stdout or verdict.stderr).strip().splitlines()
-            if created:
-                self.run(["git", "tag", "-d", tag], self.repo)
-            cleanup = "tag deleted, nothing pushed" if created else f"{tag} left as it was, nothing pushed"
-            raise ShipStop(self._step, f"installed copies would refuse it ({line[-1] if line else 'no verdict'}); {cleanup}")
-        self._do("git", "push", "-q", "origin", tag)
-        return tag
-
     def _wait_release(self, tag: str) -> None:
         self._enter("release workflow")
         query = ("gh", "run", "list", "--workflow", "release.yml", "--limit", "5",
@@ -453,6 +404,7 @@ def _checkout_of_cwd() -> Path | None:
     top = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
         encoding="utf-8", errors="replace", check=False, timeout=30,
+        **no_window_kwargs(),
     )
     return Path(top.stdout.strip()).resolve() if top.returncode == 0 and top.stdout.strip() else None
 

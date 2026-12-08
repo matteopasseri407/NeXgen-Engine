@@ -74,6 +74,12 @@ autenticate di Antigravity usano `mcp-http-bridge.mjs`, di proprietà del motore
 della variabile d'ambiente del bearer, mai il suo valore. Un server HTTP autorizzato sull'app Claude Desktop passa dallo
 stesso bridge, quindi anche `claude_desktop_config.json` contiene solo il nome di quella variabile.
 
+Il gateway annota anche i nomi degli strumenti di ogni server che elenca in `lazy-mcp-tools.json`, accanto al suo
+registro `lazy-mcp-audit.jsonl`: solo nomi, locali alla macchina, letti da `nexgen mcp plan --inside`, cancellabili
+senza danni.
+`mcp-state.json` conserva anche il modo del browser di questo computer (vedi [il browser](browser.md)); il profilo headless
+persistente, se richiesto, è la cartella `browser-profile` accanto.
+
 \* `~/.gemini/config/mcp_config.json` è il file canonico che il renderer genera: è il percorso che la documentazione
 MCP di Google indica sia per l'app Antigravity sia per la CLI `agy`. Lo stesso passo lo moltiplica, con symlink o con una
 copia reale su Windows quando il privilegio di symlink manca, verso altri tre percorsi:
@@ -123,11 +129,12 @@ e `skill-filesystem` che porta la base e i tre interruttori di privacy spenti, s
 Electron"), quindi quel profilo si legge dalla riga `mcp-manager` condivisa con `web`, non si stampa; se un server poi
 parta dentro l'app non è provato senza aprirla.
 
-DeepSeek Harness non porta promemoria di salvataggio. La sua superficie di ganci è un ponte,
-`@deepseek-ai/dsh-hooks-claude-code` (e `dsh-hooks-codex`), che rilancia per tutto il processo un file di ganci di Claude
-Code, non per sessione; l'app 0.2.2 non lo installa (è un pacchetto opzionale, aggiunto con `dsh plugin add` a un solo
-profilo), quindi non c'è nulla che il motore possa registrare. `nexgen plan` lo dice in una riga
-(`[save reminders] dsh: ...`) finché l'harness è installato. A fine sessione, salva a mano.
+DeepSeek Harness porta i promemoria di salvataggio solo in un profilo a cui hai aggiunto il ponte opzionale dei ganci e
+la libreria che il ponte importa (vedi [clis.md](clis.md)); il motore non installa né l'uno né l'altra. Lì scrive una
+riga `insert`, `nexgen-save-reminder`, nel `cordis.patch.yml` del profilo (con copia di sicurezza prima) e, in
+`$DSH_HOME/nexgen-hooks/`, `hooks.json`, i due script del promemoria, il testo del briefing e il loro file di
+impostazioni. `save_reminders: false`, o la rimozione dei pacchetti, toglie riga e file alla sync successiva. Senza i
+pacchetti non si scrive nulla, e `nexgen plan` lo dice (`[save reminders] dsh: ...`).
 
 ### Quanto del bootstrap legge ogni CLI
 
@@ -147,31 +154,37 @@ del limite di quella CLI e segnala un allineamento rotto quando lo supera; una C
 ancora un file di istruzioni, non viene riportata. I numeri applicati stanno in `INSTRUCTION_READERS`, in
 `03-INFRA/scripts/nexgen_core/checks/instruction_limits_checks.py`.
 
-## Claude Code come plugin nativo (facoltativo, spento di default)
+## Cosa toglie un aggiornamento dalla 3.x
 
-`plugins.claude.enabled: true` nella configurazione privata dell'installazione
-(`03-INFRA/agent-universal-layer/sync/remotes.yaml`) sposta i tre artefatti di Claude Code in un'unica cartella di
-plugin che il motore genera nella sua cartella di stato (`plugins/claude/`) e installa con i comandi di Claude Code
-stesso: `claude plugin validate`, `claude plugin marketplace add <cartella> --scope user`, `claude plugin install
-nexgen@nexgen-engine --scope user`. L'albero generato è un marketplace (`.claude-plugin/marketplace.json`) con dentro un
-plugin: `.claude-plugin/plugin.json`, l'hook del guardrail in `hooks/hooks.json` che lancia lo stesso adattatore
-fail-closed tramite `${CLAUDE_PLUGIN_ROOT}`, i server in `.mcp.json` e le skill con `claude` nei `targets`. I segreti non
-finiscono lì: un `${VAR}` che una voce server leggerebbe dall'ambiente diventa un'opzione `userConfig` con
-`"sensitive": true`, quindi Claude Code tiene il valore nel portachiavi di sistema. Le tre righe qui sopra per Claude
-Code non vengono più scritte solo dopo che Claude Code ha accettato l'albero generato, mai solo perché l'interruttore è
-acceso: il motore toglie il proprio hook da `~/.claude/settings.json`, i server che il plugin monta da `~/.claude.json`
-e i propri collegamenti in `~/.claude/skills`, così niente è registrato due volte e un'installazione che continua a
-fallire non lascia mai Claude Code senza guardrail. `claude plugin uninstall nexgen@nexgen-engine` lo rimuove, e
-riportare l'interruttore a `false` fa tornare i writer classici.
+Alla fine di ogni ciclo di `nexgen sync` e `nexgen guard` il motore rimuove ciò che le versioni vecchie avevano
+installato e che la 4.0 non ha più. Ogni pezzo viene riconosciuto come del motore, una macchina che non ce l'ha non viene
+toccata, e un secondo giro non trova niente da fare.
+
+- OpenClaw: il job orario `nexgen-context-guard` (con `openclaw cron rm`), `nexgen` in `plugins.allow` e
+  `plugins.entries` di `openclaw.json` (prima una copia), ed `extensions/nexgen` solo quando il suo manifest dice che è
+  del motore. Dopo, riavvia OpenClaw.
+- Claude Code: il plugin `nexgen@nexgen-engine` che la 3.x installava con `plugins.claude.enabled`, tramite
+  `claude plugin`.
+- L'avviso di aggiornamento in `~/.bashrc`, `~/.zshrc`, `config.fish` e nel profilo PowerShell sotto
+  `~/.config/powershell`: solo il blocco esatto, dopo una copia del file.
+- I file di stato del vecchio codice di quote, spesa, adozione e avvisi, per nome esatto; un ruolo `standalone` o `node`
+  diventa `workstation`.
+- Un collegamento `~/.local/bin/agent-sync` che punta al cancellato `agent-sync.ps1`.
+
+`nexgen doctor` nomina ciò che è rimasto, con cosa fare. Nomina anche ciò che il motore non cambia mai da solo:
+`/etc/sudoers.d/nexgen-agents` (per toglierlo serve root), un manifest che avvia ancora `playwright-human-safe.mjs`, e
+una macchina i cui avvisi non arrivano a nessuno (imposta `AGENT_ALERT_WEBHOOK_URL`).
 
 ## Solo profilo MULTI: scritture aggiuntive del ciclo di guardia (`nexgen sync`, `nexgen guard`, alias `agent-sync apply`, `agent-sync guard`)
 
 - `~/.config/systemd/user/agent-sync.service` e `agent-sync.timer`, più `agent-heartbeat.service`,
   `agent-heartbeat.timer` e `agent-alert@.service`: timer ricorrenti a livello utente, solo su Linux con systemd.
-  `agent-sync.timer` esegue `agent-sync guard` (pull, rigenerazione dei file di runtime delle CLI, healthcheck, nessun
+  `agent-sync.timer` esegue `nexgen guard` (pull, rigenerazione dei file di runtime delle CLI, healthcheck, nessun
   push) circa ogni 30 minuti. `agent-heartbeat.timer` esegue ogni ora un passaggio di liveness, controllo dipendenze e
   self-upgrade. `agent-alert@.service` parte solo su `OnFailure` dell'unit della guardia, per lanciare un allarme quando
-  la guardia ricorrente stessa smette di girare. I nomi delle unit mantengono la grafia storica `agent-sync`,
+  la guardia ricorrente stessa smette di girare. `nexgen doctor` inoltre fallisce quando l'ultima corsa pianificata è
+  fallita o nessuna è arrivata in fondo da più di 2,5 ore, e avvisa di un tuo drop-in che sostituisce il comando di una
+  unit. I nomi delle unit mantengono la grafia storica `agent-sync`,
   `agent-heartbeat` e `agent-alert` anche se il comando sotto è `nexgen`: rinominare una unit systemd su una macchina
   già installata è una migrazione a sé.
 - Prima di sovrascrivere il contenuto di un file in cui si fonde (il puntatore alle istruzioni di una CLI, il suo file

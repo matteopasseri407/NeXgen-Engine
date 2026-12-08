@@ -31,11 +31,50 @@ aperto: `--background` non lo avvia.
 
 Il vecchio modo avviava un Chrome separato sulla porta 9222, con un profilo suo. Non c'è più, insieme a `agent-chrome`,
 `nexgen tool chrome`, all'attività di Windows "NeXgen Agent Chrome" e al wrapper di Playwright. La prossima sync toglie
-da sola il launcher `agent-chrome` e l'attività. La cartella del vecchio profilo di debug resta sul disco: cancellala
-se vuoi lo spazio, non la legge nessuno. Rifai l'accesso nel tuo Chrome se avevi le sessioni solo nel profilo di debug.
+da sola il launcher `agent-chrome` e l'attività. Su Linux le tue voci di menu che lanciavano `agent-chrome` (Chrome,
+web app) vengono riscritte per avviare Chrome con lo stesso profilo e senza porta di debug, con una copia di ognuna
+accanto; `nexgen doctor` nomina quelle che non ha potuto decidere. La cartella del vecchio profilo di debug resta sul
+disco: quelle voci la usano ancora, quindi cancellala solo se nessuna delle tue lo fa. Rifai l'accesso nel tuo Chrome
+se avevi le sessioni solo nel profilo di debug.
 
 ## Un server senza schermo
 
-L'estensione ha bisogno di una finestra di Chrome, quindi non c'è niente a cui attaccarsi. Lascia spento il modulo
-browser, oppure usa il browser isolato di Playwright, che non ha estensione e non vede i tuoi account:
-`npx -y @playwright/mcp@0.0.86 --headless --isolated`. Usalo solo per lavoro di sola lettura e anonimo.
+L'estensione ha bisogno di una finestra di Chrome, quindi su un server non c'è niente a cui attaccarsi. Il modo del
+browser è di ogni singolo computer; il manifest condiviso resta com'è.
+
+```sh
+nexgen browser mode                 # dice il modo di questo computer
+nexgen browser mode headless        # browser proprio di Playwright, senza schermo
+nexgen browser mode off             # nessun browser su questo computer
+nexgen browser mode extension       # di nuovo il tuo Chrome (predefinito)
+```
+
+`--dry-run` mostra in anteprima e `--json` risponde con un oggetto solo. Un cambio allinea subito gli assistenti;
+riavvia le sessioni già aperte.
+
+`headless` lancia `npx -y @playwright/mcp@0.0.86 --no-webmcp --headless --browser chromium --isolated`. Il profilo
+resta in memoria: nessuna estensione, nessuno dei tuoi account, niente conservato dopo la chiusura del browser.
+Scarica il browser una volta con `npx -y @playwright/mcp@0.0.86 install-browser chromium`; se mancano librerie di
+sistema, aggiungi `--with-deps` (servono i diritti di amministratore). Su Linux Playwright avvia questa build senza
+la sandbox di Chromium, quindi usala solo su pagine di cui hai motivo di fidarti.
+
+Su un Linux senza né `DISPLAY` né `WAYLAND_DISPLAY`, `nexgen init` e l'aggiornamento dalla 3.4.0 scelgono `headless`
+e lo dicono in una riga. Una scelta già registrata non viene mai cambiata. `nexgen doctor` indica il comando su un
+computer senza schermo rimasto su `extension`.
+
+### Restare collegati
+
+```sh
+nexgen browser mode headless --persistent
+```
+
+Il profilo viene allora conservato in `browser-profile` dentro la cartella di stato del motore (`~/.local/state`
+se non indicata diversamente), così l'agente resta collegato ai siti dove ha fatto l'accesso. Leggi prima di usarlo:
+
+- Chi può leggere quella cartella può riusare quelle sessioni. Su un server senza portachiavi di sistema, considera
+  che i cookie non sono protetti da cifratura.
+- Ogni agente di questo computer che ha il browser può agire con quelle sessioni, e anche una pagina che inganna
+  l'agente può usarle. Accedi con un account fatto apposta per l'agente, mai con il tuo principale.
+- La cartella la usa un browser alla volta: un secondo agente riceve un errore finché il primo non lo chiude.
+- Tornando a `headless` senza `--persistent`, o a `off`, la cartella resta sul disco. Cancellala per eliminare le
+  sessioni.

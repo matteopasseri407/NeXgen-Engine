@@ -4,18 +4,18 @@ import type { PanelContext } from 'orca'
 import { langOf, pick } from '../i18n'
 import type { Lang } from '../i18n'
 import type { Stato } from '../types'
-import { Aggiornamenti, listenAggiornamenti, loadAggiornamenti } from './aggiornamenti'
-import { EngineMissing } from './engine-missing'
-import { loadOrca, PreparazioneOrca } from './orca-prep'
+import { Aggiornamenti, listenAggiornamenti } from './aggiornamenti'
+import { EngineMissing, EngineOutdated } from './engine-missing'
+import { PreparazioneOrca } from './orca-prep'
 
 const data = atom<Stato | null>(null)
 const failure = atom<string | null>(null)
 const busy = atom(false)
 
-async function loadStato(): Promise<void> {
+async function loadStato(asks: { fresh?: boolean; check?: boolean } = {}): Promise<void> {
   set(busy, true)
   try {
-    const answer = await plugin.request('stato.get', { locale: env.locale }, { timeoutMs: 60_000 })
+    const answer = await plugin.request('stato.get', { locale: env.locale, ...asks }, { timeoutMs: 120_000 })
     set(data, answer)
     set(failure, null)
   } catch (error) {
@@ -25,13 +25,9 @@ async function loadStato(): Promise<void> {
   }
 }
 
-async function load(): Promise<void> {
-  await Promise.all([loadStato(), loadAggiornamenti(), loadOrca()])
-}
-
 export function setup(ctx: PanelContext): void {
   listenAggiornamenti(ctx)
-  void load()
+  void loadStato()
 }
 
 export default function StatoPanel() {
@@ -52,7 +48,7 @@ export default function StatoPanel() {
             icon="refresh"
             tooltip={pick(lang, 'Rileggi lo stato dal motore', 'Reload status from engine')}
             disabled={loading}
-            onPress={load}
+            onPress={() => loadStato({ fresh: true })}
           >
             {pick(lang, 'Rileggi', 'Refresh')}
           </Button>
@@ -69,11 +65,30 @@ export default function StatoPanel() {
 
       {stato && !stato.engine.found ? <EngineMissing engine={stato.engine} /> : null}
 
-      {stato && stato.engine.found ? (
+      {stato && stato.engine.found && stato.outdated ? <EngineOutdated /> : null}
+
+      {stato && !stato.outdated && stato.loaded === false && stato.error ? (
+        <Callout tone="warning" title={pick(lang, 'Il motore non ha risposto', 'The engine did not answer')}>
+          <Text size="xs">{stato.error}</Text>
+          <Text size="xs">{pick(lang, 'Premi Rileggi. Se non cambia, lancia nexgen doctor in un terminale.', 'Press Refresh. If it stays, run nexgen doctor in a terminal.')}</Text>
+        </Callout>
+      ) : null}
+
+      {stato && stato.engine.found && !stato.outdated && stato.loaded !== false ? (
         <Stack gap="md">
           {stato.alignment ? <Alignment stato={stato} lang={lang} /> : null}
           <Aggiornamenti />
           {stato.doctor ? <Doctor stato={stato} lang={lang} /> : null}
+          {!stato.doctor && !stato.alignment ? (
+            <Stack gap="xs">
+              {loading ? <Spinner label={pick(lang, 'Sto leggendo', 'Reading')} /> : null}
+              <Row>
+                <Button size="xs" disabled={loading} onPress={() => loadStato({ check: true })}>
+                  {pick(lang, 'Controlla la macchina', 'Check this machine')}
+                </Button>
+              </Row>
+            </Stack>
+          ) : null}
           {stato.error ? (
             <Callout tone="warning" title={pick(lang, 'Il motore ha risposto a metà', 'Partial engine response')}>
               <Text size="xs">{stato.error}</Text>

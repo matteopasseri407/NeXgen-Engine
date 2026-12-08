@@ -30,6 +30,7 @@ from nexgen_core import guard_git, guard_instructions, guard_permissions
 from nexgen_core.action_notes import ERROR, WARN, is_error, is_warning  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.beat import Heartbeat
 from nexgen_core.errors import AlignmentError
+from nexgen_core import browser_mode  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.config import load_mcp_manifest, load_skills_manifest
 from nexgen_core.git_ops import get_current_branch, resolve_remotes
 from nexgen_core.guard_instructions import _same_file  # noqa: F401 - kept importable from this module
@@ -43,6 +44,7 @@ from nexgen_core.paths import (
     resolve_vault_data,
 )
 from nexgen_core.renderer import McpRenderer
+from nexgen_core import retired_leftovers
 from nexgen_core.scheduler import install_scheduler
 from nexgen_core.skills import SkillMaterializer
 
@@ -191,7 +193,10 @@ class GuardRunner:
         if abort is not None:
             return abort
 
+        if mode == GuardMode.APPLY:  # before the render, and before the launchers phase removes the 3.4.0 trace
+            actions += browser_mode.choose_on_upgrade(self.vault_data, self.home)
         failed = self._run_phases(actions, branch, skip_mcp)
+        retired_leftovers.retire(self.home, self.state_dir, actions.append)
         self._phase_liveness(actions, is_guard, mode, failed)
         return self._cycle_result(mode, actions, failed)
 
@@ -373,6 +378,7 @@ class GuardRunner:
         """The commands themselves. A deleted or stale launcher
         after an update is drift like any other, and fixing it
         silently is the job: asking the user to do it isn't."""
+        from nexgen_core import retired_launchers
         from nexgen_core.shims import install_shims
 
         # install_shims says what it rewrote. This used to hash every file in
@@ -382,6 +388,8 @@ class GuardRunner:
         install_shims(home=self.home, changed=repaired)
         if repaired:
             actions.append(t("Commands realigned ({count})", count=len(repaired)))
+        # A menu entry that ran a launcher just removed (or removed earlier) would stay hidden.
+        retired_launchers.repair_desktop_entries(self.home, actions.append)
 
     def _phase_scheduler(self, actions: list[str], branch: str) -> None:
         """Startup self-alignment installation (systemd / scheduled task)."""

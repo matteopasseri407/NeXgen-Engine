@@ -24,6 +24,6 @@ Parti dall'alto. Ogni pagina è corta ed è scritta per una persona, non per uno
 - [Server lazy](lazy-mcp.md) e [skill lazy](lazy-skills.md): come funzionano il gateway e la libreria di skill.
 - [Spazi di memoria](spaces.md): una memoria comune e quelle ristrette, quali computer le ricevono, i ruoli.
 - [Accessi al Vault in azienda](vault-company-access.md): una chiave per computer, spazi, chi ha scritto cosa.
-- [Mappa del codice](codebase-map.md): generata, una riga per modulo.
+- [Mappa del codice](codebase-map.md): le sezioni; uno script stampa una riga per modulo.
 - [Rami e rilasci](agent-lanes.md): dove si lavora e come esce un rilascio.
 - [Disinstallare](uninstall.md), [Sicurezza](../../SECURITY.it.md), [Contribuire](../../CONTRIBUTING.it.md).

@@ -28,10 +28,12 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from nexgen_core import keyboard
 from nexgen_core.files import atomic_write_text
 from nexgen_core.git_ops import run_git
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.vault.git_utils import git
 
 CLONE_TIMEOUT_SECONDS = 300
@@ -99,7 +101,7 @@ def confirm_tranche(
     tranche_text: str,
     tranche_hash: str,
     *,
-    input_func: Callable[[str], str] = input,
+    input_func: Callable[[str], str] = keyboard.ask,
     output: Callable[[str], object] = print,
 ) -> bool:
     """Rule 3: shows the tranche and requires an exact, spelled-out 'yes'."""
@@ -132,6 +134,7 @@ def prepare_clone(vault: Path, state_dir: Path, timestamp: str) -> Path:
         ["git", "clone", "-q", str(vault), str(clone_dir)],
         check=True,
         timeout=CLONE_TIMEOUT_SECONDS,
+        **no_window_kwargs(),
     )
     git(clone_dir, "remote", "remove", "origin")
     return clone_dir

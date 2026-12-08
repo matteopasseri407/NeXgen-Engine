@@ -17,6 +17,8 @@ without you: the engine proposes a card for each bot, and the bot exists when yo
 | council | Council | Three advisers from different vendors, only on request, with the cost stated first. |
 | local | Local | Sensitive data and light jobs on the model of this computer. |
 
+The `nexgen council` command no longer exists. The `council` pack proposes three bots from different vendors, and they discuss in an Orca group chat, not in the terminal.
+
 The roles are files in `03-INFRA/agent-universal-layer/team/roles/`. Every role works the same way: it changes nothing
 outside the chat until you say so, saves durable facts to the Vault without being asked, and never puts a secret in chat.
 
@@ -31,6 +33,19 @@ outside the chat until you say so, saves durable facts to the Vault without bein
    proposes nothing that already exists.
 5. **The Machine bot.** Ask it for the status: one line, then at most five lines of numbers. Ask it to prepare Orca and it
    walks `nexgen orca plan`, asking before each step.
+
+### When the work is done
+
+Ask the Machine bot to clear the table. `nexgen orca clean` only lists: which workspaces can go, with the proof, and why
+each other one stays. After your yes, `--apply` removes those that can go, one at a time: nobody inside (no worker, no
+agent), no running process using its folder (the line names it), nothing uncommitted, no ignored file that would be
+lost, and the content already in `origin/developer` (or the default branch), also when a commit there has exactly the
+same files, as after a branch is rebuilt as one commit. The chat of a finished worker stays listed and counts as nobody
+only when Orca released all its tasks, holds no process for it and nothing happened in it since; any other chat keeps
+the workspace, and so does the workspace open on screen. A message typed and not yet sent is invisible. It never forces, never deletes a branch,
+never stops a process, and never touches the main or a folder workspace. A terminal whose shell sits in the folder is
+such a process: close it first. A process of another user, or an elevated one, cannot be seen. Orca also has an automatic cleanup in Settings → Workspace Cleanup,
+off by default. Keep at most 4 workers at once on one computer.
 
 For each further computer, repeat steps 1 to 3 and 5. The Coordinator lives on the server, so a workstation is offered
 the Developer and a Machine bot named after that computer.

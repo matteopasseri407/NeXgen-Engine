@@ -61,7 +61,7 @@ toglie solo ciò che aveva aggiunto il motore. `save_reminder_tool_calls` nello 
 ## Un'installazione esistente
 
 Un'installazione fatta prima di questa regola non la riceve da sola: il doctor legge la copia delle regole che sta nel
-tuo Vault. Avvisa con `bootstrap.rules_newer`, elencando le righe mancanti e stampando il comando che salva il tuo file come `AGENTS.before-core.md`, prende l'`AGENTS.md`
+tuo Vault. Avvisa con `bootstrap.rules_newer`, nominando le regole mancanti, dando le righe da aggiungere e stampando il comando che salva il tuo file come `AGENTS.before-core.md`, prende l'`AGENTS.md`
 del motore (in `instructions/`) con il suo elenco di regole, e ti lascia rimettere le tue righe. Il motore non sovrascrive mai il tuo file.
 
 ## Skill che aiutano

@@ -1,6 +1,8 @@
 // Il patto fra pannello e worker, scritto una volta sola: entrambi leggono questo file.
 import type {
   Aggiornamenti,
+  ExposureInput,
+  Gateway,
   McpAddInput,
   OrcaPrep,
   RemoveInput,
@@ -25,9 +27,9 @@ export type LocaleInput = { locale?: string }
 declare module 'orca' {
   interface PluginRequests {
     /** Versione, ultimo giro, doctor e connettori visti da ogni CLI. */
-    'stato.get': { input: LocaleInput | undefined; output: Stato }
+    'stato.get': { input: (LocaleInput & { fresh?: boolean; check?: boolean }) | undefined; output: Stato }
     /** Un solo elenco di server e skill, con le CLI in colonna. */
-    'strumenti.get': { input: LocaleInput | undefined; output: Strumenti }
+    'strumenti.get': { input: (LocaleInput & { fresh?: boolean; details?: boolean }) | undefined; output: Strumenti }
     /** Chiede al motore, a vuoto, cosa cambierebbe: non scrive niente. */
     'interruttore.prova': { input: ToggleInput & LocaleInput; output: ToggleResult }
     /** Lo fa davvero: parte solo dopo il sì della persona. */
@@ -40,6 +42,12 @@ declare module 'orca' {
     'mcp.add.dry': { input: McpAddInput & LocaleInput; output: RemoveResult }
     /** Aggiunge un server MCP all'elenco del motore. */
     'mcp.add.apply': { input: McpAddInput & LocaleInput; output: RemoveResult }
+    /** I server dietro lazy-mcp: uso su questa macchina, chiavi mancanti per nome, strumenti noti. Non avvia niente. */
+    'gateway.get': { input: (LocaleInput & { fresh?: boolean }) | undefined; output: Gateway }
+    /** Chiede al motore cosa cambierebbe spostando un server tra gateway e montaggio diretto. */
+    'mcp.exposure.dry': { input: ExposureInput & LocaleInput; output: RemoveResult }
+    /** Sposta il server: parte solo dopo il sì della persona. */
+    'mcp.exposure.apply': { input: ExposureInput & LocaleInput; output: RemoveResult }
     'skill.add.dry': { input: SkillAddInput & LocaleInput; output: SkillResult }
     'skill.add.apply': { input: SkillAddInput & LocaleInput; output: SkillResult }
     'skill.remove.dry': { input: RemoveInput & LocaleInput; output: SkillResult }

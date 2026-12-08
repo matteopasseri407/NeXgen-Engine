@@ -35,9 +35,7 @@ def _register_utilities(sub) -> None:
     q.add_argument("path", help=t("Folder path to open"))
     q.set_defaults(func=cmd_open)
 
-    q = tsub.add_parser("chrome")
-    q.add_argument("args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
-    q.set_defaults(func=_retired_verb("chrome", RETIRED_TOOL_VERBS))
+    _register_retired(tsub, RETIRED_TOOL_VERBS)
 
     _register_update_notifier(tsub)
     p.set_defaults(func=lambda a: _usage(p))
@@ -59,12 +57,22 @@ RETIRED_VERBS: dict[str, str] = {
     "quota": "The 'quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.",
     "models": "The 'models' verb was removed in NeXgen Engine 4.0: Orca lists the models.",
     "openclaw": "The 'openclaw' verb was removed in NeXgen Engine 4.0, and nothing replaces it: the engine no longer sets OpenClaw up, and still serves its MCP servers, skills and instructions on every sync.",
+    "usage": "The 'usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.",
+    "bootstrap-alerts": "The 'bootstrap-alerts' verb was removed in NeXgen Engine 4.0, and nothing replaces it: nothing called it.",
 }
 
 
 #: The same, for the verbs that lived under `nexgen tool`.
 RETIRED_TOOL_VERBS: dict[str, str] = {
     "chrome": "The 'chrome' verb was removed: the browser now attaches to your own Chrome through the Playwright Extension (see docs/browser.md).",
+    "quota": "The 'tool quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.",
+    "usage": "The 'tool usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.",
+}
+
+
+#: And for the one that lived under `nexgen mcp`.
+RETIRED_MCP_VERBS: dict[str, str] = {
+    "bridge": "The 'mcp bridge' verb was removed in NeXgen Engine 4.0, and nothing replaces it: each CLI starts its own MCP servers.",
 }
 
 
@@ -74,10 +82,15 @@ def _register_retired_verbs(sub) -> None:
     No `help`, so argparse keeps them out of the verb listing: `release` uses the same door when the maintainer
     tools are not registered. `help=argparse.SUPPRESS` would print `==SUPPRESS==` beside them instead.
     """
-    for verb in RETIRED_VERBS:
+    _register_retired(sub, RETIRED_VERBS)
+
+
+def _register_retired(sub, table: dict[str, str]) -> None:
+    """One parser per retired verb of `table`, under whichever group it used to live in."""
+    for verb in table:
         parser = sub.add_parser(verb)
         parser.add_argument("args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
-        parser.set_defaults(func=_retired_verb(verb))
+        parser.set_defaults(func=_retired_verb(verb, table))
 
 
 def _retired_verb(verb: str, table: dict[str, str] | None = None):
@@ -105,6 +118,7 @@ def _register_mcp_block(sub) -> None:
     from nexgen_core.cli.update_cmds import register_update
 
     register_update(msub, "mcp")
+    _register_retired(msub, RETIRED_MCP_VERBS)
 
 
 def _register_mcp_add(msub) -> None:
@@ -169,7 +183,16 @@ def _register_mcp_inspection(msub) -> None:
 
     a = msub.add_parser("plan", help=t("Read-only: which server is mounted directly, behind the gateway, or absent, per CLI, and why"))
     a.add_argument("--json", action="store_true", help=t("Machine-readable output"))
+    a.add_argument("--inside", action="store_true",
+                   help=t("Instead: the servers behind the gateway, one line each, with their use on this machine"))
     a.set_defaults(func=cmd_mcp_plan)
+
+    a = msub.add_parser("exposure", help=t("Mount a server directly (eager) or serve it through the gateway (lazy)"))
+    a.add_argument("name", help=t("Server name in the manifest"))
+    a.add_argument("exposure", choices=["eager", "lazy"], help=t("eager or lazy"))
+    machine_out.add_write_options(a)
+    switch.add_no_sync(a)
+    a.set_defaults(func=cmd_mcp_exposure)
 
     a = msub.add_parser("target", help=t("Turn one server on or off for one CLI, in the manifest"))
     a.add_argument("name", help=t("Server name in the manifest"))
@@ -277,7 +300,8 @@ def cmd_mcp_add(args) -> int:
     )
     listed = [name.strip() for name in str(args.targets or "all").split(",") if name.strip()]
     only = listed[0] if len(listed) == 1 and listed[0] != "all" else None
-    payload = {"name": args.name, "changed": code == 0 and not dry, "dry_run": dry, "message": message} if code == 0 else None
+    # In a preview `changed` means "would change", as it does for `mcp remove` and the skill commands.
+    payload = {"name": args.name, "changed": True, "dry_run": dry, "message": message} if code == 0 else None
     return switch.settle(
         args, code, message, payload, lambda: apply_change.align_mcp(only),
         what=t("the connectors of {who}", who=only or t("every assistant")),
@@ -286,9 +310,21 @@ def cmd_mcp_add(args) -> int:
 
 
 def cmd_mcp_plan(args) -> int:
-    from nexgen_core import mcp_plan
+    from nexgen_core import mcp_inside, mcp_plan
 
-    return mcp_plan.main(as_json=getattr(args, "json", False))
+    view = mcp_inside if getattr(args, "inside", False) else mcp_plan
+    return view.main(as_json=getattr(args, "json", False))
+
+
+def cmd_mcp_exposure(args) -> int:
+    from nexgen_core.mcp_exposure import set_server_exposure
+
+    code, message, payload = set_server_exposure(args.name, args.exposure, dry_run=getattr(args, "dry_run", False))
+    return switch.settle(
+        args, code, message, payload, lambda: apply_change.align_mcp(None),
+        what=t("the connectors of every assistant"),
+        error_remedy=t("See the server names with 'nexgen mcp plan', then run the command again."),
+    )
 
 
 def cmd_mcp_target(args) -> int:

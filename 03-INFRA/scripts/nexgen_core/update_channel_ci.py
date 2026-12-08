@@ -13,6 +13,7 @@ import subprocess
 import urllib.error
 import urllib.request
 
+from nexgen_core.processes import no_window_kwargs
 from nexgen_core.update_channel_errors import ChannelError
 
 
@@ -50,6 +51,7 @@ def api_get(u, path: str) -> dict:
             [gh, "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=u.API_TIMEOUT_SECONDS, check=False,
             stdin=subprocess.DEVNULL, env={**os.environ, **u.NONINTERACTIVE_ENV},
+            **no_window_kwargs(),
         )
         if done.returncode == 0:
             return u._parse_json(done.stdout)

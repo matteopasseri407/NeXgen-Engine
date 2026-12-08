@@ -56,6 +56,84 @@ MESSAGES: dict[str, str] = {
     "This is how an alert from the engine looks on this screen.":
         "Ecco come appare un avviso del motore su questo schermo.",
 
+    # --- Quello che la 4.0 ha ritirato e un aggiornamento toglie o nomina --
+    'OpenClaw: removed the hourly job {name}, which ran a command the engine no longer has':
+        'OpenClaw: tolto il job orario {name}, che lanciava un comando che il motore non ha più',
+    "OpenClaw: removed the engine's old plugin from {path}; restart the OpenClaw gateway if it is running":
+        'OpenClaw: tolto il vecchio plugin del motore da {path}; se il gateway di OpenClaw è acceso, riavvialo',
+    "OpenClaw: removed the engine's old plugin folder {path}":
+        'OpenClaw: tolta la vecchia cartella del plugin del motore {path}',
+    'Could not remove what an older version left for {name} ({error})':
+        'Non sono riuscito a togliere quello che una versione vecchia ha lasciato per {name} ({error})',
+    "{path} does not say it is the engine's plugin, so it was left in place":
+        "{path} non risulta essere il plugin del motore, quindi è rimasto dov'è",
+    "If you did not put it there, delete {path} and its 'nexgen' lines under plugins in {config}.":
+        "Se non l'hai messo tu, cancella {path} e le sue righe 'nexgen' sotto plugins in {config}.",
+    '{path} could not be read, so the old plugin was not removed':
+        '{path} non si legge, quindi il vecchio plugin non è stato tolto',
+    "Remove 'nexgen' from plugins.allow and plugins.entries in {config}, then run 'nexgen sync'.":
+        "Togli 'nexgen' da plugins.allow e plugins.entries in {config}, poi lancia 'nexgen sync'.",
+    'the old NeXgen plugin is still installed':
+        'il vecchio plugin di NeXgen è ancora installato',
+    "Run 'nexgen sync', then restart the OpenClaw gateway.":
+        "Lancia 'nexgen sync', poi riavvia il gateway di OpenClaw.",
+    'the hourly job {name} could not be removed ({reason})':
+        'il job orario {name} non è stato tolto ({reason})',
+    "Run 'openclaw cron list --all', then 'openclaw cron rm <id>' for the job {name}.":
+        "Lancia 'openclaw cron list --all', poi 'openclaw cron rm <id>' per il job {name}.",
+    'OpenClaw still carries pieces of an older NeXgen: {items}.':
+        'OpenClaw ha ancora pezzi di un NeXgen vecchio: {items}.',
+    'OpenClaw carries nothing from an older NeXgen':
+        'OpenClaw non ha niente di un NeXgen vecchio',
+    'Alerts have a webhook to go to':
+        'Gli avvisi hanno un webhook a cui andare',
+    'Set {name} to your webhook address as an environment variable of this user (Linux: a line in ~/.config/environment.d/nexgen.conf; Windows: setx), then sign in again.':
+        "Metti in {name} l'indirizzo del tuo webhook, come variabile d'ambiente di questo utente (Linux: una riga in ~/.config/environment.d/nexgen.conf; Windows: setx), poi rientra nella sessione.",
+    '{names} still set, but the engine no longer sends to Telegram and there is no webhook.':
+        "{names} ancora impostate, ma il motore non manda più a Telegram e non c'è un webhook.",
+    'Alerts from this machine reach nobody: it has no webhook and no desktop.':
+        'Gli avvisi di questa macchina non arrivano a nessuno: non ha né webhook né desktop.',
+    'Alerts show on this desktop':
+        'Gli avvisi compaiono su questo desktop',
+    'An older NeXgen server install left a sudo grant in {path}: some docker, apt, systemctl and journalctl commands still run as root without a password.':
+        'Una vecchia installazione server di NeXgen ha lasciato un permesso sudo in {path}: alcuni comandi docker, apt, systemctl e journalctl girano ancora come root senza password.',
+    'Remove it yourself: sudo rm {path}':
+        'Toglilo tu: sudo rm {path}',
+    'Claude Code: removed the old NeXgen plugin, which registered the guard, servers and skills twice':
+        'Claude Code: tolto il vecchio plugin di NeXgen, che registrava due volte guardia, server e skill',
+    'Claude Code may still load the old NeXgen plugin, so the guard, servers and skills run twice.':
+        'Claude Code potrebbe ancora caricare il vecchio plugin di NeXgen: guardia, server e skill girano due volte.',
+    "Run 'nexgen sync'. If this line stays, run: {commands}; then delete {path}.":
+        "Lancia 'nexgen sync'. Se la riga resta, lancia: {commands}; poi cancella {path}.",
+    "The 'usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.":
+        "Il comando 'usage' è stato tolto in NeXgen Engine 4.0: consumo e spesa dei piani li mostra Orca.",
+    "The 'bootstrap-alerts' verb was removed in NeXgen Engine 4.0, and nothing replaces it: nothing called it.":
+        "Il comando 'bootstrap-alerts' è stato tolto in NeXgen Engine 4.0 e niente lo sostituisce: non lo chiamava nessuno.",
+    "The 'tool quota' verb was removed in NeXgen Engine 4.0: Orca shows the provider quotas.":
+        "Il comando 'tool quota' è stato tolto in NeXgen Engine 4.0: le quote dei provider le mostra Orca.",
+    "The 'tool usage' verb was removed in NeXgen Engine 4.0: Orca shows plan usage and spend.":
+        "Il comando 'tool usage' è stato tolto in NeXgen Engine 4.0: consumo e spesa dei piani li mostra Orca.",
+    "The 'mcp bridge' verb was removed in NeXgen Engine 4.0, and nothing replaces it: each CLI starts its own MCP servers.":
+        "Il comando 'mcp bridge' è stato tolto in NeXgen Engine 4.0 e niente lo sostituisce: ogni CLI avvia i suoi server MCP.",
+    "The 'local sup' verb was removed in NeXgen Engine 4.0: use Orca to supervise workers.":
+        "Il comando 'local sup' è stato tolto in NeXgen Engine 4.0: per sorvegliare i worker usa Orca.",
+    'Removed the old update notice from {path} (a copy of the file is beside it)':
+        "Tolto il vecchio avviso di aggiornamento da {path} (accanto c'è una copia del file)",
+    'Every new shell still starts the engine for the retired update notice: {paths}.':
+        "Ogni nuova shell avvia ancora il motore per l'avviso di aggiornamento ritirato: {paths}.",
+    "Delete the lines that run 'nexgen tool update-notifier' from those files.":
+        "Cancella da quei file le righe che lanciano 'nexgen tool update-notifier'.",
+    'Removed state files of retired features: {names}':
+        'Tolti i file di stato di funzioni ritirate: {names}',
+    "Recorded this machine's role as workstation: '{role}' no longer exists":
+        "Il ruolo di questa macchina ora è workstation: '{role}' non esiste più",
+    'The MCP server {names} still starts {wrapper}, which no longer exists.':
+        'Il server MCP {names} avvia ancora {wrapper}, che non esiste più.',
+    "In {path}, replace its command and args with: {command} (see docs/browser.md), then run 'nexgen sync'.":
+        "In {path} sostituisci il suo command e i suoi args con: {command} (vedi docs/it/browser.md), poi lancia 'nexgen sync'.",
+    'Removed {path}: it pointed at a script that no longer exists':
+        'Tolto {path}: puntava a uno script che non esiste più',
+
     # --- Chiedere una notifica di prova -------------------------------------
     "Show me what an alert looks like on this screen":
         "Mostrami come appare un avviso su questo schermo",
@@ -149,6 +227,7 @@ MESSAGES: dict[str, str] = {
     'List everything that was checked': 'Elenca tutto ciò che è stato controllato',
     'Also treat undetermined results as failures': 'Tratta come guasto anche ciò che non si può verificare',
     'Output in JSON format': 'Output in formato JSON',
+    'With --json: skip the machine check, for a quick read': 'Con --json: salta il controllo della macchina, per una lettura veloce',
     'A one-line summary': 'Una riga di riepilogo',
     'Apply the available automatic remedies': 'Applica i rimedi automatici disponibili',
     'Update the engine, with confirmation': 'Aggiorna il motore, con conferma',
@@ -354,6 +433,7 @@ MESSAGES: dict[str, str] = {
     "cannot read the manifest ({error}); fix it first": "non riesco a leggere il manifest ({error}); sistemalo prima",
     "'{name}' is retired: it is not in the manifest": "'{name}' e' ritirato: non sta nel manifest",
     "no server named '{name}' in the manifest": "nessun server chiamato '{name}' nel manifest",
+    "'{name}' would stay off even when enabled; fix its entry in the manifest by hand": "'{name}' resterebbe spento anche abilitato; correggi la sua voce nel manifest a mano",
     "'{name}' is not a server entry; fix the manifest by hand": "'{name}' non e' una voce di server; correggi il manifest a mano",
     "'{name}' is already {state} for {cli}: nothing written.": "'{name}' e' gia' {state} per {cli}: non ho scritto niente.",
     "dry run (nothing written): '{name}' would be {state} for {cli} (targets: {targets}).": "prova a vuoto (non ho scritto niente): '{name}' sarebbe {state} per {cli} (destinazioni: {targets}).",
@@ -608,8 +688,8 @@ MESSAGES: dict[str, str] = {
     "Check the vault structure (03-INFRA/agent-universal-layer/instructions/).": "Controlla la struttura del vault (03-INFRA/agent-universal-layer/instructions/).",
     "The mandatory rules file required-rules.txt is not present.": "Il file delle regole obbligatorie required-rules.txt non è presente.",
     "Restore required-rules.txt next to AGENTS.md.": "Ripristina required-rules.txt accanto ad AGENTS.md.",
-    "{count} required invariant rule(s) missing from the AGENTS.md bootstrap (unintended drift).": "{count} regola/e invariante/i richiesta/e assente/i dal bootstrap AGENTS.md (drift non voluto).",
-    "Restore the missing rules in AGENTS.md: {rules}": "Riporta le regole mancanti in AGENTS.md: {rules}",
+    "{count} required invariant rule(s) missing from the AGENTS.md bootstrap (unintended drift): {rules}": "{count} regola/e invariante/i richiesta/e assente/i dal bootstrap AGENTS.md (drift non voluto): {rules}",
+    "Add to {path}: {lines}": "Aggiungi a {path}: {lines}",
     "All mandatory invariant rules are present in AGENTS.md": "Tutte le regole invarianti obbligatorie sono presenti in AGENTS.md",
     "Could not read the bootstrap or the rules: {error}": "Non riesco a leggere il bootstrap o le regole: {error}",
     "Save reminders are off (save_reminders: false in the permission manifest).": "I promemoria di salvataggio sono spenti (save_reminders: false nel manifest dei permessi).",
@@ -620,10 +700,18 @@ MESSAGES: dict[str, str] = {
     "{cli}: the save reminder is registered for {events}.": "{cli}: il promemoria di salvataggio è registrato per {events}.",
     "codex: no SessionStart briefing hook in this CLI; PreCompact and Stop are wired for save reminders.": "codex: nessun gancio SessionStart per il riepilogo in questa CLI; sono agganciati PreCompact e Stop per i promemoria.",
     "antigravity: SessionStart runs on new sessions only (not on --resume), and this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save reminders.": "antigravity: SessionStart gira solo sulle sessioni nuove (non su --resume), e questa CLI non ha l'evento PreCompact (compattazione); sono agganciati SessionStart e Stop per i promemoria.",
+    "dsh: its hook bridge has no PreCompact (compaction) event; SessionStart and Stop are wired in the "
+    "profiles that have the bridge, and SessionStart may miss the first request.":
+        "dsh: il suo ponte per i ganci non ha l'evento PreCompact (compattazione); SessionStart e Stop sono "
+        "collegati nei profili che hanno il ponte, e SessionStart può non arrivare alla prima richiesta.",
     "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.": "opencode: nessun gancio SessionStart o Stop in questa CLI; è agganciata solo la compattazione per i promemoria.",
     "Could not compare the Vault's AGENTS.md with the rules this engine ships.": "Non riesco a confrontare l'AGENTS.md del Vault con le regole che il motore spedisce.",
     "The Vault's AGENTS.md has every rule this engine ships.": "L'AGENTS.md del Vault ha tutte le regole che il motore spedisce.",
-    "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md: it keeps its own copy.": "{count} regole che il motore spedisce mancano nell'AGENTS.md del tuo Vault: tiene una copia propria.",
+    "{count} rule(s) this engine ships are missing from your Vault's AGENTS.md, which keeps its own copy: {rules}": "{count} regole che il motore spedisce mancano nell'AGENTS.md del tuo Vault, che tiene una copia propria: {rules}",
+    "the Vault cannot reach {remote}: {error}": "il Vault non raggiunge {remote}: {error}",
+    "the Vault cannot be compared with {remote}: {error}": "il Vault non si può confrontare con {remote}: {error}",
+    "the Vault has {ahead} commit(s) of its own and {remote} has {behind} it lacks: run 'nexgen vault push' first": "il Vault ha {ahead} commit propri e {remote} ne ha {behind} che mancano: lancia prima 'nexgen vault push'",
+    "Nothing was installed: {problem}. Then run 'nexgen update' again.": "Non è stato installato niente: {problem}. Poi rilancia 'nexgen update'.",
     "Take the engine's new core and keep your own file beside it: {command}  Then put your own lines from AGENTS.before-core.md back into AGENTS.md and run nexgen doctor. The engine never rewrites your file.": "Prendi il nuovo nucleo del motore e tieni il tuo file accanto: {command}  Poi rimetti in AGENTS.md le tue righe da AGENTS.before-core.md e lancia nexgen doctor. Il motore non riscrive mai il tuo file.",
     "MCP manifest missing, could not check the tokens.": "Manifest MCP assente, non è stato possibile verificare i token.",
     "Tokens required by active MCP HTTP servers are missing from the environment: {tokens}": "Token richiesti dai server HTTP MCP attivi assenti dall'ambiente: {tokens}",
@@ -1140,6 +1228,13 @@ MESSAGES: dict[str, str] = {
         "Alcuni comandi dell'engine puntano a un engine che non c'è più: {commands}",
     "Run 'nexgen init' from the engine you want to use: it rewrites every launcher.":
         "Esegui 'nexgen init' dall'engine che vuoi usare: riscrive tutti i launcher.",
+    "Windows tasks and launchers are checked on Windows only.":
+        "Attività e launcher di Windows si controllano solo su Windows.",
+    "Old-form engine tasks or launchers, which can open a console window: {names}":
+        "Attività o launcher dell'engine nella forma vecchia, che possono aprire una finestra di console: {names}",
+    "Run 'nexgen sync': it rewrites them.": "Esegui 'nexgen sync': li riscrive.",
+    "{name} (a second start at sign-in)": "{name} (un secondo avvio all'accesso)",
+    "Engine tasks and launchers are in the current form.": "Attività e launcher dell'engine sono nella forma attuale.",
     'Every engine command points at an engine that exists ({count} checked)':
         "Ogni comando dell'engine punta a un engine che esiste ({count} controllati)",
     "The units' engine folder is checked on Linux/systemd only; not checked here.":
@@ -1696,12 +1791,119 @@ MESSAGES: dict[str, str] = {
         "Questa installazione non ha la cartella del plugin di Orca.",
     "Orca asks the person to approve it.":
         "Orca chiede alla persona di approvarlo.",
+    "Orca runs panel {installed}, this engine ships {shipped}.":
+        "Orca ha il pannello {installed}, questo motore spedisce il {shipped}.",
+    "Orca runs the panel this engine ships.":
+        "Orca ha il pannello che questo motore spedisce.",
+    "Run it yourself, Orca may ask you to approve it: {command}":
+        "Lancialo tu, Orca può chiederti di approvarlo: {command}",
     "No screen here.":
         "Qui non c'è uno schermo.",
     "Preparing Orca for this machine":
         "Preparare Orca su questa macchina",
     "List the steps that prepare Orca here, with their state and who runs each":
         "Elenca i passi che preparano Orca qui, con lo stato e chi li lancia",
+    # --- nexgen orca clean ----------------------------------------------
+    'every commit is already in {ref} as a patch':
+        'ogni commit è già in {ref} come patch',
+    'its head is already in {ref}':
+        'la sua testa è già in {ref}',
+    'git could not compare it with {ref}':
+        'git non è riuscito a confrontarlo con {ref}',
+    '{count} commit(s) are not in {ref}':
+        '{count} commit non sono in {ref}',
+    'it has a merge commit that is not in {ref}':
+        'ha un commit di unione che non è in {ref}',
+    'not a git checkout':
+        'non è un checkout git',
+    'it is the main checkout of its repository':
+        'è il checkout principale del suo repository',
+    'it holds the {branch} branch':
+        'ha il ramo {branch}',
+    'git status failed':
+        'git status è fallito',
+    '{count} file(s) not committed':
+        '{count} file non salvati in un commit',
+    'git could not list its ignored files':
+        'git non è riuscito a elencare i file ignorati',
+    'ignored files would be lost: {names}':
+        'si perderebbero file ignorati: {names}',
+    'no integration branch to compare with (name it with --into)':
+        'nessun ramo di integrazione con cui confrontare (indicalo con --into)',
+    'a folder workspace, never removed here':
+        'è un workspace di cartella, qui non si toglie mai',
+    'the main workspace, never removed here':
+        'è il workspace principale, qui non si toglie mai',
+    'it lives on another computer: run this there':
+        'sta su un altro computer: lancia il comando lì',
+    'it is pinned':
+        'è fissato',
+    'its folder is not on this computer':
+        'la sua cartella non è su questo computer',
+    'this command is running inside it':
+        'questo comando sta girando lì dentro',
+    'its path has characters the Orca launcher cannot take: remove it from the app':
+        "il percorso ha caratteri che il comando orca non regge: toglilo dall'app",
+    'Orca no longer lists it':
+        'Orca non lo elenca più',
+    'Orca answered, but the folder is still there':
+        "Orca ha risposto, ma la cartella c'è ancora",
+    "'orca {command}' did not answer: {said}":
+        "'orca {command}' non ha risposto: {said}",
+    "'orca {command}' returned only part of its list.":
+        "'orca {command}' ha restituito solo una parte dell'elenco.",
+    'a worker still has its terminal open in it':
+        'un worker ha ancora il suo terminale aperto lì',
+    'the running processes could not be checked: {why}':
+        'non è stato possibile controllare i processi in corso: {why}',
+    'running processes use its folder: {names}':
+        'processi in corso usano la sua cartella: {names}',
+    "somebody used a finished worker's chat after Orca released it":
+        "qualcuno ha usato la chat di un worker concluso dopo che Orca l'aveva rilasciato",
+    'it is the workspace open in Orca right now':
+        'è il workspace aperto in Orca in questo momento',
+    'its content is identical to commit {commit} of {ref}':
+        'il suo contenuto è identico al commit {commit} di {ref}',
+    "'orca {command}' answered in a form this version cannot read.":
+        "'orca {command}' ha risposto in una forma che questa versione non sa leggere.",
+    'an agent is open in it':
+        "c'è un agente aperto",
+    'Orca cannot say what one of its terminals is running':
+        'Orca non sa dire cosa gira in uno dei suoi terminali',
+    '; its {count} plain terminal(s) close with it':
+        '; con lui si chiudono {count} terminali senza agente',
+    'Orca is not installed here, so there are no workspaces to tidy.':
+        'Orca qui non è installato, quindi non ci sono workspace da sparecchiare.',
+    'Removed':
+        'Tolti',
+    'Orca refused':
+        'Rifiutati da Orca',
+    'Can be removed':
+        'Si possono togliere',
+    'Staying':
+        'Restano',
+    'Orca lists no workspace here.':
+        'Orca qui non elenca nessun workspace.',
+    "Open Orca on this computer, then run 'nexgen orca clean' again.":
+        "Apri Orca su questo computer, poi rilancia 'nexgen orca clean'.",
+    'Their branches are all still there.':
+        'I loro rami ci sono ancora tutti.',
+    'Nothing was removed. To remove those that can go: nexgen orca clean --apply':
+        'Non ho tolto niente. Per togliere quelli che si possono togliere: nexgen orca clean --apply',
+    'Orca did not remove every workspace.':
+        'Orca non ha tolto tutti i workspace.',
+    "Read the reason of each refused entry, then run 'nexgen orca clean' again.":
+        "Leggi il motivo di ogni voce rifiutata, poi rilancia 'nexgen orca clean'.",
+    'git fetch failed, so the comparison used what was already downloaded.':
+        'git fetch è fallito, quindi il confronto ha usato quello che era già scaricato.',
+    'List the finished workspaces that can go; --apply removes them':
+        'Elenca i workspace finiti che si possono togliere; --apply li toglie',
+    'Remove the workspaces that are safe to remove, one at a time':
+        'Toglie uno alla volta i workspace che si possono togliere senza rischi',
+    'The integration branch to compare with (default: origin/developer, else the default branch)':
+        'Il ramo di integrazione con cui confrontare (di norma origin/developer, altrimenti il ramo predefinito)',
+    'Prepare Orca on this machine, or tidy away finished workspaces':
+        'Prepara Orca su questa macchina, o sparecchia i workspace finiti',
     # --- nexgen update: i passi ---------------------------------------------
     "Reading the release list and its notes": "Leggo l'elenco delle versioni e le note",
     "Checking the machine before the update": "Controllo la macchina prima dell'aggiornamento",
@@ -1710,6 +1912,12 @@ MESSAGES: dict[str, str] = {
     "Aligning this machine with {target} (nexgen sync)": "Allineo questa macchina a {target} (nexgen sync)",
     "Rebuilding the server stacks this release moved": "Ricostruisco i servizi del server che questa versione ha toccato",
     "Checking the machine after the update": "Controllo la macchina dopo l'aggiornamento",
+    "{target} is installed, with no record that this machine finished aligning with it: running that once now.":
+        "{target} è installata, ma non risulta che questa macchina abbia finito di allinearsi: lo faccio adesso, una volta sola.",
+    "This machine is aligned with {target}; the doctor still reports {count} failures: run 'nexgen doctor'.":
+        "Questa macchina è allineata a {target}; il doctor segnala ancora {count} guasti: lancia 'nexgen doctor'.",
+    "This machine is aligned with {target}: the doctor reports no failures.":
+        "Questa macchina è allineata a {target}: il doctor non segnala guasti.",
     "A step ran out of time. If this machine is only slow, run it again with {env}=3 (every limit three times longer); otherwise find what '{step}' was waiting for.":
         "Un passo ha superato il tempo concesso. Se questa macchina è solo lenta, rilancia con {env}=3 (ogni limite tre volte più lungo); altrimenti scopri che cosa aspettava il passo '{step}'.",
     "Run 'nexgen doctor' to see what is wrong, then run 'nexgen update --yes' again.":
@@ -2148,8 +2356,6 @@ MESSAGES: dict[str, str] = {
         'Accendi o spegni un server o una skill per un assistente',
     'See the team of bots here, and propose the missing ones':
         'Guarda la squadra di bot qui e proponi quelli che mancano',
-    'List the steps that prepare Orca on this machine':
-        'Elenca i passi che preparano Orca su questa macchina',
     'Publish the work saved in the Vault':
         'Pubblica il lavoro salvato nel Vault',
     'Say which keys are missing, by name (never a value)':
@@ -2421,6 +2627,8 @@ MESSAGES: dict[str, str] = {
     "dry run (nothing written): skill '{name}' would be removed from the skills manifest.": "prova a vuoto (non ho scritto niente): la skill '{name}' sarebbe tolta dal manifest delle skill.",
     "cannot find the block of '{name}' in the skills manifest; remove it by hand.": "non trovo il blocco di '{name}' nel manifest delle skill: toglilo a mano.",
     "skill '{name}' removed from the skills manifest. Backup: {backup}.": "skill '{name}' tolta dal manifest delle skill. Backup: {backup}.",
+    "The folder stays ({path}): delete it yourself if you do not need it.":
+        "La cartella resta ({path}): cancellala tu se non ti serve.",
     'I could not check it properly: it stays where it is and I will try again by myself.':
         'Non sono riuscita a controllare bene: resta fermo, ci riprovo da sola.',
     'Nothing new: it stays where it is.':
@@ -2512,10 +2720,20 @@ MESSAGES: dict[str, str] = {
     "{cli_name} does not load the canonical rules.":
         "Sposta altrove le tue righe e lascia che 'nexgen sync' colleghi {canon}, oppure tieni questo file e "
         "accetta che {cli_name} non carichi le regole canoniche.",
-    "DeepSeek Harness 0.2.2 ships no hook the engine can register: its Claude Code hook bridge is an optional "
-    "package that the app does not install, so the engine registers none: save by hand at the end of a session":
-        "DeepSeek Harness 0.2.2 non ha un gancio che il motore possa registrare: il suo ponte per i ganci di Claude "
-        "Code è un pacchetto opzionale che l'app non installa, quindi il motore non ne registra: salva a mano a fine sessione",
+    "linked in {profiles}": "collegati in {profiles}",
+    "not linked yet in {profiles} ('nexgen sync' links them)":
+        "non ancora collegati in {profiles} (li collega 'nexgen sync')",
+    "no hook bridge in {profiles}, so save by hand there: it is an optional package, add it with "
+    "'dsh plugin --profile <name> add {package}@<v> {protocol}@<v>' (<v> is what 'dsh --version' prints), "
+    "then 'nexgen sync'":
+        "nessun ponte per i ganci in {profiles}, quindi lì salva a mano: è un pacchetto opzionale, aggiungilo con "
+        "'dsh plugin --profile <nome> add {package}@<v> {protocol}@<v>' (<v> è quello che stampa 'dsh --version'), "
+        "poi 'nexgen sync'",
+    "any profile": "nessun profilo",
+    "[save reminders] dsh: would link them in profiles {profiles}":
+        "[save reminders] dsh: li collegherebbe nei profili {profiles}",
+    "[save reminders] dsh: would remove them from profiles {profiles}":
+        "[save reminders] dsh: li toglierebbe dai profili {profiles}",
     "served: {served}": "serviti: {served}",
     "not created yet: {missing} (served at the first sync after the harness creates them)":
         "non ancora creati: {missing} (serviti alla prima sync dopo che la harness li crea)",
@@ -2803,6 +3021,8 @@ MESSAGES: dict[str, str] = {
         'la configurazione privata non dice maintainer: true ({path})',
     "no git signing key is configured on this machine (git config user.signingkey, or the keyring's default secret key)":
         'su questa macchina non è configurata nessuna chiave di firma git (git config user.signingkey, o la chiave segreta predefinita del portachiavi)',
+    '{tool} did not answer within {seconds} seconds, so the signing key was not checked: try again':
+        '{tool} non ha risposto entro {seconds} secondi, quindi la chiave di firma non è stata controllata: riprova',
     'the signing key {key} is a listed release signer':
         'la chiave di firma {key} è tra i firmatari delle versioni',
     'the signing key {key} is not in {file} of the installed engine':
@@ -3116,4 +3336,61 @@ MESSAGES: dict[str, str] = {
     'If that is wrong, run: nexgen space grant <space> {computer}': 'Se è un errore esegui: nexgen space grant <space> {computer}',
     'This computer holds the keys of its {count} space(s), and no other': "Questo computer ha le chiavi dei suoi {count} spazi, e nessun'altra",
     'The spaces registry is not valid: {error}': 'Il registro degli spazi non è valido: {error}',
+    "No screen here: the browser now runs headless on this computer ('nexgen browser mode' changes it). Download it once: {command}": "Qui non c'è uno schermo: su questo computer il browser ora gira headless (si cambia con 'nexgen browser mode'). Scaricalo una volta: {command}",
+    'Browser mode on this computer: {mode}': 'Modo del browser su questo computer: {mode}',
+    'It keeps its sign-ins in {path}': 'Gli accessi restano in {path}',
+    "'--persistent' only applies to the headless browser.": "'--persistent' vale solo per il browser headless.",
+    "The MCP manifest has no 'playwright' server with '--extension' to turn headless.": "Il manifest MCP non ha un server 'playwright' con '--extension' da rendere headless.",
+    "Restore the engine's 'playwright' entry in the MCP manifest, then run the command again.": "Ripristina nel manifest MCP la voce 'playwright' del motore, poi rilancia il comando.",
+    'Would set the browser mode to {mode}.': 'Imposterei il modo del browser su {mode}.',
+    'Download the browser once: {command}': 'Scarica il browser una volta: {command}',
+    'Whoever can use the agent or read {path} can act with the sign-ins kept there.': "Chi può usare l'agente o leggere {path} può agire con gli accessi conservati lì.",
+    'Which browser the agent drives on this computer': "Quale browser guida l'agente su questo computer",
+    'Say or change the browser mode of this computer': 'Dice o cambia il modo del browser di questo computer',
+    'extension (your Chrome), headless (no screen, no accounts of yours) or off': 'extension (il tuo Chrome), headless (senza schermo, senza i tuoi account) o off',
+    'With headless: keep the sign-ins in a profile folder on this computer': 'Con headless: conserva gli accessi in una cartella di profilo su questo computer',
+    'The browser is set to your own Chrome through the Playwright Extension, and this computer has no screen.': 'Il browser è impostato sul tuo Chrome tramite la Playwright Extension, e questo computer non ha uno schermo.',
+    "Run 'nexgen browser mode headless' (or 'nexgen browser mode off').": "Lancia 'nexgen browser mode headless' (oppure 'nexgen browser mode off').",
+    'Instead: the servers behind the gateway, one line each, with their use on this machine': 'Invece: i server dietro il gateway, una riga ciascuno, con quanto si usano su questa macchina',
+    'Mount a server directly (eager) or serve it through the gateway (lazy)': 'Monta un server direttamente (eager) oppure lo serve attraverso il gateway (lazy)',
+    'eager or lazy': 'eager oppure lazy',
+    'use unknown': 'uso sconosciuto',
+    '{count} call(s), last {date}': 'chiamate: {count}, ultima il {date}',
+    'never used on this machine since {since}': 'mai usato su questa macchina dal {since}',
+    'loaded {count} time(s)': 'caricamenti: {count}',
+    'missing {names}': 'manca {names}',
+    '{count} tool(s)': 'strumenti: {count}',
+    'direct in {clis}, not counted there': 'diretto in {clis}, lì non si conta',
+    'on trial': 'in prova',
+    'Behind lazy-mcp: {count} server(s). Counted on this machine only, log since {since}.': 'Dietro lazy-mcp: {count} server. Conta solo questa macchina, registro dal {since}.',
+    'Behind lazy-mcp: {count} server(s). No usage log on this machine yet, so use is unknown.': "Dietro lazy-mcp: {count} server. Su questa macchina non c'è ancora un registro, quindi l'uso non si sa.",
+    'Nothing is removed from here. Mount one directly: nexgen mcp exposure <name> eager. Take one away: nexgen mcp remove <name>.': 'Da qui non si toglie niente. Per montarne uno direttamente: nexgen mcp exposure <nome> eager. Per toglierlo: nexgen mcp remove <nome>.',
+    "'{name}' must stay mounted directly: it cannot go behind the gateway.": "'{name}' deve restare montato direttamente: non può andare dietro il gateway.",
+    "'{name}' is off in every CLI: turn it on first with 'nexgen mcp target {name} --cli <cli> on'.": "'{name}' è spento in ogni CLI: prima accendilo con 'nexgen mcp target {name} --cli <cli> on'.",
+    "'{name}' was not moved, the plan would break: {why}": "'{name}' non è stato spostato, il piano si romperebbe: {why}",
+    "cannot edit '{name}' safely: its entry is not in a shape this command owns; edit it by hand.": "non posso modificare '{name}' in sicurezza: la sua voce non ha la forma che questo comando sa scrivere; modificala a mano.",
+    'Its tools will enter every session of every CLI that has it: {clis}.': 'I suoi strumenti entreranno in ogni sessione di ogni CLI che lo ha: {clis}.',
+    'Its tools will be loaded only when asked, through the gateway, in: {clis}.': 'I suoi strumenti si caricheranno solo a richiesta, dal gateway, in: {clis}.',
+    'exposure must be one of: {known}': 'exposure deve essere uno tra: {known}',
+    "'{name}' is already {exposure}: nothing written.": "'{name}' è già {exposure}: non è stato scritto niente.",
+    "dry run (nothing written): '{name}' would become {exposure}.": "prova (non è stato scritto niente): '{name}' diventerebbe {exposure}.",
+    "'{name}' is now {exposure}. Backup: {backup}.": "'{name}' ora è {exposure}. Copia di sicurezza: {backup}.",
+    'Menu entry {name} was not rewritten ({error})': 'La voce di menu {name} non è stata riscritta ({error})',
+    "Menu entry {name} now starts the browser itself, not the removed '{launcher}'; the old one is {copy}": "La voce di menu {name} ora avvia direttamente il browser, non più il comando rimosso '{launcher}'; quella vecchia è {copy}",
+    'No menu entry or shortcut points at a command the engine removed': 'Nessuna voce di menu o collegamento punta a un comando rimosso dal motore',
+    'Menu entries or shortcuts point at a command the engine removed: {files}': 'Voci di menu o collegamenti puntano a un comando rimosso dal motore: {files}',
+    'Edit each one so that it starts the program itself, or delete it.': 'Modifica ognuno perché avvii direttamente il programma, oppure cancellalo.',
+    "The retired task '{task}' is still registered in Windows.": "L'attività ritirata '{task}' è ancora registrata in Windows.",
+    'From an administrator terminal run: {command}': 'Da un terminale amministratore lancia: {command}',
+    'No recurring sync is installed here: its last run was not checked.': 'Qui non è installato nessun sync ricorrente: la sua ultima corsa non è stata controllata.',
+    'The last scheduled sync failed ({result}, exit code {code}).': "L'ultimo sync pianificato è fallito ({result}, codice di uscita {code}).",
+    "Run 'nexgen sync', and if the next run fails too read 'journalctl --user -u {unit}'.": "Lancia 'nexgen sync' e, se anche la prossima corsa fallisce, leggi 'journalctl --user -u {unit}'.",
+    'No completed sync is recorded here yet.': 'Qui non risulta ancora nessun sync completato.',
+    "Run 'nexgen sync' once, then 'nexgen doctor' again.": "Lancia 'nexgen sync' una volta, poi di nuovo 'nexgen doctor'.",
+    'No sync has completed for {hours} hours: the scheduled one is not working.': 'Nessun sync è arrivato in fondo da {hours} ore: quello pianificato non sta funzionando.',
+    'A sync completed recently, but systemd could not be asked how the scheduled one ended.': "Un sync è arrivato in fondo di recente, ma non è stato possibile chiedere a systemd com'è finito quello pianificato.",
+    'The scheduled sync ran recently and did not fail.': 'Il sync pianificato è passato di recente e non è fallito.',
+    'A drop-in replaces the command of an engine unit and is no longer needed, remove it: {paths}': "Un drop-in sostituisce il comando di un'unità del motore e non serve più, toglilo: {paths}",
+    "Delete the file, then run 'systemctl --user daemon-reload'.": "Cancella il file, poi lancia 'systemctl --user daemon-reload'.",
+    'No drop-in replaces the command of an engine unit.': "Nessun drop-in sostituisce il comando di un'unità del motore.",
 }

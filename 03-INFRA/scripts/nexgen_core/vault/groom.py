@@ -17,6 +17,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from nexgen_core import keyboard
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root, resolve_home, resolve_vault_data
@@ -114,7 +115,7 @@ def _apply_phase(
     propose_log: Path,
     engine_scripts: Path | None,
     push_if_clean: bool,
-    input_func: Callable[[str], str] = input,
+    input_func: Callable[[str], str] = keyboard.ask,
     output: Callable[[str], object] = print,
 ) -> tuple[dict | None, int]:
     """Confirm, gate, execute inside the clone, and audit. None record = early abort."""
@@ -198,7 +199,7 @@ def apply(
     engine_scripts: Path | None,
     push_if_clean: bool,
     log_path: Path | None = None,
-    input_func: Callable[[str], str] = input,
+    input_func: Callable[[str], str] = keyboard.ask,
     output: Callable[[str], object] = print,
 ) -> int:
     """Proposes, shows, confirms, and only then executes -- inside the clone."""

@@ -23,6 +23,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 # After the path shim: the CI and the release workflow run this file as a script, where `nexgen_core` is not installed.
 from nexgen_core.files import atomic_write_text  # noqa: E402
 from nexgen_core.i18n import t  # noqa: E402
+from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_checks import ci_passed  # noqa: E402
 
 #: Anchored semver, with optional prerelease and build. Anchored is the
@@ -219,6 +220,7 @@ def _preflight_version(repo: Path, problems: list[str], checked: list[str]) -> N
     tags = subprocess.run(
         ["git", "-C", str(repo), "tag", "--list", "--sort=-v:refname"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=30,
+        **no_window_kwargs(),
     ).stdout.split()
     tags = [t for t in tags if is_semver(t.lstrip("v"))]
     if tags:
@@ -289,6 +291,7 @@ def _preflight() -> int:
     leaked = subprocess.run(
         ["git", "-C", str(repo), "grep", "-l", PRIVATE_MARKER],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=60,
+        **no_window_kwargs(),
     ).stdout.split()
     if leaked:
         problems.append("private maintainer tooling reached the public tree: " + ", ".join(leaked))
@@ -298,6 +301,7 @@ def _preflight() -> int:
     baseline = subprocess.run(
         [sys.executable, str(repo / "03-INFRA" / "scripts" / "ruff_baseline_check.py")],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=300,
+        **no_window_kwargs(),
     )
     if baseline.returncode != 0:
         problems.append("the lint gate does not pass; fix the findings rather than regenerating it")
@@ -419,6 +423,7 @@ def _scan_range_command(args: argparse.Namespace) -> int:
         before_present = subprocess.run(
             ["git", "cat-file", "-e", f"{args.before}^{{commit}}"],
             capture_output=True, check=False, timeout=30,
+            **no_window_kwargs(),
         ).returncode == 0
     try:
         print(scan_range(

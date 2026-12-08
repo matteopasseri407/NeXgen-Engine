@@ -33,3 +33,13 @@ export function EngineMissing({ engine }: { engine: Engine }) {
     </Callout>
   )
 }
+
+/** Il motore c'è ma il pannello è più nuovo: una riga, con il rimedio. */
+export function EngineOutdated() {
+  const lang = langOf(env.locale)
+  return (
+    <Callout tone="warning" title={pick(lang, 'Il motore è più vecchio del pannello', 'The engine is older than this panel')}>
+      <Text size="xs">{pick(lang, 'Aggiorna NeXgen Engine: nexgen update', 'Update NeXgen Engine: nexgen update')}</Text>
+    </Callout>
+  )
+}

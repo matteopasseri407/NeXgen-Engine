@@ -107,7 +107,12 @@ export function Aggiornamenti() {
       <Text size="sm" weight="semibold">
         {pick(lang, 'Aggiornamenti', 'Updates')}
       </Text>
-      {checking && !current ? <Spinner label={pick(lang, 'Cerco aggiornamenti', 'Checking for updates')} /> : null}
+      {checking ? <Spinner label={pick(lang, 'Cerco aggiornamenti', 'Checking for updates')} /> : null}
+      <Row>
+        <Button size="xs" variant={current ? 'ghost' : undefined} disabled={checking} onPress={loadAggiornamenti}>
+          {current ? pick(lang, 'Cerca di nuovo', 'Check again') : pick(lang, 'Cerca aggiornamenti', 'Check for updates')}
+        </Button>
+      </Row>
       {current ? (
         <Stack gap="md">
           <Motore check={current.engine} lang={lang} />
@@ -229,7 +234,7 @@ function Terzi({ skills, mcp, lang }: { skills: Data['skills']; mcp: Data['mcp']
         <Callout key={what} tone="neutral" title={pick(lang, `Non riesco a controllare ${what} di terzi`, `Cannot check third-party ${what}`)}>
           <Text size="xs">
             {check.outdated
-              ? pick(lang, 'Questo motore non sa ancora farlo. Aggiornalo qui sopra, poi premi Rileggi.', 'This engine cannot do this yet. Update it above, then press Refresh.')
+              ? pick(lang, 'Questo motore non sa ancora farlo. Aggiorna NeXgen Engine: nexgen update', 'This engine cannot do this yet. Update NeXgen Engine: nexgen update')
               : check.message}
           </Text>
         </Callout>

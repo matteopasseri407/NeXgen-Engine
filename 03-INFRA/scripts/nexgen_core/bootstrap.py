@@ -33,7 +33,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import bootstrap_runtime  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import bootstrap_runtime, keyboard  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.bootstrap_desktop import (  # noqa: E402,F401 - moved out; re-exported for callers
     _EXACT_REF_RE,
     _adopted_entries,
@@ -45,6 +45,7 @@ from nexgen_core.bootstrap_desktop import (  # noqa: E402,F401 - moved out; re-e
     print_desktop_stubs,
 )
 from nexgen_core.bootstrap_secrets import _ask, wire_absorbed_secrets  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import browser_mode  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.first_run import (  # noqa: E402 - sys.path shim for cloned checkout
     align_now,
     commit_setup,
@@ -376,7 +377,7 @@ def _choose_profile(
         # doctor verdict are identical.
         profile, mode = "MINIMAL", "LOCAL-ONLY"
         print(f"\n{c['bold']}{c['cyan']}4 · " + t("Local install") + c['reset'])
-    elif not sys.stdin.isatty():
+    elif not keyboard.present():
         # Nobody to answer. Do the part that needs no answers and say plainly
         # what was skipped, and which command answers every question by default.
         note = install_launchers(root)
@@ -413,6 +414,9 @@ def _apply_setup(
     steps.append(("profile", message))
     steps.append(("remotes", write_remotes(root, profile=profile)[1]))
     steps.append(("skills", seed_skill_manifest(root)[1]))
+    browser = browser_mode.choose_headless(root)
+    if browser:
+        steps.append(("browser", browser))
 
     note = install_launchers(root)
     if note:

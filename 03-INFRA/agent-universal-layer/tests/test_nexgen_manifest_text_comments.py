@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import yaml
 
-from nexgen_core.manifest_text import set_entry_list
+from nexgen_core.manifest_text import set_entry_flag, set_entry_list
 
 TEXT = (
     "spaces:\n"
@@ -28,3 +28,9 @@ def test_a_new_field_goes_inside_the_entry_not_after_the_next_entrys_comment():
 
     assert new.index("read_only_nodes") < new.index("# about the next one")
     assert yaml.safe_load(new)["spaces"]["common"]["read_only_nodes"] == ["yes"]
+
+
+def test_a_switch_keeps_the_comment_written_beside_it():
+    text = "servers:\n  one:\n    lazy: true   # heavy\n"
+
+    assert "    lazy: false  # heavy\n" in set_entry_flag(text, "one", "lazy", False)
