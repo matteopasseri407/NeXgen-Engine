@@ -10,10 +10,6 @@ of any engine release.
 
 ## [Unreleased]
 
-### Fixed
-
-- `nexgen orca plan` keeps the `panel` step to do, and `nexgen doctor` warns, when Orca runs an older panel than the engine ships; both give the install command. The engine installs nothing.
-- `lazy-mcp` no longer answers a notification or a client's response; the error it sent to `notifications/roots/list_changed` made Antigravity close it.
 ### Changed
 
 - The gate before a push does not run a `fix` commit's tests again once they came out green on the same trees, gate rules and Python environment; refusals are always judged again.
@@ -23,6 +19,8 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen orca plan` keeps the `panel` step to do, and `nexgen doctor` warns, when Orca runs an older panel than the engine ships; both give the install command. The engine installs nothing.
+- `lazy-mcp` no longer answers a notification or a client's response; the error it sent to `notifications/roots/list_changed` made Antigravity close it.
 - A pytest run that dies without its summary no longer counts as a test failing before the fix: the gate repeats it once, then refuses and says the process was closed.
 
 ## [4.0.2] - 2026-12-08
