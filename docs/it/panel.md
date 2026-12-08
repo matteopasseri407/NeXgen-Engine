@@ -11,6 +11,9 @@ stesse cose che ti dice il bot, e usano gli stessi comandi: niente di ciò che f
 `orca-plugin/` del motore. Serve `nexgen` installato sullo stesso computer; se il pannello non lo trova, scrivi il suo
 percorso nell'impostazione del plugin "Percorso di nexgen".
 
+Un aggiornamento del motore non aggiorna il pannello dentro Orca. Se Orca ne ha uno più vecchio, il passo `panel` torna
+da fare e `nexgen doctor` avvisa, entrambi con il comando da lanciare.
+
 ## NeXgen: stato
 
 - La versione del motore, l'ultimo allineamento, il verdetto del doctor e quante voci vede ogni CLI.

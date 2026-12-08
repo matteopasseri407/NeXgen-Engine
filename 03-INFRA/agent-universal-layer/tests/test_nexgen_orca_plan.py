@@ -92,7 +92,7 @@ def test_orca_plan_recognises_the_panel_by_the_id_in_its_manifest(world, capsys,
 
 def test_orca_plan_has_no_panel_step_to_run_when_the_install_carries_no_plugin_folder(world, capsys, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr("nexgen_core.orca_plan.PLUGIN_DIRNAME", "no-such-folder")
+    monkeypatch.setattr("nexgen_core.orca_panel.PLUGIN_DIRNAME", "no-such-folder")
 
     _, out = _run(capsys, "orca", "plan", "--json")
 

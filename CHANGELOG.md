@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `nexgen orca plan` keeps the `panel` step to do, and `nexgen doctor` warns, when Orca runs an older panel than the engine ships; both give the install command. The engine installs nothing.
+
 ## [4.0.2] - 2026-12-08
 
 ### Added
