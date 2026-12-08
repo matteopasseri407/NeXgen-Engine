@@ -12,6 +12,9 @@ from typing import Any
 
 from .note_text import _hash_text
 
+#: How many changed files a refused write names before it only counts them.
+_NAMED_CHANGES = 10
+
 
 class GitMixin:
     """Git commands and commits of `VaultService`."""
@@ -27,20 +30,47 @@ class GitMixin:
         return name.startswith(".") and name.endswith(".tmp")
 
 
-    def _ensure_git_clean(self) -> None:
+    def _ensure_git_clean(self) -> str:
+        """Refuse a dirty tree, and answer the commit it was found clean on ("" before the first one).
+
+        The commit is read first: a push that lands after it makes the tree look dirty here, or makes the
+        branch move refuse in `_commit_staged`.
+        """
+        base = self._run_git_raw(["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.strip()
         # -z: NUL-separated and unquoted, so a path with spaces or accents is one entry.
-        status = self._run_git_raw(["status", "--porcelain", "-z"])
+        status = self._run_git_raw(["status", "--porcelain", "-z", "--untracked-files=all"])
         if status.returncode != 0:
             raise RuntimeError(status.stderr.strip() or "git status failed")
-        entries = [entry for entry in status.stdout.split("\0") if entry]
-        if any(not self._is_orphan_temp(entry) for entry in entries):
-            raise RuntimeError(
-                "Vault Git working tree has uncommitted changes. Nothing was written: wait for the "
-                "other writer to commit, or ask the operator to commit the vault, then retry."
-            )
+        changed: list[str] = []
+        entries = iter(entry for entry in status.stdout.split("\0") if entry)
+        for entry in entries:
+            if self._is_orphan_temp(entry):
+                continue
+            changed.append(entry[3:])
+            if "R" in entry[:2] or "C" in entry[:2]:
+                changed.append(next(entries, ""))  # a rename or copy carries its old path as one more entry
+        if changed:
+            raise RuntimeError(self._uncommitted_refusal(changed))
+        return base
 
 
-    def _commit_note(self, rel_path: str, message: str, *, action: str) -> dict[str, Any]:
+    def _uncommitted_refusal(self, changed: list[str]) -> str:
+        """Which files block the write and what to do. A file this caller may not read is never named."""
+        named = sorted({path for path in changed if self._path_allowed(path) and self._policy.can_read(path)})
+        listed = ", ".join(named[:_NAMED_CHANGES])
+        if len(named) > _NAMED_CHANGES:
+            listed += f" and {len(named) - _NAMED_CHANGES} more"
+        if len(named) < len(set(changed)):
+            listed += "; some files are not shown to this computer" if listed else "files not shown to this computer"
+        return (
+            f"Vault Git working tree has uncommitted changes in: {listed}. Nothing was written. If another "
+            "writer is at work, retry in a minute. If it stays, the person at the server looks with "
+            "'git --git-dir=<repository> --work-tree=<vault folder> status', then commits those files to keep "
+            "them or restores them to drop them; then retry."
+        )
+
+
+    def _commit_note(self, rel_path: str, message: str, *, action: str, base: str) -> dict[str, Any]:
         safe_message = self._normalize_commit_message(message)
         self._run_git(["add", "--", rel_path], check=True)
 
@@ -60,9 +90,7 @@ class GitMixin:
         if diff.returncode != 1:
             raise RuntimeError(diff.stderr.strip() or "git diff --cached failed")
 
-        _, trailers = self._policy.commit_identity(self._settings.git_author_name)
-        self._run_git(["commit", "-m", safe_message, "-m", trailers, "--", rel_path], check=True)
-        commit = self._run_git(["rev-parse", "HEAD"], check=True)
+        commit = self._commit_staged(rel_path, safe_message, base)
         current_text = (self.root / rel_path).read_text(encoding="utf-8")
         self._cached_index = None
         return {
@@ -73,6 +101,33 @@ class GitMixin:
             "content_hash": _hash_text(current_text),
             "message": safe_message,
         }
+
+
+    def _commit_staged(self, rel_path: str, message: str, base: str) -> str:
+        """Commit the index and move the branch from `base` to it, only if it is still at `base`.
+
+        `git commit` would stack the write on whatever the branch holds now, silently undoing a push that
+        landed since the note was read. The expected old value makes that a refusal.
+        """
+        _, trailers = self._policy.commit_identity(self._settings.git_author_name)
+        tree = self._run_git(["write-tree"], check=True)
+        parents = ["-p", base] if base else []
+        commit = self._run_git(["commit-tree", tree, *parents, "-m", message, "-m", trailers], check=True)
+        moved = self._run_git_raw(["update-ref", "-m", f"commit: {message}", "HEAD", commit, base])
+        if moved.returncode != 0:
+            self._abandon_write(rel_path)
+            raise RuntimeError(
+                "The vault changed while this note was being written. Nothing was written: "
+                "call read_note and retry."
+            )
+        return commit
+
+
+    def _abandon_write(self, rel_path: str) -> None:
+        """Put the one path this write touched back to what the branch holds now."""
+        self._run_git_raw(["reset", "-q", "HEAD", "--", rel_path])
+        if self._run_git_raw(["checkout", "-q", "HEAD", "--", rel_path]).returncode != 0:
+            (self.root / rel_path).unlink(missing_ok=True)
 
 
     def _normalize_commit_message(self, message: str) -> str:
@@ -113,4 +168,8 @@ class GitMixin:
             text=True, encoding="utf-8", errors="replace",
             env=env,
             timeout=30,
+            # Never the server's own input: on Windows a git that inherits a pipe being read hangs.
+            stdin=subprocess.DEVNULL,
+            # A server started without a console on Windows would open a window for every git it runs.
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )

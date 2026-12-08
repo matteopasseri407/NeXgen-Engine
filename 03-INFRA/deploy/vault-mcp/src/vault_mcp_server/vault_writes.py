@@ -1,21 +1,19 @@
 """Writes: create, append, replace a note or one section, under the access checks and the write lock.
 
 The order inside each tool is the contract: write enabled, then the path
-(`_resolve_write_path`, which holds the spaces file and the client's write
-space), then the lock, a clean tree and the compare-and-swap hash, then the
-atomic file write and the commit.
+(`_resolve_write_path`, which holds the rooms file and the client's write
+room), then the lock, a clean tree and the compare-and-swap hash, then the
+atomic file write and the commit, which moves the branch only from where the check found it.
 """
 
 from __future__ import annotations
 
-import contextlib
 import os
-import sys
 import tempfile
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from . import write_lock
 from .note_text import (
     NOTE_EXTENSIONS,
     NoteSection,
@@ -24,7 +22,7 @@ from .note_text import (
     _parse_sections,
     _prefix_matches,
 )
-from .spaces import SPACES_RELATIVE_PATH
+from .rooms import OLD_ROOMS_RELATIVE_PATH, ROOMS_RELATIVE_PATH
 
 
 class WritesMixin:
@@ -37,11 +35,11 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(note_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             if target_path.exists():
                 raise FileExistsError(f"Note already exists: {rel_path}")
             self._write_note_file(target_path, content)
-            result = self._commit_note(rel_path, message or f"vault: create {rel_path}", action="created")
+            result = self._commit_note(rel_path, message or f"vault: create {rel_path}", action="created", base=base)
             result["unresolved_links"] = self._link_advisory(content, rel_path)
             return result
 
@@ -53,7 +51,7 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(note_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             previous = target_path.read_text(encoding="utf-8") if target_path.exists() else ""
             old_hash = _hash_text(previous) if previous else None
             clean_append = self._normalize_write_content(content)
@@ -63,7 +61,7 @@ class WritesMixin:
             else:
                 new_content = clean_append
             self._write_note_file(target_path, new_content, already_validated=True)
-            result = self._commit_note(rel_path, message or f"vault: append {rel_path}", action="appended")
+            result = self._commit_note(rel_path, message or f"vault: append {rel_path}", action="appended", base=base)
             result["old_content_hash"] = old_hash
             result["unresolved_links"] = self._link_advisory(clean_append, rel_path)
             return result
@@ -85,7 +83,7 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(record.rel_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             current = target_path.read_text(encoding="utf-8")
             current_hash = _hash_text(current)
             if expected_hash.strip().lower() != current_hash:
@@ -95,7 +93,7 @@ class WritesMixin:
                     "Call read_note and retry with the content_hash it returns."
                 )
             self._write_note_file(target_path, content)
-            result = self._commit_note(rel_path, message or f"vault: update {rel_path}", action="updated")
+            result = self._commit_note(rel_path, message or f"vault: update {rel_path}", action="updated", base=base)
             result["old_content_hash"] = current_hash
             result["unresolved_links"] = self._link_advisory(content, rel_path)
             return result
@@ -121,7 +119,7 @@ class WritesMixin:
         target_path, rel_path = self._resolve_write_path(record.rel_path)
 
         with self._write_lock():
-            self._ensure_git_clean()
+            base = self._ensure_git_clean()
             current = target_path.read_text(encoding="utf-8")
             sections = _parse_sections(current)
             if not sections:
@@ -147,6 +145,7 @@ class WritesMixin:
                 rel_path,
                 message or f"vault: update section {section.text} in {rel_path}",
                 action="updated_section",
+                base=base,
             )
             result["section"] = section.heading
             result["old_section_hash"] = span_hash
@@ -184,42 +183,18 @@ class WritesMixin:
                 "Vault write tools are disabled for this MCP server (VAULT_WRITE_ENABLED is not true). "
                 "Nothing was written: use a read tool, or ask the operator to enable writes."
             )
+        client = self._policy.client()
+        if client.write == frozenset():
+            raise PermissionError(
+                f"This computer may not write here: the token of {client.id!r} is read-only. Nothing was written: "
+                "read with it, or ask the administrator for a read-write token."
+            )
 
 
-    @contextmanager
     def _write_lock(self):
-        uid_suffix = f"-{os.getuid()}" if hasattr(os, "getuid") else f"-{os.environ.get('USERNAME', 'user')}"
-        lock_path = Path(tempfile.gettempdir()) / f"vault-write{uid_suffix}.lock"
-        lock_path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(lock_path), os.O_RDWR | os.O_CREAT, 0o600)
-        try:
-            if sys.platform == "win32":
-                import msvcrt
-                try:
-                    if os.fstat(fd).st_size == 0:
-                        with contextlib.suppress(OSError):
-                            os.write(fd, b"0")
-                            os.lseek(fd, 0, os.SEEK_SET)
-                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-                except OSError:  # nexgen: allow reason="the lock is best effort when the lock file cannot be taken; the clean-tree check still refuses a concurrent write"
-                    pass
-                try:
-                    yield
-                finally:
-                    with contextlib.suppress(OSError):
-                        os.lseek(fd, 0, os.SEEK_SET)
-                        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(fd, fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    with contextlib.suppress(OSError):
-                        fcntl.flock(fd, fcntl.LOCK_UN)
-        finally:
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        # In the repository, not in /tmp: the checkout hook of a push runs on the host and has to take
+        # the same lock as this server in its container (provision-vault-repo.sh).
+        return write_lock.held(Path(self._settings.git_dir) / write_lock.LOCK_FILE_NAME)
 
 
     def _resolve_write_path(self, note_path: str) -> tuple[Path, str]:
@@ -234,8 +209,8 @@ class WritesMixin:
         candidate = Path(cleaned)
         if any(part in {"", ".", ".."} or part.startswith(".") for part in candidate.parts):
             raise ValueError("note_path cannot contain hidden, empty, current, or parent path segments")
-        if _prefix_matches(candidate.as_posix(), SPACES_RELATIVE_PATH):
-            # The spaces file is the access policy: an administrator changes it from git, never this server.
+        if any(_prefix_matches(candidate.as_posix(), name) for name in (ROOMS_RELATIVE_PATH, OLD_ROOMS_RELATIVE_PATH)):
+            # The rooms file is the access policy: an administrator changes it from git, never this server.
             # Fixed here rather than in the operator's exclusion list, so no setting can reopen it.
             raise PermissionError(
                 f"Writing to this vault path is blocked: {candidate.as_posix()} holds the access rules, which only the "
@@ -266,8 +241,8 @@ class WritesMixin:
             )
         if not self._policy.can_write(rel_path):
             raise PermissionError(
-                f"This client may not write {rel_path}: it lies outside the spaces the client may write. "
-                "Nothing was written: choose a path in a space you may write."
+                f"This client may not write {rel_path}: it lies outside the rooms the client may write. "
+                "Nothing was written: choose a path in a room you may write."
             )
 
         return resolved, rel_path

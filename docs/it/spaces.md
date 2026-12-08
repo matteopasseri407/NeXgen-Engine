@@ -55,11 +55,17 @@ resta sul server. I ruoli li scrive una persona nel file.
 
 Un bot non crea, non riceve e non mostra mai un token. Dopo aver dato un accesso, una persona:
 
-1. sul server esegue `nexgen deploy vault-mcp --space administration` per uno spazio nuovo, poi crea il token
-   del computer (`python -m vault_mcp_server.admin add --space administration --id office-3`);
-2. alla tastiera di quel computer esegue `nexgen secret set VAULT_ADMINISTRATION_URL --this-host`
-   e `nexgen secret set VAULT_ADMINISTRATION_TOKEN --this-host`;
-3. pubblica il Vault con `nexgen vault push`; il computer si allinea alla sincronizzazione successiva.
+1. pubblica il Vault con `nexgen vault push`, così il server ha il registro nuovo (un server già a spazi
+   lo accetta su `common` finché cambia solo `03-INFRA/`: [una porta sola per scrivere](vault-company-access.md));
+2. sul server esegue `nexgen deploy vault-mcp --space administration` per uno spazio nuovo, poi crea il token
+   del computer (da `03-INFRA/deploy/vault-mcp/src`:
+   `python3 -m vault_mcp_server.admin add --space administration --id office-3`);
+3. alla tastiera di quel computer esegue `nexgen secret set VAULT_ADMINISTRATION_URL --this-host`
+   e `nexgen secret set VAULT_ADMINISTRATION_TOKEN --this-host`; il computer si allinea alla sincronizzazione
+   successiva.
+
+Passando da un server già in funzione con una sola istanza: per `common` si tiene la porta su cui risponde oggi
+(8081 per lo stack di questo motore).
 
 `--this-host` conta: una chiave salvata senza è leggibile da ogni computer del Vault.
 
@@ -72,5 +78,6 @@ computer, ma il token apre lo spazio finché non viene revocato sul server. Poi 
 Un ruolo restringe quello che viene preparato, non quello che una persona a quel computer può fare a mano: il muro è
 il token di ogni spazio. La sola lettura la impone il server, con il token che dà a quel computer.
 
-Tenere alcune **cartelle** di un solo Vault per certi computer, dentro un server solo, è un altro strumento:
+Tenere alcune **cartelle** di un solo Vault per certi computer, dentro un server solo, è un altro strumento, le
+**stanze** (rooms):
 [Accessi al Vault in azienda](vault-company-access.md).

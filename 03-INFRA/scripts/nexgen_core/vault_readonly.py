@@ -67,6 +67,21 @@ def served_worktree(engine_root: Path | None = None, env: Mapping[str, str] | No
     return None
 
 
+def served_worktrees(engine_root: Path | None = None, env: Mapping[str, str] | None = None) -> list[Path]:
+    """Every checkout a vault-library serves here: the single instance's, and one per memory space.
+
+    The spaces are read from the instance files `nexgen deploy vault-mcp` leaves beside the stack's `.env`.
+    """
+    single = served_worktree(engine_root, env)
+    found = [] if single is None else [single]
+    if engine_root is not None:
+        for instance in sorted(stack_env_file(engine_root).parent.glob("spaces/*/instance.env")):
+            value = read_env_file(instance).get("VAULT_WORKTREE_DIR", "")
+            if value:
+                found.append(Path(value).expanduser())
+    return found
+
+
 def _same_path(left: Path, right: Path) -> bool:
     """Whether two paths name the same folder, without requiring it to exist."""
     try:
@@ -89,9 +104,9 @@ def readonly_reason(
     """
     if roles.declared_role(home=home, vault_root=vault_data) == roles.SERVER_ROLE:
         return t("the server role owns this machine, and its notes are written with the vault-library")
-    served = served_worktree(engine_root, env)
-    if served is not None and not _same_path(served, Path(vault_data)):
-        return t("the vault-library here serves {path}, which is another checkout", path=str(served))
+    served = served_worktrees(engine_root, env)
+    if served and not any(_same_path(path, Path(vault_data)) for path in served):
+        return t("the vault-library here serves {path}, which is another checkout", path=str(served[0]))
     return None
 
 

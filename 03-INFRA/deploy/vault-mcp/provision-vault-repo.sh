@@ -30,6 +30,7 @@ OWNER_GID="$(id -g)"
 OWNER_SPEC="${OWNER_UID}:${OWNER_GID}"
 
 command -v git >/dev/null 2>&1 || { echo "missing: git"; exit 1; }
+command -v flock >/dev/null 2>&1 || { echo "missing: flock (util-linux)"; exit 1; }
 
 # Escalation only where needed (default paths live under /opt): mirror the
 # graceful SUDO handling of bootstrap-vps.sh — root needs none, sudo if
@@ -78,10 +79,32 @@ cat > "$HOOK" <<EOF
 # every push. Failing loudly here is correct: a failed checkout means the
 # worktree is stale even though the push succeeded.
 set -euo pipefail
-GIT_WORK_TREE="$WORKTREE_DIR" GIT_DIR="$BARE_DIR" git checkout -f "$BRANCH"
+# Under the server's write lock: a checkout never lands in the middle of a note write.
+GIT_WORK_TREE="$WORKTREE_DIR" GIT_DIR="$BARE_DIR" flock "$BARE_DIR/nexgen-write.lock" git checkout -f "$BRANCH"
 EOF
 chmod +x "$HOOK"
 echo "  post-receive hook installed ($HOOK)"
+
+# --- single write door -------------------------------------------------------
+# Memory spaces only (VAULT_SINGLE_DOOR=1, set by `nexgen deploy vault-mcp`): the notes server commits
+# straight into this repository, so a push of notes comes from somewhere else and is refused.
+# VAULT_DOOR_ALLOWS (set for the `common` space: "03-INFRA/") names the one folder a push may still
+# change, so `nexgen vault push` keeps delivering the manifest and the registry. The emergency way needs
+# a shell on this server: touch nexgen-allow-push in the bare repository, push within 15 minutes,
+# remove the file. Without VAULT_SINGLE_DOOR no hook is installed or removed.
+if [ "${VAULT_SINGLE_DOOR:-}" = "1" ]; then
+  DOOR="$BARE_DIR/hooks/pre-receive"
+  cat > "$DOOR" <<HOOKHEAD
+#!/usr/bin/env bash
+# Installed by provision-vault-repo.sh: the notes of this repository are written by the vault server.
+BARE="$BARE_DIR"
+BRANCH="$BRANCH"
+ALLOWS="${VAULT_DOOR_ALLOWS:-}"
+HOOKHEAD
+  cat "$(dirname "${BASH_SOURCE[0]}")/single-door-hook.sh" >> "$DOOR"
+  chmod +x "$DOOR"
+  echo "  single write door installed ($DOOR)"
+fi
 
 # --- initial checkout --------------------------------------------------------
 # If the bare repo already has history (e.g. the workstation pushed before
