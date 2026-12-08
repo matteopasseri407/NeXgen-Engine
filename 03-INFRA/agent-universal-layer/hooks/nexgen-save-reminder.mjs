@@ -8,8 +8,8 @@
 //   precompact: one line before the context is summarized, asking the model to save what is
 //     durable and not saved yet.
 //   stop: at most once per session, two lines, and only when the session did real work (at least
-//     `threshold` tool calls) and wrote nothing to the vault. Two text searches over the transcript
-//     the CLI names in its payload decide that; no parser. A CLI that names none gets silence.
+//     `threshold` tool calls) and no vault write succeeded. The tool calls and writes in the transcript
+//     the CLI names in its payload decide that (nexgen-save-scan.mjs). A CLI that names none gets silence.
 //   DeepSeek Harness names no transcript and never says it is continuing: its own session log,
 //     read-only, says how many tools ran and whether this session was already reminded.
 //
@@ -23,9 +23,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as zlib from "node:zlib";
+import { scanHarness, scanTranscript } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
 const DEFAULT_THRESHOLD = 15;
+//: A phrase of STOP_TEXT: how a harness log shows this session was already reminded.
+const MARKER = "wrote nothing to the Vault";
 
 const COMPACT_TEXT =
   "[KnowledgeVault] Your context is about to be summarized: first save to the Vault any durable fact " +
@@ -35,53 +38,6 @@ const STOP_TEXT =
   "[KnowledgeVault] This session did substantial work and wrote nothing to the Vault: check whether it " +
   "produced a decision, a changed direction or a result that cost work, and save it to its canonical note now.\n" +
   "If nothing durable came out of it, just say so in one line.";
-
-// Tool calls, as each CLI writes them in its transcript (one JSON object per line).
-const TOOL_CALL = /"type"\s*:\s*"(?:tool_use|function_call|custom_tool_call|local_shell_call)"|"toolCall"\s*:/g;
-// A write is a call whose own `name` is a vault-library write tool: a mention in a message or
-// a list of available tools carries no `"name":` of its own beside it.
-const VAULT_WRITE = /"(?:name|tool|tool_name|toolName)"\s*:\s*"[^"]*vault-library[^"]*(?:create_note|append_note|update_note|update_section)"/;
-const WRITE_TOOLS = /^(?:create_note|append_note|update_note|update_section)$/;
-const AGY_NON_TOOL_STEPS = new Set(["USER_INPUT", "SYSTEM_MESSAGE", "GENERIC"]);
-
-function unquote(value) {
-  return typeof value === "string" ? value.replace(/^"+|"+$/g, "") : "";
-}
-
-function isAntigravityVaultWrite(call) {
-  if (!call || typeof call !== "object") return false;
-  const name = unquote(call.name);
-  if (/vault-library.*(?:create_note|append_note|update_note|update_section)/.test(name)) return true;
-  if (name !== "call_mcp_tool" || !call.args || typeof call.args !== "object") return false;
-  return unquote(call.args.ServerName) === "vault-library" && WRITE_TOOLS.test(unquote(call.args.ToolName));
-}
-
-function scanTranscript(text) {
-  let calls = 0;
-  let wrote = false;
-  for (const line of text.split(/\r?\n/)) {
-    if (!line) continue;
-    let parsed = null;
-    if (line.startsWith("{")) {
-      try {
-        parsed = JSON.parse(line);
-      } catch {
-        parsed = null;
-      }
-    }
-    if (parsed && parsed.type === "PLANNER_RESPONSE") {
-      if (Array.isArray(parsed.tool_calls)) {
-        calls += parsed.tool_calls.length;
-        if (parsed.tool_calls.some(isAntigravityVaultWrite)) wrote = true;
-      }
-      continue;
-    }
-    if (parsed && AGY_NON_TOOL_STEPS.has(parsed.type)) continue;
-    calls += (line.match(TOOL_CALL) || []).length;
-    if (VAULT_WRITE.test(line)) wrote = true;
-  }
-  return { calls, wrote };
-}
 
 function loadConfig() {
   try {
@@ -148,15 +104,9 @@ function zstdText(data) {
 }
 
 function dshStop(config, payload, sessions) {
-  let calls = 0;
-  let wrote = false;
-  for (const line of dshLog(sessions, payload.session_id).split("\n")) {
-    if (line.includes('"hooks-claude-code"') && line.includes("wrote nothing to the Vault")) return "";
-    if (!line.startsWith('{"type":"tool/call"')) continue;
-    calls += 1;
-    if (/"name"\s*:\s*"[^"]*vault-library[^"]*(?:create_note|append_note|update_note|update_section)"/.test(line)) wrote = true;
-  }
-  return calls >= thresholdOf(config) && !wrote ? JSON.stringify({ decision: "block", reason: STOP_TEXT }) + "\n" : "";
+  const { calls, wrote, reminded } = scanHarness(dshLog(sessions, payload.session_id), MARKER);
+  if (reminded.length || calls < thresholdOf(config) || wrote) return "";
+  return JSON.stringify({ decision: "block", reason: STOP_TEXT }) + "\n";
 }
 
 function substantialAndUnsaved(config, payload) {

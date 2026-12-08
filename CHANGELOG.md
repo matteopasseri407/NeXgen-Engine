@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The save reminder sees the Vault writes Codex records, and those that go through `lazy-mcp`. A write that failed, or a search that only names a write tool, no longer silences it.
+
 ## [4.1.0] - 2026-12-08
 
 ### Added

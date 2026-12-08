@@ -32,6 +32,7 @@ from typing import Any
 from nexgen_core.paths import codex_home
 from nexgen_core.runtimes.base import GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
 from nexgen_core.save_reminders import (
+    REMINDER_SOURCES,
     SCRIPT_NAME,
     ReminderSettings,
     append_handler,
@@ -269,7 +270,7 @@ class CodexRuntime(Runtime):
         """
         codex_dir = codex_home(home)
         hooks_path = _hooks_path(home)
-        files_changed = self.sync_reminder_files(codex_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME,))
+        files_changed = self.sync_reminder_files(codex_dir, home, engine_hooks_dir, settings, REMINDER_SOURCES)
         if not settings.enabled and not hooks_path.is_file():
             return f"codex: save reminders removed from {codex_dir}" if files_changed else None
         data = _load_hooks(hooks_path)

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from nexgen_core.paths import DSH_WINDOWS_LAUNCHER, dsh_home
 from nexgen_core.runtimes.base import GuardrailError, Runtime
-from nexgen_core.save_reminders import BRIEFING_NAME, CHECKPOINT_NAME, SCRIPT_NAME, ReminderSettings
+from nexgen_core.save_reminders import BRIEFING_NAME, CHECKPOINT_NAME, REMINDER_SOURCES, ReminderSettings
 
 
 def _installer_launcher() -> Path | None:
@@ -84,7 +84,7 @@ class DshRuntime(Runtime):
         """The scripts, their sidecar and the bridge's hook file, present only while a profile uses them."""
         from nexgen_core.runtimes.dsh_hooks import HOOKS_FILE, hooks_text
 
-        sources = (SCRIPT_NAME, CHECKPOINT_NAME, BRIEFING_NAME)
+        sources = (*REMINDER_SOURCES, CHECKPOINT_NAME, BRIEFING_NAME)
         effective = settings if wanted else ReminderSettings(enabled=False)
         changed = self.sync_reminder_files(directory, home, engine_hooks_dir, effective, sources)
         hooks = directory / HOOKS_FILE

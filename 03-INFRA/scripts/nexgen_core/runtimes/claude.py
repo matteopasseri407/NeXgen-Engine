@@ -20,6 +20,7 @@ from nexgen_core.runtimes.base import GUARDRAIL_SIDECAR_NAME, GuardrailError, Ru
 from nexgen_core.save_reminders import (
     BRIEFING_NAME,
     CHECKPOINT_NAME,
+    REMINDER_SOURCES,
     SCRIPT_NAME,
     ReminderSettings,
     append_handler,
@@ -229,7 +230,7 @@ class ClaudeRuntime(Runtime):
             return None
         claude_dir = home / ".claude"
         files_changed = self.sync_reminder_files(
-            claude_dir, home, engine_hooks_dir, settings, (SCRIPT_NAME, CHECKPOINT_NAME, BRIEFING_NAME),
+            claude_dir, home, engine_hooks_dir, settings, (*REMINDER_SOURCES, CHECKPOINT_NAME, BRIEFING_NAME),
         )
         registered = False
         for event, command in self._reminder_commands(claude_dir).items():
