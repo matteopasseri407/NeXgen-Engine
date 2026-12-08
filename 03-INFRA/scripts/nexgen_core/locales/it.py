@@ -1858,6 +1858,14 @@ MESSAGES: dict[str, str] = {
         'non è stato possibile controllare i processi in corso: {why}',
     'running processes use its folder: {names}':
         'processi in corso usano la sua cartella: {names}',
+    "somebody used a finished worker's chat after Orca released it":
+        "qualcuno ha usato la chat di un worker concluso dopo che Orca l'aveva rilasciato",
+    'it is the workspace open in Orca right now':
+        'è il workspace aperto in Orca in questo momento',
+    'its content is identical to commit {commit} of {ref}':
+        'il suo contenuto è identico al commit {commit} di {ref}',
+    "'orca {command}' answered in a form this version cannot read.":
+        "'orca {command}' ha risposto in una forma che questa versione non sa leggere.",
     'an agent is open in it':
         "c'è un agente aperto",
     'Orca cannot say what one of its terminals is running':

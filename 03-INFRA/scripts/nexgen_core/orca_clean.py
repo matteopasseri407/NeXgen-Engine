@@ -3,8 +3,9 @@
 nexgen: one-job reason="judge each workspace as removable or kept, and remove the removable ones one by one"
 One job: a workspace can go only when all of this holds: nobody is in it (no worker
 with a terminal, no agent), no running process uses its folder, `git status` is empty,
-no ignored file would be lost, and its content is already in the integration branch (its head is there, or `git cherry`
-finds every commit there as a patch). Whatever cannot be proven keeps the workspace,
+no ignored file would be lost, and its content is already in the integration branch (its head is there, a commit
+there has exactly the same files, or `git cherry` finds every commit there as a patch). A finished worker's chat,
+still listed, is nobody (`orca_finished`). Whatever cannot be proven keeps the workspace,
 with the reason. Removal is Orca's own, never forced; branches are never deleted.
 """
 from __future__ import annotations
@@ -60,10 +61,27 @@ def integration_ref(path: Path, into: str | None) -> str | None:
     return None
 
 
+def same_content_commit(path: Path, ref: str) -> str:
+    """A commit of `ref` with exactly the files of this head: how a branch rebuilt as one commit is known.
+
+    A commit the head itself descends from does not count: going back to an older state is
+    work of its own, still to be merged.
+    """
+    tree = _out(path, "rev-parse", "HEAD^{tree}")
+    for line in (_out(path, "log", "--format=%H %T", ref) or "").splitlines():
+        commit, _, other = line.partition(" ")
+        if other == tree and run_git(path, "merge-base", "--is-ancestor", commit, "HEAD").returncode == 1:
+            return commit[:8]
+    return ""
+
+
 def merged_proof(path: Path, ref: str) -> tuple[bool, str]:
     """Whether the workspace's content is already in `ref`, and how that is known."""
     if run_git(path, "merge-base", "--is-ancestor", "HEAD", ref).returncode == 0:
         return True, t("its head is already in {ref}", ref=ref)
+    same = same_content_commit(path, ref)
+    if same:
+        return True, t("its content is identical to commit {commit} of {ref}", commit=same, ref=ref)
     merges = _out(path, "rev-list", "--merges", f"{ref}..HEAD")
     patches = _out(path, "cherry", ref, "HEAD")
     if merges is None or patches is None:
@@ -168,7 +186,7 @@ def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary
     return verdict
 
 
-def survey(binary: str, into: str | None, workers: set[str] | None = None) -> list[Verdict]:
+def survey(binary: str, into: str | None, workers: orca_workspaces.Workers | None = None) -> list[Verdict]:
     """Every workspace with its verdict. Reads only."""
     if workers is None:
         workers = orca_workspaces.open_workers(binary)
