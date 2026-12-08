@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as zlib from "node:zlib";
+import { noteSession } from "./nexgen-save-ledger.mjs";
 import { scanHarness, scanTranscript } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
@@ -59,10 +60,13 @@ function readStdin() {
   }
 }
 
-function sessionKey(cli, payload, transcript) {
-  const id = payload.session_id || payload.sessionId || payload.conversationId || payload.conversation_id;
-  const raw = typeof id === "string" && id ? id : createHash("sha1").update(transcript).digest("hex");
-  return `${cli}-${raw.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80)}`;
+// Who this session is: what its mark and its entry in the register are named by, and say.
+function sessionOf(cli, payload, transcript) {
+  const named = payload.session_id || payload.sessionId || payload.conversationId || payload.conversation_id;
+  const id = typeof named === "string" && named ? named : createHash("sha1").update(transcript).digest("hex");
+  const workspaces = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [];
+  const cwd = typeof payload.cwd === "string" && payload.cwd ? payload.cwd : String(workspaces[0] || "");
+  return { key: `${cli}-${id.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80)}`, cli, id, cwd, transcript };
 }
 
 // The session's mark keeps how many times it was reminded and at how many calls. It is written before
@@ -95,12 +99,13 @@ function thresholdOf(config) {
 // and its bridge names no transcript. The session's own log answers both questions: how much work,
 // and whether this session was already reminded (our reminder is in it, signed by the bridge).
 function dshLog(sessions, id) {
-  if (!sessions || typeof id !== "string" || !/^[A-Za-z0-9._-]+$/.test(id) || !zlib.zstdDecompressSync) return "";
+  const none = { file: "", text: "" };
+  if (!sessions || typeof id !== "string" || !/^[A-Za-z0-9._-]+$/.test(id) || !zlib.zstdDecompressSync) return none;
   for (const project of readdirSync(sessions)) {
     const file = join(sessions, project, id, "session.v4.jsonl.zstd");
-    if (existsSync(file)) return zstdText(readFileSync(file));
+    if (existsSync(file)) return { file, text: zstdText(readFileSync(file)) };
   }
-  return "";
+  return { file: "", text: "" };
 }
 
 // The log is frames appended one after another, and Node 22 stops at the end of the first: one call per frame.
@@ -117,7 +122,9 @@ function zstdText(data) {
 
 // The harness's own log is its mark: it holds each reminder and how many calls had run by then.
 function dshStop(config, payload, sessions) {
-  const { calls, wrote, reminded } = scanHarness(dshLog(sessions, payload.session_id), MARKER);
+  const log = dshLog(sessions, payload.session_id);
+  const { calls, wrote, reminded } = scanHarness(log.text, MARKER);
+  if (log.file) noteSession(config.stateDir, sessionOf("dsh", payload, log.file), { calls, wrote }, thresholdOf(config));
   if (wrote || calls < thresholdOf(config) || reminded.length >= MAX_REMINDERS) return "";
   if (reminded.length && calls < Math.max(...reminded) + REPEAT_EVERY) return "";
   return JSON.stringify({ decision: "block", reason: STOP_TEXT }) + "\n";
@@ -140,10 +147,13 @@ function precompact(cli) {
 }
 
 function stop(cli, config, payload) {
-  if (payload.stop_hook_active === true || payload.continuationActive === true) return "";
   const work = sessionWork(payload);
-  if (!work || work.wrote || work.calls < thresholdOf(config)) return "";
-  if (!dueNow(config, sessionKey(cli, payload, work.transcript), work.calls)) return "";
+  if (!work) return "";
+  const session = sessionOf(cli, payload, work.transcript);
+  // Noted before anything is said, continuation included: that is where a save asked for lands.
+  noteSession(config.stateDir, session, work, thresholdOf(config));
+  if (payload.stop_hook_active === true || payload.continuationActive === true) return "";
+  if (work.wrote || work.calls < thresholdOf(config) || !dueNow(config, session.key, work.calls)) return "";
   const answer = cli === "antigravity"
     ? { decision: "continue", reason: STOP_TEXT }
     : { decision: "block", reason: STOP_TEXT };

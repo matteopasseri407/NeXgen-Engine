@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- A session that passes the threshold without a Vault write is noted in a local register (date, assistant, session, folder, number of calls, where its log is; never its content). `nexgen vault unsaved` lists those sessions (`--json`) and `--done <id>` closes one; `nexgen doctor` says how many there are, and warns past 7 days.
+
 ### Fixed
 
 - The save reminder sees the Vault writes Codex records, and those that go through `lazy-mcp`. A write that failed, or a search that only names a write tool, no longer silences it.

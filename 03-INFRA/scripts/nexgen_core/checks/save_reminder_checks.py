@@ -9,9 +9,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.paths import resolve_state_dir
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.runtimes import REGISTRY
 from nexgen_core.save_reminders import read_settings
+from nexgen_core.unsaved_sessions import age_days, open_sessions
 
 #: What each CLI can carry: Claude the briefing, the compaction line and the end-of-session reminder;
 #: Codex the last two; Antigravity only the end of the session (it has no compaction event); OpenCode
@@ -124,6 +126,26 @@ def _end_coverage(home: Path) -> CheckOutcome:
     )
 
 
+#: Past this many days a session nobody distilled is a warning: the CLI may soon delete its log.
+UNSAVED_WARN_DAYS = 7
+
+
+def _unsaved(home: Path) -> CheckOutcome:
+    """One line: how many sessions did real work and never saved, and how old the oldest one is."""
+    waiting = open_sessions(resolve_state_dir(home))
+    if not waiting:
+        return CheckOutcome(id="save_reminders.unsaved", severity=Severity.OK,
+                            message=t("No session is waiting to be saved."))
+    days = age_days(waiting[0])
+    return CheckOutcome(
+        id="save_reminders.unsaved",
+        severity=Severity.WARN if days > UNSAVED_WARN_DAYS else Severity.OK,
+        message=t("Sessions that did work and saved nothing: {count}, the oldest from {days} days ago.",
+                  count=len(waiting), days=days),
+        action=t("List them with 'nexgen vault unsaved', then ask a bot to write to the Vault what is missing."),
+    )
+
+
 def reminder_gaps(home: Path, vault_data: Path) -> list[str]:
     """One line per installed CLI that cannot carry a save reminder; none when the reminders are off."""
     if not read_settings(vault_data).enabled:
@@ -190,4 +212,5 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
             message=t("{cli}: the save reminder is registered for {events}.", cli=runtime.name, events=", ".join(EXPECTED_EVENTS[runtime.name])),
         ))
     outcomes.append(_end_coverage(home))
+    outcomes.append(_unsaved(home))
     return outcomes

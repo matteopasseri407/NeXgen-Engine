@@ -3525,6 +3525,24 @@ MESSAGES: dict[str, str] = {
         'nexgen vault map: non c\'è nessuna nota \'{note}\'. Indica il percorso, il nome del file o il titolo. Per cercarla con una parola che contiene: git -C "{vault}" grep -il "<parola>" -- "*.md"',
     'No save reminder at the end of a session on this computer: {clis}. Save by hand there.':
         'Su questo computer restano senza promemoria di salvataggio a fine sessione: {clis}. Lì salva a mano.',
+    'No session is waiting to be saved.': 'Nessuna sessione aspetta di essere salvata.',
+    'Sessions that did work and saved nothing: {count}, the oldest from {days} days ago.':
+        'Sessioni che hanno lavorato senza salvare niente: {count}, la più vecchia di {days} giorni fa.',
+    "List them with 'nexgen vault unsaved', then ask a bot to write to the Vault what is missing.":
+        "Elencale con 'nexgen vault unsaved', poi chiedi a un bot di scrivere nel Vault ciò che manca.",
+    'List the sessions that did real work and never saved it': 'Elenca le sessioni che hanno lavorato senza salvare niente',
+    'Close one session, once what it produced is in the Vault': 'Chiude una sessione, quando ciò che ha prodotto è nel Vault',
+    "There is no open session named '{id}'.": "Non c'è nessuna sessione aperta di nome '{id}'.",
+    "List them with 'nexgen vault unsaved', then run the command again.":
+        "Elencale con 'nexgen vault unsaved', poi ripeti il comando.",
+    'Would close {id}. Nothing was changed.': 'Chiuderebbe {id}. Niente è stato modificato.',
+    'Closed {id}.': 'Chiusa {id}.',
+    'Sessions with work and no save ({count}), oldest first:': 'Sessioni con lavoro e nessun salvataggio ({count}), dalla più vecchia:',
+    '  {id}  {date}  {calls} tool calls  {folder}': '  {id}  {date}  {calls} chiamate a strumenti  {folder}',
+    '    log: {path}': '    registro: {path}',
+    '    log: {path} (no longer there)': '    registro: {path} (non c\'è più)',
+    'After writing to the Vault what one produced, close it: nexgen vault unsaved --done <id>':
+        'Dopo aver scritto nel Vault ciò che una ha prodotto, chiudila: nexgen vault unsaved --done <id>',
     'Every installed CLI has a save reminder at the end of a session.':
         'Ogni CLI installata ha il promemoria di salvataggio a fine sessione.',
     # --- La memoria di nexgen init --------------------------------------------

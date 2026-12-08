@@ -6,7 +6,7 @@ acts on survives as a namespace, without a second binary.
 """
 from __future__ import annotations
 
-from nexgen_core.cli import quarantine_cmds
+from nexgen_core.cli import quarantine_cmds, unsaved_cmds
 from nexgen_core.cli.quarantine_cmds import cmd_quarantine  # noqa: F401 - the name callers always used
 from nexgen_core.i18n import t
 
@@ -55,6 +55,7 @@ def register(sub) -> None:
     q.set_defaults(func=cmd_lifecycle)
 
     quarantine_cmds.register(vsub)
+    unsaved_cmds.register(vsub)
 
     p.set_defaults(func=lambda args: _usage(p))
 
