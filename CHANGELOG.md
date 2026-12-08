@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.0.4] - 2026-12-08
+
 ### Added
 
 - `nexgen orca clean` lists the Orca workspaces that can go, with the proof, and why the others stay; a workspace a running process uses stays and the line names it; `--apply` removes them one at a time, never forced, keeping every branch.
