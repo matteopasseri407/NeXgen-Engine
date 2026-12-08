@@ -49,6 +49,7 @@ of any engine release.
 - `nexgen orca plan`, the `nexgen-machine-manager` skill and the daily-use pages now say `nexgen team offer --run`, run from a bot's chat, where the person presses Create; without `--run` nothing reached Orca.
 - A manifest entry with a comment on its key line is found, and editing a list or a switch keeps the comments.
 - A write that cannot take the lock is refused; a push can no longer undo a note write (on a server already installed, the push hook that waits for the lock arrives when `bootstrap-vps.sh` runs again); on Windows the server's git commands open no window and do not inherit its input.
+- The test suite no longer keeps the language it detected while collecting, so on an Italian computer the plan tests pass without `NEXGEN_LANG=en`.
 
 ## [4.0.5] - 2026-12-08
 

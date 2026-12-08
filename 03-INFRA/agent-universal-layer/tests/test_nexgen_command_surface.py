@@ -305,3 +305,19 @@ def test_unknown_option_suggests_closest_flag(capsys, monkeypatch):
     err = capsys.readouterr().err
     assert "--sumary" in err
     assert "--summary" in err
+
+
+@pytest.fixture(scope="module")
+def _language_chosen_before_the_test():
+    """What `_verbs()` does at collection on an Italian computer: the language is remembered before any test."""
+    from nexgen_core import i18n
+
+    i18n.set_language("it")
+    yield
+    i18n.set_language(None)
+
+
+def test_a_language_remembered_before_a_test_does_not_decide_it(_language_chosen_before_the_test):
+    from nexgen_core import i18n
+
+    assert i18n.detect_language() == "en"
