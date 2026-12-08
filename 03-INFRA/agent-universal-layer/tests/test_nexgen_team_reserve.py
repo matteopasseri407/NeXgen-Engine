@@ -84,6 +84,28 @@ def test_without_a_reserve_on_another_agent_there_is_no_twin_and_no_quota_check(
     assert "nexgen orca quota" not in steps[CLEANUP]["command"]
 
 
+def test_an_agent_orca_lists_no_plan_for_gets_neither_the_quota_check_nor_a_twin(world, capsys, monkeypatch):
+    _write_tiers(world)
+
+    steps = _plan(world, capsys, monkeypatch, limits={"codex": None, "claudeTarget": {"runtime": "host"}})
+
+    assert not [step for step in steps if step.endswith(":reserve")]
+    assert all("nexgen orca quota" not in step["command"] for step in steps.values())
+    assert "nexgen orca clean --check" in steps[CLEANUP]["command"]
+    assert "claude has no plan in Orca's list" in steps[CLEANUP]["note"]
+    assert world.calls().count(["account", "list", "--json"]) == 1
+
+
+@pytest.mark.parametrize("agent, key", [("claude", "claude"), ("opencode", "opencodeGo")])
+def test_an_agent_with_a_plan_keeps_the_check_and_the_twin(world, capsys, monkeypatch, agent, key):
+    _write_tiers(world, TIERS.replace("agent: claude", f"agent: {agent}"))
+
+    steps = _plan(world, capsys, monkeypatch, limits={key: None})
+
+    assert f"nexgen orca quota {agent}" in steps[CLEANUP]["command"] and CLEANUP + ":reserve" in steps
+    assert "no plan" not in steps[CLEANUP]["note"]
+
+
 def test_a_sensitive_round_never_has_a_twin_nor_another_model(world):
     role = team_roles.load_team(team_roles.team_dir(Path(__file__).resolve().parents[2]))
     mail = next(r for r in role if r.id == "mail")

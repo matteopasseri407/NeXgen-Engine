@@ -93,7 +93,8 @@ Il controllo è `nexgen orca quota <agente>`. Legge solo `orca account list --js
 Orca li ha) ed esce 0 finché ogni finestra nota è sotto il 95% (`--below` la sposta), 1 altrimenti; `--missing` è il
 contrario e `--json` dà i numeri. Se Orca non sa rispondere, parte la principale, non la gemella, e una riga su stderr
 lo dice. Il nome si confronta senza badare a maiuscole, trattini e sottolineature (`opencode-go` e
-`opencodeGo` sono lo stesso piano); un nome che Orca non elenca esce 2 e stampa quelli validi. Un'automazione creata prima del file non ha il controllo di quota: `nexgen orca plan` indica quale aggiungere.
+`opencodeGo` sono lo stesso piano); un nome che Orca non elenca esce 2 e stampa quelli validi. Per un agente che in quell'elenco non ha un piano,
+`nexgen orca plan` non mette né il controllo né la gemella, e lo scrive nel passo. Un'automazione creata prima del file non ha il controllo di quota: `nexgen orca plan` indica quale aggiungere.
 
 La riserva vale solo per le automazioni. La chat di un bot non si può spostare su un altro modello da fuori: serve Orca.
 

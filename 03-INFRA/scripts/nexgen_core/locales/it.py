@@ -4027,6 +4027,8 @@ MESSAGES: dict[str, str] = {
         "{service} risponde ma dichiara {said}, non il commit {commit} appena costruito: controlla cosa costruisce {compose}",
     "no commit":
         "nessun commit",
+    "{agent} has no plan in Orca's list: no quota check, no reserve.":
+        "{agent} non ha un piano nell'elenco di Orca: nessun controllo quota, nessuna riserva.",
     'Out of quota when any window reaches this percent (default: 95)':
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':

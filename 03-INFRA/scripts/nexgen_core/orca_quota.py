@@ -48,25 +48,41 @@ def _key(limits: dict, provider: str) -> str | None:
     return found
 
 
-def windows(binary: str | None, provider: str) -> dict[str, float] | None:
-    """Percent used per known window of this provider, or None when Orca cannot say; `UnknownProvider` for a typo."""
+def account_limits(binary: str | None) -> dict | None:
+    """Orca's list of plans as it prints it, or None when Orca cannot say."""
     if not binary:
         return None
     try:
         done = subprocess.run([binary, "account", "list", "--json"], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=TIMEOUT_SECONDS,
                               stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
-        data = json.loads(done.stdout or "") if done.returncode == 0 else None
-    except (OSError, ValueError, subprocess.SubprocessError):  # nexgen: allow reason="no usable reply is the answer 'unknown'"
+        limits = json.loads(done.stdout or "")["result"]["rateLimits"] if done.returncode == 0 else None
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):  # nexgen: allow reason="no usable reply is the answer 'unknown'"
+        return None
+    return limits if isinstance(limits, dict) else None
+
+
+def has_plan(limits: dict | None, agent: str) -> bool:
+    """Whether there is a quota to check for this agent; yes when Orca cannot say, as before."""
+    try:
+        _key(limits or {}, agent)
+    except UnknownProvider:  # nexgen: allow reason="an agent Orca lists no plan for is the answer 'no'"
+        return False
+    return True
+
+
+def windows(binary: str | None, provider: str) -> dict[str, float] | None:
+    """Percent used per known window of this provider, or None when Orca cannot say; `UnknownProvider` for a typo."""
+    limits = account_limits(binary)
+    if limits is None:
         return None
     try:
-        limits = data["result"]["rateLimits"]
         key = _key(limits, provider)
         if key is None:
             return None
         entry = limits[key]
         found = {window: (entry.get(window) or {}).get("usedPercent") for window in WINDOWS}
-    except (KeyError, TypeError, AttributeError):  # nexgen: allow reason="a plan with no readable windows is 'unknown'"
+    except (TypeError, AttributeError):  # nexgen: allow reason="a plan with no readable windows is 'unknown'"
         return None
     known = {window: float(used) for window, used in found.items() if isinstance(used, (int, float))}
     return known or None
