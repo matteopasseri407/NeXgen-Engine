@@ -15,6 +15,8 @@ of any engine release.
 - A mistyped command no longer offers the verbs 4.0 removed (`council`, `quota`, `models`, `openclaw`, `usage`, `bootstrap-alerts`, `mcp bridge`, the old `tool` ones) among the choices; typing one still says where it went.
 - `nexgen update --target` with a version that does not exist now names the latest published ones, in your language.
 - `nexgen vault map --context` with a note that does not exist now says how to name it and how to search for it, in your language.
+- The table of `docs/auto-save.md` now matches what the engine registers: Antigravity also has the start reminder, and DeepSeek Harness and OpenClaw have their rows.
+- `nexgen doctor` says in one line which installed assistants have no save reminder at the end of a session.
 
 ## [4.0.5] - 2026-12-08
 

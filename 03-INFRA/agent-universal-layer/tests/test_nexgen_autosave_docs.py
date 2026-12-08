@@ -4,18 +4,39 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from nexgen_core.checks.save_reminder_checks import EXPECTED_EVENTS
 
 REPO = Path(__file__).resolve().parents[3]
 PAGES = [REPO / "docs" / "auto-save.md", REPO / "docs" / "it" / "auto-save.md"]
+
+
+ASSISTANTS = {
+    "Claude Code": "claude", "Codex": "codex", "OpenCode": "opencode", "Antigravity": "antigravity",
+    "DeepSeek Harness": "dsh", "OpenClaw": "openclaw",
+}
+#: The doctor's name of each event, in the order of the table's columns.
+COLUMNS = (("SessionStart",), ("PreCompact", "compaction"), ("Stop",))
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda p: p.parent.name + "/" + p.name)
+def test_the_table_says_no_exactly_where_the_doctor_expects_no_reminder(page: Path) -> None:
+    lines = page.read_text(encoding="utf-8").splitlines()
+    for label, runtime in ASSISTANTS.items():
+        # The first row of that name is the table of the three moments.
+        row = next(line for line in lines if line.startswith(f"| {label} |"))
+        for cell, events in zip(row.split("|")[2:5], COLUMNS):
+            expected = any(event in EXPECTED_EVENTS.get(runtime, ()) for event in events)
+            says_no = cell.split()[0] in ("no", "non")
+            assert says_no is not expected, (label, events, cell)
 
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda p: p.parent.name + "/" + p.name)
 def test_the_table_has_one_row_per_assistant_with_the_proven_facts(page: Path) -> None:
     rows = {
         line.split("|")[1].strip(): line for line in page.read_text(encoding="utf-8").splitlines()
-        if line.startswith("| ") and line.split("|")[1].strip() in {"Claude Code", "Codex", "OpenCode", "Antigravity"}
+        if line.startswith("| ") and line.split("|")[1].strip() in set(ASSISTANTS)
     }
-    assert set(rows) == {"Claude Code", "Codex", "OpenCode", "Antigravity"}
+    assert set(rows) == set(ASSISTANTS)
     assert rows["Claude Code"].count("|") == rows["Antigravity"].count("|")
     for name, row in rows.items():
         assert len(row.split("|")) == 7, name  # five cells between the outer bars
