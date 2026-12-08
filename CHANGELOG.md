@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.0.5] - 2026-12-08
+
 ### Fixed
 
 - `nexgen orca clean` no longer keeps every finished workspace: a released worker's chat still listed counts as nobody, and so does an earlier task whose terminal a later one took over. A branch rebuilt as one commit is recognised by its identical content.
