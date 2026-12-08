@@ -82,8 +82,6 @@ RETIRED = {
 }
 #: page (relative to the repository) -> the retired names it may still mention, each with the reason.
 HISTORY: dict[str, dict[str, str]] = {
-    "docs/codebase-map.md": {"skills-sync": "generated: lists the script files that exist, skills-sync.py among them"},
-    "docs/it/codebase-map.md": {"skills-sync": "generated: lists the script files that exist, skills-sync.py among them"},
     "docs/browser.md": {"agent-chrome": "tells a person who used the removed way what was taken away"},
     "docs/it/browser.md": {"agent-chrome": "tells a person who used the removed way what was taken away"},
 }

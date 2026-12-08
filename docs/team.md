@@ -17,6 +17,8 @@ without you: the engine proposes a card for each bot, and the bot exists when yo
 | council | Council | Three advisers from different vendors, only on request, with the cost stated first. |
 | local | Local | Sensitive data and light jobs on the model of this computer. |
 
+The `nexgen council` command no longer exists. The `council` pack proposes three bots from different vendors, and they discuss in an Orca group chat, not in the terminal.
+
 The roles are files in `03-INFRA/agent-universal-layer/team/roles/`. Every role works the same way: it changes nothing
 outside the chat until you say so, saves durable facts to the Vault without being asked, and never puts a secret in chat.
 

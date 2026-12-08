@@ -33,6 +33,12 @@ function may exist but never grow) and the full pytest suite. It stops on the fi
 or release. For a bounded change, pass the relevant test file first and run the full command before integration. Fix
 new lint findings rather than regenerating the baseline.
 
+The gate before a push runs the tests of each unpublished `fix` commit, two commits at a time, and prints a line as each
+one is settled. A green proof is remembered outside the repository, so the next push does not run it again. Set
+`NEXGEN_GATE_JOBS` to change the number of commits judged together, and `NEXGEN_GATE_MEMORY=0` to run every proof again.
+On Windows, prefer a Python that is not from the Microsoft Store: Windows can close all of the Store Python's processes at
+once, and `check_engine.py` and `discipline init` warn about it.
+
 ### Sharing the computer
 
 `check_engine.py` runs below normal priority, and so do ruff, the gate, pytest and their children;

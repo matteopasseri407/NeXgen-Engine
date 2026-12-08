@@ -66,7 +66,9 @@ longer declares. The engine remembers the names it declared at its last real ren
 `mcp-state.json`, so a removal reaches every CLI even when nobody writes a tombstone. A name the engine never declared
 is never touched, and a running trial or an `orphans_allowlist` entry keeps its name alive. `nexgen doctor` reports a
 stale entry of the second kind as engine debris that the next `nexgen sync` removes, never as something to adopt.
-The same file keeps this computer's browser mode (see [the browser](browser.md)); a persistent headless profile, when
+The gateway also notes the tool names of each server it lists in `lazy-mcp-tools.json`, beside its log
+`lazy-mcp-audit.jsonl`: names only, machine-local, read by `nexgen mcp plan --inside`, safe to delete.
+`mcp-state.json` also keeps this computer's browser mode (see [the browser](browser.md)); a persistent headless profile, when
 asked for, is the `browser-profile` folder next to it.
 Authenticated Antigravity HTTP entries use the engine-owned `mcp-http-bridge.mjs`; the generated JSON stores only the
 bearer environment variable name, never its value. An allowlisted HTTP server on the Claude Desktop app is mounted
@@ -168,31 +170,35 @@ it. `nexgen doctor` measures the file each installed CLI actually reads, warns a
 broken alignment past it; a CLI that is not installed, or has no instructions file yet, is not reported. The enforced
 numbers live in `INSTRUCTION_READERS` in `03-INFRA/scripts/nexgen_core/checks/instruction_limits_checks.py`.
 
-## Claude Code as a native plugin (opt-in, off by default)
+## What an upgrade from 3.x takes away
 
-`plugins.claude.enabled: true` in the installation's private `03-INFRA/agent-universal-layer/sync/remotes.yaml` moves
-the three Claude Code artifacts into one plugin directory the engine generates under its state folder
-(`plugins/claude/`) and installs with Claude Code's own commands: `claude plugin validate`, `claude plugin marketplace
-add <dir> --scope user`, `claude plugin install nexgen@nexgen-engine --scope user`. The generated tree is a
-marketplace (`.claude-plugin/marketplace.json`) with one plugin inside it: `.claude-plugin/plugin.json`, the guardrail
-hook in `hooks/hooks.json` running the same fail-closed adapter through `${CLAUDE_PLUGIN_ROOT}`, the servers in
-`.mcp.json`, and the skills whose `targets` name `claude`. Secrets are not written into it: a `${VAR}` a server entry
-would otherwise read from the process environment becomes a `userConfig` option with `"sensitive": true`, so Claude
-Code keeps the value in the system credential store. The three rows above for Claude Code are left alone only once
-Claude Code has accepted the generated tree, never merely because the switch is on: the engine then removes its own
-hook from `~/.claude/settings.json`, the servers the plugin mounts from `~/.claude.json`, and the engine's links in
-`~/.claude/skills`, so nothing is registered twice and a failing install never leaves Claude Code unguarded.
-`claude plugin uninstall nexgen@nexgen-engine` removes it, and setting the switch back to `false` restores the classic
-writers.
+At the end of every `nexgen sync` and `nexgen guard` cycle the engine removes what older versions installed and 4.0 no
+longer has. Each piece is recognised as the engine's own, a machine without it is not touched, and a second run finds
+nothing to do.
+
+- OpenClaw: the hourly `nexgen-context-guard` job (with `openclaw cron rm`), `nexgen` in `plugins.allow` and
+  `plugins.entries` of `openclaw.json` (a backup first), and `extensions/nexgen` only when its manifest says it is the
+  engine's. Restart OpenClaw afterwards.
+- Claude Code: the `nexgen@nexgen-engine` plugin 3.x installed with `plugins.claude.enabled`, through `claude plugin`.
+- The update notice in `~/.bashrc`, `~/.zshrc`, `config.fish` and the PowerShell profile under `~/.config/powershell`:
+  only the exact block, after a copy of the file.
+- State files of the retired quota, spend, adoption and notice code, by exact name; a `standalone` or `node` role
+  becomes `workstation`.
+- A `~/.local/bin/agent-sync` link that points at the deleted `agent-sync.ps1`.
+
+`nexgen doctor` names what was left, with what to do about it. It also names what the engine never changes by itself:
+`/etc/sudoers.d/nexgen-agents` (removing it takes root), a manifest that still starts `playwright-human-safe.mjs`, and
+a machine whose alerts reach nobody (set `AGENT_ALERT_WEBHOOK_URL`).
 
 ## MULTI profile only: additional writes by the guard cycle (`nexgen sync`, `nexgen guard`, aliases `agent-sync apply`, `agent-sync guard`)
 
 - `~/.config/systemd/user/agent-sync.service` and `agent-sync.timer`, plus `agent-heartbeat.service`,
   `agent-heartbeat.timer` and `agent-alert@.service`: recurring user-level timers, only on Linux with systemd.
-  `agent-sync.timer` runs `agent-sync guard` (pull, regenerate the CLI runtime files, healthcheck, no push) roughly
+  `agent-sync.timer` runs `nexgen guard` (pull, regenerate the CLI runtime files, healthcheck, no push) roughly
   every 30 minutes. `agent-heartbeat.timer` runs an hourly liveness, dependency-watch and self-upgrade pass.
   `agent-alert@.service` fires only on `OnFailure` of the guard unit, to raise an alert when the recurring guard itself
-  stops running. The unit names keep their historical `agent-sync`, `agent-heartbeat` and `agent-alert` spelling even
+  stops running. `nexgen doctor` also fails when the last scheduled run failed or none has completed for more than 2.5
+  hours, and warns about a drop-in of yours that replaces a unit's command. The unit names keep their historical `agent-sync`, `agent-heartbeat` and `agent-alert` spelling even
   though the command underneath is `nexgen`: renaming a systemd unit on an installed machine is its own migration.
 - Before overwriting the content of a file it merges into (a CLI's instruction pointer, its permissions file, or a
   guardrail hook registration), the cycle copies the previous version alongside, with a

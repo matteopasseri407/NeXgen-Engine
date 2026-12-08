@@ -22,8 +22,8 @@ nothing, `--yes` never asks a question, `--json` answers with one object
 | is there an engine update | `nexgen update --check --json`, then `nexgen update --yes --json` after a yes |
 | are third-party skills or servers out of date, and what a held update changes | `nexgen skills update --check --json`, `nexgen mcp update --check --json`; the changes: `nexgen skills update --show <name>` (or `nexgen mcp update --show <name>`) |
 | update third-party skills or servers | `nexgen skills update --json` (or `nexgen mcp update --json`); a held one only after a yes: `--approve <name>` |
-| which MCP servers or skills, and where | `nexgen mcp plan --json`, `nexgen skills list --json`, `nexgen info --json` |
-| turn an MCP server or a skill on or off for a CLI | `nexgen mcp target <name> --cli <cli> on\|off --json`, `nexgen skills target <name> --cli <cli> on\|off --json` |
+| which MCP servers or skills, and where; what is inside lazy-mcp, what do I never use (counts are this machine's only) | `nexgen mcp plan --json`, `nexgen skills list --json`, `nexgen info --json`; inside: `nexgen mcp plan --inside --json` |
+| turn an MCP server or a skill on or off for a CLI; mount a server directly, or put it back behind the gateway | `nexgen mcp target <name> --cli <cli> on\|off --json`, `nexgen skills target <name> --cli <cli> on\|off --json`; direct or gateway: `nexgen mcp exposure <name> eager\|lazy --dry-run --json`, then without after a yes, saying that `eager` puts its tools in every session |
 | which browser this computer drives (a server with no screen: `headless`) | `nexgen browser mode --json`; `nexgen browser mode headless --dry-run --json` (or `extension`, `off`), then without `--dry-run` after a yes; `--persistent` keeps sign-ins: say the risk first |
 | add or remove an MCP server | `nexgen mcp add ... --dry-run --json` first, then without `--dry-run`; `nexgen mcp remove <name> --json` |
 | try a server first, then keep or end it | `nexgen mcp try ... --dry-run --json`, then without; `nexgen mcp promote <name> --json` or `nexgen mcp drop <name> --json` |

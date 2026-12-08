@@ -17,6 +17,8 @@ di te: il motore propone una scheda per ogni bot, e il bot esiste quando premi *
 | council | Council | Tre consiglieri di fornitori diversi, solo su richiesta, con il costo detto prima. |
 | local | Local | Dati delicati e lavori leggeri sul modello di questo computer. |
 
+Il comando `nexgen council` non esiste più. Il pacchetto `council` propone tre bot di fornitori diversi, e discutono in una chat di gruppo di Orca, non nel terminale.
+
 I ruoli sono file in `03-INFRA/agent-universal-layer/team/roles/`. Ogni ruolo lavora allo stesso modo: non cambia niente
 fuori dalla chat finché non lo dici, salva nel Vault i fatti durevoli senza che glielo si chieda, e non mette mai un
 segreto in chat.

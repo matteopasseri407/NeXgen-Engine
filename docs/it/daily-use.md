@@ -16,6 +16,8 @@ motore, che non fanno mai domande e rispondono in una forma che un bot legge, e 
 | "Le skill di terzi sono aggiornate?" | `nexgen skills update --check --json` |
 | "I server di terzi sono aggiornati?" | `nexgen mcp update --check --json` |
 | "Che server ha Codex?" | `nexgen mcp plan --json` |
+| "Cosa c'è dentro lazy-mcp?" / "Cosa non uso mai?" | `nexgen mcp plan --inside --json` |
+| "Monta quel server direttamente." | `nexgen mcp exposure <nome> eager --dry-run --json`, poi senza; `lazy` lo rimette indietro |
 | "Spegni il server filesystem per Codex." | `nexgen mcp target filesystem --cli codex off --json` |
 | "Che skill ci sono?" | `nexgen skill list --json` |
 | "Spegni quella skill per OpenCode." | `nexgen skill target <nome> --cli opencode off --json` |
