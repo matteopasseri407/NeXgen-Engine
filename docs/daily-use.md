@@ -37,6 +37,7 @@ engine's commands, which never ask questions and answer in a form a bot reads, a
 | "What did the sync set aside?" | `nexgen vault quarantine --json`; to delete one, `--delete <branch> --yes` |
 | "Use that remote for the Vault." | `nexgen config authoritative_remote <name> --dry-run --json`, then without |
 | "Set up Orca." | `nexgen orca plan --json`, then each step |
+| "Clear the table." | `nexgen orca clean --json`, then `nexgen orca clean --apply --json` |
 | "Propose the team." | `nexgen team plan --json`, then `nexgen team offer` |
 | "Use the local model." | `nexgen local use <name> --json` |
 

@@ -52,6 +52,8 @@ def register(sub) -> None:
     p = sub.add_parser("orca", help=t("Preparing Orca for this machine"))
     osub = p.add_subparsers(dest="orca_command", metavar="verb")
     p.set_defaults(func=lambda a: (p.print_help(), 0)[1])
+    from nexgen_core.cli import orca_clean_cmds
+    orca_clean_cmds.register(osub)
 
     q = osub.add_parser("plan", help=t("List the steps that prepare Orca here, with their state and who runs each"))
     q.add_argument("--json", action="store_true", help=t("Output in JSON format"))

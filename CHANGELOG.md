@@ -10,6 +10,19 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.0.4] - 2026-12-08
+
+### Added
+
+- `nexgen orca clean` lists the Orca workspaces that can go, with the proof, and why the others stay; a workspace a running process uses stays and the line names it; `--apply` removes them one at a time, never forced, keeping every branch.
+- `check_engine.py` runs below normal priority, children included (`NEXGEN_LOW_PRIORITY=0` keeps it normal).
+- At most 2 test runs at once on one computer (`NEXGEN_TEST_SLOTS`); the others wait and say so. The gate waits for its seat before a proof run's time limit starts, and reports a busy computer apart from a failing test. Off in CI.
+- The `nexgen-orchestrate` skill caps local workers at 4, keeps their tests to the files they touched, and ends a wave with `nexgen orca clean`.
+
+### Fixed
+
+- The gate before a push runs the same leak scan as CI on every unpublished commit, so a refused value is found before it reaches GitHub. It needs `gitleaks` installed.
+
 ## [4.0.3] - 2026-12-08
 
 ### Changed

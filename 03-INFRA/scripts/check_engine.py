@@ -4,6 +4,7 @@ size alarm), then sandboxed pytest.
 
 Optional arguments are forwarded to pytest, for example a test file or -k.
 Without arguments it runs the complete suite. It does not sync or release.
+It runs below normal priority (NEXGEN_LOW_PRIORITY=0 keeps it normal).
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nexgen_core.processes import is_store_python, no_window_kwargs
+from nexgen_core.processes import is_store_python, lower_priority, no_window_kwargs
 
 
 def _resolve_python(root: Path) -> str:
@@ -33,6 +34,7 @@ def _resolve_python(root: Path) -> str:
 
 
 def main() -> int:
+    lower_priority()  # ruff, the gate, pytest and their children inherit it
     root = Path(__file__).resolve().parents[2]
     python_bin = _resolve_python(root)
     if is_store_python(python_bin):
