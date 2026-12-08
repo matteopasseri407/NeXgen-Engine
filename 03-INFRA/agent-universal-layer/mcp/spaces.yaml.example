@@ -1,0 +1,39 @@
+# Memory spaces: which computers read and write which notes.
+# Copy it to `spaces.yaml` beside the MCP manifest of your Vault. Without that file there is one Vault for every
+# computer, as before. See docs/spaces.md.
+#
+# A space is one instance of the note server (container, repository, port). Each computer has its own token for
+# each space it gets, in the variables VAULT_<SPACE>_URL and VAULT_<SPACE>_TOKEN (`common` uses VAULT_LIBRARY_*).
+spaces:
+  common:                      # the company brain
+    title: Company knowledge
+    connector: vault-library
+    repo: knowledge-vault
+    port: 8787
+    nodes: all                 # every computer, or a list
+  administration:
+    title: Administration
+    connector: vault-administration
+    repo: vault-administration
+    port: 8788
+    nodes: [office-1, server]  # only these computers write
+    read_only_nodes: [office-2]
+  client-nda:
+    title: Client under NDA
+    connector: vault-client-nda
+    repo: vault-client-nda
+    port: 8789
+    nodes: []                  # reached through the role below
+
+# Optional. A role carries spaces, MCP servers and skills. `mcp` or `skills` left out: not narrowed.
+roles:
+  project-lead:
+    spaces:
+      read: [administration]
+      write: [client-nda]
+    mcp: [vault-library, playwright]
+    skills: [vault-save, vault-close]
+
+# Optional. Which role each computer has (the name it prints with `hostname`).
+nodes:
+  design-1: project-lead

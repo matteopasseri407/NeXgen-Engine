@@ -30,6 +30,8 @@ def render_index(skills: dict[str, SkillEntry]) -> str:
     ]
     for name in sorted(skills):
         entry = skills[name]
+        if entry.withheld:
+            continue
         lines.append(f"| `{name}` | `{entry.origin}` | `{entry.exposure}` | {_targets(entry)} | {entry.description or '-'} |")
     lines.append("")
     return "\n".join(lines)

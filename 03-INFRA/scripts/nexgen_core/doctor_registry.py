@@ -103,6 +103,8 @@ def mcp_and_module_checks(u, run, doc: Doctor) -> None:
     run("mcp.rendered_configs", lambda: u.check_mcp_configs_rendered(vault, home))
     run("mcp.placement", lambda: u.check_mcp_placement(vault))
     run("mcp.trials", u.check_mcp_trials)
+    # Speaks only where a spaces registry exists: this computer's keys against the spaces it is given.
+    run("spaces", lambda: u.check_spaces(vault))
     run("mcp.antigravity_fanout", lambda: u.check_antigravity_fanout(vault, home))
     run("mcp.rendered_content", lambda: u.check_mcp_content_drift(vault, home, engine_root))
     run("mcp.commands", lambda: u.check_mcp_commands(vault, home))
