@@ -31,7 +31,7 @@ def _remedy(error: str) -> str:
         "start_failed": t("Read the last log lines, correct the declaration and try again"),
         "program_missing": t("Install the engine, or give the full path of llama-server, strata or unsloth in `program`"),
         "source_missing": t("Open Strata or Unsloth Studio, save the model's settings there, and check `profile` or `model`"),
-        "key_missing": t("Create an API key in Unsloth Studio and set it in the variable named by `api_key_env`"),
+        "key_missing": t("Create an API key in Unsloth Studio, then `nexgen secret set <NAME>` with the name in `api_key_env`"),
         "model_file_missing": t("Give the path of a GGUF file that exists on this machine"),
         "insufficient_memory": t("Lower `ctx` or `gpu_layers`, or use a smaller model file"),
         "port_busy": t("Free the port, or give this model another `port`"),

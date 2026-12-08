@@ -3867,10 +3867,6 @@ MESSAGES: dict[str, str] = {
         'Salva le impostazioni del modello in Strata o Unsloth Studio e controlla {path}',
     "Take those fields out of {path}: the program's own settings are used":
         'Togli quei campi da {path}: valgono le impostazioni del programma',
-    'No Unsloth API key in the environment for: {names}':
-        "Nessuna chiave API di Unsloth nell'ambiente per: {names}",
-    'Create an API key in Unsloth Studio and set it in the variable named by `api_key_env`':
-        'Crea una chiave API in Unsloth Studio e mettila nella variabile indicata da `api_key_env`',
     'Pins the bot to {model}. Write nothing private to it before this is done.':
         'Fissa il bot su {model}. Non scrivergli niente di privato prima che sia fatto.',
     '{name} ({engine}): context {ctx} tokens, from {source}':
@@ -3907,8 +3903,6 @@ MESSAGES: dict[str, str] = {
         "Modello '{name}': `chat` può essere solo `{value}`",
     "Model '{name}': `bot` must be the name of the bot, as text":
         "Modello '{name}': `bot` deve essere il nome del bot, in testo",
-    '{name}: the variable {variable} with the Unsloth API key is not set':
-        '{name}: la variabile {variable} con la chiave API di Unsloth non è impostata',
     "Strata profile '{profile}' cannot be read from {path} ({error})":
         "Il profilo Strata '{profile}' non si legge da {path} ({error})",
     'Unsloth Studio has no readable saved settings for {model} in {path} ({error})':
@@ -4049,4 +4043,28 @@ MESSAGES: dict[str, str] = {
         '{count} server MCP orfani, il più vecchio di {minutes} minuti',
     '{count} orphaned headless browsers, the oldest {minutes} minutes old':
         '{count} browser senza testa orfani, il più vecchio di {minutes} minuti',
+    '{name}: no Unsloth API key here: run `nexgen secret set {variable}`':
+        "{name}: qui non c'è la chiave API di Unsloth: esegui `nexgen secret set {variable}`",
+    'Create an API key in Unsloth Studio, then `nexgen secret set <NAME>` with the name in `api_key_env`':
+        'Crea una chiave API in Unsloth Studio, poi `nexgen secret set <NOME>` con il nome scritto in `api_key_env`',
+    'No Unsloth API key here for: {names}':
+        'Qui manca la chiave API di Unsloth per: {names}',
+    'Create an API key in Unsloth Studio, then run `nexgen secret set {variable}`':
+        'Crea una chiave API in Unsloth Studio, poi esegui `nexgen secret set {variable}`',
+    "The chat bot cannot receive its key, not in this computer's deposit: {names}":
+        'Il bot di chat non può ricevere la chiave, non è nel deposito di questo computer: {names}',
+    "Run `nexgen sync` (it copies Strata's own key), or `nexgen secret set {variable}`":
+        'Esegui `nexgen sync` (copia da sé la chiave di Strata) oppure `nexgen secret set {variable}`',
+    'The chat bot cannot receive its key until the next sync: {names}':
+        'Il bot di chat non può ricevere la chiave fino al prossimo sync: {names}',
+    'Run `nexgen sync`':
+        'Esegui `nexgen sync`',
+    "{models}: Strata's key was not saved on this computer: {why}":
+        '{models}: la chiave di Strata non è stata salvata su questo computer: {why}',
+    "{models}: Strata's key saved on this computer as {variable}":
+        '{models}: chiave di Strata salvata su questo computer come {variable}',
+    '{models} have different Strata keys: give each its own `api_key_env`':
+        '{models} hanno chiavi Strata diverse: dai a ciascuno il suo `api_key_env`',
+    'The key files of the chat bots were not written: {why}':
+        'I file delle chiavi dei bot di chat non sono stati scritti: {why}',
 }

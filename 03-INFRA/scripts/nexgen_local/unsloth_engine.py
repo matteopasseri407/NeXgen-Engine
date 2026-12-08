@@ -9,7 +9,6 @@ The API asks for a key, which the person creates in Studio; only the NAME of its
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import time
@@ -56,7 +55,9 @@ def server_command(program: str, port: int) -> tuple[str, ...]:
 def _call(port: int, path: str, *, key_env: str = "", body: dict | None = None, seconds: float = PROBE_SECONDS) -> Any:
     """One request to the Studio server of this machine; the key travels only in its header."""
     headers = {"Content-Type": "application/json"}
-    key = os.environ.get(key_env, "") if key_env else ""
+    from nexgen_core import local_keys  # here: it reads the declaration, which imports this module
+
+    key = local_keys.value(key_env)
     if key:
         headers["Authorization"] = f"Bearer {key}"
     request = urllib.request.Request(

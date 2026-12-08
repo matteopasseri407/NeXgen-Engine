@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import shlex
+import sys
 
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
@@ -42,4 +43,14 @@ def write(payload: dict, layout: Layout) -> int:
     layout.env_file.chmod(0o600)
     opencode_auth.write_auth_json(payload)
     opencode_auth.sync_credential_store(payload)
+    _refresh_key_files()
     return len(exported)
+
+
+def _refresh_key_files() -> None:
+    """The private per-key files follow the runtime file: the chat bots' keys, and any file already there."""
+    from nexgen_core import key_files, local_keys  # here: the declaration is read only when the store is written
+
+    present = {path.name for path in key_files.folder().glob("*") if _NAME.fullmatch(path.name)}
+    for warning in key_files.refresh(present | local_keys.adapter_names()):
+        print(f"[secrets] [warn] {warning}", file=sys.stderr)

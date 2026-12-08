@@ -33,7 +33,8 @@ Se le impostazioni non si leggono, il modello non parte.
 
 - Strata: il profilo salvato, acceso e spento con `strata runtime start|stop`.
 - Unsloth Studio: `unsloth studio --api-only` più un caricamento con le impostazioni salvate; `stop` lo scarica.
-  Crea una chiave API in Studio e mettila in `UNSLOTH_API_KEY` (o nella variabile indicata da `api_key_env`).
+  Crea una chiave API in Studio e salvala con `nexgen secret set UNSLOTH_API_KEY` (o il nome in `api_key_env`):
+  `nexgen local` la legge dal proprio ambiente, altrimenti dal deposito di questo computer.
   `unsloth studio stop` non viene mai usato: chiude tutti i server di Studio, compresa l'app che hai aperta.
 
 ## Accendere e spegnere
@@ -86,9 +87,15 @@ OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
 
 - Fornitore: contesto dalla fonte, campionamento salvato di Unsloth (temperature, top-p, top-k, min-p, penalità) in
   ogni richiesta, chiave per nome di variabile (`STRATA_API_KEY` per Strata se non dici altro).
-  La variabile deve esistere nell'ambiente in cui gira OpenCode.
   Il limite della risposta è un quarto del contesto, al massimo 8192 token.
   Il prompt di sistema salvato in Studio non viene copiato.
+- Chiave: Strata genera la sua, quindi a ogni `nexgen sync` il motore la copia nel deposito di questo computer sotto
+  quel nome, e di nuovo quando Strata la cambia.
+  Quella di Unsloth la crei tu e la salvi con `nexgen secret set <NOME>`.
+  Orca avvia il bot senza le variabili del deposito, quindi il motore scrive la chiave in un file che leggi solo tu
+  (`~/.config/nexgen/key-files/<NOME>`) e la configurazione del bot contiene `{file:...}`, mai il valore
+  ([variables](https://opencode.ai/docs/config#variables)).
+  Il doctor dice quando un bot non può ricevere la chiave.
 - `nexgen sync` scrive `.opencode/opencode.json` nella cartella del bot: quel modello fissato, ogni altro fornitore
   vietato (`policies`), un solo agente spoglio con un prompt di una riga, ogni strumento, server MCP, skill e ricerca
   web vietati.

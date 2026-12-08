@@ -33,8 +33,9 @@ is reported by the doctor. Settings that cannot be read mean the model is not st
 
 - Strata: the saved profile, started and stopped with `strata runtime start|stop`.
 - Unsloth Studio: `unsloth studio --api-only` plus a load with the saved settings; `stop` unloads it. Create an
-  API key in Studio and set it in `UNSLOTH_API_KEY` (or the variable named by `api_key_env`). `unsloth studio
-  stop` is never used: it ends every Studio server, your open app included.
+  API key in Studio and store it with `nexgen secret set UNSLOTH_API_KEY` (or the name in `api_key_env`):
+  `nexgen local` reads it from its environment, else from this computer's deposit. `unsloth studio stop` is never
+  used: it ends every Studio server, your open app included.
 
 ## Start and stop
 
@@ -82,9 +83,13 @@ Add `chat: opencode-adapter` to the entry, and `bot: <name>` to use a bot that a
 `Local <model name>`). OpenCode 2 then only carries the conversation; Codex gets nothing.
 
 - Provider: context from the source, Unsloth's saved sampling (temperature, top-p, top-k, min-p, penalties) in
-  every request, the key by variable name (`STRATA_API_KEY` by default for Strata). The variable must exist in the
-  environment OpenCode runs in. The reply limit is a quarter of the context, at most 8192 tokens. Studio's saved
-  system prompt is not copied.
+  every request, the key by variable name (`STRATA_API_KEY` by default for Strata). The reply limit is a quarter of
+  the context, at most 8192 tokens. Studio's saved system prompt is not copied.
+- Key: Strata generates its own, so at each `nexgen sync` the engine copies it into this computer's deposit under
+  that name, and again when Strata changes it. Unsloth's you create and store with `nexgen secret set <NAME>`.
+  Orca starts the bot without the deposit's variables, so the engine writes the key to a file only you can read
+  (`~/.config/nexgen/key-files/<NAME>`) and the bot's config holds `{file:...}`, never the value
+  ([variables](https://opencode.ai/docs/config#variables)). The doctor says when a bot cannot receive its key.
 - `nexgen sync` writes `.opencode/opencode.json` in the bot's folder: that model pinned, every other provider
   denied (`policies`), one bare agent with a one-line system prompt, every tool, MCP server, skill and web search
   denied. With the server off the chat fails; it has nowhere to fall back to. Fields: the OpenCode docs on

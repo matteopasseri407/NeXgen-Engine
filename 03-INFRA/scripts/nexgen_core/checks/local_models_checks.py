@@ -8,10 +8,10 @@ the lock it takes (one it started and left running is only said), and for Strata
 """
 from __future__ import annotations
 
-import os
 import shutil
 from pathlib import Path
 
+from nexgen_core import deposit_env, key_files, local_keys
 from nexgen_core.i18n import t
 from nexgen_core.report import CheckOutcome, Severity
 
@@ -34,11 +34,30 @@ def _own_settings(specs: list, path: Path) -> CheckOutcome | None:
              for spec in specs for key, declared, actual in spec.drift]
     if drift:
         return _warn("; ".join(drift), t("Take those fields out of {path}: the program's own settings are used", path=path))
-    keyless = [spec.name for spec in specs
-               if spec.engine == unsloth_engine.ENGINE and not os.environ.get(spec.api_key_env)]
+    keyless = [spec for spec in specs
+               if spec.engine == unsloth_engine.ENGINE and not local_keys.value(spec.api_key_env)]
     if keyless:
-        return _warn(t("No Unsloth API key in the environment for: {names}", names=", ".join(keyless)),
-                     t("Create an API key in Unsloth Studio and set it in the variable named by `api_key_env`"))
+        return _warn(t("No Unsloth API key here for: {names}", names=", ".join(spec.name for spec in keyless)),
+                     t("Create an API key in Unsloth Studio, then run `nexgen secret set {variable}`",
+                       variable=keyless[0].api_key_env))
+    return None
+
+
+def _bot_keys(specs: list) -> CheckOutcome | None:
+    """A chat bot that cannot receive its server's key: Orca starts it without this computer's variables."""
+    adapted = [spec for spec in specs if spec.chat]
+    stored = deposit_env.read_deposit()
+    absent = [spec for spec in adapted if not stored.get(spec.api_key_env)]
+    if absent:
+        return _warn(
+            t("The chat bot cannot receive its key, not in this computer's deposit: {names}",
+              names=", ".join(f"{spec.name} ({spec.api_key_env})" for spec in absent)),
+            t("Run `nexgen sync` (it copies Strata's own key), or `nexgen secret set {variable}`",
+              variable=absent[0].api_key_env))
+    behind = [spec.name for spec in adapted if not key_files.holds(spec.api_key_env)]
+    if behind:
+        return _warn(t("The chat bot cannot receive its key until the next sync: {names}", names=", ".join(behind)),
+                     t("Run `nexgen sync`"))
     return None
 
 
@@ -80,7 +99,7 @@ def check_local_models() -> CheckOutcome | None:
     # `status` is read-only and already judges both: models that do not fit together, and one nobody holds.
     state = model_slot.status(specs).payload
     responding = [row["name"] for row in state["models"] if row["responding"]]
-    problem = _broken(specs, path, responding) or _own_settings(specs, path)
+    problem = _broken(specs, path, responding) or _bot_keys(specs) or _own_settings(specs, path)
     if problem is not None:
         return problem
     ours = lock_check.started_by_use(specs, state["outside_the_lock"])
