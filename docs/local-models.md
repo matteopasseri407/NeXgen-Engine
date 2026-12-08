@@ -92,18 +92,26 @@ Add `chat: opencode-adapter` to the entry, and `bot: <name>` to use a bot that a
   Orca starts the bot without the deposit's variables, so the engine writes the key to a file only you can read
   (`~/.config/nexgen/key-files/<NAME>`) and the bot's config holds `{file:...}`, never the value
   ([variables](https://opencode.ai/docs/config#variables)). The doctor says when a bot cannot receive its key.
+- Ids: Orca asks OpenCode for the model by id (the bot's own pick, else your chat default for OpenCode) and
+  sends nothing when the folder does not list it (`model not found`). The bot's file answers to
+  `nexgen-local-<name>/<model>`, to the short `local/<name>`, and to every id in the entry's
+  `aliases: [provider/model]`, for one a bot already chose. All point at this computer; an online service's
+  provider id is refused. With no model chosen anywhere, the file's own applies.
 - `nexgen sync` writes `.opencode/opencode.json` in the bot's folder: that model pinned, every other provider
-  denied (`policies`), one bare agent with a one-line system prompt, every tool, MCP server, skill and web search
+  denied (`policies`), one bare agent with a short system prompt, every tool, MCP server, skill and web search
   denied. With the server off the chat fails; it has nowhere to fall back to. Fields: the OpenCode docs on
   [config](https://opencode.ai/docs/config), [policies](https://opencode.ai/docs/policies),
   [agents](https://opencode.ai/docs/agents) and [permissions](https://opencode.ai/docs/permissions).
+- A local chat bot talks with you: it does not answer other bots' mail and does not write memory. Orca still sends
+  it those rules; the system prompt tells the model to ignore them and answer in plain text, which a small model
+  may not always obey.
 - Limits: the model answers inside OpenCode, which still adds the `AGENTS.md` files it finds (your global one and
   the bot's), the date and the environment ([instructions](https://opencode.ai/docs/instructions)). Full agent
   work with Strata stays in its app until Orca accepts custom agents (stablyai/orca issue 2284).
 - A new bot has no folder before you press Create, and Orca sends its first turn at once, with no model set:
   OpenCode then picks one itself, possibly a cloud one. Write nothing private to it until `nexgen sync` has run
-  and the doctor is green. A model chosen earlier in the chat that is not the pinned one now fails: pick the
-  pinned one.
+  and the doctor is green. A model chosen earlier that is none of the file's ids fails: choose one of them in
+  Orca, or add it to `aliases` and run `nexgen sync`.
 - Policies in a broader file (your global config, or a system one) outrank the folder's: an `allow` there lets a
   provider back in, and the doctor says so.
 

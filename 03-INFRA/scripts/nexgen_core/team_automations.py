@@ -6,13 +6,16 @@ One job: from the roles, the plan's entries, Orca's own lists and the person's t
 
 A recurring round with a reserve is proposed twice, same schedule and same request: the main one behind
 "has quota", the twin on the reserve model behind the opposite check. A round marked sensitive never has a
-twin and never leaves the bot's own model: when that plan is out, the round is skipped.
+twin and never leaves the bot's own model: when that plan is out, the round is skipped. An agent Orca lists no
+plan for gets neither check nor twin: the check would refuse its name and the round would never start.
 """
 from __future__ import annotations
 
+import functools
 import shlex
+from collections.abc import Callable
 
-from nexgen_core import team_models, team_plan
+from nexgen_core import orca_quota, team_models, team_plan
 from nexgen_core.checks.orca_checks import _json
 from nexgen_core.i18n import t
 from nexgen_core.team_models import TierModel
@@ -66,15 +69,22 @@ def _model_args(automation: Automation, chosen: TierModel | None, state: team_pl
 
 
 def _steps_of(automation: Automation, role: Role, name: str, bot: str, waiting: str, have: set[str],
-              state: team_plan.OrcaState, models: dict[str, TierModel]) -> list[tuple[str, str, str, str]]:
+              state: team_plan.OrcaState, models: dict[str, TierModel],
+              limits: Callable[[], dict | None]) -> list[tuple[str, str, str, str]]:
     """`(suffix, name, command, note)` for the round and, when it has one, its reserve twin."""
     chosen = models.get("light" if automation.lightest else role.tier)
     agent, model, unknown = _model_args(automation, chosen, state, _agent_of(state, bot))
     reserve = chosen.reserve if chosen and automation.reserve and not automation.sensitive else None
     if reserve and reserve.agent == agent:  # the same plan runs out for both
         reserve = None
-    gate = _quota_check(agent) if agent and (reserve or automation.sensitive) else ""
+    wanted = bool(agent and (reserve or automation.sensitive))
+    planless = wanted and not orca_quota.has_plan(limits(), agent)
+    if planless:
+        reserve = None
+    gate = _quota_check(agent) if wanted and not planless else ""
     note = waiting
+    if not note and planless:
+        note = t("{agent} has no plan in Orca's list: no quota check, no reserve.", agent=agent)
     if not note and unknown and name not in have:
         note = t("No cheaper model could be told apart for this agent: it runs on the bot's own.")
     steps = [("", name, _command(name, automation, bot, [automation.precheck, gate], model), note)]
@@ -93,6 +103,7 @@ def automation_steps(core: list[Role], entries: list[dict], state: team_plan.Orc
                      models: dict[str, TierModel], slug) -> list[dict]:
     """One step per automation (two with a reserve) of each role that belongs on this computer."""
     steps = []
+    limits = functools.cache(lambda: orca_quota.account_limits(state.binary))  # asked once, and only if needed
     for role, entry in zip(core, entries):
         if entry["placement"] != "here":
             continue
@@ -100,7 +111,7 @@ def automation_steps(core: list[Role], entries: list[dict], state: team_plan.Orc
             name = f"{entry['proposal']['name']}: {automation.name}"
             bot = (entry["adopted"] or entry["proposal"])["name"]
             waiting = t("Needs the {bot} bot to exist first.", bot=bot) if entry["exists"] is not True else ""
-            for suffix, full, command, note in _steps_of(automation, role, name, bot, waiting, have, state, models):
+            for suffix, full, command, note in _steps_of(automation, role, name, bot, waiting, have, state, models, limits):
                 steps.append({"id": f"automation:{role.id}:{slug(automation.name)}{suffix}",
                               "status": "done" if full in have else "todo", "who": "bot",
                               "command": command, "note": note})

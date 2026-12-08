@@ -34,6 +34,13 @@ MAX_START_TIMEOUT = 900
 OWN_PROGRAMS = {strata_engine.ENGINE: strata_engine, unsloth_engine.ENGINE: unsloth_engine}
 #: The one value of `chat`: OpenCode only carries the conversation to the model (`nexgen_core.local_chat`).
 CHAT_ADAPTER = "opencode-adapter"
+ALIAS = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/\S+")
+#: Provider ids of online services, refused in `aliases`.
+SERVICE_PROVIDERS = frozenset((
+    "amazon-bedrock", "anthropic", "azure", "deepseek", "github-copilot", "google", "google-vertex", "groq",
+    "minimax", "mistral", "moonshotai", "ollama-cloud", "openai", "opencode", "opencode-go", "openrouter", "xai",
+    "zai",
+))
 #: Where the key of a Strata server is taken from by the adapter, when the entry names no variable.
 STRATA_KEY_ENV = "STRATA_API_KEY"
 _KEYS = {"name", "start", "stop", "health", "opencode_model", "note", "start_timeout_seconds", "vram_gb"}
@@ -80,6 +87,8 @@ class ModelSpec:
     #: `CHAT_ADAPTER` or empty, and the name of the Orca bot that chats with the model through it.
     chat: str = ""
     bot: str = ""
+    #: More `provider/model` ids the chat adapter answers to: those a bot in Orca already asks for.
+    aliases: tuple[str, ...] = ()
 
 
 def models_file(home: Path | None = None) -> Path:
@@ -176,7 +185,18 @@ def _chat(row: dict, name: str) -> dict:
         raise _invalid(t("Model '{name}': `chat` can only be `{value}`", name=name, value=CHAT_ADAPTER))
     if not isinstance(bot, str):
         raise _invalid(t("Model '{name}': `bot` must be the name of the bot, as text", name=name))
-    return {"chat": chat, "bot": bot.strip()}
+    return {"chat": chat, "bot": bot.strip(), "aliases": _aliases(row, name)}
+
+
+def _aliases(row: dict, name: str) -> tuple[str, ...]:
+    """Ids of its own only: under a service's provider id, that service's models would sit beside the local one."""
+    value = row.get("aliases", [])
+    if not isinstance(value, list) or not all(
+            isinstance(item, str) and ALIAS.fullmatch(item) and item.split("/")[0] not in SERVICE_PROVIDERS
+            for item in value):
+        raise _invalid(t("Model '{name}': `aliases` must be a list of `provider/model` ids that name no online service",
+                         name=name))
+    return tuple(value)
 
 
 def _run_by_its_program(declared: dict, common: dict) -> ModelSpec:
