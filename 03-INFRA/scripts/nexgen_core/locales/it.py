@@ -3983,4 +3983,6 @@ MESSAGES: dict[str, str] = {
         'Con --apply, chiude anche i terminali fermi da più di un giorno',
     "No cheaper model could be told apart for this agent: it runs on the bot's own.":
         'Per questo agente non si distingue un modello più economico: gira su quello del bot.',
+    'Conflict: {files} changed both here and on {remote}/{branch}. Nothing was pushed; the commit stays local.':
+        'Conflitto: {files} è cambiato sia qui sia su {remote}/{branch}. Non è stato inviato niente; il commit resta in locale.',
 }
