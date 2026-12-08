@@ -10,6 +10,20 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- Local models: declare a llama.cpp model by its fields with `nexgen local add|remove|list`; two run together only when their video memory fits.
+- Each declared llama.cpp model is a local provider in OpenCode and Codex, never the default, and `nexgen orca plan` proposes one bot per model.
+- Strata and Unsloth Studio models run with the settings saved in their own programs, started and stopped through them; the context is read from them and shown with its source.
+- `chat: opencode-adapter` (off unless declared) pins an Orca chat bot to one Strata or Unsloth model: OpenCode only carries the chat, with tools and other providers denied.
+- `nexgen doctor` checks the declared models (programs, files, ports, memory, settings that differ from the program's own) and reports a bot that says it is local without being pinned to a model of this computer: a warning until a `chat: opencode-adapter` is declared (so `nexgen update` is not undone), a failure from then on.
+
+### Fixed
+
+- A model server started in the background opens no console window.
+- `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
+- A llama.cpp or own-command server that `nexgen local use` started and is still running after its use ended is not a doctor warning: the doctor says since when, with `nexgen local stop`.
+
 ## [4.1.0] - 2026-12-08
 
 ### Added

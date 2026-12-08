@@ -55,6 +55,9 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     # Speaks only on a machine that declares local models: the file, the start programs, two answering at once.
     run("local.models", lambda: __import__("nexgen_core.checks.local_models_checks",
                                            fromlist=["check_local_models"]).check_local_models())
+    # Speaks only where an Orca bot is named or roled as local: it must not be answered by a cloud model.
+    run("local.bots", lambda: __import__("nexgen_core.checks.local_bot_checks",
+                                         fromlist=["check_local_bots"]).check_local_bots(home))
     run("secrets.own_manager", lambda: __import__("nexgen_core.checks.secrets_manager_checks",
                                                   fromlist=["check_own_manager"]).check_own_manager(vault))
     run("host.timers", u.check_timers_armed)

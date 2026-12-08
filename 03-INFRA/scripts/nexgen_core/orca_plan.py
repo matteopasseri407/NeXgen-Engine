@@ -17,7 +17,7 @@ import socket
 import sys
 from pathlib import Path
 
-from nexgen_core import orca_panel, team_plan
+from nexgen_core import local_bots, orca_panel, team_plan
 from nexgen_core.checks.local_models_checks import check_local_models
 from nexgen_core.checks.orca_checks import _json, check_orca_secrets_deposit
 from nexgen_core.i18n import t
@@ -117,7 +117,8 @@ def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.Or
 
 
 def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, host: str | None = None, *,
-                plugin_dir: Path | None = None, home: Path | None = None) -> list[dict]:
+                plugin_dir: Path | None = None, home: Path | None = None,
+                local_template: Role | None = None) -> list[dict]:
     """The checklist, in the order a person would do it."""
     host = host or socket.gethostname()
     present = state.binary is not None
@@ -127,6 +128,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
                    t("Orca {version}", version=state.version) if present else "")]
     steps += [_secrets_step(vault_data, home), _panel_step(state, plugin_dir)]
     steps += _local_models_step()
+    steps += local_bots.bot_steps(local_template, state, vault_data, host)
     entries = team_plan.build_plan(core, state, vault_data, host)
     here = [e for e in entries if e["placement"] == "here"]
     base = [e for e in here if e["id"] != "machine"]

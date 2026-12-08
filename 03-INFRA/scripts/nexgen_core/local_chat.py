@@ -1,0 +1,95 @@
+"""The chat adapter of a Strata or Unsloth model: one file in its bot's folder that leaves OpenCode no choice.
+
+nexgen: one-job reason="pin a local chat bot to its model, and keep every other model out of its reach"
+One job: for a model declared with `chat: opencode-adapter`, say what `.opencode/opencode.json` in its bot's
+folder must hold, and write it on `sync`. The file pins the model, denies every provider but that one, and
+leaves a bare chat agent with every tool denied. With the server off the chat fails: there is nothing to
+fall back to. Orca writes `bot.json`, `AGENTS.md` and `CLAUDE.md` in the same folder; they are never touched.
+A file there that the engine did not write is left as it is, and the doctor says the bot is not pinned.
+
+OpenCode's fields are the documented ones: opencode.ai/docs/config, /policies, /agents, /permissions.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from nexgen_core.jsonc import parse_jsonc
+from nexgen_core.mcp_render import local_providers
+from nexgen_core.paths import resolve_home
+from nexgen_local.models_config import ModelSpec
+
+AGENT_ID = "nexgen-local-chat"
+SYSTEM = "You are a chat model running on this computer. Answer the person directly."
+LOCK = Path(".opencode") / "opencode.json"
+#: The built-in agents a person could switch to; they are taken out of the bot's folder.
+BUILT_IN = ("build", "plan", "general", "explore")
+
+
+def bot_name(spec: ModelSpec) -> str:
+    return spec.bot or f"Local {spec.name}"
+
+
+def read_config(path: Path) -> dict:
+    try:
+        parsed = parse_jsonc(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):  # nexgen: allow reason="a file that is absent or unreadable declares nothing"
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def bot_folders(home: Path, spec: ModelSpec) -> list[Path]:
+    """The Orca bot folders of this model: by the bot's name, or by the folder's own."""
+    wanted = {bot_name(spec).casefold(), f"local-{spec.name}".casefold()}
+    return [file.parent for file in sorted((home / ".orca" / "bots").glob("*/bot.json"))
+            if {str(read_config(file).get("name", "")).casefold(), file.parent.name.casefold()} & wanted]
+
+
+def lock_document(spec: ModelSpec) -> dict:
+    """What the bot folder's OpenCode file holds for this model."""
+    provider = spec.opencode_model.split("/")[0]
+    everything = {"resource": "*", "effect": "deny"}
+    return {
+        "$schema": "https://opencode.ai/config.json",
+        "model": spec.opencode_model,
+        "default_agent": AGENT_ID,
+        "providers": {provider: local_providers.opencode_entry(spec, v2=True)},
+        "policies": [
+            {"action": "provider.use", **everything},
+            {"action": "provider.use", "resource": provider, "effect": "allow"},
+            *({"action": action, **everything} for action in ("tool.use", "mcp.use", "skill.use", "websearch.use")),
+        ],
+        "permissions": [{"action": "*", **everything}],
+        "agents": {
+            AGENT_ID: {"description": f"Chat with {spec.name} on this computer", "mode": "primary", "system": SYSTEM,
+                       "model": spec.opencode_model, "permissions": [{"action": "*", **everything}]},
+            **{name: {"disabled": True} for name in BUILT_IN},
+        },
+    }
+
+
+def ours(path: Path) -> bool:
+    """Whether the engine may write this file: absent, or one it wrote itself."""
+    if not path.exists():
+        return True
+    agents = read_config(path).get("agents")
+    return isinstance(agents, dict) and AGENT_ID in agents
+
+
+def write_locks(renderer, v2: bool, write: bool) -> None:
+    """Write each adapter bot's file. A model that stops being declared keeps it: the bot then fails, never moves."""
+    if not v2 or not write:
+        return
+    home = resolve_home(renderer.home)
+    for spec in local_providers.declared(renderer.home) or []:
+        if not spec.chat:
+            continue
+        for folder in bot_folders(home, spec):
+            if ours(folder / LOCK):
+                renderer._backup_and_write(folder / LOCK, json.dumps(lock_document(spec), indent=2) + "\n")
+
+
+def locked(home: Path, spec: ModelSpec) -> bool:
+    """Whether every folder of this model's bot holds the file as it should be now."""
+    folders = bot_folders(home, spec)
+    return bool(folders) and all(read_config(folder / LOCK) == lock_document(spec) for folder in folders)
