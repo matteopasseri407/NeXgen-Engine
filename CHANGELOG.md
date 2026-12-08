@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.6] - 2026-12-08
+
 ### Added
 
 - `nexgen orca quota <agent>` is a check with no model for an automation: exit 0 while the session, week and month windows Orca reports are under 95% (`--below`), 1 otherwise, `--missing` for the opposite. It reads only `orca account list --json`; when Orca cannot say, the main round starts and the reserve does not.
