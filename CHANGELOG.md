@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- The save reminders and the session briefing are one short `NeXgen:` sentence each (140 characters at most), in English or Italian, written by `nexgen sync` into their settings file instead of long English paragraphs inside the scripts. Same moments, same counts. Run `nexgen sync` to get them.
+
 ### Fixed
 
 - The HTTP bridge for MCP servers now ends when its input does: it closes its requests towards the server, stops its child and exits within a few seconds, instead of staying alive on an open event stream.

@@ -1,4 +1,4 @@
-"""The save reminder: two sentences to the model, once, only when work cost something and nothing was saved.
+"""The save reminder: one sentence to the model, once, only when work cost something and nothing was saved.
 
 Fake transcripts and a fake state folder; the hook is the real script run by node. It must never
 stop a CLI: every abnormal input ends in silence and exit 0.
@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from nexgen_core.save_reminders import hook_texts
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 SCRIPT = HOOKS / "nexgen-save-reminder.mjs"
@@ -38,7 +39,7 @@ def setup(tmp_path: Path):
     state = tmp_path / "state"
 
     def write_config(**over) -> None:
-        config = {"enabled": True, "threshold": 15, "stateDir": str(state), **over}
+        config = {"enabled": True, "threshold": 15, "stateDir": str(state), "texts": hook_texts(), **over}
         (deployed / "nexgen-save-reminder.config.json").write_text(json.dumps(config), encoding="utf-8")
 
     write_config()
@@ -61,14 +62,13 @@ def _run(deployed: Path, cli: str, event: str, payload: dict | str):
     return done.stdout
 
 
-def test_work_and_no_vault_write_asks_once_in_two_lines(setup, tmp_path):
+def test_work_and_no_vault_write_asks_once_in_one_sentence(setup, tmp_path):
     deployed, _state, _cfg = setup
     path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
     out = _run(deployed, "claude", "stop", {"session_id": "s1", "transcript_path": str(path)})
     answer = json.loads(out)
     assert answer["decision"] == "block"
-    assert len(answer["reason"].splitlines()) == 2
-    assert "Vault" in answer["reason"] and "one line" in answer["reason"]
+    assert answer["reason"] == hook_texts()["stop"]
 
 
 def test_one_vault_write_keeps_it_silent(setup, tmp_path):
@@ -214,25 +214,26 @@ def test_antigravity_counts_real_planner_tool_calls_and_sees_mcp_vault_writes(se
 def test_after_a_summary_claude_is_asked_to_save_and_a_resumed_session_is_not(setup):
     deployed, _state, _cfg = setup
 
+    shutil.copyfile(HOOKS / "claude-vault-checkpoint.mjs", deployed / "claude-vault-checkpoint.mjs")
+
     def start(source: str, cli: str = "claude") -> str:
         done = subprocess.run(
-            [NODE, str(HOOKS / "claude-vault-checkpoint.mjs"), cli], capture_output=True, text=True,
+            [NODE, str(deployed / "claude-vault-checkpoint.mjs"), cli], capture_output=True, text=True,
             input=json.dumps({"hook_event_name": "SessionStart", "source": source}), encoding="utf-8",
             timeout=60, check=False,
         )
         assert done.returncode == 0, done.stderr
         return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
 
-    assert "save to the Vault now" in start("compact")
-    assert "save to the Vault now" not in start("resume")
+    assert hook_texts()["resumed"] in start("compact")
+    assert hook_texts()["resumed"] not in start("resume")
 
 
 def test_before_compaction_one_line_and_each_cli_gets_its_own_shape(setup):
     deployed, _state, _cfg = setup
     # Claude Code takes plain text on stdout as instructions for the summary.
     claude = _run(deployed, "claude", "precompact", {"trigger": "auto"})
-    assert "Not saved to the Vault yet" in claude and not claude.startswith("{")
+    assert claude == hook_texts()["summary"] + "\n"
     codex = json.loads(_run(deployed, "codex", "precompact", {}))
-    assert "Vault" in codex["systemMessage"] and "summar" in codex["systemMessage"]
-    assert len(codex["systemMessage"].splitlines()) == 1
+    assert codex == {"systemMessage": hook_texts()["compactNotice"]}
     assert _run(deployed, "antigravity", "precompact", {}) == ""  # Antigravity has no such event

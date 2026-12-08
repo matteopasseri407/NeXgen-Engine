@@ -26,6 +26,12 @@ vale la pena salvare resta il modello: nessun gancio chiama un modello, e un gan
 | Il primo turno che finisce dopo un riassunto | Claude Code e Codex: se dal riassunto non è stato scritto niente nel Vault, il turno viene trattenuto una volta e si chiede di salvare, oppure di dire in una riga che non c'è niente da salvare. Mai mentre un gancio sta già trattenendo il turno. |
 | Finisce un turno | Dopo almeno 15 chiamate a strumenti dall'ultima scrittura riuscita nel Vault (o dall'inizio) si chiede di salvare; di nuovo ogni altre 30 chiamate, al massimo 4 volte. Ogni scrittura riuscita fa ripartire il conteggio e le 4 volte. |
 
+Ogni promemoria è una frase breve che comincia con `NeXgen:`, nella lingua del motore (italiano o inglese); che cosa
+conta come fatto durevole resta nelle regole e nella skill `vault-save`. Le frasi le scrive `nexgen sync` nel file di
+impostazioni dei promemoria. All'inizio di una sessione Claude Code le mette nel contesto dell'assistente senza
+mostrarle in chat. Prima di un riassunto e alla fine di un turno Claude Code non ha un canale nascosto, quindi la frase
+la puoi leggere, e per il riassunto stampa anche una sua riga con il comando del gancio, che il motore non può spegnere.
+
 | Assistente | Inizio | Prima dell'accorciamento | Fine | Provato con il programma vero |
 |---|---|---|---|---|
 | Claude Code | sì, in una sessione ripresa e dopo un riassunto | sì (istruzioni per il riassunto) | sì | l'inizio di una sessione ripresa e la fine; attorno a un riassunto non abbiamo ancora visto niente |

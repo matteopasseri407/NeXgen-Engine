@@ -9,7 +9,7 @@
 //   end of a turn (`session.idle`, `session.execution.*` on `ctx.event`): notes the session in the register
 //     of unsaved ones and, when due, attaches a `session.instructions` entry: OpenCode announces it at the
 //     next step without queuing a turn. The entry leaves at the next successful write.
-// Whether it is on lives in the sidecar `nexgen-save-reminder.config.json` beside it, read on every call.
+// Whether it is on, and the one sentence each moment says, live in the sidecar `nexgen-save-reminder.config.json` beside it, read on every call.
 //
 // Contract checked against the OpenCode V2 plugin reference and the types of @opencode/plugin 2.4.6:
 // `ctx.session.hook("compaction")` receives one mutable event whose `system` is an array of
@@ -27,16 +27,6 @@ const ENTRY = "nexgen-save-reminder";
 const TURN_ENDS = new Set([
   "session.idle", "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted",
 ]);
-const TEXT =
-  "[KnowledgeVault] You are summarizing this session: end the summary with a list headed 'Not saved to the " +
-  "Vault yet' naming every durable fact that is not saved (a decision, a changed direction, a result that cost " +
-  "work), so it stays in context, and say there to save to the Vault each of them at the next turn.";
-
-const STOP_TEXT = (calls) =>
-  `[KnowledgeVault] ${calls} tool calls in this session wrote nothing to the Vault since its last save (or its ` +
-  "start): check whether that work produced a decision, a changed direction or a result that cost work, and save " +
-  "it to its canonical note now. If nothing durable came out of it, just say so in one line.";
-
 function config() {
   try {
     const read = JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
@@ -85,9 +75,10 @@ async function turnEnded(ctx, event) {
   // OpenCode keeps a session in its own database, not in a file: the entry names the session only.
   noteSession(settings.stateDir, { key, cli: "opencode", id: sessionID, cwd, transcript: "" }, work, thresholdOf(settings));
   const entries = ctx.session.instructions && ctx.session.instructions.entry;
-  if (!entries || !dueNow(settings, key, work)) return;
+  const value = settings.texts && settings.texts.stop;
+  if (!entries || !value || !dueNow(settings, key, work)) return;
   saveKept(settings.stateDir, key, { ...kept, reminded: true });
-  await entries.put({ sessionID, key: ENTRY, value: STOP_TEXT(work.sinceWrite) });
+  await entries.put({ sessionID, key: ENTRY, value });
 }
 
 async function quietly(work) {
@@ -111,21 +102,22 @@ function listen(ctx) {
 }
 
 // The payload may be the V2 event (`event.system`), or an (input, output) pair from older shapes.
-export function addReminder(...args) {
+export function addReminder(text, args) {
+  if (!text) return false;
   for (const target of [args[1], args[0]]) {
     if (!target || typeof target !== "object") continue;
     if (Array.isArray(target.system)) {
-      target.system.push({ type: "text", text: TEXT });
+      target.system.push({ type: "text", text });
       return true;
     }
     for (const key of ["context", "instructions"]) {
       if (Array.isArray(target[key])) {
-        target[key].push(TEXT);
+        target[key].push(text);
         return true;
       }
     }
     if (typeof target.prompt === "string") {
-      target.prompt += "\n\n" + TEXT;
+      target.prompt += "\n\n" + text;
       return true;
     }
   }
@@ -138,7 +130,8 @@ export default {
   async setup(ctx) {
     await quietly(() => ctx.session.hook("compaction", async (...args) => {
       await quietly(() => {
-        if (config()) addReminder(...args);
+        const settings = config();
+        if (settings) addReminder(settings.texts && settings.texts.summary, args);
       });
     }));
     await quietly(() => ctx.tool.hook("execute.after", async (event) => {

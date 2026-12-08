@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from nexgen_core.i18n import t
+
 SCRIPT_NAME = "nexgen-save-reminder.mjs"
 SCAN_NAME = "nexgen-save-scan.mjs"
 LEDGER_NAME = "nexgen-save-ledger.mjs"
@@ -59,11 +61,29 @@ def read_settings(vault_data: Path) -> ReminderSettings:
     )
 
 
+def hook_texts() -> dict[str, str]:
+    """Everything a reminder hook says, in the engine's language: one short sentence each.
+
+    A person may read any of them, so none carries detail: what counts as a durable fact is already in
+    the rules and in the vault-save skill. The scripts hold no text of their own, except the briefing's
+    English copy in `vault-briefing.txt` for a script deployed without its sidecar.
+    """
+    return {
+        "briefing": t("NeXgen: if the task touches the user's world, first do one targeted Vault read (rule 'Probe first')."),
+        "resumed": t("NeXgen: context just summarized: save to the Vault any lasting fact still unsaved (skill vault-save), then carry on."),
+        "summary": t("NeXgen: in the summary, list the lasting facts not yet saved to the Vault, to be saved at the next turn."),
+        "compactNotice": t("NeXgen: the context is being summarized; if nothing then reaches the Vault, a reminder follows."),
+        "afterSummary": t("NeXgen: nothing saved to the Vault since the summary: save what lasts (skill vault-save), or say there is nothing."),
+        "stop": t("NeXgen: before closing, save to the Vault what will still matter (skill vault-save); if nothing, say so and go on."),
+    }
+
+
 def config_text(settings: ReminderSettings, state_dir: Path) -> str:
-    """The sidecar the hook script reads on every call: switch, threshold and where it keeps its markers."""
-    return json.dumps(
-        {"enabled": settings.enabled, "threshold": settings.threshold, "stateDir": str(state_dir)}, indent=2,
-    ) + "\n"
+    """The sidecar the hooks read on every call: switch, threshold, where they keep their marks, what they say."""
+    config = {
+        "enabled": settings.enabled, "threshold": settings.threshold, "stateDir": str(state_dir), "texts": hook_texts(),
+    }
+    return json.dumps(config, indent=2) + "\n"
 
 
 def append_handler(groups: list[Any], command: str) -> bool:
