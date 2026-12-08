@@ -761,6 +761,10 @@ MESSAGES: dict[str, str] = {
     "profiles that have the bridge, and SessionStart may miss the first request.":
         "dsh: il suo ponte per i ganci non ha l'evento PreCompact (compattazione); SessionStart e Stop sono "
         "collegati nei profili che hanno il ponte, e SessionStart può non arrivare alla prima richiesta.",
+    "Orca bots with no save reminder at the end of a turn: {bots}.":
+        "Bot di Orca senza promemoria di salvataggio a fine turno: {bots}.",
+    "Run 'nexgen sync'; for an agent that has no such hook, ask the bot to save before you close.":
+        "Lancia 'nexgen sync'; per un agente che non ha quel gancio, chiedi al bot di salvare prima di chiudere.",
     "    log: kept by {cli} itself, session {session}":
         "    registro: tenuto da {cli}, sessione {session}",
     "opencode: no SessionStart hook in this CLI; compaction and the end of a turn are wired for save reminders.":

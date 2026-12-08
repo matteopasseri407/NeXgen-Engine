@@ -97,7 +97,7 @@ def _no_reminder_reasons() -> dict[str, str]:
     }
 
 
-def _without_end_reminder(home: Path) -> list[str]:
+def without_end_reminder(home: Path) -> list[str]:
     """The installed CLIs where nothing asks to save when a session ends: no hook, not registered, or no bridge."""
     bare: list[str] = []
     for runtime in REGISTRY.values():
@@ -120,7 +120,7 @@ def _without_end_reminder(home: Path) -> list[str]:
 
 def _end_coverage(home: Path) -> CheckOutcome:
     """One line naming them all. A note, not a warning: for some of these there is no hook to install."""
-    bare = _without_end_reminder(home)
+    bare = without_end_reminder(home)
     return CheckOutcome(
         id="save_reminders.session_end",
         severity=Severity.OK,

@@ -48,6 +48,9 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     run("guardrail.codex_trust", lambda: u.check_codex_guardrail_trust(home))
     # One setting turns the save reminders off; the doctor says which way it is and who carries them.
     run("save_reminders", lambda: u.check_save_reminders(home, vault))
+    # Speaks only where Orca lists a bot whose agent gets no reminder at the end of a turn.
+    run("save_reminders.bots", lambda: __import__("nexgen_core.checks.bot_reminder_checks",
+                                                  fromlist=["check_bot_reminders"]).check_bot_reminders(home, vault))
     _orca_checks(run, home, vault, apply_remedies)
     # A `posture:` block in the private manifest is no longer applied: one line says so
     # instead of failing, because the value left in the manifest is the owner's to remove.
