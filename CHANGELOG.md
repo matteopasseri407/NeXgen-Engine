@@ -10,8 +10,6 @@ of any engine release.
 
 ## [Unreleased]
 
-## [4.1.0] - 2026-12-08
-
 ### Added
 
 - Local models: declare a llama.cpp model by its fields with `nexgen local add|remove|list`; two run together only when their video memory fits.
@@ -19,6 +17,17 @@ of any engine release.
 - Strata and Unsloth Studio models run with the settings saved in their own programs, started and stopped through them; the context is read from them and shown with its source.
 - `chat: opencode-adapter` (off unless declared) pins an Orca chat bot to one Strata or Unsloth model: OpenCode only carries the chat, with tools and other providers denied.
 - `nexgen doctor` checks the declared models (programs, files, ports, memory, settings that differ from the program's own) and reports a bot that says it is local without being pinned to a model of this computer: a warning until a `chat: opencode-adapter` is declared (so `nexgen update` is not undone), a failure from then on.
+
+### Fixed
+
+- A model server started in the background opens no console window.
+- `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
+- A llama.cpp or own-command server that `nexgen local use` started and is still running after its use ended is not a doctor warning: the doctor says since when, with `nexgen local stop`.
+
+## [4.1.0] - 2026-12-08
+
+### Added
+
 - `nexgen init` asks who the memory is for and where it lives: this computer, a server, or a company. Each question
   has an option (`--for`, `--memory`, `--server-url`, `--company-role`, `--spaces`), the plan is shown before anything
   is written, and an existing installation is left as it is.
@@ -45,8 +54,6 @@ of any engine release.
 
 ### Fixed
 
-- A model server started in the background opens no console window.
-- `nexgen local stop` and `use` end a recorded process only when its creation time and program still match: a reused process id is left alone and said.
 - A mistyped command no longer offers the verbs 4.0 removed (`council`, `quota`, `models`, `openclaw`, `usage`, `bootstrap-alerts`, `mcp bridge`, the old `tool` ones) among the choices; typing one still says where it went.
 - `nexgen update --target` with a version that does not exist now names the latest published ones, in your language.
 - `nexgen vault map --context` with a note that does not exist now says how to name it and how to search for it, in your language.
@@ -54,8 +61,7 @@ of any engine release.
 - `nexgen doctor` says in one line which installed assistants have no save reminder at the end of a session.
 - The profile a new Vault starts with names `nexgen sync` and `nexgen doctor`, not the old `agent-sync` and `agent-doctor`; the codebase map no longer mentions the removed supervisor.
 - `nexgen mcp plan` shows only the assistants installed on this computer; `--json` still lists them all and adds `installed`.
-- `nexgen doctor` warns when a local model answers outside the lock (started by hand, or, for Strata and Unsloth, its use expired); the documentation says one model at a time is guaranteed only through `nexgen local use`.
-- A llama.cpp or own-command server that `nexgen local use` started and is still running after its use ended is not a doctor warning: the doctor says since when, with `nexgen local stop`.
+- `nexgen doctor` warns when a local model answers outside the lock (started by hand, or its use expired); the documentation says one model at a time is guaranteed only through `nexgen local use`.
 - `nexgen orca plan` no longer calls a bot adopted with `nexgen team adopt` extra and suggests removing it.
 - `nexgen skills list` shows, between name and description, the CLIs each skill is on for (`all` when every one).
 - `nexgen thirdparty status` suggests `nexgen mcp update --check` for an MCP server, not the skills command.
@@ -66,7 +72,6 @@ of any engine release.
 - A manifest entry with a comment on its key line is found, and editing a list or a switch keeps the comments.
 - A write that cannot take the lock is refused; a push can no longer undo a note write (on a server already installed, the push hook that waits for the lock arrives when `bootstrap-vps.sh` runs again); on Windows the server's git commands open no window and do not inherit its input.
 - The test suite no longer keeps the language it detected while collecting, so on an Italian computer the plan tests pass without `NEXGEN_LANG=en`.
-
 
 ## [4.0.5] - 2026-12-08
 
