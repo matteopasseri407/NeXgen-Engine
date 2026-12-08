@@ -18,4 +18,9 @@ automations:
   - name: Weekly health check
     when: "0 9 * * 1"
     asks: Run nexgen doctor --json --summary and tell me in two lines whether anything needs fixing.
+  - name: Daily end-of-work cleanup
+    when: "0 8 * * *"
+    precheck: nexgen orca clean --check
+    model: lightest
+    asks: Run nexgen orca clean --apply and tell me in two lines what it removed. Say nothing if there was nothing to remove.
 pack: core

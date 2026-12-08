@@ -10,6 +10,14 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen orca clean` also lists the helpers whose session is over (MCP bridges and servers, driven headless browsers), Orca terminals idle for more than a day and projects whose folder is gone. `--apply` closes the helpers; terminals only with `--terminals`; projects are only reported. `~/.config/nexgen/clean-keep.txt` lists what to leave alone, `--check` is a model-free test for an automation, and `nexgen orca plan` proposes a daily end-of-work cleanup for the Machine bot.
+
+### Fixed
+
+- `nexgen vault push` and the engine pin of `nexgen update` try again, up to 3 times, when another computer pushed to the Vault in between; with named files only the commit just made is rebased. A real conflict on the same file stops there and says which file.
+
 ## [4.1.3] - 2026-12-08
 
 ### Added

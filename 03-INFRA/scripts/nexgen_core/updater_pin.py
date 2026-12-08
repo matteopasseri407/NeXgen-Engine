@@ -1,8 +1,8 @@
 """The Vault's half of a split update: align it first, publish the engine pin, leave nothing behind on a refusal.
 
-One job: the one file an update writes in the person's Vault. `vault push` with an explicit file never rebases, so
-the clone is fast-forwarded before the engine moves and again before the pin is written; a pin the remote refuses is
-taken back, commit and file, and the refusal carries git's own reason.
+One job: the one file an update writes in the person's Vault. The clone is fast-forwarded before the engine moves and
+again before the pin is written; `vault push` rebases that one commit and tries again when another computer pushed in
+between. A pin the remote still refuses is taken back, commit and file, and the refusal carries git's own reason.
 """
 from __future__ import annotations
 
@@ -78,10 +78,15 @@ def _take_back(data_repo: Path, pin_file: Path, before: str) -> bool:
     relative = pin_file.relative_to(data_repo).as_posix()
     if not before:
         return False
+    where = _remote_and_branch(data_repo)
+    # A push that was tried again rebased the pin on what arrived: those commits are the remote's, not ours.
+    if where is not None:
+        base = git_ops_run.run_git(data_repo, "merge-base", "HEAD", f"{where[0]}/{where[1]}").stdout.strip()
+        if base and git_ops_run.run_git(data_repo, "merge-base", "--is-ancestor", before, base).returncode == 0:
+            before = base
     added = git_ops_run.run_git(data_repo, "rev-list", f"{before}..HEAD").stdout.split()
     if added:
         touched = git_ops_run.run_git(data_repo, "diff", "--name-only", before, "HEAD").stdout.split()
-        where = _remote_and_branch(data_repo)
         published = where is not None and git_ops_run.run_git(
             data_repo, "merge-base", "--is-ancestor", "HEAD", f"{where[0]}/{where[1]}",
         ).returncode == 0
