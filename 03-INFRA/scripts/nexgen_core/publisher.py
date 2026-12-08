@@ -25,7 +25,7 @@ from nexgen_core.git_ops import (  # noqa: E402 - sys.path shim for cloned check
 )
 from nexgen_core.git_ops_state import pending_changes  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.lock import host_mutation  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.lock import LockTimeoutError, host_mutation  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.vault_readonly import readonly_reason  # noqa: E402 - sys.path shim for cloned checkout
 
@@ -52,8 +52,11 @@ class Publisher:
         files: list[str] | None = None,
         timeout: float = 30.0
     ) -> tuple[int, str]:
-        """Runs the full publication flow under lock."""
-        return self._publish_locked(message=message, files=files, timeout=timeout)
+        """Runs the full publication flow under lock. A busy lock is its own exit code: a caller waits and retries."""
+        try:
+            return self._publish_locked(message=message, files=files, timeout=timeout)
+        except LockTimeoutError as exc:
+            return exc.exit_code, str(exc)
 
     def _publish_locked(
         self,

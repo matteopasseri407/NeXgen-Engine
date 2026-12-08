@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import keyboard, update_channel, update_window, updater_finish, updater_lock, updater_pin, updater_steps
+from nexgen_core import keyboard, update_channel, update_window, updater_exec, updater_finish, updater_lock, updater_pin, updater_steps
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.lock import EXIT_BUSY_MANUAL
@@ -224,7 +224,7 @@ class UpdateRun:
 
     def _apply(self) -> None:
         with self.log.step("apply", t("Aligning this machine with {target} (nexgen sync)", target=self.target.label)):
-            provision = self.u._run([*self.entry, "apply"], cwd=self.data_repo, check=False, capture=False)
+            provision = updater_exec.run_when_free(self.u, [*self.entry, "apply"], cwd=self.data_repo, capture=False)
             if provision.returncode != 0:
                 raise self._after_merge_error("engine tag merged, but nexgen sync failed")
 

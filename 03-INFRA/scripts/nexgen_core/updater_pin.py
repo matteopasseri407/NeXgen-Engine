@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from nexgen_core import git_ops, git_ops_run
+from nexgen_core import git_ops, git_ops_run, updater_exec
 from nexgen_core.deploy.alignment import PIN_PATH
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
@@ -173,11 +173,8 @@ def commit_split_pin(
 
 def _push_pin(u, pin_file: Path, target: str, data_repo: Path, entry: list[str], before: str) -> None:
     relative_pin = pin_file.relative_to(data_repo).as_posix()
-    result = u._run(
-        [*entry, "vault", "push", "-m", f"Pin NeXgen Engine to {target}", "--", relative_pin],
-        cwd=data_repo,
-        check=False,
-        capture=True,
+    result = updater_exec.run_when_free(
+        u, [*entry, "vault", "push", "-m", f"{PIN_SUBJECT}{target}", "--", relative_pin], cwd=data_repo, capture=True,
     )
     said = "\n".join(
         part.strip() for part in (getattr(result, "stdout", ""), getattr(result, "stderr", "")) if part and part.strip()

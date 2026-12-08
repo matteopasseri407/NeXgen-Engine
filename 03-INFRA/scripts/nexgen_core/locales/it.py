@@ -2003,6 +2003,8 @@ MESSAGES: dict[str, str] = {
         "L'aggiornamento precedente a {target} è stato interrotto al passo '{step}': prima rimetto la macchina su {previous}.",
     "Wait for the running update to finish, then run it again.":
         "Aspetta che l'aggiornamento in corso finisca, poi rilancialo.",
+    "Another alignment is running on this machine; trying again in {seconds}s...":
+        "Un altro allineamento è in corso su questa macchina; riprovo tra {seconds}s...",
     "A program is holding a file of the engine open; trying again in {seconds}s...":
         "Un programma tiene aperto un file del motore; riprovo fra {seconds}s...",
     " A program is holding a file of the engine open (an agent CLI, an MCP server, an antivirus): close it, then run the update again.":

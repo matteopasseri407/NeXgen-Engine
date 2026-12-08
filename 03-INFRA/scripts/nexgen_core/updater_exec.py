@@ -7,13 +7,20 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from nexgen_core import update_channel, updater_steps
+from nexgen_core.i18n import t
+from nexgen_core.lock import EXIT_BUSY_MANUAL
 from nexgen_core.processes import force_stop_process_tree
 from nexgen_core.updater_errors import StepTimeout, UpdateError
+
+
+#: Seconds to wait before running again a step another alignment of this machine kept from the host lock.
+LOCK_BUSY_RETRY_SECONDS = (10.0,) * 6
 
 
 def _launch(args: Sequence[str], cwd: Path, capture: bool, no_window: dict[str, Any]) -> subprocess.Popen:
@@ -83,4 +90,19 @@ def run_command(
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout or "command failed").strip()
         raise UpdateError(f"{' '.join(args)}: {detail}")
+    return result
+
+
+def run_when_free(u, args: Sequence[str], *, cwd: Path, capture: bool) -> subprocess.CompletedProcess[str]:
+    """A command that takes the host lock, run again while another alignment of this machine holds it.
+
+    It gave up after its own wait with the "busy" exit code and changed nothing, so running it again is safe.
+    """
+    result = u._run(args, cwd=cwd, check=False, capture=capture)
+    for wait in LOCK_BUSY_RETRY_SECONDS:
+        if result.returncode != EXIT_BUSY_MANUAL:
+            break
+        print(t("Another alignment is running on this machine; trying again in {seconds}s...", seconds=f"{wait:g}"), flush=True)
+        time.sleep(wait)
+        result = u._run(args, cwd=cwd, check=False, capture=capture)
     return result

@@ -19,6 +19,7 @@ of any engine release.
 - `nexgen orca quota` no longer reads a mistyped provider as "has quota": a name Orca does not list exits 2 and prints the valid ones, with or without `--missing`. Names are matched ignoring case, hyphens and underscores, so `opencodeGo` and `opencode-go` are the same plan.
 - `nexgen update` no longer goes back at the first attempt on a computer whose Vault is behind: an engine pin that another computer already published is not a conflict any more. The fix is in `nexgen vault push`, so it already applies to the update that installs it.
 - Going back leaves no unpublished pin commit in the Vault, and one left by an earlier attempt no longer stops the next update.
+- `nexgen update` waits when another alignment of this machine holds the lock, instead of going back; `nexgen vault push` answers that case with exit 75.
 
 ## [4.1.6] - 2026-12-08
 
