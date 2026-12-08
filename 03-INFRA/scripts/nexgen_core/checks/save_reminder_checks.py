@@ -20,13 +20,13 @@ from nexgen_core.unsaved_sessions import age_days, open_sessions
 #: What each CLI can carry: Claude the briefing (with the request to save after a summary), the instructions
 #: for the summary and the end-of-turn reminder; Codex a line before a summary and the end; Antigravity the briefing and the
 #: end (it has no compaction event); OpenCode
-#: only the compaction line (it has no end-of-turn hook); DeepSeek Harness the briefing and the end of the
+#: the compaction line and its end-of-turn events; DeepSeek Harness the briefing and the end of the
 #: session, and only in the profiles that have its hook bridge.
 EXPECTED_EVENTS = {
     "claude": ("SessionStart", "PreCompact", "Stop"),
     "codex": ("PreCompact", "Stop"),
     "antigravity": ("SessionStart", "Stop"),
-    "opencode": ("compaction",),
+    "opencode": ("compaction", "Stop"),
     "dsh": ("SessionStart", "Stop"),
 }
 
@@ -36,7 +36,7 @@ UNSUPPORTED_EVENT_NOTES = {
         "antigravity: this CLI has no PreCompact (compaction) event; SessionStart and Stop are wired for save "
         "reminders, and both were seen working, the start also on a session resumed with --conversation."
     ),
-    "opencode": "opencode: no SessionStart or Stop hook in this CLI; only compaction is wired for save reminders.",
+    "opencode": "opencode: no SessionStart hook in this CLI; compaction and the end of a turn are wired for save reminders.",
     "dsh": (
         "dsh: its hook bridge has no PreCompact (compaction) event; SessionStart and Stop are wired in the "
         "profiles that have the bridge, and SessionStart may miss the first request."

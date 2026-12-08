@@ -154,6 +154,13 @@ export function feedLine(state, line) {
   if (row.toolCall && isNamedWrite(row.toolCall.name, row.toolCall.args)) addWrite(state, row.toolCall.id);
 }
 
+// One finished tool call, for a runtime that hands over its calls one by one instead of keeping a log.
+export function feedTool(state, { id, name, args, failed }) {
+  state.calls += 1;
+  if (failed) addFailure(state, id);
+  else if (isNamedWrite(name, args)) addWrite(state, id);
+}
+
 // A whole log at once.
 export function scanTranscript(text) {
   const state = newState();
