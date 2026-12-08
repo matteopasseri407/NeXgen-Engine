@@ -114,3 +114,37 @@ def test_a_half_written_line_waits_and_a_replaced_log_is_read_again(chat):
     assert chat.asked() is False
     kept = json.loads((chat.state / "save-scan" / "claude-s.json").read_text(encoding="utf-8"))
     assert kept["scan"]["calls"] == 1
+
+
+def _after_summary(out: str) -> bool:
+    if not out:
+        return False
+    answer = json.loads(out)
+    return answer["decision"] == "block" and "summarized" in answer["reason"]
+
+
+def test_the_first_stop_after_a_summary_asks_once(chat):
+    chat.add(CALL)  # far below the threshold: a summary asks on its own
+    chat.run("precompact")
+    assert _after_summary(chat.run())
+    assert chat.run() == ""
+    chat.run("precompact")  # another summary, another request
+    assert _after_summary(chat.run())
+
+
+def test_a_write_after_the_summary_answers_it_but_one_before_does_not(chat):
+    chat.add(_write("w1"))
+    chat.run("precompact")
+    assert _after_summary(chat.run())
+    chat.run("precompact")
+    chat.add(_write("w2"))
+    assert chat.run() == ""
+    assert chat.run() == ""
+
+
+def test_never_while_a_hook_is_already_continuing_the_turn(chat):
+    chat.add(CALL)
+    chat.run("precompact")
+    assert chat.run(stop_hook_active=True) == ""
+    assert _after_summary(chat.run())
+    assert chat.run(stop_hook_active=True) == ""

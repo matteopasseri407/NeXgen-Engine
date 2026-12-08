@@ -7,9 +7,10 @@
 //   node nexgen-save-reminder.mjs dsh stop <the harness's sessions folder>
 //   node nexgen-save-reminder.mjs <cli> selftest      (the doctor: says the script runs, changes nothing)
 //
-//   precompact: Codex only, one line on screen before the context is summarized. Claude Code is
-//     asked after the summary instead (claude-vault-checkpoint.mjs): a line before it never reaches
-//     the model in time, so a registration an older engine left there now answers nothing.
+//   precompact: before the context is summarized, Claude Code and Codex. The session is marked, so the
+//     first `stop` after that summary asks once to save when no vault write succeeded since it (never
+//     while the CLI is already continuing because of a hook). On stdout: Claude Code takes plain text as
+//     instructions for the summary; Codex ignores plain text and only shows a `systemMessage` on screen.
 //   stop: two lines when the session did real work (at least `threshold` tool calls) since its last
 //     successful vault write, or since its start; repeated as nexgen-save-due.mjs says. The tool calls and
 //     writes in the transcript the CLI names in its payload decide that (nexgen-save-scan.mjs, read from
@@ -29,10 +30,18 @@ import { fileURLToPath } from "node:url";
 import * as zlib from "node:zlib";
 import { dueNow, MAX_REMINDERS, REPEAT_EVERY, thresholdOf } from "./nexgen-save-due.mjs";
 import { noteSession } from "./nexgen-save-ledger.mjs";
-import { readWork } from "./nexgen-save-resume.mjs";
+import { readWork, saveKept } from "./nexgen-save-resume.mjs";
 import { scanHarness } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
+const SUMMARY_TEXT =
+  "[KnowledgeVault] In this summary add a section headed 'Not saved to the Vault yet' listing every durable fact " +
+  "of the conversation that was not written to the Vault (a decision, a changed direction, a result that cost " +
+  "work), or the word 'nothing' if there is none.";
+const AFTER_SUMMARY_TEXT =
+  "[KnowledgeVault] Your context was summarized and nothing has been written to the Vault since: save now any " +
+  "durable fact of this session that is not saved yet (a decision, a changed direction, a result that cost work), " +
+  "or say in one line that there is nothing to save.";
 //: A phrase of STOP_TEXT: how a harness log shows this session was already reminded.
 const MARKER = "wrote nothing to the Vault";
 
@@ -118,9 +127,22 @@ function sessionWork(cli, config, payload) {
   }
 }
 
-function precompact(cli) {
-  if (cli === "codex") return JSON.stringify({ systemMessage: COMPACT_TEXT }) + "\n";
-  return "";
+// Marks the session as summarized, with the last write it had by then.
+function precompact(cli, config, payload) {
+  if (cli !== "claude" && cli !== "codex") return "";
+  const found = sessionWork(cli, config, payload);
+  if (found) {
+    const compact = { lastWrite: found.work.lastWrite };
+    saveKept(config.stateDir, found.session.key, { ...found.kept, compact });
+  }
+  return cli === "codex" ? JSON.stringify({ systemMessage: COMPACT_TEXT }) + "\n" : SUMMARY_TEXT + "\n";
+}
+
+// Once per summary: the mark is taken away before anything is said, and where that fails nothing is.
+function afterSummary(config, found) {
+  const { compact, ...kept } = found.kept;
+  if (!compact || !saveKept(config.stateDir, found.session.key, kept)) return false;
+  return compact.lastWrite === found.work.lastWrite;
 }
 
 function stop(cli, config, payload) {
@@ -130,10 +152,9 @@ function stop(cli, config, payload) {
   // Noted before anything is said, continuation included: that is where a save asked for lands.
   noteSession(config.stateDir, session, work, thresholdOf(config));
   if (payload.stop_hook_active === true || payload.continuationActive === true) return "";
-  if (!dueNow(config, session.key, work)) return "";
-  const answer = cli === "antigravity"
-    ? { decision: "continue", reason: STOP_TEXT }
-    : { decision: "block", reason: STOP_TEXT };
+  const reason = afterSummary(config, found) ? AFTER_SUMMARY_TEXT : dueNow(config, session.key, work) ? STOP_TEXT : "";
+  if (!reason) return "";
+  const answer = { decision: cli === "antigravity" ? "continue" : "block", reason };
   return JSON.stringify(answer) + "\n";
 }
 
@@ -145,7 +166,7 @@ try {
   } else if (config && ["claude", "codex", "antigravity", "dsh"].includes(cli)) {
     const payload = readStdin();
     const out = cli === "dsh" ? (event === "stop" ? dshStop(config, payload, sessions) : "")
-      : event === "precompact" ? precompact(cli) : event === "stop" ? stop(cli, config, payload) : "";
+      : event === "precompact" ? precompact(cli, config, payload) : event === "stop" ? stop(cli, config, payload) : "";
     if (out) process.stdout.write(out);
   }
 } catch {

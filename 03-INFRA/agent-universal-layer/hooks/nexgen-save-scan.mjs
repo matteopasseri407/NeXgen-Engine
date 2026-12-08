@@ -15,8 +15,9 @@ const GATEWAY_TOOL = /(?:^|[-_.])lazy_(?:call|mutate)$/;
 
 // Tool calls, as each CLI writes them in its transcript.
 const TOOL_CALL = /"type"\s*:\s*"(?:tool_use|function_call|custom_tool_call|local_shell_call)"|"toolCall"\s*:/g;
-//: Claude Code repeats requests and tool lists in these rows: counting them would count a call twice.
-const NOT_A_TURN = new Set(["api-request-blob", "api-request-shape", "attachment"]);
+//: Claude Code repeats requests and tool lists in these rows, Codex the history kept by a summary:
+//: counting them would count a call twice.
+const NOT_A_TURN = new Set(["api-request-blob", "api-request-shape", "attachment", "compacted"]);
 //: Antigravity steps that never answer a tool call.
 const AGY_NOT_RESULTS = new Set([
   "PLANNER_RESPONSE", "USER_INPUT", "SYSTEM_MESSAGE", "EPHEMERAL_MESSAGE", "CHECKPOINT", "CONVERSATION_HISTORY",
