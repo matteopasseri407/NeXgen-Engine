@@ -98,6 +98,12 @@ OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
   (`~/.config/nexgen/key-files/<NOME>`) e la configurazione del bot contiene `{file:...}`, mai il valore
   ([variables](https://opencode.ai/docs/config#variables)).
   Il doctor dice quando un bot non può ricevere la chiave.
+- Id: Orca chiede a OpenCode il modello per id (la scelta del bot, altrimenti il tuo modello predefinito delle chat
+  OpenCode) e non manda nulla se la cartella non lo elenca (`model not found`).
+  Il file del bot risponde a `nexgen-local-<nome>/<modello>`, all'id corto `local/<nome>` e a ogni id negli
+  `aliases: [fornitore/modello]` della voce, per uno che un bot ha già scelto.
+  Puntano tutti a questo computer; l'id di fornitore di un servizio online è rifiutato.
+  Se nessun modello è scelto da nessuna parte, vale quello del file.
 - `nexgen sync` scrive `.opencode/opencode.json` nella cartella del bot: quel modello fissato, ogni altro fornitore
   vietato (`policies`), un solo agente spoglio con un prompt di una riga, ogni strumento, server MCP, skill e ricerca
   web vietati.
@@ -112,7 +118,7 @@ OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
 - Un bot nuovo non ha cartella prima che tu prema Create, e Orca manda subito il primo turno, senza modello:
   OpenCode allora ne sceglie uno da sé, anche in cloud.
   Non scrivergli niente di privato finché `nexgen sync` non è passato e il doctor non è verde.
-  Un modello scelto prima nella chat e diverso da quello fissato ora fallisce: scegli quello fissato.
+  Un modello scelto prima che non è tra gli id del file fallisce: scegline uno in Orca, o aggiungilo agli `aliases` e lancia `nexgen sync`.
 - Le `policies` di un file più ampio (la tua configurazione globale, o quella di sistema) vincono su quelle della
   cartella: un `allow` lì riammette un fornitore, e il doctor lo dice.
 

@@ -28,7 +28,7 @@ DEFAULT_START_TIMEOUT = 900
 UNLOAD_SECONDS = 60
 #: What `/api/health` answers with, no key needed.
 SERVICE = "Unsloth UI Backend"
-KEYS = frozenset({"name", "engine", "program", "model", "port", "ctx", "vram_gb", "note", "start_timeout_seconds", "api_key_env", "chat", "bot"})
+KEYS = frozenset({"name", "engine", "program", "model", "port", "ctx", "vram_gb", "note", "start_timeout_seconds", "api_key_env", "chat", "bot", "aliases"})
 
 
 def fields(row: dict) -> dict[str, Any]:

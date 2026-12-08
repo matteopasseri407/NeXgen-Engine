@@ -2,7 +2,9 @@
 
 One job: for every bot whose name or folder says `local`, or that a declared chat adapter names, say whether
 the OpenCode file in its folder pins a model of this computer and denies every other provider, and whether
-what answered since then was that kind of model. It is a failure once this machine declares a chat adapter;
+what answered since then was that kind of model. For an adapter bot it also warns when the file is not the one
+`sync` would write now, and, until the bot has answered, names the model to choose in Orca, which keeps a bot's
+pick where nothing outside can read it. It is a failure once this machine declares a chat adapter;
 before that it is a warning, because `nexgen update` undoes itself on a new failure and the remedy only
 exists in the release that adds this line. It reads the bot's `bot.json`, OpenCode's config files and,
 in OpenCode's database, the model fields and the time of the answers: never a message, a title or a key.
@@ -76,8 +78,8 @@ def _provider_rules(document: dict) -> list[dict]:
             ] if isinstance(policies, list) else []
 
 
-def _pin(folder: Path, local: set[str]) -> tuple[str, float]:
-    """The local model this folder leaves OpenCode no way around, and since when; empty when there is none."""
+def _pin(folder: Path, local: set[str]) -> tuple[str, float, set[str]]:
+    """The local model this folder leaves OpenCode no way around, since when, and the providers it allows."""
     for path in (folder / base / file for base in (".opencode", ".") for file in CONFIGS):
         document = local_chat.read_config(path)
         model = document.get("model")
@@ -86,19 +88,19 @@ def _pin(folder: Path, local: set[str]) -> tuple[str, float]:
         provider, here = model.split("/")[0], _providers(document)
         rules = _provider_rules(document)
         denied = [index for index, rule in enumerate(rules) if rule.get("resource") == "*" and rule.get("effect") == "deny"]
-        only = denied and all(rule.get("resource") == provider for rule in rules[denied[-1] + 1:] if rule.get("effect") == "allow")
+        allowed = {rule.get("resource") for rule in rules[denied[-1] + 1:] if rule.get("effect") == "allow"} if denied else set()
+        only = denied and all(name == provider or here.get(name) for name in allowed)
         if only and _is_local(model, local | {name for name, yes in here.items() if yes}) and here.get(provider, True):
-            return model, path.stat().st_mtime
-        return "", 0.0
-    return "", 0.0
+            return model, path.stat().st_mtime, allowed | {provider}
+        return "", 0.0, set()
+    return "", 0.0, set()
 
 
-def _lifted(home: Path, pinned: str) -> str:
+def _lifted(home: Path, allowed: set[str]) -> str:
     """A broader file whose policy lets another provider back in: broader policies outrank the folder's."""
-    provider = pinned.split("/")[0]
     for base in (home / ".config" / "opencode", home, home / ".orca", home / ".orca" / "bots"):
         for path in (base / file for file in CONFIGS):
-            if any(rule.get("effect") == "allow" and rule.get("resource") != provider
+            if any(rule.get("effect") == "allow" and rule.get("resource") not in allowed
                    for rule in _provider_rules(local_chat.read_config(path))):
                 return str(path)
     return ""
@@ -119,22 +121,40 @@ def _last_answer(home: Path, folder: Path, since: float) -> str:
 
 def _wrong(home: Path, name: str, folder: Path, local: set[str]) -> str:
     """Why this bot may not be running a local model, or empty."""
-    pinned, since = _pin(folder, local)
+    pinned, since, allowed = _pin(folder, local)
     answered = _last_answer(home, folder, since)
-    if answered and not _is_local(answered, local):
+    if answered and not _is_local(answered, local | allowed):
         return t("{bot} answers from the cloud ({model}), not from a model of this computer", bot=name, model=answered)
     if not pinned:
         return t("{bot} has no model pinned: it can answer from the cloud instead of the local model", bot=name)
-    broader = _lifted(home, pinned)
+    broader = _lifted(home, allowed)
     if broader:
         return t("{bot}: the provider rules in {path} let other providers back in", bot=name, path=broader)
     return ""
 
 
+def _outdated(name: str, folder: Path, spec: ModelSpec) -> str:
+    """An adapter file an earlier engine, or earlier settings, wrote: the bot may be refused the model it asks for."""
+    path = folder / local_chat.LOCK
+    if spec.source_problem or not path.is_file() or not local_chat.ours(path):
+        return ""
+    if local_chat.read_config(path) == local_chat.lock_document(spec):
+        return ""
+    return t("{bot}: its OpenCode file is out of date, run `nexgen sync`", bot=name)
+
+
+def _choose(home: Path, name: str, folder: Path, spec: ModelSpec) -> str:
+    """Until an answer proves the ids match, say which one to choose in Orca."""
+    if _last_answer(home, folder, _pin(folder, set())[1]):
+        return ""
+    return t('{bot}: if its chat says "model not found", choose {model} or {short} in Orca',
+             bot=name, model=spec.opencode_model, short=local_chat.short_id(spec))
+
+
 def check_local_bots(home: Path) -> CheckOutcome | None:
     """None when no bot says it is local; else green, or warn/broken naming each one not pinned or not local."""
     specs = _declared(home)
-    adapted = {folder for spec in specs if spec.chat for folder in local_chat.bot_folders(home, spec)}
+    adapted = {folder: spec for spec in specs if spec.chat for folder in local_chat.bot_folders(home, spec)}
     bots = []
     for file in sorted((home / ".orca" / "bots").glob("*/bot.json")):
         name = str(local_chat.read_config(file).get("name") or file.parent.name)
@@ -145,8 +165,13 @@ def check_local_bots(home: Path) -> CheckOutcome | None:
     local = _local_providers(home, specs)
     wrong = [line for name, folder in bots if (line := _wrong(home, name, folder, local))]
     if not wrong:
-        return CheckOutcome(id=CHECK_ID, severity=Severity.OK,
-                            message=t("{count} local bots, each pinned to a model of this computer", count=len(bots)))
+        mine = [(name, folder, adapted[folder]) for name, folder in bots if folder in adapted]
+        stale = [line for bot in mine if (line := _outdated(*bot))]
+        if stale:  # never a failure: `nexgen update` would undo itself before `sync` could rewrite the file
+            return CheckOutcome(id=CHECK_ID, severity=Severity.WARN, message="; ".join(stale), action="nexgen sync")
+        said = [t("{count} local bots, each pinned to a model of this computer", count=len(bots)),
+                *(line for bot in mine if (line := _choose(home, *bot)))]
+        return CheckOutcome(id=CHECK_ID, severity=Severity.OK, message="; ".join(said))
     return CheckOutcome(
         id=CHECK_ID, severity=Severity.BROKEN if any(spec.chat for spec in specs) else Severity.WARN,
         message="; ".join(wrong) + ". " + t("Put nothing private there."),

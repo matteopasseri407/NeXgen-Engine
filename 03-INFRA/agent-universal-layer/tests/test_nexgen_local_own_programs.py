@@ -20,7 +20,7 @@ from nexgen_core.doctor import render_report  # noqa: E402
 from nexgen_core.mcp_render import local_providers  # noqa: E402
 from nexgen_core.report import Report, Severity  # noqa: E402
 from nexgen_core.team_roles import Role  # noqa: E402
-from nexgen_local.models_config import load_models  # noqa: E402
+from nexgen_local.models_config import ModelsConfigError, load_models  # noqa: E402
 
 
 @pytest.fixture
@@ -188,10 +188,11 @@ def test_the_bots_file_pins_the_model_and_denies_every_other_provider_and_tool(b
     local_chat.write_locks(_Renderer(box.home), v2=True, write=True)
 
     lock = json.loads((folder / ".opencode" / "opencode.json").read_text(encoding="utf-8"))
-    assert lock["model"] == "nexgen-local-big/qwen-big" and list(lock["providers"]) == ["nexgen-local-big"]
-    assert lock["policies"][:2] == [
+    assert lock["model"] == "nexgen-local-big/qwen-big" and list(lock["providers"]) == ["nexgen-local-big", "local"]
+    assert lock["policies"][:3] == [
         {"action": "provider.use", "resource": "*", "effect": "deny"},
-        {"action": "provider.use", "resource": "nexgen-local-big", "effect": "allow"}]
+        {"action": "provider.use", "resource": "nexgen-local-big", "effect": "allow"},
+        {"action": "provider.use", "resource": "local", "effect": "allow"}]
     agent = lock["agents"][lock["default_agent"]]
     assert agent["permissions"] == [{"action": "*", "resource": "*", "effect": "deny"}]
     assert lock["agents"]["build"] == {"disabled": True} and "tool.use" in json.dumps(lock["policies"])
@@ -222,6 +223,63 @@ def test_a_card_is_proposed_only_with_the_adapter_and_then_the_pin(box: Box, mon
     assert [step["id"] for step in steps] == ["local-bot:big", "local-lock:big", "local-bot:open", "local-lock:open"]
     assert "--agent opencode" in steps[0]["command"] and "Modello Locale" in steps[0]["command"]
     assert "nexgen-local-big/qwen-big" in steps[0]["note"] and steps[1]["command"] == "nexgen sync"
+
+
+def _locked_bot(box: Box, **more) -> Path:
+    box.declare({**box.strata_row("big", "app-1", "qwen-big"), "chat": "opencode-adapter",
+                 "bot": "Modello Locale", **more})
+    folder = _bot(box.home, "locale", "Modello Locale")
+    local_chat.write_locks(_Renderer(box.home), v2=True, write=True)
+    return folder
+
+
+def test_the_bots_file_answers_to_every_id_orca_may_ask_for_and_all_of_them_are_this_computer(box: Box):
+    folder = _locked_bot(box, aliases=["strata/strata", "local/older"])
+
+    lock = json.loads((folder / ".opencode" / "opencode.json").read_text(encoding="utf-8"))
+    primary = lock["providers"]["nexgen-local-big"]
+    assert list(lock["providers"]) == ["nexgen-local-big", "local", "strata"]
+    assert list(lock["providers"]["local"]["models"]) == ["big", "older"]
+    for provider, model in (("local", "big"), ("local", "older"), ("strata", "strata")):
+        entry = lock["providers"][provider]
+        assert entry["settings"] == primary["settings"] and entry["models"][model]["modelID"] == "qwen-big"
+        assert entry["models"][model]["limit"] == primary["models"]["qwen-big"]["limit"]
+    allowed = [rule["resource"] for rule in lock["policies"]
+               if rule["action"] == "provider.use" and rule["effect"] == "allow"]
+    assert allowed == list(lock["providers"])
+    _answered(box.home, folder, "strata", "strata", when=4_000_000_000_000)
+    outcome = check_local_bots(box.home)
+    assert outcome.severity == Severity.OK and "model not found" not in outcome.message
+
+
+def test_until_a_bot_answered_the_doctor_says_which_model_to_choose_in_orca(box: Box):
+    _locked_bot(box)
+
+    outcome = check_local_bots(box.home)
+
+    assert outcome.severity == Severity.OK
+    assert "model not found" in outcome.message and "local/big" in outcome.message
+
+
+def test_a_bots_file_written_the_old_way_is_a_warning_that_says_to_sync(box: Box):
+    folder = _locked_bot(box)
+    path = folder / ".opencode" / "opencode.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    del old["providers"]["local"]
+    old["policies"] = [rule for rule in old["policies"] if rule["resource"] != "local"]
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    outcome = check_local_bots(box.home)
+
+    assert outcome.severity == Severity.WARN and "nexgen sync" in outcome.message
+
+
+@pytest.mark.parametrize("aliases", ["strata/strata", ["strata"], ["openai/gpt"], ["opencode-go/any"], ["a b/c"]])
+def test_an_alias_that_is_not_an_id_of_its_own_is_refused(box: Box, aliases):
+    box.declare({**box.strata_row("big", "app-1", "qwen-big"), "chat": "opencode-adapter", "aliases": aliases})
+
+    with pytest.raises(ModelsConfigError, match="aliases"):
+        load_models()
 
 
 # --- bots that say they are local -----------------------------------------------------------------------

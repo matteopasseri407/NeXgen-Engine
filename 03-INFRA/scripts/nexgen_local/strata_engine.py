@@ -23,7 +23,7 @@ DEFAULT_PORT = 8080
 #: A large model takes minutes to load; `runtime stop` drains the requests in flight first.
 DEFAULT_START_TIMEOUT = 900
 STOP_SECONDS = 360
-KEYS = frozenset({"name", "engine", "program", "profile", "model", "port", "ctx", "vram_gb", "note", "start_timeout_seconds", "api_key_env", "chat", "bot"})
+KEYS = frozenset({"name", "engine", "program", "profile", "model", "port", "ctx", "vram_gb", "note", "start_timeout_seconds", "api_key_env", "chat", "bot", "aliases"})
 
 
 def fields(row: dict) -> dict[str, Any]:

@@ -2,10 +2,14 @@
 
 nexgen: one-job reason="pin a local chat bot to its model, and keep every other model out of its reach"
 One job: for a model declared with `chat: opencode-adapter`, say what `.opencode/opencode.json` in its bot's
-folder must hold, and write it on `sync`. The file pins the model, denies every provider but that one, and
+folder must hold, and write it on `sync`. The file pins the model, denies every provider but this computer's, and
 leaves a bare chat agent with every tool denied. With the server off the chat fails: there is nothing to
 fall back to. Orca writes `bot.json`, `AGENTS.md` and `CLAUDE.md` in the same folder; they are never touched.
 A file there that the engine did not write is left as it is, and the doctor says the bot is not pinned.
+
+Orca asks OpenCode for the model by id (the bot's own pick, else the person's chat default) and sends nothing
+when the file does not list that id. So the same local server also answers to `local/<name>` and to the entry's
+`aliases`.
 
 OpenCode's fields are the documented ones: opencode.ai/docs/config, /policies, /agents, /permissions.
 """
@@ -45,18 +49,34 @@ def bot_folders(home: Path, spec: ModelSpec) -> list[Path]:
             if {str(read_config(file).get("name", "")).casefold(), file.parent.name.casefold()} & wanted]
 
 
+def short_id(spec: ModelSpec) -> str:
+    """The id of this model that does not change with the program's own names."""
+    return f"local/{spec.name}"
+
+
+def _providers(spec: ModelSpec) -> dict:
+    """The local server under each id it may be asked by; `modelID` is what the server is really sent."""
+    entry = local_providers.opencode_entry(spec, v2=True)
+    (served, model), = entry["models"].items()
+    table = {spec.opencode_model.split("/")[0]: entry}
+    for wanted in (short_id(spec), *spec.aliases):
+        provider, asked = wanted.split("/", 1)
+        table.setdefault(provider, {**entry, "models": {}})["models"].setdefault(asked, {**model, "modelID": served})
+    return table
+
+
 def lock_document(spec: ModelSpec) -> dict:
     """What the bot folder's OpenCode file holds for this model."""
-    provider = spec.opencode_model.split("/")[0]
+    providers = _providers(spec)
     everything = {"resource": "*", "effect": "deny"}
     return {
         "$schema": "https://opencode.ai/config.json",
         "model": spec.opencode_model,
         "default_agent": AGENT_ID,
-        "providers": {provider: local_providers.opencode_entry(spec, v2=True)},
+        "providers": providers,
         "policies": [
             {"action": "provider.use", **everything},
-            {"action": "provider.use", "resource": provider, "effect": "allow"},
+            *({"action": "provider.use", "resource": provider, "effect": "allow"} for provider in providers),
             *({"action": action, **everything} for action in ("tool.use", "mcp.use", "skill.use", "websearch.use")),
         ],
         "permissions": [{"action": "*", **everything}],

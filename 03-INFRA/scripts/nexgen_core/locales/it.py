@@ -4013,6 +4013,12 @@ MESSAGES: dict[str, str] = {
         'Di chi leggere il piano, per esempio claude, codex o opencode-go',
     "Unknown provider '{provider}': use one of {names}.":
         "Fornitore '{provider}' sconosciuto: usa uno tra {names}.",
+    "Model '{name}': `aliases` must be a list of `provider/model` ids that name no online service":
+        "Modello '{name}': `aliases` deve essere un elenco di id `fornitore/modello` che non nomini un servizio online",
+    '{bot}: its OpenCode file is out of date, run `nexgen sync`':
+        '{bot}: il suo file di OpenCode è vecchio, lancia `nexgen sync`',
+    '{bot}: if its chat says "model not found", choose {model} or {short} in Orca':
+        '{bot}: se la sua chat dice «model not found», in Orca scegli {model} o {short}',
     'Out of quota when any window reaches this percent (default: 95)':
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':
