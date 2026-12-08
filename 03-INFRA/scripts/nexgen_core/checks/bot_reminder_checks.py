@@ -32,10 +32,10 @@ def check_bot_reminders(home: Path, vault_data: Path) -> CheckOutcome | None:
     # A CLI of the harness may be listed with its profiles, "dsh (name)": the name is the first word.
     bare = {line.split(" ")[0] for line in without_end_reminder(home)}
     left_out = []
-    for bot in bots:
+    for bot in team_plan.bots_here(bots):  # a bot of another computer is judged there
         agent = str(bot.get("agent") or "")
-        if not agent or bot.get("on") or bot.get("server"):
-            continue  # a bot of another computer is judged there
+        if not agent:
+            continue
         cli = AGENT_CLIS.get(agent)
         if cli is None or cli in bare:
             left_out.append(f"{bot.get('name') or bot.get('id')} ({agent})")
