@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Regenerate the file outlines of `docs/codebase-map.md` (and the Italian twin) from the AST.
+"""Print the codebase map: the committed prose plus one outline row per file, from the AST.
 
-One job: keep the one-line-per-file outline true to the source without asking a
-code-intel server. The document's prose, its hot-spot table and its sections
-survive; only the `- path: ...` rows are rewritten, from the files that are
-actually under each section's directory.
+One job: give a one-line-per-file outline true to the source without asking a
+code-intel server. `docs/codebase-map.md` (and the Italian twin) commit only the
+hand-written part, the sections and the hot-spot table. The rows are never
+committed: they changed with almost every edit, so two branches touching
+different code conflicted there, or merged cleanly into a stale map.
 
 Usage:
-    python 03-INFRA/scripts/codebase_map.py            # rewrite both docs
-    python 03-INFRA/scripts/codebase_map.py --check    # exit 1 if they drifted
+    python 03-INFRA/scripts/codebase_map.py              # print the map
+    python 03-INFRA/scripts/codebase_map.py --lang it    # in Italian
+    python 03-INFRA/scripts/codebase_map.py --check      # exit 1 if rows were committed
 """
 from __future__ import annotations
 
@@ -89,29 +91,27 @@ def render_doc(text: str) -> str:
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Regenerate the codebase map outlines from the AST")
-    parser.add_argument("--check", action="store_true", help="exit 1 when a document is stale, write nothing")
-    args = parser.parse_args(argv)
+def _committed_rows() -> int:
+    """1 when a committed document carries generated rows again (an old branch merged back)."""
+    found = [doc for doc in DOCS if doc.is_file()
+             and any(line.startswith(ROW_PREFIX) for line in doc.read_text(encoding="utf-8").splitlines())]
+    for doc in found:
+        print(f"generated rows committed: {doc.relative_to(ROOT).as_posix()}", file=sys.stderr)
+    if found:
+        print(f"Delete the lines starting with '{ROW_PREFIX}': this script prints them on demand.", file=sys.stderr)
+    return 1 if found else 0
 
-    stale = 0
-    for doc in DOCS:
-        if not doc.is_file():
-            continue
-        before = doc.read_text(encoding="utf-8")
-        after = render_doc(before)
-        if before == after:
-            continue
-        stale += 1
-        if args.check:
-            print(f"stale: {doc.relative_to(ROOT)}", file=sys.stderr)
-        else:
-            newline = "\r\n" if "\r\n" in before else "\n"
-            doc.write_text(after.replace("\n", newline), encoding="utf-8", newline="")
-            print(f"updated: {doc.relative_to(ROOT)}")
-    if args.check and stale:
-        print("Run: python 03-INFRA/scripts/codebase_map.py", file=sys.stderr)
-        return 1
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Print the codebase map, outlines generated from the AST")
+    parser.add_argument("--lang", choices=("en", "it"), default="en", help="language of the prose")
+    parser.add_argument("--check", action="store_true", help="exit 1 when a committed document carries rows")
+    args = parser.parse_args(argv)
+    if args.check:
+        return _committed_rows()
+    doc = DOCS[("en", "it").index(args.lang)]
+    # Bytes, not print: the prose has characters a Windows console code page cannot encode.
+    sys.stdout.buffer.write(render_doc(doc.read_text(encoding="utf-8")).encode("utf-8"))
     return 0
 
 

@@ -14,6 +14,7 @@ import site
 import stat
 import subprocess
 import sys
+import uuid
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -112,6 +113,10 @@ def isolated_runtime_overrides(monkeypatch, tmp_path_factory):
         "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX",
     ):
         monkeypatch.delenv(key, raising=False)
+    # The gate remembers green proofs in the user's state folder, and two fixture
+    # repositories with the same content ask the same question: each test gets its own.
+    monkeypatch.delenv("NEXGEN_GATE_MEMORY", raising=False)
+    monkeypatch.setenv("NEXGEN_GATE_MEMORY_DIR", str(tmp_path_factory.getbasetemp() / f"gate-memory-{uuid.uuid4().hex}"))
     # The suite runs against git as CI has it: no global or system config. A
     # maintainer's `commit.gpgsign = true` made every fixture commit try to sign
     # with a key the fixture's throwaway keyring does not have, and failed only
