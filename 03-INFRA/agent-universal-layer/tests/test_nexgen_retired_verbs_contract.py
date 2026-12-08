@@ -58,3 +58,23 @@ def test_a_removed_command_is_declared_as_one_that_changes_nothing():
     """So a bot that previews or asks for JSON knows there is nothing to preview."""
     for command in (("usage",), ("bootstrap-alerts",), ("mcp", "bridge"), ("tool", "quota"), ("tool", "usage")):
         assert command in conventions.HIDDEN_READS
+
+
+@pytest.mark.parametrize("argv, real, gone", [
+    (["synk"], "sync", ["council", "quota", "models", "openclaw", "usage", "bootstrap-alerts"]),
+    (["mcp", "synk"], "target", ["bridge"]),
+    (["tool", "synk"], "now", ["chrome", "quota", "usage", "update-notifier"]),
+], ids=["top", "mcp", "tool"])
+def test_a_wrong_verb_is_not_offered_a_removed_one(argv, real, gone, capsys):
+    i18n.set_language("en")
+    try:
+        with pytest.raises(SystemExit) as stopped:
+            main(argv)
+    finally:
+        i18n.set_language(None)
+    err = capsys.readouterr().err
+
+    assert stopped.value.code == 2
+    offered = err.split("choose from", 1)[1].strip().rstrip(")").split(", ")
+    assert real in offered
+    assert not set(gone) & {name.strip("'") for name in offered}

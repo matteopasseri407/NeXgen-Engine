@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- A mistyped command no longer offers the verbs 4.0 removed (`council`, `quota`, `models`, `openclaw`, `usage`, `bootstrap-alerts`, `mcp bridge`, the old `tool` ones) among the choices; typing one still says where it went.
+
 ## [4.0.5] - 2026-12-08
 
 ### Fixed
