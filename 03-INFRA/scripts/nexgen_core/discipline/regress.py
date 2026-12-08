@@ -8,6 +8,8 @@ says. A change that only touches comments, docstrings or blank lines changes no 
 change here and asks for no test. A proof that came out green is remembered (see `memory`), so the same two
 trees are not run again at the next push. Commits are judged a few at a time (`NEXGEN_GATE_JOBS`, 2 by default,
 so several agents pushing at once do not swamp the machine), and each one reports a line as it is settled.
+A pytest proof run starts only once it has one of the computer's seats for heavy runs (`heavy_slots`): the
+wait has its own limit, and running out of it is reported as a busy computer, never as a failing test.
 """
 from __future__ import annotations
 
@@ -30,11 +32,14 @@ from .essence import differs_in_code
 from .gitutil import git, show
 from .violations import CODE_EXT, SHELL_EXT, TEST_PATH, Violation
 
+from nexgen_core import heavy_slots
 from nexgen_core.processes import no_window_kwargs
 
 FIX = re.compile(r"^fix(\([^)]*\))?!?:", re.IGNORECASE)
 NO_TEST = re.compile(r'nexgen:\s*no-test\s+reason="[^"]{10,}"')
 TIMEOUT = 600
+#: How long a proof run may wait for a seat, before and apart from its TIMEOUT.
+SLOT_WAIT = heavy_slots.MAX_WAIT_SECONDS
 JOBS = 2
 #: git edits the repository's list of worktrees on add and remove: one at a time.
 WORKTREES = threading.Lock()
@@ -95,11 +100,27 @@ def _run(root: Path, rev: str, tests: list[str], command: str, new_tests_from: s
             for test in tests:  # the commit's tests, whichever code they run against
                 (tree / test).parent.mkdir(parents=True, exist_ok=True)
                 atomic_write_text(tree / test, git(root, "show", f"{new_tests_from}:{test}"))
-            return subprocess.run([*argv, *tests], cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                  timeout=TIMEOUT, env=_child_env(), stdin=subprocess.DEVNULL, **no_window_kwargs())
+            return _in_a_seat([*argv, *tests], tree, new_tests_from)
         finally:
             with WORKTREES:
                 git(root, "worktree", "remove", "--force", str(tree), check=False)
+
+
+def _in_a_seat(argv: list[str], tree: Path, commit: str) -> subprocess.CompletedProcess:
+    """Run the tests holding a seat if they are pytest's; the TIMEOUT starts once the seat is held.
+
+    The seat is marked in the child's environment only: two commits are judged in this one
+    process, and each of its runs needs a seat of its own.
+    """
+    env, seat = _child_env(), None
+    if pytest_report.is_pytest(argv):
+        seat = heavy_slots.take_slot(heavy_slots.slot_dir(), lambda line: _say(f"{commit[:8]} {line}"), env,
+                                     max_wait=SLOT_WAIT, required=True)
+    try:
+        return subprocess.run(argv, cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=TIMEOUT, env=env, stdin=subprocess.DEVNULL, **no_window_kwargs())
+    finally:  # a run that dies or is killed for its TIMEOUT gives the seat back too
+        heavy_slots.release_slot(seat, env)
 
 
 def _tail(done: subprocess.CompletedProcess) -> str:
@@ -148,6 +169,9 @@ def _proof_problem(root: Path, commit: str, tests: list[str], command: str) -> s
         if after.returncode:
             return f"its tests do not pass after the fix, or the runner is missing (exit {after.returncode}: {_tail(after)})"
         before = _run_to_the_end(root, f"{commit}^", tests, command, commit)
+    except heavy_slots.SlotsBusy as busy:
+        return (f"this computer was busy, this is not a test result: {busy}, so its tests were not run; push again "
+                f"when it is quieter ({heavy_slots.SLOTS_VAR}=0 skips the wait)")
     except (OSError, subprocess.TimeoutExpired) as err:
         return f"could not run `{command}` ({err})"
     problem = _verdict(after, before, pytest_run)

@@ -45,7 +45,9 @@ dello Store, e `check_engine.py` e `discipline init` lo segnalano.
 `check_engine.py` gira a priorità sotto il normale, e con lui ruff, il cancello, pytest e i loro figli;
 `NEXGEN_LOW_PRIORITY=0` la lascia normale. Ogni corsa di pytest, anche scritta a mano, prende uno dei 2 posti di questo
 computer (`NEXGEN_TEST_SLOTS`, 0 per nessun limite) e dice quando ne sta aspettando uno; se i file di lock non si possono
-creare, o nessun posto si libera entro un'ora, gira lo stesso. In CI sono spenti entrambi.
+creare, o nessun posto si libera entro un'ora, gira lo stesso. In CI sono spenti entrambi. Il cancello prende il posto
+da sé prima di ogni corsa di prova, così l'attesa non conta nei suoi 10 minuti; se in un'ora non se ne libera nessuno,
+rifiuta e dice che il computer era occupato.
 
 ### Dove la suite mette i file temporanei
 

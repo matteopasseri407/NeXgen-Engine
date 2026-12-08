@@ -44,7 +44,8 @@ once, and `check_engine.py` and `discipline init` warn about it.
 `check_engine.py` runs below normal priority, and so do ruff, the gate, pytest and their children;
 `NEXGEN_LOW_PRIORITY=0` keeps it normal. Every pytest run, typed by hand too, takes one of 2 seats on this computer
 (`NEXGEN_TEST_SLOTS`, 0 for no limit) and says when it is waiting for one; if the lock files cannot be created, or none
-frees up within an hour, it runs anyway. Both are off in CI.
+frees up within an hour, it runs anyway. Both are off in CI. The gate takes the seat itself before each proof run, so the
+wait does not count in the run's 10 minutes; if no seat frees up in an hour it refuses and says the computer was busy.
 
 ### Where the suite puts its temporary files
 
