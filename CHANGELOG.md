@@ -16,6 +16,7 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen skills list` shows, between name and description, the CLIs each skill is on for (`all` when every one).
 - `nexgen thirdparty status` suggests `nexgen mcp update --check` for an MCP server, not the skills command.
 - The older `skills bump` question, with no keyboard, now exits 2 and names `nexgen skills update --approve <name>` instead of ending in success having done nothing.
 - `nexgen secret status` and the doctor no longer ask to store variables the engine or the system provides (`ProgramFiles`, `AGENT_VAULT_DATA`), and `secret status` ignores the letter case of names on Windows.
