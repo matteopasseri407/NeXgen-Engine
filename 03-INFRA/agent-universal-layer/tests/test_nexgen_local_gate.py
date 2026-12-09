@@ -473,3 +473,7 @@ def test_gate_status_without_a_gate_reads_and_writes_nothing(box: Box, capsys) -
     code, out = box.run(capsys, "gate", "status")
     assert code == 0 and out["running"] is False and out["models"][0]["gate_port"] is None
     assert sorted(p.relative_to(box.tmp).as_posix() for p in box.tmp.rglob("*")) == before
+    capsys.readouterr()
+    assert cli.main(["gate", "status"]) == 0
+    printed = capsys.readouterr().out
+    assert "None" not in printed and "alpha: model down" in printed

@@ -29,9 +29,12 @@ def _run(args: argparse.Namespace, act, text) -> int:
 def _status_text(payload: dict) -> str:
     lines = [t("The gate runs (pid {pid})", pid=payload["pid"]) if payload["running"] else t("The gate is not running")]
     for row in payload["models"]:
+        state = t("model answering") if row["model_answering"] else t("model down")
+        if row["gate_port"] is None:
+            lines.append(f"{row['name']}: {state}")
+            continue
         where = t("gate on {port}", port=row["gate_port"]) if row["listening"] else t(
             "gate port {port} closed", port=row["gate_port"])
-        state = t("model answering") if row["model_answering"] else t("model down")
         tools = t(", tools {names}", names=", ".join(row["tools"])) if row["tools"] else ""
         lines.append(f"{row['name']}: {where}, {state}{tools}")
     return "\n".join(lines)
