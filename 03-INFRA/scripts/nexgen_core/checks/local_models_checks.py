@@ -84,6 +84,18 @@ def _broken(specs: list, path: Path, responding: list[str]) -> CheckOutcome | No
     return None
 
 
+def _gate(specs: list) -> CheckOutcome | None:
+    """A gate that is declared but does not answer: its models' clients would find nothing on its port."""
+    from nexgen_local import gate
+
+    gated = [spec for spec in specs if spec.gate]
+    silent = [spec.name for spec in gated if not gate.answers(spec.gate.port, spec.name)]
+    if silent:
+        return _warn(t("The local model gate does not answer for: {names}", names=", ".join(silent)),
+                     t("Run `nexgen local gate start`, or `nexgen local gate install` to start it at logon"))
+    return None
+
+
 def check_local_models() -> CheckOutcome | None:
     """None when no file is declared; else green, or a warning naming what to fix."""
     from nexgen_local import lock_check, model_slot
@@ -99,7 +111,7 @@ def check_local_models() -> CheckOutcome | None:
     # `status` is read-only and already judges both: models that do not fit together, and one nobody holds.
     state = model_slot.status(specs).payload
     responding = [row["name"] for row in state["models"] if row["responding"]]
-    problem = _broken(specs, path, responding) or _bot_keys(specs) or _own_settings(specs, path)
+    problem = _broken(specs, path, responding) or _bot_keys(specs) or _own_settings(specs, path) or _gate(specs)
     if problem is not None:
         return problem
     ours = lock_check.started_by_use(specs, state["outside_the_lock"])

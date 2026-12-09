@@ -29,6 +29,9 @@ from . import llama_cpp, own_config, strata_engine, unsloth_engine
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 DEFAULT_START_TIMEOUT = 180
 MAX_START_TIMEOUT = 900
+#: The gate every request passes through: how long a model stays up without one, when the entry does not say.
+DEFAULT_IDLE_MINUTES = 15
+MAX_IDLE_MINUTES = 1440
 #: The engines that are programs of their own, with their own settings and their own chat: no CLI gets them,
 #: except OpenCode when the entry declares `chat: opencode-adapter`.
 OWN_PROGRAMS = {strata_engine.ENGINE: strata_engine, unsloth_engine.ENGINE: unsloth_engine}
@@ -54,6 +57,29 @@ class ModelsConfigError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+@dataclass(frozen=True)
+class GateToolServer:
+    """One stdio MCP server the gate runs for a model, behind the read-only filter.
+
+    `allow` names the only tools the model may see and call: the filter hides every other one, so a
+    server that also writes cannot be reached through it. An empty `allow` gives the model no tool.
+    """
+
+    name: str
+    command: tuple[str, ...]
+    allow: tuple[str, ...] = ()
+    env: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class GateSpec:
+    """What a model's `gate` block says: where the gate listens, how long it idles, which tools it runs."""
+
+    port: int
+    idle_minutes: int = DEFAULT_IDLE_MINUTES
+    tools: tuple[GateToolServer, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -89,6 +115,8 @@ class ModelSpec:
     bot: str = ""
     #: More `provider/model` ids the chat adapter answers to: those a bot in Orca already asks for.
     aliases: tuple[str, ...] = ()
+    #: The gate in front of the model, when the entry declares one.
+    gate: GateSpec | None = None
 
 
 def models_file(home: Path | None = None) -> Path:
@@ -110,7 +138,25 @@ def load_models(path: Path | None = None) -> list[ModelSpec]:
         if any(spec.name == seen.name for seen in specs):
             raise _invalid(t("Model '{name}' is declared twice", name=spec.name))
         specs.append(spec)
+    _unique_gate_ports(specs)
     return specs
+
+
+def _unique_gate_ports(specs: list[ModelSpec]) -> None:
+    """Each gate on a port of its own, and never on a model's own port: two would fight for one socket."""
+    ports: dict[int, str] = {}
+    for spec in specs:
+        if spec.gate is None:
+            continue
+        port = spec.gate.port
+        if port in ports:
+            raise _invalid(t("Models '{first}' and '{second}' share the gate port {port}",
+                             first=ports[port], second=spec.name, port=port))
+        ports[port] = spec.name
+        owner = next((other.name for other in specs if other.port == port), None)
+        if owner is not None:
+            raise _invalid(t("Model '{name}': the gate port {port} is the port of model '{owner}'",
+                             name=spec.name, port=port, owner=owner))
 
 
 def card_vram(path: Path | None = None) -> float | None:
@@ -155,8 +201,10 @@ def _parse(row: object, index: int) -> ModelSpec:
     note = row.get("note", "")
     if not isinstance(note, str):
         raise _invalid(t("Model '{name}': `note` must be text", name=name))
+    gate = _gate(row.get("gate"), name)
+    row = {key: value for key, value in row.items() if key != "gate"}  # the gate is read here, not by each engine
     common = {"name": name, "note": note.strip(), "start_timeout": _timeout(row, name),
-              "vram_gb": _gigabytes(row.get("vram_gb"), "vram_gb")}
+              "vram_gb": _gigabytes(row.get("vram_gb"), "vram_gb"), "gate": gate}
     return _served_by_engine(row, name, common) if "engine" in row else _own_commands(row, name, common)
 
 
@@ -279,3 +327,58 @@ def _timeout(row: dict, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_START_TIMEOUT:
         raise _invalid(t("Model '{name}': `start_timeout_seconds` must be a whole number from 1 to {max}", name=name, max=MAX_START_TIMEOUT))
     return value
+
+
+#: The fields of a `gate` block, and of one of its tool servers.
+_GATE_KEYS = {"port", "idle_minutes", "tools"}
+_GATE_TOOL_KEYS = {"name", "command", "allow", "env"}
+
+
+def _gate(value: object, name: str) -> GateSpec | None:
+    """The checked `gate` block of one model, or None when the entry declares none."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise _invalid(t("Model '{name}': `gate` must be a mapping with at least a `port`", name=name))
+    unknown = sorted(set(value) - _GATE_KEYS)
+    if unknown:
+        raise _invalid(t("Model '{name}': unknown gate fields: {fields}", name=name, fields=", ".join(map(str, unknown))))
+    port = value.get("port")
+    if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        raise _invalid(t("Model '{name}': `gate.port` must be a whole number from 1 to 65535", name=name))
+    idle = value.get("idle_minutes", DEFAULT_IDLE_MINUTES)
+    if isinstance(idle, bool) or not isinstance(idle, int) or not 1 <= idle <= MAX_IDLE_MINUTES:
+        raise _invalid(t("Model '{name}': `gate.idle_minutes` must be a whole number from 1 to {max}",
+                         name=name, max=MAX_IDLE_MINUTES))
+    return GateSpec(port=port, idle_minutes=idle, tools=_gate_tools(value.get("tools", []), name))
+
+
+def _gate_tools(value: object, name: str) -> tuple[GateToolServer, ...]:
+    """The stdio MCP servers of a gate, each with the only tools it may show."""
+    if not isinstance(value, list):
+        raise _invalid(t("Model '{name}': `gate.tools` must be a list of MCP servers", name=name))
+    servers: list[GateToolServer] = []
+    for index, row in enumerate(value, 1):
+        if not isinstance(row, dict):
+            raise _invalid(t("Model '{name}': gate tool #{index} must be a mapping", name=name, index=index))
+        unknown = sorted(set(row) - _GATE_TOOL_KEYS)
+        if unknown:
+            raise _invalid(t("Model '{name}': unknown gate tool fields: {fields}", name=name, fields=", ".join(map(str, unknown))))
+        server = row.get("name")
+        if not isinstance(server, str) or not NAME.match(server):
+            raise _invalid(t("Model '{name}': gate tool #{index} needs a `name` of letters, digits, dots, dashes or underscores",
+                             name=name, index=index))
+        if any(seen.name == server for seen in servers):
+            raise _invalid(t("Model '{name}': gate tool server '{server}' is declared twice", name=name, server=server))
+        command = _argv(row.get("command"), name, f"gate.tools[{server}].command", required=True)
+        allow = row.get("allow", [])
+        if not isinstance(allow, list) or not all(isinstance(item, str) and item for item in allow):
+            raise _invalid(t("Model '{name}': `allow` of gate tool server '{server}' must be a list of tool names",
+                             name=name, server=server))
+        env = row.get("env", {})
+        if not isinstance(env, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in env.items()):
+            raise _invalid(t("Model '{name}': `env` of gate tool server '{server}' must map names to text values",
+                             name=name, server=server))
+        servers.append(GateToolServer(name=server, command=command or (), allow=tuple(allow),
+                                      env=tuple(sorted(env.items()))))
+    return tuple(servers)
