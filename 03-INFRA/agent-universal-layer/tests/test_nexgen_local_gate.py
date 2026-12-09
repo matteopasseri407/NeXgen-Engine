@@ -433,18 +433,35 @@ def _port_open(port: int) -> bool:
 # --- the logon entry ---------------------------------------------------------------------------------
 
 
-def test_the_logon_entry_runs_the_gate_hidden(box: Box, monkeypatch) -> None:
+def test_the_gate_help_is_in_italian() -> None:
+    """`nexgen local --help` in Italian says the gate's line in Italian, not in English."""
+    i18n.set_language("it")
+    try:
+        assert i18n.t("starts a local model on demand and stops it when idle") == (
+            "accende un modello locale alla richiesta e lo spegne quando resta inattivo")
+    finally:
+        i18n.set_language("en")
+
+
+def test_the_logon_script_runs_the_gate_hidden() -> None:
+    """What Windows runs at logon: the launcher called with `local gate run --service`, no window."""
+    text = gate_startup.startup_script(r"C:\tools\nexgen.cmd")
+    assert text.startswith(gate_startup.STARTUP_MARK)
+    assert 'shell.Run "cmd /d /c call ""C:\\tools\\nexgen.cmd"" local gate run --service", 0, False' in text
+
+
+def test_the_logon_entry_is_written_hidden_and_only_once(box: Box, monkeypatch) -> None:
     monkeypatch.setenv("APPDATA", str(box.tmp / "appdata"))
-    launcher = box.home / ".local" / "bin" / ("nexgen.cmd" if sys.platform == "win32" else "nexgen")
+    if sys.platform != "win32":
+        assert gate_startup.install().payload["error"] == "windows_only"
+        return
+    launcher = box.home / ".local" / "bin" / "nexgen.cmd"
     launcher.parent.mkdir(parents=True)
     launcher.write_text("", encoding="utf-8")
     first = gate_startup.install()
     assert first.payload["ok"] and first.payload["changed"] is True
     path = gate_startup.startup_path()
-    text = path.read_text(encoding="utf-8")
-    assert text.startswith(gate_startup.STARTUP_MARK)
-    assert f'call ""{launcher}"" local gate run --service' in text
-    assert ", 0, False" in text
+    assert path.read_text(encoding="utf-8").startswith(gate_startup.STARTUP_MARK)
     assert gate_startup.install().payload["changed"] is False
     assert gate_startup.uninstall().payload["changed"] is True
     assert not path.exists()
@@ -453,6 +470,9 @@ def test_the_logon_entry_runs_the_gate_hidden(box: Box, monkeypatch) -> None:
 def test_a_dry_run_writes_no_logon_entry(box: Box, monkeypatch) -> None:
     monkeypatch.setenv("APPDATA", str(box.tmp / "appdata"))
     outcome = gate_startup.install(dry_run=True)
+    if sys.platform != "win32":
+        assert outcome.payload["error"] == "windows_only"
+        return
     assert outcome.payload["dry_run"] is True and gate_startup.STARTUP_MARK in outcome.payload["script"]
     assert not gate_startup.startup_path().exists()
 
@@ -462,6 +482,9 @@ def test_a_foreign_startup_file_is_left_alone(box: Box, monkeypatch) -> None:
     path = gate_startup.startup_path()
     path.parent.mkdir(parents=True)
     path.write_text("' someone else's script\n", encoding="utf-8")
+    if sys.platform != "win32":
+        assert gate_startup.install().payload["error"] == "windows_only"
+        return
     assert gate_startup.install().payload["error"] == "startup_entry_foreign"
     assert gate_startup.uninstall().payload["error"] == "startup_entry_foreign"
     assert path.read_text(encoding="utf-8") == "' someone else's script\n"
