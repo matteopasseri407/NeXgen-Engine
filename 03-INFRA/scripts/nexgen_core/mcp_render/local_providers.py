@@ -8,7 +8,10 @@ A Strata or Unsloth model gets no provider: it is talked to through that program
 provider an earlier engine wrote for one is taken out. The exception is declared per model, `chat:
 opencode-adapter`: OpenCode (V2 only, never Codex) then gets a provider that carries the context and the
 sampling read from the program, the NAME of the variable holding the server's key and a `{file:...}`
-reference to the private file with its value (`key_files`), never the value.
+reference to the private file with its value (`key_files`), never the value. Such a model is also
+declared to OpenCode as having no tools of its own: a Strata model's tools run on the Strata server
+(`"strata_mcp": true` in the body), and a local model offered tool definitions it cannot run writes the
+call out as text.
 
 A machine that declares no such model, and carries no such entry, gets no change at all.
 """
@@ -19,7 +22,7 @@ from typing import Any
 
 from nexgen_core import key_files
 from nexgen_core.i18n import t
-from nexgen_local import llama_cpp
+from nexgen_local import llama_cpp, strata_engine
 from nexgen_local.models_config import OWN_PROGRAMS, ModelsConfigError, ModelSpec, load_models, models_file
 
 #: Codex 0.174 sends about 24,000 tokens before the first word of the person (measured 2026-12-07).
@@ -75,8 +78,17 @@ def opencode_entry(spec: ModelSpec, v2: bool) -> dict[str, Any]:
         package["env"] = [spec.api_key_env]
         if v2:  # Orca starts a bot's OpenCode without the deposit's variables: the file is how the key gets there
             address["apiKey"] = key_files.reference(spec.api_key_env)
-        if spec.sampling:
-            model["body"] = dict(spec.sampling)
+        body = dict(spec.sampling)
+        if spec.engine == strata_engine.ENGINE:
+            # The Strata server offers its own MCP tools (web, Vault, the read-only catalog) only to a request that
+            # asks: this field is how this bot gets them.
+            body["strata_mcp"] = True
+        if body:
+            model["body"] = body
+        if v2:
+            # Its tools run on the server, so OpenCode offers none: a local model shown tool definitions it cannot
+            # run writes the call out as text, and the person reads a command where the answer should be.
+            model["capabilities"] = {"tools": False}
     return {"name": f"{spec.name} ({spec.engine}, this computer)", **package, "models": {served: model}}
 
 

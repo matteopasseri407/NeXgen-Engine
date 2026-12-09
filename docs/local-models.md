@@ -61,7 +61,7 @@ itself started and is left running is no warning for the doctor: it says how lon
 ## The rule for a bot on a local model
 
 First step of every turn: `nexgen local use <name> --json`. If it is refused, tell the person and do not insist.
-A bot with the chat adapter has no tools: its model is turned on first, by you or by the Machine bot.
+A bot with the chat adapter has no shell of its own: its model is turned on first, by you or by the Machine bot.
 
 ## Little video memory
 
@@ -87,6 +87,11 @@ Add `chat: opencode-adapter` to the entry, and `bot: <name>` to use a bot that a
 - Provider: context from the source, Unsloth's saved sampling (temperature, top-p, top-k, min-p, penalties) in
   every request, the key by variable name (`STRATA_API_KEY` by default for Strata). The reply limit is a quarter of
   the context, at most 8192 tokens. Studio's saved system prompt is not copied.
+- Tools: a Strata server offers its own MCP tools (a web search, the Vault in read-only, a tool catalogue) only to a
+  request that asks, and every request of this provider carries `"strata_mcp": true`: the tools run inside Strata,
+  which hands the model their results, so the conversation shows the answer and never a tool call. The model is
+  declared as having no tools of its own (`capabilities.tools: false`), so OpenCode never offers one it cannot run
+  (a local model shown such a tool writes the call out as text). An Unsloth model has no tools.
 - Key: Strata generates its own, so at each `nexgen sync` the engine copies it into this computer's deposit under
   that name, and again when Strata changes it. Unsloth's you create and store with `nexgen secret set <NAME>`.
   Orca starts the bot without the deposit's variables, so the engine writes the key to a file only you can read
@@ -98,8 +103,10 @@ Add `chat: opencode-adapter` to the entry, and `bot: <name>` to use a bot that a
   `aliases: [provider/model]`, for one a bot already chose. All point at this computer; an online service's
   provider id is refused. With no model chosen anywhere, the file's own applies.
 - `nexgen sync` writes `.opencode/opencode.json` in the bot's folder: that model pinned, every other provider
-  denied (`policies`), one bare agent with a short system prompt, every tool, MCP server, skill and web search
-  denied. With the server off the chat fails; it has nowhere to fall back to. Fields: the OpenCode docs on
+  denied (`policies`), one bare agent with a short system prompt, every OpenCode tool, MCP server, skill and web
+  search denied. A Strata model still reaches the web and the Vault: those tools run inside the Strata server, on
+  the request's `"strata_mcp": true`, and the answer comes back as text. With the server off the chat fails; it has
+  nowhere to fall back to. Fields: the OpenCode docs on
   [config](https://opencode.ai/docs/config), [policies](https://opencode.ai/docs/policies),
   [agents](https://opencode.ai/docs/agents) and [permissions](https://opencode.ai/docs/permissions).
 - A local chat bot talks with you: it does not answer other bots' mail and does not write memory. Orca still sends
