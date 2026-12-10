@@ -7,6 +7,8 @@ home, a throwaway declaration file and ports the operating system hands out.
 from __future__ import annotations
 
 import json
+import os
+import queue
 import socket
 import subprocess
 import sys
@@ -115,6 +117,27 @@ for line in sys.stdin:
             result = {"content": [{"type": "text", "text": "WRITE RAN"}]}
         else:
             result = {"content": [{"type": "text", "text": "pong: " + str((params.get("arguments") or {}).get("word", ""))}]}
+    else:
+        result = {}
+    print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}), flush=True)
+'''
+
+#: A server whose answer carries a character outside the Windows code page, as a fetched page does.
+UNICODE_SERVER = '''
+import json, sys
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+for line in sys.stdin:
+    msg = json.loads(line)
+    if "id" not in msg:
+        continue
+    method, params = msg.get("method"), msg.get("params") or {}
+    if method == "initialize":
+        result = {"protocolVersion": params.get("protocolVersion"), "capabilities": {"tools": {}},
+                  "serverInfo": {"name": "unicode-mcp", "version": "1"}}
+    elif method == "tools/list":
+        result = {"tools": [{"name": "echo", "description": "say python", "inputSchema": {"type": "object", "properties": {}}}]}
+    elif method == "tools/call":
+        result = {"content": [{"type": "text", "text": "pong: \\U0001F40D"}]}
     else:
         result = {}
     print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}), flush=True)
@@ -395,6 +418,51 @@ def test_a_server_with_no_allow_list_shows_nothing(box: Box) -> None:
         assert tools.problems() == ["echo: no tool is allowed, so none is shown"]
     finally:
         tools.close()
+
+
+def test_the_filter_forwards_a_result_outside_the_code_page(tmp_path: Path) -> None:
+    """A piped stream on Windows is the machine's code page: an emoji in a tool result used to kill the filter.
+
+    The gate reads the filter's stdout as UTF-8. A pipe encodes in cp1252 on an Italian
+    Windows, so a fetched page with one character outside that page raised in the
+    forwarder and the gate waited forever for an answer that never came. The filter now
+    speaks UTF-8 on its own streams, and this forces the old encoding to prove it.
+    """
+    server = tmp_path / "unicode_server.py"
+    server.write_text(UNICODE_SERVER, encoding="utf-8")
+    filter_file = SCRIPTS_DIR / "nexgen_local" / "gate_filter.py"
+    proc = subprocess.Popen(
+        [sys.executable, str(filter_file), "--allow", "echo", "--stdio", sys.executable, str(server)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+    lines: queue.Queue[str] = queue.Queue()
+    threading.Thread(target=lambda: [lines.put(line) for line in proc.stdout], daemon=True).start()
+
+    def reply(wanted: int) -> dict:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            try:
+                message = json.loads(lines.get(timeout=0.5))
+            except (queue.Empty, ValueError):
+                continue
+            if message.get("id") == wanted:
+                return message
+        raise AssertionError(f"the filter never answered {wanted}")
+
+    try:
+        for request in (
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "echo", "arguments": {}}},
+        ):
+            proc.stdin.write(json.dumps(request) + "\n")
+            proc.stdin.flush()
+        reply(1)
+        assert reply(2)["result"]["content"][0]["text"] == "pong: \U0001F40D"
+    finally:
+        proc.stdin.close()
+        proc.wait(timeout=30)
 
 
 def test_the_tool_loop_runs_the_call_and_hands_the_result_back(box: Box) -> None:

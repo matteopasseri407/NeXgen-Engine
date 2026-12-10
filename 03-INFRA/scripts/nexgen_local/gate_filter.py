@@ -23,6 +23,26 @@ import threading
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 
+def use_utf8() -> None:
+    """Speak UTF-8 on every stream, whatever code page the gate started it with.
+
+    It forwards another program's JSON-RPC both ways, and a piped stream on Windows
+    is the machine's code page: a tool result carrying one character outside it (an
+    emoji of a fetched page) killed the writer and the gate waited forever for an
+    answer that never came. The MCP front ends keep the same rule for the same
+    reason (`agent-universal-layer/mcp/mcp_stdio.py`): this runs as a standalone
+    script, so it cannot count on the engine package being importable.
+    """
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):  # nexgen: allow reason="uno stream gia' chiuso o non riconfigurabile non deve impedire al filtro di rispondere: resta la codifica che aveva"
+            continue
+
+
 def parse_args(argv: list[str]) -> tuple[set[str] | None, set[str] | None, list[str]]:
     """The allow or deny set, then the rest of the command line."""
     allow = deny = None
@@ -122,6 +142,7 @@ def run_stdio(flt: Filter, cmd: list[str]) -> None:
 
 
 def main() -> None:
+    use_utf8()
     allow, deny, rest = parse_args(sys.argv[1:])
     if rest[:1] != ["--stdio"] or len(rest) < 2:
         sys.exit("gate_filter: give --stdio <command...>")
