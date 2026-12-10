@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.8] - 2026-12-10
+
+### Changed
+
+- Il bot Orca di Strata usa gli strumenti del server (web, Vault in lettura, lazy-mcp senza scritture).
+
 ### Fixed
 
 - A chat-adapter bot on a Strata model can use the Strata server's own tools: every request now carries
