@@ -111,6 +111,9 @@ class GateModel:
     tools: McpTools | None = None
     last_seen: float = field(default_factory=time.monotonic)
     lock: threading.Lock = field(default_factory=threading.Lock)
+    #: Requests being served right now: a model in the middle of one is never idle.
+    in_flight: int = 0
+    serving: threading.Lock = field(default_factory=threading.Lock)
 
     @property
     def idle_minutes(self) -> int:
@@ -123,6 +126,27 @@ class GateModel:
     def touch(self) -> None:
         """A request arrived: the idle clock starts again."""
         self.last_seen = time.monotonic()
+
+    def begin(self) -> None:
+        """A request starts: the idle clock restarts, and the watcher must not stop the model under it.
+
+        A turn can run for minutes (a long generation, a slow tool server), and the watcher
+        woke every half minute: with the clock reset only on arrival, it stopped a model that
+        was answering, and the rest of that turn failed against a closed port.
+        """
+        with self.serving:
+            self.in_flight += 1
+        self.touch()
+
+    def end(self) -> None:
+        """A request ends, answered or not: from now on the idle clock runs again."""
+        with self.serving:
+            self.in_flight = max(0, self.in_flight - 1)
+        self.touch()
+
+    def serving_request(self) -> bool:
+        with self.serving:
+            return self.in_flight > 0
 
     def ensure_up(self) -> None:
         """Start this model if it is down, after stopping the other gated one; raise `GateError` if it cannot."""
@@ -143,10 +167,10 @@ class GateModel:
         """Stop the model when the gate started it and nothing asked for it in time; True when it stopped."""
         if self.spec.name not in started_by_gate():
             return False
-        if time.monotonic() - self.last_seen < self.idle_minutes * 60:
+        if self.serving_request() or time.monotonic() - self.last_seen < self.idle_minutes * 60:
             return False
         with self.lock:
-            if time.monotonic() - self.last_seen < self.idle_minutes * 60:
+            if self.serving_request() or time.monotonic() - self.last_seen < self.idle_minutes * 60:
                 return False
             outcome = model_slot.stop_named(self.specs, self.spec.name)
             if not outcome.payload.get("ok"):
@@ -205,7 +229,14 @@ class _Handler(BaseHTTPRequestHandler):
         return (self.path.split("?", 1)[0].rstrip("/") or "/")
 
     def _handle(self) -> None:
-        self.model.touch()
+        """One request from start to stop: while it runs, the model is not idle."""
+        self.model.begin()
+        try:
+            self._serve()
+        finally:
+            self.model.end()
+
+    def _serve(self) -> None:
         path = self._path()
         if path == "/health":
             return self._json(200, {"ok": True, "service": SERVICE, "model": self.model.spec.name})

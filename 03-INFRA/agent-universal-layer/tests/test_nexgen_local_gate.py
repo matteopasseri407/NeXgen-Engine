@@ -383,6 +383,27 @@ def test_an_idle_model_the_gate_did_not_start_is_left(box: Box) -> None:
         hand.wait()
 
 
+def test_a_request_in_flight_is_never_stopped_as_idle(box: Box) -> None:
+    """A slow turn (a long generation, a tool server) outlives `idle_minutes`: it must not lose its model.
+
+    The watcher only knew when a request arrived, so a turn longer than `idle_minutes` was
+    stopped mid-answer and the rest of it failed on a closed port.
+    """
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha", idle=1)))
+    specs = models_config.load_models()
+    model = gate.GateModel(spec=specs[0], specs=specs, siblings=[])
+    model.ensure_up()
+    model.begin()
+    try:
+        model.last_seen = time.monotonic() - 61  # idle_minutes is 1, but the request is still being served
+        assert model.stop_if_idle() is False
+        assert _answers(box.ports["alpha"])
+    finally:
+        model.end()
+    model.last_seen = time.monotonic() - 61
+    assert model.stop_if_idle() is True
+
+
 def test_stop_named_stops_only_that_model(box: Box) -> None:
     box.declare(box.entry("alpha"), box.entry("beta"))
     specs = models_config.load_models()
