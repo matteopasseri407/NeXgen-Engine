@@ -18,6 +18,12 @@ of any engine release.
   read-only MCP tools itself through the engine's copy of the Strata bridge filter. `nexgen local gate install`
   puts it in the Startup folder, hidden and at low priority. Run `nexgen sync` once.
 
+## [4.1.8] - 2026-12-10
+
+### Changed
+
+- Il bot Orca di Strata usa gli strumenti del server (web, Vault in lettura, lazy-mcp senza scritture).
+
 ### Fixed
 
 - A chat-adapter bot on a Strata model can use the Strata server's own tools: every request now carries
