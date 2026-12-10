@@ -441,6 +441,28 @@ def test_a_server_with_no_allow_list_shows_nothing(box: Box) -> None:
         tools.close()
 
 
+def test_the_gate_help_does_not_load_the_mcp_sdk() -> None:
+    """`nexgen local --help` must not import the MCP SDK: on Windows without SYSTEMROOT it dies with 10106.
+
+    The gate starts its MCP sessions only when it really serves a request. Importing the
+    command's modules for its help text used to pull mcp, starlette and asyncio, and a
+    Windows process with no SYSTEMROOT cannot start the network stack: the release job's
+    `local --help` died with "The requested service provider could not be loaded". One
+    import in the chain is enough to bring it back, so the chain itself is checked here.
+    """
+    script = (
+        "import sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import nexgen_local.cmds.gate\n"
+        "heavy = [name for name in ('mcp', 'nexgen_core.mcp_stdio', 'asyncio', 'starlette') if name in sys.modules]\n"
+        "print(','.join(heavy))\n"
+    )
+    done = subprocess.run([sys.executable, "-c", script, str(SCRIPTS_DIR)],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "", f"importing the gate's CLI loaded {done.stdout.strip()}"
+
+
 def test_the_filter_forwards_a_result_outside_the_code_page(tmp_path: Path) -> None:
     """A piped stream on Windows is the machine's code page: an emoji in a tool result used to kill the filter.
 

@@ -12,9 +12,12 @@ import os
 import sys
 import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from nexgen_core.mcp_stdio import StdioSession, leaf
 from nexgen_local.models_config import GateToolServer
+
+if TYPE_CHECKING:  # the MCP SDK is imported when a server is really started, never for `--help`
+    from nexgen_core.mcp_stdio import StdioSession
 
 #: The filter beside this file, run by the same interpreter as the gate.
 FILTER = Path(__file__).with_name("gate_filter.py")
@@ -28,7 +31,7 @@ class McpTools:
     def __init__(self, servers: tuple[GateToolServer, ...]) -> None:
         self.servers = servers
         self._lock = threading.Lock()
-        self._sessions: dict[str, StdioSession] = {}
+        self._sessions: dict[str, "StdioSession"] = {}
         self._catalog: dict[str, tuple[str, str]] = {}
         self._definitions: list[dict] = []
         self._problems: list[str] = []
@@ -44,6 +47,8 @@ class McpTools:
         return [sys.executable, str(FILTER), "--allow", ",".join(server.allow), "--stdio", *server.command]
 
     def _start_one(self, server: GateToolServer) -> None:
+        from nexgen_core.mcp_stdio import StdioSession, leaf  # mcp_stdio pulls the MCP SDK and asyncio
+
         if not server.allow:
             self._problems.append(f"{server.name}: no tool is allowed, so none is shown")
             return
@@ -86,6 +91,8 @@ class McpTools:
 
     def call(self, name: str, arguments: object) -> str:
         """Run one tool call and hand back its text; a failure is text for the model, never an exception."""
+        from nexgen_core.mcp_stdio import leaf
+
         self.ensure_started()
         found = self._catalog.get(name)
         if found is None:
