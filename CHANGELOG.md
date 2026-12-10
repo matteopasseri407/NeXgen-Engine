@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.9] - 2026-12-10
+
+### Changed
+
+- Il portinaio dei modelli locali: accende il modello alla richiesta, spegne l'altro e lo spegne dopo 15 minuti; strumenti in sola lettura anche per l'uncensored.
+
 ### Added
 
 - `nexgen local gate`: a hidden gate in front of the declared local models. A model with a `gate` block in
