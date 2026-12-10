@@ -10,6 +10,20 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.8] - 2026-12-10
+
+### Changed
+
+- Il bot Orca di Strata usa gli strumenti del server (web, Vault in lettura, lazy-mcp senza scritture).
+
+### Fixed
+
+- A chat-adapter bot on a Strata model can use the Strata server's own tools: every request now carries
+  `"strata_mcp": true`, so Strata's read-only web search, Vault and tool catalogue run inside Strata and the chat
+  shows the answer, never a tool call. The model is also declared to OpenCode as having no tools
+  (`capabilities.tools: false`), so it is never offered one it cannot run and no longer writes the call out as text.
+  Run `nexgen sync` once.
+
 ## [4.1.7] - 2026-12-08
 
 ### Fixed

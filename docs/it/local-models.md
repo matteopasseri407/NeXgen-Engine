@@ -62,7 +62,7 @@ avviato proprio da `use` e rimasto acceso per il doctor non è un avviso: dice d
 ## La regola per un bot su un modello locale
 
 Primo passo di ogni turno: `nexgen local use <nome> --json`. Se è rifiutato, dillo alla persona e non insistere.
-Un bot con l'adattatore di chat non ha strumenti: il suo modello lo accendi prima tu, o il bot Macchina.
+Un bot con l'adattatore di chat non ha una shell sua: il suo modello lo accendi prima tu, o il bot Macchina.
 
 ## Poca memoria video
 
@@ -91,6 +91,12 @@ OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
   ogni richiesta, chiave per nome di variabile (`STRATA_API_KEY` per Strata se non dici altro).
   Il limite della risposta è un quarto del contesto, al massimo 8192 token.
   Il prompt di sistema salvato in Studio non viene copiato.
+- Strumenti: il server di Strata offre i propri strumenti MCP (ricerca web, Vault in sola lettura, catalogo di
+  strumenti) solo a una richiesta che li chiede, e ogni richiesta di questo fornitore porta `"strata_mcp": true`:
+  gli strumenti girano dentro Strata, che passa al modello i risultati, quindi la chat mostra la risposta e mai una
+  chiamata a uno strumento. Il modello è dichiarato senza strumenti propri (`capabilities.tools: false`), così
+  OpenCode non gliene offre uno che non saprebbe eseguire (un modello locale a cui li mostri scrive la chiamata come
+  testo). Un modello Unsloth non ha strumenti.
 - Chiave: Strata genera la sua, quindi a ogni `nexgen sync` il motore la copia nel deposito di questo computer sotto
   quel nome, e di nuovo quando Strata la cambia.
   Quella di Unsloth la crei tu e la salvi con `nexgen secret set <NOME>`.
@@ -105,8 +111,9 @@ OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
   Puntano tutti a questo computer; l'id di fornitore di un servizio online è rifiutato.
   Se nessun modello è scelto da nessuna parte, vale quello del file.
 - `nexgen sync` scrive `.opencode/opencode.json` nella cartella del bot: quel modello fissato, ogni altro fornitore
-  vietato (`policies`), un solo agente spoglio con un breve prompt di sistema, ogni strumento, server MCP, skill e
-  ricerca web vietati.
+  vietato (`policies`), un solo agente spoglio con un breve prompt di sistema, ogni strumento OpenCode, server MCP,
+  skill e ricerca web vietati. Un modello Strata arriva comunque al web e al Vault: quegli strumenti girano dentro
+  il server Strata, sul `"strata_mcp": true` della richiesta, e la risposta torna come testo.
   A server spento la chat fallisce: non ha dove ripiegare.
   I campi sono quelli della documentazione OpenCode su [config](https://opencode.ai/docs/config),
   [policies](https://opencode.ai/docs/policies), [agents](https://opencode.ai/docs/agents) e
