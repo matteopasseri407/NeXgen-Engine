@@ -10,6 +10,20 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Il portinaio non spegne un modello mentre sta servendo una richiesta: un turno più lungo di `idle_minutes`
+  (una generazione lunga, uno strumento lento) veniva interrotto a metà e il resto della richiesta falliva.
+- `nexgen local --help` works on Windows again: the gate's modules loaded the MCP SDK, and with it
+  `asyncio`, just for their help text, and a process without `SYSTEMROOT` cannot start the network
+  stack there. The SDK is now imported only when a tool server really starts.
+
+## [4.1.9] - 2026-12-10
+
+### Changed
+
+- Il portinaio dei modelli locali: accende il modello alla richiesta, spegne l'altro e lo spegne dopo 15 minuti; strumenti in sola lettura anche per l'uncensored.
+
 ## [4.1.8] - 2026-12-10
 
 ### Changed

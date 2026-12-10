@@ -2217,6 +2217,101 @@ MESSAGES: dict[str, str] = {
         "prende la macchina anche se un altro modello è in uso",
     "stop the local model that answers and free the use":
         "ferma il modello locale che risponde e libera l'uso",
+    # --- Il portinaio dei modelli locali (nexgen_local/gate*.py) ---------------
+    "starts a local model on demand and stops it when idle":
+        "accende un modello locale alla richiesta e lo spegne quando resta inattivo",
+    "serve in this process until stopped (the logon entry runs it hidden)":
+        "resta in ascolto in questo processo finché non lo fermi (la voce di avvio lo esegue nascosto)",
+    "show whether the gate runs and what it holds (read-only)":
+        "mostra se il portinaio è in esecuzione e cosa tiene acceso (sola lettura)",
+    "start the gate hidden, and wait until it answers":
+        "avvia il portinaio nascosto e aspetta che risponda",
+    "stop the gate and the models it started":
+        "ferma il portinaio e i modelli che ha acceso",
+    "put the hidden gate entry in the Startup folder":
+        "mette la voce nascosta del portinaio nella cartella Esecuzione automatica",
+    "take the gate's Startup entry away":
+        "toglie la voce del portinaio dalla cartella Esecuzione automatica",
+    "The gate runs (pid {pid})":
+        "Il portinaio è in esecuzione (pid {pid})",
+    "The gate is not running":
+        "Il portinaio non è in esecuzione",
+    "model answering":
+        "modello che risponde",
+    "model down":
+        "modello spento",
+    "gate on {port}":
+        "portinaio sulla porta {port}",
+    "gate port {port} closed":
+        "porta {port} del portinaio chiusa",
+    ", tools {names}":
+        ", strumenti {names}",
+    "Gate stopped; models stopped: {names}":
+        "Portinaio fermato; modelli fermati: {names}",
+    "written":
+        "scritto",
+    "already as it should be":
+        "già come deve essere",
+    "{path}: {changed}":
+        "{path}: {changed}",
+    "No model declares a gate: add `gate: {port: 8090}` to one entry of the local-models file":
+        "Nessun modello dichiara un portinaio: aggiungi `gate: {port: 8090}` a una voce del file dei modelli locali",
+    "{name}: the gate port {port} cannot be opened: {error}":
+        "{name}: la porta {port} del portinaio non si apre: {error}",
+    "The gate serves {names}":
+        "Il portinaio serve {names}",
+    "idle check of {name} failed: {error}":
+        "controllo di inattività di {name} fallito: {error}",
+    "These models are still running: {names}":
+        "Questi modelli sono ancora accesi: {names}",
+    "The gate did not answer in time: read {log}":
+        "Il portinaio non ha risposto in tempo: leggi {log}",
+    "{name} could not be started":
+        "{name} non si è potuto avviare",
+    "the model did not answer: {error}":
+        "il modello non ha risposto: {error}",
+    "The logon entry is Windows-only: start the gate with `nexgen local gate start`":
+        "La voce di avvio esiste solo su Windows: avvia il portinaio con `nexgen local gate start`",
+    "The logon entry is Windows-only":
+        "La voce di avvio esiste solo su Windows",
+    "APPDATA is not set: there is no Startup folder to write":
+        "APPDATA non è impostata: non c'è una cartella Esecuzione automatica dove scrivere",
+    "{path} is not the gate's entry: move it away first":
+        "{path} non è la voce del portinaio: spostala prima",
+    "{path} cannot be read: {error}":
+        "{path} non si legge: {error}",
+    "{path} is not the gate's entry: it was left as it is":
+        "{path} non è la voce del portinaio: è rimasta com'è",
+    "Model '{name}': `gate` must be a mapping with at least a `port`":
+        "Modello '{name}': `gate` deve essere una mappa con almeno `port`",
+    "Model '{name}': unknown gate fields: {fields}":
+        "Modello '{name}': campi sconosciuti in `gate`: {fields}",
+    "Model '{name}': `gate.port` must be a whole number from 1 to 65535":
+        "Modello '{name}': `gate.port` deve essere un numero intero da 1 a 65535",
+    "Model '{name}': `gate.idle_minutes` must be a whole number from 1 to {max}":
+        "Modello '{name}': `gate.idle_minutes` deve essere un numero intero da 1 a {max}",
+    "Model '{name}': `gate.tools` must be a list of MCP servers":
+        "Modello '{name}': `gate.tools` deve essere una lista di server MCP",
+    "Model '{name}': gate tool #{index} must be a mapping":
+        "Modello '{name}': lo strumento #{index} del portinaio deve essere una mappa",
+    "Model '{name}': unknown gate tool fields: {fields}":
+        "Modello '{name}': campi sconosciuti nello strumento del portinaio: {fields}",
+    "Model '{name}': gate tool #{index} needs a `name` of letters, digits, dots, dashes or underscores":
+        "Modello '{name}': lo strumento #{index} del portinaio ha bisogno di un `name` fatto di lettere, cifre, punti, trattini o trattini bassi",
+    "Model '{name}': gate tool server '{server}' is declared twice":
+        "Modello '{name}': il server '{server}' del portinaio è dichiarato due volte",
+    "Model '{name}': `allow` of gate tool server '{server}' must be a list of tool names":
+        "Modello '{name}': `allow` del server '{server}' del portinaio deve essere una lista di nomi di strumento",
+    "Model '{name}': `env` of gate tool server '{server}' must map names to text values":
+        "Modello '{name}': `env` del server '{server}' del portinaio deve associare nomi a valori di testo",
+    "Models '{first}' and '{second}' share the gate port {port}":
+        "I modelli '{first}' e '{second}' condividono la porta {port} del portinaio",
+    "Model '{name}': the gate port {port} is the port of model '{owner}'":
+        "Modello '{name}': la porta {port} del portinaio è la porta del modello '{owner}'",
+    "The local model gate does not answer for: {names}":
+        "Il portinaio dei modelli locali non risponde per: {names}",
+    "Run `nexgen local gate start`, or `nexgen local gate install` to start it at logon":
+        "Lancia `nexgen local gate start`, o `nexgen local gate install` per avviarlo all'accesso",
     "{count} local models declared, their start programs exist, at most one answers":
         "{count} modelli locali dichiarati, i programmi di avvio ci sono, al massimo uno risponde",
     "Start program not found for: {names}":

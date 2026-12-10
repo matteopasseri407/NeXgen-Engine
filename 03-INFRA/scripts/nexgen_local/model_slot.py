@@ -36,7 +36,8 @@ LOCK_WAIT_SECONDS = 2.0
 STOP_COMMAND_SECONDS = 60
 STOP_WAIT_SECONDS = 30
 LOG_TAIL_LINES = 15
-__all__ = ["Outcome", "answering", "clock", "pid_alive", "probe", "status", "stop", "stop_plan", "use", "use_plan"]
+__all__ = ["Outcome", "answering", "clock", "pid_alive", "probe", "status", "stop", "stop_named", "stop_plan", "use",
+           "use_plan"]
 EXIT_OK, EXIT_FAILED, EXIT_INVALID, EXIT_BUSY = 0, 1, 2, 3
 
 
@@ -95,6 +96,7 @@ def status(specs: list[ModelSpec]) -> Outcome:
             "name": spec.name, "responding": spec.name in responding, "in_use": spec.name in held,
             "opencode_model": spec.opencode_model, "note": spec.note, "vram_gb": spec.vram_gb,
             "last_start_seconds": slot_state.start_seconds(spec.name),
+            "gate_port": spec.gate.port if spec.gate else None,
         }
         for spec in specs
     ]
@@ -219,6 +221,24 @@ def stop(specs: list[ModelSpec]) -> Outcome:
 def stop_plan(specs: list[ModelSpec]) -> Outcome:
     """`stop --dry-run`: the models that would be stopped. Starts, stops and writes nothing."""
     return Outcome(EXIT_OK, {"ok": True, "dry_run": True, "stopped": [], "would_stop": answering(specs)})
+
+
+def stop_named(specs: list[ModelSpec], name: str) -> Outcome:
+    """Stop one model, under the machine lock; the gate's idle watcher uses it, never all of them."""
+    spec = next((s for s in specs if s.name == name), None)
+    if spec is None:
+        return _unknown(specs, name)
+    try:
+        with _lock():
+            if not probe(spec):
+                return Outcome(EXIT_OK, {"ok": True, "stopped": []})
+            notes: list[str] = []
+            reason = stop_model(spec, notes)
+            if reason:
+                return Outcome.failure(EXIT_FAILED, "stop_failed", reason)
+            return Outcome(EXIT_OK, {"ok": True, "stopped": [name], **({"notes": notes} if notes else {})})
+    except LockTimeout:
+        return _in_progress()
 
 
 # --- starting -----------------------------------------------------------------------------------------

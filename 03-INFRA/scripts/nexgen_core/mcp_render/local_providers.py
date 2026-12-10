@@ -69,7 +69,8 @@ def opencode_entry(spec: ModelSpec, v2: bool) -> dict[str, Any]:
     served = spec.served_model or spec.name
     if spec.ctx:
         model["limit"] = {"context": spec.ctx, "output": min(8192, spec.ctx // 4)}
-    address = {"baseURL": llama_cpp.base_url(spec.port)}
+    # A gated model is asked at the gate's port: the gate starts it, stops it when idle, and runs its tools.
+    address = {"baseURL": llama_cpp.base_url(spec.gate.port if spec.gate else spec.port)}
     if v2:
         package = {"package": "@opencode/ai/providers/openai-compatible", "settings": address}
     else:
@@ -89,6 +90,9 @@ def opencode_entry(spec: ModelSpec, v2: bool) -> dict[str, Any]:
             # Its tools run on the server, so OpenCode offers none: a local model shown tool definitions it cannot
             # run writes the call out as text, and the person reads a command where the answer should be.
             model["capabilities"] = {"tools": False}
+    elif spec.gate and spec.gate.tools and v2:
+        # The gate runs the tools itself: OpenCode must not offer its own on top of them.
+        model["capabilities"] = {"tools": False}
     return {"name": f"{spec.name} ({spec.engine}, this computer)", **package, "models": {served: model}}
 
 
