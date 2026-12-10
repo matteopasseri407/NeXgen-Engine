@@ -12,6 +12,8 @@ of any engine release.
 
 ### Fixed
 
+- Il portinaio non spegne un modello mentre sta servendo una richiesta: un turno più lungo di `idle_minutes`
+  (una generazione lunga, uno strumento lento) veniva interrotto a metà e il resto della richiesta falliva.
 - `nexgen local --help` works on Windows again: the gate's modules loaded the MCP SDK, and with it
   `asyncio`, just for their help text, and a process without `SYSTEMROOT` cannot start the network
   stack there. The SDK is now imported only when a tool server really starts.
@@ -21,14 +23,6 @@ of any engine release.
 ### Changed
 
 - Il portinaio dei modelli locali: accende il modello alla richiesta, spegne l'altro e lo spegne dopo 15 minuti; strumenti in sola lettura anche per l'uncensored.
-
-### Added
-
-- `nexgen local gate`: a hidden gate in front of the declared local models. A model with a `gate` block in
-  `local-models.yaml` is reached on the gate's port instead of its own; the first request starts it (stopping the
-  other gated model), `idle_minutes` without requests stops it, and a gate that declares `tools` runs the
-  read-only MCP tools itself through the engine's copy of the Strata bridge filter. `nexgen local gate install`
-  puts it in the Startup folder, hidden and at low priority. Run `nexgen sync` once.
 
 ## [4.1.8] - 2026-12-10
 
