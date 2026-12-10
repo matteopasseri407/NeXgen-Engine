@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `nexgen local --help` works on Windows again: the gate's modules loaded the MCP SDK, and with it
+  `asyncio`, just for their help text, and a process without `SYSTEMROOT` cannot start the network
+  stack there. The SDK is now imported only when a tool server really starts.
+
 ## [4.1.9] - 2026-12-10
 
 ### Changed
