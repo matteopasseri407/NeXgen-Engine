@@ -118,7 +118,8 @@ def _list(args: argparse.Namespace) -> Outcome:
     rows = [{"name": s.name, "engine": s.engine or "own commands", "port": s.port, "model": s.model_file,
              "ctx": s.ctx, "gpu_layers": s.gpu_layers, "vram_gb": s.vram_gb, "preset": s.preset,
              "opencode_model": s.opencode_model, "note": s.note, "ctx_source": s.ctx_source,
-             "source_problem": s.source_problem} for s in load_models(path)]
+             "source_problem": s.source_problem, "gate_port": s.gate.port if s.gate else None,
+             "idle_minutes": s.gate.idle_minutes if s.gate else None} for s in load_models(path)]
     return Outcome(model_slot.EXIT_OK, {"ok": True, "file": str(path), "models": rows})
 
 
@@ -127,6 +128,8 @@ def _text(payload: dict) -> str:
         lines = []
         for row in payload["models"]:
             line = f"{row['name']}: {row['engine']}, port {row['port']}"
+            if row.get("gate_port"):
+                line += t(", gate on {port}", port=row["gate_port"])
             if row["ctx_source"]:
                 line += t(", context {ctx} from {source}", ctx=row["ctx"], source=row["ctx_source"])
             lines.append(line + (f". {row['source_problem']}" if row["source_problem"] else ""))

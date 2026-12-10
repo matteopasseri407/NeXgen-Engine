@@ -10,6 +10,14 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen local gate`: a hidden gate in front of the declared local models. A model with a `gate` block in
+  `local-models.yaml` is reached on the gate's port instead of its own; the first request starts it (stopping the
+  other gated model), `idle_minutes` without requests stops it, and a gate that declares `tools` runs the
+  read-only MCP tools itself through the engine's copy of the Strata bridge filter. `nexgen local gate install`
+  puts it in the Startup folder, hidden and at low priority. Run `nexgen sync` once.
+
 ## [4.1.8] - 2026-12-10
 
 ### Changed

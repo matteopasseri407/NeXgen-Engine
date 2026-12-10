@@ -52,6 +52,40 @@ scrivono accettano `--dry-run`. Nessuno fa domande o mette in coda.
   avviato (stessa data di creazione e stesso programma); altrimenti non chiude niente e lo dice. `nexgen local status`: sola lettura; `safe` è falso
   quando un modello gira fuori dal blocco o quelli accesi non stanno sulla scheda (`problems` dice cosa fare).
 
+## Il portinaio: un indirizzo per modello, acceso alla richiesta
+
+Un blocco `gate` su una voce mette davanti al modello un piccolo server di NeXgen, su una porta sua
+(`gate.port`); `nexgen sync` allora punta i fornitori di quel modello al portinaio, non al modello.
+
+    - name: big
+      engine: strata
+      profile: app-1
+      gate:
+        port: 8090            # dove parlano i client; il modello tiene la sua porta
+        idle_minutes: 15      # opzionale: spegnilo dopo tanto senza richieste
+        tools:                # opzionale: i server MCP che il portinaio esegue, in sola lettura
+          - name: vault
+            command: [python, my_mcp_server.py]
+            allow: [search_notes, read_note]
+
+- La prima richiesta accende il modello; se l'altro modello con portinaio risponde, viene spento prima,
+  come già decide `nexgen local use`: un modello alla volta.
+- Ogni richiesta riparte col tempo di inattività. Dopo `idle_minutes` senza richieste il portinaio spegne
+  il modello che ha acceso lui (mai uno che ha trovato acceso) e libera l'uso.
+- Se il portinaio dichiara `tools`, esegue lui il giro degli strumenti: ogni voce è un server MCP stdio
+  avviato attraverso `gate_filter.py`, la copia nel motore del filtro del bridge di Strata. `allow` nomina
+  i soli strumenti che il modello può vedere e chiamare; ogni altro strumento di quel server è nascosto e
+  una chiamata a uno di essi è rifiutata prima di arrivarci. Un server senza `allow` non dà niente.
+
+Un unico processo nascosto serve tutti i modelli con portinaio di questa macchina:
+
+- `nexgen local gate run`: serve in questo processo (la voce di avvio lo esegue nascosto).
+- `nexgen local gate start` / `stop`: avvialo ora, nascosto, oppure fermalo insieme ai modelli che ha acceso.
+- `nexgen local gate install` / `uninstall`: la voce nella cartella Esecuzione automatica, a priorità bassa.
+- `nexgen local gate status`: sola lettura; per ogni modello la porta del portinaio, se ascolta e se il modello risponde.
+
+Il suo log è `~/.local/state/nexgen/local-lane/models/gate.log`.
+
 ## Cosa è garantito
 
 Che i modelli accesi stiano sulla scheda è garantito solo per chi passa da `nexgen local use`. Il blocco non ferma un

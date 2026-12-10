@@ -23,6 +23,13 @@ models:
     api_key_env: STRATA_API_KEY          # optional: the NAME of the variable, never the key
     # chat: opencode-adapter             # optional: OpenCode carries the chat, pinned to this model, no tools
     # bot: My local chat                 # optional: the Orca bot that uses it (default: Local big)
+    # gate:                              # optional: NeXgen starts it on the first request and stops it when idle
+    #   port: 8090                       # what the CLIs are pointed at; the model keeps its own port
+    #   idle_minutes: 15                 # optional
+    #   tools:                           # optional: read-only MCP tools the gate runs for the model
+    #     - name: vault
+    #       command: [python, my_mcp_server.py]
+    #       allow: [search_notes, read_note]   # the only tools shown; a server without it shows none
   - name: open
     engine: unsloth                      # Unsloth Studio, loaded with the settings you saved there
     program: unsloth                     # a full path when it is not on PATH

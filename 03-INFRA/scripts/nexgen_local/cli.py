@@ -15,6 +15,7 @@ from nexgen_core.i18n import t
 
 from .cmds import base as _base
 from .cmds import declare as _declare
+from .cmds import gate as _gate
 from .cmds.drive import cmd_drive_mcp, cmd_drive_propose, cmd_drive_upload
 from .cmds.models import cmd_status, cmd_stop, cmd_use
 
@@ -85,6 +86,7 @@ def build_parser() -> argparse.ArgumentParser:
     stop.add_argument("--json", action="store_true")
     stop.set_defaults(func=cmd_stop)
     _declare.register(sub)
+    _gate.register(sub)
     return parser
 
 

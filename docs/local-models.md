@@ -51,6 +51,40 @@ All commands take `--json` (on failure: `ok: false`, `error`, `remedy`, non-zero
   started (same creation time and program); otherwise it closes nothing and says so. `nexgen local status`: read-only; `safe` is false
   when a model runs outside the lock or those running do not fit the card (`problems` says what to do).
 
+## The gate: one address per model, started on demand
+
+A `gate` block on an entry puts a small server of NeXgen in front of the model, on a port of its own
+(`gate.port`); `nexgen sync` then points that model's providers at the gate, not at the model.
+
+    - name: big
+      engine: strata
+      profile: app-1
+      gate:
+        port: 8090            # where clients talk; the model keeps its own port
+        idle_minutes: 15      # optional: stop it after this long without a request
+        tools:                # optional: the MCP servers the gate runs for it, read-only
+          - name: vault
+            command: [python, my_mcp_server.py]
+            allow: [search_notes, read_note]
+
+- The first request starts the model; if the other gated model answers, it is stopped first, the way
+  `nexgen local use` already decides one model at a time.
+- Every request restarts the idle clock. After `idle_minutes` without one the gate stops the model it
+  started (never one it found running) and frees its use.
+- For a gate that declares `tools`, the gate runs the tool loop itself: each server is a stdio MCP
+  server started through `gate_filter.py`, the engine's copy of the Strata bridge filter. `allow`
+  names the only tools the model may see and call; every other tool of that server is hidden and a
+  call to one is refused before it reaches it. A server with no `allow` gives the model nothing.
+
+One hidden process serves every gated model of this machine:
+
+- `nexgen local gate run`: serve in this process (the logon entry runs it hidden).
+- `nexgen local gate start` / `stop`: start it now, hidden, or stop it and the models it started.
+- `nexgen local gate install` / `uninstall`: the Startup entry that starts it at logon, at low priority.
+- `nexgen local gate status`: read-only; each model's gate port, whether it listens and whether the model answers.
+
+Its log is `~/.local/state/nexgen/local-lane/models/gate.log`.
+
 ## What is guaranteed
 
 What fits the card is guaranteed only for whoever goes through `nexgen local use`. The lock does not stop a model
