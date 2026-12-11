@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from nexgen_core.save_reminders import hook_texts
+from nexgen_core.save_reminders import ReminderSettings, config_text, hook_texts
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 SCRIPT = HOOKS / "nexgen-save-reminder.mjs"
@@ -94,7 +94,7 @@ def test_the_second_stop_of_a_session_is_silent(setup, tmp_path):
     assert _run(deployed, "claude", "stop", {**payload, "session_id": "s2"}) != ""
 
 
-def test_a_session_that_goes_on_unsaved_is_asked_again_every_thirty_calls_four_times_in_all(setup, tmp_path):
+def test_a_session_that_goes_on_unsaved_is_asked_again_every_forty_calls_four_times_in_all(setup, tmp_path):
     deployed, state, _cfg = setup
 
     def stop(calls: int) -> bool:
@@ -102,13 +102,13 @@ def test_a_session_that_goes_on_unsaved_is_asked_again_every_thirty_calls_four_t
         return _run(deployed, "claude", "stop", {"session_id": "long", "transcript_path": str(path)}) != ""
 
     assert stop(15) is True
-    assert stop(44) is False
-    assert stop(45) is True
-    assert stop(74) is False
-    assert [stop(75), stop(105)] == [True, True]
+    assert stop(54) is False
+    assert stop(55) is True
+    assert stop(94) is False
+    assert [stop(95), stop(135)] == [True, True]
     assert stop(500) is False  # four reminders are the most a session gets
     mark = json.loads((state / "save-reminder" / "claude-long").read_text(encoding="utf-8"))
-    assert mark == {"warned": 4, "calls": 105}
+    assert mark == {"warned": 4, "calls": 135}
 
 
 def test_the_empty_mark_of_an_older_engine_counts_as_the_first_reminder(setup, tmp_path):
@@ -117,7 +117,7 @@ def test_the_empty_mark_of_an_older_engine_counts_as_the_first_reminder(setup, t
     (state / "save-reminder" / "claude-old").write_text("", encoding="utf-8")
     payload = {"session_id": "old", "transcript_path": str(_transcript(tmp_path, [CLAUDE_CALL] * 40))}
     assert _run(deployed, "claude", "stop", payload) == ""
-    payload["transcript_path"] = str(_transcript(tmp_path, [CLAUDE_CALL] * 70))
+    payload["transcript_path"] = str(_transcript(tmp_path, [CLAUDE_CALL] * 80))
     assert _run(deployed, "claude", "stop", payload) != ""
 
 
@@ -140,6 +140,79 @@ def test_below_the_threshold_is_silent_and_the_threshold_is_configurable(setup, 
 def test_no_transcript_or_an_unreadable_one_is_silent(setup, payload):
     deployed, _state, _cfg = setup
     assert _run(deployed, "claude", "stop", payload) == ""
+
+
+def test_the_sidecar_the_engine_writes_asks_at_forty_and_again_at_eighty(setup, tmp_path):
+    """The threshold the engine writes and the hook's own default are one rule: 40 calls, then every 40."""
+    deployed, state, _cfg = setup
+    (deployed / "nexgen-save-reminder.config.json").write_text(
+        config_text(ReminderSettings(), state), encoding="utf-8")
+
+    def stop(calls: int) -> bool:
+        path = _transcript(tmp_path, [CLAUDE_CALL] * calls)
+        return _run(deployed, "claude", "stop", {"session_id": "d", "transcript_path": str(path)}) != ""
+
+    assert json.loads((deployed / "nexgen-save-reminder.config.json").read_text(encoding="utf-8"))["threshold"] == 40
+    assert stop(39) is False
+    assert stop(40) is True
+    assert stop(79) is False
+    assert stop(80) is True
+
+
+def _bot_home(tmp_path: Path) -> Path:
+    """An Orca bot's home as Orca writes it, with its own memory inside."""
+    home = tmp_path / "bots" / "Wanderer"
+    (home / "memory").mkdir(parents=True)
+    (home / "bot.json").write_text('{"name": "Wanderer"}', encoding="utf-8")
+    (home / "SOUL.md").write_text("# Wanderer\n", encoding="utf-8")
+    return home
+
+
+def test_the_chat_of_a_bot_is_never_held_and_is_asked_at_the_next_prompt(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    home = _bot_home(tmp_path)
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    payload = {"session_id": "bot", "transcript_path": str(path), "cwd": str(home)}
+
+    assert _run(deployed, "claude", "stop", payload) == ""  # the turn is never held
+
+    answer = json.loads(_run(deployed, "claude", "promptsubmit", payload))
+    assert answer == {"hookSpecificOutput": {
+        "hookEventName": "UserPromptSubmit", "additionalContext": hook_texts()["botChat"]}}
+    assert _run(deployed, "claude", "promptsubmit", payload) == ""  # said once
+
+
+def test_a_save_before_the_next_prompt_drops_the_sentence(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    home = _bot_home(tmp_path)
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    payload = {"session_id": "bot", "transcript_path": str(path), "cwd": str(home)}
+    assert _run(deployed, "claude", "stop", payload) == ""
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(CLAUDE_WRITE + "\n")
+    assert _run(deployed, "claude", "stop", payload) == ""  # a write starts the count again, nothing waits
+    assert _run(deployed, "claude", "promptsubmit", payload) == ""
+
+
+def test_a_chat_that_is_not_a_bot_still_holds_the_turn(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    project = tmp_path / "project"
+    project.mkdir()
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    answer = json.loads(_run(deployed, "claude", "stop", {
+        "session_id": "work", "transcript_path": str(path), "cwd": str(project)}))
+    assert answer["decision"] == "block"
+    assert _run(deployed, "claude", "promptsubmit", {"session_id": "work", "transcript_path": str(path)}) == ""
+
+
+def test_another_cli_in_a_bot_chat_is_not_held_and_says_nothing(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    home = _bot_home(tmp_path)
+    path = _transcript(tmp_path, [CODEX_CALL] * 15)
+    payload = {"session_id": "bot", "transcript_path": str(path), "cwd": str(home)}
+    assert _run(deployed, "antigravity", "stop", {"conversationId": "bot", "transcript_path": str(path),
+                                                  "cwd": str(home)}) == ""
+    assert _run(deployed, "codex", "stop", payload) == ""
 
 
 def test_a_continuation_the_hook_started_is_never_answered(setup, tmp_path):

@@ -24,13 +24,18 @@ worth saving: no hook calls a model, and a hook that fails says nothing.
 | The session starts | The assistant gets a short briefing from the Vault (Claude Code, Antigravity, DeepSeek Harness). |
 | The conversation is shortened | Claude Code is told to list in the summary what is not saved, and is asked to save right after it. OpenCode asks the summary for the same list. Codex shows a line on screen before it. |
 | The first turn that ends after a summary | Claude Code and Codex: if nothing was written to the Vault since the summary, the turn is held once and the assistant is asked to save, or to say in one line that there is nothing to save. Never while a hook is already holding the turn. |
-| A turn ends | After at least 15 tool calls since the last successful Vault write (or since the start), it is asked to save; again every 30 further calls, 4 times at most. Each successful write starts the count and the 4 again. |
+| A turn ends | After at least 40 tool calls since the last successful Vault write (or since the start), it is asked to save; again every 40 further calls, 4 times at most. Each successful write starts the count and the 4 again. |
+| A turn ends in the chat of an Orca bot | Nothing holds the turn. The sentence waits and Claude Code hands it to the next prompt as hidden context; Codex, Antigravity and DeepSeek Harness say nothing there. |
 
 Each reminder is one short sentence starting with `NeXgen:`, in the language of the engine (English or Italian); what
 counts as a lasting fact stays in the rules and in the `vault-save` skill. The sentences are written in the reminders'
 settings file by `nexgen sync`. At the start of a session Claude Code adds them to the assistant's context without
 showing them in the chat. Before a summary and at the end of a turn Claude Code has no hidden channel, so you can read
 the sentence there, and for a summary it also prints its own line naming the hook command, which the engine cannot turn off.
+
+**A bot's own memory counts.** In the chat of an Orca bot (a folder with `bot.json` and `SOUL.md`) a write to `MEMORY.md`
+or to a note under `memory/` is a save like a Vault write: that is the bot's memory, and the Vault keeps only what serves
+everyone.
 
 | Assistant | Start | Before shortening | End | Tried with the real program |
 |---|---|---|---|---|
@@ -89,7 +94,7 @@ hooks in `/hooks`; OpenClaw; a session closed or crashed before its first turn e
 
 `nexgen doctor` has a line for it: on or off, and which reminders each assistant has. It also runs each script once, on an event that changes nothing, and reports one that is missing or broken. To turn every reminder off, put
 `save_reminders: false` in your Vault, in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`; the next `nexgen sync` takes
-back only what the engine added. `save_reminder_tool_calls` in the same file changes the 15.
+back only what the engine added. `save_reminder_tool_calls` in the same file changes the 40.
 
 ## An existing installation
 

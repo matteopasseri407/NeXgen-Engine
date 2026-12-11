@@ -48,8 +48,9 @@ _GUARDRAIL_MATCHERS_COVERING = (None, "", "*", _GUARDRAIL_MATCHER)
 CHECKPOINT_HOOK_NAME = CHECKPOINT_NAME
 
 #: The events the save reminders use: the briefing (and, after a summary, the request to save), the instructions
-#: for a summary and its mark, and the end of a turn.
-_REMINDER_EVENTS = ("SessionStart", "PreCompact", "Stop")
+#: for a summary and its mark, the end of a turn, and the prompt after it (where a bot chat's reminder is given
+#: without holding the turn).
+_REMINDER_EVENTS = ("SessionStart", "PreCompact", "Stop", "UserPromptSubmit")
 
 
 def adapter_name() -> str:
@@ -216,6 +217,7 @@ class ClaudeRuntime(Runtime):
         script = claude_dir / SCRIPT_NAME
         return {
             "SessionStart": f'node "{claude_dir / CHECKPOINT_NAME}"',
+            "UserPromptSubmit": f'node "{script}" claude promptsubmit',
             "PreCompact": f'node "{script}" claude precompact',
             "Stop": f'node "{script}" claude stop',
         }
@@ -273,7 +275,10 @@ class ClaudeRuntime(Runtime):
             return ()
         if not isinstance(hooks, dict):
             return ()
-        needles = {"SessionStart": CHECKPOINT_NAME, "PreCompact": SCRIPT_NAME, "Stop": SCRIPT_NAME}
+        needles = {
+            "SessionStart": CHECKPOINT_NAME, "PreCompact": SCRIPT_NAME, "Stop": SCRIPT_NAME,
+            "UserPromptSubmit": SCRIPT_NAME,
+        }
         return tuple(event for event in _REMINDER_EVENTS if handler_registered(hooks.get(event), needles[event]))
 
 

@@ -10,6 +10,18 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- Il promemoria di salvataggio è meno insistente: la prima richiesta arriva dopo 40 chiamate a strumenti senza
+  scritture nel Vault (era 15) e si ripete ogni altre 40 (era 30), sempre al massimo 4 volte per sessione.
+- Nella chat di un bot Orca il promemoria non trattiene più il turno: la frase aspetta e Claude Code la consegna al
+  prompt successivo come contesto, mentre Codex, Antigravity e DeepSeek Harness lì tacciono. Fuori dalle chat dei bot
+  il comportamento resta lo stesso.
+- Una scrittura nella memoria propria di un bot Orca (`MEMORY.md` o una nota sotto `memory/`, nella sua cartella di
+  casa) vale come salvataggio riuscito, quindi non fa scattare il promemoria: nel Vault va solo ciò che serve a tutti.
+  `nexgen sync` registra il nuovo gancio `UserPromptSubmit` di Claude Code e aggiorna la soglia nel file di
+  configurazione dei promemoria.
+
 ## [4.1.10] - 2026-12-11
 
 ### Changed

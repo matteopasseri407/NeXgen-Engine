@@ -26,7 +26,8 @@ REMINDER_SOURCES = (SCRIPT_NAME, SCAN_NAME, LEDGER_NAME, DUE_NAME, RESUME_NAME)
 CONFIG_NAME = "nexgen-save-reminder.config.json"
 CHECKPOINT_NAME = "claude-vault-checkpoint.mjs"
 BRIEFING_NAME = "vault-briefing.txt"
-DEFAULT_THRESHOLD = 15
+#: Forty calls is work worth one sentence: the reminder is not a running commentary on a long chat.
+DEFAULT_THRESHOLD = 40
 HOOK_TIMEOUT_SECONDS = 10
 
 
@@ -75,6 +76,7 @@ def hook_texts() -> dict[str, str]:
         "compactNotice": t("NeXgen: the context is being summarized; if nothing then reaches the Vault, a reminder follows."),
         "afterSummary": t("NeXgen: nothing saved to the Vault since the summary: save what lasts (skill vault-save), or say there is nothing."),
         "stop": t("NeXgen: before closing, save to the Vault what will still matter (skill vault-save); if nothing, say so and go on."),
+        "botChat": t("NeXgen: the last turn did work not yet saved to the Vault: save what will matter to everyone (skill vault-save), or go on."),
     }
 
 

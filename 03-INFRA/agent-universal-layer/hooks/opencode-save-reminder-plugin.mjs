@@ -45,7 +45,8 @@ async function countCall(ctx, event) {
   const kept = loadKept(settings.stateDir, key);
   const scan = kept.scan || newState();
   const before = workOf(scan).lastWrite;
-  feedTool(scan, { id: event.id, name: event.tool, args: event.input, failed: event.status === "error" });
+  // The folder the session ended its last turn in: a bare `MEMORY.md` in a command means the one there.
+  feedTool(scan, { id: event.id, name: event.tool, args: event.input, failed: event.status === "error", cwd: kept.cwd });
   const saved = workOf(scan).lastWrite !== before;
   saveKept(settings.stateDir, key, { ...kept, scan, reminded: saved ? false : kept.reminded });
   if (saved && kept.reminded) {
@@ -74,10 +75,11 @@ async function turnEnded(ctx, event) {
   const cwd = String((event.location && event.location.directory) || "");
   // OpenCode keeps a session in its own database, not in a file: the entry names the session only.
   noteSession(settings.stateDir, { key, cli: "opencode", id: sessionID, cwd, transcript: "" }, work, thresholdOf(settings));
+  saveKept(settings.stateDir, key, { ...kept, cwd });
   const entries = ctx.session.instructions && ctx.session.instructions.entry;
   const value = settings.texts && settings.texts.stop;
   if (!entries || !value || !dueNow(settings, key, work)) return;
-  saveKept(settings.stateDir, key, { ...kept, reminded: true });
+  saveKept(settings.stateDir, key, { ...kept, cwd, reminded: true });
   await entries.put({ sessionID, key: ENTRY, value });
 }
 

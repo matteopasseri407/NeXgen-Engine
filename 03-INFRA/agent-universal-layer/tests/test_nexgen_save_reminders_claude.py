@@ -68,7 +68,8 @@ def test_the_checkpoint_and_both_reminders_are_appended_after_every_foreign_hook
     sidecar = json.loads((claude / "nexgen-save-reminder.config.json").read_text(encoding="utf-8"))
     assert sidecar["enabled"] is True and sidecar["threshold"] == 15 and sidecar["stateDir"]
     assert "registered" in action
-    assert set(ClaudeRuntime().save_reminder_events(home)) == {"SessionStart", "PreCompact", "Stop"}
+    assert set(ClaudeRuntime().save_reminder_events(home)) == {
+        "SessionStart", "PreCompact", "Stop", "UserPromptSubmit"}
 
 
 def test_what_older_engines_left_before_a_summary_is_taken_back_and_only_that(tmp_path):
@@ -124,6 +125,19 @@ def test_the_switch_takes_back_only_what_is_ours(tmp_path):
     assert rt.install_save_reminders(home, HOOKS, OFF) is None
 
 
+def test_the_next_prompt_carries_what_a_bot_chat_was_left(tmp_path):
+    home, path = _home(tmp_path)
+    rt = ClaudeRuntime()
+    rt.install_save_reminders(home, HOOKS, ON)
+
+    assert _commands(_hooks(path)["UserPromptSubmit"]) == [
+        f'node "{home / ".claude" / "nexgen-save-reminder.mjs"}" claude promptsubmit']
+
+    rt.install_save_reminders(home, HOOKS, OFF)
+
+    assert "UserPromptSubmit" not in _hooks(path)
+
+
 def test_no_settings_file_means_claude_never_ran_here(tmp_path):
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
@@ -163,11 +177,11 @@ def test_the_cycle_registers_the_reminders_without_any_guardrail_body(tmp_path, 
 
 def test_the_manifest_key_is_the_one_switch_and_the_threshold_is_configurable(tmp_path):
     manifest = tmp_path / "03-INFRA" / "agent-universal-layer" / "permissions" / "manifest.yaml"
-    assert read_settings(tmp_path) == ON  # no manifest: on, 15 tool calls
+    assert read_settings(tmp_path) == ReminderSettings()  # no manifest: on, 40 tool calls
     manifest.parent.mkdir(parents=True)
     manifest.write_text("save_reminders: false\nsave_reminder_tool_calls: 30\n", encoding="utf-8")
     assert read_settings(tmp_path) == ReminderSettings(enabled=False, threshold=30)
     manifest.write_text("save_reminder_tool_calls: banana\nhooks: []\n", encoding="utf-8")
-    assert read_settings(tmp_path) == ON
+    assert read_settings(tmp_path) == ReminderSettings()
     manifest.write_text(": not yaml : [", encoding="utf-8")
-    assert read_settings(tmp_path) == ON
+    assert read_settings(tmp_path) == ReminderSettings()
