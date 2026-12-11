@@ -62,6 +62,24 @@ def test_the_writing_language_and_style_live_in_the_profile_template() -> None:
     assert "99-INDEX/USER-PROFILE.md" in working_style
 
 
+def test_the_handoff_makes_a_worker_build_its_eyes_before_any_change() -> None:
+    """A worker that cannot see the result cannot show it improved.
+
+    The rule ships in three places, so it is checked in all three: a change that
+    drops it from one of them silently brings back work justified by words.
+    """
+    skill = (SKILLS / "nexgen-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
+    template = (LAYER / "templates" / "cheap-model-handoff.md").read_text(encoding="utf-8")
+    discipline = (SKILLS / "nexgen-discipline" / "SKILL.md").read_text(encoding="utf-8")
+    for text in (skill, template):
+        assert "before and after" in text
+        assert "suggestions, not constraints" in text
+        assert "debug print" in text
+    assert "Before changing anything" in template
+    assert "Before it changes anything" in skill
+    assert "measurement taken before the change" in discipline
+
+
 def test_the_local_worker_adapter_is_short_and_cites_nothing_the_engine_does_not_ship() -> None:
     text = (LAYER / "instructions" / "LOCAL-WORKER.md").read_text(encoding="utf-8")
     assert len(text.splitlines()) <= 60
