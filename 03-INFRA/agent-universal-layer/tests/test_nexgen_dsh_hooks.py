@@ -198,12 +198,13 @@ def test_the_end_of_a_session_is_reminded_from_its_own_log(tmp_path: Path, event
 
 
 @pytest.mark.parametrize("marker", ["ORCA_STRUCTURED_SESSION", "ORCA_AGENT_SESSION_ID"])
-def test_an_orca_worker_session_gets_no_reminder(tmp_path: Path, marker: str):
+def test_an_orca_chat_that_is_not_a_bot_home_gets_the_reminder(tmp_path: Path, marker: str):
+    """Orca sets these markers in every chat it opens, so they do not single out a worker."""
     _profile(tmp_path, "headless", bridge=True)
     DshRuntime().install_save_reminders(tmp_path, HOOKS, ON)
-    _log(tmp_path, "worker", [_call("bash")] * 40)
+    _log(tmp_path, "chat", [_call("bash")] * 40)
 
-    assert _hook(tmp_path, "Stop", {"session_id": "worker"}, worker_env=marker) == ""
+    assert json.loads(_hook(tmp_path, "Stop", {"session_id": "chat"}, worker_env=marker))["decision"] == "block"
 
 
 def test_a_bot_home_gets_no_reminder(tmp_path: Path):

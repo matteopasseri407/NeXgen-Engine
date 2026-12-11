@@ -22,9 +22,12 @@ of any engine release.
 
 - Il promemoria di salvataggio è meno insistente: la prima richiesta arriva dopo 40 chiamate a strumenti senza
   scritture nel Vault (era 15) e si ripete ogni altre 40 (era 30), sempre al massimo 4 volte per sessione.
-- Le chat di bot Orca (cartelle con `bot.json` e `SOUL.md`) e le sessioni worker marcate da `ORCA_STRUCTURED_SESSION`
-  o `ORCA_AGENT_SESSION_ID` non ricevono promemoria né allo Stop né dopo un riassunto. Le sessioni manuali conservano
-  il comportamento precedente, con soglia e ripetizione a 40 chiamate.
+- I promemoria di salvataggio tacciono solo nella cartella di un bot (`bot.json` e `SOUL.md`), né allo Stop né dopo un riassunto. Le chat di una persona, anche dentro Orca, e i worker li ricevono alla soglia di 40 chiamate, come le altre sessioni.
+
+### Fixed
+
+- La CI programmata non annulla più la CI di un rilascio: il gruppo di concorrenza include l'evento (`push`, `pull_request`, `schedule`).
+- The scheduled CI no longer cancels the CI of a release: the concurrency group includes the event (`push`, `pull_request`, `schedule`).
 
 ## [4.1.10] - 2026-12-11
 
