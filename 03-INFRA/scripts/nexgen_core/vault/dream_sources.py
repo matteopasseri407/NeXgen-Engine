@@ -15,6 +15,7 @@ from pathlib import Path
 from nexgen_core.tools.vault_map import scan as map_scan
 from nexgen_core.vault.gate import hash_bytes
 from nexgen_core.vault.dream_config import DreamConfig
+from nexgen_core.vault.dream_similarity import SimilarNote, find_related
 
 MEMORY_FILE = "MEMORY.md"
 SKIP_DIRS = {".git", ".obsidian", "node_modules", "__pycache__", ".venv", "venv"}
@@ -23,7 +24,6 @@ TAG_LINE_RE = re.compile(r"^\s*tags:\s*(.*)$", re.MULTILINE)
 LIST_ITEM_RE = re.compile(r"^\s*-\s+(.+?)\s*$")
 HEADING_RE = re.compile(r"^\s*#\s+(.+?)\s*$", re.MULTILINE)
 BULLET_RE = re.compile(r"^\s*-\s+(.*\S)\s*$")
-DATE_RE = re.compile(r"\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})\b")
 
 
 @dataclass
@@ -33,14 +33,16 @@ class MemoryItem:
     ref: str = ""
     key: str = ""
     bot: str = ""
-    path: Path | None = None
-    line: int = 0
     text: str = ""
     body: str = ""
     digest: str = ""
     kind: str = "row"
-    shared_bots: int = 1
-    identical_bots: tuple[str, ...] = ()
+    copies: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def authors(self) -> tuple[str, ...]:
+        """List every bot that saved the exact candidate."""
+        return tuple(sorted({bot for _, bot in self.copies})) if self.copies else (self.bot,)
 
 
 @dataclass
@@ -49,11 +51,15 @@ class NoteItem:
 
     ref: str = ""
     rel: str = ""
-    path: Path | None = None
     title: str = ""
     text: str = ""
     digest: str = ""
     mtime: float = 0.0
+
+    @property
+    def body(self) -> str:
+        """Return the Markdown body without YAML frontmatter."""
+        return FRONTMATTER_RE.sub("", self.text, count=1)
 
 
 @dataclass
@@ -74,7 +80,7 @@ class Collected:
     rows: list[MemoryItem] = field(default_factory=list)
     notes: list[NoteItem] = field(default_factory=list)
     broken: list[dict[str, str]] = field(default_factory=list)
-    all_row_count: int = 0
+    related: dict[str, list[SimilarNote]] = field(default_factory=dict)
     note_snapshot: dict[str, str] = field(default_factory=dict)
     row_snapshot: dict[str, list[str]] = field(default_factory=dict)
     memory_snapshot: dict[str, str] = field(default_factory=dict)
@@ -152,7 +158,7 @@ def _vault_notes(vault: Path, config: DreamConfig) -> list[NoteItem]:
         if frontmatter_tags(text) & set(config.exclude_tags):
             continue
         found.append(NoteItem(
-            rel=rel, path=path, title=note_title(text, path), text=text,
+            rel=rel, title=note_title(text, path), text=text,
             digest=digest(text), mtime=path.stat().st_mtime,
         ))
     return sorted(found, key=lambda note: (-note.mtime, note.rel))
@@ -188,26 +194,20 @@ def _memory_files(bot_dir: Path) -> list[tuple[str, Path]]:
     return files
 
 
-def _rows(path: Path) -> list[tuple[int, str]]:
-    """The bullet rows of MEMORY.md, with their 1-based line number."""
+def _rows(path: Path) -> list[str]:
+    """Read the bullet rows of MEMORY.md."""
     try:
         text = path.read_text(encoding="utf-8", errors="ignore")
     except OSError:  # nexgen: allow reason="an unreadable MEMORY.md contributes no rows this pass"
         return []
-    rows: list[tuple[int, str]] = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        found = BULLET_RE.match(line)
-        if found:
-            rows.append((number, found.group(1).strip()))
-    return rows
+    return [match.group(1).strip() for line in text.splitlines() if (match := BULLET_RE.match(line))]
 
 
-def _memory_items(home: Path, config: DreamConfig) -> tuple[list[MemoryItem], dict[str, list[str]], dict[str, str], int]:
-    """All durable memory items, the row snapshot, the note-file snapshot, and the row total."""
+def _memory_items(home: Path, config: DreamConfig) -> tuple[list[MemoryItem], dict[str, list[str]], dict[str, str]]:
+    """Read durable memory and record hashes for the next run."""
     items: list[MemoryItem] = []
     row_snapshot: dict[str, list[str]] = {}
     memory_snapshot: dict[str, str] = {}
-    total_rows = 0
     for bot_dir in _bot_dirs(home, config):
         for kind, path in _memory_files(bot_dir):
             key = f"{bot_dir.name}/{path.relative_to(bot_dir).as_posix()}"
@@ -216,13 +216,12 @@ def _memory_items(home: Path, config: DreamConfig) -> tuple[list[MemoryItem], di
                 continue
             if kind == "row":
                 parsed = _rows(path)
-                row_snapshot[key] = [digest(text) for _line, text in parsed]
-                total_rows += len(parsed)
-                for line, text in parsed:
+                row_snapshot[key] = [digest(text) for text in parsed]
+                for text in parsed:
                     if _row_tagged(text, config.exclude_tags):
                         continue
                     items.append(MemoryItem(
-                        key=key, bot=bot_dir.name, path=path, line=line,
+                        key=key, bot=bot_dir.name,
                         text=text, digest=digest(text), kind="row",
                     ))
             else:
@@ -236,56 +235,30 @@ def _memory_items(home: Path, config: DreamConfig) -> tuple[list[MemoryItem], di
                 title = note_title(text, path)
                 body = FRONTMATTER_RE.sub("", text, count=1).strip()
                 items.append(MemoryItem(
-                    key=key, bot=bot_dir.name, path=path, text=title,
+                    key=key, bot=bot_dir.name, text=title,
                     body=body, digest=digest(text), kind="note",
                 ))
-    return items, row_snapshot, memory_snapshot, total_rows
+    return items, row_snapshot, memory_snapshot
 
 
 def _fresh_rows(items: list[MemoryItem], state: DreamState) -> list[MemoryItem]:
-    """Rows whose text was not in the previous snapshot, in file order."""
-    return [item for item in items if item.kind == "row" and item.digest not in state.rows.get(item.key, [])]
+    """Group identical rows and keep groups with at least one newly observed copy."""
+    groups: dict[str, list[MemoryItem]] = {}
+    for item in items:
+        if item.kind == "row":
+            groups.setdefault(item.text, []).append(item)
+    candidates = []
+    for group in groups.values():
+        if any(item.digest not in state.rows.get(item.key, []) for item in group):
+            first = group[0]
+            first.copies = tuple(dict.fromkeys((item.key, item.bot) for item in group))
+            candidates.append(first)
+    return candidates
 
 
 def _fresh_memory_notes(items: list[MemoryItem], state: DreamState) -> list[MemoryItem]:
     """Memory topic notes whose content the previous snapshot did not have."""
     return [item for item in items if item.kind == "note" and item.digest != state.memory_files.get(item.key)]
-
-
-def memory_fact_key(text: str) -> str:
-    """Identify a fact independently of its date, case and punctuation."""
-    return " ".join(re.findall(r"[^\W_]+", DATE_RE.sub("", text).casefold()))
-
-
-def _row_groups(items: list[MemoryItem]) -> dict[str, list[MemoryItem]]:
-    """Group comparable statements and leave topic notes as single-bot evidence."""
-    groups: dict[str, list[MemoryItem]] = {}
-    for item in items:
-        if item.kind == "row":
-            key = memory_fact_key(item.text)
-            if key:
-                groups.setdefault(key, []).append(item)
-    return groups
-
-
-def corroborated_facts(home: Path, config: DreamConfig) -> set[str]:
-    """Find facts that currently meet the threshold when a saved plan is applied."""
-    items, _row_snapshot, _memory_snapshot, _total_rows = _memory_items(home, config)
-    return {key for key, group in _row_groups(items).items() if len({item.bot for item in group}) >= config.min_bots}
-
-
-def _rank_rows(items: list[MemoryItem], state: DreamState, min_bots: int) -> list[MemoryItem]:
-    """Keep eligible facts and rank those with the most independent sources first."""
-    for group in _row_groups(items).values():
-        bots = {item.bot for item in group}
-        exact: dict[str, set[str]] = {}
-        for item in group:
-            exact.setdefault(item.text, set()).add(item.bot)
-        for item in group:
-            item.shared_bots = len(bots)
-            item.identical_bots = tuple(sorted(exact[item.text]))
-    fresh = _fresh_rows(items, state) + _fresh_memory_notes(items, state)
-    return sorted((item for item in fresh if item.shared_bots >= min_bots), key=lambda item: -item.shared_bots)
 
 
 def _select_notes(notes: list[NoteItem], state: DreamState, config: DreamConfig, now: datetime) -> list[NoteItem]:
@@ -304,14 +277,15 @@ def _select_notes(notes: list[NoteItem], state: DreamState, config: DreamConfig,
     return selected + backlog[:config.backlog_notes]
 
 
-def collect(vault: Path, home: Path, config: DreamConfig, state: DreamState, now: datetime | None = None) -> Collected:
+def collect(vault: Path, home: Path, config: DreamConfig, state: DreamState, now: datetime | None = None,
+            *, include_related: bool = True) -> Collected:
     """One scan: what is new or changed, numbered, with sensitive material already removed."""
     now = now or datetime.now(UTC)
     notes = _vault_notes(vault, config)
-    items, row_snapshot, memory_snapshot, total_rows = _memory_items(home, config)
+    items, row_snapshot, memory_snapshot = _memory_items(home, config)
 
     selected_notes = _select_notes(notes, state, config, now)
-    selected_rows = _rank_rows(items, state, config.min_bots)[:config.max_rows]
+    selected_rows = (_fresh_rows(items, state) + _fresh_memory_notes(items, state))[:config.max_rows]
 
     for index, item in enumerate(selected_rows, start=1):
         item.ref = f"m{index}"
@@ -328,7 +302,7 @@ def collect(vault: Path, home: Path, config: DreamConfig, state: DreamState, now
         rows=selected_rows,
         notes=selected_notes,
         broken=broken,
-        all_row_count=total_rows,
+        related=find_related(selected_rows, notes) if include_related else {},
         note_snapshot={note.rel: note.digest for note in notes},
         row_snapshot=row_snapshot,
         memory_snapshot=memory_snapshot,

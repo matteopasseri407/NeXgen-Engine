@@ -4,15 +4,13 @@ from __future__ import annotations
 import os
 import re
 import socket
-import subprocess
 from collections import Counter
 from pathlib import Path, PureWindowsPath
 
 import yaml
 
-from nexgen_core.files import atomic_write_text
+from nexgen_core.files import atomic_write_bytes, atomic_write_text
 from nexgen_core.i18n import t
-from nexgen_core.processes import no_window_kwargs
 from nexgen_core.tools.vault_map import scan
 from nexgen_core.vault import audit, gate, promote
 from nexgen_core.vault.coverage import BACKLOG_NOTE
@@ -70,8 +68,19 @@ def _archive(clone: Path, source: str, dest: str) -> None:
     old.unlink()
 
 
+def _append_fact(path: Path, text: str, date: str, authors: list[str]) -> None:
+    """Keep the original bytes and append a single dated Markdown list entry."""
+    original = path.read_bytes()
+    newline = b"\r\n" if b"\r\n" in original else b"\n"
+    separator = b""
+    if original and not original.endswith(newline * 2):
+        separator = newline if original.endswith(newline) else newline * 2
+    entry = f"- {date} ({', '.join(authors)}): {text}".encode("utf-8")
+    atomic_write_bytes(path, original + separator + entry + newline)
+
+
 def _edit(clone: Path, operation: Operation) -> None:
-    """Perform the four fixed operations using the validated fields."""
+    """Perform the approved operation using the validated fields."""
     p = operation.payload
     if operation.kind == "promuovi":
         body = p["body"]
@@ -79,6 +88,8 @@ def _edit(clone: Path, operation: Operation) -> None:
             body += "\n\n" + p["row_text"]
         _write(_path(clone, p["rel"]), _markdown(
             {"title": p["title"], "tags": p["tags"], "date": p["today"], "source_bot": p["bot"]}, body))
+    elif operation.kind == "aggiungi":
+        _append_fact(_path(clone, p["rel"]), p["text"], p["today"], p["authors"])
     elif operation.kind == "unisci":
         source = _path(clone, p["source_rel"])
         target = _path(clone, p["target_rel"])
@@ -148,23 +159,6 @@ def _execute(clone: Path, operations: list[Operation]) -> list[Operation]:
     return committed
 
 
-def _forget(operation: Operation) -> None:
-    """Ask the local bot manager after promotion, keeping memory on refusal."""
-    p = operation.payload
-    if p["memory_kind"] != "row":
-        return
-    outcomes = []
-    for bot in p["forget_bots"]:
-        command = ["orca", "bot", "memory", "forget", "--environment", "local", "--bot", bot, "--fact", p["row_text"]]
-        try:
-            done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=30,
-                                  check=False, **no_window_kwargs())
-            outcomes.append(done.returncode == 0)
-        except (OSError, subprocess.TimeoutExpired):
-            outcomes.append(False)
-    operation.memory = "forgotten" if outcomes and all(outcomes) else "retained"
-
-
 def _copy_identity(vault: Path, clone: Path) -> None:
     """Use the Vault's configured author even when its Git settings are repository-local."""
     identity = git(vault, "var", "GIT_AUTHOR_IDENT").strip()
@@ -177,7 +171,7 @@ def _copy_identity(vault: Path, clone: Path) -> None:
 
 def apply(vault: Path, state: Path, ledger: Path, stamp: str, base: str, branch: str,
           operations: list[Operation]) -> tuple[dict, int]:
-    """Use the same clone audit and fast-forward as groom, then reconcile bot memory."""
+    """Use the same clone audit and fast-forward as groom to update the Vault."""
     if not any(op.status == "valid" for op in operations):
         return {}, 0
     if state.resolve().is_relative_to(vault.resolve()):
@@ -206,6 +200,4 @@ def apply(vault: Path, state: Path, ledger: Path, stamp: str, base: str, branch:
     if record.get("promoted"):
         for operation in committed:
             operation.status = "applied"
-            if operation.kind == "promuovi":
-                _forget(operation)
     return record, code

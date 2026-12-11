@@ -35,19 +35,12 @@ DEFAULT_EXCLUDE_PREFIXES = (
 )
 DEFAULT_EXCLUDE_TAGS = ("secret", "secrets", "finance", "finances", "identity", "identity-documents", "mail")
 DEFAULT_PROMOTE_FOLDER = "01-NOTES"
-DEFAULT_MIN_BOTS = 2
 DEFAULT_MAX_OPERATIONS = 20
 DEFAULT_MAX_NOTES = 25
-DEFAULT_MAX_ROWS = 40
+DEFAULT_MAX_ROWS = 20
 DEFAULT_BACKLOG_NOTES = 10
 DEFAULT_FIRST_RUN_DAYS = 7
 DEFAULT_MODEL_TIMEOUT = 300
-ROW_REMOVAL_DENOMINATOR = 5
-
-
-def row_removal_limit(total_rows: int) -> int:
-    """Share the existing removal limit between the prompt and the validated plan."""
-    return max(1, total_rows // ROW_REMOVAL_DENOMINATOR)
 
 
 class DreamConfigError(NexgenError, ValueError):
@@ -73,7 +66,6 @@ class DreamConfig:
     backlog_notes: int = DEFAULT_BACKLOG_NOTES
     first_run_days: int = DEFAULT_FIRST_RUN_DAYS
     bots_root: str = ""
-    min_bots: int = DEFAULT_MIN_BOTS
 
 
 def _text(value: Any, default: str) -> str:
@@ -144,10 +136,6 @@ def from_mapping(data: Mapping[str, Any], vault: Path) -> DreamConfig:
     model = _mapping(data.get("model"), "model")
     exclude = _mapping(data.get("exclude"), "exclude")
     limits = _mapping(data.get("limits"), "limits")
-    promote = _mapping(data.get("promote"), "promote")
-    min_bots = promote.get("min_bots")
-    if min_bots is not None and type(min_bots) not in (int, str):
-        raise DreamConfigError("promote.min_bots must be an integer")
     mode = _text(data.get("mode"), "proponi").lower()
     if mode not in MODES:
         raise DreamConfigError(f"mode must be one of {', '.join(MODES)}, got {mode!r}")
@@ -172,7 +160,6 @@ def from_mapping(data: Mapping[str, Any], vault: Path) -> DreamConfig:
         backlog_notes=_positive(limits.get("backlog_notes"), DEFAULT_BACKLOG_NOTES, "limits.backlog_notes"),
         first_run_days=_positive(limits.get("first_run_days"), DEFAULT_FIRST_RUN_DAYS, "limits.first_run_days"),
         bots_root=_text(data.get("bots_root"), ""),
-        min_bots=_positive(min_bots, DEFAULT_MIN_BOTS, "promote.min_bots"),
     )
 
 

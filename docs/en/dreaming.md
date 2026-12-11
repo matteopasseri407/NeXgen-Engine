@@ -3,11 +3,11 @@
 [Italiano](../it/dreaming.md)
 
 Dreaming reviews shared Vault notes and bot memory. It starts with changed notes and a rotating sample of older notes, up to 10 old notes per pass by default.
-Dreaming repairs unambiguous wikilinks and prepares one Vault note for identical facts saved by different bots.
-When a decision needs judgment, the configured model receives a limited set of excerpts and returns a plan.
-Facts corroborated by multiple bots move to the top of the prompt, including matches that differ in dates, case or punctuation.
-By default, Dreaming considers a fact for promotion only after two different bots have recorded it.
-Set `promote.min_bots: 1` to include single-bot facts and topic notes.
+Dreaming repairs unambiguous wikilinks before consulting the model.
+For each memory candidate, it supplies the relevant passages from up to three similar Vault notes.
+The model compares the fact with what is already saved and proposes adding it to a note, creating a note for a new topic, or leaving it alone.
+Identical rows appear once with all their authors.
+Bot memory is read-only. Dreaming copies approved facts into the Vault and leaves the originals in place.
 The engine excludes sensitive folders and tags before constructing the prompt.
 
 ## Set up
@@ -26,8 +26,8 @@ Dreaming stays off when that list is empty.
 `nexgen doctor` checks that the executable can be found when a command is configured.
 
 The default mode, `proponi`, saves proposals for approval.
-Enable `mode: applica` on **one computer per Vault**, the computer hosting its writable checkout.
-If the configuration is shared with other computers, use a local config file or `NEXGEN_DREAM_CONFIG` to select `applica` only there.
+If several computers share a Vault, enable Dreaming on **one computer only**, the one hosting the writable checkout.
+Use a local config file or `NEXGEN_DREAM_CONFIG` when the Vault configuration is shared across computers.
 The Automations role proposes a nightly check and runs Dreaming only when the check finds work.
 
 | Command | Behavior |
@@ -41,6 +41,7 @@ The Automations role proposes a nightly check and runs Dreaming only when the ch
 Add `--json` for machine-readable output.
 The diary and proposals stay in the local engine state under `dreaming/`.
 Set `limits.backlog_notes` to tune rotation, `limits.notes` to cap changed notes, and `limits.operations` and `limits.rows` to cap work and memory input.
+The default is 20 memory candidates per pass.
 Use `archive_root` and `promote_folder` to select the destination folders, and `exclude.folders`, `exclude.prefixes`, `exclude.tags` and `exclude.bots` to configure the input exclusions.
 
 ## What applying does
@@ -50,5 +51,4 @@ It audits that the clone is clean, the history is linear and only the planned fi
 Dreaming refuses moves with inbound links and changes that introduce broken links.
 When publication is configured, Dreaming pushes the audited commits to the configured Vault remote without rewriting history, then fast-forwards the local Vault if its branch and working tree still match the starting point.
 Set `GROOM_NOPUSH=1` to keep the audited commits local.
-The engine asks Orca to forget a promoted row only after the local promotion has succeeded, within the row removal limit for that pass.
-The diary records if Orca could not confirm a removal.
+When adding to an existing note, Dreaming appends one line with the date and the bot authors.

@@ -9,7 +9,7 @@ from nexgen_core.vault.dream_sources import Collected
 
 
 def entries(collected: Collected) -> list[dict]:
-    """Offer one exact repair per source, and one promotion per identical cross-bot fact."""
+    """Offer one exact link repair per source."""
     light = []
     notes = {note.rel: note for note in collected.notes}
     fixed: set[str] = set()
@@ -29,23 +29,13 @@ def entries(collected: Collected) -> list[dict]:
             fixed.add(note.ref)
             break
 
-    facts: set[str] = set()
-    for item in collected.rows:
-        if len(item.identical_bots) < 2 or item.text in facts:
-            continue
-        light.append({"op": "promuovi", "ref": item.ref, "_identical": True,
-                      "why": t("The same fact is saved by {count} bots.", count=len(item.identical_bots))})
-        facts.add(item.text)
     return light
 
 
 def remaining(collected: Collected, operations) -> Collected:
-    """Leave deterministic operations and exact copies of their facts out of the model input."""
-    valid = [op for op in operations if op.status == "valid"]
-    handled = {ref for op in valid for ref in op.refs}
-    facts = {op.payload["row_text"] for op in valid if op.kind == "promuovi"}
+    """Omit notes whose links have already been handled from the general review."""
+    handled = {ref for op in operations if op.status == "valid" for ref in op.refs}
     notes = [note for note in collected.notes if note.ref not in handled]
     sources = {note.rel for note in notes}
     return replace(collected, notes=notes,
-                   rows=[row for row in collected.rows if row.ref not in handled and row.text not in facts],
                    broken=[link for link in collected.broken if link["source"] in sources])

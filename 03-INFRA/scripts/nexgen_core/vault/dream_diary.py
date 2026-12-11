@@ -14,8 +14,7 @@ from nexgen_core.vault.dream_ops import Operation
 def _record(op: Operation) -> dict:
     """Keep enough detail for a morning summary without copying note or memory text."""
     return {"op": op.kind, "refs": list(op.refs), "paths": list(op.paths), "status": op.status,
-            "why": op.why, "reason": op.reason, "commit": op.commit if op.status == "applied" else "",
-            "memory": op.memory}
+            "why": op.why, "reason": op.reason, "commit": op.commit if op.status == "applied" else ""}
 
 
 def write(state: Path, stamp: str, payload: dict, operations: list[Operation]) -> dict:
@@ -41,7 +40,7 @@ def read(state: Path) -> dict:
 
 
 def show(payload: dict, output=print, *, as_json: bool = False) -> None:
-    """Show one line per operation, with a reason and any memory outcome."""
+    """Show one line per operation with its reason."""
     if as_json:
         machine_out.emit(payload)
         return
@@ -58,18 +57,17 @@ def show(payload: dict, output=print, *, as_json: bool = False) -> None:
 
 def _line(op: dict) -> str:
     """Describe the approved action and the result in the current locale."""
-    labels = {"promuovi": t("Promote"), "unisci": t("Merge"), "archivia": t("Archive"),
+    labels = {"promuovi": t("Promote"), "aggiungi": t("Append fact"), "unisci": t("Merge"), "archivia": t("Archive"),
               "collega": t("Repair link")}
     statuses = {"valid": t("Awaiting approval"), "invalid": t("Refused"), "applied": t("Applied"),
                 "skipped": t("Skipped"), "failed": t("Failed")}
     reasons = {"promuovi": t("The fact belongs in the shared Vault."),
+               "aggiungi": t("The fact adds information to this note."),
                "unisci": t("The notes cover the same subject."), "archivia": t("The note is inactive."),
                "collega": t("The old destination is broken.")}
     action = labels.get(op["op"], t("Unknown operation"))
     paths = ", ".join(op["paths"] or op["refs"])
     reason = op["reason"] or op["why"] or reasons.get(op["op"], "")
     reason = " ".join(reason.split())
-    if op["memory"] == "retained":
-        reason = f"{reason} {t('Orca did not confirm removal. The remaining copies stay in bot memory.')}"
     return t("{status}: {action} {paths}. {reason}", status=statuses[op["status"]],
              action=action, paths=paths, reason=reason).strip()

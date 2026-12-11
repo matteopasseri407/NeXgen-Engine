@@ -1,4 +1,4 @@
-"""The four operations Dreaming may propose, checked before anything is touched.
+"""The operations Dreaming may propose, checked before anything is touched.
 
 One job: turn the model's JSON array into a plan of operations, each either valid
 (with the exact Vault paths it will change) or refused with a plain reason. No
@@ -10,19 +10,21 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.vault.coverage import BACKLOG_NOTE
-from nexgen_core.vault.dream_config import DreamConfig, row_removal_limit
+from nexgen_core.vault.dream_config import DreamConfig
 from nexgen_core.vault.dream_sources import (
     Collected, MemoryItem, NoteItem, digest, frontmatter_tags, note_title, path_excluded,
 )
 
 OP_ALIASES = {
     "promuovi": "promuovi", "promote": "promuovi",
+    "aggiungi": "aggiungi", "append": "aggiungi",
     "unisci": "unisci", "merge": "unisci",
     "archivia": "archivia", "archive": "archivia",
     "collega": "collega", "link": "collega",
@@ -57,7 +59,6 @@ class Operation:
     commit: str = ""
     fingerprints: dict[str, str | None] = field(default_factory=dict)
     why: str = ""
-    memory: str = ""
 
     @property
     def label(self) -> str:
@@ -155,13 +156,11 @@ def _resolve_target(target: str, index: dict[str, str]) -> str | None:
 
 def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: DreamConfig, today: str,
              seen: set[str]) -> Operation:
-    """A bot row becomes one Vault note; the row is removed only after the commit succeeds."""
+    """Copy a memory candidate into a new Vault note."""
     ref = _ref(entry.get("ref"))
     item = items.get(ref)
     if item is None:
         raise OpError(t("Unknown row reference."))
-    if item.shared_bots < config.min_bots:
-        raise OpError(t("Too few bots independently recorded this fact."))
     title = " ".join(str(entry.get("title") or "").split())[:MAX_TITLE] or _title_from(item)
     rel = (PurePosixPath(config.promote_folder) / f"{_slug(title)}.md").as_posix()
     if path_excluded(rel, config):
@@ -176,6 +175,21 @@ def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: Dre
         payload={"rel": rel, "title": title, "tags": _clean_tags(entry.get("tags")), "body": body,
                  "bot": item.bot, "row_text": item.text, "memory_kind": item.kind,
                  "today": today},
+    )
+
+
+def _append(entry: dict, item: MemoryItem, targets: dict[str, str], today: str) -> Operation:
+    """Add a single attributed line to a note actually shown to the model."""
+    target = _ref(entry.get("target"))
+    rel = targets.get(target)
+    if rel is None:
+        raise OpError(t("The target note was not shown for this fact."))
+    text = entry.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise OpError(t("An append operation needs text."))
+    return Operation(
+        kind="aggiungi", refs=(item.ref,), paths=(rel,), modified=(rel,),
+        payload={"rel": rel, "text": " ".join(text.split()), "authors": item.authors, "today": today},
     )
 
 
@@ -241,12 +255,19 @@ def _link(entry: dict, notes: dict[str, NoteItem], index: dict[str, str]) -> Ope
     )
 
 
-def _build(entry: dict, kind: str, items: dict[str, MemoryItem],
+def _build(entry: dict, kind: str, items: dict[str, MemoryItem], collected: Collected,
            notes: dict[str, NoteItem], index: dict[str, str], vault: Path, config: DreamConfig,
            today: str, seen: set[str]) -> Operation:
     """Dispatch one entry to its validator."""
     if kind == "promuovi":
         return _promote(entry, items, vault, config, today, seen)
+    if kind == "aggiungi":
+        ref = _ref(entry.get("ref"))
+        if ref not in items:
+            raise OpError(t("Unknown row reference."))
+        targets = {ref: note.rel for ref, note in notes.items()}
+        targets.update({note.ref: note.rel for note in collected.related.get(ref, ())})
+        return _append(entry, items[ref], targets, today)
     if kind == "unisci":
         return _merge(entry, notes, vault, config, seen)
     if kind == "archivia":
@@ -255,32 +276,35 @@ def _build(entry: dict, kind: str, items: dict[str, MemoryItem],
 
 
 def plan(entries: list[dict], collected: Collected, vault: Path, config: DreamConfig,
-         today: str, *, light_count: int = 0) -> list[Operation]:
+         today: str, *, previous: Sequence[Operation] = ()) -> list[Operation]:
     """Every entry gets a verdict; limits are counted over the valid ones only."""
     items = {item.ref: item for item in collected.rows}
     notes = {note.ref: note for note in collected.notes}
     index = _note_index(vault, config) if any(_ref(e.get("op")) in ("link", "collega") for e in entries) else {}
     broken = {(entry["source"], entry["target"]) for entry in collected.broken}
-    row_budget = row_removal_limit(collected.all_row_count)
-    operations: list[Operation] = []
-    used: set[str] = set()
-    seen_paths: set[str] = set()
-    rows_removed = 0
-    valid_count = 0
-    for number, entry in enumerate(entries):
+    operations = list(previous)
+    valid = [op for op in previous if op.status == "valid"]
+    used = {ref for op in valid for ref in op.refs}
+    seen_paths = {path for op in valid for path in op.paths}
+    appended = {path for op in valid if op.kind == "aggiungi" for path in op.paths}
+    valid_count = len(valid)
+    for entry in entries:
         kind = OP_ALIASES.get(_ref(entry.get("op")))
         if kind is None:
             operations.append(Operation(status="invalid", reason=t("Unknown operation.")))
             continue
         try:
-            operation = _build(entry, kind, items, notes, index, vault, config, today, seen_paths)
+            operation = _build(entry, kind, items, collected, notes, index, vault, config, today, seen_paths)
             _bind(operation, entry, collected, vault, broken)
         except OpError as exc:
             refs = tuple(_ref(entry.get(key)) for key in ("ref", "source", "target") if entry.get(key))
             paths = tuple(notes[ref].rel if ref in notes else items[ref].key for ref in refs if ref in notes or ref in items)
             operations.append(Operation(kind=kind, refs=refs, paths=paths, status="invalid", reason=str(exc)))
             continue
-        if used & set(operation.refs) or seen_paths & set(operation.paths):
+        overlapping = seen_paths & set(operation.paths)
+        if kind == "aggiungi":
+            overlapping -= appended
+        if used & set(operation.refs) or overlapping:
             operation.status, operation.reason = "invalid", t("The plan reuses a note or memory reference.")
             operations.append(operation)
             continue
@@ -288,22 +312,11 @@ def plan(entries: list[dict], collected: Collected, vault: Path, config: DreamCo
             operation.status, operation.reason = "skipped", t("The operation limit was reached.")
             operations.append(operation)
             continue
-        item = items[operation.refs[0]] if kind == "promuovi" else None
-        remove_row = item is not None and item.kind == "row"
-        if remove_row and rows_removed >= row_budget:
-            operation.status = "skipped"
-            operation.reason = t("At most {limit} row(s) may leave bot memory.", limit=row_budget)
-            operations.append(operation)
-            continue
         used.update(operation.refs)
         seen_paths.update(operation.paths)
         valid_count += 1
-        if remove_row:
-            bots = [item.bot]
-            if number < light_count and entry.get("_identical"):
-                bots.extend(bot for bot in item.identical_bots if bot != item.bot)
-            operation.payload["forget_bots"] = bots[:row_budget - rows_removed]
-            rows_removed += len(operation.payload["forget_bots"])
+        if kind == "aggiungi":
+            appended.update(operation.paths)
         operations.append(operation)
     return operations
 
