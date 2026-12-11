@@ -68,9 +68,12 @@ taken before the change; if none was taken, say so and measure what you can now.
 
 ### Output Format
 
-Return:
+Return once, at the end, with no progress messages in between. Put first any presumed fact the result rests on.
 
 - Result:
+- Verified and presumed (required, even when a list is empty):
+  - Verified from the real thing: external facts (another program, its environment, a format, a service) you checked, and how.
+  - Presumed, not checked: external facts you assumed, which the result may rest on.
 - Files touched:
 - Commands run:
 - Verification result (before and after):
