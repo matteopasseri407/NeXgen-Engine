@@ -25,12 +25,13 @@ durevoli dal primo al secondo e riordina il Vault stesso.
    vengono rifiutati con un motivo. Valgono i limiti: al massimo `limits.operations` operazioni valide per giro e al
    massimo un quinto delle righe di memoria dei bot può uscire per giro.
 5. **Applica o proponi.**
-   - `applica` (predefinito): ogni operazione valida è un commit git nel Vault. Una riga promossa esce dalla memoria
-     del bot solo dopo che la sua nota è stata salvata, e una copia del file del bot resta nella cartella di stato.
    - `proponi`: si scrive solo un rapporto nella cartella di stato. Nel Vault e nella memoria dei bot non cambia nulla.
+   - `applica` (predefinito) ricade per ora su `proponi` su tutti i profili. Il rapporto indica il seguito necessario:
+     un client riusabile e autenticato per `vault-library`, che scriva con il token del computer e registri il bot o il
+     computer d'origine come autore. Finché il client non esiste, le note e le memorie dei bot restano intatte.
 
-Prima di `applica` il Vault deve essere un repository git con l'albero di lavoro pulito; altrimenti il giro si ferma
-prima di chiedere il modello.
+La modalità richiesta `applica` non aggira l'API di scrittura del Vault e non crea commit in una copia locale. La
+proposta si può rivedere mentre il client di scrittura MCP è ancora da realizzare.
 
 ## Configurazione
 
@@ -47,7 +48,7 @@ model:
 promote_folder: 01-NOTES
 archive_root: 99-ARCHIVE
 exclude:
-  folders: [99-secrets]
+  folders: [99-secrets, secrets, finance, finances, identity, identity-documents, mail, email]
   prefixes: ["03-INFRA/agent-universal-layer/"]
   tags: [secret, secrets, finance, finances, identity, identity-documents, mail]
   bots: []               # nomi delle cartelle dei bot da non leggere mai
@@ -58,8 +59,9 @@ limits:
   first_run_days: 7
 ```
 
-I predefiniti escludono la cartella `99-secrets`, le etichette di finanze, documenti d'identità e posta, e le cartelle
-interne del motore. Aggiungi le tue cartelle o etichette sensibili in `exclude` prima del primo giro in `applica`.
+I predefiniti escludono cartelle ed etichette per segreti, finanze, documenti d'identità e posta, oltre alle cartelle
+interne del motore. Le cartelle dei bot vengono lette solo se contengono `bot.json` e `SOUL.md`. Aggiungi le tue
+cartelle o etichette sensibili in `exclude` prima del primo giro in `applica`.
 
 ## Comandi
 
@@ -67,11 +69,11 @@ interne del motore. Aggiungi le tue cartelle o etichette sensibili in `exclude` 
 | --- | --- | --- |
 | `nexgen vault tidy --check` | no | niente |
 | `nexgen vault tidy --dry-run` | sì | un rapporto nella cartella di stato |
-| `nexgen vault tidy` | sì | commit nel Vault e modifiche alla memoria dei bot, secondo `mode` |
+| `nexgen vault tidy` | sì | rapporto; `applica` ricade per ora su `proponi` |
 | aggiungi `--json` | | output leggibile dalle macchine |
 
-Lo stato (ultimo snapshot, rapporti, copie) sta nella cartella di stato del motore, sotto `vault-tidy/`. Un giro in
-`proponi` non fa avanzare lo snapshot: le stesse proposte tornano finché non le applichi o cambiano i fatti.
+Lo stato e i rapporti stanno nella cartella del motore sotto `vault-tidy/`. Un giro di proposta non fa avanzare lo
+snapshot: le stesse proposte tornano finché un passaggio successivo non le elabora.
 
 ## Test
 

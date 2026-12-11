@@ -165,6 +165,7 @@ def _bot_dirs(home: Path, config: TidyConfig) -> list[Path]:
     return [
         path for path in sorted(root.iterdir())
         if path.is_dir() and path.name.lower() not in config.exclude_bots
+        and (path / "bot.json").is_file() and (path / "SOUL.md").is_file()
     ]
 
 
@@ -207,6 +208,9 @@ def _memory_items(home: Path, config: TidyConfig) -> tuple[list[MemoryItem], dic
     for bot_dir in _bot_dirs(home, config):
         for kind, path in _memory_files(bot_dir):
             key = f"{bot_dir.name}/{path.relative_to(bot_dir).as_posix()}"
+            memory_rel = path.relative_to(bot_dir).as_posix()
+            if kind == "note" and any(part.lower() in config.exclude_folders for part in Path(memory_rel).parts):
+                continue
             if kind == "row":
                 parsed = _rows(path)
                 row_snapshot[key] = [digest(text) for _line, text in parsed]
@@ -224,7 +228,7 @@ def _memory_items(home: Path, config: TidyConfig) -> tuple[list[MemoryItem], dic
                 except OSError:  # nexgen: allow reason="an unreadable memory note is left out, never guessed at"
                     continue
                 memory_snapshot[key] = digest(text)
-                if _row_tagged(text, config.exclude_tags):
+                if _row_tagged(text, config.exclude_tags) or frontmatter_tags(text) & set(config.exclude_tags):
                     continue
                 title = note_title(text, path)
                 body = FRONTMATTER_RE.sub("", text, count=1).strip()

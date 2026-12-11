@@ -25,12 +25,13 @@ the second and tidies the Vault itself.
    with a reason. Limits apply: at most `limits.operations` valid operations per pass, and at most one fifth of the
    bot-memory rows may leave memory per pass.
 5. **Apply or propose.**
-   - `applica` (default): each valid operation is one git commit in the Vault. A promoted row leaves bot memory only
-     after its note is committed, and a backup of the bot file is kept under the state folder.
    - `proponi`: only a report is written, to the state folder. Nothing in the Vault or in bot memory changes.
+   - `applica` (default) currently falls back to `proponi` on every profile. The report names the follow-up needed:
+     a reusable authenticated `vault-library` client that writes with the computer token and the bot or source computer
+     as author. No notes or bot memory are changed until that client exists.
 
-The Vault must be a git repository and its working tree must be clean before `applica` runs; otherwise the pass stops
-before asking the model.
+The requested `applica` mode does not bypass the Vault write API or commit to a local copy. Its proposal can be reviewed
+while the MCP write client is pending.
 
 ## Configuration
 
@@ -47,7 +48,7 @@ model:
 promote_folder: 01-NOTES
 archive_root: 99-ARCHIVE
 exclude:
-  folders: [99-secrets]
+  folders: [99-secrets, secrets, finance, finances, identity, identity-documents, mail, email]
   prefixes: ["03-INFRA/agent-universal-layer/"]
   tags: [secret, secrets, finance, finances, identity, identity-documents, mail]
   bots: []               # bot folder names that are never read
@@ -58,8 +59,9 @@ limits:
   first_run_days: 7
 ```
 
-The defaults exclude the `99-secrets` folder, the finance, identity-document and mail tags, and the engine's own
-folders. Add your own sensitive folders or tags to `exclude` before the first `applica` run.
+The defaults exclude secret, finance, identity-document and mail folders and tags, and the engine's own folders.
+Bot folders are scanned only when they contain both `bot.json` and `SOUL.md`. Add your own sensitive folders or tags
+to `exclude` before the first `applica` run.
 
 ## Commands
 
@@ -67,11 +69,11 @@ folders. Add your own sensitive folders or tags to `exclude` before the first `a
 | --- | --- | --- |
 | `nexgen vault tidy --check` | no | nothing |
 | `nexgen vault tidy --dry-run` | yes | one report in the state folder |
-| `nexgen vault tidy` | yes | Vault commits and bot-memory edits, per `mode` |
+| `nexgen vault tidy` | yes | proposal report; `applica` currently falls back to `proponi` |
 | add `--json` | | machine-readable output |
 
-The state (last snapshot, reports, backups) lives in the engine state folder under `vault-tidy/`. A `proponi` pass
-does not advance the snapshot, so the same proposals come back until you apply them or the facts change.
+The state and reports live in the engine state folder under `vault-tidy/`. A proposal pass does not advance the
+snapshot, so the same proposals come back until a later pass processes them.
 
 ## Tests
 

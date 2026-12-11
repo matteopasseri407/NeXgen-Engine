@@ -24,7 +24,10 @@ from nexgen_core.vault.groom import resolve_archive_root
 
 CONFIG_REL = "03-INFRA/agent-universal-layer/vault-tidy.yaml"
 MODES = ("applica", "proponi")
-DEFAULT_EXCLUDE_FOLDERS = ("99-secrets",)
+DEFAULT_EXCLUDE_FOLDERS = (
+    "99-secrets", "secret", "secrets", "finance", "finances", "identity",
+    "identity-documents", "mail", "email",
+)
 DEFAULT_EXCLUDE_PREFIXES = (
     "03-INFRA/agent-universal-layer/",
     "03-INFRA/vault-grooming-playbook.md",

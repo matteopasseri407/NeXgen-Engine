@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.vault.tidy_config import TidyConfig
-from nexgen_core.vault.tidy_sources import Collected, MemoryItem, NoteItem, note_title
+from nexgen_core.vault.tidy_sources import Collected, MemoryItem, NoteItem, frontmatter_tags, note_title
 
 OP_ALIASES = {
     "promuovi": "promuovi", "promote": "promuovi",
@@ -132,6 +132,8 @@ def _note_index(vault: Path, config: TidyConfig) -> dict[str, str]:
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:  # nexgen: allow reason="an unreadable note is not offered as a link target"
+            continue
+        if frontmatter_tags(text) & set(config.exclude_tags):
             continue
         keys = {
             rel.lower(), rel.removesuffix(".md").lower(), path.stem.lower(),

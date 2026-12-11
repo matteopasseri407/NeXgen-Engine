@@ -2,9 +2,8 @@
 
 One job: line up the steps of a nightly tidy pass -- check without a model,
 collect what changed, ask one tool-less model for a JSON array of operations,
-validate every operation, then either report it (`proponi`) or apply it one git
-commit at a time (`applica`). The safety rules live in `tidy_apply.py`; this
-module decides the order and speaks to the person.
+validate every operation, and save a proposal. `applica` currently falls back
+to `proponi` until it can reuse an authenticated `vault-library` client.
 """
 from __future__ import annotations
 
@@ -18,12 +17,9 @@ from pathlib import Path
 from nexgen_core.cli import machine_out
 from nexgen_core.errors import NexgenError
 from nexgen_core.files import atomic_write_text
-from nexgen_core.git_ops import run_git
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home, resolve_state_dir, resolve_vault_data
 from nexgen_core.processes import no_window_kwargs
-from nexgen_core.vault import gate
-from nexgen_core.vault.tidy_apply import apply_plan, remove_promoted_rows
 from nexgen_core.vault.tidy_config import TidyConfig, TidyConfigError, config_path, load
 from nexgen_core.vault.tidy_ops import Operation, TidyReplyError, parse_reply, plan
 from nexgen_core.vault.tidy_prompt import build_prompt
@@ -31,6 +27,9 @@ from nexgen_core.vault.tidy_sources import Collected, TidyState, collect
 
 STATE_NAME = "vault-tidy"
 STATE_FILE = "state.json"
+APPLY_FOLLOW_UP = (
+    "Add a reusable authenticated vault-library client; each note write must use the computer token and record the bot or source computer as author."
+)
 
 
 class TidyModelError(NexgenError, RuntimeError):
@@ -58,21 +57,30 @@ def load_state(path: Path) -> TidyState:
 
 
 def save_state(path: Path, state: TidyState) -> None:
-    """One small JSON object, written atomically."""
-    payload = {
-        "last_run": state.last_run,
-        "notes": state.notes,
-        "rows": state.rows,
-        "memory_files": state.memory_files,
-    }
+    """Atomically store hashes only, never the collected memory text."""
+    payload = {"last_run": state.last_run, "notes": state.notes,
+               "rows": state.rows, "memory_files": state.memory_files}
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True) + "\n", newline="\n")
 
 
-def _snapshot(collected: Collected, stamp: str) -> TidyState:
-    """The next run compares against what is on disk after this pass."""
-    return TidyState(last_run=stamp, notes=collected.note_snapshot, rows=collected.row_snapshot,
-                     memory_files=collected.memory_snapshot)
+def _next_state(previous: TidyState, collected: Collected, stamp: str) -> TidyState:
+    """Remember reported inputs only, so inputs beyond this pass's limits remain pending."""
+    current_note_paths = set(collected.note_snapshot)
+    notes = {key: value for key, value in previous.notes.items() if key in current_note_paths}
+    notes.update({item.rel: item.digest for item in collected.notes})
+    current_memory = collected.row_snapshot
+    rows = {}
+    for key, hashes in current_memory.items():
+        present = set(hashes)
+        old = [value for value in previous.rows.get(key, []) if value in present]
+        reported = [item.digest for item in collected.rows if item.key == key]
+        rows[key] = list(dict.fromkeys(old + reported))
+    current_memory_paths = set(collected.memory_snapshot)
+    memory_files = {key: value for key, value in previous.memory_files.items() if key in current_memory_paths}
+    reported_memory = {item.key: item.digest for item in collected.rows if item.kind == "note"}
+    memory_files.update(reported_memory)
+    return TidyState(last_run=stamp, notes=notes, rows=rows, memory_files=memory_files)
 
 
 def ask_model(prompt: str, config: TidyConfig) -> str:
@@ -93,11 +101,6 @@ def ask_model(prompt: str, config: TidyConfig) -> str:
     return result.stdout
 
 
-def _is_git_repo(vault: Path) -> bool:
-    """Writes are committed, so the folder has to be a repository."""
-    return run_git(vault, "rev-parse", "--git-dir").returncode == 0
-
-
 def _record(operation: Operation) -> dict:
     """One operation as a report or a machine reads it."""
     item = {"op": operation.kind, "refs": list(operation.refs), "status": operation.status,
@@ -107,13 +110,17 @@ def _record(operation: Operation) -> dict:
     return item
 
 
-def _write_report(base_state: Path, stamp: str, mode: str, prompt: str, operations: list[Operation],
+def _write_report(base_state: Path, stamp: str, requested_mode: str, prompt: str, operations: list[Operation],
                   collected: Collected) -> Path:
-    """The proposal stays on this computer: summaries only, never the prompt or the raw reply."""
+    """Store a proposal summary, and the MCP client work still needed before writes can be enabled."""
     report = base_state / f"{stamp}-proposal.json"
+    fallback = requested_mode == "applica"
     payload = {
-        "mode": mode,
+        "mode": "proponi",
+        "requested_mode": requested_mode,
         "created": stamp,
+        "apply_fallback": fallback,
+        "follow_up": APPLY_FOLLOW_UP if fallback else "",
         "collected": {"rows": len(collected.rows), "notes": len(collected.notes)},
         "prompt_chars": len(prompt),
         "operations": [_record(operation) for operation in operations],
@@ -153,43 +160,11 @@ def _refuse(output: Callable[[str], object], message: str, as_json: bool, remedy
     return 1
 
 
-def _apply(*, vault: Path, home: Path, base_state: Path, config: TidyConfig,
-           operations: list[Operation], collected: Collected, stamp: str,
-           output: Callable[[str], object], as_json: bool) -> int:
-    """Apply the valid operations, remove promoted rows, then remember the new state."""
-    operations = apply_plan(vault, operations)
-    backup_dir = base_state / "backups" / stamp
-    removed = remove_promoted_rows(home, config, operations, backup_dir, output)
-    after = collect(vault, home, config, TidyState())
-    save_state(base_state / STATE_FILE, _snapshot(after, stamp))
-    applied = [op for op in operations if op.status == "applied"]
-    failed = [op for op in operations if op.status == "failed"]
-    refused = [op for op in operations if op.status == "invalid"]
-    skipped = [op for op in operations if op.status == "skipped"]
-    payload = {
-        "ok": not failed, "mode": "applica", "changed": bool(applied),
-        "collected": {"rows": len(collected.rows), "notes": len(collected.notes)},
-        "applied": len(applied), "refused": len(refused), "skipped": len(skipped),
-        "rows_removed": removed,
-        "operations": [_record(operation) for operation in operations],
-    }
-    if as_json:
-        machine_out.emit(payload)
-    else:
-        _say(output, t("Vault tidy (applica): {applied} operation(s) applied, {refused} refused, {skipped} skipped.",
-                       applied=len(applied), refused=len(refused), skipped=len(skipped)))
-        if removed:
-            _say(output, t("Vault tidy: {removed} row(s) left bot memory.", removed=removed))
-        for operation in failed:
-            _say(output, t("Vault tidy: {label} failed: {reason}", label=operation.label, reason=operation.reason))
-    return 0 if not failed else 1
-
-
 def run(*, vault: Path, home: Path, base_state: Path, config: TidyConfig,
         ask: Callable[[str], str] | None = None, mode: str | None = None,
         today: str | None = None, output: Callable[[str], object] = print,
         as_json: bool = False, now: datetime | None = None) -> int:
-    """One pass: collect, ask, validate, then report or apply."""
+    """One pass: collect, ask, validate, then report without writing notes or memory."""
     mode = mode or config.mode
     now = now or datetime.now(UTC)
     stamp = now.strftime("%Y%m%d-%H%M%S")
@@ -203,14 +178,6 @@ def run(*, vault: Path, home: Path, base_state: Path, config: TidyConfig,
         else:
             _say(output, t("Vault tidy: nothing new since the last pass."))
         return 0
-    if mode == "applica":
-        if not _is_git_repo(vault):
-            return _refuse(output, t("Vault tidy: {vault} is not a git repository. Nothing was changed.", vault=vault),
-                           as_json, t("Initialise the Vault as a git repository, or run the pass in 'proponi' mode."))
-        if not gate.working_tree_is_clean(vault):
-            return _refuse(output, t("Vault tidy: the Vault's working tree is not clean ({vault}). Nothing was changed.",
-                                     vault=vault), as_json,
-                           t("Commit or stash the Vault's changes, then run 'nexgen vault tidy' again."))
     prompt = build_prompt(collected, config)
     try:
         reply = ask(prompt) if ask is not None else ask_model(prompt, config)
@@ -226,17 +193,24 @@ def run(*, vault: Path, home: Path, base_state: Path, config: TidyConfig,
         return _refuse(output, t("Vault tidy: the reply could not be used ({error}). Saved to {path}.", error=exc, path=raw),
                        as_json, t("Check that model.command prints one JSON array and no prose."))
     operations = plan(entries, collected, vault, config, today)
-    if mode == "proponi":
-        report = _write_report(base_state, stamp, mode, prompt, operations, collected)
-        if as_json:
-            machine_out.emit({"ok": True, "mode": "proponi", "changed": False, "report": str(report),
-                              "collected": {"rows": len(collected.rows), "notes": len(collected.notes)},
-                              "operations": [_record(operation) for operation in operations]})
-        else:
-            _say(output, t("Vault tidy: proposal saved to {path}. Nothing was changed.", path=report))
-        return 0
-    return _apply(vault=vault, home=home, base_state=base_state, config=config,
-                  operations=operations, collected=collected, stamp=stamp, output=output, as_json=as_json)
+    fallback = mode == "applica"
+    report = _write_report(base_state, stamp, mode, prompt, operations, collected)
+    save_state(base_state / STATE_FILE, _next_state(state, collected, stamp))
+    payload = {
+        "ok": True, "mode": "proponi", "requested_mode": mode,
+        "apply_fallback": fallback, "changed": False, "report": str(report),
+        "follow_up": APPLY_FOLLOW_UP if fallback else "",
+        "collected": {"rows": len(collected.rows), "notes": len(collected.notes)},
+        "operations": [_record(operation) for operation in operations],
+    }
+    if as_json:
+        machine_out.emit(payload)
+    elif fallback:
+        _say(output, t("Vault tidy: apply is not available yet. Proposal saved to {path}; no Vault or bot memory was changed. Follow-up: {follow_up}",
+                       path=report, follow_up=APPLY_FOLLOW_UP))
+    else:
+        _say(output, t("Vault tidy: proposal saved to {path}. Nothing was changed.", path=report))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

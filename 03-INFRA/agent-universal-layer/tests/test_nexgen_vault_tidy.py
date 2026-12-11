@@ -20,6 +20,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.cli import build_parser  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import conventions  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.processes import no_window_kwargs  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.vault import tidy  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.vault.tidy_config import TidyConfig, TidyConfigError, load  # noqa: E402
 from nexgen_core.vault.tidy_ops import plan  # noqa: E402
@@ -32,14 +33,16 @@ NOW = datetime.now(UTC)
 
 
 def _git(repo: Path, *args: str) -> str:
-    result = subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, timeout=30)
+    result = subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
+                            timeout=30, **no_window_kwargs())
     return result.stdout
 
 
 def init_bare(path: Path) -> Path:
     """An empty git repository shaped like a Vault."""
     path.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True, capture_output=True, timeout=30)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True, capture_output=True,
+                   timeout=30, **no_window_kwargs())
     _git(path, "config", "user.email", "test@example.com")
     _git(path, "config", "user.name", "Test")
     (path / "01-NOTES").mkdir()
@@ -70,6 +73,8 @@ def commits(repo: Path) -> int:
 def memory(home: Path, rows: list[str], bot: str = "alpha") -> Path:
     path = home / ".orca" / "bots" / bot / "MEMORY.md"
     path.parent.mkdir(parents=True, exist_ok=True)
+    (path.parent / "bot.json").write_text('{"name":"' + bot + '"}\n', encoding="utf-8")
+    (path.parent / "SOUL.md").write_text("# Test bot\n", encoding="utf-8")
     body = "# Memory\n\n" + "\n".join(f"- {row}" for row in rows) + "\n"
     path.write_text(body, encoding="utf-8")
     return path
@@ -120,7 +125,7 @@ def test_check_sees_a_new_bot_row(tmp_path):
                       output=lambda _l: None) == 0
 
 
-def test_check_is_quiet_after_a_pass_that_applied_nothing(tmp_path):
+def test_check_clears_reported_memory_after_the_non_writing_fallback(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
     memory(home, ["a fact"])
@@ -129,6 +134,8 @@ def test_check_is_quiet_after_a_pass_that_applied_nothing(tmp_path):
 
     assert apply_reply(vault, home, state, cfg, []) == 0
     assert tidy.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 1
+    (home / ".orca" / "bots" / "alpha" / "MEMORY.md").write_text("- a fact\n- another fact\n", encoding="utf-8")
+    assert tidy.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 0
 
 
 # --- collection and exclusions -----------------------------------------
@@ -174,6 +181,24 @@ def test_excluded_bot_and_tagged_row_are_skipped(tmp_path):
     assert texts == ["ordinary fact"]
 
 
+def test_unidentified_bot_and_sensitive_memory_folder_are_skipped(tmp_path):
+    vault = init_repo(tmp_path / "vault")
+    home = tmp_path / "home"
+    memory(home, ["ordinary fact"])
+    bot_dir = home / ".orca" / "bots" / "alpha"
+    sensitive = bot_dir / "memory" / "finance" / "account.md"
+    sensitive.parent.mkdir(parents=True)
+    sensitive.write_text("# Finance\nSensitive topic\n", encoding="utf-8")
+    orphan = home / ".orca" / "bots" / "orphan"
+    orphan.mkdir()
+    (orphan / "MEMORY.md").write_text("- unrelated folder\n", encoding="utf-8")
+
+    collected = collected_now(vault, home, config())
+
+    assert [item.text for item in collected.rows] == ["ordinary fact"]
+    assert not any(item.text == "Finance" for item in collected.rows)
+
+
 def test_a_seen_row_is_not_collected_twice(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
@@ -191,147 +216,165 @@ def test_a_seen_row_is_not_collected_twice(tmp_path):
 # --- operations --------------------------------------------------------
 
 
-def test_promote_writes_the_note_removes_the_row_and_commits_once(tmp_path):
+def test_every_valid_operation_is_planned_without_writing(tmp_path):
     vault = init_repo(tmp_path / "vault")
+    commit_file(vault, "01-NOTES/a.md", "# Alpha\n\nalpha body\n")
+    commit_file(vault, "01-NOTES/b.md", "# Beta\n\nbeta body\n")
+    commit_file(vault, "02-PROJECTS/finished.md", "# Finished\n\ndone\n")
+    commit_file(vault, "01-NOTES/linker.md", "# Linker\n\nSee [[gone]].\n")
     home = tmp_path / "home"
-    path = memory(home, ["the build uses one lane"])
+    memory(home, [f"fact {index}" for index in range(5)])
     cfg = config()
-    before = commits(vault)
-    ref = row_ref(collected_now(vault, home, cfg), "the build")
+    collected = collected_now(vault, home, cfg)
+    refs = {note.rel: note.ref for note in collected.notes}
+    entries = [
+        {"op": "promuovi", "ref": row_ref(collected, "fact 0"), "title": "Durable fact"},
+        {"op": "unisci", "source": refs["01-NOTES/a.md"], "target": refs["01-NOTES/b.md"]},
+        {"op": "archivia", "ref": refs["02-PROJECTS/finished.md"]},
+        {"op": "collega", "ref": refs["01-NOTES/linker.md"], "old": "[[gone]]", "new": "[[01-NOTES/seed.md]]"},
+    ]
 
-    code = apply_reply(vault, home, tmp_path / "state", cfg,
-                       [{"op": "promuovi", "ref": ref, "title": "One build lane", "tags": ["build"]}])
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
 
-    assert code == 0
-    assert commits(vault) == before + 1
-    note = vault / "01-NOTES" / "one-build-lane.md"
-    assert note.is_file()
-    text = note.read_text(encoding="utf-8")
-    assert "# One build lane" in text and "the build uses one lane" in text and "source: bot" in text
-    assert "the build uses one lane" not in path.read_text(encoding="utf-8")
+    assert [operation.status for operation in operations] == ["valid"] * 4
+    assert [operation.kind for operation in operations] == ["promuovi", "unisci", "archivia", "collega"]
+    assert (vault / "01-NOTES/a.md").is_file()
+    assert "[[gone]]" in (vault / "01-NOTES/linker.md").read_text(encoding="utf-8")
 
 
-def test_promote_refuses_an_existing_note(tmp_path):
+def test_invalid_operations_are_refused_without_writing(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "01-NOTES/taken.md", "# Taken\n\nalready here\n")
+    commit_file(vault, "01-NOTES/linker.md", "# Linker\n\nSee [[gone]].\n")
     home = tmp_path / "home"
-    path = memory(home, ["a fact"])
+    memory(home, ["a fact"])
     cfg = config()
-    before = commits(vault)
-    ref = row_ref(collected_now(vault, home, cfg), "a fact")
+    collected = collected_now(vault, home, cfg)
+    refs = {note.rel: note.ref for note in collected.notes}
+    entries = [
+        {"op": "unknown", "ref": "v1"},
+        {"op": "promuovi", "ref": "m1", "title": "Taken"},
+        {"op": "unisci", "source": refs["01-NOTES/linker.md"], "target": refs["01-NOTES/linker.md"]},
+        {"op": "archivia", "ref": "missing"},
+        {"op": "collega", "ref": refs["01-NOTES/linker.md"], "old": "[[gone]]", "new": "[[not here]]"},
+    ]
 
-    apply_reply(vault, home, tmp_path / "state", cfg,
-                [{"op": "promuovi", "ref": ref, "title": "Taken"}])
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
 
-    assert commits(vault) == before
-    assert "a fact" in path.read_text(encoding="utf-8")
+    assert [operation.status for operation in operations] == ["invalid"] * 5
+    assert (vault / "01-NOTES/taken.md").is_file()
+    assert "a fact" in (home / ".orca" / "bots" / "alpha" / "MEMORY.md").read_text(encoding="utf-8")
+
+def test_promote_plan_points_at_a_new_vault_note_without_removing_the_row(tmp_path):
+    vault = init_repo(tmp_path / "vault")
+    home = tmp_path / "home"
+    path = memory(home, [f"fact {index}" for index in range(5)])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    ref = row_ref(collected, "fact 0")
+
+    operation = plan([{"op": "promuovi", "ref": ref, "title": "Durable"}], collected, vault, cfg, "2026-12-11")[0]
+
+    assert operation.status == "valid"
+    assert operation.paths == ("01-NOTES/durable.md",)
+    assert "fact 0" in path.read_text(encoding="utf-8")
+    assert not (vault / "01-NOTES/durable.md").exists()
 
 
-def test_archive_moves_the_note_under_the_archive_root(tmp_path):
+def test_promote_plan_refuses_a_name_collision(tmp_path):
+    vault = init_repo(tmp_path / "vault")
+    commit_file(vault, "01-NOTES/taken.md", "# Taken\n\nexisting\n")
+    home = tmp_path / "home"
+    memory(home, ["a fact"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+
+    operation = plan([{"op": "promuovi", "ref": "m1", "title": "Taken"}], collected,
+                     vault, cfg, "2026-12-11")[0]
+
+    assert operation.status == "invalid"
+    assert "already exists" in operation.reason
+    assert (vault / "01-NOTES/taken.md").read_text(encoding="utf-8").endswith("existing\n")
+
+
+def test_archive_plan_keeps_the_source_and_names_its_archive_path(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "02-PROJECTS/finished.md", "# Finished\n\ndone\n")
     home = tmp_path / "home"
     home.mkdir()
     cfg = config()
-    before = commits(vault)
-    ref = note_ref(collected_now(vault, home, cfg), "02-PROJECTS/finished.md")
-
-    apply_reply(vault, home, tmp_path / "state", cfg, [{"op": "archivia", "ref": ref}])
-
-    assert commits(vault) == before + 1
-    assert not (vault / "02-PROJECTS/finished.md").exists()
-    assert (vault / "99-ARCHIVE/02-PROJECTS/finished.md").is_file()
-
-
-def test_archive_refuses_a_note_already_under_the_archive_root(tmp_path):
-    vault = init_repo(tmp_path / "vault")
-    commit_file(vault, "99-ARCHIVE/old.md", "# Old\n\ndone\n")
-    home = tmp_path / "home"
-    home.mkdir()
-    cfg = config()
-
-    assert "99-ARCHIVE/old.md" not in {note.rel for note in collected_now(vault, home, cfg).notes}
-
-
-def test_merge_appends_the_source_and_archives_it_in_one_commit(tmp_path):
-    vault = init_repo(tmp_path / "vault")
-    commit_file(vault, "01-NOTES/a.md", "# Alpha\n\nalpha body\n")
-    commit_file(vault, "01-NOTES/b.md", "# Beta\n\nbeta body\n")
-    home = tmp_path / "home"
-    home.mkdir()
-    cfg = config()
-    before = commits(vault)
     collected = collected_now(vault, home, cfg)
-    source, target = note_ref(collected, "01-NOTES/a.md"), note_ref(collected, "01-NOTES/b.md")
+    ref = note_ref(collected, "02-PROJECTS/finished.md")
 
-    apply_reply(vault, home, tmp_path / "state", cfg,
-                [{"op": "unisci", "source": source, "target": target, "why": "same thing"}])
+    operation = plan([{"op": "archivia", "ref": ref}], collected, vault, cfg, "2026-12-11")[0]
 
-    assert commits(vault) == before + 1
-    merged = (vault / "01-NOTES/b.md").read_text(encoding="utf-8")
-    assert "Merged from Alpha" in merged and "alpha body" in merged
-    assert not (vault / "01-NOTES/a.md").exists()
-    assert (vault / "99-ARCHIVE/01-NOTES/a.md").is_file()
+    assert operation.status == "valid"
+    assert operation.moved == (("02-PROJECTS/finished.md", "99-ARCHIVE/02-PROJECTS/finished.md"),)
+    assert (vault / "02-PROJECTS/finished.md").is_file()
 
 
-def test_merge_into_itself_is_refused(tmp_path):
+def test_merge_plan_refuses_to_merge_a_note_into_itself(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
     home.mkdir()
     cfg = config()
     collected = collected_now(vault, home, cfg)
     ref = note_ref(collected, "01-NOTES/seed.md")
-    before = commits(vault)
 
-    apply_reply(vault, home, tmp_path / "state", cfg,
-                [{"op": "unisci", "source": ref, "target": ref}])
+    operation = plan([{"op": "unisci", "source": ref, "target": ref}], collected,
+                     vault, cfg, "2026-12-11")[0]
 
-    assert commits(vault) == before
+    assert operation.status == "invalid"
+    assert "same note" in operation.reason
+    assert (vault / "01-NOTES/seed.md").is_file()
 
 
-def test_link_rewrites_exactly_one_broken_wikilink(tmp_path):
+def test_link_plan_updates_only_a_note_with_an_existing_target(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "01-NOTES/linker.md", "# Linker\n\nSee [[gone]].\n")
     home = tmp_path / "home"
     home.mkdir()
     cfg = config()
-    before = commits(vault)
-    ref = note_ref(collected_now(vault, home, cfg), "01-NOTES/linker.md")
+    collected = collected_now(vault, home, cfg)
+    ref = note_ref(collected, "01-NOTES/linker.md")
 
-    apply_reply(vault, home, tmp_path / "state", cfg,
-                [{"op": "collega", "ref": ref, "old": "[[gone]]", "new": "[[01-NOTES/seed.md]]"}])
+    operation = plan([{"op": "collega", "ref": ref, "old": "[[gone]]",
+                       "new": "[[01-NOTES/seed.md]]"}], collected, vault, cfg, "2026-12-11")[0]
 
-    assert commits(vault) == before + 1
-    text = (vault / "01-NOTES/linker.md").read_text(encoding="utf-8")
-    assert "[[01-NOTES/seed.md]]" in text and "[[gone]]" not in text
+    assert operation.status == "valid"
+    assert operation.modified == ("01-NOTES/linker.md",)
+    assert "[[gone]]" in (vault / "01-NOTES/linker.md").read_text(encoding="utf-8")
 
 
-def test_link_to_a_missing_target_is_refused(tmp_path):
+def test_link_plan_refuses_a_missing_target(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "01-NOTES/linker.md", "# Linker\n\nSee [[gone]].\n")
     home = tmp_path / "home"
     home.mkdir()
     cfg = config()
-    ref = note_ref(collected_now(vault, home, cfg), "01-NOTES/linker.md")
-    before = commits(vault)
+    collected = collected_now(vault, home, cfg)
+    ref = note_ref(collected, "01-NOTES/linker.md")
 
-    apply_reply(vault, home, tmp_path / "state", cfg,
-                [{"op": "collega", "ref": ref, "old": "[[gone]]", "new": "[[not here]]"}])
+    operation = plan([{"op": "collega", "ref": ref, "old": "[[gone]]",
+                       "new": "[[not here]]"}], collected, vault, cfg, "2026-12-11")[0]
 
-    assert commits(vault) == before
+    assert operation.status == "invalid"
+    assert "does not name an existing note" in operation.reason
+    assert "[[gone]]" in (vault / "01-NOTES/linker.md").read_text(encoding="utf-8")
 
 
-def test_an_unknown_operation_is_reported_and_nothing_changes(tmp_path):
+def test_unknown_operation_is_invalid_without_changing_the_vault(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
     memory(home, ["a fact"])
     cfg = config()
-    before = commits(vault)
+    collected = collected_now(vault, home, cfg)
 
-    code = apply_reply(vault, home, tmp_path / "state", cfg, [{"op": "inventa", "ref": "m1"}])
+    operation = plan([{"op": "inventa", "ref": "m1"}], collected, vault, cfg, "2026-12-11")[0]
 
-    assert code == 0
-    assert commits(vault) == before
+    assert operation.status == "invalid"
+    assert operation.reason == "unknown operation"
+    assert (vault / "01-NOTES/seed.md").is_file()
 
 
 def test_a_reply_that_is_not_a_json_array_is_refused(tmp_path):
@@ -403,21 +446,54 @@ def test_propose_writes_a_report_and_changes_nothing(tmp_path):
     reports = list(state.glob("*-proposal.json"))
     assert len(reports) == 1
     assert json.loads(reports[0].read_text(encoding="utf-8"))["operations"][0]["op"] == "archivia"
-    assert not (state / "state.json").exists()
+    assert (state / "state.json").is_file()
 
 
-def test_apply_refuses_a_dirty_tree_before_asking_the_model(tmp_path):
+def test_apply_falls_back_to_propose_and_records_the_mcp_follow_up(tmp_path):
+    vault = init_repo(tmp_path / "vault")
+    home = tmp_path / "home"
+    memory(home, ["a durable fact"])
+    state = tmp_path / "state"
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    ref = row_ref(collected, "a durable fact")
+    before = commits(vault)
+    output = []
+
+    code = tidy.run(vault=vault, home=home, base_state=state, config=cfg, now=NOW,
+                    ask=lambda _prompt: json.dumps([{"op": "promuovi", "ref": ref, "title": "Durable"}]),
+                    output=output.append)
+
+    report_path = next(state.glob("*-proposal.json"))
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert code == 0
+    assert report["requested_mode"] == "applica" and report["mode"] == "proponi"
+    assert report["apply_fallback"] is True
+    assert "vault-library" in report["follow_up"] and "computer token" in report["follow_up"]
+    assert commits(vault) == before
+    assert _git(vault, "status", "--porcelain").strip() == ""
+    assert "a durable fact" in (home / ".orca" / "bots" / "alpha" / "MEMORY.md").read_text(encoding="utf-8")
+    assert "apply is not available" in output[0]
+
+
+def test_apply_fallback_does_not_change_a_dirty_vault(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "01-NOTES/dirty.md", "# Dirty\n\none\n")
     (vault / "01-NOTES" / "dirty.md").write_text("# Dirty\n\nchanged by hand\n", encoding="utf-8")
     home = tmp_path / "home"
     memory(home, ["a fact"])
+    state = tmp_path / "state"
+    before = commits(vault)
 
-    code = tidy.run(vault=vault, home=home, base_state=tmp_path / "state", config=config(), now=NOW,
-                    ask=lambda _prompt: pytest.fail("the model must not be asked"),
+    code = tidy.run(vault=vault, home=home, base_state=state, config=config(), now=NOW,
+                    ask=lambda _prompt: "[]",
                     output=lambda _line: None)
 
-    assert code == 1
+    assert code == 0
+    assert commits(vault) == before
+    assert "changed by hand" in (vault / "01-NOTES/dirty.md").read_text(encoding="utf-8")
+    report = json.loads(next(state.glob("*-proposal.json")).read_text(encoding="utf-8"))
+    assert report["apply_fallback"] is True
 
 
 # --- configuration and wiring ------------------------------------------

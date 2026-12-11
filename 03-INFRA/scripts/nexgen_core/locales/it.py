@@ -4229,6 +4229,8 @@ MESSAGES: dict[str, str] = {
         'Riordino Vault: il Vault ha modifiche non salvate ({vault}). Non ho cambiato nulla.',
     "Commit or stash the Vault's changes, then run 'nexgen vault tidy' again.":
         'Salva o metti da parte le modifiche del Vault, poi rilancia «nexgen vault tidy».',
+    'Vault tidy: apply is not available yet. Proposal saved to {path}; no Vault or bot memory was changed. Follow-up: {follow_up}':
+        'Riordino Vault: «applica» non è ancora disponibile. Proposta salvata in {path}; il Vault e la memoria dei bot sono intatti. Da fare: {follow_up}',
     'Vault tidy: the model failed: {error}':
         'Riordino Vault: il modello non ha risposto: {error}',
     'Check model.command in {path}.':
