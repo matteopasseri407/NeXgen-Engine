@@ -36,7 +36,7 @@ HIDDEN_WRITES = frozenset({
     ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
     ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
     ("import",), ("stack", "down"), ("vault", "quarantine"), ("config",),
-    ("vault", "tidy"),
+    ("vault", "dream"),
     ("secret", "set-host"), ("secret", "rename"), ("browser", "mode"),
     ("space", "add"), ("space", "remove"), ("space", "grant"), ("space", "revoke"),
     ("role", "assign"), ("role", "unassign"),

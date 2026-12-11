@@ -7,23 +7,23 @@ no writes here: one scan, one decision list, one local state.
 """
 from __future__ import annotations
 
-import hashlib
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from nexgen_core.tools.vault_map import scan as map_scan
-from nexgen_core.vault.tidy_config import TidyConfig
+from nexgen_core.vault.gate import hash_bytes
+from nexgen_core.vault.dream_config import DreamConfig
 
 MEMORY_FILE = "MEMORY.md"
 SKIP_DIRS = {".git", ".obsidian", "node_modules", "__pycache__", ".venv", "venv"}
-FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?", re.DOTALL)
+FRONTMATTER_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
 TAG_LINE_RE = re.compile(r"^\s*tags:\s*(.*)$", re.MULTILINE)
 LIST_ITEM_RE = re.compile(r"^\s*-\s+(.+?)\s*$")
 HEADING_RE = re.compile(r"^\s*#\s+(.+?)\s*$", re.MULTILINE)
 BULLET_RE = re.compile(r"^\s*-\s+(.*\S)\s*$")
-EXCERPT_CHARS = 700
+DATE_RE = re.compile(r"\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})\b")
 
 
 @dataclass
@@ -39,6 +39,8 @@ class MemoryItem:
     body: str = ""
     digest: str = ""
     kind: str = "row"
+    shared_bots: int = 0
+    identical_bots: tuple[str, ...] = ()
 
 
 @dataclass
@@ -55,13 +57,14 @@ class NoteItem:
 
 
 @dataclass
-class TidyState:
+class DreamState:
     """The snapshot the next run compares against: content hashes, never content."""
 
     last_run: str | None = None
     notes: dict[str, str] = field(default_factory=dict)
     rows: dict[str, list[str]] = field(default_factory=dict)
     memory_files: dict[str, str] = field(default_factory=dict)
+    shown: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -84,7 +87,7 @@ class Collected:
 
 def digest(text: str) -> str:
     """sha256 of the text after CRLF normalization, the same rule vault-groom uses."""
-    return hashlib.sha256(text.replace("\r\n", "\n").encode("utf-8", errors="replace")).hexdigest()
+    return hash_bytes(text.encode("utf-8"))
 
 
 def frontmatter_tags(text: str) -> set[str]:
@@ -116,17 +119,15 @@ def note_title(text: str, path: Path) -> str:
     return heading.group(1).strip() if heading else path.stem
 
 
-def _excluded(rel: str, text: str, config: TidyConfig) -> bool:
-    """A note is out when its path or its frontmatter tags name a sensitive subject."""
-    folded = [part.lower() for part in Path(rel).parts]
-    if any(folder in folded for folder in config.exclude_folders):
+def path_excluded(rel: str, config: DreamConfig) -> bool:
+    """Apply one path boundary to excerpts, link targets and planned new notes."""
+    parts = Path(rel).parts
+    if any(part.lower() in config.exclude_folders or part in SKIP_DIRS or part.startswith(".") for part in parts):
         return True
-    if config.archive_root and (rel == config.archive_root or rel.startswith(config.archive_root + "/")):
+    lowered, archive = rel.lower(), config.archive_root.lower()
+    if archive and (lowered == archive or lowered.startswith(archive + "/")):
         return True
-    lowered = rel.lower()
-    if any(lowered.startswith(prefix) for prefix in config.exclude_prefixes):
-        return True
-    return bool(frontmatter_tags(text) & set(config.exclude_tags))
+    return any(lowered.startswith(prefix.lower()) for prefix in config.exclude_prefixes)
 
 
 def _row_tagged(text: str, tags: tuple[str, ...]) -> bool:
@@ -135,18 +136,20 @@ def _row_tagged(text: str, tags: tuple[str, ...]) -> bool:
     return any(re.search(rf"#{re.escape(tag)}\b", lowered) for tag in tags)
 
 
-def _vault_notes(vault: Path, config: TidyConfig) -> list[NoteItem]:
+def _vault_notes(vault: Path, config: DreamConfig) -> list[NoteItem]:
     """Every readable note outside the excluded paths, newest first."""
     found: list[NoteItem] = []
     for path in sorted(vault.rglob("*.md")):
-        if not path.is_file() or any(part in SKIP_DIRS or part.startswith(".") for part in path.parts):
+        if not path.is_file() or path.is_symlink():
             continue
         rel = path.relative_to(vault).as_posix()
+        if path_excluded(rel, config):
+            continue
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:  # nexgen: allow reason="an unreadable note is left out, never guessed at"
             continue
-        if _excluded(rel, text, config):
+        if frontmatter_tags(text) & set(config.exclude_tags):
             continue
         found.append(NoteItem(
             rel=rel, path=path, title=note_title(text, path), text=text,
@@ -155,7 +158,7 @@ def _vault_notes(vault: Path, config: TidyConfig) -> list[NoteItem]:
     return sorted(found, key=lambda note: (-note.mtime, note.rel))
 
 
-def _bot_dirs(home: Path, config: TidyConfig) -> list[Path]:
+def _bot_dirs(home: Path, config: DreamConfig) -> list[Path]:
     """The bots of this computer, minus the ones the config keeps out."""
     root = Path(config.bots_root).expanduser() if config.bots_root else home / ".orca" / "bots"
     if not root.is_absolute():
@@ -199,7 +202,7 @@ def _rows(path: Path) -> list[tuple[int, str]]:
     return rows
 
 
-def _memory_items(home: Path, config: TidyConfig) -> tuple[list[MemoryItem], dict[str, list[str]], dict[str, str], int]:
+def _memory_items(home: Path, config: DreamConfig) -> tuple[list[MemoryItem], dict[str, list[str]], dict[str, str], int]:
     """All durable memory items, the row snapshot, the note-file snapshot, and the row total."""
     items: list[MemoryItem] = []
     row_snapshot: dict[str, list[str]] = {}
@@ -239,30 +242,59 @@ def _memory_items(home: Path, config: TidyConfig) -> tuple[list[MemoryItem], dic
     return items, row_snapshot, memory_snapshot, total_rows
 
 
-def _fresh_rows(items: list[MemoryItem], state: TidyState) -> list[MemoryItem]:
+def _fresh_rows(items: list[MemoryItem], state: DreamState) -> list[MemoryItem]:
     """Rows whose text was not in the previous snapshot, in file order."""
     return [item for item in items if item.kind == "row" and item.digest not in state.rows.get(item.key, [])]
 
 
-def _fresh_memory_notes(items: list[MemoryItem], state: TidyState) -> list[MemoryItem]:
+def _fresh_memory_notes(items: list[MemoryItem], state: DreamState) -> list[MemoryItem]:
     """Memory topic notes whose content the previous snapshot did not have."""
     return [item for item in items if item.kind == "note" and item.digest != state.memory_files.get(item.key)]
 
 
-def collect(vault: Path, home: Path, config: TidyConfig, state: TidyState, now: datetime | None = None) -> Collected:
+def _rank_rows(items: list[MemoryItem], state: DreamState) -> list[MemoryItem]:
+    """Prioritize independent reports of the same fact, ignoring date, case and punctuation."""
+    groups: dict[str, list[MemoryItem]] = {}
+    exact: dict[str, set[str]] = {}
+    for item in items:
+        if item.kind == "row":
+            key = " ".join(re.findall(r"[^\W_]+", DATE_RE.sub("", item.text).casefold()))
+            if key:
+                groups.setdefault(key, []).append(item)
+                exact.setdefault(item.text, set()).add(item.bot)
+    for group in groups.values():
+        count = len({item.bot for item in group})
+        for item in group:
+            item.shared_bots = count
+            item.identical_bots = tuple(sorted(exact[item.text]))
+    fresh = _fresh_rows(items, state) + _fresh_memory_notes(items, state)
+    return sorted(fresh, key=lambda item: -item.shared_bots)
+
+
+def _select_notes(notes: list[NoteItem], state: DreamState, config: DreamConfig, now: datetime) -> list[NoteItem]:
+    """Give old notes a separate quota and rotate that quota by time last shown."""
+    cutoff = (now - timedelta(days=config.first_run_days)).timestamp()
+    if state.last_run:
+        cutoff = datetime.strptime(state.last_run, "%Y%m%d-%H%M%S").replace(tzinfo=UTC).timestamp()
+    changed = [note for note in notes if note.digest != state.notes.get(note.rel)
+               and (note.rel in state.notes or note.mtime >= cutoff)]
+    selected = changed[:config.max_notes]
+    changed_paths = {note.rel for note in changed}
+    today = now.strftime("%Y%m%d")
+    backlog = [note for note in notes if note.rel not in changed_paths
+               and state.shown.get(note.rel, "")[:8] < today]
+    backlog.sort(key=lambda note: (state.shown.get(note.rel, ""), note.mtime, note.rel))
+    return selected + backlog[:config.backlog_notes]
+
+
+def collect(vault: Path, home: Path, config: DreamConfig, state: DreamState, now: datetime | None = None) -> Collected:
     """One scan: what is new or changed, numbered, with sensitive material already removed."""
     now = now or datetime.now(UTC)
     notes = _vault_notes(vault, config)
     items, row_snapshot, memory_snapshot, total_rows = _memory_items(home, config)
 
-    first_run = state.last_run is None
-    cutoff = (now - timedelta(days=config.first_run_days)).timestamp()
-    new_notes = [
-        note for note in notes
-        if note.digest != state.notes.get(note.rel) and (not first_run or note.mtime >= cutoff)
-    ]
-    selected_notes = new_notes[: config.max_notes]
-    selected_rows = (_fresh_rows(items, state) + _fresh_memory_notes(items, state))[: config.max_rows]
+    selected_notes = _select_notes(notes, state, config, now)
+    selected_rows = _rank_rows(items, state)[:config.max_rows]
 
     for index, item in enumerate(selected_rows, start=1):
         item.ref = f"m{index}"
@@ -270,7 +302,11 @@ def collect(vault: Path, home: Path, config: TidyConfig, state: TidyState, now: 
         note.ref = f"v{index}"
 
     note_rels = {note.rel for note in selected_notes}
-    broken = [entry for entry in map_scan(vault)["broken"] if entry["source"] in note_rels]
+    eligible = {note.rel for note in notes}
+    broken = [entry for entry in map_scan(vault)["broken"] if entry["source"] in note_rels] if selected_notes else []
+    for entry in broken:
+        if entry.get("hint") not in eligible:
+            entry.pop("hint", None)
     return Collected(
         rows=selected_rows,
         notes=selected_notes,

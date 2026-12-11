@@ -11,7 +11,8 @@ spaces:
   read: [03-INFRA, 04-NOW]
   write: [04-NOW]
 automations:
-  - name: Vault grooming round
-    when: "0 9 1,15 * *"
-    asks: Run nexgen vault groom (the preview only, never apply) and tell me in a few lines which notes it would compress, merge or archive. Change nothing until I say yes.
+  - name: Dreaming
+    when: "0 3 * * *"
+    precheck: nexgen vault dream --check
+    asks: Run nexgen vault dream with its configured mode. Read nexgen vault dream --last and summarize what changed, what needs approval and what was refused.
 pack: automations

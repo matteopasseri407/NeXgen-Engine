@@ -12,6 +12,7 @@ of any engine release.
 
 ### Changed
 
+- Dreaming (`nexgen vault dream`) reviews old Vault notes in rotation, repairs unambiguous links without a model, and prioritizes facts independently recorded by bots. Saved proposals can be approved later. The optional automatic mode uses the shared clone audit and leaves a local diary. See [Dreaming](docs/dreaming.md).
 - Regole comuni dei bot in un solo blocco (`team/common.yaml`): niente frasi di cortesia, cura dell'accesso alla vita della persona, avviso quando il bot cambia le proprie istruzioni, domande che non bloccano con raccomandazione e scadenza.
 - Il rapporto del worker separa i fatti verificati dal vero da quelli presunti (il presunto su cui poggia il risultato va in cima) e riferisce una volta sola alla fine; chi coordina rilegge alla consegna, prima che il lavoro esca.
 
@@ -21,8 +22,7 @@ of any engine release.
 
 - Company memory setup deploys an isolated semantic index per space when the Hybrid RAG add-on is configured. The doctor checks index readiness and freshness through each mounted space connector, and a space without the add-on is a warning rather than a fault.
 - Each space's semantic index asks for its own search secret, minted by the deploy into private env files; the MCP server sends it and no caller identity it cannot prove.
-- `nexgen vault tidy`: a nightly, tool-less proposal pass. `--check` detects new bot-memory rows and changed Vault notes; sensitive folders and tags are excluded before the model sees them. Until a reusable authenticated `vault-library` client is available, `applica` falls back to `proponi` and records the required follow-up; it never writes to the Vault or bot memory.
-- `nexgen vault tidy`: riordino notturno con modello senza strumenti. `--check` rileva righe nuove nelle memorie dei bot e note del Vault modificate; cartelle ed etichette sensibili sono escluse prima che il modello le veda. Finché manca un client autenticato di `vault-library`, `applica` ricade su `proponi` e registra il seguito necessario; non scrive nel Vault né nelle memorie dei bot. Vedi `docs/it/vault-tidy.md`.
+- First release of the nightly Vault proposal pass, now called Dreaming.
 ### Changed
 
 - Il promemoria di salvataggio è meno insistente: la prima richiesta arriva dopo 40 chiamate a strumenti senza

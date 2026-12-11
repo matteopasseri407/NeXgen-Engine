@@ -115,20 +115,19 @@ def check_coverage(
             "out_of_scope_targets": [],
         }
 
-    touched_set = set(files_touched)
-    unaddressed = sorted(target for target in targets if target not in touched_set)
-
     matched_by_archive_move = _archive_moves(added_paths, archive_root, archive_targets)
-    sanctioned = set(matched_by_archive_move)
-    out_of_scope = sorted(
-        touched for touched in files_touched
-        if touched not in targets and touched != BACKLOG_NOTE and touched not in sanctioned
-    )
+    return check_paths(targets, files_touched, matched_by_archive_move)
 
-    status = "dirty" if (unaddressed or out_of_scope) else "clean"
+
+def check_paths(targets: set[str], files_touched: list[str], archive_moves: list[str] | None = None) -> dict:
+    """Check exact paths for a machine plan, or allow groom's recognized archive moves."""
+    touched = set(files_touched)
+    unaddressed = sorted(targets - touched)
+    extras = {BACKLOG_NOTE, *archive_moves} if archive_moves is not None else set()
+    out_of_scope = sorted(touched - targets - extras)
     return {
-        "coverage_status": status,
+        "coverage_status": "dirty" if unaddressed or out_of_scope else "clean",
         "unaddressed_targets": unaddressed,
-        "matched_by_archive_move": matched_by_archive_move,
+        "matched_by_archive_move": archive_moves or [],
         "out_of_scope_targets": out_of_scope,
     }

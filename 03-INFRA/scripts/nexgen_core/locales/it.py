@@ -4216,45 +4216,82 @@ MESSAGES: dict[str, str] = {
         'ancora nessuna risposta',
     ', last start took {seconds} s':
         ', ultimo avvio in {seconds} s',
-    # --- Riordino notturno del Vault (nexgen_core/vault/tidy.py) --------------
-    'no model command is configured':
-        'nessun comando del modello è configurato',
-    'Report whether there is anything to tidy, without a model':
-        'Dice se c\'è qualcosa da riordinare, senza modello',
-    'Propose only, change nothing':
-        'Solo proposte, nessuna modifica',
-    "Read this config file instead of the Vault's":
-        'Leggi questo file di configurazione invece di quello del Vault',
-    'Vault tidy: {rows} new bot-memory row(s), {notes} new or changed Vault note(s).':
-        'Riordino Vault: {rows} riga/e nuova/e nella memoria dei bot, {notes} nota/e del Vault nuova/e o cambiata/e.',
-    'Vault tidy: nothing new since the last pass.':
-        'Riordino Vault: niente di nuovo dall\'ultimo giro.',
-    'Vault tidy (applica): {applied} operation(s) applied, {refused} refused, {skipped} skipped.':
-        'Riordino Vault (applica): {applied} operazione/i applicata/e, {refused} rifiutata/e, {skipped} saltata/e.',
-    'Vault tidy: {removed} row(s) left bot memory.':
-        'Riordino Vault: {removed} riga/e uscita/e dalla memoria dei bot.',
-    'Vault tidy: {label} failed: {reason}':
-        'Riordino Vault: {label} non riuscita: {reason}',
-    'Vault tidy: {vault} is not a git repository. Nothing was changed.':
-        'Riordino Vault: {vault} non è un repository git. Non ho cambiato nulla.',
-    'Initialise the Vault as a git repository, or run the pass in \'proponi\' mode.':
-        'Inizializza il Vault come repository git, oppure usa la modalità «proponi».',
-    "Vault tidy: the Vault's working tree is not clean ({vault}). Nothing was changed.":
-        'Riordino Vault: il Vault ha modifiche non salvate ({vault}). Non ho cambiato nulla.',
-    "Commit or stash the Vault's changes, then run 'nexgen vault tidy' again.":
-        'Salva o metti da parte le modifiche del Vault, poi rilancia «nexgen vault tidy».',
-    'Vault tidy: apply is not available yet. Proposal saved to {path}; no Vault or bot memory was changed. Follow-up: {follow_up}':
-        'Riordino Vault: «applica» non è ancora disponibile. Proposta salvata in {path}; il Vault e la memoria dei bot sono intatti. Da fare: {follow_up}',
-    'Vault tidy: the model failed: {error}':
-        'Riordino Vault: il modello non ha risposto: {error}',
-    'Check model.command in {path}.':
-        'Controlla model.command in {path}.',
-    'Vault tidy: the reply could not be used ({error}). Saved to {path}.':
-        'Riordino Vault: la risposta non è utilizzabile ({error}). Salvata in {path}.',
-    'Check that model.command prints one JSON array and no prose.':
-        'Controlla che model.command stampi un solo array JSON e nessun testo.',
-    'Vault tidy: proposal saved to {path}. Nothing was changed.':
-        'Riordino Vault: proposte salvate in {path}. Non ho cambiato nulla.',
-    'Vault tidy: {error}':
-        'Riordino Vault: {error}',
+    # --- Dreaming ------------------------------------------------------------
+    "Dreaming reviews shared Vault notes and bot memory": "Dreaming esamina le note del Vault e la memoria dei bot",
+    "Check whether Dreaming has work without a model": "Controlla se Dreaming ha lavoro senza avviare il modello",
+    "Show the last Dreaming diary entry": "Mostra l'ultima pagina del diario di Dreaming",
+    "Apply the saved Dreaming proposal with this ID": "Applica la proposta di Dreaming con questo ID",
+    "Propose only, change nothing": "Salva solo una proposta",
+    "Read this config file instead of the Vault's": "Leggi questo file di configurazione al posto di quello del Vault",
+    "Dreaming: {rows} bot-memory items and {notes} Vault notes to review.":
+        "Dreaming. Da rivedere: {rows} elementi della memoria dei bot e {notes} note del Vault.",
+    "Dreaming: nothing to review.": "Dreaming. Nessuna nota o memoria da rivedere.",
+    "Dreaming: nothing to change.": "Dreaming. Nessuna modifica.",
+    "Dreaming: {error}": "Dreaming. {error}",
+    "Unknown Dreaming arguments. See 'nexgen vault dream --help'.":
+        "Argomenti di Dreaming sconosciuti. Consulta `nexgen vault dream --help`.",
+    "Dreaming proposal {id}": "Proposta Dreaming {id}",
+    "Dreaming has no diary entry yet.": "Il diario di Dreaming è ancora vuoto.",
+    "Dreaming could not read the last diary entry.": "Dreaming non riesce a leggere l'ultima pagina del diario.",
+    "Check model.command in {path}.": "Controlla model.command in {path}.",
+    "Dreaming found its model command.": "Dreaming ha trovato il comando del modello.",
+    "Dreaming cannot find its model command.": "Dreaming non trova il comando del modello.",
+    "The model could not finish the review ({error}).": "Il modello non ha completato la revisione ({error}).",
+    "the reply is not JSON ({reason} at line {line})": "la risposta non è JSON (riga {line}: {reason})",
+    "the reply must be a JSON array": "la risposta deve essere un array JSON",
+    "Only one note matches the missing destination.": "Una sola nota corrisponde alla destinazione mancante.",
+    "The same fact is saved by {count} bots.": "{count} bot hanno salvato lo stesso fatto.",
+    "Commit or stash the Vault's changes before applying Dreaming.":
+        "Salva o metti da parte le modifiche del Vault prima di applicare la proposta di Dreaming.",
+    "The Vault changed during Dreaming.": "Il Vault è cambiato durante Dreaming.",
+    "Dreaming state must be outside the Vault.": "La cartella di stato di Dreaming deve stare fuori dal Vault.",
+    "The promotion was blocked.": "La promozione è stata bloccata.",
+    "The Dreaming register changed outside its planned commit.":
+        "Il registro di Dreaming è cambiato fuori dal commit previsto.",
+    "Dreaming could not publish the Vault changes.": "Dreaming non ha potuto pubblicare le modifiche del Vault.",
+    "Use 'nexgen vault dream apply --proposal ID' to approve a proposal.":
+        "Per approvare una proposta usa `nexgen vault dream apply --proposal ID`.",
+    "Promote": "Promuovi",
+    "Merge": "Unisci",
+    "Archive": "Archivia",
+    "Repair link": "Ripara collegamento",
+    "Awaiting approval": "In attesa di approvazione",
+    "Refused": "Rifiutata",
+    "Applied": "Applicata",
+    "Skipped": "Saltata",
+    "Failed": "Fallita",
+    "The fact belongs in the shared Vault.": "Il fatto è utile nel Vault condiviso.",
+    "The notes cover the same subject.": "Le note trattano lo stesso argomento.",
+    "The note is inactive.": "La nota è inattiva.",
+    "The old destination is broken.": "Il collegamento punta a una destinazione mancante.",
+    "Orca did not confirm removal. The remaining copies stay in bot memory.":
+        "Orca non ha confermato la rimozione. Le copie rimaste restano nella memoria dei bot.",
+    "{status}: {action} {paths}. {reason}": "{status}. {action} {paths}. {reason}",
+    "Unknown operation.": "Operazione sconosciuta.",
+    "Unknown operation": "Operazione sconosciuta",
+    "Unknown row reference.": "Riferimento alla riga sconosciuto.",
+    "Unknown note reference.": "Riferimento alla nota sconosciuto.",
+    "Two operations write the same note.": "Due operazioni scrivono la stessa nota.",
+    "{path} already exists": "{path} esiste già",
+    "The source and target are the same note.": "Sorgente e destinazione sono la stessa nota.",
+    "Two operations write the same archive path.": "Due operazioni scrivono nello stesso percorso di archivio.",
+    "The note is already archived.": "La nota è già in archivio.",
+    "The old and new destinations must be [[wikilinks]].": "La vecchia e la nuova destinazione devono essere [[wikilink]].",
+    "{link} does not appear in {note}.": "{link} non compare in {note}.",
+    "{link} does not name an existing note": "{link} non indica una nota esistente",
+    "The plan reuses a note or memory reference.": "Il piano usa più volte una nota o un riferimento alla memoria.",
+    "The operation limit was reached.": "È stato raggiunto il limite di operazioni.",
+    "At most {limit} row(s) may leave bot memory.": "Dalla memoria dei bot possono uscire al massimo {limit} righe.",
+    "This note is outside the plan.": "La nota è fuori dal piano.",
+    "The old link is not broken.": "Il vecchio collegamento funziona.",
+    "Unsafe note path: {path}.": "Percorso della nota non consentito ({path}).",
+    "{path} changed after the proposal.": "{path} è cambiata dopo la proposta.",
+    "The note's frontmatter is not a mapping.": "I metadati della nota non sono una mappa YAML.",
+    "From {note}": "Da {note}",
+    "Other notes still link to the note being moved.": "Altre note puntano ancora alla nota da spostare.",
+    "This change would break a link.": "La modifica renderebbe inutilizzabile un collegamento.",
+    "The repair does not resolve a broken link.": "La modifica non ripara alcun collegamento rotto.",
+    "The Vault remote points at the public engine repository.": "Il remoto del Vault punta al repository pubblico del motore.",
+    "The Vault remote refused the Dreaming commits.": "Il remoto del Vault ha rifiutato i commit di Dreaming.",
+    "A Vault mirror refused the Dreaming commits.": "Una copia remota del Vault ha rifiutato i commit di Dreaming.",
 }

@@ -1,0 +1,7 @@
+# Copy into the same path in the Vault, or point NEXGEN_DREAM_CONFIG at a local file.
+# Leave command empty to keep Dreaming off. Enable automatic writes on one Vault host only.
+mode: proponi
+model:
+  command: []
+limits:
+  backlog_notes: 10

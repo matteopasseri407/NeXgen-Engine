@@ -1,4 +1,4 @@
-"""`nexgen vault tidy`: what it collects, what it refuses, and what it writes.
+"""`nexgen vault dream`: what it collects, what it refuses, and what it writes.
 
 No model is ever started: every pass injects a function that answers with a
 JSON string. No test touches the real Vault or the real bots: each one builds a
@@ -7,10 +7,12 @@ git repository and a home under tmp_path.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,11 +22,12 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core.cli import build_parser  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import conventions  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.checks.dreaming import check_dreaming  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.vault import tidy  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.vault.tidy_config import TidyConfig, TidyConfigError, load  # noqa: E402
-from nexgen_core.vault.tidy_ops import plan  # noqa: E402
-from nexgen_core.vault.tidy_sources import TidyState, collect  # noqa: E402
+from nexgen_core.vault import dream, dream_apply, dream_diary, gate  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.vault.dream_config import DreamConfig, DreamConfigError, load  # noqa: E402
+from nexgen_core.vault.dream_ops import plan  # noqa: E402
+from nexgen_core.vault.dream_sources import DreamState, collect, digest  # noqa: E402
 
 NOW = datetime.now(UTC)
 
@@ -80,14 +83,14 @@ def memory(home: Path, rows: list[str], bot: str = "alpha") -> Path:
     return path
 
 
-def config(**extra) -> TidyConfig:
-    values = {"archive_root": "99-ARCHIVE", "promote_folder": "01-NOTES"}
+def config(**extra) -> DreamConfig:
+    values = {"archive_root": "99-ARCHIVE", "promote_folder": "01-NOTES", "model_command": (sys.executable,)}
     values.update(extra)
-    return TidyConfig(**values)
+    return DreamConfig(**values)
 
 
-def collected_now(vault: Path, home: Path, cfg: TidyConfig):
-    return collect(vault, home, cfg, TidyState(), now=NOW)
+def collected_now(vault: Path, home: Path, cfg: DreamConfig):
+    return collect(vault, home, cfg, DreamState(), now=NOW)
 
 
 def note_ref(collected, rel: str) -> str:
@@ -98,8 +101,8 @@ def row_ref(collected, start: str) -> str:
     return next(item.ref for item in collected.rows if item.text.startswith(start))
 
 
-def apply_reply(vault: Path, home: Path, state: Path, cfg: TidyConfig, reply: object) -> int:
-    return tidy.run(vault=vault, home=home, base_state=state, config=cfg,
+def apply_reply(vault: Path, home: Path, state: Path, cfg: DreamConfig, reply: object) -> int:
+    return dream.run(vault=vault, home=home, base_state=state, config=cfg,
                     ask=lambda _prompt: json.dumps(reply), now=NOW, output=lambda _line: None)
 
 
@@ -112,7 +115,7 @@ def test_check_says_nothing_to_do_without_any_memory(tmp_path):
     home.mkdir()
     state = tmp_path / "state"
 
-    assert tidy.check(vault=vault, home=home, base_state=state, config=config(), output=lambda _l: None) == 1
+    assert dream.check(vault=vault, home=home, base_state=state, config=config(), output=lambda _l: None) == 1
     assert not (state / "state.json").exists()
 
 
@@ -121,11 +124,11 @@ def test_check_sees_a_new_bot_row(tmp_path):
     home = tmp_path / "home"
     memory(home, ["a fact worth saving"])
 
-    assert tidy.check(vault=vault, home=home, base_state=tmp_path / "state", config=config(),
+    assert dream.check(vault=vault, home=home, base_state=tmp_path / "state", config=config(),
                       output=lambda _l: None) == 0
 
 
-def test_check_clears_reported_memory_after_the_non_writing_fallback(tmp_path):
+def test_check_clears_reported_memory_after_a_proposal(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
     memory(home, ["a fact"])
@@ -133,9 +136,9 @@ def test_check_clears_reported_memory_after_the_non_writing_fallback(tmp_path):
     cfg = config()
 
     assert apply_reply(vault, home, state, cfg, []) == 0
-    assert tidy.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 1
+    assert dream.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 1
     (home / ".orca" / "bots" / "alpha" / "MEMORY.md").write_text("- a fact\n- another fact\n", encoding="utf-8")
-    assert tidy.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 0
+    assert dream.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 0
 
 
 # --- collection and exclusions -----------------------------------------
@@ -158,6 +161,8 @@ def test_secret_folder_and_sensitive_tag_are_never_collected(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "99-SECRETS/keys.md", "# Keys\n\nsecret\n")
     commit_file(vault, "01-NOTES/money.md", "---\ntags:\n  - finance\n---\n\n# Money\n\nnumbers\n")
+    commit_file(vault, "99-INDEX/catalog.md", "# Private index\n")
+    commit_file(vault, "03-INFRA/agent-universal-layer/role.md", "# Configuration\n")
     commit_file(vault, "01-NOTES/open.md", "# Open\n\nordinary\n")
     home = tmp_path / "home"
     home.mkdir()
@@ -167,6 +172,8 @@ def test_secret_folder_and_sensitive_tag_are_never_collected(tmp_path):
     assert "01-NOTES/open.md" in rels
     assert "99-SECRETS/keys.md" not in rels
     assert "01-NOTES/money.md" not in rels
+    assert "99-INDEX/catalog.md" not in rels
+    assert "03-INFRA/agent-universal-layer/role.md" not in rels
 
 
 def test_excluded_bot_and_tagged_row_are_skipped(tmp_path):
@@ -205,8 +212,9 @@ def test_a_seen_row_is_not_collected_twice(tmp_path):
     memory(home, ["a fact"])
     cfg = config()
     first = collected_now(vault, home, cfg)
-    state = TidyState(last_run="x", rows=first.row_snapshot, notes=first.note_snapshot,
-                      memory_files=first.memory_snapshot)
+    stamp = NOW.strftime("%Y%m%d-%H%M%S")
+    state = DreamState(last_run=stamp, rows=first.row_snapshot, notes=first.note_snapshot,
+                       shown={note.rel: stamp for note in first.notes}, memory_files=first.memory_snapshot)
 
     second = collect(vault, home, cfg, state, now=NOW)
 
@@ -373,7 +381,7 @@ def test_unknown_operation_is_invalid_without_changing_the_vault(tmp_path):
     operation = plan([{"op": "inventa", "ref": "m1"}], collected, vault, cfg, "2026-12-11")[0]
 
     assert operation.status == "invalid"
-    assert operation.reason == "unknown operation"
+    assert operation.reason == "Unknown operation."
     assert (vault / "01-NOTES/seed.md").is_file()
 
 
@@ -383,12 +391,14 @@ def test_a_reply_that_is_not_a_json_array_is_refused(tmp_path):
     memory(home, ["a fact"])
     state = tmp_path / "state"
 
-    code = tidy.run(vault=vault, home=home, base_state=state, config=config(),
-                    ask=lambda _prompt: "I think you should tidy note one.", now=NOW,
+    code = dream.run(vault=vault, home=home, base_state=state, config=config(),
+                    ask=lambda _prompt: "I think you should dream note one.", now=NOW,
                     output=lambda _line: None)
 
     assert code == 1
-    assert list(state.glob("*-reply.txt"))
+    report = dream_diary.read(state)
+    assert "the reply is not JSON" in report["error"]
+    assert report["operations"] == []
 
 
 # --- limits ------------------------------------------------------------
@@ -435,7 +445,7 @@ def test_propose_writes_a_report_and_changes_nothing(tmp_path):
     before = commits(vault)
     ref = note_ref(collected_now(vault, home, cfg), "02-PROJECTS/old.md")
 
-    code = tidy.run(vault=vault, home=home, base_state=state, config=cfg, mode="proponi", now=NOW,
+    code = dream.run(vault=vault, home=home, base_state=state, config=cfg, mode="proponi", now=NOW,
                     ask=lambda _prompt: json.dumps([{"op": "archivia", "ref": ref}]),
                     output=lambda _line: None)
 
@@ -443,13 +453,13 @@ def test_propose_writes_a_report_and_changes_nothing(tmp_path):
     assert commits(vault) == before
     assert _git(vault, "status", "--porcelain").strip() == ""
     assert (vault / "02-PROJECTS/old.md").is_file()
-    reports = list(state.glob("*-proposal.json"))
+    reports = list((state / "proposals").glob("*.json"))
     assert len(reports) == 1
-    assert json.loads(reports[0].read_text(encoding="utf-8"))["operations"][0]["op"] == "archivia"
+    assert dream_diary.read(state)["operations"][0]["op"] == "archivia"
     assert (state / "state.json").is_file()
 
 
-def test_apply_falls_back_to_propose_and_records_the_mcp_follow_up(tmp_path):
+def test_proposal_can_be_applied_later_with_no_model(tmp_path, monkeypatch):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
     memory(home, ["a durable fact"])
@@ -460,23 +470,29 @@ def test_apply_falls_back_to_propose_and_records_the_mcp_follow_up(tmp_path):
     before = commits(vault)
     output = []
 
-    code = tidy.run(vault=vault, home=home, base_state=state, config=cfg, now=NOW,
+    code = dream.run(vault=vault, home=home, base_state=state, config=cfg, now=NOW,
                     ask=lambda _prompt: json.dumps([{"op": "promuovi", "ref": ref, "title": "Durable"}]),
                     output=output.append)
 
-    report_path = next(state.glob("*-proposal.json"))
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report = dream_diary.read(state)
     assert code == 0
-    assert report["requested_mode"] == "applica" and report["mode"] == "proponi"
-    assert report["apply_fallback"] is True
-    assert "vault-library" in report["follow_up"] and "computer token" in report["follow_up"]
+    assert report["mode"] == "proponi"
+    assert report["operations"][0]["status"] == "valid"
     assert commits(vault) == before
     assert _git(vault, "status", "--porcelain").strip() == ""
     assert "a durable fact" in (home / ".orca" / "bots" / "alpha" / "MEMORY.md").read_text(encoding="utf-8")
-    assert "apply is not available" in output[0]
+    assert report["proposal"] in output[0]
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    calls = fake_orca(monkeypatch, vault, before + 2, exit_code=1)
+    assert dream.run(vault=vault, home=home, base_state=state, config=config(model_command=()),
+                     proposal=report["proposal"], output=output.append) == 0
+    result = dream_diary.read(state)["operations"][0]
+    assert result["status"] == "applied"
+    assert result["memory"] == "retained"
+    assert calls == [("alpha", "a durable fact")]
 
 
-def test_apply_fallback_does_not_change_a_dirty_vault(tmp_path):
+def test_apply_refuses_to_change_a_dirty_vault(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "01-NOTES/dirty.md", "# Dirty\n\none\n")
     (vault / "01-NOTES" / "dirty.md").write_text("# Dirty\n\nchanged by hand\n", encoding="utf-8")
@@ -485,15 +501,14 @@ def test_apply_fallback_does_not_change_a_dirty_vault(tmp_path):
     state = tmp_path / "state"
     before = commits(vault)
 
-    code = tidy.run(vault=vault, home=home, base_state=state, config=config(), now=NOW,
-                    ask=lambda _prompt: "[]",
+    code = dream.run(vault=vault, home=home, base_state=state, config=config(mode="applica"), now=NOW,
+                    ask=lambda _prompt: '[{"op": "archivia", "ref": "v1"}]',
                     output=lambda _line: None)
 
-    assert code == 0
+    assert code == 1
     assert commits(vault) == before
     assert "changed by hand" in (vault / "01-NOTES/dirty.md").read_text(encoding="utf-8")
-    report = json.loads(next(state.glob("*-proposal.json")).read_text(encoding="utf-8"))
-    assert report["apply_fallback"] is True
+    assert dream_diary.read(state)["operations"][0]["status"] == "failed"
 
 
 # --- configuration and wiring ------------------------------------------
@@ -503,16 +518,18 @@ def test_config_defaults_make_the_command_safe_before_a_file_exists(tmp_path):
     vault = init_repo(tmp_path / "vault")
     cfg = load(vault)
 
-    assert cfg.mode == "applica"
+    assert cfg.mode == "proponi"
+    assert cfg.backlog_notes == 10
     assert cfg.archive_root == "99-ARCHIVE"
     assert "99-secrets" in cfg.exclude_folders
     assert "finance" in cfg.exclude_tags
     assert cfg.model_command == ()
+    assert check_dreaming(vault) is None
 
 
 def test_the_config_file_overrides_the_defaults(tmp_path):
     vault = init_repo(tmp_path / "vault")
-    path = vault / "03-INFRA" / "agent-universal-layer" / "vault-tidy.yaml"
+    path = vault / "03-INFRA" / "agent-universal-layer" / "dreaming.yaml"
     path.parent.mkdir(parents=True)
     path.write_text(
         "mode: proponi\n"
@@ -533,20 +550,243 @@ def test_the_config_file_overrides_the_defaults(tmp_path):
     assert cfg.model_command == ("ollama", "run", "llama3.2")
     assert cfg.exclude_tags == ("finance",)
     assert cfg.max_operations == 3
+    assert check_dreaming(vault).id == "dreaming"
+
+
+def test_doctor_checks_the_executable_only_when_configured(tmp_path, monkeypatch):
+    vault = init_repo(tmp_path / "vault")
+    path = vault / "dream.yaml"
+    monkeypatch.setenv("NEXGEN_DREAM_CONFIG", str(path))
+    path.write_text("model:\n  command: [missing-dream-model-executable]\n", encoding="utf-8")
+    assert check_dreaming(vault).severity.value == "warn"
+    path.write_text("model:\n  command: [python]\n", encoding="utf-8")
+    assert check_dreaming(vault).severity.value == "ok"
 
 
 def test_a_bad_mode_is_refused_not_guessed(tmp_path):
     vault = init_repo(tmp_path / "vault")
-    path = vault / "03-INFRA" / "agent-universal-layer" / "vault-tidy.yaml"
+    path = vault / "03-INFRA" / "agent-universal-layer" / "dreaming.yaml"
     path.parent.mkdir(parents=True)
     path.write_text("mode: autopilot\n", encoding="utf-8")
 
-    with pytest.raises(TidyConfigError):
+    with pytest.raises(DreamConfigError):
         load(vault)
 
 
-def test_the_command_is_registered_and_kept_off_the_person_s_page():
-    args = build_parser().parse_args(["vault", "tidy", "--check", "--json"])
+def test_the_command_is_registered_and_classified_as_a_write():
+    args = build_parser().parse_args(["vault", "dream", "--check", "--json"])
 
     assert args.func is not None
-    assert ("vault", "tidy") in conventions.HIDDEN_WRITES
+    assert ("vault", "dream") in conventions.HIDDEN_WRITES
+
+
+def fake_orca(monkeypatch, vault, expected_commits, *, exit_code=0):
+    """Capture the exact command and assert that the promotion is already visible."""
+    calls = []
+
+    def run(command, **_kwargs):
+        assert command[:4] == ["orca", "bot", "memory", "forget"]
+        assert command[4:6] == ["--environment", "local"]
+        assert command[6] == "--bot" and command[8] == "--fact"
+        assert commits(vault) == expected_commits
+        assert (vault / "99-INDEX/vault-cleanup-backlog.md").is_file()
+        calls.append((command[7], command[9]))
+        return SimpleNamespace(returncode=exit_code)
+
+    monkeypatch.setattr(dream_apply, "subprocess", SimpleNamespace(
+        run=run, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired))
+    return calls
+
+
+def test_dream_applies_four_operations_in_linear_history(tmp_path, monkeypatch):
+    vault = init_repo(tmp_path / "vault")
+    home = tmp_path / "home"
+    memory(home, ["a durable fact"])
+    commit_file(vault, "01-NOTES/source.md", "# Source\n\nKeep this text.\n")
+    commit_file(vault, "01-NOTES/finished.md", "# Finished\n\nKeep this too.\n")
+    commit_file(vault, "01-NOTES/links.md", "# Links\n\n[[missing]]\n")
+    cfg = config(mode="applica")
+    scan = collected_now(vault, home, cfg)
+    reply = [
+        {"op": "promuovi", "ref": row_ref(scan, "a durable fact"), "title": "Durable"},
+        {"op": "unisci", "source": note_ref(scan, "01-NOTES/source.md"),
+         "target": note_ref(scan, "01-NOTES/seed.md")},
+        {"op": "archivia", "ref": note_ref(scan, "01-NOTES/finished.md")},
+        {"op": "collega", "ref": note_ref(scan, "01-NOTES/links.md"),
+         "old": "[[missing]]", "new": "[[seed]]"},
+    ]
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    before = commits(vault)
+    calls = fake_orca(monkeypatch, vault, before + 5)
+    assert apply_reply(vault, home, tmp_path / "state", cfg, reply) == 0
+    assert commits(vault) - before == 5
+    assert not _git(vault, "rev-list", "--min-parents=2", "HEAD").strip()
+    assert "Keep this text." in (vault / "01-NOTES/seed.md").read_text(encoding="utf-8")
+    assert "status: archive" in (vault / "99-ARCHIVE/01-NOTES/finished.md").read_text(encoding="utf-8")
+    assert (vault / "99-ARCHIVE/01-NOTES/source.md").is_file()
+    assert "[[seed]]" in (vault / "01-NOTES/links.md").read_text(encoding="utf-8")
+    assert (vault / "01-NOTES/durable.md").is_file()
+    assert calls == [("alpha", "a durable fact")]
+    assert _git(vault, "status", "--porcelain").strip() == ""
+
+
+def test_dream_refuses_a_move_during_the_model_pass(tmp_path, monkeypatch):
+    vault = init_repo(tmp_path / "vault")
+    home = tmp_path / "home"
+    memory(home, ["a durable fact"])
+    before = commits(vault)
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    calls = fake_orca(monkeypatch, vault, before + 1)
+
+    def ask(_prompt):
+        commit_file(vault, "01-NOTES/concurrent.md", "# Concurrent\n")
+        return '[{"op": "promuovi", "ref": "m1", "title": "Durable"}]'
+
+    assert dream.run(vault=vault, home=home, base_state=tmp_path / "state",
+                    config=config(mode="applica"), ask=ask, now=NOW, output=lambda _l: None) == 1
+    assert commits(vault) - before == 1
+    assert not (vault / "01-NOTES/durable.md").exists()
+    assert not calls
+
+
+def test_saved_proposal_refuses_the_changed_note_and_applies_the_other(tmp_path, monkeypatch):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    cfg = config()
+    commit_file(vault, "01-NOTES/finished.md", "# Finished\n")
+    scan = collected_now(vault, home, cfg)
+    reply = [{"op": "archivia", "ref": row.ref} for row in scan.notes]
+    assert apply_reply(vault, home, state, cfg, reply) == 0
+    proposal = dream_diary.read(state)["proposal"]
+    commit_file(vault, "01-NOTES/seed.md", "# Seed\n\nEdited since approval.\n")
+    before = commits(vault)
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    assert dream.run(vault=vault, home=home, base_state=state, config=config(model_command=()),
+                     proposal=proposal, output=lambda _l: None) == 0
+    verdicts = {op["paths"][0]: op["status"] for op in dream_diary.read(state)["operations"]}
+    assert verdicts == {"01-NOTES/seed.md": "invalid", "01-NOTES/finished.md": "applied"}
+    assert commits(vault) - before == 2
+    assert "Edited since approval." in (vault / "01-NOTES/seed.md").read_text(encoding="utf-8")
+    assert (vault / "99-ARCHIVE/01-NOTES/finished.md").is_file()
+
+
+def test_real_vault_moving_after_clone_blocks_promotion(tmp_path, monkeypatch):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    before = commits(vault)
+    memory(home, ["a fact"])
+    prepare = gate.prepare_clone
+    calls = fake_orca(monkeypatch, vault, before + 1)
+
+    def racing_clone(*args):
+        clone = prepare(*args)
+        assert _git(clone, "remote").strip() == ""
+        commit_file(vault, "01-NOTES/concurrent.md", "# Concurrent\n")
+        return clone
+
+    monkeypatch.setattr(gate, "prepare_clone", racing_clone)
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    reply = [{"op": "promuovi", "ref": "m1", "title": "Fact"}]
+    assert apply_reply(vault, home, state, config(mode="applica"), reply) == 5
+    assert not calls
+    assert commits(vault) - before == 1
+    assert not (vault / "01-NOTES/fact.md").exists()
+    assert not (vault / "99-INDEX/vault-cleanup-backlog.md").exists()
+
+
+def test_archive_refuses_to_break_inbound_links(tmp_path, monkeypatch):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    commit_file(vault, "01-NOTES/links.md", "# Links\n\n[[01-NOTES/seed]]\n")
+    cfg = config(mode="applica")
+    ref = note_ref(collected_now(vault, home, cfg), "01-NOTES/seed.md")
+    before = commits(vault)
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    assert apply_reply(vault, home, state, cfg, [{"op": "archivia", "ref": ref}]) == 1
+    assert commits(vault) == before
+    assert (vault / "01-NOTES/seed.md").is_file()
+    assert "still link" in dream_diary.read(state)["operations"][0]["reason"]
+
+
+def test_backlog_rotates_old_notes_and_independent_bots_rank_first(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    cfg = config(backlog_notes=1, max_rows=1)
+    old = (NOW - timedelta(days=30)).timestamp()
+    for name in ("seed", "older"):
+        commit_file(vault, f"01-NOTES/{name}.md", f"# {name}\n")
+        os.utime(vault / f"01-NOTES/{name}.md", (old, old))
+    memory(home, ["one unrelated row", "2026-01-01. Prefer clear labels."])
+    memory(home, ["prefer clear labels!"], bot="beta")
+    first = collected_now(vault, home, cfg)
+    assert [note.rel for note in first.notes] == ["01-NOTES/older.md"]
+    assert first.rows[0].shared_bots == 2
+    assert "corroborated by 2 bots" in dream.build_prompt(first, cfg)
+    state = dream.next_state(DreamState(), first, NOW.strftime("%Y%m%d-%H%M%S"))
+    second = collect(vault, home, cfg, state, now=NOW + timedelta(days=1))
+    assert [note.rel for note in second.notes] == ["01-NOTES/seed.md"]
+
+
+def test_light_only_repairs_link_and_promotes_identical_rows_without_a_model(tmp_path, monkeypatch):
+    vault, home, state = init_bare(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    commit_file(vault, "01-NOTES/live.md", "# Live\n\n[[old/answer]]\n")
+    commit_file(vault, "01-NOTES/answer.md", "# Answer\n")
+    seen = [f"already reviewed {index}" for index in range(8)]
+    memory(home, ["The answer is documented.", *seen])
+    memory(home, ["The answer is documented."], bot="beta")
+    cfg = config(mode="applica")
+    first = collected_now(vault, home, cfg)
+    stamp = NOW.strftime("%Y%m%d-%H%M%S")
+    answer = next(note for note in first.notes if note.rel.endswith("answer.md"))
+    dream.save_state(state / dream.STATE_FILE, DreamState(
+        last_run=stamp, notes={answer.rel: answer.digest}, shown={answer.rel: stamp},
+        rows={"alpha/MEMORY.md": [digest(row) for row in seen]}))
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    before = commits(vault)
+    calls = fake_orca(monkeypatch, vault, before + 3)
+    assert dream.run(vault=vault, home=home, base_state=state, config=cfg, now=NOW,
+                     ask=lambda _p: pytest.fail("light pass called the model")) == 0
+    assert commits(vault) - before == 3
+    assert "[[01-NOTES/answer.md]]" in (vault / "01-NOTES/live.md").read_text(encoding="utf-8")
+    assert calls == [("alpha", "The answer is documented."), ("beta", "The answer is documented.")]
+
+
+def test_dream_publication_uses_exact_audited_tip(tmp_path, monkeypatch):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    remote = tmp_path / "remote"
+    _git(tmp_path, "init", "--bare", str(remote))
+    _git(vault, "remote", "add", "origin", str(remote))
+    _git(vault, "push", "origin", "main")
+    monkeypatch.delenv("GROOM_NOPUSH", raising=False)
+    monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "origin")
+    monkeypatch.delenv("KNOWLEDGE_VAULT_MIRRORS", raising=False)
+    before = commits(vault)
+    assert apply_reply(vault, home, state, config(mode="applica"), [{"op": "archivia", "ref": "v1"}]) == 0
+    assert commits(vault) - before == 2
+    assert _git(vault, "rev-parse", "HEAD") == _git(remote, "rev-parse", "refs/heads/main")
+    assert dream_diary.read(state)["pushed"] is True
+
+
+def test_dream_push_refusal_preserves_local_vault_and_memory(tmp_path, monkeypatch):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    _git(vault, "remote", "add", "origin", str(tmp_path / "absent"))
+    monkeypatch.delenv("GROOM_NOPUSH", raising=False)
+    monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "origin")
+    before = commits(vault)
+    memory(home, ["A fact."])
+    calls = fake_orca(monkeypatch, vault, before)
+    assert apply_reply(vault, home, state, config(mode="applica"),
+                       [{"op": "promuovi", "ref": "m1", "title": "Fact"}]) == 1
+    assert commits(vault) == before
+    assert not calls
+    assert not (vault / "01-NOTES/fact.md").exists()
+    assert not (vault / "99-INDEX/vault-cleanup-backlog.md").exists()
+    assert _git(vault, "status", "--porcelain").strip() == ""
+
+
+def test_last_renders_the_same_diary_as_text_and_json(tmp_path, monkeypatch, capsys):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / dream.STATE_NAME
+    assert apply_reply(vault, home, state, config(), [{"op": "archivia", "ref": "v1", "why": "Finished."}]) == 0
+    monkeypatch.setattr(dream, "resolve_vault_data", lambda: vault)
+    monkeypatch.setattr(dream, "resolve_state_dir", lambda: tmp_path)
+    assert dream.main(["--last"]) == 0
+    line = capsys.readouterr().out.splitlines()[-1]
+    assert "01-NOTES/seed.md" in line and "Finished." in line
+    assert dream.main(["--last", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["operations"][0]["status"] == "valid"

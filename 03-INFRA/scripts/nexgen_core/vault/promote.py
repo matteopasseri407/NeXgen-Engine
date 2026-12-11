@@ -17,9 +17,12 @@ import sys
 from pathlib import Path
 
 from nexgen_core.files import atomic_write_text
+from nexgen_core.git_ops import assert_safe_git_refs, resolve_remotes, run_git
+from nexgen_core.git_ops_remote import engine_upstream_remotes
+from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.vault.coverage import BACKLOG_NOTE
-from nexgen_core.vault.git_utils import git
+from nexgen_core.vault.git_utils import GitCommandError, git
 
 QUARANTINE_MARKER_NAME = ".GROOM_QUARANTINE.json"
 PUBLISH_TIMEOUT_SECONDS = 120
@@ -126,6 +129,28 @@ def run_publish(vault: Path, engine_scripts: Path) -> subprocess.CompletedProces
         check=False,
         **no_window_kwargs(),
     )
+
+
+def push_audited_tip(vault: Path, branch: str, tip: str) -> bool:
+    """Push the audited OID without rebasing, using the Vault's existing remote policy."""
+    remote, mirrors = resolve_remotes(vault)
+    if remote in ("local", "none"):
+        return False
+    for name in (remote, *mirrors):
+        assert_safe_git_refs(name, branch)
+    if engine_upstream_remotes(vault, [remote, *mirrors]):
+        raise GitCommandError(t("The Vault remote points at the public engine repository."))
+    refspec = f"{tip}:refs/heads/{branch}"
+    result = run_git(vault, "-c", "credential.interactive=never", "push", "--porcelain",
+                     remote, refspec, timeout=PUBLISH_TIMEOUT_SECONDS)
+    if result.returncode:
+        raise GitCommandError(t("The Vault remote refused the Dreaming commits."))
+    for mirror in mirrors:
+        result = run_git(vault, "-c", "credential.interactive=never", "push", "--porcelain",
+                         mirror, refspec, timeout=PUBLISH_TIMEOUT_SECONDS)
+        if result.returncode:
+            print(t("A Vault mirror refused the Dreaming commits."), file=sys.stderr)
+    return True
 
 
 def write_quarantine_marker(clone: Path, reason: str, timestamp: str) -> None:

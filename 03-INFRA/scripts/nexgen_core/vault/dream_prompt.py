@@ -6,8 +6,9 @@ read, no decision: a caller hands over what the scan found and gets the text.
 """
 from __future__ import annotations
 
-from nexgen_core.vault.tidy_config import TidyConfig
-from nexgen_core.vault.tidy_sources import Collected
+from nexgen_core.i18n import detect_language
+from nexgen_core.vault.dream_config import DreamConfig, row_removal_limit
+from nexgen_core.vault.dream_sources import Collected
 
 ROW_CHARS = 240
 NOTE_CHARS = 600
@@ -27,7 +28,8 @@ def _rows_section(collected: Collected) -> list[str]:
         return lines + ["(none)", ""]
     for item in collected.rows:
         where = f"{item.bot}/{item.path.name}" if item.path else item.bot
-        lines.append(f"- {item.ref} ({where}): {_cut(item.text, ROW_CHARS)}")
+        corroboration = f"; corroborated by {item.shared_bots} bots" if item.shared_bots >= 2 else ""
+        lines.append(f"- {item.ref} ({where}{corroboration}): {_cut(item.text, ROW_CHARS)}")
         if item.kind == "note" and item.body:
             lines.append(f"  body: {_cut(item.body, NOTE_CHARS)}")
     return lines + [""]
@@ -35,7 +37,7 @@ def _rows_section(collected: Collected) -> list[str]:
 
 def _notes_section(collected: Collected) -> list[str]:
     """The Vault notes, one reference each."""
-    lines = ["## Vault notes (new or changed since the last pass)"]
+    lines = ["## Vault notes (changed or due for periodic review)"]
     if not collected.notes:
         return lines + ["(none)", ""]
     for note in collected.notes:
@@ -55,16 +57,18 @@ def _broken_section(collected: Collected) -> list[str]:
     return lines + [""]
 
 
-def build_prompt(collected: Collected, config: TidyConfig) -> str:
+def build_prompt(collected: Collected, config: DreamConfig) -> str:
     """The whole prompt: role, rules, data, operations, one output shape."""
-    row_budget = max(1, collected.all_row_count // 5)
+    row_budget = row_removal_limit(collected.all_row_count)
     sections = [
-        "You tidy one person's memory. You have no tools and no filesystem access.",
+        "You review shared Vault knowledge for Dreaming. You have no tools and no filesystem access.",
         "You are given numbered bot-memory rows (m1, m2, ...) and numbered Vault notes (v1, v2, ...).",
         "Answer with ONE JSON array and nothing else: no prose, no code fence, no explanation.",
         "",
         "## Rules",
         "- Use only references that appear below. Never invent a ref or a fact.",
+        f"- Write each operation's short 'why' for a human reader, in language '{detect_language()}'.",
+        "- Corroboration by independent bots is strong evidence that a fact is useful in the shared Vault.",
         "- Never merge unrelated notes, never archive a note you did not read, and when in doubt do nothing.",
         "- Archive or merge, never delete. Every change is one git commit the person can revert.",
         "- Use at most one operation per ref. Do not repeat a ref.",
