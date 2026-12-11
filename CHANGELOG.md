@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.10] - 2026-12-11
+
 ### Changed
 
 - Prima gli occhi nel lavoro affidato: la skill di orchestrazione, il modello di handoff e la disciplina chiedono di
