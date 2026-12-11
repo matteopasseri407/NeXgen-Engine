@@ -37,7 +37,9 @@ warning. `nexgen plan --json` lists this computer's spaces. Only names are ever 
 The optional [Hybrid RAG add-on](https://github.com/matteopasseri407/NeXgen-addon-hybrid-rag-search) runs one
 indexer for each space. Each indexer reads only that space's archive and has a separate Compose project and
 index volume. A space's MCP server queries its matching index over the private `nexgen-vault-spaces` Docker
-network. A computer without that space's connector and token cannot query its index.
+network. A computer without that space's connector and token cannot query its index. Each space also gets its own
+search secret, minted once by the deploy into that space's private files: the compose file only names the variable,
+the MCP server sends it on every search, and the add-on refuses a search without it.
 
 Set `NEXGEN_SEMANTIC_RAG_SOURCE` in `03-INFRA/deploy/.env` on the server to the add-on checkout, then run
 `nexgen deploy vault-mcp`. Company setup uses that deploy for each space it creates. Without the add-on source,
@@ -53,8 +55,9 @@ Each archive may configure extra exclusions in `03-INFRA/semantic-search.json`:
 
 `.git`, `.obsidian`, and `99-SECRETS` are always excluded. The add-on reloads this file during each index refresh.
 `nexgen doctor` calls the authenticated `semantic_status` tool for each mounted Vault connector and reports if its
-index is missing or stale. Search logs record UTC time, computer ID, tool and result count only; they omit the query
-and result contents.
+index is missing or stale. A space without the add-on is a warning, not a fault: the space works with the lexical
+search alone. Search logs record UTC time, the tool, the result count, and a computer field that says `unverified`,
+because one secret per space cannot prove which machine asked; they omit the query and the result contents.
 
 ## From a phone, through a bot
 

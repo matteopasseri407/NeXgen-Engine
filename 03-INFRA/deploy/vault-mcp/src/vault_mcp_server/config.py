@@ -162,6 +162,8 @@ class Settings:
     probe_token: str | None = None
     stop_on_stdin_close: bool = False
     space_name: str = ""
+    #: The secret this space's semantic sidecar asks for; empty keeps the header off (add-on not used).
+    semantic_token: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -219,4 +221,5 @@ class Settings:
             probe_token=os.getenv("VAULT_PROBE_TOKEN", "").strip() or None,
             stop_on_stdin_close=_get_bool("VAULT_MCP_STOP_ON_STDIN_CLOSE", False),
             space_name=os.getenv("VAULT_SPACE_NAME", "").strip(),
+            semantic_token=os.getenv("SEMANTIC_TOKEN", "").strip(),
         )

@@ -3449,7 +3449,7 @@ MESSAGES: dict[str, str] = {
     "the semantic RAG add-on is missing its docker-compose.yml: {path}": "all'add-on RAG semantico manca docker-compose.yml: {path}",
     "the semantic search network could not be created (exit {code})": "la rete della ricerca semantica non si è potuta creare (uscita {code})",
     "the semantic index for space '{space}' could not be prepared (exit {code})": "l'indice semantico dello spazio '{space}' non si è potuto preparare (uscita {code})",
-    "the semantic token of space '{space}' could not be written: {path}": "il token semantico dello spazio '{space}' non si è potuto scrivere: {path}",
+    "the search settings of space '{space}' could not be written: {path}": "le impostazioni di ricerca dello spazio '{space}' non si sono potute scrivere: {path}",
     # --- Spazi di memoria ----------------------------------------------------
     'Both {new} and {old} exist: the notes server refuses to serve until one is left': 'Esistono sia {new} sia {old}: il server delle note rifiuta di rispondere finché non ne resta uno',
     "Keep every rule in {new}, delete {old}, then run 'nexgen vault push'.": "Tieni tutte le regole in {new}, cancella {old}, poi lancia 'nexgen vault push'.",

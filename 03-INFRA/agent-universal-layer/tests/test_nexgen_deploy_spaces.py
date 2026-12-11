@@ -143,11 +143,31 @@ spaces:
         service = _compose(engine, space)["services"]["vault-mcp"]
         assert service["environment"]["SEMANTIC_ENABLED"] == "true"
         assert service["environment"]["SEMANTIC_URL"] == f"http://semantic-search-{space}:8080"
+        assert service["environment"]["SEMANTIC_TOKEN"] == "${SEMANTIC_TOKEN:?run nexgen deploy vault-mcp}"
         assert "vault-spaces" in service["networks"]
         semantic_env = (engine / "deploy" / "spaces" / space / "semantic.env").read_text(encoding="utf-8")
         assert f"SPACE_NAME={space}" in semantic_env
         assert "PUBLISH_PORT=127.0.0.1:" in semantic_env
+        secrets = [line.split("=", 1)[1] for line in semantic_env.splitlines() if line.startswith("SEMANTIC_TOKEN=")]
+        assert len(secrets) == 1 and len(secrets[0]) >= 16
+        # The secret belongs to the private env file only: the compose file that is read and copied has a name.
+        assert secrets[0] not in (engine / "deploy" / "spaces" / space / "docker-compose.yml").read_text(encoding="utf-8")
     assert "CORPUS_PATH=/opt/vault-administration" in (engine / "deploy" / "spaces" / "administration" / "semantic.env").read_text(encoding="utf-8")
+
+
+def test_each_space_keeps_its_own_search_secret_across_redeploys(tmp_path):
+    addon = tmp_path / "hybrid-rag"
+    addon.mkdir()
+    (addon / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    engine, vault = _install(tmp_path, env=f"NEXGEN_SEMANTIC_RAG_SOURCE={addon}\n")
+    path = engine / "deploy" / "spaces" / "administration" / "semantic.env"
+
+    _deploy(engine, vault, tmp_path, Programs(), only="administration")
+    first = path.read_text(encoding="utf-8")
+    _deploy(engine, vault, tmp_path, Programs(), only="administration")
+
+    assert path.read_text(encoding="utf-8") == first
+    assert "SEMANTIC_TOKEN=" in first
 
 
 def test_the_repository_is_prepared_first_and_its_single_door_closed_after(tmp_path):

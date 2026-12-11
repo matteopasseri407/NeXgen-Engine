@@ -27,10 +27,15 @@ from .tool_support import _note_ref_for_tool, _tool_errors
 from .vault import VaultService
 
 
-def _call_semantic(settings: Settings, query: str, limit: int, computer: str) -> dict[str, Any]:
+def _semantic_headers(settings: Settings) -> dict[str, str]:
+    """The sidecar's own secret, when this instance has one; never a caller identity it cannot prove."""
+    return {"Authorization": f"Bearer {settings.semantic_token}"} if settings.semantic_token else {}
+
+
+def _call_semantic(settings: Settings, query: str, limit: int) -> dict[str, Any]:
     base = (settings.semantic_url or "").rstrip("/")
     url = f"{base}/search?{urlencode({'q': query, 'k': limit})}"
-    request = urllib.request.Request(url, headers={"X-Vault-Computer": computer})
+    request = urllib.request.Request(url, headers=_semantic_headers(settings))
     with urllib.request.urlopen(request, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -38,7 +43,8 @@ def _call_semantic(settings: Settings, query: str, limit: int, computer: str) ->
 def _semantic_health(settings: Settings) -> dict[str, Any]:
     """The readiness and refresh status of this server's own semantic sidecar."""
     base = (settings.semantic_url or "").rstrip("/")
-    with urllib.request.urlopen(f"{base}/health", timeout=10) as resp:
+    request = urllib.request.Request(f"{base}/health", headers=_semantic_headers(settings))
+    with urllib.request.urlopen(request, timeout=10) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     if not isinstance(data, dict):
         return {"error": "semantic_unavailable"}
@@ -213,7 +219,7 @@ def _register_semantic(mcp, vault, settings, READ_ONLY):
             # notes it cannot see, and dropping them must not leave it short.
             fetch = capped if allowed is None else min(capped * 4, 4 * settings.semantic_max_limit)
             try:
-                data = _call_semantic(settings, query, fetch, vault._policy.client().id)
+                data = _call_semantic(settings, query, fetch)
             except Exception as exc:  # sidecar down -> never break the MCP itself
                 return {"error": "semantic_unavailable", "detail": repr(exc)}
             if allowed is not None:

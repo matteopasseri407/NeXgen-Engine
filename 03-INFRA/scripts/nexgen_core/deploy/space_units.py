@@ -23,6 +23,8 @@ from nexgen_core.stack import secrets
 
 REGISTRY_RELATIVE = Path("03-INFRA") / "agent-universal-layer" / "mcp" / "spaces.yaml"
 PROBE_VARIABLE = "VAULT_PROBE_TOKEN"
+#: The variable that carries a space's search secret: the compose file names it, the private env file holds it.
+SEMANTIC_TOKEN_VARIABLE = "SEMANTIC_TOKEN"
 #: Where the repositories of the spaces live on the server, unless `VAULT_SPACES_ROOT` says otherwise.
 DEFAULT_REPOS_ROOT = "/opt"
 
@@ -114,6 +116,7 @@ def render_compose(base: Path, instance: Instance) -> str:
     if instance.semantic_rag_source:
         environment["SEMANTIC_ENABLED"] = "true"
         environment["SEMANTIC_URL"] = f"http://semantic-search-{instance.space.name}:8080"
+        environment[SEMANTIC_TOKEN_VARIABLE] = f"${{{SEMANTIC_TOKEN_VARIABLE}:?run nexgen deploy vault-mcp}}"
         service["networks"] = {"default": {}, "vault-spaces": {}}
         document["networks"] = {"vault-spaces": {"external": True, "name": "nexgen-vault-spaces"}}
     # The folder, not the file: a token command replaces the file, and a file mount would keep the old one.
@@ -132,6 +135,22 @@ def probe_token(instance: Instance) -> str:
     return secrets.read_env_file(instance.env_file).get(PROBE_VARIABLE) or secrets.generate()
 
 
+def semantic_token(instance: Instance) -> str:
+    """This space's search secret: made once into the instance's private env file, never printed.
+
+    The compose file only names the variable, so no secret is ever written where it would be read by
+    anything but the two containers that must know it.
+    """
+    existing = secrets.read_env_file(instance.env_file)
+    if existing.get(SEMANTIC_TOKEN_VARIABLE):
+        return existing[SEMANTIC_TOKEN_VARIABLE]
+    made = secrets.generate()
+    instance.directory.mkdir(parents=True, exist_ok=True)
+    values = dict(existing, **{SEMANTIC_TOKEN_VARIABLE: made})
+    write_private_text(instance.env_file, "".join(f"{key}={value}\n" for key, value in values.items()))
+    return made
+
+
 def write_instance(base: Path, instance: Instance) -> str:
     """Write the instance's files and return its probe token. Existing tokens are never touched."""
     token = probe_token(instance)
@@ -139,10 +158,14 @@ def write_instance(base: Path, instance: Instance) -> str:
     if not instance.clients_file.exists():
         write_private_text(instance.clients_file, '{"clients": []}\n')
     instance.directory.mkdir(parents=True, exist_ok=True)
-    write_private_text(instance.env_file, "".join(f"{key}={value}\n" for key, value in (
+    pairs = [
         (PROBE_VARIABLE, token), ("VAULT_MCP_PORT", instance.space.port),
         ("VAULT_WORKTREE_DIR", instance.worktree), ("VAULT_BARE_DIR", instance.bare),
-    )))
+    ]
+    semantic = secrets.read_env_file(instance.env_file).get(SEMANTIC_TOKEN_VARIABLE)
+    if semantic:  # made by the semantic index step, and kept across every redeploy
+        pairs.append((SEMANTIC_TOKEN_VARIABLE, semantic))
+    write_private_text(instance.env_file, "".join(f"{key}={value}\n" for key, value in pairs))
     atomic_write_text(instance.directory / "space.json", json.dumps({
         "clients_file": str(instance.clients_file),
         "token_variable": env_names(instance.space.name)[1],

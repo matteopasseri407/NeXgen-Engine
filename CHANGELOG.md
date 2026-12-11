@@ -12,7 +12,8 @@ of any engine release.
 
 ### Added
 
-- Company memory setup deploys an isolated semantic index per space when the Hybrid RAG add-on is configured. The doctor checks index readiness and freshness through each mounted space connector.
+- Company memory setup deploys an isolated semantic index per space when the Hybrid RAG add-on is configured. The doctor checks index readiness and freshness through each mounted space connector, and a space without the add-on is a warning rather than a fault.
+- Each space's semantic index asks for its own search secret, minted by the deploy into private env files; the MCP server sends it and no caller identity it cannot prove.
 - `nexgen vault tidy`: a nightly, tool-less proposal pass. `--check` detects new bot-memory rows and changed Vault notes; sensitive folders and tags are excluded before the model sees them. Until a reusable authenticated `vault-library` client is available, `applica` falls back to `proponi` and records the required follow-up; it never writes to the Vault or bot memory.
 - `nexgen vault tidy`: riordino notturno con modello senza strumenti. `--check` rileva righe nuove nelle memorie dei bot e note del Vault modificate; cartelle ed etichette sensibili sono escluse prima che il modello le veda. Finché manca un client autenticato di `vault-library`, `applica` ricade su `proponi` e registra il seguito necessario; non scrive nel Vault né nelle memorie dei bot. Vedi `docs/it/vault-tidy.md`.
 ### Changed

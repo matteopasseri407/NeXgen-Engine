@@ -98,6 +98,7 @@ VAULT_LIBRARY_TOKEN=<the value bootstrap-vps.sh wrote into the VPS .env>
 | `VAULT_PROBE_TOKEN` | unset | A read-only token the deploy uses to check the instance it started; set by `nexgen deploy vault-mcp` for a space |
 | `VAULT_MCP_STOP_ON_STDIN_CLOSE` | `false` | Without Docker: stop cleanly when the program that started the server closes its input |
 | `SEMANTIC_ENABLED` | `false` | Semantic search for the single private server; company space instances enable it only when the add-on source is configured |
+| `SEMANTIC_TOKEN` | minted per space by the deploy | The secret that space's semantic sidecar asks for. The deploy writes it once into the space's private env files; the compose file only names the variable, so no secret is stored with the code |
 
 For company spaces, set `NEXGEN_SEMANTIC_RAG_SOURCE` in `deploy/.env` to the
 server path of the [Hybrid RAG add-on](https://github.com/matteopasseri407/NeXgen-addon-hybrid-rag-search).

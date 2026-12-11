@@ -123,6 +123,7 @@ def _settings(vault: Path, monkeypatch: pytest.MonkeyPatch, **env: str) -> Setti
         "WRITE_EXCLUDE_PATH_PREFIXES",
         "SEMANTIC_ENABLED",
         "SEMANTIC_URL",
+        "SEMANTIC_TOKEN",
         "VAULT_SPACE_NAME",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -350,11 +351,9 @@ def test_semantic_search_drops_hidden_hits_and_every_field_the_sidecar_adds(tmp_
     from vault_mcp_server import server as server_module
 
     asked: list[int] = []
-    computers: list[str] = []
 
-    def fake_sidecar(_settings: Settings, _query: str, limit: int, computer: str) -> dict[str, Any]:
+    def fake_sidecar(_settings: Settings, _query: str, limit: int) -> dict[str, Any]:
         asked.append(limit)
-        computers.append(computer)
         return json.loads(json.dumps(SEMANTIC_ANSWER))
 
     monkeypatch.setattr(server_module, "_call_semantic", fake_sidecar)
@@ -370,8 +369,38 @@ def test_semantic_search_drops_hidden_hits_and_every_field_the_sidecar_adds(tmp_
     _assert_nothing_hidden(staff)
     assert len(boss["results"]) == 4 and "total" not in boss
     assert asked[0] == 12  # a restricted client over-fetches, so dropped hits do not leave it short
-    assert computers == ["pc-staff", "pc-boss", "default"]
     assert everything == SEMANTIC_ANSWER  # no spaces involved, no change for the legacy client
+
+
+def test_a_semantic_call_carries_the_space_secret_and_no_caller_identity(tmp_path, monkeypatch):
+    """The sidecar cannot verify a machine name, so the server sends its own secret instead of a claim."""
+    from vault_mcp_server import server as server_module
+
+    seen: dict[str, Any] = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b'{"results": []}'
+
+    def fake_urlopen(request, timeout=0, **_kwargs):
+        seen["request"] = request
+        return Reply()
+
+    monkeypatch.setattr(server_module.urllib.request, "urlopen", fake_urlopen)
+    settings = _settings(_company_vault(tmp_path), monkeypatch, SEMANTIC_ENABLED="true",
+                         SEMANTIC_URL="http://sidecar.invalid", SEMANTIC_TOKEN="space-secret")
+
+    server_module._call_semantic(settings, "q", 5)
+
+    headers = {name.lower(): value for name, value in seen["request"].header_items()}
+    assert headers.get("authorization") == "Bearer space-secret"
+    assert "x-vault-computer" not in headers
 
 
 def test_semantic_search_refuses_an_answer_of_an_unexpected_shape_for_a_restricted_client(tmp_path, monkeypatch):

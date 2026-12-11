@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from nexgen_core.deploy import space_units, vault_mcp
-from nexgen_core.files import atomic_write_bytes, atomic_write_text
+from nexgen_core.files import atomic_write_bytes, write_private_text
 from nexgen_core.i18n import t
 from nexgen_core.spaces import COMMON, Space, SpacesError, env_names
 from nexgen_core.stack import secrets
@@ -88,13 +88,21 @@ def _semantic_index(item: space_units.Instance, runner: Callable) -> None:
             ))
     item.directory.mkdir(parents=True, exist_ok=True)
     env_file = item.directory / "semantic.env"
-    atomic_write_text(env_file, "\n".join((
-        f"SPACE_NAME={item.space.name}",
-        f"CORPUS_PATH={item.worktree}",
-        "PUBLISH_PORT=127.0.0.1:",
-        f"VAULT_SPACES_NETWORK={SEMANTIC_NETWORK}",
-        "",
-    )))
+    try:
+        # Private: the file carries this space's search secret, which the add-on asks for on every search.
+        write_private_text(env_file, "\n".join((
+            f"SPACE_NAME={item.space.name}",
+            f"CORPUS_PATH={item.worktree}",
+            "PUBLISH_PORT=127.0.0.1:",
+            f"VAULT_SPACES_NETWORK={SEMANTIC_NETWORK}",
+            f"{space_units.SEMANTIC_TOKEN_VARIABLE}={space_units.semantic_token(item)}",
+            "",
+        )))
+    except OSError as exc:
+        raise vault_mcp.DeployError(t(
+            "the search settings of space '{space}' could not be written: {path}",
+            space=item.space.name, path=env_file,
+        )) from exc
     result = runner([
         "docker", "compose", "--env-file", str(env_file), "-f", str(compose),
         "-p", f"semantic-{item.space.name}", "up", "-d", "--build",
