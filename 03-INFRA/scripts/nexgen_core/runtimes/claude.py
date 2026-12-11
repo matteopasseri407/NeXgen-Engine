@@ -47,8 +47,7 @@ _GUARDRAIL_MATCHERS_COVERING = (None, "", "*", _GUARDRAIL_MATCHER)
 #: Claude's own settings is the observable fact that Claude receives a briefing.
 CHECKPOINT_HOOK_NAME = CHECKPOINT_NAME
 
-#: The events the save reminders use: the briefing (and, after a summary, the request to save), the instructions
-#: for a summary and its mark, and the end of a turn.
+#: The events the save reminders use: the briefing, the instructions for a summary and its mark, and the end of a turn.
 _REMINDER_EVENTS = ("SessionStart", "PreCompact", "Stop")
 
 
@@ -235,6 +234,8 @@ class ClaudeRuntime(Runtime):
         )
         # Older engines also ran the briefing before a summary, where its text never reached the model.
         registered = self._drop_ours(data, "PreCompact", (CHECKPOINT_NAME,))
+        # Older engines added a next-prompt bot reminder; this policy drops it from Claude settings.
+        registered |= self._drop_ours(data, "UserPromptSubmit")
         for event, command in self._reminder_commands(claude_dir).items():
             if settings.enabled:
                 groups = data.setdefault("hooks", {}).setdefault(event, [])
@@ -273,7 +274,10 @@ class ClaudeRuntime(Runtime):
             return ()
         if not isinstance(hooks, dict):
             return ()
-        needles = {"SessionStart": CHECKPOINT_NAME, "PreCompact": SCRIPT_NAME, "Stop": SCRIPT_NAME}
+        needles = {
+            "SessionStart": CHECKPOINT_NAME, "PreCompact": SCRIPT_NAME, "Stop": SCRIPT_NAME,
+            "UserPromptSubmit": SCRIPT_NAME,
+        }
         return tuple(event for event in _REMINDER_EVENTS if handler_registered(hooks.get(event), needles[event]))
 
 

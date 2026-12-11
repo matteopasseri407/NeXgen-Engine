@@ -14,6 +14,14 @@ of any engine release.
 
 - Company memory setup deploys an isolated semantic index per space when the Hybrid RAG add-on is configured. The doctor checks index readiness and freshness through each mounted space connector.
 
+### Changed
+
+- Il promemoria di salvataggio è meno insistente: la prima richiesta arriva dopo 40 chiamate a strumenti senza
+  scritture nel Vault (era 15) e si ripete ogni altre 40 (era 30), sempre al massimo 4 volte per sessione.
+- Le chat di bot Orca (cartelle con `bot.json` e `SOUL.md`) e le sessioni worker marcate da `ORCA_STRUCTURED_SESSION`
+  o `ORCA_AGENT_SESSION_ID` non ricevono promemoria né allo Stop né dopo un riassunto. Le sessioni manuali conservano
+  il comportamento precedente, con soglia e ripetizione a 40 chiamate.
+
 ## [4.1.10] - 2026-12-11
 
 ### Changed

@@ -34,7 +34,7 @@ from nexgen_core.opencode_compat import supports_v2
 from nexgen_core.paths import opencode_config_path
 from nexgen_core.runtimes.base import GUARDRAIL_CORE_NAME, GUARDRAIL_SIDECAR_NAME, GuardrailError, Runtime
 from nexgen_core.save_reminders import CONFIG_NAME as REMINDER_CONFIG_NAME
-from nexgen_core.save_reminders import DUE_NAME, LEDGER_NAME, RESUME_NAME, SCAN_NAME, ReminderSettings
+from nexgen_core.save_reminders import DUE_NAME, LEDGER_NAME, RESUME_NAME, SCAN_NAME, SESSION_NAME, ReminderSettings
 
 _IS_WINDOWS = sys.platform == "win32"
 
@@ -77,7 +77,7 @@ _PLUGIN_DIRNAME = "nexgen-guardrail"
 _REMINDER_DIRNAME = "nexgen-save-reminder"
 _REMINDER_PLUGIN = "opencode-save-reminder-plugin.mjs"  # deployed as `index.mjs` of its own plugin directory
 #: The modules that plugin imports, deployed beside it.
-_REMINDER_MODULES = (SCAN_NAME, LEDGER_NAME, DUE_NAME, RESUME_NAME)
+_REMINDER_MODULES = (SCAN_NAME, LEDGER_NAME, DUE_NAME, RESUME_NAME, SESSION_NAME)
 #: What earlier engines deployed into the config directory and registered by path. OpenCode 2.0.24 refuses a file
 #: registration, so these were never loaded; they are taken back (and only these, by these names).
 _LEGACY_ADAPTERS = ("opencode-guardrail-plugin.mjs", "nexgen-guardrail-plugin.mjs")

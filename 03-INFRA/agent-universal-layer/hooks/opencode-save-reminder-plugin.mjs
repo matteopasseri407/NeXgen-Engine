@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { dueNow, thresholdOf } from "./nexgen-save-due.mjs";
 import { noteSession } from "./nexgen-save-ledger.mjs";
 import { loadKept, saveKept } from "./nexgen-save-resume.mjs";
-import { feedTool, newState, workOf } from "./nexgen-save-scan.mjs";
+import { feedTool, isBotHome, isOrcaWorkerSession, newState, workOf } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
 const ENTRY = "nexgen-save-reminder";
@@ -45,7 +45,8 @@ async function countCall(ctx, event) {
   const kept = loadKept(settings.stateDir, key);
   const scan = kept.scan || newState();
   const before = workOf(scan).lastWrite;
-  feedTool(scan, { id: event.id, name: event.tool, args: event.input, failed: event.status === "error" });
+  // The folder the session ended its last turn in: a bare `MEMORY.md` in a command means the one there.
+  feedTool(scan, { id: event.id, name: event.tool, args: event.input, failed: event.status === "error", cwd: kept.cwd });
   const saved = workOf(scan).lastWrite !== before;
   saveKept(settings.stateDir, key, { ...kept, scan, reminded: saved ? false : kept.reminded });
   if (saved && kept.reminded) {
@@ -64,6 +65,7 @@ async function isChild(ctx, sessionID) {
 }
 
 async function turnEnded(ctx, event) {
+  if (isOrcaWorkerSession()) return;
   const settings = config();
   const sessionID = (event.data || event.properties || {}).sessionID;
   if (!settings || !settings.stateDir || !sessionID) return;
@@ -72,12 +74,14 @@ async function turnEnded(ctx, event) {
   if (!kept.scan || await isChild(ctx, sessionID)) return;
   const work = workOf(kept.scan);
   const cwd = String((event.location && event.location.directory) || "");
+  if (isBotHome(cwd || ctx.directory || process.cwd())) return;
   // OpenCode keeps a session in its own database, not in a file: the entry names the session only.
   noteSession(settings.stateDir, { key, cli: "opencode", id: sessionID, cwd, transcript: "" }, work, thresholdOf(settings));
+  saveKept(settings.stateDir, key, { ...kept, cwd });
   const entries = ctx.session.instructions && ctx.session.instructions.entry;
   const value = settings.texts && settings.texts.stop;
   if (!entries || !value || !dueNow(settings, key, work)) return;
-  saveKept(settings.stateDir, key, { ...kept, reminded: true });
+  saveKept(settings.stateDir, key, { ...kept, cwd, reminded: true });
   await entries.put({ sessionID, key: ENTRY, value });
 }
 
@@ -130,6 +134,7 @@ export default {
   async setup(ctx) {
     await quietly(() => ctx.session.hook("compaction", async (...args) => {
       await quietly(() => {
+        if (isOrcaWorkerSession() || isBotHome(ctx.directory || process.cwd())) return;
         const settings = config();
         if (settings) addReminder(settings.texts && settings.texts.summary, args);
       });

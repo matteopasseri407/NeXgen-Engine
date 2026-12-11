@@ -6,6 +6,7 @@ The reminder script is the real one run by node.
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -138,13 +139,18 @@ def test_an_unreadable_patch_is_refused_by_name_and_never_breaks_the_plan(sandbo
     assert patch.read_text(encoding="utf-8") == "[unclosed" + chr(10)
 
 
-def _hook(tmp_path: Path, event: str, payload: dict) -> str:
+def _hook(tmp_path: Path, event: str, payload: dict, *, worker_env: str = "") -> str:
     """Runs the command the bridge would run for `event`, exactly as the hook file spells it."""
     hooks = json.loads((tmp_path / ".dsh" / "nexgen-hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     argv = shlex.split(hooks[event][0]["hooks"][0]["command"])
+    env = os.environ.copy()
+    env.pop("ORCA_STRUCTURED_SESSION", None)
+    env.pop("ORCA_AGENT_SESSION_ID", None)
+    if worker_env:
+        env[worker_env] = "synthetic-session"
     done = subprocess.run(
         [NODE, *argv[1:]], input=json.dumps(payload), capture_output=True, text=True, encoding="utf-8",
-        timeout=60, check=False, creationflags=NO_WINDOW,
+        timeout=60, check=False, creationflags=NO_WINDOW, env=env,
     )
     assert done.returncode == 0, done.stderr
     return done.stdout
@@ -178,8 +184,8 @@ REMINDED = {"type": "user/message", "data": {
     ([_call("bash"), _call("bash")], True),
     ([_call("bash"), _call("mcp__vault-library__append_note")], False),
     ([_call("bash"), _call("bash"), REMINDED], False),
-    ([_call("bash"), _call("bash"), REMINDED, *[_call("bash")] * 29], False),
-    ([_call("bash"), _call("bash"), REMINDED, *[_call("bash")] * 30], True),
+    ([_call("bash"), _call("bash"), REMINDED, *[_call("bash")] * 39], False),
+    ([_call("bash"), _call("bash"), REMINDED, *[_call("bash")] * 40], True),
 ])
 def test_the_end_of_a_session_is_reminded_from_its_own_log(tmp_path: Path, events: list[dict], reminded: bool):
     _profile(tmp_path, "headless", bridge=True)
@@ -189,6 +195,27 @@ def test_the_end_of_a_session_is_reminded_from_its_own_log(tmp_path: Path, event
     out = _hook(tmp_path, "Stop", {"session_id": "s1", "transcript_path": "", "stop_hook_active": False})
 
     assert (json.loads(out)["decision"] == "block") if reminded else (out == "")
+
+
+@pytest.mark.parametrize("marker", ["ORCA_STRUCTURED_SESSION", "ORCA_AGENT_SESSION_ID"])
+def test_an_orca_worker_session_gets_no_reminder(tmp_path: Path, marker: str):
+    _profile(tmp_path, "headless", bridge=True)
+    DshRuntime().install_save_reminders(tmp_path, HOOKS, ON)
+    _log(tmp_path, "worker", [_call("bash")] * 40)
+
+    assert _hook(tmp_path, "Stop", {"session_id": "worker"}, worker_env=marker) == ""
+
+
+def test_a_bot_home_gets_no_reminder(tmp_path: Path):
+    _profile(tmp_path, "headless", bridge=True)
+    DshRuntime().install_save_reminders(tmp_path, HOOKS, ON)
+    _log(tmp_path, "bot", [_call("bash")] * 40)
+    bot = tmp_path / "bots" / "Wanderer"
+    bot.mkdir(parents=True)
+    (bot / "bot.json").write_text('{"name":"Wanderer"}', encoding="utf-8")
+    (bot / "SOUL.md").write_text("# Wanderer", encoding="utf-8")
+
+    assert _hook(tmp_path, "Stop", {"session_id": "bot", "cwd": str(bot)}) == ""
 
 
 def test_the_reminder_the_log_already_holds_is_the_one_said_today(tmp_path: Path):

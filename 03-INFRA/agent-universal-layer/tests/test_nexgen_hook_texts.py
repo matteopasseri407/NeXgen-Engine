@@ -6,6 +6,7 @@ CLI and whatever they put on any channel is collected and measured. Node only, h
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -48,9 +49,12 @@ process.exit(0);
 
 
 def _node(args: list[str], stdin: str = "") -> str:
+    env = os.environ.copy()
+    env.pop("ORCA_STRUCTURED_SESSION", None)
+    env.pop("ORCA_AGENT_SESSION_ID", None)
     done = subprocess.run(
         [NODE, *args], input=stdin, capture_output=True, text=True, encoding="utf-8", timeout=60,
-        check=False, **no_window_kwargs(),
+        check=False, env=env, **no_window_kwargs(),
     )
     assert done.returncode == 0 and not done.stderr, done.stderr
     return done.stdout
@@ -96,7 +100,7 @@ def _every_event(root: Path) -> dict[str, list[str]]:
         if cli != "antigravity":  # no compaction event there
             heard[f"{cli} precompact"] = remind("precompact", "summed", 1)
             heard[f"{cli} stop after summary"] = remind("stop", "summed", 1)
-        heard[f"{cli} stop"] = remind("stop", "long", 15)
+        heard[f"{cli} stop"] = remind("stop", "long", 40)
         if cli != "codex":  # no start hook there
             start = json.dumps({"hook_event_name": "SessionStart", "source": "compact"})
             heard[f"{cli} start"] = _said(_node([str(directory / "claude-vault-checkpoint.mjs"), cli], start))
@@ -111,7 +115,7 @@ def _dsh_stop(root: Path) -> list[str]:
     directory = _deploy(root, "dsh")
     log = root / "sessions" / "project" / "s" / "session.v4.jsonl.zstd"
     log.parent.mkdir(parents=True)
-    rows = '{"type":"tool/call","data":{"name":"bash","arguments":"{}"}}\n' * 15
+    rows = '{"type":"tool/call","data":{"name":"bash","arguments":"{}"}}\n' * 40
     write = "const fs=require('fs');fs.writeFileSync(process.argv[1],require('zlib').zstdCompressSync(fs.readFileSync(0)))"
     _node(["-e", write, str(log)], rows)
     return _said(_node(

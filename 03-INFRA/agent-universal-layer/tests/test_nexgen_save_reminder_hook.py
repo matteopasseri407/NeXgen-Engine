@@ -6,12 +6,14 @@ stop a CLI: every abnormal input ends in silence and exit 0.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
-from nexgen_core.save_reminders import hook_texts
+from nexgen_core.processes import no_window_kwargs
+from nexgen_core.save_reminders import ReminderSettings, config_text, hook_texts
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 SCRIPT = HOOKS / "nexgen-save-reminder.mjs"
@@ -34,7 +36,8 @@ def setup(tmp_path: Path):
     deployed = tmp_path / "cli"
     deployed.mkdir()
     shutil.copyfile(SCRIPT, deployed / SCRIPT.name)
-    for name in ("nexgen-save-scan.mjs", "nexgen-save-ledger.mjs", "nexgen-save-due.mjs", "nexgen-save-resume.mjs"):
+    for name in ("nexgen-save-scan.mjs", "nexgen-save-session.mjs", "nexgen-save-ledger.mjs",
+                 "nexgen-save-due.mjs", "nexgen-save-resume.mjs"):
         shutil.copyfile(HOOKS / name, deployed / name)
     state = tmp_path / "state"
 
@@ -52,11 +55,16 @@ def _transcript(tmp_path: Path, lines: list[str], name: str = "t.jsonl") -> Path
     return path
 
 
-def _run(deployed: Path, cli: str, event: str, payload: dict | str):
+def _run(deployed: Path, cli: str, event: str, payload: dict | str, *, worker_env: str = ""):
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
+    env = os.environ.copy()
+    env.pop("ORCA_STRUCTURED_SESSION", None)
+    env.pop("ORCA_AGENT_SESSION_ID", None)
+    if worker_env:
+        env[worker_env] = "synthetic-session"
     done = subprocess.run(
         [NODE, str(deployed / SCRIPT.name), cli, event], input=stdin, capture_output=True,
-        text=True, encoding="utf-8", timeout=60, check=False,
+        text=True, encoding="utf-8", timeout=60, check=False, env=env, **no_window_kwargs(),
     )
     assert done.returncode == 0, done.stderr
     return done.stdout
@@ -94,7 +102,7 @@ def test_the_second_stop_of_a_session_is_silent(setup, tmp_path):
     assert _run(deployed, "claude", "stop", {**payload, "session_id": "s2"}) != ""
 
 
-def test_a_session_that_goes_on_unsaved_is_asked_again_every_thirty_calls_four_times_in_all(setup, tmp_path):
+def test_a_session_that_goes_on_unsaved_is_asked_again_every_forty_calls_four_times_in_all(setup, tmp_path):
     deployed, state, _cfg = setup
 
     def stop(calls: int) -> bool:
@@ -102,13 +110,13 @@ def test_a_session_that_goes_on_unsaved_is_asked_again_every_thirty_calls_four_t
         return _run(deployed, "claude", "stop", {"session_id": "long", "transcript_path": str(path)}) != ""
 
     assert stop(15) is True
-    assert stop(44) is False
-    assert stop(45) is True
-    assert stop(74) is False
-    assert [stop(75), stop(105)] == [True, True]
+    assert stop(54) is False
+    assert stop(55) is True
+    assert stop(94) is False
+    assert [stop(95), stop(135)] == [True, True]
     assert stop(500) is False  # four reminders are the most a session gets
     mark = json.loads((state / "save-reminder" / "claude-long").read_text(encoding="utf-8"))
-    assert mark == {"warned": 4, "calls": 105}
+    assert mark == {"warned": 4, "calls": 135}
 
 
 def test_the_empty_mark_of_an_older_engine_counts_as_the_first_reminder(setup, tmp_path):
@@ -117,7 +125,7 @@ def test_the_empty_mark_of_an_older_engine_counts_as_the_first_reminder(setup, t
     (state / "save-reminder" / "claude-old").write_text("", encoding="utf-8")
     payload = {"session_id": "old", "transcript_path": str(_transcript(tmp_path, [CLAUDE_CALL] * 40))}
     assert _run(deployed, "claude", "stop", payload) == ""
-    payload["transcript_path"] = str(_transcript(tmp_path, [CLAUDE_CALL] * 70))
+    payload["transcript_path"] = str(_transcript(tmp_path, [CLAUDE_CALL] * 80))
     assert _run(deployed, "claude", "stop", payload) != ""
 
 
@@ -140,6 +148,76 @@ def test_below_the_threshold_is_silent_and_the_threshold_is_configurable(setup, 
 def test_no_transcript_or_an_unreadable_one_is_silent(setup, payload):
     deployed, _state, _cfg = setup
     assert _run(deployed, "claude", "stop", payload) == ""
+
+
+def test_the_sidecar_the_engine_writes_asks_at_forty_and_again_at_eighty(setup, tmp_path):
+    """The threshold the engine writes and the hook's own default are one rule: 40 calls, then every 40."""
+    deployed, state, _cfg = setup
+    (deployed / "nexgen-save-reminder.config.json").write_text(
+        config_text(ReminderSettings(), state), encoding="utf-8")
+
+    def stop(calls: int) -> bool:
+        path = _transcript(tmp_path, [CLAUDE_CALL] * calls)
+        return _run(deployed, "claude", "stop", {"session_id": "d", "transcript_path": str(path)}) != ""
+
+    assert json.loads((deployed / "nexgen-save-reminder.config.json").read_text(encoding="utf-8"))["threshold"] == 40
+    assert stop(39) is False
+    assert stop(40) is True
+    assert stop(79) is False
+    assert stop(80) is True
+
+
+def _bot_home(tmp_path: Path) -> Path:
+    """An Orca bot's home as Orca writes it, with its own memory inside."""
+    home = tmp_path / "bots" / "Wanderer"
+    (home / "memory").mkdir(parents=True)
+    (home / "bot.json").write_text('{"name": "Wanderer"}', encoding="utf-8")
+    (home / "SOUL.md").write_text("# Wanderer\n", encoding="utf-8")
+    return home
+
+
+def test_a_bot_chat_gets_no_reminder_at_stop_or_after_a_summary(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    home = _bot_home(tmp_path)
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 40)
+    payload = {"session_id": "bot", "transcript_path": str(path), "cwd": str(home)}
+
+    assert _run(deployed, "claude", "stop", payload) == ""  # the turn is never held
+
+    assert _run(deployed, "claude", "precompact", payload) == ""
+    assert _run(deployed, "codex", "precompact", payload) == ""
+
+
+def test_a_chat_that_is_not_a_bot_still_holds_the_turn(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    project = tmp_path / "project"
+    project.mkdir()
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 15)
+    answer = json.loads(_run(deployed, "claude", "stop", {
+        "session_id": "work", "transcript_path": str(path), "cwd": str(project)}))
+    assert answer["decision"] == "block"
+
+
+def test_another_cli_in_a_bot_chat_is_not_held_and_says_nothing(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    home = _bot_home(tmp_path)
+    path = _transcript(tmp_path, [CODEX_CALL] * 15)
+    payload = {"session_id": "bot", "transcript_path": str(path), "cwd": str(home)}
+    assert _run(deployed, "antigravity", "stop", {"conversationId": "bot", "transcript_path": str(path),
+                                                  "cwd": str(home)}) == ""
+    assert _run(deployed, "codex", "stop", payload) == ""
+
+
+@pytest.mark.parametrize("marker", ["ORCA_STRUCTURED_SESSION", "ORCA_AGENT_SESSION_ID"])
+def test_orca_worker_sessions_get_no_stop_or_summary_reminder(setup, tmp_path, marker):
+    deployed, _state, _cfg = setup
+    path = _transcript(tmp_path, [CLAUDE_CALL] * 40)
+    payload = {"session_id": "worker", "transcript_path": str(path)}
+    assert _run(deployed, "claude", "precompact", payload, worker_env=marker) == ""
+    assert _run(deployed, "claude", "stop", payload, worker_env=marker) == ""
+    assert _run(deployed, "codex", "precompact", payload, worker_env=marker) == ""
+    assert _run(deployed, "codex", "stop", payload, worker_env=marker) == ""
+    assert _run(deployed, "antigravity", "stop", payload, worker_env=marker) == ""
 
 
 def test_a_continuation_the_hook_started_is_never_answered(setup, tmp_path):
@@ -215,18 +293,50 @@ def test_after_a_summary_claude_is_asked_to_save_and_a_resumed_session_is_not(se
     deployed, _state, _cfg = setup
 
     shutil.copyfile(HOOKS / "claude-vault-checkpoint.mjs", deployed / "claude-vault-checkpoint.mjs")
+    shutil.copyfile(HOOKS / "nexgen-save-session.mjs", deployed / "nexgen-save-session.mjs")
 
-    def start(source: str, cli: str = "claude") -> str:
+    def start(source: str, cli: str = "claude", *, cwd: str = "", worker_env: str = "") -> str:
+        env = os.environ.copy()
+        env.pop("ORCA_STRUCTURED_SESSION", None)
+        env.pop("ORCA_AGENT_SESSION_ID", None)
+        if worker_env:
+            env[worker_env] = "synthetic-session"
         done = subprocess.run(
             [NODE, str(deployed / "claude-vault-checkpoint.mjs"), cli], capture_output=True, text=True,
-            input=json.dumps({"hook_event_name": "SessionStart", "source": source}), encoding="utf-8",
-            timeout=60, check=False,
+            input=json.dumps({"hook_event_name": "SessionStart", "source": source, "cwd": cwd}), encoding="utf-8",
+            timeout=60, check=False, env=env, **no_window_kwargs(),
         )
         assert done.returncode == 0, done.stderr
         return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
 
     assert hook_texts()["resumed"] in start("compact")
     assert hook_texts()["resumed"] not in start("resume")
+
+
+def test_bot_and_worker_chats_get_no_save_reminder_after_a_summary(setup, tmp_path):
+    deployed, _state, _cfg = setup
+    shutil.copyfile(HOOKS / "claude-vault-checkpoint.mjs", deployed / "claude-vault-checkpoint.mjs")
+    shutil.copyfile(HOOKS / "nexgen-save-session.mjs", deployed / "nexgen-save-session.mjs")
+    home = _bot_home(tmp_path)
+
+    def checkpoint(*, cwd: str = "", worker_env: str = "") -> str:
+        env = os.environ.copy()
+        env.pop("ORCA_STRUCTURED_SESSION", None)
+        env.pop("ORCA_AGENT_SESSION_ID", None)
+        if worker_env:
+            env[worker_env] = "synthetic-session"
+        done = subprocess.run(
+            [NODE, str(deployed / "claude-vault-checkpoint.mjs"), "claude"],
+            input=json.dumps({"hook_event_name": "SessionStart", "source": "compact", "cwd": cwd}),
+            capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+            env=env, **no_window_kwargs(),
+        )
+        assert done.returncode == 0, done.stderr
+        return done.stdout
+
+    for output in (checkpoint(cwd=str(home)), checkpoint(worker_env="ORCA_AGENT_SESSION_ID")):
+        answer = json.loads(output)
+        assert hook_texts()["resumed"] not in answer["hookSpecificOutput"]["additionalContext"]
 
 
 def test_before_compaction_one_line_and_each_cli_gets_its_own_shape(setup):
