@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.12] - 2026-12-11
+
 ### Changed
 
 - Dreaming (`nexgen vault dream`) reviews old Vault notes in rotation, repairs unambiguous links without a model, and prioritizes facts independently recorded by bots. Saved proposals can be approved later. The optional automatic mode uses the shared clone audit and leaves a local diary. See [Dreaming](docs/en/dreaming.md).
