@@ -10,6 +10,11 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- Prima gli occhi nel lavoro affidato: la skill di orchestrazione, il modello di handoff e la disciplina chiedono di
+  costruire la verifica prima della modifica e di riportare prima e dopo, senza dire «migliorato» senza misura.
+
 ### Fixed
 
 - Il portinaio non spegne un modello mentre sta servendo una richiesta: un turno più lungo di `idle_minutes`
