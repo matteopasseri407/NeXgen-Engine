@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from nexgen_core import deposit_env, i18n
+from nexgen_core.checks import key_probe
 from nexgen_core.checks.reachability_checks import check_mcp_reachability
 from nexgen_core.report import Severity
 
@@ -20,6 +21,26 @@ class _Notes(BaseHTTPRequestHandler):
         self.send_response(200 if self.headers.get("Authorization") == f"Bearer {GOOD}" else 401)
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class _SemanticStatus(BaseHTTPRequestHandler):
+    health = {"status": "ok", "index_ready": True, "index_fresh": True}
+
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        method = request["method"]
+        result = {"tools": [{"name": "semantic_status"}]} if method == "tools/list" else {}
+        if method == "tools/call":
+            result = {"structuredContent": self.health}
+        body = json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def log_message(self, *args):
         pass
@@ -65,3 +86,17 @@ def test_an_accepted_key_is_fine(tmp_path, monkeypatch, server):
     outcome = _doctor(tmp_path, monkeypatch, server, GOOD)
 
     assert outcome.severity == Severity.OK and "the key is accepted" in outcome.message
+
+
+@pytest.mark.parametrize("fresh, expected", [(True, True), (False, False)])
+def test_doctor_checks_semantic_index_readiness_and_freshness(fresh, expected):
+    _SemanticStatus.health = {"status": "ok", "index_ready": True, "index_fresh": fresh}
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _SemanticStatus)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/mcp"
+        assert key_probe.semantic_index(url, GOOD, 5)[0] is expected
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

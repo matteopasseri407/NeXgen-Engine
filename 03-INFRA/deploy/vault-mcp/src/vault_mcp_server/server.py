@@ -27,11 +27,24 @@ from .tool_support import _note_ref_for_tool, _tool_errors
 from .vault import VaultService
 
 
-def _call_semantic(settings: Settings, query: str, limit: int) -> dict[str, Any]:
+def _call_semantic(settings: Settings, query: str, limit: int, computer: str) -> dict[str, Any]:
     base = (settings.semantic_url or "").rstrip("/")
     url = f"{base}/search?{urlencode({'q': query, 'k': limit})}"
-    with urllib.request.urlopen(url, timeout=15) as resp:
+    request = urllib.request.Request(url, headers={"X-Vault-Computer": computer})
+    with urllib.request.urlopen(request, timeout=15) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def _semantic_health(settings: Settings) -> dict[str, Any]:
+    """The readiness and refresh status of this server's own semantic sidecar."""
+    base = (settings.semantic_url or "").rstrip("/")
+    with urllib.request.urlopen(f"{base}/health", timeout=10) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    if not isinstance(data, dict):
+        return {"error": "semantic_unavailable"}
+    return {key: data.get(key) for key in (
+        "status", "index_ready", "index_fresh", "files", "chunks", "built_at", "source_updated_at",
+    )}
 
 
 SEMANTIC_HIT_KEYS = ("path", "title", "score", "snippet")
@@ -200,7 +213,7 @@ def _register_semantic(mcp, vault, settings, READ_ONLY):
             # notes it cannot see, and dropping them must not leave it short.
             fetch = capped if allowed is None else min(capped * 4, 4 * settings.semantic_max_limit)
             try:
-                data = _call_semantic(settings, query, fetch)
+                data = _call_semantic(settings, query, fetch, vault._policy.client().id)
             except Exception as exc:  # sidecar down -> never break the MCP itself
                 return {"error": "semantic_unavailable", "detail": repr(exc)}
             if allowed is not None:
@@ -213,6 +226,18 @@ def _register_semantic(mcp, vault, settings, READ_ONLY):
                     if any(str(r.get("path", "")).startswith(p) for p in prefixes)
                 ]
             return data
+
+    if settings.space_name:
+        @mcp.tool(annotations=READ_ONLY)
+        @_tool_errors
+        def semantic_status() -> dict[str, Any]:
+            """Check whether this space's semantic index exists and is being refreshed."""
+            if not settings.semantic_enabled or not settings.semantic_url:
+                return {"error": "semantic_unavailable", "space": settings.space_name}
+            try:
+                return _semantic_health(settings)
+            except Exception as exc:
+                return {"error": "semantic_unavailable", "detail": type(exc).__name__}
 
 
 def _health_body() -> dict[str, Any]:

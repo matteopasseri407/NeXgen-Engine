@@ -34,6 +34,31 @@ Uno spazio che non ha non compare affatto. Ognuno legge due chiavi: `VAULT_<SPAZ
 `nexgen doctor` controlla nei due sensi: un token che manca è un guasto, il token di uno spazio che il computer non
 ha è un avviso. `nexgen plan --json` elenca gli spazi di questo computer. Si stampano solo nomi.
 
+## Ricerca per significato
+
+L'add-on facoltativo [Hybrid RAG](https://github.com/matteopasseri407/NeXgen-addon-hybrid-rag-search) avvia un
+indice per ogni spazio. Ogni indicizzatore legge solo l'archivio del proprio spazio e ha un progetto Compose e un
+volume indice separati. Il server MCP dello spazio interroga il suo indice sulla rete Docker privata
+`nexgen-vault-spaces`. Un computer senza connettore e token di quello spazio non può interrogarne l'indice.
+
+Sul server, imposta `NEXGEN_SEMANTIC_RAG_SOURCE` in `03-INFRA/deploy/.env` sul percorso del checkout dell'add-on,
+poi esegui `nexgen deploy vault-mcp`. La configurazione aziendale usa questo deploy per ogni spazio creato.
+Senza il percorso dell'add-on, la ricerca semantica resta disattivata negli spazi aziendali e il doctor segnala
+l'indice mancante; il Vault privato singolo non cambia.
+
+Ogni archivio può aggiungere esclusioni in `03-INFRA/semantic-search.json`:
+
+```json
+{
+  "exclude_prefixes": ["03-INFRA/scripts/local-models/bench/cases/"]
+}
+```
+
+`.git`, `.obsidian` e `99-SECRETS` restano sempre esclusi. L'add-on rilegge il file a ogni aggiornamento
+dell'indice. `nexgen doctor` chiama lo strumento autenticato `semantic_status` per ogni connettore Vault montato
+e segnala se l'indice manca o è obsoleto. Il registro delle ricerche contiene solo ora UTC, ID del computer,
+strumento e numero di risultati; non registra domanda né risultati.
+
 ## Dal telefono, con un bot
 
 ```sh

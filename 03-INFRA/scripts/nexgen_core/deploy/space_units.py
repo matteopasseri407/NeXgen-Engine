@@ -38,6 +38,7 @@ class Instance:
     clients_file: Path
     legacy_token: bool
     registry: Path
+    semantic_rag_source: str | None = None
 
     @property
     def container(self) -> str:
@@ -89,7 +90,9 @@ def instance_of(engine_root: Path, vault_data: Path, space: Space, main_env: Map
         # Computers that still hold the single token keep working until the owner turns it off. A server
         # that already issued keys had turned it off unless it said otherwise, and stays that way.
         legacy = (main_env.get("VAULT_MCP_ALLOW_LEGACY_TOKEN") or str(not existing)).strip().lower() == "true"
-    return Instance(space, directory, worktree, bare, clients, legacy, Path(vault_data).resolve() / REGISTRY_RELATIVE)
+    semantic_source = (main_env.get("NEXGEN_SEMANTIC_RAG_SOURCE") or "").strip() or None
+    return Instance(space, directory, worktree, bare, clients, legacy,
+                    Path(vault_data).resolve() / REGISTRY_RELATIVE, semantic_source)
 
 
 def render_compose(base: Path, instance: Instance) -> str:
@@ -107,6 +110,12 @@ def render_compose(base: Path, instance: Instance) -> str:
     environment["VAULT_MCP_CLIENTS_FILE"] = f"/run/vault-mcp/{instance.clients_file.name}"
     environment["VAULT_MCP_ALLOW_LEGACY_TOKEN"] = "true" if instance.legacy_token else "false"
     environment[PROBE_VARIABLE] = f"${{{PROBE_VARIABLE}:?run nexgen deploy vault-mcp}}"
+    environment["VAULT_SPACE_NAME"] = instance.space.name
+    if instance.semantic_rag_source:
+        environment["SEMANTIC_ENABLED"] = "true"
+        environment["SEMANTIC_URL"] = f"http://semantic-search-{instance.space.name}:8080"
+        service["networks"] = {"default": {}, "vault-spaces": {}}
+        document["networks"] = {"vault-spaces": {"external": True, "name": "nexgen-vault-spaces"}}
     # The folder, not the file: a token command replaces the file, and a file mount would keep the old one.
     service["volumes"] = [
         f"{instance.worktree}:/vault:rw",

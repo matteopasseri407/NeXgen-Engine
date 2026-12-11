@@ -230,6 +230,20 @@ def check_mcp_reachability(
             answer, status = keys[name]
             command = _key_command(manifest_path, name, _bearer_name(resolved[name]))
             outcomes.append(_key_outcome(name, status, answer, command))
+            if answer == key_probe.ACCEPTED:
+                variable = _bearer_name(resolved[name])
+                key = os.environ.get(variable) or renderer.deposit.get(variable) if variable else None
+                if key:
+                    ready, detail = key_probe.semantic_index(str(resolved[name]["url"]), str(key), timeout)
+                    if ready is not None:
+                        outcomes.append(CheckOutcome(
+                            id=f"semantic.index.{name}",
+                            severity=Severity.OK if ready else Severity.BROKEN,
+                            message=t("Semantic index for '{name}' is {status}.", name=name,
+                                      status=detail if ready else "missing or stale"),
+                            action="" if ready else t(
+                                "On the server, run 'nexgen deploy vault-mcp' and check the semantic add-on for this space."),
+                        ))
         elif severity == Severity.OK:
             outcomes.append(CheckOutcome(
                 id=id_, severity=Severity.OK,

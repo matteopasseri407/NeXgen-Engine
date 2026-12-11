@@ -103,6 +103,53 @@ def test_each_space_gets_its_own_container_port_repository_and_access(tmp_path):
     assert [call.count("--env-file") for call in builds] == [2, 2, 2]
 
 
+def test_company_spaces_get_distinct_semantic_indexes_and_routes(tmp_path):
+    addon = tmp_path / "hybrid-rag"
+    addon.mkdir()
+    (addon / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+    registry = """\
+spaces:
+  common:
+    title: Common
+    connector: vault-library
+    repo: knowledge-vault
+    port: 8787
+    nodes: all
+  administration:
+    title: Administration
+    connector: vault-administration
+    repo: vault-administration
+    port: 8788
+    nodes: [office-1]
+  client-nda:
+    title: Client NDA
+    connector: vault-client-nda
+    repo: vault-client-nda
+    port: 8789
+    nodes: [office-2]
+"""
+    engine, vault = _install(tmp_path, registry=registry,
+                             env=f"NEXGEN_SEMANTIC_RAG_SOURCE={addon}\n")
+    programs = Programs()
+
+    _deploy(engine, vault, tmp_path, programs)
+
+    from nexgen_core.spaces.reader import load
+
+    grants = load(vault / space_units.REGISTRY_RELATIVE)
+    assert grants.access("office-1") == {"common": "write", "administration": "write"}
+    assert grants.access("office-2") == {"common": "write", "client-nda": "write"}
+    for space in ("common", "administration", "client-nda"):
+        service = _compose(engine, space)["services"]["vault-mcp"]
+        assert service["environment"]["SEMANTIC_ENABLED"] == "true"
+        assert service["environment"]["SEMANTIC_URL"] == f"http://semantic-search-{space}:8080"
+        assert "vault-spaces" in service["networks"]
+        semantic_env = (engine / "deploy" / "spaces" / space / "semantic.env").read_text(encoding="utf-8")
+        assert f"SPACE_NAME={space}" in semantic_env
+        assert "PUBLISH_PORT=127.0.0.1:" in semantic_env
+    assert "CORPUS_PATH=/opt/vault-administration" in (engine / "deploy" / "spaces" / "administration" / "semantic.env").read_text(encoding="utf-8")
+
+
 def test_the_repository_is_prepared_first_and_its_single_door_closed_after(tmp_path):
     engine, vault = _install(tmp_path)
     programs = Programs()
