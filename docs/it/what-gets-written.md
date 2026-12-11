@@ -272,19 +272,24 @@ una macchina i cui avvisi non arrivano a nessuno (imposta `AGENT_ALERT_WEBHOOK_U
     l'accettazione, quindi il primo ciclo stampa cosa devi confermare, e `nexgen doctor` segnala "registrato ma non
     accettato" (e "cambiato dopo l'accettazione") finché non lo fai. `approval_policy` e `sandbox_mode` sono
     impostazioni di Codex e non vengono scritte.
-  - Promemoria di salvataggio (con o senza un corpo del guardrail): `nexgen-save-reminder.mjs`, i due file che importa
-    (`nexgen-save-scan.mjs`, `nexgen-save-ledger.mjs`) e il loro sidecar (interruttore, soglia e le frasi che i
+  - Promemoria di salvataggio (con o senza un corpo del guardrail): `nexgen-save-reminder.mjs`, i moduli che ha accanto
+    (`nexgen-save-scan.mjs`, `nexgen-save-ledger.mjs`, `nexgen-save-due.mjs`, `nexgen-save-resume.mjs`) e il loro sidecar
+    (interruttore, soglia e le frasi che i
     promemoria dicono, nella lingua del motore) vanno nella cartella di configurazione di ogni CLI, e il motore aggiunge i suoi handler **dopo** ogni hook che non è suo, così il consenso posizionale di Codex per
-    gli altri hook non viene disturbato. Claude riceve `claude-vault-checkpoint.mjs` su `SessionStart` e un promemoria
-    su `Stop` (ciò che un motore precedente aveva registrato su `PreCompact` viene tolto); Codex `PreCompact` e `Stop`;
+    gli altri hook non viene disturbato. Claude riceve `claude-vault-checkpoint.mjs` su `SessionStart`, un promemoria su
+    `Stop` e uno su `UserPromptSubmit` (ciò che un motore precedente aveva registrato su `PreCompact` viene tolto); Codex
+    `PreCompact` e `Stop`;
     Antigravity `SessionStart` e `Stop` (non ha un evento di compattazione), sotto la chiave `nexgen-save-reminder` in
     `~/.gemini/config/hooks.json`; OpenCode una cartella plugin `nexgen-save-reminder/` che aggiunge una riga alla
-    compattazione. `Stop` parla solo se la sessione ha fatto almeno 15 chiamate a strumenti
-    (`save_reminder_tool_calls` nel manifest dei permessi) e nessuna scrittura tramite `vault-library` è riuscita. Una
+    compattazione. `Stop` parla solo se la sessione ha fatto almeno 40 chiamate a strumenti
+    (`save_reminder_tool_calls` nel manifest dei permessi) e nessuna scrittura tramite `vault-library` è riuscita; una
+    scrittura su `MEMORY.md` o su `memory/*.md` dentro la cartella di casa di un bot Orca vale come una. Nella chat di un
+    bot Orca il turno non viene mai trattenuto: la frase aspetta il prompt successivo, che solo Claude Code porta. Una
     riga, `save_reminders: false` in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, li toglie tutti, e
     `nexgen doctor` dice come sta.
   - Il promemoria di `Stop` scrive anche nella cartella di stato del motore: `save-reminder/<cli>-<sessione>` (quante
-    volte quella sessione è stata avvisata) e `unsaved-sessions/<cli>-<sessione>.json` (data, assistente, identificativo
+    volte quella sessione è stata avvisata), `save-reminder/<cli>-<sessione>.pending` (la frase in attesa del prompt
+    successivo di una chat di bot) e `unsaved-sessions/<cli>-<sessione>.json` (data, assistente, identificativo
     della sessione, cartella di lavoro, numero di chiamate, percorso del registro della sessione). Della conversazione
     non viene copiato niente.
 - Solo Windows, e solo se il tuo Vault privato contiene `03-INFRA/scripts/local-model-agent.ps1` (un adapter

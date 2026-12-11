@@ -2,12 +2,13 @@
 //
 // One job: the rule every runtime shares. Calls are counted since the last successful Vault write: the
 // first reminder at `threshold`, another every REPEAT_EVERY further calls, MAX_REMINDERS at most; a
-// write starts the count and the number of reminders again.
+// write starts the count and the number of reminders again. Forty calls is work worth one sentence, and
+// the reminder is repeated as rarely as it is first given.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const DEFAULT_THRESHOLD = 15;
-export const REPEAT_EVERY = 30;
+export const DEFAULT_THRESHOLD = 40;
+export const REPEAT_EVERY = 40;
 export const MAX_REMINDERS = 4;
 
 export function thresholdOf(config) {

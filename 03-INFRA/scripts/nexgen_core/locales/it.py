@@ -765,7 +765,7 @@ MESSAGES: dict[str, str] = {
     "Could not read the bootstrap or the rules: {error}": "Non riesco a leggere il bootstrap o le regole: {error}",
     "Save reminders are off (save_reminders: false in the permission manifest).": "I promemoria di salvataggio sono spenti (save_reminders: false nel manifest dei permessi).",
     "Remove that line from the manifest to turn them on again.": "Togli quella riga dal manifest per riaccenderli.",
-    "Save reminders are on: from {count} tool calls with no vault write, the assistant is asked to save at the end of a turn, again every 30 more calls and at most 4 times in a session.": "I promemoria di salvataggio sono accesi: da {count} chiamate a strumenti senza scritture nel Vault, a fine turno si chiede all'assistente di salvare, di nuovo ogni altre 30 chiamate e al massimo 4 volte per sessione.",
+    "Save reminders are on: from {count} tool calls with no vault write, the assistant is asked to save at the end of a turn, again every 40 more calls and at most 4 times in a session.": "I promemoria di salvataggio sono accesi: da {count} chiamate a strumenti senza scritture nel Vault, a fine turno si chiede all'assistente di salvare, di nuovo ogni altre 40 chiamate e al massimo 4 volte per sessione.",
     "{cli}: the save reminder is not registered for {events}.": "{cli}: il promemoria di salvataggio non è registrato per {events}.",
     "Run 'nexgen sync' to register it. {cli} must also have been launched once on this machine.": "Lancia 'nexgen sync' per registrarlo. {cli} deve anche essere stato avviato almeno una volta su questa macchina.",
     "{cli}: the save reminder is registered for {events}.": "{cli}: il promemoria di salvataggio è registrato per {events}.",
@@ -3440,6 +3440,16 @@ MESSAGES: dict[str, str] = {
     "Space '{space}' is on engine commit {commit}": "Lo spazio '{space}' è sul commit {commit} del motore",
     "Would rebuild space '{space}': container {container}, port {port}, repository {repository}": "Ricostruirei lo spazio '{space}': container {container}, porta {port}, repository {repository}",
     "Fix spaces.yaml in the Vault, then run '{command}' on the server.": "Correggi spaces.yaml nel Vault, poi lancia '{command}' sul server.",
+    # --- Ricerca per significato (add-on Hybrid RAG) --------------------------
+    "Semantic index for '{name}' is ready and current.": "L'indice semantico per '{name}' è pronto e aggiornato.",
+    "Semantic search is not installed for '{name}'.": "La ricerca per significato non è installata per '{name}'.",
+    "To add it, install the Hybrid RAG add-on on the server and run 'nexgen deploy vault-mcp'.": "Per aggiungerla, installa l'add-on Hybrid RAG sul server e lancia 'nexgen deploy vault-mcp'.",
+    "Semantic index for '{name}' is missing or stale ({detail}).": "L'indice semantico per '{name}' manca o è obsoleto ({detail}).",
+    "On the server, run 'nexgen deploy vault-mcp' and check the semantic add-on for this space.": "Sul server lancia 'nexgen deploy vault-mcp' e controlla l'add-on semantico di questo spazio.",
+    "the semantic RAG add-on is missing its docker-compose.yml: {path}": "all'add-on RAG semantico manca docker-compose.yml: {path}",
+    "the semantic search network could not be created (exit {code})": "la rete della ricerca semantica non si è potuta creare (uscita {code})",
+    "the semantic index for space '{space}' could not be prepared (exit {code})": "l'indice semantico dello spazio '{space}' non si è potuto preparare (uscita {code})",
+    "the search settings of space '{space}' could not be written: {path}": "le impostazioni di ricerca dello spazio '{space}' non si sono potute scrivere: {path}",
     # --- Spazi di memoria ----------------------------------------------------
     'Both {new} and {old} exist: the notes server refuses to serve until one is left': 'Esistono sia {new} sia {old}: il server delle note rifiuta di rispondere finché non ne resta uno',
     "Keep every rule in {new}, delete {old}, then run 'nexgen vault push'.": "Tieni tutte le regole in {new}, cancella {old}, poi lancia 'nexgen vault push'.",
@@ -4202,4 +4212,45 @@ MESSAGES: dict[str, str] = {
         'ancora nessuna risposta',
     ', last start took {seconds} s':
         ', ultimo avvio in {seconds} s',
+    # --- Riordino notturno del Vault (nexgen_core/vault/tidy.py) --------------
+    'no model command is configured':
+        'nessun comando del modello è configurato',
+    'Report whether there is anything to tidy, without a model':
+        'Dice se c\'è qualcosa da riordinare, senza modello',
+    'Propose only, change nothing':
+        'Solo proposte, nessuna modifica',
+    "Read this config file instead of the Vault's":
+        'Leggi questo file di configurazione invece di quello del Vault',
+    'Vault tidy: {rows} new bot-memory row(s), {notes} new or changed Vault note(s).':
+        'Riordino Vault: {rows} riga/e nuova/e nella memoria dei bot, {notes} nota/e del Vault nuova/e o cambiata/e.',
+    'Vault tidy: nothing new since the last pass.':
+        'Riordino Vault: niente di nuovo dall\'ultimo giro.',
+    'Vault tidy (applica): {applied} operation(s) applied, {refused} refused, {skipped} skipped.':
+        'Riordino Vault (applica): {applied} operazione/i applicata/e, {refused} rifiutata/e, {skipped} saltata/e.',
+    'Vault tidy: {removed} row(s) left bot memory.':
+        'Riordino Vault: {removed} riga/e uscita/e dalla memoria dei bot.',
+    'Vault tidy: {label} failed: {reason}':
+        'Riordino Vault: {label} non riuscita: {reason}',
+    'Vault tidy: {vault} is not a git repository. Nothing was changed.':
+        'Riordino Vault: {vault} non è un repository git. Non ho cambiato nulla.',
+    'Initialise the Vault as a git repository, or run the pass in \'proponi\' mode.':
+        'Inizializza il Vault come repository git, oppure usa la modalità «proponi».',
+    "Vault tidy: the Vault's working tree is not clean ({vault}). Nothing was changed.":
+        'Riordino Vault: il Vault ha modifiche non salvate ({vault}). Non ho cambiato nulla.',
+    "Commit or stash the Vault's changes, then run 'nexgen vault tidy' again.":
+        'Salva o metti da parte le modifiche del Vault, poi rilancia «nexgen vault tidy».',
+    'Vault tidy: apply is not available yet. Proposal saved to {path}; no Vault or bot memory was changed. Follow-up: {follow_up}':
+        'Riordino Vault: «applica» non è ancora disponibile. Proposta salvata in {path}; il Vault e la memoria dei bot sono intatti. Da fare: {follow_up}',
+    'Vault tidy: the model failed: {error}':
+        'Riordino Vault: il modello non ha risposto: {error}',
+    'Check model.command in {path}.':
+        'Controlla model.command in {path}.',
+    'Vault tidy: the reply could not be used ({error}). Saved to {path}.':
+        'Riordino Vault: la risposta non è utilizzabile ({error}). Salvata in {path}.',
+    'Check that model.command prints one JSON array and no prose.':
+        'Controlla che model.command stampi un solo array JSON e nessun testo.',
+    'Vault tidy: proposal saved to {path}. Nothing was changed.':
+        'Riordino Vault: proposte salvate in {path}. Non ho cambiato nulla.',
+    'Vault tidy: {error}':
+        'Riordino Vault: {error}',
 }

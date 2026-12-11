@@ -17,16 +17,16 @@ NODE = shutil.which("node") or "node"
 READER = HOOKS / "nexgen-save-scan.mjs"
 
 
-def _scan(tmp_path: Path, rows: list[dict]) -> dict:
+def _scan(tmp_path: Path, rows: list[dict], cwd: str = "") -> dict:
     log = tmp_path / "session.jsonl"
     log.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
     script = (
         "const { scanTranscript } = await import(process.argv[1]);\n"
         "const { readFileSync } = await import('node:fs');\n"
-        "console.log(JSON.stringify(scanTranscript(readFileSync(process.argv[2], 'utf8'))));\n"
+        "console.log(JSON.stringify(scanTranscript(readFileSync(process.argv[2], 'utf8'), process.argv[3])));\n"
     )
     done = subprocess.run(
-        [NODE, "--input-type=module", "-e", script, READER.as_uri(), str(log)],
+        [NODE, "--input-type=module", "-e", script, READER.as_uri(), str(log), cwd],
         capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
     )
     assert done.returncode == 0, done.stderr
@@ -113,3 +113,58 @@ def test_every_cli_gets_the_log_reader_beside_the_script():
 
     assert READER.name in REMINDER_SOURCES
     assert f'from "./{READER.name}"' in (HOOKS / "nexgen-save-reminder.mjs").read_text(encoding="utf-8")
+
+
+def _bot_home(tmp_path: Path) -> Path:
+    """An Orca bot's home as Orca writes it: `bot.json` and `SOUL.md`, and its own memory."""
+    home = tmp_path / "bots" / "Wanderer"
+    (home / "memory").mkdir(parents=True)
+    (home / "bot.json").write_text('{"name": "Wanderer"}', encoding="utf-8")
+    (home / "SOUL.md").write_text("# Wanderer\n", encoding="utf-8")
+    return home
+
+
+def test_write_and_edit_on_a_bot_own_memory_are_saves(tmp_path):
+    home = _bot_home(tmp_path)
+    for tool, target in (("Write", home / "MEMORY.md"), ("Edit", home / "memory" / "notes.md"),
+                         ("write", home / "MEMORY.md"), ("replace_file_content", home / "memory" / "a b.md")):
+        row = _claude_call(tool, {"file_path": str(target), "content": "what lasts"})
+        assert _scan(tmp_path, [row])["wrote"] is True, tool
+
+
+@pytest.mark.parametrize("row", [
+    _claude_call("Read", {"file_path": "MEMORY.md"}),  # reading it is not writing it
+    _claude_call("Grep", {"pattern": "Polish", "path": "MEMORY.md"}),
+])
+def test_reading_a_bot_memory_is_not_a_save(tmp_path, row):
+    assert _scan(tmp_path, [row], cwd=str(_bot_home(tmp_path)))["wrote"] is False
+
+
+def test_the_same_file_outside_a_bot_home_is_not_a_save(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    row = _claude_call("Write", {"file_path": str(project / "MEMORY.md"), "content": "x"})
+    assert _scan(tmp_path, [row])["wrote"] is False
+
+
+def test_a_shell_command_that_writes_a_bot_memory_counts_from_the_bots_folder(tmp_path):
+    home = _bot_home(tmp_path)
+    for command in ("printf 'x\\n' >> MEMORY.md", "cat notes >> memory/2026-12-11.md",
+                    f"tee -a {home / 'MEMORY.md'}", f"Add-Content -Path {home / 'memory' / 'day.md'} -Value x"):
+        row = _claude_call("Bash", {"command": command})
+        assert _scan(tmp_path, [row], cwd=str(home))["wrote"] is True, command
+    # The bare name means that bot's file only where that bot runs.
+    assert _scan(tmp_path, [_claude_call("Bash", {"command": "printf x >> MEMORY.md"})], cwd=str(tmp_path))["wrote"] is False
+
+
+def test_a_shell_command_that_only_reads_a_bot_memory_is_not_a_save(tmp_path):
+    home = _bot_home(tmp_path)
+    for command in ("cat MEMORY.md", "sed -n 1,20p memory/day.md", "grep x MEMORY.md > /tmp/out"):
+        row = _claude_call("Bash", {"command": command})
+        assert _scan(tmp_path, [row], cwd=str(home))["wrote"] is False, command
+
+
+def test_a_failed_write_to_a_bot_memory_is_not_a_save(tmp_path):
+    home = _bot_home(tmp_path)
+    call = _claude_call("Write", {"file_path": str(home / "MEMORY.md"), "content": "x"})
+    assert _scan(tmp_path, [call, _claude_result(is_error=True)]) == {"calls": 1, "wrote": False}

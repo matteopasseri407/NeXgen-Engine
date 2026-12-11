@@ -57,7 +57,7 @@ function isJson(text) {
 
 // Feeds every finished line from `offset` on and returns the new position. A last line with no newline
 // is taken only when it is already whole; a half-written one waits for the next call.
-function feedFrom(handle, size, offset, scan) {
+function feedFrom(handle, size, offset, scan, cwd) {
   let position = offset;
   let rest = Buffer.alloc(0);
   for (let read = offset; read < size;) {
@@ -67,7 +67,7 @@ function feedFrom(handle, size, offset, scan) {
     const data = rest.length ? Buffer.concat([rest, chunk]) : chunk;
     let start = 0;
     for (let end = data.indexOf(10); end !== -1; end = data.indexOf(10, start)) {
-      feedLine(scan, data.toString("utf8", start, end).replace(/\r$/, ""));
+      feedLine(scan, data.toString("utf8", start, end).replace(/\r$/, ""), cwd);
       start = end + 1;
     }
     position += start;
@@ -75,14 +75,15 @@ function feedFrom(handle, size, offset, scan) {
   }
   const last = rest.toString("utf8");
   if (last && isJson(last)) {
-    feedLine(scan, last);
+    feedLine(scan, last, cwd);
     position += rest.length;
   }
   return position;
 }
 
 // {work, kept}: what the session holds now, and what was saved about it. Throws when the log cannot be read.
-export function readWork(stateDir, key, transcript) {
+// `cwd` is the session's folder: it says which `MEMORY.md` a bare name means.
+export function readWork(stateDir, key, transcript, cwd = "") {
   const kept = loadKept(stateDir, key);
   const handle = openSync(transcript, "r");
   try {
@@ -90,7 +91,7 @@ export function readWork(stateDir, key, transcript) {
     const same = kept.transcript === transcript && kept.scan && kept.offset <= size
       && tailAt(handle, kept.offset) === kept.tail;
     const scan = same ? kept.scan : newState();
-    const offset = feedFrom(handle, size, same ? kept.offset : 0, scan);
+    const offset = feedFrom(handle, size, same ? kept.offset : 0, scan, cwd);
     const next = { ...kept, transcript, offset, tail: tailAt(handle, offset), scan };
     saveKept(stateDir, key, next);
     return { work: workOf(scan), kept: next };

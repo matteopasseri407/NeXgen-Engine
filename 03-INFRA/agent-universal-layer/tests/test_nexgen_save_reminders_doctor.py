@@ -47,7 +47,7 @@ def test_on_by_default_and_a_cli_without_the_registration_is_named(tmp_path):
     home, vault = _home(tmp_path), tmp_path / "vault"
     outcomes = {o.id: o for o in check_save_reminders(home, vault)}
     assert outcomes["save_reminders.switch"].severity is Severity.OK
-    assert "are on" in outcomes["save_reminders.switch"].message and "15" in outcomes["save_reminders.switch"].message
+    assert "are on" in outcomes["save_reminders.switch"].message and "40" in outcomes["save_reminders.switch"].message
     assert outcomes["save_reminders.claude"].severity is Severity.WARN
     assert "SessionStart" in outcomes["save_reminders.claude"].message and "nexgen sync" in outcomes["save_reminders.claude"].action
 

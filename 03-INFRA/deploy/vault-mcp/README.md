@@ -97,7 +97,16 @@ VAULT_LIBRARY_TOKEN=<the value bootstrap-vps.sh wrote into the VPS .env>
 | `VAULT_MCP_ALLOW_LEGACY_TOKEN` | `false` | With a clients file, lets the single `VAULT_TOKEN` keep working as the full-access client `default` |
 | `VAULT_PROBE_TOKEN` | unset | A read-only token the deploy uses to check the instance it started; set by `nexgen deploy vault-mcp` for a space |
 | `VAULT_MCP_STOP_ON_STDIN_CLOSE` | `false` | Without Docker: stop cleanly when the program that started the server closes its input |
-| `SEMANTIC_ENABLED` | `false` | Optional semantic-search sidecar (not bundled; leave off) |
+| `SEMANTIC_ENABLED` | `false` | Semantic search for the single private server; company space instances enable it only when the add-on source is configured |
+| `SEMANTIC_TOKEN` | minted per space by the deploy | The secret that space's semantic sidecar asks for. The deploy writes it once into the space's private env files; the compose file only names the variable, so no secret is stored with the code |
+
+For company spaces, set `NEXGEN_SEMANTIC_RAG_SOURCE` in `deploy/.env` to the
+server path of the [Hybrid RAG add-on](https://github.com/matteopasseri407/NeXgen-addon-hybrid-rag-search).
+Then `nexgen deploy vault-mcp` builds one sidecar per space archive, gives each
+its own Compose project and index volume, and connects each MCP server only to
+its matching sidecar on the `nexgen-vault-spaces` Docker network. Without this
+setting, the space servers keep semantic search disabled. The private
+single-Vault setup remains unchanged.
 
 The container runs read-only (`read_only: true`, `tmpfs /tmp`) as the host
 deploy user's uid/gid (`VAULT_MCP_UID`/`VAULT_MCP_GID`, pinned into `.env` by

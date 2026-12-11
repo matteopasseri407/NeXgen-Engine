@@ -24,7 +24,8 @@ worth saving: no hook calls a model, and a hook that fails says nothing.
 | The session starts | The assistant gets a short briefing from the Vault (Claude Code, Antigravity, DeepSeek Harness). |
 | The conversation is shortened | Claude Code is told to list in the summary what is not saved, and is asked to save right after it. OpenCode asks the summary for the same list. Codex shows a line on screen before it. |
 | The first turn that ends after a summary | Claude Code and Codex: if nothing was written to the Vault since the summary, the turn is held once and the assistant is asked to save, or to say in one line that there is nothing to save. Never while a hook is already holding the turn. |
-| A turn ends | After at least 15 tool calls since the last successful Vault write (or since the start), it is asked to save; again every 30 further calls, 4 times at most. Each successful write starts the count and the 4 again. |
+| A turn ends | After at least 40 tool calls since the last successful Vault write (or since the start), it is asked to save; again every 40 further calls, 4 times at most. Each successful write starts the count and the 4 again. |
+| An Orca bot chat or worker session | No save reminder is given at turn end or after a summary. Bot chats are recognized by `bot.json` and `SOUL.md` in the working folder; worker sessions by Orca's `ORCA_STRUCTURED_SESSION` or `ORCA_AGENT_SESSION_ID` environment marker. |
 
 Each reminder is one short sentence starting with `NeXgen:`, in the language of the engine (English or Italian); what
 counts as a lasting fact stays in the rules and in the `vault-save` skill. The sentences are written in the reminders'
@@ -34,7 +35,7 @@ the sentence there, and for a summary it also prints its own line naming the hoo
 
 | Assistant | Start | Before shortening | End | Tried with the real program |
 |---|---|---|---|---|
-| Claude Code | yes, on a resumed session and after a summary | yes (instructions for the summary) | yes | the start of a resumed session and the end; nothing around a summary has been seen yet |
+| Claude Code | yes, on a resumed session and after a summary | yes (instructions for the summary) | yes | the start of a resumed session and the end; no real bot/worker session was tried |
 | Codex | no | the message reaches the screen, not the model | yes (accept the new hooks once in `/hooks`) | the end |
 | OpenCode | no hook exists | yes (only the summary request reads it) | yes (the reminder is a session instruction, read at the next step) | the compaction hook fires; the end of a turn and the summary list have not been tried with a real model |
 | Antigravity | yes, on a new session and on one resumed with `--conversation` | no hook exists | yes | the start and the end |
@@ -89,7 +90,7 @@ hooks in `/hooks`; OpenClaw; a session closed or crashed before its first turn e
 
 `nexgen doctor` has a line for it: on or off, and which reminders each assistant has. It also runs each script once, on an event that changes nothing, and reports one that is missing or broken. To turn every reminder off, put
 `save_reminders: false` in your Vault, in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`; the next `nexgen sync` takes
-back only what the engine added. `save_reminder_tool_calls` in the same file changes the 15.
+back only what the engine added. `save_reminder_tool_calls` in the same file changes the 40.
 
 ## An existing installation
 

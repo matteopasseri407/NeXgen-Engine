@@ -11,10 +11,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from nexgen_core.deploy import space_units, vault_mcp
-from nexgen_core.files import atomic_write_bytes
+from nexgen_core.files import atomic_write_bytes, write_private_text
 from nexgen_core.i18n import t
 from nexgen_core.spaces import COMMON, Space, SpacesError, env_names
 from nexgen_core.stack import secrets
+
+SEMANTIC_NETWORK = "nexgen-vault-spaces"
 
 
 def _selected(vault_data: Path, only: str | None) -> list[Space]:
@@ -43,6 +45,7 @@ def plan(engine_root: Path, vault_data: Path, only: str | None = None) -> list[d
     return [{
         "space": item.space.name, "container": item.container, "port": item.space.port,
         "repository": item.bare, "worktree": item.worktree, "compose": str(item.compose),
+        "semantic_index": bool(item.semantic_rag_source),
         "url_variable": env_names(item.space.name)[0], "token_variable": env_names(item.space.name)[1],
     } for item in _instances(engine_root, vault_data, only)]
 
@@ -63,6 +66,51 @@ def _provision(engine_root: Path, item: space_units.Instance, runner: Callable, 
         raise vault_mcp.DeployError(t(
             "the repository of space '{space}' could not be prepared (exit {code})",
             space=item.space.name, code=done.returncode,
+        ))
+
+
+def _semantic_index(item: space_units.Instance, runner: Callable) -> None:
+    """Build and start one RAG index from this space's archive when the add-on is configured."""
+    if not item.semantic_rag_source:
+        return
+    source_dir = Path(item.semantic_rag_source).expanduser().resolve()
+    compose = source_dir / "docker-compose.yml"
+    if not compose.is_file():
+        raise vault_mcp.DeployError(t(
+            "the semantic RAG add-on is missing its docker-compose.yml: {path}", path=compose,
+        ))
+    network = runner(["docker", "network", "inspect", SEMANTIC_NETWORK])
+    if network.returncode != 0:
+        created = runner(["docker", "network", "create", SEMANTIC_NETWORK])
+        if created.returncode != 0:
+            raise vault_mcp.DeployError(t(
+                "the semantic search network could not be created (exit {code})", code=created.returncode,
+            ))
+    item.directory.mkdir(parents=True, exist_ok=True)
+    env_file = item.directory / "semantic.env"
+    try:
+        # Private: the file carries this space's search secret, which the add-on asks for on every search.
+        write_private_text(env_file, "\n".join((
+            f"SPACE_NAME={item.space.name}",
+            f"CORPUS_PATH={item.worktree}",
+            "PUBLISH_PORT=127.0.0.1:",
+            f"VAULT_SPACES_NETWORK={SEMANTIC_NETWORK}",
+            f"{space_units.SEMANTIC_TOKEN_VARIABLE}={space_units.semantic_token(item)}",
+            "",
+        )))
+    except OSError as exc:
+        raise vault_mcp.DeployError(t(
+            "the search settings of space '{space}' could not be written: {path}",
+            space=item.space.name, path=env_file,
+        )) from exc
+    result = runner([
+        "docker", "compose", "--env-file", str(env_file), "-f", str(compose),
+        "-p", f"semantic-{item.space.name}", "up", "-d", "--build",
+    ])
+    if result.returncode != 0:
+        raise vault_mcp.DeployError(t(
+            "the semantic index for space '{space}' could not be prepared (exit {code})",
+            space=item.space.name, code=result.returncode,
         ))
 
 
@@ -88,6 +136,7 @@ def _deploy_one(engine_root: Path, item: space_units.Instance, source: Path, **o
         previous = item.compose.with_name("docker-compose.previous.yml")
         atomic_write_bytes(previous, item.compose.read_bytes())
     _provision(engine_root, item, runner, single_door=False)
+    _semantic_index(item, runner)
     token = space_units.write_instance(source, item)
     try:
         result = vault_mcp.deploy(

@@ -17,8 +17,8 @@ from nexgen_core.runtimes import REGISTRY
 from nexgen_core.save_reminders import read_settings
 from nexgen_core.unsaved_sessions import age_days, open_sessions
 
-#: What each CLI can carry: Claude the briefing (with the request to save after a summary), the instructions
-#: for the summary and the end-of-turn reminder; Codex a line before a summary and the end; Antigravity the briefing and the
+#: What each CLI can carry: Claude the briefing, the instructions for a summary, and the end-of-turn reminder;
+#: Codex a line before a summary and the end; Antigravity the briefing and the
 #: end (it has no compaction event); OpenCode
 #: the compaction line and its end-of-turn events; DeepSeek Harness the briefing and the end of the
 #: session, and only in the profiles that have its hook bridge.
@@ -194,7 +194,7 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
         severity=Severity.OK,
         message=t(
             "Save reminders are on: from {count} tool calls with no vault write, the assistant is asked to save at "
-            "the end of a turn, again every 30 more calls and at most 4 times in a session.",
+            "the end of a turn, again every 40 more calls and at most 4 times in a session.",
             count=settings.threshold,
         ),
     )]

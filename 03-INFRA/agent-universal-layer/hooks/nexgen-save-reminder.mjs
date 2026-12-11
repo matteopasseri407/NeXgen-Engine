@@ -15,6 +15,8 @@
 //     successful vault write, or since its start; repeated as nexgen-save-due.mjs says. The tool calls and
 //     writes in the transcript the CLI names in its payload decide that (nexgen-save-scan.mjs, read from
 //     where the last call stopped, nexgen-save-resume.mjs). A CLI that names none gets silence.
+//   Bot chats (a working folder with `bot.json` and `SOUL.md`) and Orca worker sessions (marked by Orca's
+//     environment) never get a save reminder, including after a summary.
 //   DeepSeek Harness names no transcript and never says it is continuing: its own session log,
 //     read-only, says how many tools ran and whether this session was already reminded.
 //
@@ -32,7 +34,7 @@ import * as zlib from "node:zlib";
 import { dueNow, MAX_REMINDERS, REPEAT_EVERY, thresholdOf } from "./nexgen-save-due.mjs";
 import { noteSession } from "./nexgen-save-ledger.mjs";
 import { readWork, saveKept } from "./nexgen-save-resume.mjs";
-import { scanHarness } from "./nexgen-save-scan.mjs";
+import { isBotHome, isOrcaWorkerSession, scanHarness } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
 //: A phrase of the reminder older engines gave: a harness log that holds it was already reminded.
@@ -66,7 +68,7 @@ function sessionOf(cli, payload, transcript) {
   const named = payload.session_id || payload.sessionId || payload.conversationId || payload.conversation_id;
   const id = typeof named === "string" && named ? named : createHash("sha1").update(transcript).digest("hex");
   const workspaces = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [];
-  const cwd = typeof payload.cwd === "string" && payload.cwd ? payload.cwd : String(workspaces[0] || "");
+  const cwd = typeof payload.cwd === "string" && payload.cwd ? payload.cwd : String(workspaces[0] || process.cwd());
   return { key: `${cli}-${id.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80)}`, cli, id, cwd, transcript };
 }
 
@@ -99,8 +101,11 @@ function zstdText(data) {
 function dshStop(config, payload, sessions) {
   const log = dshLog(sessions, payload.session_id);
   const reason = textOf(config, "stop");
-  const work = scanHarness(log.text, [reason, OLD_MARKER].filter(Boolean));
+  const cwd = String(payload.cwd || process.cwd());
+  const work = scanHarness(log.text, [reason, OLD_MARKER].filter(Boolean), cwd);
   if (log.file) noteSession(config.stateDir, sessionOf("dsh", payload, log.file), work, thresholdOf(config));
+  // Bot chats and Orca workers never receive save reminders, including after a summary.
+  if (isOrcaWorkerSession() || isBotHome(cwd)) return "";
   if (work.sinceWrite < thresholdOf(config) || work.reminded.length >= MAX_REMINDERS) return "";
   if (work.reminded.length && work.calls < Math.max(...work.reminded) + REPEAT_EVERY) return "";
   return reason ? JSON.stringify({ decision: "block", reason }) + "\n" : "";
@@ -112,7 +117,7 @@ function sessionWork(cli, config, payload) {
   if (typeof transcript !== "string" || !transcript) return null;
   try {
     const session = sessionOf(cli, payload, transcript);
-    return { session, ...readWork(config.stateDir, session.key, transcript) };
+    return { session, ...readWork(config.stateDir, session.key, transcript, session.cwd) };
   } catch {
     return null;
   }
@@ -122,6 +127,7 @@ function sessionWork(cli, config, payload) {
 function precompact(cli, config, payload) {
   if (cli !== "claude" && cli !== "codex") return "";
   const found = sessionWork(cli, config, payload);
+  if (isOrcaWorkerSession() || (found && isBotHome(found.session.cwd))) return "";
   if (found) {
     const compact = { lastWrite: found.work.lastWrite };
     saveKept(config.stateDir, found.session.key, { ...found.kept, compact });
@@ -146,6 +152,8 @@ function stop(cli, config, payload) {
   // Noted before anything is said, continuation included: that is where a save asked for lands.
   noteSession(config.stateDir, session, work, thresholdOf(config));
   if (payload.stop_hook_active === true || payload.continuationActive === true) return "";
+  // Bot chats and Orca workers never receive save reminders, including after a summary.
+  if (isOrcaWorkerSession() || isBotHome(session.cwd)) return "";
   const due = afterSummary(config, found) ? "afterSummary" : dueNow(config, session.key, work) ? "stop" : "";
   const reason = textOf(config, due);
   if (!reason) return "";
@@ -161,7 +169,8 @@ try {
   } else if (config && ["claude", "codex", "antigravity", "dsh"].includes(cli)) {
     const payload = readStdin();
     const out = cli === "dsh" ? (event === "stop" ? dshStop(config, payload, sessions) : "")
-      : event === "precompact" ? precompact(cli, config, payload) : event === "stop" ? stop(cli, config, payload) : "";
+      : event === "precompact" ? precompact(cli, config, payload) : event === "stop" ? stop(cli, config, payload)
+      : "";
     if (out) process.stdout.write(out);
   }
 } catch {

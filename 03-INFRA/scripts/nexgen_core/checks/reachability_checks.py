@@ -183,6 +183,32 @@ def _key_outcome(name: str, status: int | None, answer: str, command: str) -> Ch
     )
 
 
+def _semantic_outcome(name: str, state: str | None, detail: str) -> CheckOutcome | None:
+    """What the doctor says about one space's semantic index; None when the server offers no such tool.
+
+    An add-on nobody installed is a warning: the space works, and its owner chose the lexical search only.
+    An installed add-on whose index is missing or stale is a fault, because a search that answers nothing
+    is worse than a search that is not offered.
+    """
+    id_ = f"semantic.index.{name}"
+    if state == key_probe.SEMANTIC_READY:
+        return CheckOutcome(id=id_, severity=Severity.OK,
+                            message=t("Semantic index for '{name}' is ready and current.", name=name))
+    if state == key_probe.SEMANTIC_NOT_INSTALLED:
+        return CheckOutcome(
+            id=id_, severity=Severity.WARN,
+            message=t("Semantic search is not installed for '{name}'.", name=name),
+            action=t("To add it, install the Hybrid RAG add-on on the server and run 'nexgen deploy vault-mcp'."),
+        )
+    if state == key_probe.SEMANTIC_BROKEN:
+        return CheckOutcome(
+            id=id_, severity=Severity.BROKEN,
+            message=t("Semantic index for '{name}' is missing or stale ({detail}).", name=name, detail=detail),
+            action=t("On the server, run 'nexgen deploy vault-mcp' and check the semantic add-on for this space."),
+        )
+    return None
+
+
 def _resolved_anywhere(renderer) -> dict[str, dict]:
     """Every server some CLI of this machine is given, resolved once."""
     resolved: dict[str, dict] = {}
@@ -230,6 +256,14 @@ def check_mcp_reachability(
             answer, status = keys[name]
             command = _key_command(manifest_path, name, _bearer_name(resolved[name]))
             outcomes.append(_key_outcome(name, status, answer, command))
+            if answer == key_probe.ACCEPTED:
+                variable = _bearer_name(resolved[name])
+                key = os.environ.get(variable) or renderer.deposit.get(variable) if variable else None
+                if key:
+                    state, detail = key_probe.semantic_index(str(resolved[name]["url"]), str(key), timeout)
+                    outcome = _semantic_outcome(name, state, detail)
+                    if outcome is not None:
+                        outcomes.append(outcome)
         elif severity == Severity.OK:
             outcomes.append(CheckOutcome(
                 id=id_, severity=Severity.OK,

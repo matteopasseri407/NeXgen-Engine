@@ -123,6 +123,8 @@ def _settings(vault: Path, monkeypatch: pytest.MonkeyPatch, **env: str) -> Setti
         "WRITE_EXCLUDE_PATH_PREFIXES",
         "SEMANTIC_ENABLED",
         "SEMANTIC_URL",
+        "SEMANTIC_TOKEN",
+        "VAULT_SPACE_NAME",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("VAULT_ROOT", str(vault))
@@ -370,6 +372,37 @@ def test_semantic_search_drops_hidden_hits_and_every_field_the_sidecar_adds(tmp_
     assert everything == SEMANTIC_ANSWER  # no spaces involved, no change for the legacy client
 
 
+def test_a_semantic_call_carries_the_space_secret_and_no_caller_identity(tmp_path, monkeypatch):
+    """The sidecar cannot verify a machine name, so the server sends its own secret instead of a claim."""
+    from vault_mcp_server import server as server_module
+
+    seen: dict[str, Any] = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b'{"results": []}'
+
+    def fake_urlopen(request, timeout=0, **_kwargs):
+        seen["request"] = request
+        return Reply()
+
+    monkeypatch.setattr(server_module.urllib.request, "urlopen", fake_urlopen)
+    settings = _settings(_company_vault(tmp_path), monkeypatch, SEMANTIC_ENABLED="true",
+                         SEMANTIC_URL="http://sidecar.invalid", SEMANTIC_TOKEN="space-secret")
+
+    server_module._call_semantic(settings, "q", 5)
+
+    headers = {name.lower(): value for name, value in seen["request"].header_items()}
+    assert headers.get("authorization") == "Bearer space-secret"
+    assert "x-vault-computer" not in headers
+
+
 def test_semantic_search_refuses_an_answer_of_an_unexpected_shape_for_a_restricted_client(tmp_path, monkeypatch):
     from vault_mcp_server import server as server_module
 
@@ -379,6 +412,43 @@ def test_semantic_search_refuses_an_answer_of_an_unexpected_shape_for_a_restrict
     answer = _data(_call(server, STAFF, "semantic_search", {"query": "q"}))
     assert answer["error"] == "semantic_unavailable"
     _assert_nothing_hidden(answer)
+
+
+def test_semantic_status_reports_only_the_index_health_fields(tmp_path, monkeypatch):
+    from vault_mcp_server import server as server_module
+
+    health = {"status": "ok", "index_ready": True, "index_fresh": True, "files": 4, "chunks": 7,
+              "built_at": "2026-12-11T00:00:00Z", "source_updated_at": "2026-12-10T00:00:00Z", "query": "never"}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return json.dumps(health).encode("utf-8")
+
+    monkeypatch.setattr(server_module.urllib.request, "urlopen", lambda *_args, **_kwargs: Reply())
+    server = _server(_settings(_company_vault(tmp_path), monkeypatch, SEMANTIC_ENABLED="true",
+                               SEMANTIC_URL="http://sidecar.invalid", VAULT_SPACE_NAME="common"))
+
+    result = _data(_call(server, STAFF, "semantic_status"))
+
+    assert result["index_ready"] is True and result["index_fresh"] is True
+    assert "query" not in result
+
+
+def test_a_company_space_without_the_addon_exposes_missing_index_status_only(tmp_path, monkeypatch):
+    settings = _settings(_company_vault(tmp_path), monkeypatch, VAULT_SPACE_NAME="administration")
+    server = _server(settings)
+
+    offered = {tool.name for tool in asyncio.run(server.list_tools())}
+    status = _data(_call(server, STAFF, "semantic_status"))
+
+    assert "semantic_status" in offered and "semantic_search" not in offered
+    assert status["error"] == "semantic_unavailable"
 
 
 def test_create_note_is_refused_outside_the_writable_spaces_and_allowed_inside(company):
@@ -467,12 +537,13 @@ def test_every_tool_the_server_offers_has_an_isolation_test_in_this_file(company
     """A tool added later without a test here must fail this one, not slip past the filter unnoticed."""
     covered = {
         "get_start_here", "read_note", "search_notes", "list_related", "map_overview", "recent_activity",
-        "semantic_search", "create_note", "append_note", "update_note", "update_section",
+        "semantic_search", "semantic_status", "create_note", "append_note", "update_note", "update_section",
     }
     from vault_mcp_server import server as server_module
 
     monkeypatch.setattr(server_module, "_call_semantic", lambda *_: {"results": []})
-    settings = _settings(_company_vault(tmp_path / "again"), monkeypatch, SEMANTIC_ENABLED="true", SEMANTIC_URL="http://sidecar.invalid")
+    settings = _settings(_company_vault(tmp_path / "again"), monkeypatch, SEMANTIC_ENABLED="true",
+                         SEMANTIC_URL="http://sidecar.invalid", VAULT_SPACE_NAME="common")
     offered = {tool.name for tool in asyncio.run(_server(settings).list_tools())}
     assert offered == covered
 

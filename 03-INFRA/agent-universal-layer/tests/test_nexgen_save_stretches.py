@@ -79,14 +79,14 @@ def test_a_write_starts_the_count_and_the_reminders_again(chat):
 
 
 def test_each_stretch_has_its_own_four_reminders(chat):
-    assert [chat.asked(*[CALL] * n) for n in (15, 30, 30, 30, 30)] == [True, True, True, True, False]
+    assert [chat.asked(*[CALL] * n) for n in (15, 40, 40, 40, 40)] == [True, True, True, True, False]
     chat.add(_write("w1"))
-    assert [chat.asked(*[CALL] * n) for n in (15, 30)] == [True, True]
+    assert [chat.asked(*[CALL] * n) for n in (15, 40)] == [True, True]
 
 
 def test_a_write_that_failed_starts_nothing_again(chat):
     assert chat.asked(*[CALL] * 15) is True
-    assert chat.asked(_write("w1"), _failure("w1"), *[CALL] * 28) is False  # 44 since the start, no new stretch
+    assert chat.asked(_write("w1"), _failure("w1"), *[CALL] * 38) is False  # 54 since the start, no new stretch
     assert chat.asked(CALL) is True
 
 

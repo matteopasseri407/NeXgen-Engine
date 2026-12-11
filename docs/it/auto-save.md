@@ -24,7 +24,8 @@ vale la pena salvare resta il modello: nessun gancio chiama un modello, e un gan
 | La sessione comincia | L'assistente riceve un breve riepilogo dal Vault (Claude Code, Antigravity, DeepSeek Harness). |
 | La conversazione viene accorciata | A Claude Code si dice di elencare nel riassunto ciò che non è salvato, e di salvare subito dopo. OpenCode chiede al riassunto lo stesso elenco. Codex mostra prima una riga a schermo. |
 | Il primo turno che finisce dopo un riassunto | Claude Code e Codex: se dal riassunto non è stato scritto niente nel Vault, il turno viene trattenuto una volta e si chiede di salvare, oppure di dire in una riga che non c'è niente da salvare. Mai mentre un gancio sta già trattenendo il turno. |
-| Finisce un turno | Dopo almeno 15 chiamate a strumenti dall'ultima scrittura riuscita nel Vault (o dall'inizio) si chiede di salvare; di nuovo ogni altre 30 chiamate, al massimo 4 volte. Ogni scrittura riuscita fa ripartire il conteggio e le 4 volte. |
+| Finisce un turno | Dopo almeno 40 chiamate a strumenti dall'ultima scrittura riuscita nel Vault (o dall'inizio) si chiede di salvare; di nuovo ogni altre 40 chiamate, al massimo 4 volte. Ogni scrittura riuscita fa ripartire il conteggio e le 4 volte. |
+| Chat di un bot Orca o sessione worker | Nessun promemoria di salvataggio alla fine del turno o dopo un riassunto. La chat del bot si riconosce da `bot.json` e `SOUL.md` nella cartella di lavoro; il worker dai marcatori Orca `ORCA_STRUCTURED_SESSION` o `ORCA_AGENT_SESSION_ID`. |
 
 Ogni promemoria è una frase breve che comincia con `NeXgen:`, nella lingua del motore (italiano o inglese); che cosa
 conta come fatto durevole resta nelle regole e nella skill `vault-save`. Le frasi le scrive `nexgen sync` nel file di
@@ -34,7 +35,7 @@ la puoi leggere, e per il riassunto stampa anche una sua riga con il comando del
 
 | Assistente | Inizio | Prima dell'accorciamento | Fine | Provato con il programma vero |
 |---|---|---|---|---|
-| Claude Code | sì, in una sessione ripresa e dopo un riassunto | sì (istruzioni per il riassunto) | sì | l'inizio di una sessione ripresa e la fine; attorno a un riassunto non abbiamo ancora visto niente |
+| Claude Code | sì, in una sessione ripresa e dopo un riassunto | sì (istruzioni per il riassunto) | sì | l'inizio di una sessione ripresa e la fine; non è stata provata una sessione vera di bot o worker |
 | Codex | no | il messaggio arriva a schermo, non al modello | sì (accetta i nuovi hook una volta in `/hooks`) | la fine |
 | OpenCode | non ha l'hook | sì (lo legge solo la richiesta di riassunto) | sì (il promemoria è un'istruzione di sessione, letta al passo successivo) | il gancio del riassunto scatta; la fine del turno e l'elenco nel riassunto non sono provati con un modello vero |
 | Antigravity | sì, in una sessione nuova e in una ripresa con `--conversation` | non ha l'hook | sì | l'inizio e la fine |
@@ -90,7 +91,7 @@ di OpenCode.
 
 `nexgen doctor` ha una riga per questo: acceso o spento, e quali promemoria ha ogni assistente. Esegue anche ogni script una volta, con un evento che non cambia niente, e segnala quello mancante o rotto. Per spegnerli tutti,
 scrivi `save_reminders: false` nel tuo Vault, in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`; il prossimo `nexgen sync`
-toglie solo ciò che aveva aggiunto il motore. `save_reminder_tool_calls` nello stesso file cambia il 15.
+toglie solo ciò che aveva aggiunto il motore. `save_reminder_tool_calls` nello stesso file cambia il 40.
 
 ## Un'installazione esistente
 

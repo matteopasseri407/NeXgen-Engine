@@ -1,0 +1,184 @@
+"""What one tidy pass may touch, and where the model that judges it comes from.
+
+One job: read `<Vault>/03-INFRA/agent-universal-layer/vault-tidy.yaml` into a
+frozen value object with conservative defaults, so the command carries neither a
+vendor nor a person's folder name in code. A missing file is not an error: the
+defaults are the contract.
+
+Environment:
+  NEXGEN_TIDY_CONFIG   another config file (an absolute path, or `~`).
+"""
+from __future__ import annotations
+
+import os
+import shlex
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from nexgen_core.errors import NexgenError
+from nexgen_core.vault.groom import resolve_archive_root
+
+CONFIG_REL = "03-INFRA/agent-universal-layer/vault-tidy.yaml"
+MODES = ("applica", "proponi")
+DEFAULT_EXCLUDE_FOLDERS = (
+    "99-secrets", "secret", "secrets", "finance", "finances", "identity",
+    "identity-documents", "mail", "email",
+)
+DEFAULT_EXCLUDE_PREFIXES = (
+    "03-INFRA/agent-universal-layer/",
+    "03-INFRA/vault-grooming-playbook.md",
+    "99-INDEX/",
+)
+DEFAULT_EXCLUDE_TAGS = ("secret", "secrets", "finance", "finances", "identity", "identity-documents", "mail")
+DEFAULT_PROMOTE_FOLDER = "01-NOTES"
+DEFAULT_MAX_OPERATIONS = 20
+DEFAULT_MAX_NOTES = 25
+DEFAULT_MAX_ROWS = 40
+DEFAULT_FIRST_RUN_DAYS = 7
+DEFAULT_MODEL_TIMEOUT = 300
+ROW_REMOVAL_DENOMINATOR = 5
+
+
+class TidyConfigError(NexgenError, ValueError):
+    """The tidy configuration cannot be used as written."""
+
+
+@dataclass(frozen=True)
+class TidyConfig:
+    """One pass's boundaries. Everything a person may want to change is here."""
+
+    mode: str = "applica"
+    model_command: tuple[str, ...] = ()
+    model_timeout: int = DEFAULT_MODEL_TIMEOUT
+    promote_folder: str = DEFAULT_PROMOTE_FOLDER
+    archive_root: str = ""
+    exclude_folders: tuple[str, ...] = DEFAULT_EXCLUDE_FOLDERS
+    exclude_prefixes: tuple[str, ...] = DEFAULT_EXCLUDE_PREFIXES
+    exclude_tags: tuple[str, ...] = DEFAULT_EXCLUDE_TAGS
+    exclude_bots: tuple[str, ...] = field(default_factory=tuple)
+    max_operations: int = DEFAULT_MAX_OPERATIONS
+    max_notes: int = DEFAULT_MAX_NOTES
+    max_rows: int = DEFAULT_MAX_ROWS
+    first_run_days: int = DEFAULT_FIRST_RUN_DAYS
+    bots_root: str = ""
+
+
+def _text(value: Any, default: str) -> str:
+    """A non-empty string, or the default when the value is missing or blank."""
+    if value is None:
+        return default
+    text = str(value).strip()
+    return text or default
+
+
+def _positive(value: Any, default: int, name: str) -> int:
+    """An integer of at least one; every limit has to leave one operation possible."""
+    if value is None:
+        return default
+    try:
+        number = int(value)
+    except (TypeError, ValueError) as exc:
+        raise TidyConfigError(f"{name} must be an integer, got {value!r}") from exc
+    if number < 1:
+        raise TidyConfigError(f"{name} must be at least 1, got {number}")
+    return number
+
+
+def _names(value: Any, default: tuple[str, ...]) -> tuple[str, ...]:
+    """A list of names, lowercased and without empty entries."""
+    if value is None:
+        return default
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, (list, tuple)):
+        raise TidyConfigError(f"expected a list of names, got {value!r}")
+    return tuple(str(item).strip().lower() for item in value if str(item).strip())
+
+
+def _command(value: Any) -> tuple[str, ...]:
+    """The model command as an argument list; a plain string is split like a shell would."""
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        parts = shlex.split(value)
+    elif isinstance(value, (list, tuple)):
+        parts = [str(part) for part in value]
+    else:
+        raise TidyConfigError(f"model.command must be a list or a string, got {value!r}")
+    return tuple(part for part in parts if part)
+
+
+def _relative(value: str, name: str) -> str:
+    """A Vault-relative folder: no absolute path and no way out of the Vault."""
+    path = Path(value.replace("\\", "/"))
+    if path.is_absolute() or ".." in path.parts:
+        raise TidyConfigError(f"{name} must stay inside the Vault, got {value!r}")
+    return path.as_posix().strip("/")
+
+
+def _mapping(value: Any, name: str) -> Mapping[str, Any]:
+    """A nested section, or an empty one when it was not written."""
+    if value is None:
+        return {}
+    if not isinstance(value, Mapping):
+        raise TidyConfigError(f"{name} must be a mapping, got {type(value).__name__}")
+    return value
+
+
+def from_mapping(data: Mapping[str, Any], vault: Path) -> TidyConfig:
+    """Build the config from the YAML mapping, applying the defaults to what is absent."""
+    model = _mapping(data.get("model"), "model")
+    exclude = _mapping(data.get("exclude"), "exclude")
+    limits = _mapping(data.get("limits"), "limits")
+    mode = _text(data.get("mode"), "applica").lower()
+    if mode not in MODES:
+        raise TidyConfigError(f"mode must be one of {', '.join(MODES)}, got {mode!r}")
+    archive_root = _text(data.get("archive_root"), "")
+    if archive_root:
+        archive_root = _relative(archive_root, "archive_root")
+    else:
+        archive_root = resolve_archive_root(vault)
+    return TidyConfig(
+        mode=mode,
+        model_command=_command(model.get("command")),
+        model_timeout=_positive(model.get("timeout_seconds"), DEFAULT_MODEL_TIMEOUT, "model.timeout_seconds"),
+        promote_folder=_relative(_text(data.get("promote_folder"), DEFAULT_PROMOTE_FOLDER), "promote_folder"),
+        archive_root=archive_root,
+        exclude_folders=_names(exclude.get("folders"), DEFAULT_EXCLUDE_FOLDERS),
+        exclude_prefixes=_names(exclude.get("prefixes"), DEFAULT_EXCLUDE_PREFIXES),
+        exclude_tags=_names(exclude.get("tags"), DEFAULT_EXCLUDE_TAGS),
+        exclude_bots=_names(exclude.get("bots"), ()),
+        max_operations=_positive(limits.get("operations"), DEFAULT_MAX_OPERATIONS, "limits.operations"),
+        max_notes=_positive(limits.get("notes"), DEFAULT_MAX_NOTES, "limits.notes"),
+        max_rows=_positive(limits.get("rows"), DEFAULT_MAX_ROWS, "limits.rows"),
+        first_run_days=_positive(limits.get("first_run_days"), DEFAULT_FIRST_RUN_DAYS, "limits.first_run_days"),
+        bots_root=_text(data.get("bots_root"), ""),
+    )
+
+
+def config_path(vault: Path, override: str | None = None) -> Path:
+    """The file to read: an explicit path, the environment's, or the Vault's own."""
+    chosen = override or os.environ.get("NEXGEN_TIDY_CONFIG")
+    if chosen:
+        return Path(chosen).expanduser()
+    return vault / CONFIG_REL
+
+
+def load(vault: Path, override: str | None = None) -> TidyConfig:
+    """Read the config, or return the defaults when the file was never written."""
+    path = config_path(vault, override)
+    if not path.is_file():
+        return from_mapping({}, vault)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        raise TidyConfigError(f"Could not read {path}: {exc}") from exc
+    if data is None:
+        return from_mapping({}, vault)
+    if not isinstance(data, Mapping):
+        raise TidyConfigError(f"The root of {path} must be a mapping")
+    return from_mapping(data, vault)
