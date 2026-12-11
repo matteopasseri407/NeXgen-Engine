@@ -47,9 +47,12 @@ Do not touch:
 
 ### Task
 
+0. Before changing anything, build the way to verify this work: a test that reproduces the bug, a baseline number, a
+   before screenshot, logs at the key points. Run it and report this starting result.
 1. Gather narrow evidence.
 2. Produce the requested analysis or patch.
-3. Run only the listed verification commands.
+3. Run only the listed verification commands, re-running the check after every attempt, not only at the end, and
+   report before and after.
 4. Return concise findings, not raw logs.
 
 ### Verification
@@ -60,6 +63,9 @@ Commands allowed:
 # fill with exact commands
 ```
 
+The first run is the baseline, taken before any change. Never report better, faster or fixed without a measurement
+taken before the change; if none was taken, say so and measure what you can now.
+
 ### Output Format
 
 Return:
@@ -67,7 +73,7 @@ Return:
 - Result:
 - Files touched:
 - Commands run:
-- Verification result:
+- Verification result (before and after):
 - Risks/uncertainty:
 - Recommended frontier review points:
 
@@ -77,6 +83,8 @@ Return:
 - Do not read whole trees unless explicitly asked.
 - Stop and report if the task becomes ambiguous, risky, secret-sensitive, or requires irreversible changes.
 - If two attempts fail, stop and return evidence for frontier escalation.
+- The person's hints are suggestions, not constraints. A random debug print means the right observation tool is
+  missing: stop and build one.
 
 ## Execution Recipes
 

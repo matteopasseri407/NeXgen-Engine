@@ -18,9 +18,12 @@ beside the MCP manifest, and "Model team" in `99-INDEX/USER-PROFILE.md`.
 4. **Sensitive data.** Secrets never reach an external model. Finances, identity documents and mail go only to a
    trusted paid provider or a local model, never to a free model that trains on content, with no reserve on an
    untrusted lane: skip the run instead.
-5. **Brief.** One bounded task, the context it needs, the output you want
-   (`03-INFRA/agent-universal-layer/templates/cheap-model-handoff.md`). It drafts, you write to the Vault. It tests
-   only the files it touched, with at most 2 processes.
+5. **Brief, eyes first.** One bounded task, the context it needs, the output you want
+   (`03-INFRA/agent-universal-layer/templates/cheap-model-handoff.md`). Before it changes anything the worker builds
+   its own way to see the result, shows that starting result, and re-runs the check after every attempt, reporting
+   before and after. The person's hints go in as suggestions, not constraints; random debug prints mean it lacks the
+   right observation tool, so stop it and have it build one. It drafts, you write to the Vault. It tests only the
+   files it touched, with at most 2 processes.
 6. **Accept on evidence,** not on the worker's word: check results, the diff, commit signatures.
 7. **Batches** with no tools (translate, extract, classify, sweep logs) go to a cheap direct API
    (`03-INFRA/batch-vs-go-routing.md`). Ask before an expensive crawl or a long run.
