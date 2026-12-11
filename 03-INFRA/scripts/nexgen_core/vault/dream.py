@@ -19,7 +19,7 @@ from nexgen_core.vault import dream_apply, dream_diary, dream_light, promote, pr
 from nexgen_core.vault.dream_config import DreamConfig, load
 from nexgen_core.vault.dream_ops import DreamReplyError, Operation, parse_reply, plan
 from nexgen_core.vault.dream_prompt import build_prompt
-from nexgen_core.vault.dream_sources import Collected, collect, corroborated_facts, memory_fact_key
+from nexgen_core.vault.dream_sources import Collected, collect
 from nexgen_core.vault.dream_state import STATE_FILE, load_state, next_state, save_state
 from nexgen_core.vault.git_utils import git
 
@@ -51,7 +51,8 @@ def check(*, vault: Path, home: Path, base_state: Path, config: DreamConfig,
     """Return zero when Dreaming is configured and has something to review."""
     from nexgen_core.cli.machine_out import emit
 
-    collected = collect(vault, home, config, load_state(base_state / STATE_FILE)) if config.model_command else Collected()
+    collected = (collect(vault, home, config, load_state(base_state / STATE_FILE), include_related=False)
+                 if config.model_command else Collected())
     if as_json:
         emit({"ok": True, "changed": collected.has_work, "enabled": bool(config.model_command),
               "rows": len(collected.rows), "notes": len(collected.notes)})
@@ -67,7 +68,7 @@ def _review(vault: Path, collected: Collected, config: DreamConfig, date: str,
             ask: Callable[[str], str]) -> tuple[list[Operation], str]:
     """Plan deterministic changes first, and send only open decisions to the model."""
     light = dream_light.entries(collected)
-    operations = plan(light, collected, vault, config, date, light_count=len(light))
+    operations = plan(light, collected, vault, config, date)
     remaining = dream_light.remaining(collected, operations)
     if not remaining.has_work:
         return operations, ""
@@ -75,7 +76,7 @@ def _review(vault: Path, collected: Collected, config: DreamConfig, date: str,
         entries = parse_reply(ask(build_prompt(remaining, config)))
     except (DreamModelError, DreamReplyError) as exc:
         return operations, t("The model could not finish the review ({error}).", error=exc)
-    return plan(light + entries, collected, vault, config, date, light_count=len(light)), ""
+    return plan(entries, remaining, vault, config, date, previous=operations), ""
 
 
 def _save_plan(vault: Path, state: Path, stamp: str, base: str, branch: str,
@@ -87,21 +88,7 @@ def _save_plan(vault: Path, state: Path, stamp: str, base: str, branch: str,
                           log=state / "diary" / "latest", timestamp=stamp)
 
 
-def _check_promotion_evidence(operations: list[Operation], home: Path, config: DreamConfig) -> bool:
-    """Recheck promotions when an older plan is approved or memory changed during review."""
-    promotions = [op for op in operations if op.status == "valid" and op.kind == "promuovi"]
-    if config.min_bots == 1 or not promotions:
-        return False
-    supported = corroborated_facts(home, config)
-    refused = False
-    for op in promotions:
-        if op.payload["memory_kind"] != "row" or memory_fact_key(op.payload["row_text"]) not in supported:
-            op.status, op.reason = "invalid", t("Too few bots independently recorded this fact.")
-            refused = True
-    return refused
-
-
-def _apply_saved(vault: Path, home: Path, state: Path, config: DreamConfig, stamp: str, proposal_id: str,
+def _apply_saved(vault: Path, state: Path, stamp: str, proposal_id: str,
                  *, require_original_head: bool = False) -> tuple[dict, list[Operation], int]:
     """A later yes can apply unchanged notes even if unrelated notes have since changed."""
     def refuse(message):
@@ -109,29 +96,29 @@ def _apply_saved(vault: Path, home: Path, state: Path, config: DreamConfig, stam
 
     proposal = proposals.load_for_vault(state, vault, proposal_id, refuse)
     tranche = json.loads(proposal.tranche)
-    operations = [Operation(**item) for item in tranche["operations"]]
+    # Older proposals recorded an Orca removal outcome which is no longer used.
+    operations = [Operation(**{key: value for key, value in item.items() if key != "memory"})
+                  for item in tranche["operations"]]
     base = proposals.clean_head(vault)
     branch = git(vault, "rev-parse", "--abbrev-ref", "HEAD").strip() if base else ""
     if not base:
         raise proposals.ProposalError(t("Commit or stash the Vault's changes before applying Dreaming."))
     if branch != tranche["branch"] or branch == "HEAD" or (require_original_head and base != proposal.head):
         raise proposals.ProposalError(t("The Vault changed during Dreaming."))
-    refused = _check_promotion_evidence(operations, home, config)
     ledger = state / "proposals" / f"{proposal_id}.json"
     record, code = dream_apply.apply(vault, state, ledger, f"{stamp}-{proposal_id[-12:]}", base, branch, operations)
     if not record.get("promoted"):
         for op in operations:
             if op.status == "valid":
                 op.status, op.reason = "failed", t("The promotion was blocked.")
-    return record, operations, code or int(refused and not record.get("promoted"))
+    return record, operations, code
 
 
-def _result(vault: Path, home: Path, state: Path, config: DreamConfig, stamp: str, proposal_id: str,
+def _result(vault: Path, state: Path, stamp: str, proposal_id: str,
             *, automatic: bool = False) -> tuple[dict, list[Operation], int]:
     """Turn promotion results into a diary entry even when approval was refused."""
     try:
-        record, operations, code = _apply_saved(vault, home, state, config, stamp, proposal_id,
-                                                require_original_head=automatic)
+        record, operations, code = _apply_saved(vault, state, stamp, proposal_id, require_original_head=automatic)
     except (NexgenError, OSError, subprocess.SubprocessError, ValueError) as exc:
         return {"error": str(exc)}, [], 1
     error = record.get("error") or record.get("blocked_reason")
@@ -157,7 +144,7 @@ def _pass(vault: Path, home: Path, base_state: Path, config: DreamConfig, mode: 
         proposal_id = _save_plan(vault, base_state, stamp, base, branch, operations)
         payload["proposal"] = proposal_id
         if mode == "applica":
-            result, applied, apply_code = _result(vault, home, base_state, config, stamp, proposal_id, automatic=True)
+            result, applied, apply_code = _result(vault, base_state, stamp, proposal_id, automatic=True)
             payload.update(result)
             if not applied and apply_code:
                 for op in operations:
@@ -189,7 +176,7 @@ def run(*, vault: Path, home: Path, base_state: Path, config: DreamConfig,
             raise proposals.ProposalError(t("Dreaming state must be outside the Vault."))
         with HostLock(lock_path=base_state / "dream.lock", timeout=1, command_name="vault dream"):
             if proposal:
-                payload, operations, code = _result(vault, home, base_state, config, stamp, proposal)
+                payload, operations, code = _result(vault, base_state, stamp, proposal)
                 payload.update(mode="applica", proposal=proposal)
             else:
                 payload, operations, code = _pass(vault, home, base_state, config, mode or config.mode, now,

@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.13] - 2026-12-11
+
+### Changed
+
+- Dreaming compares memory candidates with relevant Vault passages and can append new facts to existing notes or propose a new note. Bot memory stays read-only and promotions no longer depend on a minimum author count.
+
 ## [4.1.12] - 2026-12-11
 
 ### Changed

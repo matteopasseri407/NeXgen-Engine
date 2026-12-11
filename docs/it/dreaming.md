@@ -4,11 +4,11 @@
 
 Dreaming passa in rassegna le note del Vault e la memoria dei bot.
 Controlla le note cambiate e, a rotazione, un gruppo di note vecchie, dieci per volta con le impostazioni iniziali.
-Ripara i collegamenti con una destinazione certa e prepara una sola nota per i fatti identici salvati da più bot.
-Quando una decisione richiede giudizio, il modello configurato riceve una selezione di estratti e restituisce un piano.
-I fatti registrati da più bot appaiono per primi, anche se cambiano date, maiuscole o punteggiatura.
-Con le impostazioni iniziali Dreaming propone un fatto per la promozione solo dopo che due bot diversi lo hanno registrato.
-Con `promote.min_bots: 1` entrano anche i fatti di un solo bot e le sue note per argomento.
+Ripara i collegamenti con una destinazione certa prima di consultare il modello.
+Per ogni fatto candidato cerca i passaggi pertinenti in un massimo di tre note simili del Vault.
+Il modello giudica il fatto nel merito e propone di aggiungerlo a una nota esistente, creare una nota per un argomento nuovo oppure lasciarlo com'è.
+Le righe identiche compaiono una volta sola con l'elenco degli autori.
+La memoria dei bot è in sola lettura. Dreaming copia i fatti approvati nel Vault e lascia gli originali al loro posto.
 Le cartelle e le etichette sensibili sono escluse dalla richiesta al modello.
 
 ## Configurazione
@@ -27,8 +27,8 @@ Se la lista è vuota, Dreaming resta spento.
 Quando configuri un comando, `nexgen doctor` controlla che l'eseguibile sia disponibile.
 
 Il valore iniziale `proponi` salva le proposte e aspetta una conferma.
-Attiva `mode: applica` su **un solo computer per Vault**, quello che ospita la copia scrivibile.
-Se più computer condividono la configurazione, seleziona `applica` solo lì con un file locale o con `NEXGEN_DREAM_CONFIG`.
+Se più computer condividono il Vault, attiva Dreaming **su uno solo**, quello che ospita la copia scrivibile.
+Se la configurazione del Vault è condivisa, usa un file locale o `NEXGEN_DREAM_CONFIG`.
 Il ruolo Automations propone un controllo notturno e avvia Dreaming solo quando trova lavoro.
 
 | Comando | Comportamento |
@@ -42,6 +42,7 @@ Il ruolo Automations propone un controllo notturno e avvia Dreaming solo quando 
 Aggiungi `--json` per leggere il risultato da un altro programma.
 Il diario e le proposte restano nella cartella di stato locale del motore sotto `dreaming/`.
 Con `limits.backlog_notes` regoli la rotazione, con `limits.notes` il numero di note cambiate e con `limits.operations` e `limits.rows` i limiti di lavoro e di lettura della memoria.
+Il limite iniziale è di venti candidati dalla memoria per passata.
 Puoi scegliere le cartelle di destinazione con `archive_root` e `promote_folder` e le esclusioni con `exclude.folders`, `exclude.prefixes`, `exclude.tags` e `exclude.bots`.
 
 ## Come applica le modifiche
@@ -51,5 +52,4 @@ Controlla che la copia sia pulita, la storia lineare e i file modificati quelli 
 Dreaming rifiuta lo spostamento di note che ricevono collegamenti e le modifiche che creerebbero collegamenti rotti.
 Quando la pubblicazione è configurata, Dreaming invia al remoto del Vault i commit verificati senza riscrivere la storia, poi fa avanzare il Vault locale se il ramo e i file di lavoro coincidono ancora con il punto di partenza.
 Con `GROOM_NOPUSH=1` i commit verificati restano locali.
-Solo dopo la promozione locale Dreaming chiede a Orca di togliere la riga promossa dalla memoria del bot, entro il limite della passata.
-Il diario segnala se Orca non ha confermato la rimozione.
+Quando aggiunge un fatto a una nota esistente, Dreaming accoda una riga con la data e i bot autori.

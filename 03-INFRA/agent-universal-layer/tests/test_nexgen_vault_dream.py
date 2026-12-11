@@ -10,10 +10,8 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -25,7 +23,7 @@ from nexgen_core.cli import build_parser  # noqa: E402 - sys.path shim for clone
 from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.dreaming import check_dreaming  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.vault import audit, dream, dream_apply, dream_diary, gate  # noqa: E402
+from nexgen_core.vault import audit, dream, dream_diary, gate, proposals  # noqa: E402
 from nexgen_core.vault.dream_config import DreamConfig, DreamConfigError, load  # noqa: E402
 from nexgen_core.vault.dream_ops import plan  # noqa: E402
 from nexgen_core.vault.dream_sources import DreamState, collect, digest  # noqa: E402
@@ -86,7 +84,7 @@ def memory(home: Path, rows: list[str], bot: str = "alpha") -> Path:
 
 def config(**extra) -> DreamConfig:
     values = {"archive_root": "99-ARCHIVE", "promote_folder": "01-NOTES",
-              "model_command": (sys.executable,), "min_bots": 1}
+              "model_command": (sys.executable,)}
     values.update(extra)
     return DreamConfig(**values)
 
@@ -130,57 +128,50 @@ def test_check_sees_a_new_bot_row(tmp_path):
                       output=lambda _l: None) == 0
 
 
-def test_promotion_waits_for_a_second_bot_without_marking_the_fact_seen(tmp_path):
+def test_identical_rows_become_one_candidate_with_both_authors_and_are_seen(tmp_path):
     vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
-    cfg = replace(load(vault), model_command=(sys.executable,))
     fact = "The handoff is documented."
     memory(home, [fact, fact])
-    assert collected_now(vault, home, cfg).rows == []
-    assert apply_reply(vault, home, state, cfg, [{"op": "promuovi", "ref": "m1"}]) == 0
-    assert dream_diary.read(state)["operations"][0]["status"] == "invalid"
+    memory(home, [fact], bot="beta")
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    assert len(collected.rows) == 1
+    assert collected.rows[0].authors == ("alpha", "beta")
+    assert "- m1 (alpha, beta): The handoff is documented." in dream.build_prompt(collected, cfg)
+    assert apply_reply(vault, home, state, cfg, []) == 0
+    assert dream_diary.read(state)["operations"] == []
     snapshot = dream.load_state(state / dream.STATE_FILE)
-    assert snapshot.rows["alpha/MEMORY.md"] == []
-    assert dream.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 1
-
-    memory(home, ["2026-12-11. The handoff is documented!"], bot="beta")
-    reviewed = collect(vault, home, cfg, snapshot, now=NOW).rows
-    assert {row.bot for row in reviewed} == {"alpha", "beta"}
-    assert {row.shared_bots for row in reviewed} == {2}
-    assert dream.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 0
+    assert snapshot.rows == {"alpha/MEMORY.md": [digest(fact)], "beta/MEMORY.md": [digest(fact)]}
+    assert collect(vault, home, cfg, snapshot, now=NOW).rows == []
 
 
-def test_one_bot_threshold_includes_topic_notes_and_single_rows(tmp_path):
+def test_obsolete_promotion_setting_is_ignored(tmp_path):
     vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
     bot_dir = memory(home, ["One fact."]).parent
     (bot_dir / "memory").mkdir()
     (bot_dir / "memory" / "topic.md").write_text("# A topic\n", encoding="utf-8")
-    assert collected_now(vault, home, load(vault)).rows == []
     override = tmp_path / "dream.yaml"
-    override.write_text("promote:\n  min_bots: 1\n", encoding="utf-8")
-    assert {item.kind for item in collected_now(vault, home, load(vault, str(override))).rows} == {"row", "note"}
     override.write_text("promote:\n  min_bots: 0\n", encoding="utf-8")
-    with pytest.raises(DreamConfigError, match="promote.min_bots"):
-        load(vault, str(override))
+    cfg = load(vault, str(override))
+    assert {item.kind for item in collected_now(vault, home, cfg).rows} == {"row", "note"}
+    assert cfg.max_rows == 20
 
 
-def test_saved_promotion_requires_current_corroboration(tmp_path, monkeypatch):
+def test_saved_append_refuses_a_changed_fingerprint(tmp_path, monkeypatch):
     vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
     memory(home, ["The handoff is documented."])
-    memory(home, ["2026-12-11. The handoff is documented!"], bot="beta")
-    cfg = replace(load(vault), model_command=(sys.executable,))
-    reply = [{"op": "promuovi", "ref": "m1", "title": "Handoff", "why": "Useful to both teams."}]
-    before = commits(vault)
+    cfg = config()
+    reply = [{"op": "append", "ref": "m1", "target": "v1", "text": "Handoff is ready.", "why": "Update status."}]
     assert apply_reply(vault, home, state, cfg, reply) == 0
     report = dream_diary.read(state)
-    assert report["operations"][0]["why"] == "Useful to both teams."
-
-    memory(home, [], bot="beta")
-    calls = fake_orca(monkeypatch, vault, before)
+    assert report["operations"][0]["why"] == "Update status."
+    commit_file(vault, "01-NOTES/seed.md", "# Seed\n\nEdited after the proposal.\n")
+    before = commits(vault)
     monkeypatch.setenv("GROOM_NOPUSH", "1")
     assert dream.run(vault=vault, home=home, base_state=state, config=cfg, proposal=report["proposal"]) == 1
-    assert dream_diary.read(state)["operations"][0]["reason"] == "Too few bots independently recorded this fact."
+    assert dream_diary.read(state)["operations"][0]["reason"] == "01-NOTES/seed.md changed after the proposal."
     assert commits(vault) == before
-    assert not calls
+    assert (vault / "01-NOTES/seed.md").read_text(encoding="utf-8").endswith("Edited after the proposal.\n")
 
 
 def test_check_clears_reported_memory_after_a_proposal(tmp_path):
@@ -459,7 +450,7 @@ def test_a_reply_that_is_not_a_json_array_is_refused(tmp_path):
 # --- limits ------------------------------------------------------------
 
 
-def test_at_most_one_fifth_of_the_rows_may_leave_memory(tmp_path):
+def test_promotions_are_bounded_by_the_operation_limit_only(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
     memory(home, [f"fact number {index}" for index in range(1, 6)])
@@ -469,7 +460,7 @@ def test_at_most_one_fifth_of_the_rows_may_leave_memory(tmp_path):
 
     operations = plan(entries, collected, vault, cfg, "2026-12-11")
 
-    assert [op.status for op in operations] == ["valid", "skipped", "skipped", "skipped", "skipped"]
+    assert [op.status for op in operations] == ["valid"] * 5
 
 
 def test_the_operation_limit_is_counted_over_valid_operations(tmp_path):
@@ -517,7 +508,8 @@ def test_propose_writes_a_report_and_changes_nothing(tmp_path):
 def test_proposal_can_be_applied_later_with_no_model(tmp_path, monkeypatch):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
-    memory(home, ["a durable fact"])
+    path = memory(home, ["a durable fact"])
+    original = path.read_bytes()
     state = tmp_path / "state"
     cfg = config()
     collected = collected_now(vault, home, cfg)
@@ -538,13 +530,17 @@ def test_proposal_can_be_applied_later_with_no_model(tmp_path, monkeypatch):
     assert "a durable fact" in (home / ".orca" / "bots" / "alpha" / "MEMORY.md").read_text(encoding="utf-8")
     assert report["proposal"] in output[0]
     monkeypatch.setenv("GROOM_NOPUSH", "1")
-    calls = fake_orca(monkeypatch, vault, before + 2, exit_code=1)
+    saved = proposals.load_for_vault(state, vault, report["proposal"])
+    legacy = json.loads(saved.tranche)
+    legacy["operations"][0]["memory"] = ""
+    legacy_id = proposals.save(state, vault=vault, head=saved.head, log=saved.log,
+                               tranche=json.dumps(legacy), timestamp=NOW.strftime("%Y%m%d-%H%M%S"))
     assert dream.run(vault=vault, home=home, base_state=state, config=config(model_command=()),
-                     proposal=report["proposal"], output=output.append) == 0
+                     proposal=legacy_id, output=output.append) == 0
     result = dream_diary.read(state)["operations"][0]
     assert result["status"] == "applied"
-    assert result["memory"] == "retained"
-    assert calls == [("alpha", "a durable fact")]
+    assert "memory" not in result
+    assert path.read_bytes() == original
 
 
 def test_apply_refuses_to_change_a_dirty_vault(tmp_path):
@@ -638,28 +634,24 @@ def test_the_command_is_registered_and_classified_as_a_write():
     assert "vault dream" not in help_text.render(parser)
 
 
-def fake_orca(monkeypatch, vault, expected_commits, *, exit_code=0):
-    """Capture the exact command and assert that the promotion is already visible."""
-    calls = []
+@pytest.fixture(autouse=True)
+def forbid_orca_subprocess(monkeypatch):
+    """Keep local bots out of this suite, including when it runs against an older revision."""
+    original = subprocess.run
 
-    def run(command, **_kwargs):
-        assert command[:4] == ["orca", "bot", "memory", "forget"]
-        assert command[4:6] == ["--environment", "local"]
-        assert command[6] == "--bot" and command[8] == "--fact"
-        assert commits(vault) == expected_commits
-        assert (vault / "99-INDEX/vault-cleanup-backlog.md").is_file()
-        calls.append((command[7], command[9]))
-        return SimpleNamespace(returncode=exit_code)
+    def checked(command, *args, **kwargs):
+        if isinstance(command, (list, tuple)) and command[0] == "orca":
+            pytest.fail("Dreaming tried to run Orca")
+        return original(command, *args, **kwargs)
 
-    monkeypatch.setattr(dream_apply, "subprocess", SimpleNamespace(
-        run=run, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired))
-    return calls
+    monkeypatch.setattr(subprocess, "run", checked)
 
 
 def test_dream_applies_four_operations_in_linear_history(tmp_path, monkeypatch):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
-    memory(home, ["a durable fact"])
+    path = memory(home, ["a durable fact"])
+    original = path.read_bytes()
     commit_file(vault, "01-NOTES/source.md", "# Source\n\nKeep this text.\n")
     commit_file(vault, "01-NOTES/finished.md", "# Finished\n\nKeep this too.\n")
     commit_file(vault, "01-NOTES/links.md", "# Links\n\n[[missing]]\n")
@@ -675,7 +667,6 @@ def test_dream_applies_four_operations_in_linear_history(tmp_path, monkeypatch):
     ]
     monkeypatch.setenv("GROOM_NOPUSH", "1")
     before = commits(vault)
-    calls = fake_orca(monkeypatch, vault, before + 5)
     assert apply_reply(vault, home, tmp_path / "state", cfg, reply) == 0
     assert commits(vault) - before == 5
     assert not _git(vault, "rev-list", "--min-parents=2", "HEAD").strip()
@@ -684,7 +675,7 @@ def test_dream_applies_four_operations_in_linear_history(tmp_path, monkeypatch):
     assert (vault / "99-ARCHIVE/01-NOTES/source.md").is_file()
     assert "[[seed]]" in (vault / "01-NOTES/links.md").read_text(encoding="utf-8")
     assert (vault / "01-NOTES/durable.md").is_file()
-    assert calls == [("alpha", "a durable fact")]
+    assert path.read_bytes() == original
     assert _git(vault, "status", "--porcelain").strip() == ""
 
 
@@ -694,7 +685,6 @@ def test_dream_refuses_a_move_during_the_model_pass(tmp_path, monkeypatch):
     memory(home, ["a durable fact"])
     before = commits(vault)
     monkeypatch.setenv("GROOM_NOPUSH", "1")
-    calls = fake_orca(monkeypatch, vault, before + 1)
 
     def ask(_prompt):
         commit_file(vault, "01-NOTES/concurrent.md", "# Concurrent\n")
@@ -704,7 +694,6 @@ def test_dream_refuses_a_move_during_the_model_pass(tmp_path, monkeypatch):
                     config=config(mode="applica"), ask=ask, now=NOW, output=lambda _l: None) == 1
     assert commits(vault) - before == 1
     assert not (vault / "01-NOTES/durable.md").exists()
-    assert not calls
 
 
 def test_saved_proposal_refuses_the_changed_note_and_applies_the_other(tmp_path, monkeypatch):
@@ -734,7 +723,6 @@ def test_real_vault_moving_after_clone_blocks_promotion(tmp_path, monkeypatch):
     prepare = gate.prepare_clone
     run_audit = audit.run_audit
     messages = []
-    calls = fake_orca(monkeypatch, vault, before + 1)
 
     def racing_clone(*args):
         clone = prepare(*args)
@@ -747,7 +735,6 @@ def test_real_vault_moving_after_clone_blocks_promotion(tmp_path, monkeypatch):
     monkeypatch.setenv("GROOM_NOPUSH", "1")
     reply = [{"op": "promuovi", "ref": "m1", "title": "Fact"}]
     assert apply_reply(vault, home, state, config(mode="applica"), reply) == 5
-    assert not calls
     assert commits(vault) - before == 1
     assert not (vault / "01-NOTES/fact.md").exists()
     assert not (vault / "99-INDEX/vault-cleanup-backlog.md").exists()
@@ -768,7 +755,7 @@ def test_archive_refuses_to_break_inbound_links(tmp_path, monkeypatch):
     assert "still link" in dream_diary.read(state)["operations"][0]["reason"]
 
 
-def test_backlog_rotates_old_notes_and_independent_bots_rank_first(tmp_path):
+def test_backlog_rotates_old_notes_and_row_limit_keeps_pending_inputs(tmp_path):
     vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
     cfg = config(backlog_notes=1, max_rows=1)
     old = (NOW - timedelta(days=30)).timestamp()
@@ -779,14 +766,14 @@ def test_backlog_rotates_old_notes_and_independent_bots_rank_first(tmp_path):
     memory(home, ["prefer clear labels!"], bot="beta")
     first = collected_now(vault, home, cfg)
     assert [note.rel for note in first.notes] == ["01-NOTES/older.md"]
-    assert first.rows[0].shared_bots == 2
-    assert "corroborated by 2 bots" in dream.build_prompt(first, cfg)
+    assert [row.text for row in first.rows] == ["one unrelated row"]
     state = dream.next_state(DreamState(), first, NOW.strftime("%Y%m%d-%H%M%S"))
     second = collect(vault, home, cfg, state, now=NOW + timedelta(days=1))
     assert [note.rel for note in second.notes] == ["01-NOTES/seed.md"]
+    assert [row.text for row in second.rows] == ["2026-01-01. Prefer clear labels."]
 
 
-def test_light_only_repairs_link_and_promotes_identical_rows_without_a_model(tmp_path, monkeypatch):
+def test_light_repairs_link_and_leaves_identical_rows_to_the_model(tmp_path, monkeypatch):
     vault, home, state = init_bare(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
     commit_file(vault, "01-NOTES/live.md", "# Live\n\n[[old/answer]]\n")
     commit_file(vault, "01-NOTES/answer.md", "# Answer\n")
@@ -802,12 +789,19 @@ def test_light_only_repairs_link_and_promotes_identical_rows_without_a_model(tmp
         rows={"alpha/MEMORY.md": [digest(row) for row in seen]}))
     monkeypatch.setenv("GROOM_NOPUSH", "1")
     before = commits(vault)
-    calls = fake_orca(monkeypatch, vault, before + 3)
+    prompts = []
+
+    def ask(prompt):
+        prompts.append(prompt)
+        return "[]"
+
     assert dream.run(vault=vault, home=home, base_state=state, config=cfg, now=NOW,
-                     ask=lambda _p: pytest.fail("light pass called the model")) == 0
-    assert commits(vault) - before == 3
+                     ask=ask) == 0
+    assert len(prompts) == 1 and "- m1 (alpha, beta): The answer is documented." in prompts[0]
+    assert commits(vault) - before == 2
     assert "[[01-NOTES/answer.md]]" in (vault / "01-NOTES/live.md").read_text(encoding="utf-8")
-    assert calls == [("alpha", "The answer is documented."), ("beta", "The answer is documented.")]
+    assert not (vault / "01-NOTES/the-answer-is-documented.md").exists()
+    assert dream.load_state(state / dream.STATE_FILE).rows["beta/MEMORY.md"] == [digest("The answer is documented.")]
 
 
 def test_dream_publication_uses_exact_audited_tip(tmp_path, monkeypatch):
@@ -833,11 +827,9 @@ def test_dream_push_refusal_preserves_local_vault_and_memory(tmp_path, monkeypat
     monkeypatch.setenv("KNOWLEDGE_VAULT_REMOTE", "origin")
     before = commits(vault)
     memory(home, ["A fact."])
-    calls = fake_orca(monkeypatch, vault, before)
     assert apply_reply(vault, home, state, config(mode="applica"),
                        [{"op": "promuovi", "ref": "m1", "title": "Fact"}]) == 1
     assert commits(vault) == before
-    assert not calls
     assert not (vault / "01-NOTES/fact.md").exists()
     assert not (vault / "99-INDEX/vault-cleanup-backlog.md").exists()
     assert _git(vault, "status", "--porcelain").strip() == ""
@@ -856,3 +848,60 @@ def test_last_renders_the_same_diary_as_text_and_json(tmp_path, monkeypatch, cap
     assert output.isascii()
     assert json.loads(output)["operations"][0]["status"] == "valid"
     assert json.loads(output)["operations"][0]["why"] == "È conclusa."
+
+
+def test_related_notes_show_the_relevant_passage_and_exclude_sensitive_notes(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    commit_file(vault, "01-NOTES/maintenance.md",
+                "# Maintenance\n\n" + "Irrelevant introduction. " * 25
+                + "\n\nThe kiln PID controller uses a thermocouple.\n")
+    commit_file(vault, "99-SECRETS/kiln.md", "# Kiln PID controller\nSensitive detail.\n")
+    commit_file(vault, "01-NOTES/private.md",
+                "---\ntags: [finance]\n---\n# Kiln PID controller\nPrivate detail.\n")
+    memory(home, ["The kiln PID controller needs calibration.", "Coriander seedlings germinated."])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    prompt = dream.build_prompt(collected, cfg)
+    memory_section = prompt.split("## Bot memory rows", 1)[1].split("## Vault notes", 1)[0]
+    relevant, unrelated = memory_section.split("- m2", 1)
+    assert "s1" in relevant and "01-NOTES/maintenance.md" in relevant and "Maintenance" in relevant
+    assert "The kiln PID controller uses a thermocouple." in relevant
+    assert "Irrelevant introduction." not in relevant
+    assert "Sensitive detail." not in prompt and "Private detail." not in prompt
+    assert "seedlings" in unrelated and "s1" not in unrelated
+
+
+def test_related_notes_limit_the_number_and_length_of_passages(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    for suffix in "abcd":
+        commit_file(vault, f"01-NOTES/{suffix}.md",
+                    "# Kiln\n\n" + "Unrelated preamble. " * 30 + "PID controller settings. " * 30)
+    memory(home, ["Kiln PID controller needs calibration."])
+    matches = collected_now(vault, home, config()).related["m1"]
+    assert [match.rel for match in matches] == [f"01-NOTES/{suffix}.md" for suffix in "abc"]
+    assert all(len(match.passage) <= 400 and "PID controller" in match.passage for match in matches)
+
+
+def test_append_uses_a_target_shown_under_the_fact(tmp_path, monkeypatch):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    rel = "01-NOTES/maintenance.md"
+    commit_file(vault, rel, "# Maintenance\n\nThe kiln PID controller uses a thermocouple.\n")
+    path = memory(home, ["The kiln PID controller needs calibration.", "Coriander seedlings germinated.",
+                         "The kiln thermocouple requires replacement."])
+    original = path.read_bytes()
+    cfg = config(mode="applica")
+    reply = [
+        {"op": "append", "ref": "m2", "target": "s1", "text": "Seedlings germinated."},
+        {"op": "aggiungi", "ref": "m1", "target": "s1", "text": "Calibration is due.", "why": "Update the kiln note."},
+        {"op": "append", "ref": "m3", "target": "s2", "text": "Replace the thermocouple."},
+    ]
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    before = commits(vault)
+    assert apply_reply(vault, home, state, cfg, reply) == 0
+    assert commits(vault) - before == 3
+    assert (vault / rel).read_text(encoding="utf-8").endswith(
+        f"- {NOW.date()} (alpha): Calibration is due.\n\n- {NOW.date()} (alpha): Replace the thermocouple.\n")
+    assert path.read_bytes() == original
+    report = dream_diary.read(state)
+    assert [op["status"] for op in report["operations"]] == ["invalid", "applied", "applied"]
+    assert _git(vault, "log", "-3", "--format=%s").count("Dreaming: aggiungi") == 2
