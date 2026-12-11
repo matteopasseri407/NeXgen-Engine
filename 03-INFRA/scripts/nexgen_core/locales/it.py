@@ -4202,4 +4202,43 @@ MESSAGES: dict[str, str] = {
         'ancora nessuna risposta',
     ', last start took {seconds} s':
         ', ultimo avvio in {seconds} s',
+    # --- Riordino notturno del Vault (nexgen_core/vault/tidy.py) --------------
+    'no model command is configured':
+        'nessun comando del modello è configurato',
+    'Report whether there is anything to tidy, without a model':
+        'Dice se c\'è qualcosa da riordinare, senza modello',
+    'Propose only, change nothing':
+        'Solo proposte, nessuna modifica',
+    "Read this config file instead of the Vault's":
+        'Leggi questo file di configurazione invece di quello del Vault',
+    'Vault tidy: {rows} new bot-memory row(s), {notes} new or changed Vault note(s).':
+        'Riordino Vault: {rows} riga/e nuova/e nella memoria dei bot, {notes} nota/e del Vault nuova/e o cambiata/e.',
+    'Vault tidy: nothing new since the last pass.':
+        'Riordino Vault: niente di nuovo dall\'ultimo giro.',
+    'Vault tidy (applica): {applied} operation(s) applied, {refused} refused, {skipped} skipped.':
+        'Riordino Vault (applica): {applied} operazione/i applicata/e, {refused} rifiutata/e, {skipped} saltata/e.',
+    'Vault tidy: {removed} row(s) left bot memory.':
+        'Riordino Vault: {removed} riga/e uscita/e dalla memoria dei bot.',
+    'Vault tidy: {label} failed: {reason}':
+        'Riordino Vault: {label} non riuscita: {reason}',
+    'Vault tidy: {vault} is not a git repository. Nothing was changed.':
+        'Riordino Vault: {vault} non è un repository git. Non ho cambiato nulla.',
+    'Initialise the Vault as a git repository, or run the pass in \'proponi\' mode.':
+        'Inizializza il Vault come repository git, oppure usa la modalità «proponi».',
+    "Vault tidy: the Vault's working tree is not clean ({vault}). Nothing was changed.":
+        'Riordino Vault: il Vault ha modifiche non salvate ({vault}). Non ho cambiato nulla.',
+    "Commit or stash the Vault's changes, then run 'nexgen vault tidy' again.":
+        'Salva o metti da parte le modifiche del Vault, poi rilancia «nexgen vault tidy».',
+    'Vault tidy: the model failed: {error}':
+        'Riordino Vault: il modello non ha risposto: {error}',
+    'Check model.command in {path}.':
+        'Controlla model.command in {path}.',
+    'Vault tidy: the reply could not be used ({error}). Saved to {path}.':
+        'Riordino Vault: la risposta non è utilizzabile ({error}). Salvata in {path}.',
+    'Check that model.command prints one JSON array and no prose.':
+        'Controlla che model.command stampi un solo array JSON e nessun testo.',
+    'Vault tidy: proposal saved to {path}. Nothing was changed.':
+        'Riordino Vault: proposte salvate in {path}. Non ho cambiato nulla.',
+    'Vault tidy: {error}':
+        'Riordino Vault: {error}',
 }
