@@ -250,6 +250,17 @@ def test_a_card_is_proposed_only_with_the_adapter_and_then_the_pin(box: Box, mon
     assert "nexgen-local-big/qwen-big" in steps[0]["note"] and steps[1]["command"] == "nexgen sync"
 
 
+def test_a_tool_bot_card_carries_the_shared_rules_its_caller_passes_in():
+    from types import SimpleNamespace
+
+    template = Role("local", "Local", "p", "here", "light", "s", (), (), (), (), (), "local")
+    spec = SimpleNamespace(name="big", opencode_model="cloud/big", chat=False)
+
+    role = local_bots.model_role(template, spec, "Rule every bot shares.")
+
+    assert role.soul.endswith("Rule every bot shares.")
+
+
 def _locked_bot(box: Box, **more) -> Path:
     box.declare({**box.strata_row("big", "app-1", "qwen-big"), "chat": "opencode-adapter",
                  "bot": "Modello Locale", **more})

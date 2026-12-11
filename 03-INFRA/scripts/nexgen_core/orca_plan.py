@@ -113,7 +113,7 @@ def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.Or
 
 def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, host: str | None = None, *,
                 plugin_dir: Path | None = None, home: Path | None = None,
-                local_template: Role | None = None) -> list[dict]:
+                local_template: Role | None = None, shared_rules: str = "") -> list[dict]:
     """The checklist, in the order a person would do it."""
     host = host or socket.gethostname()
     present = state.binary is not None
@@ -123,7 +123,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
                    t("Orca {version}", version=state.version) if present else "")]
     steps += [_secrets_step(vault_data, home), _panel_step(state, plugin_dir)]
     steps += _local_models_step()
-    steps += local_bots.bot_steps(local_template, state, vault_data, host)
+    steps += local_bots.bot_steps(local_template, state, vault_data, host, shared_rules)
     entries = team_plan.build_plan(core, state, vault_data, host)
     here = [e for e in entries if e["placement"] == "here"]
     base = [e for e in here if e["id"] != "machine"]

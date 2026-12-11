@@ -14,7 +14,7 @@ from nexgen_core.cli.team_cmds import _hand_to_orca, orca_json
 from nexgen_core.config import ConfigError
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data
-from nexgen_core.team_roles import TeamError, load_team, team_dir
+from nexgen_core.team_roles import TeamError, load_common, load_team, team_dir
 
 def _alignment():
     """(the alignment or None without `orca.yaml`, the error text of a file that cannot be used)."""
@@ -69,7 +69,8 @@ def cmd_orca_plan(args) -> int:
     state = team_plan.read_orca()
     steps = orca_plan.build_steps(core, state, resolve_vault_data(),
                                   plugin_dir=engine_root.parent / orca_panel.PLUGIN_DIRNAME,
-                                  local_template=next((r for r in team if r.id == "local"), None))
+                                  local_template=next((r for r in team if r.id == "local"), None),
+                                  shared_rules=load_common(team_dir(engine_root)))
     found, error = _alignment()  # a wrong orca.yaml is said here, and never takes the checklist away
     if args.json:
         payload = {"orca": orca_json(state), "steps": steps}
