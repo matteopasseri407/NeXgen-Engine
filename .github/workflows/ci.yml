@@ -20,10 +20,11 @@ on:
 permissions:
   contents: read
 
-# One run per ref at a time: a new push cancels the run it supersedes, so only
-# the newest state of a branch or pull request is judged.
+# One run per ref and event at a time: a new push cancels the older push run of the same
+# ref, and a scheduled run never cancels the run of a push or pull request on that ref
+# (or the reverse). Only the newest state of a branch or pull request is judged.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:

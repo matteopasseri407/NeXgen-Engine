@@ -10,11 +10,6 @@ of any engine release.
 
 ## [Unreleased]
 
-### Fixed
-
-- Orca sets `ORCA_STRUCTURED_SESSION` and `ORCA_AGENT_SESSION_ID` in every chat it opens, so the worker check added in 4.1.11 silenced people's own chats as well. Save reminders now stay silent only in a bot's home (`bot.json` and `SOUL.md`); a person's chat gets them again at the threshold of 40, and so does a worker until Orca offers a sure mark for workers.
-- Orca imposta `ORCA_STRUCTURED_SESSION` e `ORCA_AGENT_SESSION_ID` in ogni chat che apre, quindi il riconoscimento dei worker della 4.1.11 zittiva anche le chat delle persone. I promemoria di salvataggio tacciono ora solo nella cartella di un bot (`bot.json` e `SOUL.md`); la chat di una persona li riceve di nuovo alla soglia di 40, e così un worker finché Orca non offre un segno certo.
-
 ## [4.1.11] - 2026-12-11
 
 ### Added
@@ -27,9 +22,12 @@ of any engine release.
 
 - Il promemoria di salvataggio è meno insistente: la prima richiesta arriva dopo 40 chiamate a strumenti senza
   scritture nel Vault (era 15) e si ripete ogni altre 40 (era 30), sempre al massimo 4 volte per sessione.
-- Le chat di bot Orca (cartelle con `bot.json` e `SOUL.md`) e le sessioni worker marcate da `ORCA_STRUCTURED_SESSION`
-  o `ORCA_AGENT_SESSION_ID` non ricevono promemoria né allo Stop né dopo un riassunto. Le sessioni manuali conservano
-  il comportamento precedente, con soglia e ripetizione a 40 chiamate.
+- I promemoria di salvataggio tacciono solo nella cartella di un bot (`bot.json` e `SOUL.md`), né allo Stop né dopo un riassunto. Le chat di una persona, anche dentro Orca, e i worker li ricevono alla soglia di 40 chiamate, come le altre sessioni.
+
+### Fixed
+
+- La CI programmata non annulla più la CI di un rilascio: il gruppo di concorrenza include l'evento (`push`, `pull_request`, `schedule`).
+- The scheduled CI no longer cancels the CI of a release: the concurrency group includes the event (`push`, `pull_request`, `schedule`).
 
 ## [4.1.10] - 2026-12-11
 

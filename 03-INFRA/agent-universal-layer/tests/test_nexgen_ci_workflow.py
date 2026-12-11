@@ -27,7 +27,7 @@ def triggers(doc: dict) -> dict:
 
 def test_a_new_push_cancels_the_run_it_supersedes():
     concurrency = workflow()["concurrency"]
-    assert concurrency["group"] == "ci-${{ github.ref }}"
+    assert concurrency["group"] == "ci-${{ github.ref }}-${{ github.event_name }}"
     assert concurrency["cancel-in-progress"] is True
 
 
