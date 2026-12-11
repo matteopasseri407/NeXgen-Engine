@@ -1,18 +1,28 @@
 # Dreaming
 
-[English](../dreaming.md)
+[English](../en/dreaming.md)
 
 Dreaming passa in rassegna le note del Vault e la memoria dei bot.
 Controlla le note cambiate e, a rotazione, un gruppo di note vecchie, dieci per volta con le impostazioni iniziali.
 Ripara i collegamenti con una destinazione certa e prepara una sola nota per i fatti identici salvati da più bot.
 Quando una decisione richiede giudizio, il modello configurato riceve una selezione di estratti e restituisce un piano.
 I fatti registrati da più bot appaiono per primi, anche se cambiano date, maiuscole o punteggiatura.
+Con le impostazioni iniziali Dreaming propone un fatto per la promozione solo dopo che due bot diversi lo hanno registrato.
+Con `promote.min_bots: 1` entrano anche i fatti di un solo bot e le sue note per argomento.
 Le cartelle e le etichette sensibili sono escluse dalla richiesta al modello.
 
 ## Configurazione
 
 Copia il [file di esempio](../../03-INFRA/agent-universal-layer/dreaming.yaml) nello stesso percorso dentro il Vault, oppure usa `--config PERCORSO` per scegliere un file locale.
-Imposta `model.command` con il comando che legge la richiesta dallo standard input e restituisce un array JSON sullo standard output.
+Imposta `model.command` con gli argomenti del comando che avvia il modello.
+
+```yaml
+model:
+  command: [claude, -p, --model, claude-haiku-5-5, --tools=, --disable-slash-commands, --strict-mcp-config, --no-session-persistence, --system-prompt, "You answer with one JSON array only."]
+```
+
+Nella prova dal vero questo esempio è partito senza strumenti e ha usato circa 1.500 token oltre al testo raccolto.
+Va bene qualsiasi comando che legga dallo standard input e restituisca un array JSON sullo standard output.
 Se la lista è vuota, Dreaming resta spento.
 Quando configuri un comando, `nexgen doctor` controlla che l'eseguibile sia disponibile.
 

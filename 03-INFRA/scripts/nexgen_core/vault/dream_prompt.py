@@ -1,4 +1,4 @@
-"""The words a tidy pass sends to a tool-less model, and nothing else.
+"""The words Dreaming sends to a tool-less model, and nothing else.
 
 One job: render the collected rows and notes, the broken links and the four
 operations into one prompt that asks for a JSON array. No model call, no file
@@ -69,6 +69,7 @@ def build_prompt(collected: Collected, config: DreamConfig) -> str:
         "- Use only references that appear below. Never invent a ref or a fact.",
         f"- Write each operation's short 'why' for a human reader, in language '{detect_language()}'.",
         "- Corroboration by independent bots is strong evidence that a fact is useful in the shared Vault.",
+        "- Keep rules about how a bot works in its memory. Promote facts useful to everyone, such as project status, decisions or technical facts.",
         "- Never merge unrelated notes, never archive a note you did not read, and when in doubt do nothing.",
         "- Archive or merge, never delete. Every change is one git commit the person can revert.",
         "- Use at most one operation per ref. Do not repeat a ref.",
@@ -76,13 +77,13 @@ def build_prompt(collected: Collected, config: DreamConfig) -> str:
         "- Sensitive material was already removed before this prompt: do not look for it, do not mention it.",
         "",
         "## Operations (use these exact names)",
-        '1. "promuovi": a bot row is durable knowledge and belongs in the Vault. Fields: ref (m...), title, tags (list, optional), text (optional rewritten body).',
+        '1. "promuovi": a bot row is durable shared knowledge. Fields: ref (m...), title, why, tags (list, optional), text (optional rewritten body).',
         '2. "unisci": one Vault note says the same thing as another. Fields: source (v...), target (v...), why. The target receives the source text and the source is archived.',
         '3. "archivia": a Vault note is finished, stale or superseded. Fields: ref (v...), why.',
         '4. "collega": a wikilink points nowhere and the real note is known. Fields: ref (v...), old ("[[exact text]]"), new ("[[existing note]]"), why.',
         "",
         "Example:",
-        '[{"op": "promuovi", "ref": "m1", "title": "The decision", "tags": ["decision"]},',
+        '[{"op": "promuovi", "ref": "m1", "title": "The decision", "why": "It affects both teams", "tags": ["decision"]},',
         ' {"op": "collega", "ref": "v2", "old": "[[old note]]", "new": "[[01-NOTES/real note]]", "why": "the note moved"}]',
         "",
         *_rows_section(collected),

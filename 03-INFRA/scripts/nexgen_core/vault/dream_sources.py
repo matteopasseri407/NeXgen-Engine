@@ -1,7 +1,7 @@
-"""Which parts of this computer's memory a tidy pass reads, and what changed since the last one.
+"""Which parts of this computer's memory Dreaming reads and what changed since the last pass.
 
 One job: turn the Vault notes and the Orca bots' memory into two numbered lists
-(rows to promote, notes to tidy) with every sensitive folder, prefix and tag
+(rows to promote, notes to review) with every sensitive folder, prefix and tag
 already left out, plus the snapshot the next run compares against. No model and
 no writes here: one scan, one decision list, one local state.
 """
@@ -39,7 +39,7 @@ class MemoryItem:
     body: str = ""
     digest: str = ""
     kind: str = "row"
-    shared_bots: int = 0
+    shared_bots: int = 1
     identical_bots: tuple[str, ...] = ()
 
 
@@ -252,23 +252,40 @@ def _fresh_memory_notes(items: list[MemoryItem], state: DreamState) -> list[Memo
     return [item for item in items if item.kind == "note" and item.digest != state.memory_files.get(item.key)]
 
 
-def _rank_rows(items: list[MemoryItem], state: DreamState) -> list[MemoryItem]:
-    """Prioritize independent reports of the same fact, ignoring date, case and punctuation."""
+def memory_fact_key(text: str) -> str:
+    """Identify a fact independently of its date, case and punctuation."""
+    return " ".join(re.findall(r"[^\W_]+", DATE_RE.sub("", text).casefold()))
+
+
+def _row_groups(items: list[MemoryItem]) -> dict[str, list[MemoryItem]]:
+    """Group comparable statements and leave topic notes as single-bot evidence."""
     groups: dict[str, list[MemoryItem]] = {}
-    exact: dict[str, set[str]] = {}
     for item in items:
         if item.kind == "row":
-            key = " ".join(re.findall(r"[^\W_]+", DATE_RE.sub("", item.text).casefold()))
+            key = memory_fact_key(item.text)
             if key:
                 groups.setdefault(key, []).append(item)
-                exact.setdefault(item.text, set()).add(item.bot)
-    for group in groups.values():
-        count = len({item.bot for item in group})
+    return groups
+
+
+def corroborated_facts(home: Path, config: DreamConfig) -> set[str]:
+    """Find facts that currently meet the threshold when a saved plan is applied."""
+    items, _row_snapshot, _memory_snapshot, _total_rows = _memory_items(home, config)
+    return {key for key, group in _row_groups(items).items() if len({item.bot for item in group}) >= config.min_bots}
+
+
+def _rank_rows(items: list[MemoryItem], state: DreamState, min_bots: int) -> list[MemoryItem]:
+    """Keep eligible facts and rank those with the most independent sources first."""
+    for group in _row_groups(items).values():
+        bots = {item.bot for item in group}
+        exact: dict[str, set[str]] = {}
         for item in group:
-            item.shared_bots = count
+            exact.setdefault(item.text, set()).add(item.bot)
+        for item in group:
+            item.shared_bots = len(bots)
             item.identical_bots = tuple(sorted(exact[item.text]))
     fresh = _fresh_rows(items, state) + _fresh_memory_notes(items, state)
-    return sorted(fresh, key=lambda item: -item.shared_bots)
+    return sorted((item for item in fresh if item.shared_bots >= min_bots), key=lambda item: -item.shared_bots)
 
 
 def _select_notes(notes: list[NoteItem], state: DreamState, config: DreamConfig, now: datetime) -> list[NoteItem]:
@@ -294,7 +311,7 @@ def collect(vault: Path, home: Path, config: DreamConfig, state: DreamState, now
     items, row_snapshot, memory_snapshot, total_rows = _memory_items(home, config)
 
     selected_notes = _select_notes(notes, state, config, now)
-    selected_rows = _rank_rows(items, state)[:config.max_rows]
+    selected_rows = _rank_rows(items, state, config.min_bots)[:config.max_rows]
 
     for index, item in enumerate(selected_rows, start=1):
         item.ref = f"m{index}"

@@ -12,7 +12,8 @@ of any engine release.
 
 ### Changed
 
-- Dreaming (`nexgen vault dream`) reviews old Vault notes in rotation, repairs unambiguous links without a model, and prioritizes facts independently recorded by bots. Saved proposals can be approved later. The optional automatic mode uses the shared clone audit and leaves a local diary. See [Dreaming](docs/dreaming.md).
+- Dreaming (`nexgen vault dream`) reviews old Vault notes in rotation, repairs unambiguous links without a model, and prioritizes facts independently recorded by bots. Saved proposals can be approved later. The optional automatic mode uses the shared clone audit and leaves a local diary. See [Dreaming](docs/en/dreaming.md).
+- Dreaming requires two independent bots by default before promoting a memory fact. Machine-readable CLI output escapes non-ASCII characters so redirected JSON works across terminal encodings.
 - Regole comuni dei bot in un solo blocco (`team/common.yaml`): niente frasi di cortesia, cura dell'accesso alla vita della persona, avviso quando il bot cambia le proprie istruzioni, domande che non bloccano con raccomandazione e scadenza.
 - Il rapporto del worker separa i fatti verificati dal vero da quelli presunti (il presunto su cui poggia il risultato va in cima) e riferisce una volta sola alla fine; chi coordina rilegge alla consegna, prima che il lavoro esca.
 

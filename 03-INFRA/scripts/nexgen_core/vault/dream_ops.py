@@ -1,4 +1,4 @@
-"""The four operations a tidy pass may ask for, checked before anything is touched.
+"""The four operations Dreaming may propose, checked before anything is touched.
 
 One job: turn the model's JSON array into a plan of operations, each either valid
 (with the exact Vault paths it will change) or refused with a plain reason. No
@@ -160,6 +160,8 @@ def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: Dre
     item = items.get(ref)
     if item is None:
         raise OpError(t("Unknown row reference."))
+    if item.shared_bots < config.min_bots:
+        raise OpError(t("Too few bots independently recorded this fact."))
     title = " ".join(str(entry.get("title") or "").split())[:MAX_TITLE] or _title_from(item)
     rel = (PurePosixPath(config.promote_folder) / f"{_slug(title)}.md").as_posix()
     if path_excluded(rel, config):

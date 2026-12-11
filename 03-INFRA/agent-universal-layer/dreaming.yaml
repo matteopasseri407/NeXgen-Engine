@@ -3,5 +3,7 @@
 mode: proponi
 model:
   command: []
+promote:
+  min_bots: 2
 limits:
   backlog_notes: 10

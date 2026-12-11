@@ -4270,6 +4270,7 @@ MESSAGES: dict[str, str] = {
     "Unknown operation.": "Operazione sconosciuta.",
     "Unknown operation": "Operazione sconosciuta",
     "Unknown row reference.": "Riferimento alla riga sconosciuto.",
+    "Too few bots independently recorded this fact.": "Il fatto non ha abbastanza conferme da bot diversi.",
     "Unknown note reference.": "Riferimento alla nota sconosciuto.",
     "Two operations write the same note.": "Due operazioni scrivono la stessa nota.",
     "{path} already exists": "{path} esiste già",

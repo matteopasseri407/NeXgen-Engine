@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,7 +25,7 @@ from nexgen_core.cli import build_parser  # noqa: E402 - sys.path shim for clone
 from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.dreaming import check_dreaming  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.vault import dream, dream_apply, dream_diary, gate  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.vault import audit, dream, dream_apply, dream_diary, gate  # noqa: E402
 from nexgen_core.vault.dream_config import DreamConfig, DreamConfigError, load  # noqa: E402
 from nexgen_core.vault.dream_ops import plan  # noqa: E402
 from nexgen_core.vault.dream_sources import DreamState, collect, digest  # noqa: E402
@@ -84,7 +85,8 @@ def memory(home: Path, rows: list[str], bot: str = "alpha") -> Path:
 
 
 def config(**extra) -> DreamConfig:
-    values = {"archive_root": "99-ARCHIVE", "promote_folder": "01-NOTES", "model_command": (sys.executable,)}
+    values = {"archive_root": "99-ARCHIVE", "promote_folder": "01-NOTES",
+              "model_command": (sys.executable,), "min_bots": 1}
     values.update(extra)
     return DreamConfig(**values)
 
@@ -126,6 +128,59 @@ def test_check_sees_a_new_bot_row(tmp_path):
 
     assert dream.check(vault=vault, home=home, base_state=tmp_path / "state", config=config(),
                       output=lambda _l: None) == 0
+
+
+def test_promotion_waits_for_a_second_bot_without_marking_the_fact_seen(tmp_path):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    cfg = replace(load(vault), model_command=(sys.executable,))
+    fact = "The handoff is documented."
+    memory(home, [fact, fact])
+    assert collected_now(vault, home, cfg).rows == []
+    assert apply_reply(vault, home, state, cfg, [{"op": "promuovi", "ref": "m1"}]) == 0
+    assert dream_diary.read(state)["operations"][0]["status"] == "invalid"
+    snapshot = dream.load_state(state / dream.STATE_FILE)
+    assert snapshot.rows["alpha/MEMORY.md"] == []
+    assert dream.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 1
+
+    memory(home, ["2026-12-11. The handoff is documented!"], bot="beta")
+    reviewed = collect(vault, home, cfg, snapshot, now=NOW).rows
+    assert {row.bot for row in reviewed} == {"alpha", "beta"}
+    assert {row.shared_bots for row in reviewed} == {2}
+    assert dream.check(vault=vault, home=home, base_state=state, config=cfg, output=lambda _l: None) == 0
+
+
+def test_one_bot_threshold_includes_topic_notes_and_single_rows(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    bot_dir = memory(home, ["One fact."]).parent
+    (bot_dir / "memory").mkdir()
+    (bot_dir / "memory" / "topic.md").write_text("# A topic\n", encoding="utf-8")
+    assert collected_now(vault, home, load(vault)).rows == []
+    override = tmp_path / "dream.yaml"
+    override.write_text("promote:\n  min_bots: 1\n", encoding="utf-8")
+    assert {item.kind for item in collected_now(vault, home, load(vault, str(override))).rows} == {"row", "note"}
+    override.write_text("promote:\n  min_bots: 0\n", encoding="utf-8")
+    with pytest.raises(DreamConfigError, match="promote.min_bots"):
+        load(vault, str(override))
+
+
+def test_saved_promotion_requires_current_corroboration(tmp_path, monkeypatch):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    memory(home, ["The handoff is documented."])
+    memory(home, ["2026-12-11. The handoff is documented!"], bot="beta")
+    cfg = replace(load(vault), model_command=(sys.executable,))
+    reply = [{"op": "promuovi", "ref": "m1", "title": "Handoff", "why": "Useful to both teams."}]
+    before = commits(vault)
+    assert apply_reply(vault, home, state, cfg, reply) == 0
+    report = dream_diary.read(state)
+    assert report["operations"][0]["why"] == "Useful to both teams."
+
+    memory(home, [], bot="beta")
+    calls = fake_orca(monkeypatch, vault, before)
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    assert dream.run(vault=vault, home=home, base_state=state, config=cfg, proposal=report["proposal"]) == 1
+    assert dream_diary.read(state)["operations"][0]["reason"] == "Too few bots independently recorded this fact."
+    assert commits(vault) == before
+    assert not calls
 
 
 def test_check_clears_reported_memory_after_a_proposal(tmp_path):
@@ -677,6 +732,8 @@ def test_real_vault_moving_after_clone_blocks_promotion(tmp_path, monkeypatch):
     before = commits(vault)
     memory(home, ["a fact"])
     prepare = gate.prepare_clone
+    run_audit = audit.run_audit
+    messages = []
     calls = fake_orca(monkeypatch, vault, before + 1)
 
     def racing_clone(*args):
@@ -686,6 +743,7 @@ def test_real_vault_moving_after_clone_blocks_promotion(tmp_path, monkeypatch):
         return clone
 
     monkeypatch.setattr(gate, "prepare_clone", racing_clone)
+    monkeypatch.setattr(audit, "run_audit", lambda request, **_kw: run_audit(request, output=messages.append))
     monkeypatch.setenv("GROOM_NOPUSH", "1")
     reply = [{"op": "promuovi", "ref": "m1", "title": "Fact"}]
     assert apply_reply(vault, home, state, config(mode="applica"), reply) == 5
@@ -693,6 +751,8 @@ def test_real_vault_moving_after_clone_blocks_promotion(tmp_path, monkeypatch):
     assert commits(vault) - before == 1
     assert not (vault / "01-NOTES/fact.md").exists()
     assert not (vault / "99-INDEX/vault-cleanup-backlog.md").exists()
+    assert messages == ["The Vault changed during Dreaming."]
+    assert Path(dream_diary.read(state)["quarantine"]).is_dir()
 
 
 def test_archive_refuses_to_break_inbound_links(tmp_path, monkeypatch):
@@ -785,11 +845,14 @@ def test_dream_push_refusal_preserves_local_vault_and_memory(tmp_path, monkeypat
 
 def test_last_renders_the_same_diary_as_text_and_json(tmp_path, monkeypatch, capsys):
     vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / dream.STATE_NAME
-    assert apply_reply(vault, home, state, config(), [{"op": "archivia", "ref": "v1", "why": "Finished."}]) == 0
+    assert apply_reply(vault, home, state, config(), [{"op": "archivia", "ref": "v1", "why": "È conclusa."}]) == 0
     monkeypatch.setattr(dream, "resolve_vault_data", lambda: vault)
     monkeypatch.setattr(dream, "resolve_state_dir", lambda: tmp_path)
     assert dream.main(["--last"]) == 0
     line = capsys.readouterr().out.splitlines()[-1]
-    assert "01-NOTES/seed.md" in line and "Finished." in line
+    assert "01-NOTES/seed.md" in line and "È conclusa." in line
     assert dream.main(["--last", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["operations"][0]["status"] == "valid"
+    output = capsys.readouterr().out
+    assert output.isascii()
+    assert json.loads(output)["operations"][0]["status"] == "valid"
+    assert json.loads(output)["operations"][0]["why"] == "È conclusa."

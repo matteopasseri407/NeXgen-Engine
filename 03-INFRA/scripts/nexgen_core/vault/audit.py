@@ -260,10 +260,13 @@ def _check_freshness(request: AuditRequest, record: dict, *, output) -> tuple[di
               else "vault moved during grooming")
     record["blocked_reason"] = reason
     promote.write_quarantine_marker(request.clone, reason, request.timestamp)
-    output(
-        f"vault-groom: {reason} (expected HEAD {request.base}, found {real_head}) -- "
-        f"nothing promoted, vault untouched. Clone kept for inspection at {request.clone}"
-    )
+    if isinstance(request, _DreamAuditRequest):
+        output(reason)
+    else:
+        output(
+            f"vault-groom: {reason} (expected HEAD {request.base}, found {real_head}) -- "
+            f"nothing promoted, vault untouched. Clone kept for inspection at {request.clone}"
+        )
     return record, EXIT_STALE
 
 
