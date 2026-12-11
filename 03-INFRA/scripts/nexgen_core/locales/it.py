@@ -3440,6 +3440,16 @@ MESSAGES: dict[str, str] = {
     "Space '{space}' is on engine commit {commit}": "Lo spazio '{space}' è sul commit {commit} del motore",
     "Would rebuild space '{space}': container {container}, port {port}, repository {repository}": "Ricostruirei lo spazio '{space}': container {container}, porta {port}, repository {repository}",
     "Fix spaces.yaml in the Vault, then run '{command}' on the server.": "Correggi spaces.yaml nel Vault, poi lancia '{command}' sul server.",
+    # --- Ricerca per significato (add-on Hybrid RAG) --------------------------
+    "Semantic index for '{name}' is ready and current.": "L'indice semantico per '{name}' è pronto e aggiornato.",
+    "Semantic search is not installed for '{name}'.": "La ricerca per significato non è installata per '{name}'.",
+    "To add it, install the Hybrid RAG add-on on the server and run 'nexgen deploy vault-mcp'.": "Per aggiungerla, installa l'add-on Hybrid RAG sul server e lancia 'nexgen deploy vault-mcp'.",
+    "Semantic index for '{name}' is missing or stale ({detail}).": "L'indice semantico per '{name}' manca o è obsoleto ({detail}).",
+    "On the server, run 'nexgen deploy vault-mcp' and check the semantic add-on for this space.": "Sul server lancia 'nexgen deploy vault-mcp' e controlla l'add-on semantico di questo spazio.",
+    "the semantic RAG add-on is missing its docker-compose.yml: {path}": "all'add-on RAG semantico manca docker-compose.yml: {path}",
+    "the semantic search network could not be created (exit {code})": "la rete della ricerca semantica non si è potuta creare (uscita {code})",
+    "the semantic index for space '{space}' could not be prepared (exit {code})": "l'indice semantico dello spazio '{space}' non si è potuto preparare (uscita {code})",
+    "the semantic token of space '{space}' could not be written: {path}": "il token semantico dello spazio '{space}' non si è potuto scrivere: {path}",
     # --- Spazi di memoria ----------------------------------------------------
     'Both {new} and {old} exist: the notes server refuses to serve until one is left': 'Esistono sia {new} sia {old}: il server delle note rifiuta di rispondere finché non ne resta uno',
     "Keep every rule in {new}, delete {old}, then run 'nexgen vault push'.": "Tieni tutte le regole in {new}, cancella {old}, poi lancia 'nexgen vault push'.",

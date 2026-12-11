@@ -43,8 +43,18 @@ def ask(url: str, key: str, timeout: float) -> tuple[str, int | None]:
     return (ACCEPTED if 200 <= status < 300 else SILENT), status
 
 
-def semantic_index(url: str, key: str, timeout: float) -> tuple[bool | None, str]:
-    """Check a server's semantic index through its authenticated MCP tool, if it offers one."""
+SEMANTIC_READY = "ready"
+SEMANTIC_NOT_INSTALLED = "not installed"
+SEMANTIC_BROKEN = "broken"
+
+
+def semantic_index(url: str, key: str, timeout: float) -> tuple[str | None, str]:
+    """How far a server's semantic search is, through its authenticated MCP tool, if it offers one.
+
+    `SEMANTIC_NOT_INSTALLED` is a space whose owner did not install the optional add-on: a choice, not a
+    fault. `SEMANTIC_BROKEN` is an add-on that is installed and whose index is missing, stale or cannot
+    answer. `None` is a server that offers no semantic tool at all, so nothing can be said about it.
+    """
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     headers = {
         "Authorization": f"Bearer {key}", "Content-Type": "application/json",
@@ -86,8 +96,12 @@ def semantic_index(url: str, key: str, timeout: float) -> tuple[bool | None, str
                     if isinstance(status, dict):
                         break
         if not isinstance(status, dict):
-            return False, "the semantic status response is invalid"
+            return SEMANTIC_BROKEN, "the semantic status response is invalid"
+        if status.get("error") == "semantic_unavailable":
+            return SEMANTIC_NOT_INSTALLED, "not installed"
+        if status.get("error"):  # installed, and its own health call failed: that is a fault
+            return SEMANTIC_BROKEN, str(status["error"])[:80]
         ready = status.get("status") == "ok" and status.get("index_ready") is True and status.get("index_fresh") is True
-        return ready, "ready and current" if ready else "missing or stale"
+        return (SEMANTIC_READY, "ready and current") if ready else (SEMANTIC_BROKEN, "missing or stale")
     except Exception:  # nexgen: allow reason="this diagnostic returns a short status and never the response body or key"
         return None, "the semantic index could not be checked"

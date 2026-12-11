@@ -237,7 +237,7 @@ def _register_semantic(mcp, vault, settings, READ_ONLY):
             try:
                 return _semantic_health(settings)
             except Exception as exc:
-                return {"error": "semantic_unavailable", "detail": type(exc).__name__}
+                return {"error": "semantic_unreachable", "detail": type(exc).__name__}
 
 
 def _health_body() -> dict[str, Any]:
