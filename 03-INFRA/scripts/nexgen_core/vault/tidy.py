@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """`nexgen vault tidy`: one unattended pass over bot memory and the Vault.
 
 One job: line up the steps of a nightly tidy pass -- check without a model,
