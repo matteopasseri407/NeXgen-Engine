@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.11] - 2026-12-11
+
 ### Added
 
 - Company memory setup deploys an isolated semantic index per space when the Hybrid RAG add-on is configured. The doctor checks index readiness and freshness through each mounted space connector, and a space without the add-on is a warning rather than a fault.
@@ -23,6 +25,7 @@ of any engine release.
 - Le chat di bot Orca (cartelle con `bot.json` e `SOUL.md`) e le sessioni worker marcate da `ORCA_STRUCTURED_SESSION`
   o `ORCA_AGENT_SESSION_ID` non ricevono promemoria né allo Stop né dopo un riassunto. Le sessioni manuali conservano
   il comportamento precedente, con soglia e ripetizione a 40 chiamate.
+
 ## [4.1.10] - 2026-12-11
 
 ### Changed
