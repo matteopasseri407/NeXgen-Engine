@@ -16,6 +16,7 @@ WRITES = frozenset({
     ("init",), ("local", "use"), ("local", "stop"),
     ("local", "add"), ("local", "remove"), ("secret", "set"), ("secret", "remove"),
     ("mcp", "exposure"), ("team", "adopt"), ("orca", "apply"), ("vault", "unsaved"),
+    ("vault", "dream"),
 })
 
 #: Visible commands that only read: each still offers `--json` when it prints a result.
@@ -36,7 +37,6 @@ HIDDEN_WRITES = frozenset({
     ("mcp", "try"), ("mcp", "promote"), ("mcp", "drop"),
     ("skills", "sync"), ("skills", "adopt"), ("skills", "index"),
     ("import",), ("stack", "down"), ("vault", "quarantine"), ("config",),
-    ("vault", "tidy"),
     ("secret", "set-host"), ("secret", "rename"), ("browser", "mode"),
     ("space", "add"), ("space", "remove"), ("space", "grant"), ("space", "revoke"),
     ("role", "assign"), ("role", "unassign"),

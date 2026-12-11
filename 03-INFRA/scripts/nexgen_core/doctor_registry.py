@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from nexgen_core.checks import retired_leftover_checks
+from nexgen_core.checks import dreaming, retired_leftover_checks
 
 if TYPE_CHECKING:
     from nexgen_core.doctor import Doctor
@@ -38,6 +38,7 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     vault, home, state = doc.vault_data, doc.home, doc.state_dir
     run("env.state_dir", lambda: u.check_state_dir(state))
     run("env.vault_path", lambda: u.check_vault_path(vault))
+    run("dreaming", lambda: dreaming.check_dreaming(vault))
     run("env.runtime", lambda: u.check_engine_runtime(home, doc.engine_root))
     # A config written in a dialect the installed CLI refuses stops OpenCode from
     # starting at all, and no guard phase asks this: only the doctor does.

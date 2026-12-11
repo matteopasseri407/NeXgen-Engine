@@ -80,6 +80,22 @@ def test_the_handoff_makes_a_worker_build_its_eyes_before_any_change() -> None:
     assert "measurement taken before the change" in discipline
 
 
+def test_the_handoff_asks_for_verified_and_presumed_facts_before_the_result() -> None:
+    """A worker's report says which external facts it checked and which it only assumed.
+
+    The section ships in the handoff template and in the orchestration skill; a presumed fact the
+    result rests on comes first, so the coordinator sees it before accepting anything.
+    """
+    skill = (SKILLS / "nexgen-orchestrate" / "SKILL.md").read_text(encoding="utf-8")
+    template = (LAYER / "templates" / "cheap-model-handoff.md").read_text(encoding="utf-8")
+    assert "Verified and presumed" in template
+    assert "Verified from the real thing" in template and "Presumed, not checked" in template
+    assert "Put first any presumed fact" in template
+    assert "*verified*" in skill and "*presumed*" in skill
+    assert "reports once, at the end" in skill
+    assert "midway only for a red check" in skill
+
+
 def test_the_local_worker_adapter_is_short_and_cites_nothing_the_engine_does_not_ship() -> None:
     text = (LAYER / "instructions" / "LOCAL-WORKER.md").read_text(encoding="utf-8")
     assert len(text.splitlines()) <= 60

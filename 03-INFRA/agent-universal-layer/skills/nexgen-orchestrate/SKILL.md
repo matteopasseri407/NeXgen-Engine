@@ -23,8 +23,12 @@ beside the MCP manifest, and "Model team" in `99-INDEX/USER-PROFILE.md`.
    its own way to see the result, shows that starting result, and re-runs the check after every attempt, reporting
    before and after. The person's hints go in as suggestions, not constraints; random debug prints mean it lacks the
    right observation tool, so stop it and have it build one. It drafts, you write to the Vault. It tests only the
-   files it touched, with at most 2 processes.
-6. **Accept on evidence,** not on the worker's word: check results, the diff, commit signatures.
+   files it touched, with at most 2 processes. It reports once, at the end, in two lists: *verified* (each external
+   fact it checked from the real thing, and how) and *presumed* (each one it did not check). A presumed fact the
+   result rests on comes first.
+6. **Accept on evidence,** not on the worker's word: check results, the diff, commit signatures. A closed task names
+   what proves it worked. Read the result once, at delivery and before the work leaves (release, send, merge); read
+   midway only for a red check, a blocker, or a stop point agreed before irreversible work or personal data.
 7. **Batches** with no tools (translate, extract, classify, sweep logs) go to a cheap direct API
    (`03-INFRA/batch-vs-go-routing.md`). Ask before an expensive crawl or a long run.
 8. **A bigger model** only after a cheaper one failed on judgment, or for a high-impact or irreversible decision.

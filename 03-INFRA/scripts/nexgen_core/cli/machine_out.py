@@ -21,8 +21,8 @@ def add_write_options(parser) -> None:
 
 
 def emit(payload: dict) -> None:
-    """The one JSON object a command prints."""
-    print(json.dumps(payload, indent=2, ensure_ascii=False))
+    """Print one JSON object with encoding-independent ASCII escapes."""
+    print(json.dumps(payload, indent=2, ensure_ascii=True))
 
 
 def failure(error: str, remedy: str, **extra) -> dict:

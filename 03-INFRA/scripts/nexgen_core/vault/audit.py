@@ -12,8 +12,9 @@ This module decides whether that clone deserves to become the real vault:
    exactly `base`), then PROMOTES: fetches the clone's exact OID into the
    real vault and fast-forwards onto it. No re-execution: the audited OID
    is moved, never re-derived.
-3. Only after promotion (deterministic code, no LLM involved) does it
-   append the backlog line and, if requested, publish (`promote.py`).
+3. Groom records and publishes after the fast-forward. Dreaming prepares its
+   register in the clone and publishes the audited OID before updating the
+   local branch, so a refused push leaves that branch unchanged.
 
 On ANY audit failure the real vault is never touched: the clone stays in
 place with a quarantine marker.
@@ -21,11 +22,14 @@ place with a quarantine marker.
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from nexgen_core.i18n import t
+from nexgen_core.lock import LockTimeoutError, host_mutation
 from nexgen_core.vault import promote
-from nexgen_core.vault.coverage import check_coverage
+from nexgen_core.vault.coverage import BACKLOG_NOTE, check_coverage, check_paths
 from nexgen_core.vault.git_utils import GitCommandError, git
 
 EXIT_OK = 0
@@ -52,6 +56,13 @@ class AuditRequest:
     write_exit_code: int
     push_if_clean: bool = False
     engine_scripts: Path | None = None
+
+
+@dataclass
+class _DreamAuditRequest(AuditRequest):
+    """The structured plan's exact write boundary, with the original groom request intact."""
+
+    expected_paths: set[str] = field(default_factory=set)
 
 
 def _new_record(request: AuditRequest) -> dict:
@@ -93,7 +104,8 @@ def _audit_clone(request: AuditRequest, record: dict, *, output) -> _CloneAudit:
     head = promote.clone_head(request.clone)
     linear = promote.history_is_linear(request.clone, request.base, head)
     commits, files_touched, added_paths = promote.collect_clone_facts(request.clone, request.base, head)
-    coverage = check_coverage(str(request.plan_record), files_touched, added_paths, request.archive_root)
+    coverage = (check_paths(request.expected_paths, files_touched) if isinstance(request, _DreamAuditRequest)
+                else check_coverage(str(request.plan_record), files_touched, added_paths, request.archive_root))
 
     record["clone_head"] = head
     record["clone_clean"] = clean
@@ -124,6 +136,13 @@ def _promote(request: AuditRequest, record: dict, head: str, *, output) -> tuple
         if fetched_tip != head:
             raise GitCommandError(f"fetched tip {fetched_tip} does not match the audited OID {head}")
         git(request.vault, "merge-base", "--is-ancestor", request.base, fetched_tip)
+        if isinstance(request, _DreamAuditRequest):
+            if not _vault_matches(request):
+                return _block(record, request, t("The Vault changed during Dreaming."), EXIT_STALE, output=output)
+            if request.push_if_clean:
+                record["pushed"] = promote.push_audited_tip(request.vault, request.branch, fetched_tip)
+                if not _vault_matches(request):
+                    return _block(record, request, t("The Vault changed during Dreaming."), EXIT_STALE, output=output)
         git(request.vault, "merge", "--ff-only", fetched_tip)
     except GitCommandError as exc:
         return _block(record, request, f"promotion failed: {exc}", EXIT_INTERNAL_OR_PUBLISH_FAILED, output=output)
@@ -138,12 +157,17 @@ def _publish_if_requested(request: AuditRequest, record: dict, *, output) -> int
     if not request.engine_scripts:
         output("vault-groom: push_if_clean requires engine_scripts, skipping publish.")
         return EXIT_INTERNAL_OR_PUBLISH_FAILED
-    proc = promote.run_publish(request.vault, request.engine_scripts)
+    try:
+        proc = promote.run_publish(request.vault, request.engine_scripts)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        record["publish_error"] = type(exc).__name__
+        return EXIT_INTERNAL_OR_PUBLISH_FAILED
     sys.stdout.write(proc.stdout)
     sys.stderr.write(proc.stderr)
     if proc.returncode == 0:
         record["pushed"] = True
         return EXIT_OK
+    record["publish_error"] = f"exit {proc.returncode}"
     output(
         f"vault-groom: publish failed (agent_sync.py exited {proc.returncode}) "
         "-- the promotion already landed locally, inspect or revert by hand."
@@ -196,24 +220,12 @@ def _run_audit_impl(request: AuditRequest, *, output=print) -> tuple[dict, int]:
         return audited.blocked
     head = audited.head
 
-    try:
-        real_head = git(request.vault, "rev-parse", "HEAD").strip()
-    except GitCommandError as exc:
-        return _block(
-            record, request, f"could not read the real vault's HEAD: {exc}",
-            EXIT_INTERNAL_OR_PUBLISH_FAILED, output=output,
-        )
+    blocked = _check_freshness(request, record, output=output)
+    if blocked is not None:
+        return blocked
 
-    record["vault_head_at_audit"] = real_head
-    if real_head != request.base:
-        reason = "vault moved during grooming"
-        record["blocked_reason"] = reason
-        promote.write_quarantine_marker(request.clone, reason, request.timestamp)
-        output(
-            f"vault-groom: {reason} (expected HEAD {request.base}, found {real_head}) -- "
-            f"nothing promoted, vault untouched. Clone kept for inspection at {request.clone}"
-        )
-        return record, EXIT_STALE
+    if isinstance(request, _DreamAuditRequest):
+        return _promote_with_backlog(request, record, output=output)
 
     blocked = _promote(request, record, head, output=output)
     if blocked is not None:
@@ -232,6 +244,69 @@ def _run_audit_impl(request: AuditRequest, *, output=print) -> tuple[dict, int]:
     output(f"pushed: {str(record['pushed']).lower()}")
 
     return record, exit_code
+
+
+def _check_freshness(request: AuditRequest, record: dict, *, output) -> tuple[dict, int] | None:
+    """Keep the clone for inspection when the Vault no longer matches its audited base."""
+    try:
+        real_head = promote.clone_head(request.vault)
+    except GitCommandError as exc:
+        return _block(record, request, f"could not read the real vault's HEAD: {exc}",
+                      EXIT_INTERNAL_OR_PUBLISH_FAILED, output=output)
+    record["vault_head_at_audit"] = real_head
+    if real_head == request.base:
+        return None
+    reason = (t("The Vault changed during Dreaming.") if isinstance(request, _DreamAuditRequest)
+              else "vault moved during grooming")
+    record["blocked_reason"] = reason
+    promote.write_quarantine_marker(request.clone, reason, request.timestamp)
+    if isinstance(request, _DreamAuditRequest):
+        output(reason)
+    else:
+        output(
+            f"vault-groom: {reason} (expected HEAD {request.base}, found {real_head}) -- "
+            f"nothing promoted, vault untouched. Clone kept for inspection at {request.clone}"
+        )
+    return record, EXIT_STALE
+
+
+def _vault_matches(request: AuditRequest) -> bool:
+    """Check the same branch, commit and clean tree immediately before promotion."""
+    return (git(request.vault, "rev-parse", "--abbrev-ref", "HEAD").strip() == request.branch
+            and promote.clone_head(request.vault) == request.base
+            and promote.clone_is_clean(request.vault))
+
+
+def _promote_with_backlog(request: AuditRequest, record: dict, *, output) -> tuple[dict, int]:
+    """Prepare the Dreaming register in the clone, then fast-forward both changes together."""
+    try:
+        _line, appended = promote.append_backlog_line(request.clone, record)
+        record["backlog_commit"] = promote.commit_backlog(request.clone, request.timestamp) if appended else None
+        head = promote.clone_head(request.clone)
+        if not _backlog_commit_matches(request, record["clone_head"], head, appended):
+            return _block(record, request, t("The Dreaming register changed outside its planned commit."),
+                          EXIT_AUDIT_BLOCKED, output=output)
+    except (OSError, GitCommandError, ValueError) as exc:
+        return _block(record, request, f"could not record Dreaming: {exc}",
+                      EXIT_INTERNAL_OR_PUBLISH_FAILED, output=output)
+    try:
+        with host_mutation("vault dream promote", state_dir=request.state_dir.parent, timeout=30):
+            blocked = _promote(request, record, head, output=output)
+    except LockTimeoutError as exc:
+        return _block(record, request, str(exc), EXIT_INTERNAL_OR_PUBLISH_FAILED, output=output)
+    if blocked is not None:
+        return blocked
+    promote.remove_promoted_clone(request.clone)
+    return record, EXIT_OK
+
+
+def _backlog_commit_matches(request: AuditRequest, prior: str, head: str, appended: bool) -> bool:
+    """Audit the final register commit too, before its OID can travel to the Vault."""
+    commits, paths, _added = promote.collect_clone_facts(request.clone, prior, head)
+    return (len(commits) == int(appended)
+            and paths == ([BACKLOG_NOTE] if appended else [])
+            and promote.clone_is_clean(request.clone)
+            and promote.history_is_linear(request.clone, request.base, head))
 
 
 def run_audit(request: AuditRequest, *, output=print) -> tuple[dict, int]:

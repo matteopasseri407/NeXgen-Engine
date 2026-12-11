@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from nexgen_core.errors import NexgenError
-from nexgen_core.files import atomic_write_text
+from nexgen_core.files import write_private_text
 from nexgen_core.git_ops import run_git
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
@@ -72,8 +72,8 @@ def save(state: Path, *, vault: Path, head: str, tranche: str, log: Path, timest
     folder = state / "proposals"
     folder.mkdir(parents=True, exist_ok=True)
     record = {"vault": str(vault.resolve()), "head": head, "sha256": digest, "tranche": tranche, "log": str(log)}
-    atomic_write_text(folder / f"{proposal_id}.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
-    atomic_write_text(folder / "latest", proposal_id + "\n")
+    write_private_text(folder / f"{proposal_id}.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    write_private_text(folder / "latest", proposal_id + "\n")
     return proposal_id
 
 
@@ -83,19 +83,20 @@ def _refuse(reason: str) -> ProposalError:
                            reason=reason))
 
 
-def _read(state: Path, proposal_id: str) -> tuple[dict, Proposal]:
+def _read(state: Path, proposal_id: str, refuse=_refuse) -> tuple[dict, Proposal]:
     """The record of one id and the proposal in it, refused when it is missing or its text changed."""
     path = state / "proposals" / f"{proposal_id}.json"
     if not _ID.fullmatch(proposal_id) or not path.is_file():
-        raise _refuse(t("there is no saved preview '{id}'.", id=proposal_id))
+        raise refuse(t("there is no saved preview '{id}'.", id=proposal_id))
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
         found = Proposal(proposal_id, str(record["tranche"]), str(record["head"]), Path(str(record["log"])))
-        intact = gate.hash_bytes(found.tranche.encode("utf-8")) == record["sha256"]
+        digest = gate.hash_bytes(found.tranche.encode("utf-8"))
+        intact = digest == record["sha256"] and proposal_id.endswith(digest[:12])
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise _refuse(t("the saved preview '{id}' cannot be read.", id=proposal_id)) from exc
+        raise refuse(t("the saved preview '{id}' cannot be read.", id=proposal_id)) from exc
     if not intact:
-        raise _refuse(t("the text of the saved preview '{id}' was changed after it was shown.", id=proposal_id))
+        raise refuse(t("the text of the saved preview '{id}' was changed after it was shown.", id=proposal_id))
     return record, found
 
 
@@ -104,9 +105,15 @@ def load(state: Path, vault: Path, wanted: str | None = None) -> Proposal:
     proposal_id = wanted or latest_id(state)
     if not proposal_id:
         raise _refuse(t("there is no saved preview to apply."))
-    record, found = _read(state, proposal_id)
-    if record.get("vault") != str(vault.resolve()):
-        raise _refuse(t("the saved preview belongs to another Vault."))
+    found = load_for_vault(state, vault, proposal_id)
     if clean_head(vault) != found.head:
         raise _refuse(t("the Vault changed since that preview."))
+    return found
+
+
+def load_for_vault(state: Path, vault: Path, proposal_id: str, refuse=_refuse) -> Proposal:
+    """Verify ownership and content before callers check whole-Vault or per-note freshness."""
+    record, found = _read(state, proposal_id, refuse)
+    if record.get("vault") != str(vault.resolve()):
+        raise refuse(t("the saved preview belongs to another Vault."))
     return found

@@ -17,6 +17,8 @@ def _all(args) -> list[str]:
 
 
 def register(sub) -> None:
+    from nexgen_core.vault import dream
+
     p = sub.add_parser("vault", help=t("Commands on memory (the Vault)"))
     vsub = p.add_subparsers(dest="vault_command", metavar="verb")
 
@@ -54,14 +56,9 @@ def register(sub) -> None:
     q.add_argument("--large-lines", type=int, default=150, help=t("Lines before a note is considered large"))
     q.set_defaults(func=cmd_lifecycle)
 
-    # `tidy` is run by the nightly automation, not typed by a person: no help line, so it stays off the page.
-    q = vsub.add_parser("tidy")
-    q.add_argument("--check", action="store_true",
-                   help=t("Report whether there is anything to tidy, without a model"))
-    q.add_argument("--dry-run", action="store_true", help=t("Propose only, change nothing"))
-    q.add_argument("--json", action="store_true", help=t("Machine-readable output"))
-    q.add_argument("--config", metavar="PATH", help=t("Read this config file instead of the Vault's"))
-    q.set_defaults(func=cmd_tidy)
+    q = vsub.add_parser("dream", help=t("Dreaming reviews shared Vault notes and bot memory"))
+    dream.arguments(q)
+    q.set_defaults(func=dream.command)
 
     quarantine_cmds.register(vsub)
     unsaved_cmds.register(vsub)
@@ -215,16 +212,3 @@ def cmd_lifecycle(args) -> int:
         argv.extend(["--large-lines", str(args.large_lines)])
     argv.extend(_all(args))
     return lifecycle_main(argv)
-
-
-def cmd_tidy(args) -> int:
-    from nexgen_core.vault.tidy import main as tidy_main
-
-    argv = []
-    for flag in ("check", "dry_run", "json"):
-        if getattr(args, flag, False):
-            argv.append("--" + flag.replace("_", "-"))
-    if getattr(args, "config", None):
-        argv.extend(["--config", args.config])
-    argv.extend(_all(args))
-    return tidy_main(argv)
