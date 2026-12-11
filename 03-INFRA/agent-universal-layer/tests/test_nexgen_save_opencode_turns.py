@@ -15,7 +15,7 @@ import pytest
 
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.runtimes.opencode import OpenCodeRuntime
-from nexgen_core.save_reminders import ReminderSettings
+from nexgen_core.save_reminders import ReminderSettings, hook_texts
 
 HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 NODE = shutil.which("node") or "node"
@@ -54,7 +54,11 @@ for (const [kind, value] of steps) {
   if (kind === "calls") for (let i = 0; i < value; i++) await call("shell", "completed", `c${n++}`);
   if (kind === "write") await call("vault-library_append_note", "completed", value);
   if (kind === "failed") await call("vault-library_append_note", "error", value);
-  if (kind === "compact") await hooks.compaction({ system: [] });
+  if (kind === "compact") {
+    const summary = { system: [] };
+    await hooks.compaction(summary);
+    for (const part of summary.system) said.push(["summary", part.text]);
+  }
   if (kind === "end") await new Promise((done) => {
     queue.push({ event: { type: value, data: { sessionID: session }, location: { directory: workdir } }, done });
     wake();
@@ -121,10 +125,13 @@ def test_a_subagent_session_is_not_noted(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("marker", ["ORCA_STRUCTURED_SESSION", "ORCA_AGENT_SESSION_ID"])
-def test_an_orca_worker_session_gets_no_compaction_or_end_reminder(tmp_path, monkeypatch, marker):
+def test_an_orca_chat_that_is_not_a_bot_home_gets_the_summary_and_end_reminders(tmp_path, monkeypatch, marker):
+    """Orca sets these markers in every chat it opens, so they do not single out a worker."""
     plugin, state = _deploy(tmp_path, monkeypatch)
-    assert _play(plugin, [["calls", 45], ["compact", ""], ["end", "session.idle"]], worker_env=marker) == []
-    assert _entry(state) is None
+    said = _play(plugin, [["calls", 45], ["compact", ""], ["end", "session.idle"]], worker_env=marker)
+    assert [item[0] for item in said] == ["summary", "put"]
+    assert said[0][1] == hook_texts()["summary"]
+    assert _entry(state)["calls"] == 45
 
 
 def test_a_bot_home_gets_no_compaction_or_end_reminder(tmp_path, monkeypatch):

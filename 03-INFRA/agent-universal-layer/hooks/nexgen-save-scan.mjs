@@ -10,9 +10,9 @@
 //   DeepSeek Harness: `tool/call`, `tool/result` and `tool/ptc-dispatch` (`isError`).
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
-import { isBotHome, isOrcaWorkerSession } from "./nexgen-save-session.mjs";
+import { isBotHome } from "./nexgen-save-session.mjs";
 
-export { isBotHome, isOrcaWorkerSession };
+export { isBotHome };
 
 const WRITE_TOOLS = /^(?:create_note|append_note|update_note|update_section)$/;
 const DIRECT_WRITE = /vault[-_]library.*?(?:create_note|append_note|update_note|update_section)$/;

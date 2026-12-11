@@ -10,6 +10,11 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Orca sets `ORCA_STRUCTURED_SESSION` and `ORCA_AGENT_SESSION_ID` in every chat it opens, so the worker check added in 4.1.11 silenced people's own chats as well. Save reminders now stay silent only in a bot's home (`bot.json` and `SOUL.md`); a person's chat gets them again at the threshold of 40, and so does a worker until Orca offers a sure mark for workers.
+- Orca imposta `ORCA_STRUCTURED_SESSION` e `ORCA_AGENT_SESSION_ID` in ogni chat che apre, quindi il riconoscimento dei worker della 4.1.11 zittiva anche le chat delle persone. I promemoria di salvataggio tacciono ora solo nella cartella di un bot (`bot.json` e `SOUL.md`); la chat di una persona li riceve di nuovo alla soglia di 40, e così un worker finché Orca non offre un segno certo.
+
 ## [4.1.11] - 2026-12-11
 
 ### Added

@@ -209,15 +209,20 @@ def test_another_cli_in_a_bot_chat_is_not_held_and_says_nothing(setup, tmp_path)
 
 
 @pytest.mark.parametrize("marker", ["ORCA_STRUCTURED_SESSION", "ORCA_AGENT_SESSION_ID"])
-def test_orca_worker_sessions_get_no_stop_or_summary_reminder(setup, tmp_path, marker):
+def test_an_orca_chat_that_is_not_a_bot_home_still_gets_the_stop_and_summary_reminders(setup, tmp_path, marker):
+    """Orca sets these markers in every chat it opens, so they do not tell a worker from a person: only a bot's home is silent."""
     deployed, _state, _cfg = setup
-    path = _transcript(tmp_path, [CLAUDE_CALL] * 40)
-    payload = {"session_id": "worker", "transcript_path": str(path)}
-    assert _run(deployed, "claude", "precompact", payload, worker_env=marker) == ""
-    assert _run(deployed, "claude", "stop", payload, worker_env=marker) == ""
-    assert _run(deployed, "codex", "precompact", payload, worker_env=marker) == ""
-    assert _run(deployed, "codex", "stop", payload, worker_env=marker) == ""
-    assert _run(deployed, "antigravity", "stop", payload, worker_env=marker) == ""
+    stop_path = _transcript(tmp_path, [CLAUDE_CALL] * 15, "stop.jsonl")
+    answer = json.loads(_run(deployed, "claude", "stop", {"session_id": "chat-stop", "transcript_path": str(stop_path)},
+                             worker_env=marker))
+    assert answer["decision"] == "block"
+    assert answer["reason"] == hook_texts()["stop"]
+    summary_path = _transcript(tmp_path, [CLAUDE_CALL] * 40, "summary.jsonl")
+    payload = {"session_id": "chat-summary", "transcript_path": str(summary_path)}
+    assert _run(deployed, "claude", "precompact", payload, worker_env=marker) == hook_texts()["summary"] + "\n"
+    after = json.loads(_run(deployed, "claude", "stop", payload, worker_env=marker))
+    assert after["decision"] == "block"
+    assert after["reason"] == hook_texts()["afterSummary"]
 
 
 def test_a_continuation_the_hook_started_is_never_answered(setup, tmp_path):
@@ -313,30 +318,38 @@ def test_after_a_summary_claude_is_asked_to_save_and_a_resumed_session_is_not(se
     assert hook_texts()["resumed"] not in start("resume")
 
 
-def test_bot_and_worker_chats_get_no_save_reminder_after_a_summary(setup, tmp_path):
+def _checkpoint(deployed: Path, *, cwd: str = "", worker_env: str = "") -> str:
+    """The Claude SessionStart hook after a summary, in a folder and with an environment of its own."""
+    env = os.environ.copy()
+    env.pop("ORCA_STRUCTURED_SESSION", None)
+    env.pop("ORCA_AGENT_SESSION_ID", None)
+    if worker_env:
+        env[worker_env] = "synthetic-session"
+    done = subprocess.run(
+        [NODE, str(deployed / "claude-vault-checkpoint.mjs"), "claude"],
+        input=json.dumps({"hook_event_name": "SessionStart", "source": "compact", "cwd": cwd}),
+        capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
+        env=env, **no_window_kwargs(),
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def test_a_bot_chat_gets_no_save_reminder_after_a_summary(setup, tmp_path):
     deployed, _state, _cfg = setup
     shutil.copyfile(HOOKS / "claude-vault-checkpoint.mjs", deployed / "claude-vault-checkpoint.mjs")
     shutil.copyfile(HOOKS / "nexgen-save-session.mjs", deployed / "nexgen-save-session.mjs")
-    home = _bot_home(tmp_path)
+    answer = json.loads(_checkpoint(deployed, cwd=str(_bot_home(tmp_path))))
+    assert hook_texts()["resumed"] not in answer["hookSpecificOutput"]["additionalContext"]
 
-    def checkpoint(*, cwd: str = "", worker_env: str = "") -> str:
-        env = os.environ.copy()
-        env.pop("ORCA_STRUCTURED_SESSION", None)
-        env.pop("ORCA_AGENT_SESSION_ID", None)
-        if worker_env:
-            env[worker_env] = "synthetic-session"
-        done = subprocess.run(
-            [NODE, str(deployed / "claude-vault-checkpoint.mjs"), "claude"],
-            input=json.dumps({"hook_event_name": "SessionStart", "source": "compact", "cwd": cwd}),
-            capture_output=True, text=True, encoding="utf-8", timeout=60, check=False,
-            env=env, **no_window_kwargs(),
-        )
-        assert done.returncode == 0, done.stderr
-        return done.stdout
 
-    for output in (checkpoint(cwd=str(home)), checkpoint(worker_env="ORCA_AGENT_SESSION_ID")):
-        answer = json.loads(output)
-        assert hook_texts()["resumed"] not in answer["hookSpecificOutput"]["additionalContext"]
+@pytest.mark.parametrize("marker", ["ORCA_STRUCTURED_SESSION", "ORCA_AGENT_SESSION_ID"])
+def test_an_orca_chat_that_is_not_a_bot_home_gets_the_resumed_text_after_a_summary(setup, marker):
+    deployed, _state, _cfg = setup
+    shutil.copyfile(HOOKS / "claude-vault-checkpoint.mjs", deployed / "claude-vault-checkpoint.mjs")
+    shutil.copyfile(HOOKS / "nexgen-save-session.mjs", deployed / "nexgen-save-session.mjs")
+    answer = json.loads(_checkpoint(deployed, worker_env=marker))
+    assert hook_texts()["resumed"] in answer["hookSpecificOutput"]["additionalContext"]
 
 
 def test_before_compaction_one_line_and_each_cli_gets_its_own_shape(setup):

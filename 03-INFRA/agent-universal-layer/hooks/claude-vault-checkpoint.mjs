@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isBotHome, isOrcaWorkerSession } from "./nexgen-save-session.mjs";
+import { isBotHome } from "./nexgen-save-session.mjs";
 
 const BRIEFING_NAME = "vault-briefing.txt";
 const CONFIG_NAME = "nexgen-save-reminder.config.json";
@@ -88,7 +88,7 @@ process.stdin.on("end", () => {
     }
     const cwd = String(event.cwd || process.cwd());
     if (cli === "claude" && source === "compact" && texts.resumed
-        && !isOrcaWorkerSession() && !isBotHome(cwd)) parts.push(texts.resumed);
+        && !isBotHome(cwd)) parts.push(texts.resumed);
     context = parts.join("\n\n");
   }
 

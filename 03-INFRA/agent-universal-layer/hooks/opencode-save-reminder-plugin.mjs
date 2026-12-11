@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { dueNow, thresholdOf } from "./nexgen-save-due.mjs";
 import { noteSession } from "./nexgen-save-ledger.mjs";
 import { loadKept, saveKept } from "./nexgen-save-resume.mjs";
-import { feedTool, isBotHome, isOrcaWorkerSession, newState, workOf } from "./nexgen-save-scan.mjs";
+import { feedTool, isBotHome, newState, workOf } from "./nexgen-save-scan.mjs";
 
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), "nexgen-save-reminder.config.json");
 const ENTRY = "nexgen-save-reminder";
@@ -65,7 +65,6 @@ async function isChild(ctx, sessionID) {
 }
 
 async function turnEnded(ctx, event) {
-  if (isOrcaWorkerSession()) return;
   const settings = config();
   const sessionID = (event.data || event.properties || {}).sessionID;
   if (!settings || !settings.stateDir || !sessionID) return;
@@ -134,7 +133,7 @@ export default {
   async setup(ctx) {
     await quietly(() => ctx.session.hook("compaction", async (...args) => {
       await quietly(() => {
-        if (isOrcaWorkerSession() || isBotHome(ctx.directory || process.cwd())) return;
+        if (isBotHome(ctx.directory || process.cwd())) return;
         const settings = config();
         if (settings) addReminder(settings.texts && settings.texts.summary, args);
       });
