@@ -21,7 +21,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core.cli import build_parser  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.cli import conventions  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.dreaming import check_dreaming  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.vault import dream, dream_apply, dream_diary, gate  # noqa: E402 - sys.path shim for cloned checkout
@@ -574,10 +574,13 @@ def test_a_bad_mode_is_refused_not_guessed(tmp_path):
 
 
 def test_the_command_is_registered_and_classified_as_a_write():
-    args = build_parser().parse_args(["vault", "dream", "--check", "--json"])
+    parser = build_parser()
+    args = parser.parse_args(["vault", "dream", "--check", "--json"])
 
     assert args.func is not None
-    assert ("vault", "dream") in conventions.HIDDEN_WRITES
+    assert ("vault", "dream") in conventions.WRITES
+    assert ("vault", "dream") in dict(help_text.visible_commands(parser))
+    assert "vault dream" not in help_text.render(parser)
 
 
 def fake_orca(monkeypatch, vault, expected_commits, *, exit_code=0):

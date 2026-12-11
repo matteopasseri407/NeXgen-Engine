@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import sys
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from nexgen_core.i18n import t
@@ -56,7 +56,13 @@ class AuditRequest:
     write_exit_code: int
     push_if_clean: bool = False
     engine_scripts: Path | None = None
-    expected_paths: set[str] | None = None
+
+
+@dataclass
+class _DreamAuditRequest(AuditRequest):
+    """The structured plan's exact write boundary, with the original groom request intact."""
+
+    expected_paths: set[str] = field(default_factory=set)
 
 
 def _new_record(request: AuditRequest) -> dict:
@@ -98,7 +104,7 @@ def _audit_clone(request: AuditRequest, record: dict, *, output) -> _CloneAudit:
     head = promote.clone_head(request.clone)
     linear = promote.history_is_linear(request.clone, request.base, head)
     commits, files_touched, added_paths = promote.collect_clone_facts(request.clone, request.base, head)
-    coverage = (check_paths(request.expected_paths, files_touched) if request.expected_paths is not None
+    coverage = (check_paths(request.expected_paths, files_touched) if isinstance(request, _DreamAuditRequest)
                 else check_coverage(str(request.plan_record), files_touched, added_paths, request.archive_root))
 
     record["clone_head"] = head
@@ -130,7 +136,7 @@ def _promote(request: AuditRequest, record: dict, head: str, *, output) -> tuple
         if fetched_tip != head:
             raise GitCommandError(f"fetched tip {fetched_tip} does not match the audited OID {head}")
         git(request.vault, "merge-base", "--is-ancestor", request.base, fetched_tip)
-        if request.expected_paths is not None:
+        if isinstance(request, _DreamAuditRequest):
             if not _vault_matches(request):
                 return _block(record, request, t("The Vault changed during Dreaming."), EXIT_STALE, output=output)
             if request.push_if_clean:
@@ -218,7 +224,7 @@ def _run_audit_impl(request: AuditRequest, *, output=print) -> tuple[dict, int]:
     if blocked is not None:
         return blocked
 
-    if request.expected_paths is not None:
+    if isinstance(request, _DreamAuditRequest):
         return _promote_with_backlog(request, record, output=output)
 
     blocked = _promote(request, record, head, output=output)
@@ -250,7 +256,7 @@ def _check_freshness(request: AuditRequest, record: dict, *, output) -> tuple[di
     record["vault_head_at_audit"] = real_head
     if real_head == request.base:
         return None
-    reason = (t("The Vault changed during Dreaming.") if request.expected_paths is not None
+    reason = (t("The Vault changed during Dreaming.") if isinstance(request, _DreamAuditRequest)
               else "vault moved during grooming")
     record["blocked_reason"] = reason
     promote.write_quarantine_marker(request.clone, reason, request.timestamp)

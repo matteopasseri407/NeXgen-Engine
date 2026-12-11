@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Dreaming's command: collect, review, report and optionally promote a saved plan."""
 from __future__ import annotations
 

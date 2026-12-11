@@ -10,6 +10,7 @@ from pathlib import Path, PureWindowsPath
 
 import yaml
 
+from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.tools.vault_map import scan
@@ -46,7 +47,7 @@ def _fresh(clone: Path, operation: Operation) -> None:
 def _write(path: Path, text: str) -> None:
     """Write Markdown only in the disposable clone."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    atomic_write_text(path, text, newline="\n")
 
 
 def _markdown(metadata: dict, body: str) -> str:
@@ -191,7 +192,7 @@ def apply(vault: Path, state: Path, ledger: Path, stamp: str, base: str, branch:
         if not committed:
             promote.remove_promoted_clone(clone)
             return {}, int(any(op.status == "invalid" and op.fingerprints for op in operations))
-        request = audit.AuditRequest(
+        request = audit._DreamAuditRequest(
             vault, clone, branch, base, "", state, stamp, "Dreaming", "",
             gate.hash_plan_record(ledger), ledger, ledger, ledger, 0,
             push_if_clean=os.environ.get("GROOM_NOPUSH") != "1",
