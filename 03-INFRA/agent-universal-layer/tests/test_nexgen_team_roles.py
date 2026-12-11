@@ -41,6 +41,9 @@ pack: core
 """
 
 
+COMMON = "soul: |\n  Save durable facts to the Vault without being asked.\n"
+
+
 def _team(tmp_path, roles: dict[str, str], listed: list[str] | None = None) -> Path:
     team = tmp_path / "team"
     (team / "roles").mkdir(parents=True)
@@ -48,6 +51,7 @@ def _team(tmp_path, roles: dict[str, str], listed: list[str] | None = None) -> P
         (team / "roles" / f"{name}.yaml").write_text(text, encoding="utf-8")
     ids = listed if listed is not None else list(roles)
     (team / "team.yaml").write_text("roles:\n" + "".join(f"  - {i}\n" for i in ids), encoding="utf-8")
+    (team / "common.yaml").write_text(COMMON, encoding="utf-8")
     return team
 
 
@@ -69,6 +73,44 @@ def test_every_shipped_soul_carries_the_three_common_rules():
         assert "until the person says you may" in soul, role.id
         assert "vault" in soul and "without being asked" in soul, role.id
         assert "secrets never go in chat" in soul, role.id
+
+
+def test_the_shared_rules_are_written_once_and_added_after_every_role_soul():
+    common = team_roles.load_common(SHIPPED)
+
+    for role in team_roles.load_team(SHIPPED):
+        assert role.soul.endswith(common), role.id
+    for path in (SHIPPED / "roles").glob("*.yaml"):
+        assert "Save durable facts" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_the_shared_block_carries_the_habits_every_bot_follows():
+    common = team_roles.load_common(SHIPPED).lower()
+
+    assert "no courtesy phrases" in common
+    assert "treat access to the person's life with care" in common
+    assert "tell the person when you change your own instructions" in common
+    assert "ask without blocking" in common and "take the recommendation and say so" in common
+    assert "never for money or spending" in common
+
+
+def test_the_shared_block_stays_short_enough_to_read_every_turn():
+    common = team_roles.load_common(SHIPPED)
+
+    assert len(common.splitlines()) <= 7
+
+
+def test_a_shared_block_that_is_missing_or_empty_is_an_error_named_by_file(tmp_path):
+    team = tmp_path / "team"
+    team.mkdir()
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_common(team)
+    assert err.value.problems[0].startswith("common.yaml: cannot be read")
+
+    (team / "common.yaml").write_text("soul: ''\n", encoding="utf-8")
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_common(team)
+    assert err.value.problems == ["common.yaml: 'soul' must be the text every bot shares"]
 
 
 def test_shipped_texts_name_no_person_no_bot_and_no_vendor():

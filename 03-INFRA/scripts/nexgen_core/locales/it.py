@@ -1796,6 +1796,10 @@ MESSAGES: dict[str, str] = {
         "{where}: {key} '{value}' non è uno fra {allowed}",
     "team.yaml: 'roles' must be a list of role ids":
         "team.yaml: 'roles' deve essere un elenco di id di ruolo",
+    "common.yaml: cannot be read ({reason})":
+        "common.yaml: non si legge ({reason})",
+    "common.yaml: 'soul' must be the text every bot shares":
+        "common.yaml: 'soul' deve essere il testo che ogni bot condivide",
     "team.yaml lists '{id}' but roles/{id}.yaml does not exist":
         "team.yaml elenca '{id}' ma roles/{id}.yaml non esiste",
     "roles/{id}.yaml is not listed in team.yaml":

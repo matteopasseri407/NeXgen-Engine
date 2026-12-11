@@ -10,7 +10,7 @@ A role is data, not code: the same files describe the team to `nexgen team plan`
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
@@ -60,6 +60,18 @@ class Role:
 def team_dir(engine_root: Path) -> Path:
     """Where the installed engine ships the team files."""
     return Path(engine_root) / "agent-universal-layer" / "team"
+
+
+def load_common(team: Path) -> str:
+    """The text every bot shares (`team/common.yaml`), added after each role's own soul; `TeamError` when unreadable."""
+    try:
+        raw = yaml.safe_load((team / "common.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise TeamError([t("common.yaml: cannot be read ({reason})", reason=str(exc).splitlines()[0])]) from exc
+    soul = raw.get("soul") if isinstance(raw, dict) else None
+    if not isinstance(soul, str) or not soul.strip():
+        raise TeamError([t("common.yaml: 'soul' must be the text every bot shares")])
+    return soul.strip()
 
 
 def _names(raw: dict, key: str, where: str, problems: list[str]) -> tuple[str, ...]:
@@ -136,6 +148,11 @@ def load_team(team: Path) -> list[Role]:
         raise TeamError([t("team.yaml: cannot be read ({reason})", reason=str(exc).splitlines()[0])]) from exc
     if not isinstance(listed, list) or not all(isinstance(i, str) for i in listed):
         raise TeamError([t("team.yaml: 'roles' must be a list of role ids")])
+    try:
+        common = load_common(team)
+    except TeamError as exc:
+        problems.extend(exc.problems)
+        common = ""
     roles: list[Role] = []
     for role_id in listed:
         path = team / "roles" / f"{role_id}.yaml"
@@ -144,7 +161,7 @@ def load_team(team: Path) -> list[Role]:
             continue
         role = _parse_role(path, problems)
         if role is not None:
-            roles.append(role)
+            roles.append(replace(role, soul=f"{role.soul}\n{common}"))
     for path in sorted((team / "roles").glob("*.yaml")):
         if path.stem not in listed:
             problems.append(t("roles/{id}.yaml is not listed in team.yaml", id=path.stem))
