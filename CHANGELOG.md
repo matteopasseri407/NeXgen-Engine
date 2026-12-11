@@ -13,6 +13,7 @@ of any engine release.
 ### Added
 
 - Company memory setup deploys an isolated semantic index per space when the Hybrid RAG add-on is configured. The doctor checks index readiness and freshness through each mounted space connector.
+- `nexgen vault tidy`: a nightly, tool-less proposal pass. `--check` detects new bot-memory rows and changed Vault notes; sensitive folders and tags are excluded before the model sees them. Until a reusable authenticated `vault-library` client is available, `applica` falls back to `proponi` and records the required follow-up; it never writes to the Vault or bot memory.
 
 ### Changed
 
@@ -21,7 +22,6 @@ of any engine release.
 - Le chat di bot Orca (cartelle con `bot.json` e `SOUL.md`) e le sessioni worker marcate da `ORCA_STRUCTURED_SESSION`
   o `ORCA_AGENT_SESSION_ID` non ricevono promemoria né allo Stop né dopo un riassunto. Le sessioni manuali conservano
   il comportamento precedente, con soglia e ripetizione a 40 chiamate.
-
 ## [4.1.10] - 2026-12-11
 
 ### Changed
