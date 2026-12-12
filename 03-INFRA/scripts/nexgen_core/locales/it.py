@@ -4294,4 +4294,14 @@ MESSAGES: dict[str, str] = {
     "The Vault remote points at the public engine repository.": "Il remoto del Vault punta al repository pubblico del motore.",
     "The Vault remote refused the Dreaming commits.": "Il remoto del Vault ha rifiutato i commit di Dreaming.",
     "A Vault mirror refused the Dreaming commits.": "Una copia remota del Vault ha rifiutato i commit di Dreaming.",
+    # --- Il passo notturno opzionale (nexgen_core/cli/nightly_cmds.py) ------
+    "The optional night pass: agent CLIs, the Orca server, a Dreaming proposal":
+        "Il passo notturno opzionale: CLI degli agenti, server Orca, una proposta di Dreaming",
+    "Turn the night pass on at 04:00 local time": "Accendi il passo notturno alle 04:00 ora locale",
+    "Turn the night pass off and remove its timer": "Spegni il passo notturno e togli il suo timer",
+    "Say whether the night pass is on and how its last run went":
+        "Dì se il passo notturno è acceso e com'è andata l'ultima corsa",
+    "Run the night pass now (the timer calls this)": "Esegui ora il passo notturno (lo chiama il timer)",
+    "Look only: say what would move, change nothing": "Guarda soltanto: dì cosa si muoverebbe, non cambiare nulla",
+    "Only this duty (repeatable): cli, orca, dream": "Solo questo compito (ripetibile): cli, orca, dream",
 }

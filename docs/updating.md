@@ -49,6 +49,31 @@ same by hand). `nexgen info` shows who owns each item, and `nexgen thirdparty st
 Your notes and your profile are never touched by an update. They live in your Vault, in Git, and move to your other
 computers with `nexgen vault push`.
 
+## Your agent CLIs and a headless Orca server
+
+The optional night pass updates the agent CLIs this computer runs: Claude Code, Codex, OpenCode and Gemini through
+their npm package, Antigravity through its own `agy update`. On Linux it also updates an Orca server installed under a
+systemd user unit. Each CLI is updated and then asked for `--version`; a CLI that no longer answers is put back on the
+version it had, and a broken one never stops the others. An installation by Homebrew or by the CLI's own installer is
+reported with the command you run, and is not moved.
+
+```bash
+nexgen nightly on             # at 04:00 local time; off until you ask
+nexgen nightly status         # is it on, and how did the last run go
+nexgen nightly run --check    # look only: what would move, change nothing
+nexgen nightly run            # run it now
+nexgen nightly off
+```
+
+The pass runs in a fixed order: agent CLIs first, then the Orca server, then `nexgen vault dream --dry-run`, which
+only saves proposals. The Orca update downloads the released `stablyai/orca` server package, checks its sha256,
+restarts the unit, and puts the previous unit back when the new server does not report itself ready at the new
+version. The desktop app has its own updater and is never touched: no server unit, no update.
+
+The schedule uses what the engine already uses: systemd user units on Linux, a hidden scheduled task on Windows.
+macOS has neither, and `nexgen nightly on` says so: run `nexgen nightly run` from your own scheduler there. The last
+run is kept in the engine state, and `nexgen doctor` shows a warning with one command when it failed or went back.
+
 ## Going back
 
 - The engine goes back by itself when an update fails. To try a release again, name it with `--target`.
