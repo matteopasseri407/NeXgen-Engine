@@ -22,13 +22,13 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core import __version__  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.console import use_utf8  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.cli import browser_cmds, deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, orca_cmds, role_cmds, secret_cmds, skill_cmds, space_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.cli import browser_cmds, deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, nightly_cmds, orca_cmds, role_cmds, secret_cmds, skill_cmds, space_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import memory_cmds  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import set_language, t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.update_channel import DEFAULT_CHANNEL, read_channel, short_head  # noqa: E402 - sys.path shim for cloned checkout
 
 #: The verb groups, in the order they appear in the help text.
-GROUPS = (engine, vault_cmds, skill_cmds, stack_cmds, deploy_cmds, module_cmds, tool_cmds, role_cmds, team_cmds, orca_cmds, secret_cmds, space_cmds, local_cmds, maintainer_cmds, browser_cmds, memory_cmds)
+GROUPS = (engine, vault_cmds, skill_cmds, stack_cmds, deploy_cmds, module_cmds, tool_cmds, role_cmds, team_cmds, orca_cmds, nightly_cmds, secret_cmds, space_cmds, local_cmds, maintainer_cmds, browser_cmds, memory_cmds)
 
 
 def _version_footer() -> str:
