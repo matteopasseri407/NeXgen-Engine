@@ -10,8 +10,8 @@ approval or the keyboard is theirs).
 """
 from __future__ import annotations
 
-import os
 import re
+import shlex
 import socket
 import sys
 from pathlib import Path
@@ -28,15 +28,9 @@ def _step(step_id: str, status: str, who: str, command: str, note: str = "") -> 
     return {"id": step_id, "status": status, "who": who, "command": command, "note": note}
 
 
-def _has_screen() -> bool:
-    if sys.platform.startswith("linux"):
-        return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    return True
-
-
-def _listed(state: team_plan.OrcaState, group: str, key: str) -> list[dict]:
+def _listed(state: team_plan.OrcaState, group: str, key: str, binary: str | None = None) -> list[dict]:
     """What `orca <group> list --json` returns under `key`, or an empty list when Orca cannot say."""
-    result = _json(state.binary, group, "list", "--json") if state.binary else None
+    result = _json(binary or state.binary, group, "list", "--json") if (binary or state.binary) else None
     items = result.get(key) if result else None
     return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
 
@@ -46,9 +40,10 @@ def _panel_step(state: team_plan.OrcaState, plugin_dir: Path | None) -> dict:
     panel = orca_panel.shipped(plugin_dir)
     if panel is None:
         return _step("panel", "not-applicable", "person", "", t("This install carries no Orca plugin folder."))
-    if not _has_screen():
-        return _step("panel", "not-applicable", "person", panel.command, t("No screen here."))
-    found = orca_panel.installed(_listed(state, "plugin", "plugins"), panel)
+    panel_binary = state.panel_binary or (state.binary if not sys.platform.startswith("linux") else None)
+    if not panel_binary:
+        return _step("panel", "not-applicable", "person", panel.command, t("Orca Desktop is not installed here."))
+    found = orca_panel.installed(_listed(state, "plugin", "plugins", panel_binary), panel)
     if found.older:
         note = t("Orca runs panel {installed}, this engine ships {shipped}.",
                  installed=found.older, shipped=panel.version)
@@ -85,10 +80,16 @@ def _local_models_step() -> list[dict]:
 
 def _team_step(step_id: str, entries: list[dict], command: str, waiting: str) -> dict:
     """Done when every one of these roles has its bot; a step left to do says where its command works."""
-    status = "not-applicable" if not entries else "done" if all(e["exists"] for e in entries) else "todo"
+    candidates = [e for e in entries if e.get("candidate")]
+    status = "not-applicable" if not entries else "done" if all(e["exists"] and not e.get("candidate") for e in entries) else "todo"
     how = ""
-    if status == "todo":
-        missing = "|".join(e["id"] for e in entries if not e["exists"])
+    if candidates and len(entries) == 1:
+        candidate = candidates[0]["candidate"]
+        command = shlex.join(["nexgen", "team", "adopt", "--bot",
+                              str(candidate.get("name") or candidate.get("id")), "--role", candidates[0]["id"]])
+        how = t("This bot already exists; adopt it instead of creating another.")
+    elif status == "todo":
+        missing = "|".join(e["id"] for e in entries if not e["exists"] or e.get("candidate"))
         how = t("New card: run it from a bot's chat, the person presses Create. A bot Orca already has instead: "
                 "nexgen team adopt --bot <name or id> --role {roles}", roles=missing)
     return _step(step_id, status, "bot", command, waiting or how)
@@ -101,14 +102,14 @@ def _slug(text: str) -> str:
 def _automation_steps(core: list[Role], entries: list[dict], state: team_plan.OrcaState,
                       vault_data: Path) -> list[dict]:
     """The team's automations; a tier file that cannot be used is one step of its own, never a lost checklist."""
-    have = {str(a.get("name")) for a in _listed(state, "automations", "automations")}
+    listed = _listed(state, "automations", "automations")
     problems = []
     try:
         models = team_models.load(vault_data)
     except team_models.ModelsError as exc:
         models = {}
         problems = [_step("team-models", "todo", "person", str(team_models.file_path(vault_data)), str(exc))]
-    return problems + team_automations.automation_steps(core, entries, state, have, models, _slug)
+    return problems + team_automations.automation_steps(core, entries, state, listed, models, _slug)
 
 
 def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, host: str | None = None, *,

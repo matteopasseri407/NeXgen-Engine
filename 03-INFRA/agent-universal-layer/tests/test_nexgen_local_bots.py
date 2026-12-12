@@ -11,6 +11,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
+from nexgen_core import local_bots  # noqa: E402
+from nexgen_local.models_config import ModelSpec  # noqa: E402
+from nexgen_core.team_roles import Role  # noqa: E402
 
 from nexgen_core.checks.local_models_checks import check_local_models  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
@@ -42,7 +45,8 @@ def test_each_declared_model_gets_the_card_of_its_own_bot(world, capsys, monkeyp
 
     steps = {s["id"]: s for s in json.loads(out)["steps"]}
     assert (steps["local-bot:tiny"]["status"], steps["local-bot:tiny"]["who"]) == ("todo", "bot")
-    assert steps["local-bot:other"]["status"] == "done"
+    assert steps["local-bot:other"]["status"] == "todo"
+    assert steps["local-bot:other"]["command"] == "nexgen team adopt --bot x --role local-other"
     command = shlex.split(steps["local-bot:tiny"]["command"])
     assert command[:4] == ["orca", "bot", "create", "--offer"]
     assert command[command.index("--name") + 1] == "Local tiny pc-1"
@@ -61,6 +65,59 @@ def test_no_declaration_no_bot_step(world, capsys, monkeypatch):
     _, out = _run(capsys, "orca", "plan", "--json")
 
     assert not any(s["id"].startswith("local") for s in json.loads(out)["steps"])
+
+
+def test_local_bot_step_without_an_orca_state_keeps_its_create_offer(world, monkeypatch):
+    spec = ModelSpec(name="tiny", start=(), stop=None, health="", opencode_model="local/tiny", note="",
+                     start_timeout=1)
+    template = Role("local", "Local", "p", "here", "light", "s", (), (), (), (), (), "local")
+    monkeypatch.setattr(local_bots, "_declared", lambda: [spec])
+    monkeypatch.setattr(local_bots.team_plan, "build_plan", lambda *a: [{"exists": False}])
+
+    step = local_bots.bot_steps(template, None, world.tmp_path / "vault", "pc-1")[0]
+
+    assert step["status"] == "todo" and step["command"].startswith("orca bot create --offer")
+
+
+def test_existing_local_model_bot_is_an_adoption_step(world, capsys, monkeypatch):
+    spec = ModelSpec(name="tiny", start=(), stop=None, health="", opencode_model="local/tiny", note="",
+                     start_timeout=1, chat="opencode-adapter", bot="Modello Locale")
+    monkeypatch.setattr(local_bots, "_declared", lambda: [spec])
+    world.set(bots=[{"id": "local-existing", "name": "Modello Locale"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = {s["id"]: s for s in json.loads(out)["steps"]}
+    step = steps["local-bot:tiny"]
+    assert step["status"] == "todo"
+    assert step["command"] == "nexgen team adopt --bot 'Modello Locale' --role local-tiny"
+    code, reply = _run(capsys, "team", "adopt", "--bot", "Modello Locale", "--role", "local-tiny", "--dry-run", "--json")
+    assert code == 0 and json.loads(reply)["role"] == "local-tiny"
+
+
+def test_unique_model_name_in_existing_bot_is_an_adoption_step(world, capsys, monkeypatch):
+    spec = ModelSpec(name="qwen4-uncensored", start=(), stop=None, health="", opencode_model="local/qwen4-uncensored",
+                     note="", start_timeout=1)
+    monkeypatch.setattr(local_bots, "_declared", lambda: [spec])
+    world.set(bots=[{"id": "uncensored", "name": "Modello Locale Uncensored"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = {s["id"]: s for s in json.loads(out)["steps"]}["local-bot:qwen4-uncensored"]
+    assert step["command"] == "nexgen team adopt --bot 'Modello Locale Uncensored' --role local-qwen4-uncensored"
+
+
+def test_ambiguous_model_name_keeps_the_create_proposal(world, capsys, monkeypatch):
+    spec = ModelSpec(name="qwen4-uncensored", start=(), stop=None, health="", opencode_model="local/qwen4-uncensored",
+                     note="", start_timeout=1)
+    monkeypatch.setattr(local_bots, "_declared", lambda: [spec])
+    world.set(bots=[{"id": "one", "name": "Modello Locale Uncensored"},
+                    {"id": "two", "name": "Uncensored assistant"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = {s["id"]: s for s in json.loads(out)["steps"]}["local-bot:qwen4-uncensored"]
+    assert step["command"].startswith("orca bot create --offer")
 
 
 def test_the_doctor_names_a_missing_model_file(world, monkeypatch):

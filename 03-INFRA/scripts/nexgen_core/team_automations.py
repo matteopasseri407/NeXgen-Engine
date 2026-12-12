@@ -99,17 +99,62 @@ def _steps_of(automation: Automation, role: Role, name: str, bot: str, waiting: 
     return steps
 
 
-def automation_steps(core: list[Role], entries: list[dict], state: team_plan.OrcaState, have: set[str],
+def _kind(name: str, prompt: str) -> str:
+    """The two recurring machine jobs, identified by their purpose rather than their display name."""
+    text = f"{name} {prompt}".casefold()
+    if "clean" in text or "cleanup" in text:
+        return "cleanup"
+    if "health" in text or "doctor" in text:
+        return "health"
+    return ""
+
+
+def _bot_name(item: dict) -> str:
+    """The bot label Orca attached to a listed automation, across its known JSON shapes."""
+    bot = item.get("bot") or item.get("botName") or item.get("bot_name") or ""
+    return str(bot.get("name") or bot.get("id") or "") if isinstance(bot, dict) else str(bot)
+
+
+def _equivalent(automation: Automation, bot: str, listed: list[dict]) -> bool:
+    """Whether Orca already has this named job, or the same job for this bot/schedule."""
+    wanted_kind = _kind(automation.name, automation.asks)
+    for item in listed:
+        name = str(item.get("name") or "")
+        prompt = str(item.get("prompt") or item.get("asks") or "")
+        same_kind = bool(wanted_kind and _kind(name, prompt) == wanted_kind)
+        same_bot = _bot_name(item).casefold() == bot.casefold()
+        same_trigger = str(item.get("trigger") or item.get("when") or "") == automation.when
+        if name.casefold().endswith(f": {automation.name}".casefold()) or (same_kind and (same_bot or same_trigger)):
+            return True
+    return False
+
+
+def _same_work(automation: Automation, bot: str, listed: list[dict]) -> bool:
+    """Whether another label already describes the same recurring job for this bot or schedule."""
+    wanted_kind = _kind(automation.name, automation.asks)
+    return any(wanted_kind and _kind(str(item.get("name") or ""),
+                                      str(item.get("prompt") or item.get("asks") or "")) == wanted_kind
+               and (_bot_name(item).casefold() == bot.casefold()
+                    or str(item.get("trigger") or item.get("when") or "") == automation.when)
+               for item in listed)
+
+
+def automation_steps(core: list[Role], entries: list[dict], state: team_plan.OrcaState, listed: list[dict],
                      models: dict[str, TierModel], slug) -> list[dict]:
     """One step per automation (two with a reserve) of each role that belongs on this computer."""
     steps = []
+    have = {str(item.get("name")) for item in listed}
     limits = functools.cache(lambda: orca_quota.account_limits(state.binary))  # asked once, and only if needed
     for role, entry in zip(core, entries):
         if entry["placement"] != "here":
             continue
         for automation in role.automations:
             name = f"{entry['proposal']['name']}: {automation.name}"
-            bot = (entry["adopted"] or entry["proposal"])["name"]
+            bot = (entry["adopted"] or entry.get("candidate") or entry["proposal"])["name"]
+            if _equivalent(automation, bot, listed):
+                have.add(name)
+            if automation.reserve and _same_work(automation, bot, listed):
+                have.add(f"{name} (reserve)")
             waiting = t("Needs the {bot} bot to exist first.", bot=bot) if entry["exists"] is not True else ""
             for suffix, full, command, note in _steps_of(automation, role, name, bot, waiting, have, state, models, limits):
                 steps.append({"id": f"automation:{role.id}:{slug(automation.name)}{suffix}",

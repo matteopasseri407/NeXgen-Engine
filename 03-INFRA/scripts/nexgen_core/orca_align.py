@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import shlex
+import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -147,7 +148,10 @@ def compare(wanted: Wanted, vault_data: Path) -> Alignment:
         return result("absent")
     found: list[Difference] = []
     if wanted.plugins is not None:
-        reply = _json(state.binary, "plugin", "list", "--json")
+        plugin_binary = state.panel_binary or (state.binary if not sys.platform.startswith("linux") else None)
+        if plugin_binary is None:
+            return result("silent")
+        reply = _json(plugin_binary, "plugin", "list", "--json")
         if reply is None or not isinstance(reply.get("plugins"), list):
             return result("silent")
         mine = [p for p in wanted.plugins if orca_wanted.is_for(p, computer, roles)]

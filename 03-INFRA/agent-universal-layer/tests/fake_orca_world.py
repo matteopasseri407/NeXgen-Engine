@@ -7,6 +7,7 @@ records every call. No test calls the real Orca.
 from __future__ import annotations
 
 import json
+import os
 import socket
 import stat
 import sys
@@ -17,7 +18,7 @@ import pytest
 ENGINE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ENGINE / "scripts"))
 
-from nexgen_core import i18n, roles  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import i18n, roles, team_plan  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import main  # noqa: E402 - sys.path shim for cloned checkout
 
 FAKE = '''\
@@ -29,7 +30,7 @@ with open(scenario["log"], "a") as log:
 def ok(result):
     print(json.dumps({"ok": True, "result": result}))
 if args == ["--version"]:
-    print("1.4.292")
+    print(os.environ.get("FAKE_ORCA_VERSION", scenario.get("version", "1.4.292")))
 elif args[:2] == ["bot", "list"]:
     if scenario.get("list_fails"):
         sys.exit(1)
@@ -93,6 +94,7 @@ def world(tmp_path, monkeypatch):
     log = tmp_path / "calls.log"
     monkeypatch.setenv("FAKE_ORCA_SCENARIO", str(scenario))
     monkeypatch.setenv("ORCA_CLI_COMMAND", str(launcher))
+    monkeypatch.setattr(team_plan, "_desktop_binary", lambda: os.environ.get("ORCA_CLI_COMMAND"))
 
     class World:
         def set(self, **answers):

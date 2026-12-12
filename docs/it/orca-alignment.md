@@ -4,8 +4,21 @@
 
 L'account di Orca non copia niente fra computer: bot, memoria, server MCP, plugin e progetti restano su ognuno.
 NeXgen confronta plugin e bot con un solo file nel Vault, `orca.yaml`, accanto al manifest MCP
-(`03-INFRA/agent-universal-layer/mcp/`). Si parte da
-[`orca.yaml.example`](../../03-INFRA/agent-universal-layer/mcp/orca.yaml.example).
+(`03-INFRA/agent-universal-layer/mcp/`). Copia
+[`orca.yaml.example`](../../03-INFRA/agent-universal-layer/mcp/orca.yaml.example) in `orca.yaml` nella stessa
+cartella, poi modifica le voci per le tue macchine.
+
+```yaml
+schema_version: 1
+plugins:
+  acme.notes-panel:
+    source: acme/notes-panel
+    version: "1.4.0"
+bots:
+  Reviewer:
+    purpose: Legge le pull request e ne segnala i rischi.
+    agent: claude
+```
 
 ## I comandi
 
@@ -13,7 +26,8 @@ NeXgen confronta plugin e bot con un solo file nel Vault, `orca.yaml`, accanto a
 - `nexgen orca apply [--dry-run] [--json]`: propone i bot mancanti e stampa il comando per il resto.
 - `nexgen sync` aggiunge una riga quando questo computer è diverso, e anche `nexgen doctor` ne ha una.
 
-Senza `orca.yaml`, o senza Orca, non succede niente. Funziona anche su un server senza schermo.
+Senza `orca.yaml`, `nexgen orca plan` dice che plugin e bot non sono stati confrontati e indica di copiare l'esempio.
+Senza Orca non c'è niente da confrontare. Il controllo dei bot funziona anche su un server senza schermo.
 
 ## Cosa resta a una persona
 

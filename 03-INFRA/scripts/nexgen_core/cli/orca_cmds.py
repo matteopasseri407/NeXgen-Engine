@@ -35,7 +35,7 @@ def _print_alignment(found, error: str) -> None:
     if error:
         print(t("orca.yaml cannot be used: {error}", error=error))
     elif found is None:
-        return
+        print(_missing_alignment_message())
     elif found.orca != "ok":
         print(t("Orca is not installed here, so orca.yaml has nothing to align.") if found.orca == "absent"
               else t("Orca did not answer, so its alignment with orca.yaml is unknown."))
@@ -44,6 +44,12 @@ def _print_alignment(found, error: str) -> None:
     else:
         for difference in found.differences:
             print(_describe(difference.to_dict()))
+
+
+def _missing_alignment_message() -> str:
+    """The one-line remedy when this Vault has no shared Orca inventory."""
+    return t("The Vault has no orca.yaml, so plugins and bots are not compared. Create it by copying "
+             "03-INFRA/agent-universal-layer/mcp/orca.yaml.example to orca.yaml beside manifest.yaml.")
 
 
 def cmd_orca_plan(args) -> int:
@@ -76,6 +82,8 @@ def cmd_orca_plan(args) -> int:
         payload = {"orca": orca_json(state), "steps": steps}
         if found is not None:
             payload["alignment"] = found.to_dict()
+        else:
+            payload["alignment"] = {"status": "missing", "message": _missing_alignment_message()}
         if error:
             payload["alignment"] = {"error": error}
         print(json.dumps(payload, indent=2, ensure_ascii=False))
