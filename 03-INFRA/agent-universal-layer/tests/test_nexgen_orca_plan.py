@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
+from nexgen_core import team_plan  # noqa: E402
+from nexgen_core.cli import orca_clean_cmds  # noqa: E402
+
+_DESKTOP_BINARY = team_plan._desktop_binary
 
 
 def _steps(out):
@@ -35,6 +41,39 @@ def test_orca_plan_on_a_fresh_orca_lists_what_is_left(world, capsys, monkeypatch
     assert steps["automation:machine:weekly-health-check"]["who"] == "bot"
 
 
+def test_missing_orca_yaml_is_explained_in_plan(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    assert "alignment" in json.loads(out)
+    assert "no orca.yaml" in json.loads(out)["alignment"]["message"].lower()
+    assert "orca.yaml.example" in json.loads(out)["alignment"]["message"]
+
+
+def test_windowed_app_is_probed_without_display_and_owns_panel_and_version(world, capsys, monkeypatch):
+    _linux_without_screen(monkeypatch)
+    monkeypatch.setattr(team_plan, "_desktop_binary", _DESKTOP_BINARY)
+    app_dir = world.tmp_path / "app-bin"
+    app_dir.mkdir()
+    app = app_dir / ("orca-ide.cmd" if os.name == "nt" else "orca-ide")
+    app.write_text(f'@echo off\r\nset FAKE_ORCA_VERSION=1.4.306\r\n"{sys.executable}" "{world.tmp_path / "fake_orca.py"}" %*\r\n'
+                   if os.name == "nt" else
+                   f'#!/bin/sh\nFAKE_ORCA_VERSION=1.4.306 exec "{sys.executable}" "{world.tmp_path / "fake_orca.py"}" "$@"\n', encoding="utf-8")
+    if os.name != "nt":
+        app.chmod(0o755)
+    monkeypatch.setattr(team_plan, "_desktop_binary", _DESKTOP_BINARY)
+    monkeypatch.setattr(team_plan.shutil, "which", lambda name: str(app) if name == "orca-ide" else None)
+    monkeypatch.setenv("PATH", str(app_dir) + os.pathsep + os.environ.get("PATH", ""))
+    world.set(version="1.4.299", plugins=[{"pluginKey": "local.nexgen"}], bots=[], automations=[])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    payload = json.loads(out)
+    assert payload["orca"]["version"] == "1.4.306"
+    assert _steps(out)["panel"]["status"] == "done"
+
+
 def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     world.set(bots=[_bot("coordinator"), _bot("developer"), _bot("machine@pc-1")],
@@ -44,9 +83,58 @@ def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
     _, out = _run(capsys, "orca", "plan", "--json")
 
     assert {k: v["status"] for k, v in _steps(out).items()} == {
-        "orca": "done", "server-secrets": "not-applicable", "panel": "done", "team": "done",
-        "machine-bot": "done", "automation:machine:weekly-health-check": "done",
+        "orca": "done", "server-secrets": "not-applicable", "panel": "done", "team": "todo",
+        "machine-bot": "todo", "automation:machine:weekly-health-check": "done",
         "automation:machine:daily-end-of-work-cleanup": "todo"}
+    assert _steps(out)["machine-bot"]["command"] == "nexgen team adopt --bot x --role machine"
+
+
+def test_existing_machine_bot_with_declared_role_is_adopted_not_created(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    world.set(bots=[{"id": "mantyne", "name": "Mantyne", "role": "machine"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["machine-bot"]
+    assert step["status"] == "todo"
+    assert step["command"] == "nexgen team adopt --bot Mantyne --role machine"
+
+
+def test_existing_machine_bot_with_its_declared_purpose_is_adopted(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    world.set(bots=[{"id": "mantyne", "name": "Mantyne",
+                     "specialty": "One per computer: governs NeXgen on this machine from the phone, with a yes before every change."}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["machine-bot"]
+    assert step["command"] == "nexgen team adopt --bot Mantyne --role machine"
+
+
+def test_equivalent_automation_is_not_repeated_for_the_existing_bot(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("socket.gethostname", lambda: "pc-1")
+    world.set(bots=[{"id": "mantyne", "name": "Mantyne", "role": "machine"}], automations=[
+        {"name": "Health", "bot": "Mantyne", "trigger": "0 9 * * 1", "prompt": "Run nexgen doctor --json"},
+        {"name": "Cleanup", "bot": "Mantyne", "trigger": "30 4 * * *", "prompt": "Run nexgen orca clean --apply"},
+    ])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = _steps(out)
+    assert steps["automation:machine:weekly-health-check"]["status"] == "done"
+    assert steps["automation:machine:daily-end-of-work-cleanup"]["status"] == "done"
+
+
+def test_clean_precheck_uses_zero_for_work_and_one_for_nothing(monkeypatch, capsys):
+    args = SimpleNamespace(into=None, terminals=False, json=False)
+    clean = SimpleNamespace(workspaces=[], helpers=[], terminals=[], projects=[], orca=True, silent=None)
+    monkeypatch.setattr(orca_clean_cmds, "collect", lambda *a, **k: clean)
+    assert orca_clean_cmds._check("orca", args) == 1
+    found = SimpleNamespace(verdict="removable")
+    dirty = SimpleNamespace(workspaces=[found], helpers=[], terminals=[], projects=[], orca=True, silent=None)
+    monkeypatch.setattr(orca_clean_cmds, "collect", lambda *a, **k: dirty)
+    assert orca_clean_cmds._check("orca", args) == 0
 
 
 def test_the_daily_cleanup_runs_behind_its_check_on_the_agents_cheapest_model(world, capsys, monkeypatch):

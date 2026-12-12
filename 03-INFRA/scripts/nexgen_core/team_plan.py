@@ -15,6 +15,9 @@ before NeXgen counts when a person adopted it for the role (`team_adopted`).
 from __future__ import annotations
 
 import socket
+import os
+import shutil
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,18 +40,41 @@ class OrcaState:
     binary: str | None
     version: str | None
     bots: list[dict] | None
+    panel_binary: str | None = None
 
 
 def read_orca() -> OrcaState:
-    """The Orca CLI beside this engine, its version and its bots; every part may be missing."""
+    """The bot service and installed desktop app, each queried through its own public CLI."""
     binary = _binary()
-    done = _run(binary, "--version") if binary else None
-    match = _VERSION_RE.match(done.stdout or "") if done is not None and done.returncode == 0 else None
+    app = _desktop_binary()
+    binary = binary or app
+    panel_binary = app or (binary if not sys.platform.startswith("linux") else None)
+    candidates = list(dict.fromkeys(candidate for candidate in (app, binary) if candidate))
+    match = None
+    for candidate in candidates:
+        done = _run(candidate, "--version")
+        match = _VERSION_RE.match(done.stdout or "") if done is not None and done.returncode == 0 else None
+        if match:
+            break
     if binary is None or match is None:
-        return OrcaState(None, None, None)
+        return OrcaState(None, None, None, panel_binary)
     result = _json(binary, "bot", "list", "--json")
     bots = result.get("bots") if result else None
-    return OrcaState(binary, match.group(1), [b for b in bots if isinstance(b, dict)] if isinstance(bots, list) else None)
+    return OrcaState(binary, match.group(1), [b for b in bots if isinstance(b, dict)] if isinstance(bots, list) else None,
+                     panel_binary)
+
+
+def _desktop_binary() -> str | None:
+    """An installed Orca Desktop CLI, independent of the headless service override and display session."""
+    if sys.platform.startswith("linux"):
+        return shutil.which("orca-ide")
+    found = shutil.which("orca")
+    if found:
+        return found
+    if sys.platform == "win32" and os.environ.get("LOCALAPPDATA"):
+        candidate = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "orca" / "resources" / "bin" / "orca.exe"
+        return str(candidate) if candidate.is_file() else None
+    return None
 
 
 #: Keys of a listed bot that say it lives on another computer.
@@ -83,7 +109,29 @@ def _exists(role: Role, state: OrcaState, host: str) -> bool | None:
     if state.bots is None:
         return None
     wanted = marker(role, host)
-    return any(wanted in f"{b.get('specialty', '')} {b.get('name', '')}" for b in state.bots)
+    return bool(_matching_bot(role, state, host, wanted))
+
+
+def _matching_bot(role: Role, state: OrcaState, host: str, wanted: str | None = None) -> dict | None:
+    """One unambiguous existing bot, matched only by declared role, NeXgen marker or exact role name."""
+    if state.bots is None:
+        return None
+    marker_text = wanted or marker(role, host)
+    names = {role.name.casefold(), bot_name(role, host).casefold()}
+    matches = []
+    for bot in bots_here(state.bots):
+        role_values = bot.get("roles", bot.get("role", bot.get("nexgenRole", bot.get("nexgen_role", []))))
+        role_values = role_values if isinstance(role_values, list) else [role_values]
+        text = " ".join(str(bot.get(key) or "") for key in ("specialty", "purpose", "name", "role", "roles"))
+        normalized = " ".join(text.split()).casefold()
+        purpose = " ".join(role.purpose.split()).casefold()
+        marked = marker_text in text
+        declared = any(str(value).casefold() in {role.id.casefold(), role.name.casefold()} for value in role_values)
+        named = str(bot.get("name") or "").casefold() in names
+        described = bool(purpose and purpose in normalized)
+        if marked or declared or named or described:
+            matches.append(bot)
+    return matches[0] if len(matches) == 1 else None
 
 
 def _have(vault_data: Path) -> dict[str, set[str]]:
@@ -146,7 +194,9 @@ def build_plan(selected: list[Role], state: OrcaState, vault_data: Path, host: s
     entries = []
     for r in selected:
         bot = team_adopted.covering(adopted.get(r.id), state.bots)
+        candidate = None if bot else _matching_bot(r, state, host)
         entries.append({"id": r.id, "name": r.name, "pack": r.pack, "tier": r.tier, "lives": r.lives,
                         "placement": placement(r, machine_role), "exists": True if bot else _exists(r, state, host),
-                        "adopted": bot, "missing": _missing(r, have, vault_data), "proposal": proposal(r, host)})
+                        "adopted": bot, "candidate": candidate,
+                        "missing": _missing(r, have, vault_data), "proposal": proposal(r, host)})
     return entries

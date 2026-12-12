@@ -72,6 +72,8 @@ def _adopt(args) -> int:
     if not args.bot or not args.role:
         return _fail(args, t("Say which bot covers which role."), "nexgen team adopt --bot <name or id> --role <role>")
     known = [r.id for r in load_team(team_dir(resolve_engine_root()))]
+    from nexgen_core.local_bots import declared_role_ids
+    known.extend(sorted(declared_role_ids() - set(known)))
     if args.role not in known:
         return _fail(args, t("Unknown role {roles}. Roles: {known}", roles=args.role, known=", ".join(known)),
                      t("Check the pack or role name and run the command again."))

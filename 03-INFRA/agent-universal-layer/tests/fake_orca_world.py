@@ -17,7 +17,7 @@ import pytest
 ENGINE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ENGINE / "scripts"))
 
-from nexgen_core import i18n, roles  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import i18n, roles, team_plan  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import main  # noqa: E402 - sys.path shim for cloned checkout
 
 FAKE = '''\
@@ -29,7 +29,7 @@ with open(scenario["log"], "a") as log:
 def ok(result):
     print(json.dumps({"ok": True, "result": result}))
 if args == ["--version"]:
-    print("1.4.292")
+    print(os.environ.get("FAKE_ORCA_VERSION", scenario.get("version", "1.4.292")))
 elif args[:2] == ["bot", "list"]:
     if scenario.get("list_fails"):
         sys.exit(1)
@@ -77,6 +77,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_VAULT_DATA", str(vault))
     monkeypatch.setenv("AGENT_ENGINE_ROOT", str(ENGINE))
     monkeypatch.setattr(socket, "gethostname", lambda: "pc-1")
+    monkeypatch.setattr(team_plan, "_desktop_binary", lambda: None)
     i18n.set_language("en")
     roles.declare_role("server")
 
