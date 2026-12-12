@@ -121,6 +121,10 @@ def test_equivalent_automation_is_not_repeated_for_the_existing_bot(world, capsy
     steps = _steps(out)
     assert steps["automation:machine:weekly-health-check"]["status"] == "done"
     assert steps["automation:machine:daily-end-of-work-cleanup"]["status"] == "done"
+    assert steps["automation:machine:weekly-health-check"]["command"] == ""
+    assert steps["automation:machine:daily-end-of-work-cleanup"]["command"] == ""
+    assert all("already present" in steps[key]["note"] for key in (
+        "automation:machine:weekly-health-check", "automation:machine:daily-end-of-work-cleanup"))
 
 
 def test_automation_commands_match_across_language_schedule_and_agent(world, capsys, monkeypatch):
@@ -142,6 +146,8 @@ def test_automation_commands_match_across_language_schedule_and_agent(world, cap
     steps = _steps(out)
     assert steps["automation:machine:weekly-health-check"]["status"] == "done"
     assert steps["automation:machine:daily-end-of-work-cleanup"]["status"] == "done"
+    assert all(not steps[key]["command"].startswith("orca automations create") for key in (
+        "automation:machine:weekly-health-check", "automation:machine:daily-end-of-work-cleanup"))
     assert steps["machine-bot"]["command"] == "nexgen team adopt --bot Kisuke --role machine"
 
 

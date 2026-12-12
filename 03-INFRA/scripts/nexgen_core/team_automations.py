@@ -202,7 +202,12 @@ def automation_steps(core: list[Role], entries: list[dict], state: team_plan.Orc
             bot = (entry["adopted"] or entry.get("candidate") or entry["proposal"])["name"]
             equivalent = _equivalent(automation, bot, listed, state)
             if equivalent:
-                have.add(name)
+                # A completed row must not carry a command that still says
+                # `create`: that looks like an invitation to duplicate it.
+                steps.append({"id": f"automation:{role.id}:{slug(automation.name)}", "status": "done",
+                              "who": "bot", "command": "",
+                              "note": t("An equivalent automation is already present for {bot}.", bot=bot)})
+                continue
             uncertain = _uncertain_match(automation, bot, listed, state)
             if automation.reserve and uncertain:
                 have.add(f"{name} (reserve)")
