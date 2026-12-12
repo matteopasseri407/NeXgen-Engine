@@ -31,7 +31,7 @@ roles:
     spaces:
       read: [administration]
       write: [client-nda]
-    mcp: [vault-library, playwright]
+    mcp: [vault-library]
     skills: [vault-save, vault-close]
 
 # Optional. Which role each computer has (the name it prints with `hostname`).

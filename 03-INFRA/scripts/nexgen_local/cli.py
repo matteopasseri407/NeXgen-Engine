@@ -1,10 +1,4 @@
-"""Command line for the optional local lane: dispatcher only.
-
-One domain survives the retirement of the lane's own model loop and of local
-supervision (which Orca now runs): `drive` (stage, upload, MCP server), in nexgen_local.cmds. This
-module keeps argument wiring (main) and re-exports every cmd_* so
-`from nexgen_local import cli` and `cli.cmd_drive_propose` keep working.
-"""
+"""Command line for the optional local-model lane: dispatcher only."""
 from __future__ import annotations
 
 import argparse
@@ -16,7 +10,6 @@ from nexgen_core.i18n import t
 from .cmds import base as _base
 from .cmds import declare as _declare
 from .cmds import gate as _gate
-from .cmds.drive import cmd_drive_mcp, cmd_drive_propose, cmd_drive_upload
 from .cmds.models import cmd_status, cmd_stop, cmd_use
 
 
@@ -24,10 +17,7 @@ def _version() -> str:
     return _base.version_str()
 
 
-_config = _base.get_config
-
-
-__all__ = ["cmd_drive_propose", "cmd_drive_upload", "cmd_drive_mcp", "cmd_status", "cmd_use", "cmd_stop", "main"]
+__all__ = ["cmd_status", "cmd_use", "cmd_stop", "main"]
 
 
 def _utf8_console() -> None:
@@ -49,25 +39,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"nexgen-local {_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
-
-    drive_propose = sub.add_parser("drive-propose", help=t("prepare an upload to Drive (inside the vault or the repos)"))
-    drive_propose.add_argument("--file", required=True, help=t("local file to upload"))
-    drive_propose.add_argument("--name", default="", help=t("name on Drive (default: the file name)"))
-    drive_propose.add_argument("--folder", default="", help=t("destination folder id"))
-    drive_propose.add_argument("--json", action="store_true")
-    drive_propose.set_defaults(func=cmd_drive_propose)
-
-    drive_upload = sub.add_parser("drive-upload", help=t("upload an approved proposal (needs --yes)"))
-    drive_upload.add_argument("proposal_id")
-    drive_upload.add_argument("--yes", action="store_true")
-    drive_upload.add_argument("--json", action="store_true")
-    drive_upload.set_defaults(func=cmd_drive_upload)
-
-    drive_mcp = sub.add_parser("drive-mcp", help=t("stdio MCP server: Drive for every agent"))
-    drive_mcp.add_argument("--vault")
-    drive_mcp.add_argument("--repo", action="append")
-    drive_mcp.add_argument("--audit")
-    drive_mcp.set_defaults(func=cmd_drive_mcp)
 
     status = sub.add_parser("status", help=t("show which declared local model answers and which is in use (read-only)"))
     status.add_argument("--json", action="store_true")

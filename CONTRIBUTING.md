@@ -77,8 +77,7 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | Local models: declaration, engines, one-at-a-time lock, memory | `nexgen_local/models_config.py`, `llama_cpp.py`, `strata_engine.py`, `unsloth_engine.py`, `own_config.py` (settings read from Strata and Unsloth), `model_slot.py`, `video_memory.py`; providers in `nexgen_core/mcp_render/local_providers.py`, bots in `nexgen_core/local_bots.py`, the chat adapter's pin in `nexgen_core/local_chat.py` | `test_nexgen_local_*.py` |
-| OAuth token persistence and refresh payloads | `nexgen_local/connectors/token_store.py`; provider requests in `auth.py` and `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
-| Proposal ids, exclusive approval and durable attempts | `nexgen_local/proposals.py`; the upload gate in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
+| Generic connector token persistence | `nexgen_local/connectors/token_store.py` | `test_nexgen_stabilization_contracts.py` |
 | Third-party components inside modules (`upstream:` in the module catalog) | `nexgen_core/modules.py` (the declaration), `nexgen_core/depwatch.py` (reading the pin, asking upstream) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
 | Owned subprocess cleanup and Windows launch adapters | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
 | Vault publication and selected files | `nexgen_core/git_ops_publish.py` (`git_ops.py` re-exports it) | `test_nexgen_scoped_publish.py` |
@@ -118,27 +117,11 @@ Engine updater commands use the same process owner, with a 120-second Git budget
 Failures after mutation begins retain the previous commit and the manual recovery instructions. Do not infer a rollback
 from a failed command; verify the actual ref before describing the outcome.
 
-Router JSON field types are validated before paths or keywords are used; malformed forms use deterministic routing
-without another model request. The upload gate holds `proposals.proposal_lock` before loading the artifact through
-final storage. A refusal to acquire the lock releases any earlier acquisition without consuming the proposal. After
-validation and the intent receipt, `record_attempt` persists `attempted_at` before calling the provider. A prior
-attempt with no saved completion is uncertain and cannot be replayed, including after an exception or interruption.
-Check its real outcome before preparing a new proposal, and never clear the attempt field to retry. `applied_at`
-remains evidence of a returned and saved completion; an attempt alone must not be described as success or as ready for
-approval. Older artifacts omit `attempted_at` and load with its empty default. Proposal ids belong to `proposals.py`,
-which `drive_mcp.py` imports for ids, hashes and attempt records. Drive proposal creation and updates use the private
-atomic writer. The older `sending_at` marker is read as `attempted_at`, including in lists. Upload metadata is bound at
-staging with a versioned fingerprint. Missing fingerprints require a fresh proposal; old unambiguous fingerprints
-remain readable. Fingerprints detect changed fields; they are not signatures against a writer controlling the whole
-JSON. The artifact id must match the locked filename before loading the gate, and changing an id must never redirect
-the durable attempt into a different file.
-
-
 `cmds/base.py` owns the local CLI configuration and model adapter, including the compatibility boundary for older
-callers that patch `cli._config` or `cli._llm`. Domain commands import those helpers directly. Google and Outlook share token publication and refresh-payload merging
-through `token_store.py`, while each provider keeps its endpoint and scopes. Failure diagnostics around credentials and
-manifests log the operation and the exception type; raw exception messages can include token URLs or configuration
-contents, so keep those payloads out of logs.
+callers that patch `cli._config` or `cli._llm`. Domain commands import those helpers directly. `token_store.py` retains
+generic atomic token persistence helpers for connectors that use them. Failure diagnostics around credentials and
+manifests log the operation and exception type; raw exception messages can include token URLs or configuration contents,
+so keep those payloads out of logs.
 
 For a bug, first add a test that fails for the reported behaviour. Check the failure path as well as success: a failed
 write must preserve the old bytes, a failed replacement must restore the active source, and an operational model error

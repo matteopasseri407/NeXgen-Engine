@@ -5,6 +5,8 @@
 You write to a bot in Orca, on the phone or on the computer. The bot is the Machine bot of that computer. It runs the
 engine's commands, which never ask questions and answer in a form a bot reads, and it tells you the result in a few lines.
 
+These commands manage servers in your private manifest; add a third-party server with `nexgen mcp add` first.
+
 ## What to ask, and what the bot runs
 
 | You write | The bot runs |

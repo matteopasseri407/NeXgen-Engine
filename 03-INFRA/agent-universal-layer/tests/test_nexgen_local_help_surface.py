@@ -15,10 +15,7 @@ import pytest
 from nexgen_local import cli
 
 #: Every verb the lane offers. A new verb is added here on purpose.
-EXPECTED_COMMANDS = [
-    "drive-propose", "drive-upload", "drive-mcp", "status", "use", "stop",
-    "add", "remove", "list", "gate",
-]
+EXPECTED_COMMANDS = ["status", "use", "stop", "add", "remove", "list", "gate"]
 
 #: Verbs retired on 2026-10-24, plus the lane's own evaluation surface retired
 #: on 2026-12-05 and `sup` retired on 2026-12-06. None of them may reach the subcommand list.
@@ -26,6 +23,7 @@ RETIRED_COMMANDS = [
     "run", "relay", "mail-propose", "mails", "mail-send", "cal-propose", "cals", "cal-apply",
     "wf-propose", "wfs", "wf-run", "propose", "proposals", "apply", "mcp",
     "research", "explore", "close", "eval", "doctor", "tier", "sup",
+    "drive-propose", "drive-upload", "drive-mcp",
 ]
 
 
