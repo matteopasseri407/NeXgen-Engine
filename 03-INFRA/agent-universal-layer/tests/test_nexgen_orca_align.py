@@ -118,6 +118,25 @@ def test_alignment_lists_plugins_from_desktop_and_bots_from_service(world, monke
     assert calls == [("desktop-cli", ("plugin", "list", "--json"))]
 
 
+def test_alignment_uses_reached_orca_for_plugins_on_linux(world, monkeypatch):
+    _write(world, "plugins:\n  acme.notes: {}\n")
+    state = team_plan.OrcaState("service-cli", "1.4.299", [], version_source="Orca without a window")
+    calls = []
+
+    def listed(binary, *args):
+        calls.append((binary, args))
+        return {"plugins": []}
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(team_plan, "read_orca", lambda: state)
+    monkeypatch.setattr(orca_align, "_json", listed)
+
+    found = orca_align.alignment(world.tmp_path / "vault")
+
+    assert found.orca == "ok" and found.differences[0].id == "acme.notes"
+    assert calls == [("service-cli", ("plugin", "list", "--json"))]
+
+
 def test_apply_offers_bots_and_never_installs_updates_or_enables_a_plugin(fleet, capsys):
     fleet.set(plugins=[_plugin("someone.extra")], bots=[])
 

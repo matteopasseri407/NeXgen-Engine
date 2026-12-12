@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import re
 import shlex
-import sys
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -148,7 +147,9 @@ def compare(wanted: Wanted, vault_data: Path) -> Alignment:
         return result("absent")
     found: list[Difference] = []
     if wanted.plugins is not None:
-        plugin_binary = state.panel_binary or (state.binary if not sys.platform.startswith("linux") else None)
+        # Plugin state belongs to the Orca runtime this command reached. A
+        # separate desktop CLI is only used when the caller can identify one.
+        plugin_binary = state.panel_binary or state.binary
         if plugin_binary is None:
             return result("silent")
         reply = _json(plugin_binary, "plugin", "list", "--json")
