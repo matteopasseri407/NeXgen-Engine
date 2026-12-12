@@ -69,15 +69,27 @@ def declared_role_ids() -> set[str]:
 
 
 def _named_model_candidate(spec: ModelSpec, specs: list[ModelSpec], state: team_plan.OrcaState | None) -> dict | None:
-    """An existing bot whose name contains one unique, specific token from exactly one model declaration."""
-    if spec.bot or state is None or state.bots is None:
+    """An existing bot whose identity names one unique, specific declared model."""
+    if state is None or state.bots is None:
         return None
+    bots = team_plan.bots_here(state.bots)
+    if spec.bot:
+        configured = spec.bot.casefold()
+        matches = [bot for bot in bots if configured in {
+            str(bot.get("name") or "").casefold(), str(bot.get("id") or "").casefold()}]
+        return matches[0] if len(matches) == 1 else None
     tokens = set(re.findall(r"[a-z0-9]+", spec.name.casefold()))
     unique = {token for token in tokens if len(token) > 4
               and sum(token in re.findall(r"[a-z0-9]+", other.name.casefold()) for other in specs) == 1}
-    matches = [bot for bot in team_plan.bots_here(state.bots)
-               if unique & set(re.findall(r"[a-z0-9]+", str(bot.get("name") or "").casefold()))]
+    matches = [bot for bot in bots if unique & _identity_tokens(bot)]
     return matches[0] if len(matches) == 1 else None
+
+
+def _identity_tokens(bot: dict) -> set[str]:
+    """The fields Orca lists that can identify the model behind an existing bot."""
+    identity = " ".join(str(bot.get(key) or "") for key in (
+        "name", "specialty", "purpose", "description", "instructions", "instruction", "does", "model"))
+    return set(re.findall(r"[a-z0-9]+", identity.casefold()))
 
 
 def bot_steps(template: Role | None, state: team_plan.OrcaState, vault_data: Path, host: str,
@@ -95,7 +107,8 @@ def bot_steps(template: Role | None, state: team_plan.OrcaState, vault_data: Pat
     for spec in specs:
         role = model_role(template, spec, shared)
         entry = team_plan.build_plan([role], state, vault_data, host)[0]
-        candidate = entry.get("candidate") or _named_model_candidate(spec, specs, state)
+        candidate = (_named_model_candidate(spec, specs, state) if spec.bot else
+                     entry.get("candidate") or _named_model_candidate(spec, specs, state))
         if candidate:
             command = ["nexgen", "team", "adopt", "--bot", str(candidate.get("name") or candidate.get("id")),
                        "--role", role.id]

@@ -107,6 +107,44 @@ def test_unique_model_name_in_existing_bot_is_an_adoption_step(world, capsys, mo
     assert step["command"] == "nexgen team adopt --bot 'Modello Locale Uncensored' --role local-qwen4-uncensored"
 
 
+def test_real_local_bot_names_do_not_collide_on_prefix(world, capsys, monkeypatch):
+    specs = [
+        ModelSpec(name="strata", start=(), stop=None, health="", opencode_model="nexgen-local-strata/model",
+                  note="", start_timeout=1, chat="opencode-adapter", bot="Modello Locale"),
+        ModelSpec(name="qwen4-uncensored", start=(), stop=None, health="",
+                  opencode_model="nexgen-local-qwen4-uncensored/model", note="", start_timeout=1),
+    ]
+    monkeypatch.setattr(local_bots, "_declared", lambda: specs)
+    world.set(bots=[
+        {"id": "strata-bot", "name": "Modello Locale",
+         "specialty": "Bot locale del PC fisso: un solo modello servito da Strata su questa macchina."},
+        {"id": "uncensored-bot", "name": "Modello Locale Uncensored",
+         "specialty": "Bot locale del PC fisso: un solo modello qwen4-uncensored su questa macchina."},
+    ])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = {step["id"]: step for step in json.loads(out)["steps"]}
+    assert steps["local-bot:strata"]["command"] == (
+        "nexgen team adopt --bot 'Modello Locale' --role local-strata")
+    assert steps["local-bot:qwen4-uncensored"]["command"] == (
+        "nexgen team adopt --bot 'Modello Locale Uncensored' --role local-qwen4-uncensored")
+    assert not any(args[:2] == ["bot", "create"] for args in world.calls())
+
+
+def test_unique_model_token_in_bot_specialty_is_a_candidate(world, capsys, monkeypatch):
+    spec = ModelSpec(name="qwen4-uncensored", start=(), stop=None, health="",
+                     opencode_model="nexgen-local-qwen4-uncensored/model", note="", start_timeout=1)
+    monkeypatch.setattr(local_bots, "_declared", lambda: [spec])
+    world.set(bots=[{"id": "model-bot", "name": "Local assistant",
+                     "specialty": "This bot chats with qwen4-uncensored running on this computer."}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = {item["id"]: item for item in json.loads(out)["steps"]}["local-bot:qwen4-uncensored"]
+    assert step["command"] == "nexgen team adopt --bot 'Local assistant' --role local-qwen4-uncensored"
+
+
 def test_ambiguous_model_name_keeps_the_create_proposal(world, capsys, monkeypatch):
     spec = ModelSpec(name="qwen4-uncensored", start=(), stop=None, health="", opencode_model="local/qwen4-uncensored",
                      note="", start_timeout=1)
