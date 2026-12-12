@@ -52,9 +52,10 @@ def _withheld(registry: Registry, servers: dict[str, Any], computer: str) -> set
     granted = registry.access(computer)
     connectors = {space.connector for space in registry.spaces.values()}
     names = {space.connector for name, space in registry.spaces.items() if name not in granted}
-    role = registry.role_of(computer)
-    if role and role.mcp is not None:
-        names |= {name for name in servers if name not in role.mcp and name not in connectors and name != GATEWAY}
+    roles = registry.roles_of(computer)
+    if roles and all(role.mcp is not None for role in roles):
+        allowed_mcp = {name for role in roles for name in role.mcp or ()}
+        names |= {name for name in servers if name not in allowed_mcp and name not in connectors and name != GATEWAY}
     return names
 
 
@@ -91,8 +92,10 @@ def effective(servers: dict[str, Any], manifest_path: Path, computer: str | None
 def skills_allowed(vault_data: Path) -> set[str] | None:
     """The skills this computer's role allows, or None when nothing narrows them."""
     registry = registry_of_vault(vault_data)
-    role = registry.role_of(computer_name()) if registry else None
-    return None if role is None or role.skills is None else set(role.skills)
+    roles = registry.roles_of(computer_name()) if registry else ()
+    if not roles or any(role.skills is None for role in roles):
+        return None
+    return {skill for role in roles for skill in role.skills or ()}
 
 
 def key_names_here() -> set[str]:

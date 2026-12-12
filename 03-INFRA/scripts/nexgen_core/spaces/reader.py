@@ -154,19 +154,29 @@ def _role(check: _Check, name: str, raw, spaces: dict) -> Role:
     return Role(name, lists["read"], lists["write"], mcp, skills)
 
 
-def _assigned(check: _Check, raw, roles: dict) -> dict[str, str]:
-    found: dict[str, str] = {}
-    for computer, role in check.mapping(raw, ("nodes",)).items():
+def _assigned(check: _Check, raw, roles: dict) -> dict[str, tuple[str, ...]]:
+    found: dict[str, tuple[str, ...]] = {}
+    for computer, value in check.mapping(raw, ("nodes",)).items():
         where = ("nodes", str(computer))
         if not isinstance(computer, str) or not COMPUTER_RE.fullmatch(computer):
             check.add(where, t("'{name}' is not a computer name", name=computer), t("use the name the computer prints with 'hostname'"))
-        elif role not in roles:
-            check.add(where, t("computer '{computer}' has the unknown role '{role}'", computer=computer, role=role),
-                      t("declare it under 'roles:' or use one that is there"))
         elif any(computer.casefold() == other.casefold() for other in found):
             check.add(where, t("'{key}' is written twice", key=computer), t("keep one of the two"))
         else:
-            found[computer] = role
+            names = (value,) if isinstance(value, str) else tuple(value) if isinstance(value, list) and all(
+                isinstance(role, str) for role in value) else ()
+            if not names:
+                check.add(where, t("computer '{computer}' must have one or more role names", computer=computer),
+                          t("write one role or a list such as [lead, reviewer]"))
+                continue
+            for role in names:
+                if role not in roles:
+                    check.add(where, t("computer '{computer}' has the unknown role '{role}'", computer=computer, role=role),
+                              t("declare it under 'roles:' or use one that is there"))
+            if len(set(names)) != len(names):
+                check.add(where, t("computer '{computer}' repeats a role", computer=computer), t("keep each role once"))
+            if all(role in roles for role in names) and len(set(names)) == len(names):
+                found[computer] = names
     return found
 
 

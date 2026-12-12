@@ -117,8 +117,9 @@ def revoke(text: str, name: str, computer: str) -> str:
     if space.nodes == ALL:
         raise ChangeError(t("The space '{name}' is given to every computer.", name=name),
                           t("Replace 'nodes: all' with the list of computers in spaces.yaml, then revoke."))
-    role = registry.role_of(computer)
-    if role and name in (*role.read, *role.write):
+    roles = registry.roles_of(computer)
+    role = next((role for role in roles if name in (*role.read, *role.write)), None)
+    if role:
         raise ChangeError(t("'{computer}' gets '{name}' from its role '{role}'.", computer=computer, name=name, role=role.name),
                           t("Change its role with 'nexgen role assign' or 'nexgen role unassign'."))
     for key, names in (("nodes", space.nodes), ("read_only_nodes", space.read_only_nodes)):
@@ -133,16 +134,34 @@ def _listed(registry: Registry, computer: str) -> str:
 
 
 def assign(text: str, computer: str, role: str | None) -> str:
-    """Give one computer a role of the registry, or take its role away."""
+    """Add one role to a computer without removing its existing roles."""
     registry = _registry(text)
     _computer(computer)
-    current = registry.role_of(computer)
+    current = registry.roles_of(computer)
+    if role is None:
+        return text
+    if role not in registry.roles:
+        raise ChangeError(t("There is no role named '{role}' in spaces.yaml.", role=role),
+                          t("Declare it under 'roles:' first. Declared: {known}", known=", ".join(registry.roles) or "-"))
+    if any(item.name == role for item in current):
+        return text
+    return edit.assign(text, _listed(registry, computer), [item.name for item in current] + [role])
+
+
+def unassign(text: str, computer: str, role: str | None = None) -> str:
+    """Remove one named role, or all roles when the caller omits its name."""
+    registry = _registry(text)
+    _computer(computer)
+    current = registry.roles_of(computer)
     if role is None:
         return edit.assign(text, _listed(registry, computer), None) if current else text
     if role not in registry.roles:
         raise ChangeError(t("There is no role named '{role}' in spaces.yaml.", role=role),
                           t("Declare it under 'roles:' first. Declared: {known}", known=", ".join(registry.roles) or "-"))
-    return text if current and current.name == role else edit.assign(text, _listed(registry, computer), role)
+    remaining = [item.name for item in current if item.name != role]
+    if len(remaining) == len(current):
+        return text
+    return edit.assign(text, _listed(registry, computer), remaining or None)
 
 
 def _step(where: str, what: str, command: str | None = None) -> dict:

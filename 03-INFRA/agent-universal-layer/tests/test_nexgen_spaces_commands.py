@@ -114,6 +114,25 @@ def test_a_role_is_assigned_and_taken_away_and_the_views_follow(tmp_path, monkey
     assert path.read_text(encoding="utf-8") == REGISTRY
 
 
+def test_assigning_and_removing_one_role_keeps_the_other_role_grants(tmp_path, monkeypatch, capsys, aligned):
+    text = REGISTRY.replace("roles:\n", "roles:\n  auditor:\n    spaces:\n      write: [administration]\n    mcp: [vault-library]\n    skills: [audit-skill]\n")
+    mcp = company(tmp_path, monkeypatch, registry=text, computer="design-1")
+    path = mcp / "spaces.yaml"
+
+    assert _run(capsys, "role", "assign", "design-1", "auditor")[0] == 0
+    registry = parse(path.read_text(encoding="utf-8"))
+    assert {role.name for role in registry.roles_of("design-1")} == {"project-lead", "auditor"}
+    assert registry.access("design-1")["administration"] == "write"
+    _, listed = _run(capsys, "space", "list")
+    assert {row["space"]: row["access_here"] for row in listed["spaces"]}["administration"] == "write"
+    assert _run(capsys, "role", "unassign", "design-1", "auditor")[0] == 0
+
+    registry = parse(path.read_text(encoding="utf-8"))
+    assert [role.name for role in registry.roles_of("design-1")] == ["project-lead"]
+    assert registry.access("design-1")["administration"] == "read"
+    assert registry.access("design-1")["client-nda"] == "write"
+
+
 def test_a_computer_written_with_its_domain_keeps_one_line(tmp_path, monkeypatch, capsys, aligned):
     mcp = company(tmp_path, monkeypatch, registry=REGISTRY)
 

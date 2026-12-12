@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import json
 
+import yaml
+
 from spaces_fixtures import ENGINE, EXAMPLE, company
 
 from nexgen_core import deposit_env, secret_status
 from nexgen_core.config import RUNTIMES, load_mcp_manifest
 from nexgen_core.plan import build_sync_plan
 from nexgen_core.renderer import McpRenderer
+from nexgen_core.skill_manifest import load_entries
 from nexgen_core.spaces import node
 
 REGISTRY = EXAMPLE.read_text(encoding="utf-8")
@@ -101,6 +104,32 @@ def test_a_role_narrows_the_mcp_servers_but_never_the_spaces_it_gives(tmp_path, 
     kept = {"vault-library", "lazy-mcp", "vault-administration", "vault-client-nda"}
     assert set(given) == kept & (set(declared) | {"vault-administration", "vault-client-nda"})
     assert "optional-test-server" in node.withheld(declared, mcp / "manifest.yaml")
+
+
+def test_two_roles_render_the_union_of_mcp_and_skill_allowlists(tmp_path, monkeypatch):
+    text = REGISTRY.replace("  design-1: project-lead", "  design-1: [project-lead, auditor]")
+    text = text.replace("roles:\n", "roles:\n  auditor:\n    spaces:\n      write: [administration]\n    mcp: [vault-library, audit-tool]\n    skills: [audit-skill]\n")
+    mcp = company(tmp_path, monkeypatch, registry=text, computer="design-1")
+    manifest_path = mcp / "manifest.yaml"
+    manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    manifest["servers"]["audit-tool"] = dict(manifest["servers"]["vault-library"])
+    manifest_path.write_text(yaml.safe_dump(manifest), encoding="utf-8")
+    _addresses(monkeypatch, "LIBRARY", "ADMINISTRATION", "CLIENT_NDA")
+    _, resolved = _resolved(tmp_path)
+
+    assert all("audit-tool" in resolved[cli] for cli in RUNTIMES)
+    assert all("vault-administration" in resolved[cli] and "vault-client-nda" in resolved[cli]
+               for cli in RUNTIMES)
+    assert node.skills_allowed(tmp_path / "vault") == {"vault-save", "vault-close", "audit-skill"}
+    skills_dir = mcp.parent / "skills"
+    skills_dir.mkdir()
+    skills = skills_dir / "skills.manifest.yaml"
+    skills.write_text("skills:\n" + "".join(f"  {name}: {{origin: vault}}\n" for name in (
+        "vault-save", "vault-close", "audit-skill", "unassigned-skill")), encoding="utf-8")
+    entries = load_entries(tmp_path / "vault", ENGINE, tmp_path / "library")
+
+    assert {name for name, entry in entries.items() if not entry.withheld} == {
+        "vault-save", "vault-close", "audit-skill"}
 
 
 def test_the_gateway_serves_the_same_computer_view(tmp_path, monkeypatch):
