@@ -23,6 +23,19 @@ class AdoptPlan:
 
 def _stub(u, cli: str, name: str, spec: dict) -> tuple[str, str]:
     """One manifest stub, or the reason this live entry is refused."""
+    transport = spec.get("transport")
+    if "url" in spec and transport not in (None, "http", "streamable-http"):
+        return "", t("the live config uses an HTTP transport the shared manifest cannot represent.")
+    headers = spec.get("headers")
+    unsupported_headers = sorted(
+        str(key) for key in headers
+        if not isinstance(key, str) or key.lower() != "authorization"
+    ) if isinstance(headers, dict) else []
+    if unsupported_headers:
+        return "", t(
+            "the live config has HTTP headers the shared manifest cannot represent ({headers}).",
+            headers=", ".join(unsupported_headers),
+        )
     safe = dict(u._adopt_entry(cli, spec))
     auth = safe.get("auth")
     auth_env = auth.get("env") if isinstance(auth, dict) else None

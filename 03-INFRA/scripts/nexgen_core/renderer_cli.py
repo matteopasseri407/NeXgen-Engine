@@ -30,6 +30,8 @@ from nexgen_core.paths import (  # noqa: E402 - sys.path shim for cloned checkou
     claude_config,
     claude_desktop_config,
     codex_config,
+    dsh_home,
+    openclaw_config,
     opencode_config_candidates,
     resolve_home,
 )
@@ -56,6 +58,8 @@ def _cli_config_path(cli: str) -> Path:
         "claude-desktop": claude_desktop_config(HOME),
         "codex": codex_config(HOME),
         "antigravity": antigravity_config(HOME),
+        "openclaw": openclaw_config(HOME),
+        "dsh": dsh_home(HOME) / "cordis.patch.yml",
         "opencode": _renderer().opencode_config_path(),
     }[cli]
 
@@ -243,6 +247,9 @@ def _bearer_var(auth_header: Any) -> str | None:
     """
     if not isinstance(auth_header, str):
         return None
+    credential = re.fullmatch(r"Bearer \$\{credential:([A-Za-z_][A-Za-z0-9_]*)\}", auth_header)
+    if credential:
+        return credential.group(1)
     if auth_header.startswith("Bearer ${"):
         return auth_header[len("Bearer ${"):-1]
     if auth_header.startswith("Bearer {env:"):
@@ -285,30 +292,13 @@ def _emit_manifest_stub(name: str, entry: dict) -> str:
 
 def _load_live(cli: str) -> dict | None:
     """MCP servers present in the CLI's live config, or None if not installed."""
-    path = _cli_config_path(cli)
-    if not path.exists():
-        return None
-    # `utf-8-sig`: a BOM left by an editor (PowerShell's `Set-Content -Encoding utf8`)
-    # is not part of the configuration the CLI wrote, and it is not a syntax error.
-    text = path.read_text("utf-8-sig")
+    from nexgen_core import renderer_adopt_readers
+
     try:
-        if cli in ("claude", "claude-desktop"):
-            return json.loads(text).get("mcpServers", {})
-        if cli == "codex":
-            import tomllib
-            d = tomllib.loads(text)
-            return {k: {kk: vv for kk, vv in v.items() if kk != "tools"} for k, v in d.get("mcp_servers", {}).items()}
-        if cli == "antigravity":
-            d = json.loads(text)
-            return {k: {kk: vv for kk, vv in v.items() if kk != "$typeName"} for k, v in d.get("mcpServers", {}).items()}
-        if cli == "opencode":
-            d = parse_jsonc(text) if path.suffix == ".jsonc" else json.loads(text)
-            mcp = d.get("mcp", {})
-            return mcp.get("servers", mcp)
-    except Exception as exc:  # noqa: BLE001 - config error is reported, never raises
-        print(">>> STOP: " + t("{name} is not valid JSON/TOML ({error}). Restore a .bak-* backup before retrying.", name=path.name, error=exc), file=sys.stderr)
+        return renderer_adopt_readers.load_live(cli, HOME, _cli_config_path)
+    except Exception:  # noqa: BLE001 - config error is reported, never raises
+        print(">>> STOP: " + t("{cli} MCP config cannot be read safely; check its syntax and retry.", cli=cli), file=sys.stderr)
         sys.exit(2)
-    return {}
 
 
 def replace_manifest_text(manifest_path: Path, raw_text: str, new_text: str) -> tuple[bool, str, Path | None]:
@@ -425,6 +415,9 @@ def _cmd_adopt_impl(cli: str, apply: bool = False) -> int:
     print("servers:")
     for stub in plan.stubs:
         print(stub)
+    stubs_text = "\n".join(plan.stubs)
+    if "${" in stubs_text or "auth:" in stubs_text:
+        print(">>> " + t("Save referenced variables with 'nexgen secret' before applying."))
     print(">>> " + t("Rerun with --apply to add them under 'servers:' (backup + re-validation)."))
     return 0
 
