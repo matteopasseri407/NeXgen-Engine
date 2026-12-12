@@ -69,6 +69,11 @@ A `gate` block on an entry puts a small server of NeXgen in front of the model, 
 
 - The first request starts the model; if the other gated model answers, it is stopped first, the way
   `nexgen local use` already decides one model at a time.
+- Before starting anything the gate asks the card. It refuses at once with HTTP 503 (`card_busy`,
+  "The video card is busy: try again later") when `nvidia-smi` reports less free video memory than the
+  model's `vram_gb` (8 GB when the entry does not say), or when a program in the file's top-level
+  `game_processes` is running (default: `forzahorizon6`). A missing or failing `nvidia-smi`, or an
+  unreadable process list, never blocks. Nothing is queued: the gate does not retry a refused request.
 - Every request restarts the idle clock. After `idle_minutes` without one the gate stops the model it
   started (never one it found running) and frees its use.
 - For a gate that declares `tools`, the gate runs the tool loop itself: each server is a stdio MCP
@@ -103,6 +108,8 @@ Models run one at a time, unless every one of them declares `vram_gb` and the su
 you do not declare it, what `nvidia-smi` reports). The desktop uses memory too: declare what is really free.
 Asking for another model while one is in use is refused (exit code 3, who holds it and until when). A model
 bigger than the card is not started. With too little memory lower `ctx` or `gpu_layers`.
+The gate also refuses to start a model while a game owns the card: the top-level `game_processes` of the file
+(default `forzahorizon6`) names the programs it watches.
 
 ## In the CLIs
 

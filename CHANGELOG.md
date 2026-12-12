@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The local model gate no longer starts a model while the video card is busy with a game or has less free memory than the model needs: it answers HTTP 503 (`card_busy`, "scheda video occupata, riprova più tardi") at once and queues nothing. The free memory comes from `nvidia-smi`; the games are the file's top-level `game_processes` (default `forzahorizon6`), and a missing or failing query never blocks.
+
 ## [4.1.13] - 2026-12-11
 
 ### Changed

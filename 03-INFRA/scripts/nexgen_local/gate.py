@@ -3,7 +3,10 @@
 One job: keep one local model up while it is wanted. A model whose entry declares a
 `gate` is reached on the gate's port instead of its own; the first request starts it
 (stopping the other gated model), each request resets its idle clock, and a watcher
-stops it after `idle_minutes` without one. For a model whose gate declares `tools` the
+stops it after `idle_minutes` without one. Before starting anything the gate asks the
+card (`video_memory`): while a game owns it, or the free video memory is less than the
+model needs, the request is refused at once with 503 `card_busy` and nothing is queued.
+For a model whose gate declares `tools` the
 gate also runs the tool loop (`gate_chat`), so the model gets the same read-only tools
 the Strata bot has without any client offering them.
 
@@ -30,7 +33,7 @@ from pathlib import Path
 from nexgen_core.i18n import t
 from nexgen_core.processes import lower_priority, no_window_kwargs
 
-from . import gate_chat, model_process, model_slot, preflight, slot_state
+from . import gate_chat, model_process, model_slot, preflight, slot_state, video_memory
 from .gate_mcp import McpTools
 from .model_slot import Outcome
 from .models_config import DEFAULT_IDLE_MINUTES, ModelSpec
@@ -52,6 +55,10 @@ SERVICE = "nexgen-local-gate"
 
 class GateError(Exception):
     """The gate cannot do what was asked; the message is what a person reads."""
+
+
+class CardBusy(GateError):
+    """The card is busy with a game or another program: refuse now, never start a model behind it."""
 
 
 def gated(specs: list[ModelSpec]) -> list[ModelSpec]:
@@ -153,6 +160,10 @@ class GateModel:
         with self.lock:
             if model_slot.probe(self.spec):
                 return
+            reason = video_memory.busy(self.spec.vram_gb or video_memory.DEFAULT_NEED_GB, self.spec.game_processes)
+            if reason:
+                print(f"{self.spec.name}: not started, the video card is busy ({reason})", flush=True)
+                raise CardBusy(t("The video card is busy: try again later"))
             for other in self.siblings:
                 if model_slot.probe(other):
                     model_slot.stop_named(self.specs, other.name)
@@ -247,6 +258,8 @@ class _Handler(BaseHTTPRequestHandler):
         body = self._body()
         try:
             self.model.ensure_up()
+        except CardBusy as exc:
+            return self._json(503, {"error": {"message": str(exc), "type": "card_busy", "code": "card_busy"}})
         except GateError as exc:
             return self._json(503, {"error": {"message": str(exc), "type": "gate_start_failed"}})
         if self.model.runs_tools and self.command == "POST" and path.endswith("/chat/completions"):

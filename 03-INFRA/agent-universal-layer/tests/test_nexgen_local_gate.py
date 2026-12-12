@@ -27,7 +27,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import i18n, local_chat  # noqa: E402
 from nexgen_core.mcp_render import local_providers  # noqa: E402
-from nexgen_local import cli, gate, gate_chat, gate_mcp, gate_startup, model_slot, models_config  # noqa: E402
+from nexgen_local import (  # noqa: E402
+    cli, gate, gate_chat, gate_mcp, gate_startup, model_slot, models_config, video_memory,
+)
 from nexgen_local.models_config import GateToolServer  # noqa: E402
 
 
@@ -195,8 +197,12 @@ class Box:
             (tmp_path / name).write_text(source, encoding="utf-8")
         self.ports = {"alpha": _free_port(), "beta": _free_port()}
         self.gate_ports = {"alpha": _free_port(), "beta": _free_port()}
+        # No test asks the real card or the real games: the guard is exercised by its own stubs.
+        monkeypatch.setattr(video_memory, "memory_gb", lambda: None)
+        monkeypatch.setattr(video_memory, "_running_images", lambda: set())
 
-    def entry(self, name: str, *, gate_block: str | None = None, stop: bool = True, script: str = "upstream.py") -> str:
+    def entry(self, name: str, *, gate_block: str | None = None, stop: bool = True, script: str = "upstream.py",
+              vram: float | None = None) -> str:
         port = self.ports[name]
         py = json.dumps(sys.executable)
         lines = [
@@ -207,6 +213,8 @@ class Box:
         ]
         if stop:
             lines.append(f"    stop: [{py}, {json.dumps(str(self.tmp / 'quit.py'))}, \"{port}\"]")
+        if vram is not None:
+            lines.append(f"    vram_gb: {vram}")
         if gate_block is not None:
             lines.append(gate_block.rstrip("\n"))
         return "\n".join(lines) + "\n"
@@ -347,6 +355,65 @@ def test_a_request_starts_its_model_and_stops_the_other(box: Box) -> None:
         stop.set()
         thread.join(30)
     assert not thread.is_alive()
+
+
+def _refusal(body: bytes) -> dict:
+    return json.loads(body)["error"]
+
+
+def test_a_request_is_refused_while_a_game_owns_the_card_and_nothing_is_queued(box: Box, monkeypatch) -> None:
+    """The case seen on 10/12: a lingering request started a 14 GB model behind a full-screen game.
+
+    The gate must answer 503 at once and never start the model later by itself: only a new request
+    after the game ends may start it."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha")))
+    specs = models_config.load_models()
+    assert specs[0].game_processes == ("forzahorizon6",)
+    monkeypatch.setattr(video_memory, "_running_images", lambda: {"forzahorizon6", "explorer"})
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 503
+        error = _refusal(body)
+        assert (error["type"], error["code"]) == ("card_busy", "card_busy")
+        assert error["message"] == "The video card is busy: try again later"
+        assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
+        time.sleep(1.0)  # nothing queued: the gate does not start it behind the game
+        assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
+        monkeypatch.setattr(video_memory, "_running_images", lambda: set())
+        assert _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})[0] == 200
+        assert _wait(lambda: _answers(box.ports["alpha"]))
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_a_request_is_refused_when_the_free_video_memory_is_below_the_need(box: Box, monkeypatch) -> None:
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha"), vram=10))
+    specs = models_config.load_models()
+    monkeypatch.setattr(video_memory, "memory_gb", lambda: (4.0, 12.0))  # the game holds the rest
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 503 and _refusal(body)["type"] == "card_busy"
+        assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_the_refusal_is_one_short_italian_sentence() -> None:
+    i18n.set_language("it")
+    try:
+        assert i18n.t("The video card is busy: try again later") == "scheda video occupata, riprova più tardi"
+    finally:
+        i18n.set_language("en")
 
 
 def test_a_gate_with_no_declared_gate_says_so(box: Box) -> None:
