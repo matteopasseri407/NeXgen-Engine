@@ -107,10 +107,7 @@ def _write_manifest(vault: Path, body: str) -> None:
 
 
 def _spawn_waiter(vault: Path, audit: Path):
-    env = dict(os.environ, AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit),
-               NEXGEN_HOME=str(vault.parent / "home"))
-    env.pop("LAZY_MCP_CLI", None)
-    env.pop("LAZY_MCP_ONLY", None)
+    env = dict(os.environ, AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit))
     return subprocess.Popen(
         ["python3", str(LAZY_MCP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, text=True, env=env, start_new_session=os.name == "posix",
@@ -144,7 +141,7 @@ schema_version: 1
 retired_servers: []
 servers:
   fake:
-    exposure: lazy
+    lazy: true
     command: python3
     args: ["-c", {json.dumps(fake_cmd)}]
     targets: [claude, codex, antigravity, opencode]

@@ -64,7 +64,7 @@ sys.exit(1)
 def manifest(servers: dict[str, dict]) -> str:
     out = ["schema_version: 1", "retired_servers: []", "servers:"]
     for name, spec in servers.items():
-        out += [f"  {name}:", "    exposure: lazy", "    command: python3",
+        out += [f"  {name}:", "    lazy: true", "    command: python3",
                 f"    args: [\"-c\", {json.dumps(spec['code'])}]"]
         if spec.get("readonly_tools"):
             out.append(f"    readonly_tools: {json.dumps(spec['readonly_tools'])}")
@@ -84,9 +84,7 @@ class Waiter:
         vault = tmp_path / "vault"
         _write_manifest(vault, manifest(servers))
         env = {**os.environ, "AGENT_VAULT_DATA": str(vault), "LAZY_MCP_LOG": str(tmp_path / "audit.jsonl"),
-               "NEXGEN_HOME": str(tmp_path / "home"), **(extra_env or {})}
-        env.pop("LAZY_MCP_CLI", None)
-        env.pop("LAZY_MCP_ONLY", None)
+               **(extra_env or {})}
         self.proc = subprocess.Popen(["python3", str(LAZY_MCP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, text=True, env=env,
                                      start_new_session=os.name == "posix")
