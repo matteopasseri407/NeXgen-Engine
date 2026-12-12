@@ -169,3 +169,11 @@ def test_all_parser_leaves_are_classified():
     for path in conventions.HIDDEN_WRITES:
         options = {o for a in leaves[path]._actions for o in a.option_strings}
         assert {"--json", "--dry-run"} <= options, path
+
+@pytest.mark.parametrize("argv", [["nightly", "on"], ["nightly", "off"], ["nightly", "status"]])
+def test_removed_nightly_schedule_verbs_are_not_registered(argv):
+    assert tuple(argv) not in conventions.HIDDEN_WRITES
+    assert tuple(argv) not in conventions.HIDDEN_READS
+    with pytest.raises(SystemExit) as exc:
+        build_parser().parse_args(argv)
+    assert exc.value.code == 2

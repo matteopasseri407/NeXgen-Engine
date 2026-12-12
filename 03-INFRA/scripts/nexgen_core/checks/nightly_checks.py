@@ -13,7 +13,7 @@ from nexgen_core.i18n import t
 from nexgen_core.report import CheckOutcome, Severity
 
 STEP_LABELS = {"cli": "agent CLIs", "orca": "the Orca server", "dream": "Dreaming"}
-ACTION = "nexgen nightly status"
+ACTION = "nexgen nightly run"
 
 
 def _repair(item: dict) -> str:
@@ -50,11 +50,6 @@ def check_nightly(state_dir: Path) -> CheckOutcome:
     record = nightly.read(state_dir=state_dir)
     last = record.get("last") if isinstance(record.get("last"), dict) else {}
     if not last:
-        if record.get("enabled"):
-            return CheckOutcome(
-                id="nightly.last", severity=Severity.UNDETERMINED, shown=True,
-                message=t("The night pass is on but has not run yet, so its result is unknown."),
-                action=t("Run '{command}' once to try it now.", command="nexgen nightly run"))
         return CheckOutcome(id="nightly.last", severity=Severity.SKIPPED,
                             message=t("The optional night pass has never run here."))
     failed = _failed(last.get("steps") or {})

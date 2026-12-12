@@ -12,7 +12,12 @@ of any engine release.
 
 ### Added
 
-- An optional night pass (`nexgen nightly on|off|status|run`) updates the agent CLIs (Claude Code, Codex, OpenCode, Gemini through npm; Antigravity through `agy update`), verifies each with `--version`, and puts back the version that worked when the new one does not answer. On Linux it also updates a headless Orca server installed under a systemd user unit, with a sha256 check, a health probe after the restart and a rollback to the previous unit. Then it runs `nexgen vault dream --dry-run`, which only saves proposals. The schedule is off until asked; the last run is readable from `nexgen nightly status`, and `nexgen doctor` warns with one command when the pass failed or went back. See [Updating](docs/updating.md).
+- The optional nightly pass can now be scheduled by an Orca automation with `nexgen nightly run --only cli --only dream --json`; the engine keeps the run command and removes its local timer controls.
+- The VPS bootstrap now skips n8n unless `N8N_ENABLED=1` is set in `.env`; the stack remains available as an optional add-on.
+
+### Changed
+
+- The doctor no longer reports obsolete Telegram token names; `alerts.channel` still checks the webhook and desktop notification paths.
 
 ### Changed
 
