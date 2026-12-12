@@ -1,10 +1,7 @@
-"""Single owner for machine-local OAuth token stores.
+"""Shared mechanics for machine-local OAuth token stores.
 
-Google (auth.py) and Outlook (outlook.py) grew the same file/env/persist
-helpers by copy-paste: same shape, divergent env names and defaults. Any fix
-to permissions, parsing or refresh persistence had to land twice, and missed
-once. This module owns the mechanics; providers keep only their names,
-defaults and user-facing hints as parameters.
+Provider-specific integrations supply token directories, field names and
+user-facing hints; this module owns parsing and private persistence.
 """
 
 from __future__ import annotations

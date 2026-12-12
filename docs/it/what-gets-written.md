@@ -339,7 +339,7 @@ indeterminato significa un controllo che non ha potuto concludere, per esempio u
 non attiva nessun controllo aggiuntivo.
 
 L'unico controllo che raggiunge la rete è la sonda di raggiungibilità MCP. Per ogni connettore che il manifest marca
-`tier: core` (per esempio Playwright e `vault-library`) la cui precondizione `require_env` è
+`tier: core` (per esempio `vault-library`) la cui precondizione `require_env` è
 soddisfatta, apre una connessione TCP grezza verso host e porta di quel connettore, con un timeout breve per connettore,
 e riporta se qualcosa è in ascolto. È un semplice connect su socket, non una sessione CLI: non avvia nessun processo
 `agy`, `opencode`, `claude` o `codex`, non consuma quota di modelli e gira a ogni invocazione, qualunque sia `--strict`.

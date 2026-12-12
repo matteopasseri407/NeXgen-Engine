@@ -12,7 +12,7 @@ from nexgen_core import i18n  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks import retired_leftover_checks  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.report import Severity  # noqa: E402 - sys.path shim for cloned checkout
 
-#: The engine the doctor runs from: its shipped manifest holds the replacement.
+#: The engine the doctor runs from: its docs describe the optional private replacement.
 ENGINE = Path(__file__).resolve().parents[2]
 
 
@@ -40,8 +40,9 @@ def test_the_old_wrapper_is_named_with_its_replacement(tmp_path, entry):
 
     assert outcome.severity == Severity.WARN and outcome.shown
     assert "playwright" in outcome.message
-    assert "npx" in outcome.action and "--extension" in outcome.action
-    assert "@playwright/mcp@" in outcome.action
+    assert "npx" in outcome.action
+    assert "docs/browser.md" in outcome.action
+    assert "@playwright/mcp@" not in outcome.action
 
 
 def test_a_current_manifest_gives_no_line(tmp_path):

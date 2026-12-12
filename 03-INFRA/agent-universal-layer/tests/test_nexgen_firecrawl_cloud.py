@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 UL = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = UL.parent / "scripts"
@@ -45,20 +46,40 @@ def _manifest() -> dict:
     return load_mcp_manifest(MANIFEST)
 
 
+def _private_manifest() -> dict:
+    return {
+        "schema_version": 1,
+        "servers": {
+            "firecrawl": {
+                "command": "npx",
+                "args": ["-y", "firecrawl-mcp@3.25.3"],
+                "transport": "stdio",
+                "targets": list(CLIS),
+                "exposure": "eager",
+                "env": {"FIRECRAWL_API_KEY": "${FIRECRAWL_API_KEY}"},
+                "require_env": "FIRECRAWL_API_KEY",
+                "tools_deny": HIDDEN_TOOLS,
+            }
+        },
+    }
+
+
 def _firecrawl() -> dict:
-    return _manifest()["servers"]["firecrawl"]
+    return _private_manifest()["servers"]["firecrawl"]
 
 
 @pytest.fixture
 def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
-    """A vault that carries the real manifest, and a home that is nobody's."""
+    """An isolated private manifest and home, with no inherited machine configuration."""
     monkeypatch.setattr("nexgen_core.renderer.read_deposit", lambda: {})
     monkeypatch.setattr("nexgen_core.checks.reachability_checks.is_here", lambda name: bool(os.environ.get(name)))
     vault, home = tmp_path / "vault", tmp_path / "home"
     target = vault / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     target.parent.mkdir(parents=True)
-    target.write_text(MANIFEST.read_text(encoding="utf-8"), encoding="utf-8")
+    target.write_text(yaml.safe_dump(_private_manifest(), sort_keys=False), encoding="utf-8")
     home.mkdir()
+    monkeypatch.setenv("AGENT_VAULT_DATA", str(vault))
+    monkeypatch.setenv("NEXGEN_HOME", str(home))
     monkeypatch.delenv("FIRECRAWL_API_KEY", raising=False)
     monkeypatch.delenv("FIRECRAWL_API_URL", raising=False)
     monkeypatch.delenv("FIRECRAWL_TUNNEL_PORT", raising=False)
@@ -86,13 +107,17 @@ def test_the_manifest_declares_the_cloud_connector() -> None:
     assert set(server["targets"]) == set(CLIS)
 
 
+def test_firecrawl_is_not_in_the_public_manifest() -> None:
+    assert "firecrawl" not in _manifest()["servers"]
+
+
 def test_the_manifest_hides_the_tools_nobody_uses() -> None:
     """Hiding them is also what routes the server through the engine's launcher."""
     assert sorted(_firecrawl()["tools_deny"]) == HIDDEN_TOOLS
 
 
 def test_no_declared_value_points_at_a_self_hosted_stack() -> None:
-    text = MANIFEST.read_text(encoding="utf-8")
+    text = yaml.safe_dump(_private_manifest())
     assert "FIRECRAWL_API_URL" not in text
     assert "FIRECRAWL_TUNNEL_PORT" not in text
     assert "3002" not in text
@@ -171,24 +196,24 @@ def test_the_reachability_probe_has_no_address_to_probe(machine, monkeypatch) ->
 
 # ---- the doctor: presence of the key, never its value -----------------------
 
-def test_the_doctor_reports_that_the_connector_can_mount() -> None:
-    outcome = reachability_checks.check_cloud_connector_key(MANIFEST, {"FIRECRAWL_API_KEY": FAKE_KEY})
+def test_the_doctor_reports_that_the_connector_can_mount(tmp_path: Path) -> None:
+    outcome = reachability_checks.check_cloud_connector_key(_write_private_manifest(tmp_path), {"FIRECRAWL_API_KEY": FAKE_KEY})
     assert outcome.id == "mcp.cloud_key"
     assert outcome.severity == Severity.OK
     assert "FIRECRAWL_API_KEY" in outcome.message
 
 
-def test_the_doctor_says_when_the_key_is_missing_and_how_to_store_it() -> None:
-    outcome = reachability_checks.check_cloud_connector_key(MANIFEST, {})
+def test_the_doctor_says_when_the_key_is_missing_and_how_to_store_it(tmp_path: Path) -> None:
+    outcome = reachability_checks.check_cloud_connector_key(_write_private_manifest(tmp_path), {})
     assert outcome.severity == Severity.WARN
     assert "FIRECRAWL_API_KEY" in outcome.message
     assert "nexgen secret set FIRECRAWL_API_KEY" in outcome.action
 
 
 @pytest.mark.parametrize("present", [True, False])
-def test_the_doctor_never_puts_the_key_in_its_report(present: bool) -> None:
+def test_the_doctor_never_puts_the_key_in_its_report(present: bool, tmp_path: Path) -> None:
     env = {"FIRECRAWL_API_KEY": FAKE_KEY} if present else {}
-    outcome = reachability_checks.check_cloud_connector_key(MANIFEST, env)
+    outcome = reachability_checks.check_cloud_connector_key(_write_private_manifest(tmp_path), env)
     reported = " ".join(str(part) for part in (outcome.message, outcome.action, outcome.detail))
     assert FAKE_KEY not in reported
 
@@ -239,6 +264,12 @@ def test_the_doctor_registers_the_cloud_key_check(machine, monkeypatch) -> None:
     assert produced["mcp.cloud_key"]().severity == Severity.OK
     monkeypatch.delenv("FIRECRAWL_API_KEY")
     assert produced["mcp.cloud_key"]().severity == Severity.WARN
+
+
+def _write_private_manifest(tmp_path: Path) -> Path:
+    path = tmp_path / "private-manifest.yaml"
+    path.write_text(yaml.safe_dump(_private_manifest(), sort_keys=False), encoding="utf-8")
+    return path
 
 
 # ---- the deploy tree: no stack, no tunnel, no secrets to fill -----------------

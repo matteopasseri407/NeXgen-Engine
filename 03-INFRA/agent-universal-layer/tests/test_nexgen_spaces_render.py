@@ -95,11 +95,12 @@ def test_a_computer_without_the_company_space_loses_its_connector_too(tmp_path, 
 def test_a_role_narrows_the_mcp_servers_but_never_the_spaces_it_gives(tmp_path, monkeypatch):
     mcp = company(tmp_path, monkeypatch, registry=REGISTRY, computer="design-1")
     declared = load_mcp_manifest(mcp / "manifest.yaml")["servers"]
+    declared["optional-test-server"] = {}
     given = node.effective(declared, mcp / "manifest.yaml")
 
-    kept = {"vault-library", "playwright", "lazy-mcp", "vault-administration", "vault-client-nda"}
+    kept = {"vault-library", "lazy-mcp", "vault-administration", "vault-client-nda"}
     assert set(given) == kept & (set(declared) | {"vault-administration", "vault-client-nda"})
-    assert "n8n-mcp" in node.withheld(declared, mcp / "manifest.yaml")
+    assert "optional-test-server" in node.withheld(declared, mcp / "manifest.yaml")
 
 
 def test_the_gateway_serves_the_same_computer_view(tmp_path, monkeypatch):
@@ -111,5 +112,5 @@ def test_the_gateway_serves_the_same_computer_view(tmp_path, monkeypatch):
 
     declared = load_mcp_manifest(mcp / "manifest.yaml")["servers"]
     served = lazy_manifest.machine_manifest({"servers": declared}, mcp / "manifest.yaml")["servers"]
-    assert "vault-client-nda" in served and "n8n-mcp" not in served
+    assert "vault-library" in served and "vault-client-nda" in served
     sys.modules.pop("lazy_manifest", None)
