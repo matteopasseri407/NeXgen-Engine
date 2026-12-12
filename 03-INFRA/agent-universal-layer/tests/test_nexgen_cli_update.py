@@ -163,3 +163,159 @@ def test_antigravity_is_updated_by_its_own_updater_and_restored_when_it_breaks(m
     item = result["items"]["antigravity"]
     assert item["status"] == "rolled_back"
     assert binary.read_text(encoding="utf-8") == "old binary"
+
+
+def _package_under(tmp_path):
+    """An npm global root with one scoped package and the script a running node would name."""
+    root = tmp_path / "npm"
+    package = root / "@openai" / "codex"
+    script = package / "bin" / "codex.js"
+    script.parent.mkdir(parents=True)
+    script.write_text("// synthetic", encoding="utf-8")
+    return root, script
+
+
+def _npm_codex_answers(root, installed: dict, *, rollback: int = 0, broken_after_install: bool = False):
+    def call(argv, *, timeout=60, clean_home=False):
+        key = " ".join(str(word) for word in argv)
+        if key.endswith("npm root -g"):
+            return 0, str(root)
+        if "npm ls -g --depth=0 --json @openai/codex" in key:
+            return 0, json.dumps({"dependencies": {"@openai/codex": {"version": installed["version"]}}})
+        if key.endswith("npm view @openai/codex version"):
+            return 0, "0.175.1"
+        if "install -g @openai/codex@0.175.1" in key:
+            installed["version"] = "0.175.1"
+            return 0, ""
+        if "install -g @openai/codex@0.175.0" in key:
+            installed["version"] = "0.175.0"
+            return rollback, "rollback refused"
+        if key.endswith("codex --version"):
+            if broken_after_install and installed["version"] == "0.175.1":
+                return 1, "broken"
+            return 0, installed["version"]
+        return 1, "not found"
+
+    return call
+
+
+def test_on_windows_an_in_use_cli_is_left_for_the_next_night(monkeypatch, tmp_path):
+    from nexgen_core import folder_users
+
+    root, script = _package_under(tmp_path)
+    monkeypatch.setattr(agent_cli_update, "_which",
+                        _which({"codex": "/usr/bin/codex", "npm": "/usr/bin/npm"}))
+    installed = {"version": "0.175.0"}
+    calls: list[str] = []
+    call = _npm_codex_answers(root, installed)
+
+    def remembering(argv, *, timeout=60, clean_home=False):
+        calls.append(" ".join(str(word) for word in argv))
+        return call(argv, timeout=timeout, clean_home=clean_home)
+
+    result = agent_cli_update.run(only=("codex",), runner=remembering, windows=True,
+                                  processes=[folder_users.Process(1, "node", (str(script),))])
+
+    item = result["items"]["codex"]
+    assert item["status"] == "in_use"
+    assert item["before"] == "0.175.0" and item["after"] == "0.175.0"
+    assert "in use" in item["why"] and "next night" in item["why"]
+    assert not any("install -g" in call for call in calls)
+    assert result["result"] == "ok"
+
+
+def test_on_linux_and_macos_an_in_use_cli_is_still_updated_and_says_so(monkeypatch, tmp_path):
+    from nexgen_core import folder_users
+
+    root, script = _package_under(tmp_path)
+    monkeypatch.setattr(agent_cli_update, "_which",
+                        _which({"codex": "/usr/bin/codex", "npm": "/usr/bin/npm"}))
+    installed = {"version": "0.175.0"}
+    calls: list[str] = []
+    call = _npm_codex_answers(root, installed)
+
+    def remembering(argv, *, timeout=60, clean_home=False):
+        calls.append(" ".join(str(word) for word in argv))
+        return call(argv, timeout=timeout, clean_home=clean_home)
+
+    result = agent_cli_update.run(only=("codex",), runner=remembering, windows=False,
+                                  processes=[folder_users.Process(1, "node", (str(script),))])
+
+    item = result["items"]["codex"]
+    assert item["status"] == "updated"
+    assert any("install -g @openai/codex@0.175.1" in call for call in calls)
+    assert "in use" in item["why"]
+
+
+def test_on_windows_antigravity_in_use_is_skipped_too(monkeypatch, tmp_path):
+    from nexgen_core import folder_users
+
+    binary = tmp_path / "agy"
+    binary.write_text("old binary", encoding="utf-8")
+    monkeypatch.setattr(agent_cli_update, "_which", _which({"agy": str(binary)}))
+    calls: list[str] = []
+
+    def call(argv, *, timeout=60, clean_home=False):
+        calls.append(" ".join(str(word) for word in argv))
+        if " ".join(str(word) for word in argv).endswith("--version"):
+            return 0, "1.0.0"
+        return 0, ""
+
+    result = agent_cli_update.run(only=("antigravity",), runner=call, windows=True,
+                                  processes=[folder_users.Process(2, "agy", (str(binary),))])
+
+    assert result["items"]["antigravity"]["status"] == "in_use"
+    assert not any(call.endswith("agy update") for call in calls)
+
+
+def test_a_failed_install_whose_rollback_also_fails_is_broken(monkeypatch, tmp_path):
+    root, _script = _package_under(tmp_path)
+    monkeypatch.setattr(agent_cli_update, "_which",
+                        _which({"codex": "/usr/bin/codex", "npm": "/usr/bin/npm"}))
+    installed = {"version": "0.175.0"}
+
+    result = agent_cli_update.run(only=("codex",), runner=_npm_codex_answers(
+        root, installed, rollback=1, broken_after_install=True), windows=False, processes=[])
+
+    item = result["items"]["codex"]
+    assert item["status"] == "broken"
+    assert item["package"] == "@openai/codex" and item["before"] == "0.175.0"
+    assert result["result"] == "problems"
+
+
+def test_a_dry_run_line_shows_the_installed_version_and_the_offered_one(monkeypatch, capsys, tmp_path):
+    from types import SimpleNamespace
+
+    from nexgen_core.cli import nightly_cmds
+
+    payload = {
+        "at": "2026-12-12T04:00:00Z", "result": "ok",
+        "steps": {"cli": {"result": "ok", "items": {"codex": {
+            "status": "would_update", "before": "0.175.0", "latest": "0.175.1", "after": "0.175.0"}}}},
+    }
+    monkeypatch.setattr(nightly_cmds.nightly, "run", lambda **_kwargs: payload)
+    monkeypatch.setattr(nightly_cmds, "_paths", lambda: (tmp_path, tmp_path, tmp_path))
+
+    assert nightly_cmds.cmd_run(SimpleNamespace(check=True, only=None, json=False)) == 0
+    out = capsys.readouterr().out
+    assert "codex: would_update (0.175.0 -> 0.175.1)" in out
+
+
+def test_a_process_with_the_same_name_but_another_path_is_not_in_use(tmp_path):
+    from nexgen_core import folder_users
+
+    installed = {"binary": "/usr/bin/codex",
+                 "package_root": str(tmp_path / "npm" / "@openai" / "codex")}
+
+    assert not agent_cli_update._in_use(
+        installed, [folder_users.Process(7, "codex", ("/somewhere/else/codex",))])
+
+
+def test_the_in_use_line_has_an_italian_translation():
+    from nexgen_core import i18n
+
+    i18n.set_language("it")
+    try:
+        assert i18n.t("in use, retrying next night") == "in uso, riprovo la prossima notte"
+    finally:
+        i18n.set_language(None)

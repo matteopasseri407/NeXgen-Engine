@@ -14,6 +14,10 @@ of any engine release.
 
 - An optional night pass (`nexgen nightly on|off|status|run`) updates the agent CLIs (Claude Code, Codex, OpenCode, Gemini through npm; Antigravity through `agy update`), verifies each with `--version`, and puts back the version that worked when the new one does not answer. On Linux it also updates a headless Orca server installed under a systemd user unit, with a sha256 check, a health probe after the restart and a rollback to the previous unit. Then it runs `nexgen vault dream --dry-run`, which only saves proposals. The schedule is off until asked; the last run is readable from `nexgen nightly status`, and `nexgen doctor` warns with one command when the pass failed or went back. See [Updating](docs/updating.md).
 
+### Fixed
+
+- The night pass no longer breaks a CLI that is running on Windows. It reads the process table, matches the CLI's executable or npm package folder (never the name alone), leaves a running CLI for the next night with `in_use`, and still updates it on Linux and macOS, where the running process keeps the old file; the line says it was in use. A failed install whose rollback also fails is reported as broken, and the doctor names the `npm install -g <package>@<version>` command that puts the previous version back. A dry run now prints the installed version and the version npm offers, instead of the same version twice.
+
 ## [4.1.14] - 2026-12-12
 
 ### Fixed

@@ -19,6 +19,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from nexgen_core import folder_users
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs, probe_environment
 
@@ -30,6 +31,7 @@ NATIVE_UPDATE_TIMEOUT = 900
 
 VERSION_RE = re.compile(r"(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)")
 UNKNOWN = "skipped"
+IN_USE = "in_use"
 FAILURES = {"rolled_back", "broken", "error"}
 
 Runner = Callable[..., tuple[int, str]]
@@ -117,6 +119,49 @@ def _npm_latest(npm: str, package: str, runner: Runner) -> str | None:
     return match.group(1) if match else None
 
 
+def _npm_root(npm: str, runner: Runner) -> Path | None:
+    """Where npm keeps global packages here, so a running node's script can be matched to its package."""
+    code, text = runner([npm, "root", "-g"], timeout=NPM_READ_TIMEOUT, clean_home=False)
+    if code != 0:
+        return None
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    return Path(lines[0]).expanduser() if lines else None
+
+
+def _running_processes() -> list:
+    """This machine's processes, or none when the system will not list them: an unproven use is not a use."""
+    try:
+        return folder_users.running()
+    except Exception:  # nexgen: allow reason="an unreadable process list proves no use"  # noqa: BLE001
+        return []
+
+
+def _under(path: str, root: str) -> bool:
+    """Whether a process path is the program or package itself: names alone are not enough."""
+    left = os.path.normcase(os.path.realpath(path))
+    right = os.path.normcase(os.path.realpath(root))
+    return left == right or left.startswith(right + os.sep)
+
+
+def _in_use(installed: dict, processes: list) -> bool:
+    """Whether a process is using this CLI's own executable or package folder."""
+    roots = [value for value in (installed.get("binary"), installed.get("package_root")) if value]
+    return any(_under(path, root) for process in processes for path in getattr(process, "paths", ())
+               for root in roots)
+
+
+def in_use_decision(installed: dict, *, windows: bool, processes: list) -> tuple[bool, bool]:
+    """One place for the platform difference: Windows waits for the file, Linux and macOS replace it.
+
+    The first value says whether the CLI is in use; the second says whether the update must wait.
+    On Windows a running program holds its files, so npm cannot replace them and the rollback cannot
+    either. On Linux and macOS the running process keeps the old file and the new one takes its place,
+    which is the only behaviour that ever updates a CLI on a server where one is always running.
+    """
+    used = _in_use(installed, processes)
+    return used, bool(used and windows)
+
+
 def _answers(spec: CliSpec, runner: Runner) -> tuple[bool, str | None, str]:
     """Does the installed command answer `--version` with a version, and what did it say."""
     binary = _which(spec.command)
@@ -141,7 +186,7 @@ def _brew_formula(binary: str) -> str | None:
     return None
 
 
-def _installed(spec: CliSpec, npm: str | None, runner: Runner) -> dict:
+def _installed(spec: CliSpec, npm: str | None, runner: Runner, npm_root: Path | None) -> dict:
     """One CLI's installation: absent, npm-global, Homebrew, or the product's own installer."""
     binary = _which(spec.command)
     if not binary:
@@ -149,7 +194,9 @@ def _installed(spec: CliSpec, npm: str | None, runner: Runner) -> dict:
     if spec.package and npm:
         owned = _npm_global(npm, spec.package, runner)
         if owned:
-            return {"installed": True, "method": "npm", "before": owned, "binary": binary}
+            package_root = (npm_root.joinpath(*spec.package.split("/")) if npm_root is not None else None)
+            return {"installed": True, "method": "npm", "before": owned, "binary": binary,
+                    "package_root": str(package_root) if package_root is not None else ""}
     formula = _brew_formula(binary)
     if formula:
         _answered, version, _why = _answers(spec, runner)
@@ -159,20 +206,27 @@ def _installed(spec: CliSpec, npm: str | None, runner: Runner) -> dict:
     return {"installed": True, "method": "native", "before": version, "binary": binary}
 
 
-def _npm_item(spec: CliSpec, npm: str, installed: dict, *, check: bool, runner: Runner) -> dict:
+def _npm_item(spec: CliSpec, npm: str, installed: dict, *, check: bool, runner: Runner,
+              processes: list, windows: bool) -> dict:
     """One npm-owned CLI: read, update, verify, and roll back when the new version does not answer."""
     before = installed["before"]
     latest = _npm_latest(npm, spec.package, runner)
+    used, wait = in_use_decision(installed, windows=windows, processes=processes)
     item = {"installed": True, "method": "npm", "before": before, "latest": latest, "after": before,
-            "status": UNKNOWN, "why": ""}
+            "status": UNKNOWN, "why": "", "package": spec.package, "command": spec.command, "in_use": used}
     if not latest:
         item.update(status="error", why=t("the latest version could not be read from npm"))
         return item
     if before == latest:
         item["status"] = "up_to_date"
+        if used:
+            item["why"] = t("in use now; the running copy keeps the old file")
         return item
     if check:
         item["status"] = "would_update"
+        return item
+    if wait:
+        item.update(status=IN_USE, why=t("in use, retrying next night"))
         return item
 
     code, said = runner([npm, "install", "-g", f"{spec.package}@{latest}"],
@@ -182,6 +236,8 @@ def _npm_item(spec: CliSpec, npm: str, installed: dict, *, check: bool, runner: 
     item["after"] = after or version
     if code == 0 and after == latest and answered:
         item["status"] = "updated"
+        if used:
+            item["why"] = t("in use now; the running copy keeps the old file")
         return item
 
     item["why"] = (said or why)[-300:]
@@ -191,17 +247,25 @@ def _npm_item(spec: CliSpec, npm: str, installed: dict, *, check: bool, runner: 
     answered_back, version_back, _ = _answers(spec, runner)
     item["after"] = back or version_back
     item["status"] = "rolled_back" if rollback_code == 0 and answered_back else "broken"
+    if used:
+        item["why"] += " " + t("in use now; the running copy keeps the old file")
     return item
 
 
-def _self_update_item(spec: CliSpec, installed: dict, *, check: bool, runner: Runner) -> dict:
+def _self_update_item(spec: CliSpec, installed: dict, *, check: bool, runner: Runner,
+                      processes: list, windows: bool) -> dict:
     """A CLI that updates itself: keep a copy of its binary, and put it back if it stops answering."""
     binary = Path(installed["binary"])
     _answered, before, _why = _answers(spec, runner)
+    used, wait = in_use_decision(installed, windows=windows, processes=processes)
     item = {"installed": True, "method": "native", "before": before, "latest": None, "after": before,
-            "status": UNKNOWN, "why": t("this CLI updates itself; no dry check of the latest version is possible")}
+            "status": UNKNOWN, "command": spec.command, "in_use": used,
+            "why": t("this CLI updates itself; no dry check of the latest version is possible")}
     if check:
         item["status"] = "would_update"
+        return item
+    if wait:
+        item.update(status=IN_USE, why=t("in use, retrying next night"))
         return item
     backup = binary.with_name(binary.name + ".bak-nightly-update")
     try:
@@ -214,6 +278,8 @@ def _self_update_item(spec: CliSpec, installed: dict, *, check: bool, runner: Ru
     item["after"] = after or before
     if code == 0 and answered_after:
         item["status"] = "updated" if after != before else "up_to_date"
+        if used:
+            item["why"] = t("in use now; the running copy keeps the old file")
         backup.unlink(missing_ok=True)
         return item
     item["why"] = (said or why)[-300:]
@@ -227,41 +293,50 @@ def _self_update_item(spec: CliSpec, installed: dict, *, check: bool, runner: Ru
     restored, _version_after, _ = _answers(spec, runner)
     item["status"] = "rolled_back" if restored else "broken"
     item["after"] = before
+    if used:
+        item["why"] += " " + t("in use now; the running copy keeps the old file")
     return item
 
 
-def _one(spec: CliSpec, *, check: bool, npm: str | None, runner: Runner) -> dict:
+def _one(spec: CliSpec, *, check: bool, npm: str | None, runner: Runner, npm_root: Path | None,
+         processes: list, windows: bool) -> dict:
     """The answer for one CLI; the caller turns it into a line and never lets it stop the loop."""
-    installed = _installed(spec, npm, runner)
+    installed = _installed(spec, npm, runner, npm_root)
     if not installed["installed"]:
         return {"installed": False, "method": "", "before": None, "latest": None, "after": None,
                 "status": UNKNOWN, "why": t("not installed here")}
     if installed["method"] == "npm" and spec.package:
-        return _npm_item(spec, npm, installed, check=check, runner=runner)
+        return _npm_item(spec, npm, installed, check=check, runner=runner, processes=processes, windows=windows)
     if spec.self_update:
-        return _self_update_item(spec, installed, check=check, runner=runner)
+        return _self_update_item(spec, installed, check=check, runner=runner, processes=processes,
+                                 windows=windows)
     if installed["method"] == "package-manager":
         function = installed.get("formula", spec.command)
         return {"installed": True, "method": "package-manager", "before": installed.get("before"),
-                "latest": None, "after": installed.get("before"), "status": UNKNOWN,
+                "latest": None, "after": installed.get("before"), "status": UNKNOWN, "command": spec.command,
                 "why": t("installed by Homebrew: update it with 'brew upgrade {formula}'",
                          formula=function)}
     return {"installed": True, "method": "native", "before": installed.get("before"), "latest": None,
-            "after": installed.get("before"), "status": UNKNOWN,
+            "after": installed.get("before"), "status": UNKNOWN, "command": spec.command,
             "why": t("installed by its own installer: update it with '{command} update'", command=spec.command)}
 
 
-def run(*, only: Sequence[str] = (), check: bool = False, runner: Runner | None = None) -> dict:
+def run(*, only: Sequence[str] = (), check: bool = False, runner: Runner | None = None,
+        processes: list | None = None, windows: bool | None = None) -> dict:
     """Every installed CLI, or the selected ones: what was found, what moved, and what is left to a person."""
     runner = runner or _default_runner
     wanted = {name.casefold() for name in only}
     npm = _npm()
+    npm_root = _npm_root(npm, runner) if npm else None
+    running = _running_processes() if processes is None else list(processes)
+    windows = os.name == "nt" if windows is None else windows
     items: dict[str, dict] = {}
     for spec in CLIS:
         if wanted and spec.name not in wanted:
             continue
         try:
-            items[spec.name] = _one(spec, check=check, npm=npm, runner=runner)
+            items[spec.name] = _one(spec, check=check, npm=npm, runner=runner, npm_root=npm_root,
+                                    processes=running, windows=windows)
         except Exception as exc:  # noqa: BLE001 - one CLI's surprise is its own line, never the end of the pass
             items[spec.name] = {"installed": True, "method": "", "before": None, "latest": None, "after": None,
                                 "status": "error", "why": f"{type(exc).__name__}: {exc}"}

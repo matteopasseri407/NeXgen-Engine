@@ -164,3 +164,35 @@ def test_turning_the_pass_on_reports_an_unsupported_platform_without_pretending(
 
     assert ok is False
     assert "Linux" in message and "Windows" in message
+
+
+def test_an_in_use_cli_is_not_a_problem_for_the_doctor(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "nightly.json").write_text(json.dumps({
+        "enabled": True,
+        "last": {"at": "2026-12-12T04:00:00Z", "result": "ok",
+                 "steps": {"cli": {"result": "ok", "items": {"codex": {"status": "in_use"}}},
+                           "orca": {"status": "up_to_date"}, "dream": {"status": "nothing"}}},
+    }), encoding="utf-8")
+
+    assert nightly_checks.check_nightly(state).severity is Severity.OK
+
+
+def test_the_doctor_names_the_command_that_repairs_a_broken_cli(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "nightly.json").write_text(json.dumps({
+        "enabled": True,
+        "last": {"at": "2026-12-12T04:00:00Z", "result": "problems",
+                 "steps": {"cli": {"result": "problems", "items": {"codex": {
+                     "status": "broken", "package": "@openai/codex", "before": "0.175.0",
+                     "why": "the update failed and the previous version could not be restored"}}},
+                     "orca": {"status": "up_to_date"}, "dream": {"status": "nothing"}}},
+    }), encoding="utf-8")
+
+    outcome = nightly_checks.check_nightly(state)
+
+    assert outcome.severity is Severity.WARN
+    assert "codex" in outcome.message
+    assert "npm install -g @openai/codex@0.175.0" in outcome.action

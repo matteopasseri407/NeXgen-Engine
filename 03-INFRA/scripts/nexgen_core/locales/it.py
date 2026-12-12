@@ -4310,4 +4310,9 @@ MESSAGES: dict[str, str] = {
     "Run the night pass now (the timer calls this)": "Esegui ora il passo notturno (lo chiama il timer)",
     "Look only: say what would move, change nothing": "Guarda soltanto: dì cosa si muoverebbe, non cambiare nulla",
     "Only this duty (repeatable): cli, orca, dream": "Solo questo compito (ripetibile): cli, orca, dream",
+    # --- Una CLI in uso (nexgen_core/agent_cli_update.py) -------------------
+    "in use, retrying next night": "in uso, riprovo la prossima notte",
+    "in use now; the running copy keeps the old file": "in uso adesso; la copia in esecuzione tiene il file vecchio",
+    "Run '{command}' to put the version that worked back, then 'nexgen nightly run --only cli'.":
+        "Lancia '{command}' per rimettere la versione che funzionava, poi 'nexgen nightly run --only cli'.",
 }

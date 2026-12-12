@@ -66,9 +66,11 @@ nexgen nightly off
 ```
 
 The pass runs in a fixed order: agent CLIs first, then the Orca server, then `nexgen vault dream --dry-run`, which
-only saves proposals. The Orca update downloads the released `stablyai/orca` server package, checks its sha256,
-restarts the unit, and puts the previous unit back when the new server does not report itself ready at the new
-version. The desktop app has its own updater and is never touched: no server unit, no update.
+only saves proposals. On Windows a CLI that is still running is left for the next night, because npm cannot replace a
+file Windows holds open; Linux and macOS update it anyway and say it was in use. The Orca update downloads the released
+`stablyai/orca` server package, checks its sha256, restarts the unit, and puts the previous unit back when the new
+server does not report itself ready at the new version. The desktop app has its own updater and is never touched: no
+server unit, no update.
 
 The schedule uses what the engine already uses: systemd user units on Linux, a hidden scheduled task on Windows.
 macOS has neither, and `nexgen nightly on` says so: run `nexgen nightly run` from your own scheduler there. The last
