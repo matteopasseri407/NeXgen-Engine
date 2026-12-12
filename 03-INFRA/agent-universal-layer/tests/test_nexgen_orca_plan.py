@@ -127,6 +127,23 @@ def test_equivalent_automation_is_not_repeated_for_the_existing_bot(world, capsy
         "automation:machine:weekly-health-check", "automation:machine:daily-end-of-work-cleanup"))
 
 
+def test_italian_plan_translates_present_automations_and_omits_empty_command_label(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("socket.gethostname", lambda: "pc-1")
+    world.set(bots=[{"id": "kisuke", "name": "Kisuke", "role": "machine"}], automations=[
+        {"name": "Controllo salute", "bot": "Kisuke", "prompt": "Run nexgen doctor --json"},
+        {"name": "Pulizia", "bot": "Kisuke", "prompt": "Run nexgen orca clean --apply"},
+    ])
+
+    code, out = _run(capsys, "--lang", "it", "orca", "plan")
+
+    assert code == 0
+    assert out.count("C'è già un'automazione equivalente per Kisuke.") == 2
+    for step_id in ("automation:machine:weekly-health-check", "automation:machine:daily-end-of-work-cleanup"):
+        assert f"[done] {step_id}\n" in out
+        assert f"[done] {step_id} (bot):" not in out
+
+
 def test_automation_commands_match_across_language_schedule_and_agent(world, capsys, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr("socket.gethostname", lambda: "pc-1")

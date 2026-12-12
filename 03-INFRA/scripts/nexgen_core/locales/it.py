@@ -3609,6 +3609,7 @@ MESSAGES: dict[str, str] = {
         'Questo bot esiste già; adottalo invece di crearne un altro.',
     'This existing bot matches the declared role; adopt it instead of creating another.':
         'Questo bot esistente corrisponde al ruolo dichiarato; adottalo invece di crearne un altro.',
+    "An equivalent automation is already present for {bot}.": "C'è già un'automazione equivalente per {bot}.",
     'Orca Desktop is not installed here.': 'Orca Desktop non è installato qui.',
     "Run 'nexgen orca plan' to see each one, then 'nexgen orca apply'.": "Esegui 'nexgen orca plan' per vederli, poi 'nexgen orca apply'.",
     'The card is in the chat: the person presses Create.': 'La scheda è in chat: la persona preme Create.',

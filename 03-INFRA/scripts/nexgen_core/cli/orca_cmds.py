@@ -89,7 +89,10 @@ def cmd_orca_plan(args) -> int:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
     for step in steps:
-        print(f"[{step['status']}] {step['id']} ({step['who']}): {step['command']}")
+        line = f"[{step['status']}] {step['id']}"
+        if step["command"]:
+            line += f" ({step['who']}): {step['command']}"
+        print(line)
         if step["note"]:
             print(f"    {step['note']}")
     _print_alignment(found, error)
