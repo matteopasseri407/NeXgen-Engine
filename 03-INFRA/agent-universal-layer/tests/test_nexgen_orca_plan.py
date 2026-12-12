@@ -172,6 +172,7 @@ def _linux_without_screen(monkeypatch):
 
 def test_orca_plan_on_linux_without_a_server_unit_has_nothing_to_do_for_the_secrets(world, capsys, monkeypatch):
     _linux_without_screen(monkeypatch)
+    monkeypatch.setattr(team_plan, "_desktop_binary", lambda: None)
 
     _, out = _run(capsys, "orca", "plan", "--json")
 

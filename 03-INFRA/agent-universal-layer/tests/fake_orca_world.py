@@ -7,6 +7,7 @@ records every call. No test calls the real Orca.
 from __future__ import annotations
 
 import json
+import os
 import socket
 import stat
 import sys
@@ -77,7 +78,6 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_VAULT_DATA", str(vault))
     monkeypatch.setenv("AGENT_ENGINE_ROOT", str(ENGINE))
     monkeypatch.setattr(socket, "gethostname", lambda: "pc-1")
-    monkeypatch.setattr(team_plan, "_desktop_binary", lambda: None)
     i18n.set_language("en")
     roles.declare_role("server")
 
@@ -94,6 +94,7 @@ def world(tmp_path, monkeypatch):
     log = tmp_path / "calls.log"
     monkeypatch.setenv("FAKE_ORCA_SCENARIO", str(scenario))
     monkeypatch.setenv("ORCA_CLI_COMMAND", str(launcher))
+    monkeypatch.setattr(team_plan, "_desktop_binary", lambda: os.environ.get("ORCA_CLI_COMMAND"))
 
     class World:
         def set(self, **answers):
