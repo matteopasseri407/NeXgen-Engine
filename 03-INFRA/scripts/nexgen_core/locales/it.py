@@ -3912,6 +3912,8 @@ MESSAGES: dict[str, str] = {
         'scheda video occupata, riprova più tardi',
     'The conversation is too long for the local model: open a new chat':
         'la conversazione è troppo lunga per il modello locale, apri una chat nuova',
+    'The model answered with a tool call instead of words: try again':
+        'il modello ha risposto con una chiamata a uno strumento invece che con parole, riprova',
     "Model '{name}': {problem}":
         "Modello '{name}': {problem}",
     'Pick the model {model} on the card.':
