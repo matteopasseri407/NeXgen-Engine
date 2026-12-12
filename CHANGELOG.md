@@ -13,6 +13,7 @@ of any engine release.
 ### Added
 
 - The optional nightly pass can now be scheduled by an Orca automation with `nexgen nightly run --only cli --only dream --json`; the engine keeps the run command and removes its local timer controls.
+- The VPS bootstrap now skips n8n unless `N8N_ENABLED=1` is set in `.env`; the stack remains available as an optional add-on.
 
 ### Changed
 

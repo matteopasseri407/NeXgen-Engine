@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # nexgen: allow reason="runs on a fresh VPS before Python exists, and is one phase of bootstrap-vps.sh"
-# bootstrap-vps phase: bring the n8n, OCR and vault-mcp stacks up.
+# bootstrap-vps phase: bring the optional n8n, OCR and vault-mcp stacks up.
 # Sourced by bootstrap-vps.sh at this point of the run, not meant to be run on its own; it shares
 # the variables and `set -euo pipefail` of the script that loads it.
 
@@ -12,8 +12,12 @@
 # dropping secrets without any error. Confirmed live with `docker compose
 # ... config`, 2026-07-12: a secret such as N8N_MCP_TOKEN resolved to the
 # empty fallback without --env-file, and correctly from .env with it.
-echo "==> n8n"
-docker compose -f n8n/docker-compose.yml --env-file .env up -d --build
+if grep -qx 'N8N_ENABLED=1' .env; then
+  echo "==> optional n8n"
+  docker compose -f n8n/docker-compose.yml --env-file .env up -d --build
+else
+  echo "==> optional n8n skipped (set N8N_ENABLED=1 to install it)"
+fi
 
 echo "==> Vault OCR"
 docker compose -f ocr/docker-compose.yml --env-file .env up -d --build

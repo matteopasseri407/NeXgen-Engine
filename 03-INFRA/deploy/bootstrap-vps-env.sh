@@ -44,14 +44,11 @@ ensure_env_secret() {
   echo "  generated ${var} in .env (auto, first run)"
 }
 
-# N8N_ENCRYPTION_KEY: n8n encrypts every credential it stores with this key.
-# Leave it unset and n8n auto-generates one INSIDE the n8n-data volume on
-# first boot instead -- which means it silently rides along in plaintext
-# inside every volume backup made by backup-restore.sh, so anyone who gets a
-# copy of a backup tarball can decrypt every credential n8n ever held.
-# Generating it here means it lives in .env (chmod 600 above, git-ignored)
-# rather than inside the backed-up volume.
-ensure_env_secret N8N_ENCRYPTION_KEY
+# n8n is an optional add-on; prepare its encryption key only when requested.
+# This keeps the minimum Vault installation free of n8n-specific setup.
+if grep -qx 'N8N_ENABLED=1' .env; then
+  ensure_env_secret N8N_ENCRYPTION_KEY
+fi
 
 # VAULT_OCR_TOKEN: bearer auth for the vault-ocr-api container AND the
 # workstation vault-ocr MCP client (see ocr/api/app.py). Generated

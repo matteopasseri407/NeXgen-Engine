@@ -1,8 +1,8 @@
 # Deploy — self-hosted stack (Cloud-Server mode)
 
 This directory deploys the remote backend services that the Cloud-Server
-install mode relies on: **n8n** (automation), **Vault OCR** (self-hosted
-text extraction), and **vault-mcp** (the `vault-library` MCP server — the
+install mode relies on: **Vault OCR** (self-hosted text extraction), and
+**vault-mcp** (the `vault-library` MCP server — the
 Git-backed write door for vault notes).
 
 Firecrawl is not here. The scraping/search connector is the vendor's official
@@ -60,6 +60,10 @@ bash bootstrap-vps.sh
 
 Requirements on the VPS: Docker, and the Compose v2 plugin (`docker compose`,
 not the legacy standalone `docker-compose`).
+
+n8n is an optional add-on and is skipped by default. To include it in the bootstrap, set `N8N_ENABLED=1` in `.env`;
+its compose file, independent backup and restore commands, and
+workflow examples remain available under `n8n/` and `backup-restore.sh`.
 
 ## Upgrading the server side
 
