@@ -487,6 +487,8 @@ MESSAGES: dict[str, str] = {
     'invalid MCP manifest ({error}).': 'manifest MCP non valido ({error}).',
     '{cli} config not present (not installed, or never launched): nothing to adopt.': '{cli} config non presente (non installata, o mai avviata): niente da adottare.',
     '{cli}: every live server is already in the manifest -- nothing to adopt.': "{cli}: ogni server vivo e' gia' nel manifest -- niente da adottare.",
+    '{cli} MCP config cannot be read safely; check its syntax and retry.': 'Non riesco a leggere in sicurezza la config MCP di {cli}; controlla la sintassi e riprova.',
+    'Skipped DSH MCP entries that could not be read or proposed: {names}.': 'Voci MCP DSH non leggibili o non proponibili, ignorate: {names}.',
     'a server carries a literal secret (<AUTH>). Convert it to an env-var reference before adopting.': 'un server porta un segreto letterale (<AUTH>). Convertilo in riferimento env-var prima di adottare.',
     'could not read the manifest ({error}).': 'impossibile leggere il manifest ({error}).',
     "could not find the top-level 'servers:' block; add the entries by hand.": "impossibile trovare il blocco top-level 'servers:'; aggiungi le voci a mano.",

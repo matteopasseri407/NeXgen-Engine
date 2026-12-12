@@ -22,7 +22,7 @@ def _adopt_claude(cli, spec, args, bearer):
             entry["command"] = command
         if args:
             entry["args"] = args
-        env = spec.get("env") if cli in ("claude", "claude-desktop") else spec.get("environment")
+        env = spec.get("env") if cli in ("claude", "claude-desktop", "openclaw", "dsh") else spec.get("environment")
         if env:
             entry["env"] = env
     return entry
@@ -73,7 +73,7 @@ def adopt_entry(cli, spec, bearer, scrub, literal_secret):
     """Translate one entry, scrub it, then set its manifest targets."""
     entry = {}
     args = spec.get("args")
-    if cli in ("claude", "claude-desktop", "opencode"):
+    if cli in ("claude", "claude-desktop", "opencode", "openclaw", "dsh"):
         entry = _adopt_claude(cli, spec, args, bearer)
     elif cli == "codex":
         entry = _adopt_codex(spec, args, literal_secret)

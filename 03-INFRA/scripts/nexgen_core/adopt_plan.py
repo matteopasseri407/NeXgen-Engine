@@ -23,6 +23,19 @@ class AdoptPlan:
 
 def _stub(u, cli: str, name: str, spec: dict) -> tuple[str, str]:
     """One manifest stub, or the reason this live entry is refused."""
+    transport = spec.get("transport")
+    if "url" in spec and transport not in (None, "http", "streamable-http"):
+        return "", t("the live config uses an HTTP transport the shared manifest cannot represent.")
+    headers = spec.get("headers")
+    unsupported_headers = sorted(
+        str(key) for key in headers
+        if not isinstance(key, str) or key.lower() != "authorization"
+    ) if isinstance(headers, dict) else []
+    if unsupported_headers:
+        return "", t(
+            "the live config has HTTP headers the shared manifest cannot represent ({headers}).",
+            headers=", ".join(unsupported_headers),
+        )
     safe = dict(u._adopt_entry(cli, spec))
     auth = safe.get("auth")
     auth_env = auth.get("env") if isinstance(auth, dict) else None
@@ -41,23 +54,32 @@ def build(u, cli: str) -> AdoptPlan:
     except Exception as exc:  # noqa: BLE001 - config error is reported, never raises  # nexgen: allow reason="returned as the plan's error"
         plan.code, plan.error = 2, t("invalid MCP manifest ({error}).", error=exc)
         return plan
-    live = u._load_live(cli)
+    known = {name.replace("-", "_") if cli == "codex" else name for name in manifest_servers}
+    skipped: list[str] = []
+    live = u._load_live(cli, known, skipped)
     if live is None:
         plan.code = 3
         plan.note = t("{cli} config not present (not installed, or never launched): nothing to adopt.", cli=cli)
         return plan
-    known = {name.replace("-", "_") if cli == "codex" else name for name in manifest_servers}
     extras = {k: v for k, v in live.items() if k not in known}
     if not extras:
         plan.note = t("{cli}: every live server is already in the manifest -- nothing to adopt.", cli=cli)
-        return plan
     for name in sorted(extras):
         stub, refusal = _stub(u, cli, name, extras[name])
         if refusal:
-            plan.code, plan.error = 2, refusal
-            return plan
+            if cli != "dsh":
+                plan.code, plan.error = 2, refusal
+                return plan
+            skipped.append(name)
+            continue
         plan.names.append(name)
         plan.stubs.append(stub)
+    if skipped:
+        skipped_note = t(
+            "Skipped DSH MCP entries that could not be read or proposed: {names}.",
+            names=", ".join(sorted(set(skipped))),
+        )
+        plan.note = f"{plan.note} {skipped_note}".strip()
     return plan
 
 
