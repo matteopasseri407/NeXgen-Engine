@@ -294,7 +294,8 @@ def test_a_dry_run_line_shows_the_installed_version_and_the_offered_one(monkeypa
             "status": "would_update", "before": "0.175.0", "latest": "0.175.1", "after": "0.175.0"}}}},
     }
     monkeypatch.setattr(nightly_cmds.nightly, "run", lambda **_kwargs: payload)
-    monkeypatch.setattr(nightly_cmds, "_paths", lambda: (tmp_path, tmp_path, tmp_path))
+    monkeypatch.setattr(nightly_cmds, "resolve_home", lambda: tmp_path)
+    monkeypatch.setattr(nightly_cmds, "resolve_vault_data", lambda _home: tmp_path)
 
     assert nightly_cmds.cmd_run(SimpleNamespace(check=True, only=None, json=False)) == 0
     out = capsys.readouterr().out
