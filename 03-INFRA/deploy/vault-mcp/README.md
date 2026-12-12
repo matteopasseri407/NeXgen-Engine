@@ -51,7 +51,7 @@ also covers running the server without Docker.
 ## Deploy (part of the standard VPS stack)
 
 `bootstrap-vps.sh` in the parent directory does all of this for you (it is
-the third stack, after n8n and OCR):
+the second stack, after n8n):
 
 1. generates `VAULT_LIBRARY_TOKEN` into `.env` on first run,
 2. runs `provision-vault-repo.sh` (idempotent: bare repo + worktree +

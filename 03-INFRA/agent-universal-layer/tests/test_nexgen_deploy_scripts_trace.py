@@ -74,6 +74,9 @@ def _sandbox(tmp_path: Path, without: tuple[str, ...] = ()) -> tuple[dict, Path,
     }
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+        scratch = tmp_path / "shell-tmp"
+        scratch.mkdir()
+        env["TMPDIR"] = f"/{tmp_path.drive[0].lower()}{scratch.as_posix()[2:]}"
     return env, root, tmp_path
 
 
@@ -120,9 +123,9 @@ def _check(name: str, text: str) -> None:
 
 
 def _dotenv(root: Path, _tmp: Path) -> None:
-    # The shipped template, as a person copies it; one secret already filled in must stay as it is.
+    # The shipped template, as a person copies it; an existing secret must stay as it is.
     text = (root / ".env.example").read_text(encoding="utf-8")
-    text = text.replace("\nVAULT_OCR_TOKEN=\n", "\nVAULT_OCR_TOKEN=keep\n")
+    text = text.replace("\nVAULT_LIBRARY_TOKEN=\n", "\nVAULT_LIBRARY_TOKEN=keep\n")
     (root / ".env").write_text(text, encoding="utf-8", newline="\n")
 
 

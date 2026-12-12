@@ -82,7 +82,6 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Owned subprocess cleanup and Windows launch adapters | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
 | Vault publication and selected files | `nexgen_core/git_ops_publish.py` (`git_ops.py` re-exports it) | `test_nexgen_scoped_publish.py` |
 | Standalone Vault MCP indexing and note publication | `deploy/vault-mcp/src/vault_mcp_server/vault.py` | `test_deploy_vault_mcp.py` |
-| OCR path gates and bounded image reads | `deploy/ocr/mcp/vault_ocr_mcp.py` | `test_deploy_ocr_mcp.py` |
 | MCP mount policy and private connector preservation | `nexgen_core/renderer.py`; dialect writers in `mcp_render/` | `test_nexgen_mcp_preservation.py`, `test_nexgen_phase2.py`, `test_nexgen_lazy_mcp.py` |
 | Lazy MCP deadlines, framing and reply correlation, concurrency, child environment, read/write split | `03-INFRA/agent-universal-layer/mcp/lazy-mcp.py` (see [lazy-mcp.md](docs/lazy-mcp.md)) | `test_nexgen_mcp_transport.py`, `test_nexgen_lazy_mcp.py`, `test_nexgen_lazy_mcp_serving.py` |
 | Released engine update and mechanical pin | `nexgen_core/updater.py`; the numbered steps and their limits in `updater_steps.py`, the one-at-a-time lock and the repair of a cut-off update in `updater_lock.py` | `test_nexgen_update_command.py`, `test_nexgen_update_json.py`, `test_nexgen_update_lock.py`, `test_nexgen_update_interrupted.py` |

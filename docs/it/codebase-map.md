@@ -35,7 +35,7 @@ Scansione dei segreti prima del commit: i modi e la policy del motore sopra lo s
 
 ## 03-INFRA/deploy
 
-Stack self-hosted (vault-mcp, ocr).
+Servizi self-hosted (n8n, vault-mcp).
 
 ## 03-INFRA/scripts
 

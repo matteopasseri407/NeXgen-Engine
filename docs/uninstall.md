@@ -83,7 +83,7 @@ recognise.
 
 Do this before step 6, because the compose files it needs live inside the vault clone you are about to delete. If you
 ran the connectors on this machine's Docker (`nexgen stack up`), `nexgen stack down` stops them and leaves their data
-volumes intact. To remove that data too, back up what you want to keep first (n8n workflows, OCR state), then run
+volumes intact. To remove that data too, back up what you want to keep first (n8n workflows), then run
 `docker compose down -v` yourself inside each stack's folder under `03-INFRA/deploy/<service>/`.
 
 ## 6. Remove the vault clone
@@ -98,7 +98,7 @@ rm -rf ~/KnowledgeVault   # or wherever you cloned it
 
 ## 7. Cloud-Server mode: tear down the VPS stack separately
 
-If you deployed `03-INFRA/deploy/` (n8n, OCR, vault-mcp) on a VPS, that is a separate Docker Compose stack on a
+If you deployed `03-INFRA/deploy/` (n8n, vault-mcp) on a VPS, that is a separate Docker Compose stack on a
 separate machine. Nothing here reaches it over the network, so you tear it down yourself. Back up what you want to
 keep first, because `docker compose down -v` in that stack's folder deletes its containers and its volumes.
 

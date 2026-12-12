@@ -57,7 +57,6 @@ ALIAS_TO_NEW = {
     "agent-sync": "nexgen sync", "agent-doctor": "nexgen doctor", "vault-push": "nexgen vault push",
     "agent-now": "nexgen tool now", "agent-open-folder": "nexgen tool open", "nexgen-local": "nexgen local",
     "skills-sync": "nexgen skill", "agent-skill": "nexgen skill", "firecrawl-local": "the firecrawl_* MCP tools",
-    "vault-ocr-local": "the ocr_* MCP tools",
 }
 
 #: `nexgen local ...` has its own parser (it lives outside the main one) and `update` hands its flags on:
@@ -198,4 +197,4 @@ def test_every_launcher_the_alias_table_names_is_one_the_engine_installs() -> No
     from nexgen_core import shims
 
     installed = set(shims.LEGACY_ALIASES)
-    assert {n for n in ALIAS_TO_NEW if n not in {"firecrawl-local", "vault-ocr-local"}} <= installed
+    assert {n for n in ALIAS_TO_NEW if n != "firecrawl-local"} <= installed

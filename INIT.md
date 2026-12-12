@@ -44,7 +44,7 @@ Per chi è (solo per la persona, o per un'azienda) e dove vive. `--dry-run` most
 Solo se la persona le chiede. Tutto si può cambiare anche dopo, dalla chat di un bot.
 
 - **Le domande di dettaglio** (quante CLI, quante macchine, dove vivono i servizi): `nexgen init --advanced`.
-- **I moduli** (memoria, OCR, automazioni, browser, modello locale): `nexgen modules list` mostra gli stati, `nexgen modules set <modulo> <stato>` ne cambia uno. Il comando rifiuta uno stato che il catalogo non permette: non inventarne altri.
+- **I moduli** (memoria, automazioni, browser, modello locale): `nexgen modules list` mostra gli stati, `nexgen modules set <modulo> <stato>` ne cambia uno. Il comando rifiuta uno stato che il catalogo non permette: non inventarne altri.
 - **Un setup già esistente** (server MCP e skill messi a mano nelle CLI): `nexgen inventory` guarda senza toccare. Per portare dentro i server dell'app Claude Desktop: `nexgen import --from claude-desktop --dry-run`, poi `--apply`. Per ogni altra cosa: `nexgen mcp add`, `nexgen skill list`.
 - **I servizi**: tutto locale (predefinito), sulla stessa macchina con Docker (`nexgen stack up`), oppure su un server (`03-INFRA/deploy/`). Un server è un computer sempre acceso che si affitta online.
 - **I documenti della persona** (un CV, le regole dell'azienda, il marchio): chiedi se vuole portarli dentro il Vault e salvali in `04-NOW/current-focus.md`, `01-NOTES/` o `02-PROJECTS/`.
@@ -88,7 +88,7 @@ Who it is for (only the person, or a company) and where it lives. `--dry-run` sh
 Only if the person asks. Everything can also be changed later, from a bot's chat.
 
 - **The detailed questions** (how many CLIs, how many machines, where the services live): `nexgen init --advanced`.
-- **The modules** (memory, OCR, automations, browser, local model): `nexgen modules list` shows the states, `nexgen modules set <module> <state>` changes one. The command refuses a state the catalog does not allow: do not invent another.
+- **The modules** (memory, automations, browser, local model): `nexgen modules list` shows the states, `nexgen modules set <module> <state>` changes one. The command refuses a state the catalog does not allow: do not invent another.
 - **An existing setup** (MCP servers and skills added by hand to the CLIs): `nexgen inventory` looks without touching. To bring in the servers of the Claude Desktop app: `nexgen import --from claude-desktop --dry-run`, then `--apply`. For anything else: `nexgen mcp add`, `nexgen skill list`.
 - **The services**: all local (the default), on the same machine with Docker (`nexgen stack up`), or on a server (`03-INFRA/deploy/`). A server is an always-on computer you rent online.
 - **The person's documents** (a CV, company rules, the brand): ask whether they want them in the Vault and save them in `04-NOW/current-focus.md`, `01-NOTES/` or `02-PROJECTS/`.

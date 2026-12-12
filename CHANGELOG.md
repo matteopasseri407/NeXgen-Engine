@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+- Local OCR is retired; models read images directly.
+
 ### Added
 
 - The optional nightly pass can now be scheduled by an Orca automation with `nexgen nightly run --only cli --only dream --json`; the engine keeps the run command and removes its local timer controls.

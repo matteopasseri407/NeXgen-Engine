@@ -40,7 +40,7 @@ A manual `nexgen sync` runs the same transaction once. Full contract: `docs/sync
 | `nexgen_core/megaphone.py`, `alerts.py`, `windows_toast.py` | megaphone | The only alert, its words, and the Windows desktop channel. |
 | `nexgen_core/renderer.py`, `mcp_render/` | executor | MCP configs from the manifest, one dialect per CLI; keeps unknown entries; computes drift. |
 | `nexgen_core/skills.py`, `skill_sources.py` | executor | Validates the skills manifest, materializes bodies, writes only declared views; a GitHub skill needs a full commit SHA. |
-| tunnels to a remote server | executor | Persistent SSH tunnels for n8n, OCR and the Vault MCP, when the person has a server. |
+| tunnels to a remote server | executor | Persistent SSH tunnels for n8n and the Vault MCP, when the person has a server. |
 
 ## Extension principle
 

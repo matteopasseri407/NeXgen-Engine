@@ -70,13 +70,8 @@ def cmd_secret_set(args) -> int:
 def cmd_secret_remove(args) -> int:
     layout = store_layout.current()
     try:
-        if args.dry_run:
-            held = operations.list_names(layout)
-            if args.name not in held["shared"] + held["this_host"]:
-                raise SecretsError(t("'{name}' is not stored.", name=args.name), t("Run 'nexgen secret list' to see the names."))
-            result = {"name": args.name, "revoked": args.revoked}
-        else:
-            result = operations.remove_value(layout, args.name, revoked=args.revoked)
+        result = operations.remove_value(layout, args.name, revoked=args.revoked, host=args.host,
+                                         dry_run=args.dry_run)
     except SecretsError as exc:
         return _fail(args, str(exc), exc.remedy)
     published, why = (False, "") if args.dry_run else publish.publish(layout)
@@ -84,9 +79,11 @@ def cmd_secret_remove(args) -> int:
         machine_out.emit({"ok": True, "changed": not args.dry_run, "dry_run": args.dry_run, **result,
                           "published": published, **({"publish_error": why} if why else {})})
     elif args.dry_run:
-        print(t("Would remove {name}.", name=args.name))
+        print(t("Would remove {name}{scope}.", name=args.name,
+                scope=t(" from host {host}", host=args.host) if args.host else ""))
     else:
-        print(t("{name} removed.", name=args.name))
+        print(t("{name} removed{scope}.", name=args.name,
+                scope=t(" from host {host}", host=args.host) if args.host else ""))
         if why:
             print(why)
     return 0
@@ -120,6 +117,7 @@ def register(ssub) -> None:
     q = ssub.add_parser("remove", help=t("Remove a key from the store"))
     q.add_argument("name", metavar="NAME")
     q.add_argument("--revoked", action="store_true", help=t("The key is dead: its value can never be stored again"))
+    q.add_argument("--host", help=t("Remove the key from this host's per-host store"))
     q.add_argument("--dry-run", action="store_true", help=t("Say what would happen, change nothing"))
     q.add_argument("--json", action="store_true", help=t("Output in JSON format"))
     q.set_defaults(func=cmd_secret_remove)

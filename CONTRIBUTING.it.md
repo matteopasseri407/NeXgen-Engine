@@ -84,7 +84,6 @@ home e non cambia niente.
 | Pulizia dei sottoprocessi posseduti e adapter di avvio Windows | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
 | Pubblicazione del Vault e file selezionati | `nexgen_core/git_ops_publish.py` (`git_ops.py` lo ri-esporta) | `test_nexgen_scoped_publish.py` |
 | Indicizzazione del Vault MCP autonomo e pubblicazione delle note | `deploy/vault-mcp/src/vault_mcp_server/vault.py` | `test_deploy_vault_mcp.py` |
-| Cancelli dei percorsi OCR e letture di immagini con limite | `deploy/ocr/mcp/vault_ocr_mcp.py` | `test_deploy_ocr_mcp.py` |
 | Politica di montaggio MCP e conservazione dei connettori privati | `nexgen_core/renderer.py`; scrittori di dialetto in `mcp_render/` | `test_nexgen_mcp_preservation.py`, `test_nexgen_phase2.py`, `test_nexgen_lazy_mcp.py` |
 | Scadenze MCP pigre, incorniciatura e correlazione delle risposte, concorrenza, ambiente dei figli, separazione lettura/scrittura | `03-INFRA/agent-universal-layer/mcp/lazy-mcp.py` (vedi [lazy-mcp.md](docs/it/lazy-mcp.md)) | `test_nexgen_mcp_transport.py`, `test_nexgen_lazy_mcp.py`, `test_nexgen_lazy_mcp_serving.py` |
 | Aggiornamento a release del motore e pin meccanico | `nexgen_core/updater.py`; i passi numerati e i loro limiti in `updater_steps.py`, il blocco uno-alla-volta e la riparazione di un aggiornamento interrotto in `updater_lock.py` | `test_nexgen_update_command.py`, `test_nexgen_update_json.py`, `test_nexgen_update_lock.py`, `test_nexgen_update_interrupted.py` |

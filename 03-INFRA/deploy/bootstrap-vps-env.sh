@@ -50,12 +50,6 @@ if grep -qx 'N8N_ENABLED=1' .env; then
   ensure_env_secret N8N_ENCRYPTION_KEY
 fi
 
-# VAULT_OCR_TOKEN: bearer auth for the vault-ocr-api container AND the
-# workstation vault-ocr MCP client (see ocr/api/app.py). Generated
-# unconditionally on first run so the API never comes up without a token
-# (ocr/api/app.py fails closed with HTTP 503 when VAULT_OCR_TOKEN is empty).
-ensure_env_secret VAULT_OCR_TOKEN
-
 # VAULT_LIBRARY_TOKEN: bearer auth for the vault-mcp container AND the
 # workstation CLIs (manifest.yaml reads the same variable name). Generated
 # unconditionally, like the n8n key: a write-enabled vault server must never

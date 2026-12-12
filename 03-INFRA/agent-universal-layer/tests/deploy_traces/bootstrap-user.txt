@@ -7,8 +7,6 @@ sudo [sshd] [-T]
 sudo [ufw] [default] [deny] [incoming]
 sudo [ufw] [default] [allow] [outgoing]
 sudo [ufw] [--force] [enable]
-openssl [rand] [-hex] [32]
-docker [compose] [-f] [ocr/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
 id [-u]
 id [-g]
 id [-u]
@@ -27,9 +25,7 @@ docker [compose] [-f] [vault-mcp/docker-compose.yml] [--env-file] [.env] [up] [-
 ==> Host firewall (ufw baseline)
   ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
   This is a minimum baseline, not a substitute for per-service hardening.
-  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
 ==> optional n8n skipped (set N8N_ENABLED=1 to install it)
-==> Vault OCR
 ==> vault-mcp
   initialized bare repo: <TMP>/vault.git (branch main)
   post-receive hook installed (<TMP>/vault.git/hooks/post-receive)
@@ -42,7 +38,6 @@ docker [compose] [-f] [vault-mcp/docker-compose.yml] [--env-file] [.env] [up] [-
   pinned VAULT_MCP_GID in .env (auto, first run)
 
 Stacks up. Health checks:
-  ocr:        curl -s http://127.0.0.1:3033/health
   vault-mcp:  curl -s http://127.0.0.1:8081/healthz
   (or: docker compose -f <stack>/docker-compose.yml ps, once the
   per-service healthchecks above have had time to run)
@@ -56,9 +51,8 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 --- stderr
 --- .env
 N8N_MCP_TOKEN=
-VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+VAULT_LIBRARY_TOKEN=keep
 N8N_ENCRYPTION_KEY=
-VAULT_OCR_TOKEN=keep
 TZ=UTC
 VAULT_MCP_UID=1000
 VAULT_MCP_GID=1000

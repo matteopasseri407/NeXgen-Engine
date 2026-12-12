@@ -43,7 +43,7 @@ cost of the single-source model is the provisioner; the benefit is a system that
    upgrade is a tested engine change. `skills/skills.manifest.yaml` does the same for skills (a GitHub skill needs a full
    commit SHA); bodies are selected with `nexgen skill find` and `nexgen skill show`.
    The default MCP set is small: the Vault Library, and Playwright in extension mode (it attaches to the person's own
-   Chrome, who approves the connection). Search, OCR, automations, calendar and mail mount only from the canonical manifest,
+   Chrome, who approves the connection). Search, automations, calendar and mail mount only from the canonical manifest,
    when their key or tunnel is configured. The engine adds no convenience server by inference.
 3. **Memory.** The Vault, written through one door per type: notes through the `vault-library` MCP, infrastructure files
    through `nexgen vault push`. A checkout that is only a reader (a server's clone, or a clone beside a Vault MCP serving

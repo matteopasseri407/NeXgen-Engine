@@ -1,8 +1,6 @@
 exit: 0
 --- calls
 docker [compose] [version]
-openssl [rand] [-hex] [32]
-docker [compose] [-f] [ocr/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
 id [-u]
 id [-g]
 id [-u]
@@ -24,9 +22,7 @@ WARNING: ufw not found -- skipping host firewall setup.
   internet is the 127.0.0.1 binding in each docker-compose.yml.
   Install ufw (e.g. 'apt-get install ufw' on Debian/Ubuntu) and
   re-run this script, or configure an equivalent firewall by hand.
-  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
 ==> optional n8n skipped (set N8N_ENABLED=1 to install it)
-==> Vault OCR
 ==> vault-mcp
   initialized bare repo: <TMP>/vault.git (branch main)
   post-receive hook installed (<TMP>/vault.git/hooks/post-receive)
@@ -38,7 +34,6 @@ WARNING: ufw not found -- skipping host firewall setup.
   pinned VAULT_MCP_GID in .env (auto, first run)
 
 Stacks up. Health checks:
-  ocr:        curl -s http://127.0.0.1:3033/health
   vault-mcp:  curl -s http://127.0.0.1:8081/healthz
   (or: docker compose -f <stack>/docker-compose.yml ps, once the
   per-service healthchecks above have had time to run)
@@ -52,9 +47,8 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 --- stderr
 --- .env
 N8N_MCP_TOKEN=
-VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+VAULT_LIBRARY_TOKEN=keep
 N8N_ENCRYPTION_KEY=
-VAULT_OCR_TOKEN=keep
 TZ=UTC
 VAULT_MCP_UID=1000
 VAULT_MCP_GID=1000

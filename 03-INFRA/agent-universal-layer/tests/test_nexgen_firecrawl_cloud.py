@@ -8,6 +8,7 @@ declaration and what each CLI is handed, with no network call and a fake home.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -70,6 +71,8 @@ def _firecrawl() -> dict:
 @pytest.fixture
 def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     """An isolated private manifest and home, with no inherited machine configuration."""
+    monkeypatch.setattr("nexgen_core.renderer.read_deposit", lambda: {})
+    monkeypatch.setattr("nexgen_core.checks.reachability_checks.is_here", lambda name: bool(os.environ.get(name)))
     vault, home = tmp_path / "vault", tmp_path / "home"
     target = vault / "03-INFRA" / "agent-universal-layer" / "mcp" / "manifest.yaml"
     target.parent.mkdir(parents=True)
@@ -275,7 +278,7 @@ def test_the_deploy_tree_ships_no_firecrawl_stack() -> None:
     deploy = UL.parent / "deploy"
     assert not (deploy / "firecrawl").exists()
     assert sorted(path.name for path in deploy.iterdir() if path.is_dir() and not path.name.startswith(".")) == [
-        "n8n", "ocr", "vault-mcp",
+        "n8n", "vault-mcp",
     ]
 
 

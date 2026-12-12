@@ -31,7 +31,7 @@ WINDOWS = {"os": "windows", "home": "C:\\Users\\u", "vault": "C:\\Users\\u\\Know
 def test_engine_manifest_contains_only_engine_servers():
     manifest = Path(__file__).resolve().parents[1] / "mcp" / "manifest.yaml"
     servers = load_mcp_manifest(manifest, strict=True)["servers"]
-    assert set(servers) == {"vault-library", "vault-ocr", "lazy-mcp"}
+    assert set(servers) == {"vault-library", "lazy-mcp"}
 
 
 def test_a_variable_expands_from_the_context():

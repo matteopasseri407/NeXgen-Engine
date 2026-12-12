@@ -44,20 +44,25 @@ def set_value(layout: Layout, name: str, value: str, *, this_host: bool = False,
             "exported": exported, "warnings": warnings}
 
 
-def remove_value(layout: Layout, name: str, *, revoked: bool = False) -> dict:
-    """Drop a name (shared and this machine's); with `revoked`, its value can never be stored again."""
+def remove_value(layout: Layout, name: str, *, revoked: bool = False, host: str | None = None,
+                 dry_run: bool = False) -> dict:
+    """Drop a shared/current-host name, or one name in a selected host's encrypted slot."""
     check_name(name)
     payload = store.load(layout)
     shared = payload.get("shared", {})
-    host = payload.get("per_host", {}).get(layout.host, {})
-    if name not in shared and name not in host:
+    held = payload.get("per_host", {}).get(host or layout.host, {})
+    if (host and name not in held) or (not host and name not in shared and name not in held):
         raise SecretsError(t("'{name}' is not stored.", name=name), t("Run 'nexgen secret list' to see the names."))
+    result = {"name": name, "revoked": revoked, **({"host": host} if host else {})}
+    if dry_run:
+        return result
     if revoked and name in shared:
         store.retire(payload, name, shared[name], "revoked")
-    shared.pop(name, None)
-    host.pop(name, None)
+    if not host:
+        shared.pop(name, None)
+    held.pop(name, None)
     store.save(layout, payload)
-    return {"name": name, "revoked": revoked, "exported": materialize.write(payload, layout)}
+    return {**result, "exported": materialize.write(payload, layout)}
 
 
 def rename_value(layout: Layout, old: str, new: str, *, dry_run: bool = False) -> dict:

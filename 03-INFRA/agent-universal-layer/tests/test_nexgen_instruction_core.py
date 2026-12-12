@@ -41,7 +41,7 @@ def test_the_core_carries_every_required_rule() -> None:
 
 def test_the_core_names_no_personal_or_optional_stack() -> None:
     text = AGENTS.read_text(encoding="utf-8")
-    for word in ("n8n", "firecrawl", "ocr", "oracle", "italian", "matteo", "ollama", "gemma"):
+    for word in ("n8n", "firecrawl", "oracle", "italian", "matteo", "ollama", "gemma"):
         assert not re.search(rf"\b{word}\b", text, re.IGNORECASE), word
 
 
