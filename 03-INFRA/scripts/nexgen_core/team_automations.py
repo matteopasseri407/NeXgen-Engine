@@ -12,6 +12,7 @@ plan for gets neither check nor twin: the check would refuse its name and the ro
 from __future__ import annotations
 
 import functools
+import re
 import shlex
 from collections.abc import Callable
 
@@ -99,44 +100,92 @@ def _steps_of(automation: Automation, role: Role, name: str, bot: str, waiting: 
     return steps
 
 
-def _kind(name: str, prompt: str) -> str:
-    """The two recurring machine jobs, identified by their purpose rather than their display name."""
-    text = f"{name} {prompt}".casefold()
-    if "clean" in text or "cleanup" in text:
+def _label_kind(text: str) -> str:
+    text = text.casefold()
+    if any(word in text for word in ("clean", "cleanup", "pulizia", "pulire", "riordino", "fine lavoro")):
         return "cleanup"
-    if "health" in text or "doctor" in text:
+    if any(word in text for word in ("health", "doctor", "salute", "controllo di salute", "diagnostic")):
         return "health"
     return ""
 
 
+def _command_kinds(*values: object) -> set[str]:
+    """Stable purpose signals independent of the automation's language, name, schedule or agent."""
+    text = " ".join(_string(value) for value in values).casefold()
+    kinds = set()
+    if re.search(r"\bnexgen\s+orca\s+clean(?=$|[\s;&|])", text):
+        kinds.add("cleanup")
+    if re.search(r"\bnexgen\s+doctor(?=$|[\s;&|])", text):
+        kinds.add("health")
+    return kinds
+
+
+def _string(value: object) -> str:
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        return " ".join(_string(item) for item in value.values())
+    if isinstance(value, list):
+        return " ".join(_string(item) for item in value)
+    return ""
+
+
+def _item_kind(item: dict) -> tuple[str, set[str]]:
+    prompt = " ".join(_string(item[key]) for key in (
+        "prompt", "asks", "instructions", "instruction", "task", "content") if item.get(key))
+    precheck = " ".join(_string(item[key]) for key in (
+        "precheck", "preCheck", "pre_check", "prechecks", "check") if item.get(key))
+    command_kinds = _command_kinds(prompt, precheck)
+    return (_label_kind(" ".join((str(item.get("name") or ""), prompt, precheck)))
+            if not command_kinds else ""), command_kinds
+
+
 def _bot_name(item: dict) -> str:
     """The bot label Orca attached to a listed automation, across its known JSON shapes."""
-    bot = item.get("bot") or item.get("botName") or item.get("bot_name") or ""
-    return str(bot.get("name") or bot.get("id") or "") if isinstance(bot, dict) else str(bot)
+    bot = (item.get("bot") or item.get("botName") or item.get("bot_name") or
+           item.get("botId") or item.get("bot_id") or "")
+    return str(bot.get("name") or bot.get("id") or bot.get("botId") or bot.get("bot_id") or "") \
+        if isinstance(bot, dict) else str(bot)
 
 
-def _equivalent(automation: Automation, bot: str, listed: list[dict]) -> bool:
-    """Whether Orca already has this named job, or the same job for this bot/schedule."""
+def _same_bot(item: dict, bot: str, state: team_plan.OrcaState) -> bool:
+    listed = _bot_name(item).casefold()
+    if listed == bot.casefold():
+        return True
+    target = next((b for b in state.bots or []
+                   if str(b.get("name") or "").casefold() == bot.casefold()
+                   or str(b.get("id") or "").casefold() == bot.casefold()), None)
+    return bool(target and listed in {str(target.get("name") or "").casefold(),
+                                      str(target.get("id") or "").casefold()})
+
+
+def _equivalent(automation: Automation, bot: str, listed: list[dict], state: team_plan.OrcaState) -> bool:
+    """Whether the same bot already runs the same command, independent of its presentation and agent."""
     wanted_kind = _kind(automation.name, automation.asks)
     for item in listed:
-        name = str(item.get("name") or "")
-        prompt = str(item.get("prompt") or item.get("asks") or "")
-        same_kind = bool(wanted_kind and _kind(name, prompt) == wanted_kind)
-        same_bot = _bot_name(item).casefold() == bot.casefold()
-        same_trigger = str(item.get("trigger") or item.get("when") or "") == automation.when
-        if name.casefold().endswith(f": {automation.name}".casefold()) or (same_kind and (same_bot or same_trigger)):
+        same_bot = _same_bot(item, bot, state)
+        _, command_kinds = _item_kind(item)
+        if same_bot and wanted_kind and wanted_kind in command_kinds:
             return True
     return False
 
 
-def _same_work(automation: Automation, bot: str, listed: list[dict]) -> bool:
-    """Whether another label already describes the same recurring job for this bot or schedule."""
+def _uncertain_match(automation: Automation, bot: str, listed: list[dict], state: team_plan.OrcaState) -> bool:
+    """A same-bot, similarly named job without readable command details needs a person's review."""
     wanted_kind = _kind(automation.name, automation.asks)
-    return any(wanted_kind and _kind(str(item.get("name") or ""),
-                                      str(item.get("prompt") or item.get("asks") or "")) == wanted_kind
-               and (_bot_name(item).casefold() == bot.casefold()
-                    or str(item.get("trigger") or item.get("when") or "") == automation.when)
-               for item in listed)
+    for item in listed:
+        owner = _bot_name(item)
+        if owner and not _same_bot(item, bot, state):
+            continue
+        item_kind, command_kinds = _item_kind(item)
+        if wanted_kind and item_kind == wanted_kind and not command_kinds:
+            return True
+    return False
+
+
+def _kind(name: str, prompt: str) -> str:
+    command_kinds = _command_kinds(prompt)
+    return next(iter(command_kinds)) if len(command_kinds) == 1 else _label_kind(f"{name} {prompt}")
 
 
 def automation_steps(core: list[Role], entries: list[dict], state: team_plan.OrcaState, listed: list[dict],
@@ -151,10 +200,20 @@ def automation_steps(core: list[Role], entries: list[dict], state: team_plan.Orc
         for automation in role.automations:
             name = f"{entry['proposal']['name']}: {automation.name}"
             bot = (entry["adopted"] or entry.get("candidate") or entry["proposal"])["name"]
-            if _equivalent(automation, bot, listed):
+            equivalent = _equivalent(automation, bot, listed, state)
+            if equivalent:
                 have.add(name)
-            if automation.reserve and _same_work(automation, bot, listed):
+            uncertain = _uncertain_match(automation, bot, listed, state)
+            if automation.reserve and uncertain:
                 have.add(f"{name} (reserve)")
+            if uncertain:
+                note = t("A similar automation already exists for {bot}, but its prompt or precheck is unclear. Review it before creating another.", bot=bot)
+                steps.append({"id": f"automation:{role.id}:{slug(automation.name)}", "status": "todo",
+                              "who": "person", "command": "orca automations list", "note": note})
+                if automation.reserve:
+                    steps.append({"id": f"automation:{role.id}:{slug(automation.name)}:reserve", "status": "todo",
+                                  "who": "person", "command": "orca automations list", "note": note})
+                continue
             waiting = t("Needs the {bot} bot to exist first.", bot=bot) if entry["exists"] is not True else ""
             for suffix, full, command, note in _steps_of(automation, role, name, bot, waiting, have, state, models, limits):
                 steps.append({"id": f"automation:{role.id}:{slug(automation.name)}{suffix}",

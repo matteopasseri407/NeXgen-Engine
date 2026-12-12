@@ -72,7 +72,7 @@ def cmd_orca_plan(args) -> int:
             print(f"  - {problem}")
         return 2
     core = [r for r in team if r.pack == "core"]
-    state = team_plan.read_orca()
+    state = team_plan.read_orca(include_panel=True)
     steps = orca_plan.build_steps(core, state, resolve_vault_data(),
                                   plugin_dir=engine_root.parent / orca_panel.PLUGIN_DIRNAME,
                                   local_template=next((r for r in team if r.id == "local"), None),

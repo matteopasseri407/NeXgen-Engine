@@ -63,7 +63,9 @@ def test_a_round_with_a_reserve_is_proposed_as_a_pair_with_opposite_checks(world
 def test_a_twin_added_later_says_which_check_the_first_one_needs(world, capsys, monkeypatch):
     _write_tiers(world)
 
-    steps = _plan(world, capsys, monkeypatch, automations=[{"name": "Machine pc-1: Weekly health check"}])
+    steps = _plan(world, capsys, monkeypatch, automations=[{"name": "Machine pc-1: Weekly health check",
+                                                             "bot": "Machine pc-1",
+                                                             "prompt": "nexgen doctor --json"}])
 
     assert steps[HEALTH]["status"] == "done" and steps[HEALTH + ":reserve"]["status"] == "todo"
     assert "nexgen orca quota claude" in steps[HEALTH + ":reserve"]["note"]

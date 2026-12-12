@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,11 +10,8 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
-from nexgen_core import i18n, team_plan  # noqa: E402
+from nexgen_core import i18n  # noqa: E402
 from nexgen_core.cli import orca_clean_cmds  # noqa: E402
-
-_DESKTOP_BINARY = team_plan._desktop_binary
-
 
 def _steps(out):
     return {s["id"]: s for s in json.loads(out)["steps"]}
@@ -61,34 +57,25 @@ def test_missing_orca_yaml_plan_message_is_italian_when_requested(world, capsys,
     assert message.startswith("Nel Vault manca orca.yaml") and "not compared" not in message
 
 
-def test_windowed_app_is_probed_without_display_and_owns_panel_and_version(world, capsys, monkeypatch):
+def test_plan_reports_the_single_runtime_source_for_version_and_panel(world, capsys, monkeypatch):
     _linux_without_screen(monkeypatch)
-    monkeypatch.setattr(team_plan, "_desktop_binary", _DESKTOP_BINARY)
-    app_dir = world.tmp_path / "app-bin"
-    app_dir.mkdir()
-    app = app_dir / ("orca-ide.cmd" if os.name == "nt" else "orca-ide")
-    app.write_text(f'@echo off\r\nset FAKE_ORCA_VERSION=1.4.306\r\n"{sys.executable}" "{world.tmp_path / "fake_orca.py"}" %*\r\n'
-                   if os.name == "nt" else
-                   f'#!/bin/sh\nFAKE_ORCA_VERSION=1.4.306 exec "{sys.executable}" "{world.tmp_path / "fake_orca.py"}" "$@"\n', encoding="utf-8")
-    if os.name != "nt":
-        app.chmod(0o755)
-    monkeypatch.setattr(team_plan, "_desktop_binary", _DESKTOP_BINARY)
-    monkeypatch.setattr(team_plan.shutil, "which", lambda name: str(app) if name == "orca-ide" else None)
-    monkeypatch.setenv("PATH", str(app_dir) + os.pathsep + os.environ.get("PATH", ""))
-    world.set(version="1.4.299", plugins=[{"pluginKey": "local.nexgen"}], bots=[], automations=[])
+    world.set(version="1.4.299", plugins=[{"pluginKey": "local.nexgen", "version": "0.3.2"}],
+              bots=[], automations=[])
 
     _, out = _run(capsys, "orca", "plan", "--json")
 
     payload = json.loads(out)
-    assert payload["orca"]["version"] == "1.4.306"
+    assert payload["orca"]["version"] == "1.4.299"
+    assert "Orca without a window 1.4.299" in _steps(out)["orca"]["note"]
     assert _steps(out)["panel"]["status"] == "done"
+    assert "Orca without a window 1.4.299" in _steps(out)["panel"]["note"]
 
 
 def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     world.set(bots=[_bot("coordinator"), _bot("developer"), _bot("machine@pc-1")],
               plugins=[{"pluginKey": "local.nexgen", "name": "NeXgen"}],
-              automations=[{"name": "Machine pc-1: Weekly health check"}])
+              automations=[{"name": "Controllo di salute", "bot": "x", "prompt": "nexgen doctor --json"}])
 
     _, out = _run(capsys, "orca", "plan", "--json")
 
@@ -134,6 +121,70 @@ def test_equivalent_automation_is_not_repeated_for_the_existing_bot(world, capsy
     steps = _steps(out)
     assert steps["automation:machine:weekly-health-check"]["status"] == "done"
     assert steps["automation:machine:daily-end-of-work-cleanup"]["status"] == "done"
+
+
+def test_automation_commands_match_across_language_schedule_and_agent(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("socket.gethostname", lambda: "pc-1")
+    world.set(bots=[{"id": "kisuke-id", "name": "Kisuke", "role": "machine"}], automations=[
+        {"name": "Controllo di salute settimanale del fisso", "bot": {"botId": "kisuke-id",
+         "agentSetup": {"agent": "opencode"}}, "agent": "opencode",
+         "trigger": "0 9 * * 1", "precheck": "nexgen doctor --check",
+         "prompt": "Esegui nexgen doctor --json --summary e dimmi se serve intervenire."},
+        {"name": "Pulizia di fine lavoro del fisso", "bot": {"botId": "kisuke-id",
+         "agentSetup": {"agent": "opencode"}}, "agent": "opencode",
+         "trigger": "30 4 * * *", "precheck": "nexgen orca clean --check",
+         "prompt": "Esegui nexgen orca clean --apply e riassumi."},
+    ])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = _steps(out)
+    assert steps["automation:machine:weekly-health-check"]["status"] == "done"
+    assert steps["automation:machine:daily-end-of-work-cleanup"]["status"] == "done"
+    assert steps["machine-bot"]["command"] == "nexgen team adopt --bot Kisuke --role machine"
+
+
+def test_unreadable_similar_automation_asks_before_proposing_creation(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    world.set(bots=[{"id": "kisuke-id", "name": "Kisuke", "role": "machine"}], automations=[
+        {"name": "Controllo di salute settimanale del fisso", "bot": "Kisuke", "agent": "opencode",
+         "trigger": "0 9 * * 1", "prompt": ""},
+    ])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["automation:machine:weekly-health-check"]
+    assert step["status"] == "todo" and step["who"] == "person"
+    assert step["command"] == "orca automations list"
+    assert "similar" in step["note"].lower() and "creating" in step["note"].lower()
+
+
+def test_unreadable_panel_is_not_reported_missing_and_names_its_source(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(world.tmp_path / ".config" / "orca-env"))
+    world.set(version="1.4.299", plugins_fail=True)
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    payload = json.loads(out)
+    step = _steps(out)["panel"]
+    assert payload["orca"]["version"] == "1.4.299"
+    assert step["status"] == "not-applicable"
+    assert "Orca without a window 1.4.299" in step["note"]
+
+
+def test_empty_plugin_list_from_headless_linux_does_not_claim_visible_panel_missing(world, capsys, monkeypatch):
+    _linux_without_screen(monkeypatch)
+    i18n.set_language("it")
+    world.set(version="1.4.299", plugins=[])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = _steps(out)["panel"]
+    assert step["status"] == "not-applicable"
+    assert step["note"].startswith("Orca senza finestra 1.4.299 non ha elencato il pannello")
+    assert "non si può confermare" in step["note"]
 
 
 def test_clean_precheck_uses_zero_for_work_and_one_for_nothing(monkeypatch, capsys):
@@ -182,13 +233,14 @@ def _linux_without_screen(monkeypatch):
 
 def test_orca_plan_on_linux_without_a_server_unit_has_nothing_to_do_for_the_secrets(world, capsys, monkeypatch):
     _linux_without_screen(monkeypatch)
-    monkeypatch.setattr(team_plan, "_desktop_binary", lambda: None)
+    world.set(plugins_fail=True)
 
     _, out = _run(capsys, "orca", "plan", "--json")
 
     steps = _steps(out)
     assert steps["server-secrets"]["status"] == "done" and steps["server-secrets"]["command"] == "nexgen doctor --fix"
-    assert steps["panel"]["status"] == "not-applicable"  # no screen here
+    assert steps["panel"]["status"] == "not-applicable"
+    assert "Orca without a window" in steps["panel"]["note"]
 
 
 def test_orca_plan_on_linux_asks_for_the_fix_when_the_server_unit_misses_the_deposit(world, capsys, monkeypatch):
