@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.15] - 2026-12-13
+
 - Local OCR is retired; models read images directly.
 
 ### Added
