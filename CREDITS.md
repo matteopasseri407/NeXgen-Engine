@@ -1,79 +1,132 @@
 # Credits
 
-NeXgen Engine builds on the work of others. This file lists the
-third-party components and their authors. Each component keeps its own upstream
-license; this file gives credit and points to the source.
+NeXgen Engine builds on the work of others. This file identifies third-party
+software and source material used or called by the engine. Each component keeps
+its own license. Components described as optional are separate programs and are
+not bundled into NeXgen Engine unless explicitly stated.
 
-## Self-hosted stack (deploy/)
+## Python runtime and build dependencies
 
-| Component | Upstream | License | Purpose |
+| Component | Upstream | License | Use |
 |---|---|---|---|
-| **n8n** | https://github.com/n8n-io/n8n | Sustainable Use License | Workflow automation engine |
-| **Playwright MCP** | https://github.com/microsoft/playwright-mcp | Apache-2.0 | Browser automation through the Playwright Extension |
-| **FastAPI** | https://github.com/tiangolo/fastapi | MIT | Vault MCP service framework |
-| **uvicorn** | https://github.com/encode/uvicorn | BSD-3-Clause | ASGI server |
+| PyYAML | https://github.com/yaml/pyyaml | MIT | Parse manifests and configuration |
+| MCP Python SDK (`mcp`) | https://github.com/modelcontextprotocol/python-sdk | MIT, Copyright (c) 2024 Anthropic, PBC | MCP client sessions and stdio transport in the engine and its Vault MCP service |
+| Starlette | https://github.com/Kludex/starlette | BSD-3-Clause | HTTP framework used by the Vault MCP service |
+| Uvicorn | https://github.com/Kludex/uvicorn | BSD-3-Clause | ASGI server for the Vault MCP service |
+| filelock | https://github.com/tox-dev/filelock | MIT | Cross-platform host lock |
+| tomlkit | https://github.com/python-poetry/tomlkit | MIT | Preserve and edit Codex TOML configuration |
+| AnyIO | https://github.com/agronholm/anyio | MIT | Async I/O used by the MCP client |
+| Pydantic | https://github.com/pydantic/pydantic | MIT | Data validation used by the MCP client |
+| setuptools | https://github.com/pypa/setuptools | MIT | Build the Python distribution |
+| wheel | https://github.com/pypa/wheel | MIT | Build-system dependency of the Vault MCP service |
+| pytest | https://github.com/pytest-dev/pytest | MIT | Development test runner |
+| pytest-xdist | https://github.com/pytest-dev/pytest-xdist | MIT | Optional parallel test runner; NeXgen does not require parallel test execution |
+| Ruff | https://github.com/astral-sh/ruff | MIT OR Apache-2.0 | Development linting and formatting |
+| TypeScript | https://github.com/microsoft/TypeScript | Apache-2.0 | Build-time dependency of the Orca plugin |
 
-## MCP servers (mcp/manifest.yaml)
+## Optional host programs
 
-| Server | Upstream | License |
-|---|---|---|
-| **firecrawl-mcp** | https://github.com/firecrawl/firecrawl-mcp | MIT |
-| **@playwright/mcp** | https://github.com/microsoft/playwright-mcp | Apache-2.0 |
-| **@modelcontextprotocol/server-filesystem** | https://github.com/modelcontextprotocol/servers | MIT |
-| **@modelcontextprotocol/server-memory** | https://github.com/modelcontextprotocol/servers | MIT |
+These programs are installed separately. NeXgen invokes them when the relevant
+feature is used; they are not source-code dependencies of the engine.
 
-## Skills (skills/, see skills.manifest.yaml.example)
+| Program | Upstream | License | Called for |
+|---|---|---|---|
+| Git | https://git-scm.com/ | GPL-2.0-or-later | Repository operations, publishing and Vault MCP container operations |
+| Python | https://www.python.org/psf/license/ | PSF License | Run the engine and its scripts; also the base runtime in the Vault MCP Docker image |
+| Node.js and npm/npx | https://github.com/nodejs/node and https://github.com/npm/cli | Node.js: MIT; npm CLI: Artistic License 2.0 | Run the Orca plugin and fetch the optional `skills` CLI |
+| uv | https://github.com/astral-sh/uv | MIT OR Apache-2.0, Copyright (c) Astral Software Inc. | Optional Python environment creation and dependency installation; pip remains the fallback |
+| Docker Engine and Compose | https://github.com/moby/moby and https://github.com/docker/compose | Apache-2.0 | Build or run optional self-hosted services |
+| age and age-keygen | https://github.com/FiloSottile/age | BSD-3-Clause | Encrypt and decrypt the local secrets store |
+| gitleaks | https://github.com/gitleaks/gitleaks | MIT, Copyright (c) 2019 Zachary Rice | Maintainer commit and repository leak scanning |
+| `skills` CLI | https://github.com/vercel-labs/skills | MIT, Copyright (c) 2026 Vercel, Inc. | Optional fetch backend for pinned GitHub skills; NeXgen reimplements its published skill-hash algorithm and test vectors in `nexgen_core/skill_hash.py` |
+| llama.cpp (`llama-server`) | https://github.com/ggml-org/llama.cpp | MIT | Optional user-selected local model server |
+| Strata | https://github.com/Niko1221/Strata | MIT, Copyright (c) 2026 Niko1221 and the Strata contributors | Optional user-selected local model server and profile manager |
+| Unsloth Studio | https://github.com/unslothai/unsloth | AGPL-3.0 for the Studio UI; Apache-2.0 for the core Unsloth package | Optional user-selected local model application; installed and run separately |
 
-The eight starter skills the engine actually ships are all first-party,
-vendored in this repo under `03-INFRA/agent-universal-layer/skills/`:
+Docker images include their own software and license notices. The optional
+n8n image is not built from or embedded in NeXgen Engine; the repository only
+contains deployment configuration for it. n8n is distributed under the
+[Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md),
+which permits internal business use and non-commercial use subject to its
+terms. Anyone selling a setup that includes n8n must ensure that the offered
+service and use comply with those limits or obtain the appropriate commercial
+license from n8n. The Python base image used for the Vault MCP service also
+contains Debian base-image components with their own licenses.
+
+## Skills shipped in the engine repository
+
+These first-party skills are authored for NeXgen Engine by Matteo Passeri and
+are covered by this repository's license. They are instructions, not vendored
+copies of public third-party skills.
 
 | Skill | Author | Upstream | License |
 |---|---|---|---|
-| **nexgen-update** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-close** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-groom** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-map** | Matteo Passeri (this repo) | — | This repo's LICENSE |
-| **vault-save** | Matteo Passeri (this repo) | — | This repo's LICENSE |
+| `nexgen-browser-and-web` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-discipline` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-doctor` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-firecrawl` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-layer-sync` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-machine-manager` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-n8n` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-orchestrate` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-secrets` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-update` | Matteo Passeri | — | This repository's LICENSE |
+| `nexgen-working-style` | Matteo Passeri | — | This repository's LICENSE |
+| `vault-close` | Matteo Passeri | — | This repository's LICENSE |
+| `vault-groom` | Matteo Passeri | — | This repository's LICENSE |
+| `vault-map` | Matteo Passeri | — | This repository's LICENSE |
+| `vault-save` | Matteo Passeri | — | This repository's LICENSE |
+| `vault-write-rules` | Matteo Passeri | — | This repository's LICENSE |
 
-Third-party skills are not vendored: the manifest example only inventories
-them by pinned commit (`origin: github`), so none ship inside this repo
-today. Add a row here the day one actually does.
+`nexgen-n8n` and `nexgen-firecrawl` are companion skills for optional third-party
+services. They remain in the engine tree; their presence does not include n8n
+or Firecrawl code in NeXgen Engine. OCR has been retired and `nexgen-ocr` is no
+longer shipped.
 
-## Python libraries (scripts/)
+## Other adapted material and required notices
 
-| Library | License |
-|---|---|
-| PyYAML | MIT |
-| google-api-python-client / google-auth | Apache-2.0 |
-| Pillow | HPND |
-| onnxruntime | MIT |
-| mcp — https://github.com/modelcontextprotocol/python-sdk (the official MCP SDK; replaces the engine's own stdio MCP wire protocol in `nexgen_core/mcp_stdio.py`, so the bridge and `nexgen mcp check` both get its spawning, framing, handshake and reply correlation) | MIT (Copyright (c) 2024 Anthropic, PBC) |
-| filelock — https://github.com/tox-dev/filelock (replaces the engine's own `msvcrt`/`fcntl` split in `nexgen_core/lock.py`) | MIT |
-| tomlkit — https://github.com/python-poetry/tomlkit (the line-preserving TOML round-trip of the Codex renderer in `nexgen_core/mcp_render/codex.py`, in place of the engine's own line scanner, key quoter and value writer) | MIT |
+- `03-INFRA/scripts/nexgen_local/gate_filter.py` is adapted from the MCP filter
+  used by Strata's NeXgen bridge. Strata is MIT licensed; its copyright notice
+  and the MIT permission notice are reproduced below. The source file also
+  carries a pointer to this notice.
+- `03-INFRA/scripts/nexgen_core/skill_hash.py` implements the published
+  `vercel-labs/skills` hash algorithm and uses its published test vectors. Its
+  source file preserves the upstream copyright attribution.
+- `CODE_OF_CONDUCT.md` adapts Contributor Covenant version 2.1. The source file
+  retains its attribution and links. Contributor Covenant text is licensed
+  under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-## Optional external tools
+### Strata MIT license notice
 
-These are separate programs the engine calls when they are installed, never
-dependencies of it, and the numbers they produce are theirs:
+Copyright (c) 2026 Niko1221 and the Strata contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Optional maintainer CI
+
+These tools serve this repository's maintenance and are not dependencies of
+NeXgen Engine's runtime.
 
 | Tool | Upstream | License | Purpose |
 |---|---|---|---|
-| **gitleaks** | https://github.com/gitleaks/gitleaks | MIT (Copyright (c) 2019 Zachary Rice) | The scanner behind the engine's own commit gate: `leak-scan/leak_scan.py` maps its four modes onto `gitleaks git --staged/--pre-commit/--log-opts`, `gitleaks dir` and `gitleaks stdin`, so the engine keeps only its rules and the private deny-list. It replaces the engine's own scanner for that gate (`published_exceptions.yaml` became a gitleaks baseline). The gate refuses to run when the binary is absent, and says how to install it.yaml`, because they must work on an installation that has no maintainer binary |
-| **uv** | https://github.com/astral-sh/uv | MIT OR Apache-2.0 (Copyright (c) 2025 Astral Software Inc.) | Optional environment builder: when it is on `PATH`, `uv venv` and `uv pip install` create and fill the engine's runtime in `nexgen runtime ensure`, replacing the venv call, the pip bootstrap and the pip flags. Without it the engine uses `python -m venv` and `python -m pip` |
-| **skills** | https://github.com/vercel-labs/skills | MIT (Copyright (c) 2026 Vercel, Inc.) | Optional fetch backend for github-origin skills: `npx skills@1.8.1 add owner/repo@<commit> --skill <name> --copy` resolves the pinned commit and downloads the one skill folder, replacing the engine's clone of the whole repository. Its `skills-lock.json` (version 2, `computedHash`) is read as the integrity check of the bytes that arrived, and the same `computedHash` is recomputed here by `nexgen_core/skill_hash.py` (algorithm and test vectors from `src/skill-hash.ts` and `tests/skill-hash.test.ts`), which is what makes a skill view that no longer holds its library's bytes a finding instead of an mtime guess. The engine keeps placement, exposure, the index and the pin, and a machine without Node keeps the clone |
+| Dependabot | GitHub (built in) | — | Grouped weekly dependency updates configured in `.github/dependabot.yml` |
+| osv-scanner | https://github.com/google/osv-scanner | Apache-2.0 | Report-only dependency vulnerability scan in maintainer CI |
 
-## Maintainer CI (this repository only)
-
-Neither of these is a dependency of the engine, and neither runs on a user's
-machine: they serve the repository that publishes it.
-
-| Tool | Upstream | License | Purpose |
-|---|---|---|---|
-| **Dependabot** | GitHub (built in) | — | The dependency updates of the repository itself: one grouped weekly pull request per ecosystem, against `developer`, configured in `.github/dependabot.yml` |
-| **osv-scanner** | https://github.com/google/osv-scanner | Apache-2.0 | The vulnerability report of the `self-check` job: reads the declared dependencies and prints what OSV knows about them. Pinned by release and by SHA-256, report-only, and never a required check |
-
-## Thanks
-
-This project stands on the shoulders of the open-source and source-available
-community above. If you extend NeXgen Engine with a new component, add it to this
-file so credit stays accurate.
+If you extend NeXgen Engine with a third-party component, update this file with
+its upstream, license, and how the engine uses it.
