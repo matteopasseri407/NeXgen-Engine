@@ -98,11 +98,18 @@ def test_an_unreadable_process_list_blocks_nothing(monkeypatch) -> None:
 
 
 def test_the_running_programs_are_read_from_the_system_table(monkeypatch) -> None:
-    monkeypatch.setattr(video_memory.os, "name", "nt")
+    monkeypatch.setattr(video_memory, "_on_windows", lambda: True)
     monkeypatch.setattr(
         video_memory.subprocess, "run",
         lambda argv, **kwargs: SimpleNamespace(stdout='"ForzaHorizon6.exe","1234","Console","1","1,000 K"\n'))
     assert video_memory._running_images() == {"forzahorizon6"}
+
+
+def test_the_programs_are_read_from_ps_elsewhere(monkeypatch) -> None:
+    monkeypatch.setattr(video_memory, "_on_windows", lambda: False)
+    monkeypatch.setattr(
+        video_memory.subprocess, "run", lambda argv, **kwargs: SimpleNamespace(stdout="python\nForzaHorizon6\n"))
+    assert video_memory._running_images() == {"python", "forzahorizon6"}
 
 
 # --- the declaration -----------------------------------------------------------------------------------

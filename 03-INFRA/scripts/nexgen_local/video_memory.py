@@ -86,10 +86,15 @@ def _image(name: str) -> str:
     return base[:-4] if base.endswith(".exe") else base
 
 
+def _on_windows() -> bool:
+    """Whether this is Windows; a test replaces this instead of the global `os.name`."""
+    return os.name == "nt"
+
+
 def _running_images() -> set[str] | None:
     """The programs running now, or None when this system will not say."""
     try:
-        if os.name == "nt":
+        if _on_windows():
             done = subprocess.run(
                 ["tasklist.exe", "/FO", "CSV", "/NH"], capture_output=True, stdin=subprocess.DEVNULL,
                 encoding="utf-8", errors="replace", timeout=DETECT_SECONDS, check=True, **no_window_kwargs())
