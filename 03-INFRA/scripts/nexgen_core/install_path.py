@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.paths import resolve_home
 
 IS_WINDOWS = os.name == "nt"
 
@@ -15,7 +16,8 @@ def path_setup_note(environ: dict[str, str] | None = None) -> str:
     env = os.environ if environ is None else environ
     if IS_WINDOWS and not env.get("SHELL"):
         return ""
-    home = Path(env.get("HOME") or env.get("USERPROFILE") or str(Path.home()))
+    configured_home = env.get("NEXGEN_HOME") or env.get("HOME") or env.get("USERPROFILE")
+    home = Path(configured_home) if configured_home else resolve_home()
     local_bin = home / ".local" / "bin"
     path_entries = {Path(value).expanduser() for value in env.get("PATH", "").split(os.pathsep) if value}
     if local_bin in path_entries:
