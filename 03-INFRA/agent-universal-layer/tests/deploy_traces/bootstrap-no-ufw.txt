@@ -1,7 +1,6 @@
 exit: 0
 --- calls
 docker [compose] [version]
-openssl [rand] [-hex] [32]
 id [-u]
 id [-g]
 id [-u]
@@ -23,7 +22,6 @@ WARNING: ufw not found -- skipping host firewall setup.
   internet is the 127.0.0.1 binding in each docker-compose.yml.
   Install ufw (e.g. 'apt-get install ufw' on Debian/Ubuntu) and
   re-run this script, or configure an equivalent firewall by hand.
-  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
 ==> optional n8n skipped (set N8N_ENABLED=1 to install it)
 ==> vault-mcp
   initialized bare repo: <TMP>/vault.git (branch main)
@@ -49,7 +47,7 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 --- stderr
 --- .env
 N8N_MCP_TOKEN=
-VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+VAULT_LIBRARY_TOKEN=keep
 N8N_ENCRYPTION_KEY=
 TZ=UTC
 VAULT_MCP_UID=1000

@@ -1,7 +1,7 @@
 # Deploy — self-hosted stack (Cloud-Server mode)
 
 This directory deploys the remote backend services that the Cloud-Server
-install mode relies on: **optional n8n** (automation) and **vault-mcp** (the `vault-library` MCP server � the
+install mode relies on: **optional n8n** (automation) and **vault-mcp** (the `vault-library` MCP server — the
 Git-backed write door for vault notes).
 
 Firecrawl is not here. The scraping/search connector is the vendor's official
@@ -114,7 +114,7 @@ previous image is on the VPS, and `nexgen deploy vault-mcp` keeps one more tag (
 
 ## Image pins
 
-Every service image in the three `docker-compose.yml` files is pinned to an
+Every service image in the `docker-compose.yml` files is pinned to an
 explicit version tag, so a redeploy on a fresh VPS reproduces the same
 images instead of drifting to whatever shipped that day. Every pin can be
 overridden with an env var (`N8N_IMAGE`, `VAULT_MCP_IMAGE`) —
@@ -130,7 +130,7 @@ a service has been up longer than its `start_period`.
 
 ## Backup, restore, rollback
 
-`backup-restore.sh` (next to `bootstrap-vps.sh`) covers n8n volumes:
+`backup-restore.sh` (next to `bootstrap-vps.sh`) covers n8n and vault-mcp:
 
 ```bash
 # Back up every named volume in one stack (or all of them)
@@ -148,7 +148,8 @@ docker compose -f n8n/docker-compose.yml up -d
 
 Backups land in `./backups` (override with `BACKUP_DIR`), named
 `<volume>_<UTC timestamp>.tar.gz`; only the `RETENTION_COUNT` most recent
-archives per volume are kept (default 7). n8n has `n8n-data`; vault-mcp's data is the vault itself
+archives per volume are kept (default 7). n8n has `n8n-data`; vault-mcp's
+data is the vault itself
 (backed up by its own Git remotes, not by this script). Run
 `./backup-restore.sh --help` for the full usage.
 

@@ -7,12 +7,10 @@ sshd [-T]
 ufw [default] [deny] [incoming]
 ufw [default] [allow] [outgoing]
 ufw [--force] [enable]
-openssl [rand] [-hex] [32]
 --- stdout
 ==> Host firewall (ufw baseline)
   ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
   This is a minimum baseline, not a substitute for per-service hardening.
-  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
 ==> optional n8n skipped (set N8N_ENABLED=1 to install it)
 ==> vault-mcp skipped (VAULT_MCP_ENABLED=0)
 
@@ -30,7 +28,7 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 --- stderr
 --- .env
 N8N_MCP_TOKEN=
-VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+VAULT_LIBRARY_TOKEN=keep
 N8N_ENCRYPTION_KEY=
 TZ=UTC
 VAULT_MCP_UID=

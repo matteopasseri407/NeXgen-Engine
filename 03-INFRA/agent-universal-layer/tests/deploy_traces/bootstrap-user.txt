@@ -7,7 +7,6 @@ sudo [sshd] [-T]
 sudo [ufw] [default] [deny] [incoming]
 sudo [ufw] [default] [allow] [outgoing]
 sudo [ufw] [--force] [enable]
-openssl [rand] [-hex] [32]
 id [-u]
 id [-g]
 id [-u]
@@ -26,7 +25,6 @@ docker [compose] [-f] [vault-mcp/docker-compose.yml] [--env-file] [.env] [up] [-
 ==> Host firewall (ufw baseline)
   ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
   This is a minimum baseline, not a substitute for per-service hardening.
-  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
 ==> optional n8n skipped (set N8N_ENABLED=1 to install it)
 ==> vault-mcp
   initialized bare repo: <TMP>/vault.git (branch main)
@@ -53,7 +51,7 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 --- stderr
 --- .env
 N8N_MCP_TOKEN=
-VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+VAULT_LIBRARY_TOKEN=keep
 N8N_ENCRYPTION_KEY=
 TZ=UTC
 VAULT_MCP_UID=1000
