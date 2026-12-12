@@ -74,6 +74,10 @@ A `gate` block on an entry puts a small server of NeXgen in front of the model, 
   model's `vram_gb` (8 GB when the entry does not say), or when a program in the file's top-level
   `game_processes` is running (default: `forzahorizon6`). A missing or failing `nvidia-smi`, or an
   unreadable process list, never blocks. Nothing is queued: the gate does not retry a refused request.
+- When the model's own server refuses a conversation that does not fit its context window, the gate
+  answers HTTP 400 with `code: context_length_exceeded` and the sentence "The conversation is too long for
+  the local model: open a new chat", instead of passing the server's generic error. It sends the request
+  once and does not retry.
 - Every request restarts the idle clock. After `idle_minutes` without one the gate stops the model it
   started (never one it found running) and frees its use.
 - For a gate that declares `tools`, the gate runs the tool loop itself: each server is a stdio MCP

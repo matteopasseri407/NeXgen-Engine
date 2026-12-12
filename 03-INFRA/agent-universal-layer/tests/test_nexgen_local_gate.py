@@ -72,6 +72,32 @@ import sys, urllib.request
 urllib.request.urlopen("http://127.0.0.1:%s/quit" % sys.argv[1], timeout=5).read()
 '''
 
+#: A server that answers health and models, then refuses every completion as too long, counting each one.
+TOO_LONG = '''
+import http.server, json, sys, threading
+from pathlib import Path
+PORT, NAME = int(sys.argv[1]), sys.argv[2]
+RECORD = Path(__file__).parent / f"{NAME}-too-long.txt"
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def do_GET(self):
+        if self.path == "/quit":
+            self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"ok")
+            threading.Thread(target=self.server.shutdown).start(); return
+        data = json.dumps({"object": "list", "data": [{"id": NAME}]}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        with RECORD.open("a", encoding="utf-8") as record:
+            record.write("request\\n")
+        data = json.dumps({"error": {"message": "request (36382 tokens) exceeds the available context size (32768 tokens), try increasing it",
+                                     "type": "invalid_request_error", "code": 400}}).encode()
+        self.send_response(400); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", PORT), H).serve_forever()
+'''
+
 SCRIPTED = '''
 import http.server, json, sys
 PORT, RECORD = int(sys.argv[1]), sys.argv[2]
@@ -192,8 +218,8 @@ class Box:
         self.file = tmp_path / "local-models.yaml"
         monkeypatch.setenv("NEXGEN_HOME", str(self.home))
         monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(self.file))
-        for name, source in (("upstream.py", UPSTREAM), ("quit.py", QUIT), ("scripted.py", SCRIPTED),
-                             ("mcp_server.py", MCP_SERVER)):
+        for name, source in (("upstream.py", UPSTREAM), ("too_long.py", TOO_LONG), ("quit.py", QUIT),
+                             ("scripted.py", SCRIPTED), ("mcp_server.py", MCP_SERVER)):
             (tmp_path / name).write_text(source, encoding="utf-8")
         self.ports = {"alpha": _free_port(), "beta": _free_port()}
         self.gate_ports = {"alpha": _free_port(), "beta": _free_port()}
@@ -406,6 +432,53 @@ def test_a_request_is_refused_when_the_free_video_memory_is_below_the_need(box: 
     finally:
         stop.set()
         thread.join(30)
+
+
+def test_a_conversation_too_long_is_explained_and_asked_of_the_server_once(box: Box) -> None:
+    """The Home Chat of 12/12 sent 36382 tokens to a 32k server: the client must read why, and not a loop."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha"), script="too_long.py"))
+    specs = models_config.load_models()
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 400
+        error = _refusal(body)
+        assert error["message"] == "The conversation is too long for the local model: open a new chat"
+        assert (error["type"], error["code"]) == ("context_too_long", "context_length_exceeded")
+        assert (box.tmp / "alpha-too-long.txt").read_text(encoding="utf-8").splitlines() == ["request"]
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_the_tool_loop_reports_a_conversation_that_does_not_fit(box: Box) -> None:
+    tools = (f"      tools:\n        - name: echo\n          command: [{json.dumps(sys.executable)}, "
+             f"{json.dumps(str(box.tmp / 'mcp_server.py'))}]\n          allow: [ping]\n")
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha", tools=tools), script="too_long.py"))
+    specs = models_config.load_models()
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 400 and _refusal(body)["type"] == "context_too_long"
+        assert (box.tmp / "alpha-too-long.txt").read_text(encoding="utf-8").splitlines() == ["request"]
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_the_too_long_message_is_in_italian() -> None:
+    i18n.set_language("it")
+    try:
+        assert i18n.t("The conversation is too long for the local model: open a new chat") == (
+            "la conversazione è troppo lunga per il modello locale, apri una chat nuova")
+    finally:
+        i18n.set_language("en")
 
 
 def test_the_refusal_is_one_short_italian_sentence() -> None:

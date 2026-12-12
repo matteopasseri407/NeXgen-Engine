@@ -75,6 +75,9 @@ Un blocco `gate` su una voce mette davanti al modello un piccolo server di NeXge
   `vram_gb` del modello (8 GB se la voce non lo dice), o quando gira un programma elencato in
   `game_processes` in cima al file (predefinito: `forzahorizon6`). Un `nvidia-smi` assente o in errore, o
   un elenco dei processi illeggibile, non bloccano mai. Niente coda: il portinaio non riprova una richiesta rifiutata.
+- Quando il server del modello rifiuta una conversazione più lunga del suo contesto, il portinaio risponde
+  HTTP 400 con `code: context_length_exceeded` e la frase «la conversazione è troppo lunga per il modello
+  locale, apri una chat nuova», invece dell'errore generico del server. Manda la richiesta una volta sola e non riprova.
 - Ogni richiesta riparte col tempo di inattività. Dopo `idle_minutes` senza richieste il portinaio spegne
   il modello che ha acceso lui (mai uno che ha trovato acceso) e libera l'uso.
 - Se il portinaio dichiara `tools`, esegue lui il giro degli strumenti: ogni voce è un server MCP stdio

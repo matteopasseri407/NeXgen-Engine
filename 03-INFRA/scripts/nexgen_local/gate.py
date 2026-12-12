@@ -298,6 +298,13 @@ class _Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
+    def _too_long(self) -> None:
+        """One readable sentence instead of the server's 400, and no second request."""
+        self._json(400, {"error": {
+            "message": t("The conversation is too long for the local model: open a new chat"),
+            "type": "context_too_long", "code": "context_length_exceeded",
+        }})
+
     def _tool_chat(self, body: bytes) -> None:
         """The request runs through the gate's tool loop, then comes back as JSON or as events."""
         try:
@@ -309,6 +316,8 @@ class _Handler(BaseHTTPRequestHandler):
         assert self.model.tools is not None
         try:
             reply = gate_chat.complete(self.model.spec.port, request, self.model.tools)
+        except gate_chat.ContextTooLong:
+            return self._too_long()
         except (OSError, ValueError, http.client.HTTPException) as exc:
             return self._json(502, {"error": {"message": t("the model did not answer: {error}", error=exc),
                                               "type": "upstream_error"}})
@@ -337,6 +346,10 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(502, {"error": {"message": t("the model did not answer: {error}", error=exc),
                                               "type": "upstream_error"}})
         try:
+            if reply.status >= 400:
+                detail = reply.read(1_000_000)
+                if gate_chat.context_too_long(detail.decode("utf-8", "replace")):
+                    return self._too_long()
             self.send_response(reply.status, reply.reason)
             for key, value in reply.getheaders():
                 if key.lower() not in ("connection", "transfer-encoding", "content-length", "server", "date"):
@@ -344,6 +357,12 @@ class _Handler(BaseHTTPRequestHandler):
             if self.command == "HEAD" or reply.status in (204, 304):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
+                return
+            if reply.status >= 400:
+                self.send_header("Content-Length", str(len(detail)))
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(detail)
                 return
             self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
