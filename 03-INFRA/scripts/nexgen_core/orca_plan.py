@@ -145,7 +145,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
     orca_note = (t("{source} {version}", source=state.version_source, version=state.version)
                  if state.version and state.version_source else "")
     steps = [_step("orca", "done" if present else "todo", "person",
-                   t("Install Orca from https://orca.dev and open it once"),
+                   t("Install Orca from https://orca.dev and open it once, or run `orca-ide serve` on a headless Linux server"),
                    orca_note if present else "")]
     steps += [_secrets_step(vault_data, home), _panel_step(state, plugin_dir)]
     steps += _local_models_step()

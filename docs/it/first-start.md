@@ -13,8 +13,15 @@ sh install.sh        # Windows PowerShell: .\install.ps1
 nexgen orca plan
 ```
 
-`install.sh` (o `install.ps1`) lancia `nexgen init`. Servono Git e Python 3.11 o più recente; se manca uno dei due,
-l'installer dice quale e come averlo.
+`install.sh` (o `install.ps1`) lancia `nexgen init`. Su una macchina Linux pulita, installa prima Git, Python 3.11 o
+più recente e il supporto Python `venv` (`sudo apt install git python3 python3-venv` su Ubuntu). `curl` non serve per
+questa installazione da clone; si usa solo con il comando facoltativo per installare `uv` se manca Python. Node.js/npm
+sono facoltativi e servono solo per i connettori MCP o le skill installati tramite `npx`. L'installer segnala i
+prerequisiti obbligatori mancanti.
+
+I comandi vengono installati in `~/.local/bin`. Se la cartella non è nel `PATH`, l'installer stampa la riga esatta da
+aggiungere al file di avvio della shell; poi apri una shell nuova. Non modifica da solo i file della shell.
+Se questo computer è senza schermo, avvia Orca come server remoto con `orca-ide serve`; consulta la [guida ai server remoti di Orca](https://orca.dev/docs/remote-servers).
 
 ## Le domande
 

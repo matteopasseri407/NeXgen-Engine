@@ -47,6 +47,18 @@ def test_missing_orca_yaml_is_explained_in_plan(world, capsys, monkeypatch):
     assert "orca.yaml.example" in json.loads(out)["alignment"]["message"]
 
 
+def test_missing_orca_on_headless_linux_points_to_server_mode(world, capsys, monkeypatch, tmp_path):
+    _linux_without_screen(monkeypatch)
+    from nexgen_core.team_plan import OrcaState
+    monkeypatch.setattr("nexgen_core.orca_plan.team_plan.read_orca",
+                        lambda include_panel=False: OrcaState(None, None, None))
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    note = _steps(out)["orca"]["command"]
+    assert "orca-ide serve" in note and "headless Linux server" in note
+
+
 def test_missing_orca_yaml_plan_message_is_italian_when_requested(world, capsys, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     i18n.set_language("it")

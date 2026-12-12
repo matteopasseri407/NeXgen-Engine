@@ -58,3 +58,20 @@ def test_the_playbook_names_the_real_command_and_keeps_what_the_runner_reads() -
     assert re.search(r"^archive_root: \S+$", text, re.MULTILINE)
     for step in range(1, 7):
         assert re.search(rf"^{step}\. \*\*", text, re.MULTILINE), step
+
+
+def test_start_pages_cover_linux_prerequisites_path_and_headless_orca() -> None:
+    for path in (REPO / "README.md", REPO / "README.it.md", REPO / "docs" / "first-start.md",
+                 REPO / "docs" / "it" / "first-start.md"):
+        text = path.read_text(encoding="utf-8").lower()
+        assert "python 3.11" in text and "python3-venv" in text
+        assert "~/.local/bin" in text and "path" in text
+        assert "npx" in text and ("optional" in text or "facoltativi" in text)
+        assert "orca-ide serve" in text
+
+
+def test_readme_does_not_present_yes_as_a_global_option() -> None:
+    for path in (REPO / "README.md", REPO / "README.it.md"):
+        text = path.read_text(encoding="utf-8").lower()
+        assert "not a general option" in text or "non è un'opzione generale" in text
+        assert "nexgen vault quarantine --delete" in text

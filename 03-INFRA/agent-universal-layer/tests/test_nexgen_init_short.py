@@ -94,6 +94,21 @@ def test_yes_asks_nothing_and_gets_to_the_end(machine, monkeypatch, capsys):
     assert "- **clis**: `claude`" in profile, "the installed assistants are detected, not asked"
 
 
+def test_missing_git_identity_is_not_reported_as_ready(machine, monkeypatch, capsys):
+    _no_keyboard(monkeypatch)
+    message = ('Git does not know who you are yet, so the setup was not recorded. Run: '
+               'git config --global user.email "you@example.com" and '
+               'git config --global user.name "Your Name"')
+    monkeypatch.setattr(bootstrap, "commit_setup", lambda root, paths: (False, message))
+
+    assert bootstrap.main(["--yes", "--root", str(machine)]) == 1
+
+    out = capsys.readouterr().out
+    assert message in out
+    assert "Nothing else is required." not in out
+    assert "Installed. 1 thing(s) still need attention:" in out
+
+
 def test_local_is_the_same_answer_as_yes(machine, monkeypatch):
     _no_keyboard(monkeypatch)
 
