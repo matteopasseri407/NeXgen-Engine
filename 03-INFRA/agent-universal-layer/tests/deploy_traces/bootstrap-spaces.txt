@@ -10,7 +10,6 @@ sudo [ufw] [--force] [enable]
 openssl [rand] [-hex] [32]
 openssl [rand] [-hex] [32]
 docker [compose] [-f] [n8n/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
-docker [compose] [-f] [ocr/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
 --- stdout
 ==> Host firewall (ufw baseline)
   ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
@@ -18,14 +17,12 @@ docker [compose] [-f] [ocr/docker-compose.yml] [--env-file] [.env] [up] [-d] [--
   generated N8N_ENCRYPTION_KEY in .env (auto, first run)
   generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
 ==> n8n
-==> Vault OCR
 ==> vault-mcp runs one instance per memory space: update them with 'nexgen deploy vault-mcp'
   health: curl -s http://127.0.0.1:8788/healthz  (spaces/administration)
   health: curl -s http://127.0.0.1:8787/healthz  (spaces/common)
 
 Stacks up. Health checks:
   n8n:        http://127.0.0.1:5678/healthz
-  ocr:        curl -s http://127.0.0.1:3033/health
   (or: docker compose -f <stack>/docker-compose.yml ps, once the
   per-service healthchecks above have had time to run)
 
@@ -40,7 +37,6 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 N8N_MCP_TOKEN=
 VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
 N8N_ENCRYPTION_KEY=abababababababababababababababababababababababababababababababab
-VAULT_OCR_TOKEN=keep
 TZ=UTC
 VAULT_MCP_UID=
 VAULT_MCP_GID=

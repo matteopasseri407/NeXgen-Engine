@@ -175,7 +175,7 @@ bootstrap da una versione precedente al comando.
 ## Se usi un'installazione Cloud-Server, il server segue il motore da solo
 
 Tutto quanto sopra aggiorna la macchina su cui l'hai digitato. I container sotto `03-INFRA/deploy/` (la porta di
-scrittura `vault-mcp` con cui parla `vault-library`, l'API OCR, n8n) girano sul server, e continuavano a eseguire il
+scrittura `vault-mcp` con cui parla `vault-library`, n8n) girano sul server, e continuavano a eseguire il
 codice con cui erano stati costruiti mentre il motore andava avanti. Tre cose ora tengono insieme le due metà.
 
 **L'immagine dice da cosa è stata costruita.** `nexgen deploy vault-mcp` costruisce il container con dentro il commit del
@@ -205,8 +205,8 @@ rimette l'immagine precedente, ripristina il sorgente salvato ed esce con un cod
 ricostruzione è un riavvio della porta di scrittura: le note sono committate a ogni scrittura, quindi niente di ciò che è
 in corso va perso, ma una chiamata a un tool in corso fallisce. Fai il deploy quando non sei a metà sessione.
 
-Due cose restano manuali, e il doctor lo dice invece di far finta del contrario. L'API OCR e n8n non hanno una sonda che
-dichiari il loro commit, quindi una release che li tocca è ancora segnalata da `CHANGELOG.md` e distribuita rieseguendo
+Una cosa resta manuale, e il doctor lo dice invece di far finta del contrario. n8n non ha una sonda che
+dichiari il suo commit, quindi una release che lo tocca è ancora segnalata da `CHANGELOG.md` e distribuita rieseguendo
 `bootstrap-vps.sh`; e un server il cui container è stato costruito da una copia del sorgente fuori dal checkout nomina
 quella cartella una volta con `NEXGEN_VAULT_MCP_SRC`, che il deploy riaggiorna dall'albero del motore a ogni esecuzione.
 Quella copia (data anche con `--source <cartella>`) tiene il suo file compose: il sorgente va nel contesto di build che

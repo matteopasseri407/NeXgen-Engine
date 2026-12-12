@@ -102,10 +102,10 @@ def test_allowlisted_server_keeps_the_state_the_app_set_on_it(tmp_path):
 
 
 def test_env_gated_allowlisted_server_is_omitted_without_its_env(tmp_path, monkeypatch):
-    monkeypatch.delenv("OCR_TUNNEL_PORT", raising=False)
+    monkeypatch.delenv("IMAGE_SERVICE_PORT", raising=False)
     renderer = make_renderer(tmp_path, {
-        "ocr": {"transport": "stdio", "command": "python3", "args": ["ocr.py"], "tier": "core",
-                "require_env": "OCR_TUNNEL_PORT", "desktop_allow": True, "readonly": True},
+        "image-service": {"transport": "stdio", "command": "python3", "args": ["image-service.py"], "tier": "core",
+                "require_env": "IMAGE_SERVICE_PORT", "desktop_allow": True, "readonly": True},
     })
     assert allowed_desktop_servers(renderer) == {}
     ok, _ = renderer.render_claude_desktop(write=True)
@@ -374,17 +374,17 @@ def test_windows_paths_honor_appdata_and_fall_back_under_home(tmp_path, monkeypa
 
 
 def test_guard_without_the_shell_env_keeps_env_gated_desktop_entries(tmp_path, monkeypatch):
-    """The guard runs without OCR_TUNNEL_PORT: what the shell wrote must survive it."""
+    """The guard runs without an env gate: what the shell wrote must survive it."""
     renderer = make_renderer(tmp_path, {
-        "ocr": {"transport": "stdio", "command": "/usr/bin/python3", "args": ["ocr.py"], "tier": "core",
-                "require_env": "OCR_TUNNEL_PORT", "desktop_allow": True, "readonly": True},
+        "image-service": {"transport": "stdio", "command": "/usr/bin/python3", "args": ["image-service.py"], "tier": "core",
+                "require_env": "IMAGE_SERVICE_PORT", "desktop_allow": True, "readonly": True},
     })
     desktop_file(tmp_path).parent.mkdir(parents=True)
-    monkeypatch.setenv("OCR_TUNNEL_PORT", "9000")
+    monkeypatch.setenv("IMAGE_SERVICE_PORT", "9000")
     renderer.render_claude_desktop(write=True)
     interactive = desktop_file(tmp_path).read_text(encoding="utf-8")
 
-    monkeypatch.delenv("OCR_TUNNEL_PORT")
+    monkeypatch.delenv("IMAGE_SERVICE_PORT")
     renderer.render_claude_desktop(write=True)
     assert desktop_file(tmp_path).read_text(encoding="utf-8") == interactive
     assert renderer.pending_changes("claude-desktop") == {}

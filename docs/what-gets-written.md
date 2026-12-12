@@ -350,7 +350,7 @@ tracked files. `--fix` (`--remedy`) applies the automatic remedies some checks c
 as a CLI never launched on this machine; it turns on no additional check.
 
 The one check that reaches the network is the MCP reachability probe. For every connector the manifest marks `tier:
-core` (for example Playwright, `vault-library` and the vault-OCR lanes) whose `require_env` precondition is satisfied,
+core` (for example Playwright and `vault-library`) whose `require_env` precondition is satisfied,
 it opens a raw TCP connection to that connector's host and port, with a short per-connector timeout, and reports
 whether something is listening. That is a plain socket connect, not a CLI session: it starts no `agy`, `opencode`,
 `claude` or `codex` process, spends no model quota, and runs on every invocation regardless of `--strict`. No

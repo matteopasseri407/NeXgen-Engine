@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # nexgen: allow reason="run by hand on the VPS, also to recover after a loss, where only bash and Docker are assured; the engine's Python is not"
 # backup-restore — volume backup, restore, and image-pin rollback for the
-# Cloud-Server deploy stacks (n8n, ocr).
+# Cloud-Server deploy stack (n8n).
 #
 # Usage:
-#   backup-restore.sh backup [n8n|ocr|all]
+#   backup-restore.sh backup [n8n|all]
 #     Tars + gzips every named volume declared in the target stack's
 #     docker-compose.yml, writes it to $BACKUP_DIR, then prunes old
 #     archives so only the $RETENTION_COUNT most recent per volume remain.
-#     A stack with no named volumes (ocr today) is a no-op. vault-mcp uses
+#     A stack with no named volumes is a no-op. vault-mcp uses
 #     host bind mounts, not volumes — the vault is backed up by its own Git
 #     remotes, not by this script.
 #
@@ -54,7 +54,7 @@ HELPER_IMAGE="alpine:3.21"
 usage() {
   cat <<'EOF'
 Usage:
-  backup-restore.sh backup [n8n|ocr|all]
+  backup-restore.sh backup [n8n|all]
   backup-restore.sh restore <backup-file> <volume-name>
   backup-restore.sh rollback <stack> <image-env-var> <previous-image-ref>
 
@@ -76,8 +76,7 @@ containers_using() {
 compose_file_for() {
   case "$1" in
     n8n) echo "$DEPLOY_DIR/n8n/docker-compose.yml" ;;
-    ocr) echo "$DEPLOY_DIR/ocr/docker-compose.yml" ;;
-    *) echo "unknown stack: $1 (expected n8n or ocr)" >&2; exit 2 ;;
+    *) echo "unknown stack: $1 (expected n8n)" >&2; exit 2 ;;
   esac
 }
 

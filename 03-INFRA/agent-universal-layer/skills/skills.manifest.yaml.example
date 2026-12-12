@@ -165,11 +165,6 @@ skills:
     targets: []
     exposure: manual
 
-  nexgen-ocr:
-    origin: engine
-    targets: []
-    exposure: manual
-
   # --- example: a third-party skill, inventoried by pinned commit ------------
   # some-third-party-skill:
   #   origin: github

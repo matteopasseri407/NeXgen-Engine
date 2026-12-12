@@ -9,9 +9,8 @@ license; this file gives credit and points to the source.
 | Component | Upstream | License | Purpose |
 |---|---|---|---|
 | **n8n** | https://github.com/n8n-io/n8n | Sustainable Use License | Workflow automation engine |
-| **RapidOCR** | https://github.com/RapidAI/RapidOCR | Apache-2.0 | OCR engine (used in Vault OCR) |
 | **Playwright MCP** | https://github.com/microsoft/playwright-mcp | Apache-2.0 | Browser automation through the Playwright Extension |
-| **FastAPI** | https://github.com/tiangolo/fastapi | MIT | Vault OCR API framework |
+| **FastAPI** | https://github.com/tiangolo/fastapi | MIT | Vault MCP service framework |
 | **uvicorn** | https://github.com/encode/uvicorn | BSD-3-Clause | ASGI server |
 
 ## MCP servers (mcp/manifest.yaml)
@@ -40,7 +39,7 @@ Third-party skills are not vendored: the manifest example only inventories
 them by pinned commit (`origin: github`), so none ship inside this repo
 today. Add a row here the day one actually does.
 
-## Python libraries (scripts/ and ocr/)
+## Python libraries (scripts/)
 
 | Library | License |
 |---|---|

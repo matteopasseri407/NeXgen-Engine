@@ -166,7 +166,7 @@ version that predates the command.
 ## If you run a Cloud-Server install, the server follows the engine by itself
 
 Everything above upgrades the machine you typed it on. The containers under `03-INFRA/deploy/` (the `vault-mcp` write
-door that `vault-library` speaks to, the OCR API, n8n) run on the server, and they used to keep running the code they
+door that `vault-library` speaks to, n8n) run on the server, and they used to keep running the code they
 were built from while the engine moved on. Three things now keep the two halves together.
 
 **The image says what built it.** `nexgen deploy vault-mcp` builds the container with the engine commit baked in, and
@@ -194,8 +194,8 @@ the two MCP calls a client makes (the handshake and the tool list). If that prob
 restores the saved source, and exits non-zero saying so. A rebuild is a restart of the write door: notes are committed per
 write so nothing in flight is lost, but an in-progress tool call fails. Deploy when you are not mid-session.
 
-Two things remain manual, and the doctor says so instead of pretending otherwise. The OCR API and n8n have no probe that
-reports their commit, so a release touching them is still signalled by `CHANGELOG.md` and deployed by re-running
+One thing remains manual, and the doctor says so instead of pretending otherwise. n8n has no probe that
+reports its commit, so a release touching it is still signalled by `CHANGELOG.md` and deployed by re-running
 `bootstrap-vps.sh`; and a server whose container was built from a copy of the source outside the checkout names that
 directory once with `NEXGEN_VAULT_MCP_SRC`, which the deploy refreshes from the engine tree on every run.
 That copy (also given as `--source <folder>`) keeps its own compose file: the source goes to the build context the file

@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+- Local OCR is retired; models read images directly.
+
 ### Added
 
 - An optional night pass (`nexgen nightly on|off|status|run`) updates the agent CLIs (Claude Code, Codex, OpenCode, Gemini through npm; Antigravity through `agy update`), verifies each with `--version`, and puts back the version that worked when the new one does not answer. On Linux it also updates a headless Orca server installed under a systemd user unit, with a sha256 check, a health probe after the restart and a rollback to the previous unit. Then it runs `nexgen vault dream --dry-run`, which only saves proposals. The schedule is off until asked; the last run is readable from `nexgen nightly status`, and `nexgen doctor` warns with one command when the pass failed or went back. See [Updating](docs/updating.md).

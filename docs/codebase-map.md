@@ -33,7 +33,7 @@ Anti-leak gate: the engine's modes and policy over the gitleaks scanner.
 
 ## 03-INFRA/deploy
 
-Self-hosted stack (vault-mcp, ocr).
+Self-hosted services (n8n, vault-mcp).
 
 ## 03-INFRA/scripts
 

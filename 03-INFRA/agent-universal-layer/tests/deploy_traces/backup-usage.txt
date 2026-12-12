@@ -2,7 +2,7 @@ exit: 0
 --- calls
 --- stdout
 Usage:
-  backup-restore.sh backup [n8n|ocr|all]
+  backup-restore.sh backup [n8n|all]
   backup-restore.sh restore <backup-file> <volume-name>
   backup-restore.sh rollback <stack> <image-env-var> <previous-image-ref>
 

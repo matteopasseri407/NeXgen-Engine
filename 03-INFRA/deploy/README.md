@@ -1,8 +1,7 @@
 # Deploy — self-hosted stack (Cloud-Server mode)
 
 This directory deploys the remote backend services that the Cloud-Server
-install mode relies on: **n8n** (automation), **Vault OCR** (self-hosted
-text extraction), and **vault-mcp** (the `vault-library` MCP server — the
+install mode relies on: **n8n** (automation) and **vault-mcp** (the `vault-library` MCP server — the
 Git-backed write door for vault notes).
 
 Firecrawl is not here. The scraping/search connector is the vendor's official
@@ -11,7 +10,7 @@ cloud API, mounted by each CLI on the workstation wherever that person's
 tunnel to open.
 
 A **Local-Only** install does NOT need any of this: everything runs on the workstation with the CLI's own search, model
-vision for OCR and no remote automations. For more than one person, the credentials (`.env`, the tunnels) are shared
+vision for images and no remote automations. For more than one person, the credentials (`.env`, the tunnels) are shared
 with no per-person scoping today: read `docs/team.md` first.
 
 ## What is here
@@ -26,10 +25,6 @@ deploy/
 ├── semantic-search-recipe.md  # spec to build a semantic_search backend (no compose file, see below)
 ├── n8n/
 │   └── docker-compose.yml  # n8n automation engine
-├── ocr/
-│   ├── docker-compose.yml  # Vault OCR API (RapidOCR)
-│   ├── api/                # OCR service source (FastAPI + RapidOCR)
-│   └── mcp/                # OCR MCP server (stdio bridge)
 └── vault-mcp/
     ├── docker-compose.yml  # vault-library MCP server (Git-backed note writes)
     ├── provision-vault-repo.sh  # idempotent bare repo + worktree + hook
@@ -87,7 +82,7 @@ nexgen deploy vault-mcp            # or: --source /path/where/the/container/is/b
 It backs up the current source under the machine's state directory, keeps the running image as
 `<image>-pre-deploy`, rebuilds **only** the `vault-mcp` service, and probes the result with the two MCP calls a client
 makes (handshake and tool list) over the URL the manifest already has. If the probe fails it puts the previous image
-back, restores the saved source and exits non-zero saying what it did. It never touches n8n or the OCR stack, and it
+back, restores the saved source and exits non-zero saying what it did. It never touches n8n, and it
 prints no secrets.
 
 With a memory-space registry (`mcp/spaces.yaml` in the Vault) the same command deploys one instance per space:
@@ -99,7 +94,7 @@ Two things stay manual:
 
 - **Restarting `vault-mcp` interrupts every agent currently writing to the vault.** Notes are Git-committed per write,
   so nothing in flight is lost, but an in-progress tool call fails. Deploy when you are not mid-session.
-- **The OCR API and n8n have no equivalent probe.** A release that touched them is signalled by `CHANGELOG.md`, and the
+- **n8n has no equivalent probe.** A release that touched it is signalled by `CHANGELOG.md`, and the
   redeploy is `bootstrap-vps.sh`, re-run. It is idempotent, rebuilds what changed, leaves the rest running, and never
   rotates a secret already present in `.env`.
 
@@ -118,12 +113,12 @@ previous image is on the VPS, and `nexgen deploy vault-mcp` keeps one more tag (
 Every service image in the three `docker-compose.yml` files is pinned to an
 explicit version tag, so a redeploy on a fresh VPS reproduces the same
 images instead of drifting to whatever shipped that day. Every pin can be
-overridden with an env var (`N8N_IMAGE`, `OCR_IMAGE`, `VAULT_MCP_IMAGE`) —
+overridden with an env var (`N8N_IMAGE`, `VAULT_MCP_IMAGE`) —
 see `.env.example`.
 
 ## Healthchecks
 
-Every service in all three compose files has a `healthcheck:`. Where a
+Every service in the compose files has a `healthcheck:`. Where a
 service exposes no HTTP endpoint of its own, the healthcheck uses the
 closest available liveness signal.
 `docker compose -f <stack>/docker-compose.yml ps` shows current health once
@@ -131,7 +126,7 @@ a service has been up longer than its `start_period`.
 
 ## Backup, restore, rollback
 
-`backup-restore.sh` (next to `bootstrap-vps.sh`) covers all three:
+`backup-restore.sh` (next to `bootstrap-vps.sh`) covers n8n volumes:
 
 ```bash
 # Back up every named volume in one stack (or all of them)
@@ -149,8 +144,7 @@ docker compose -f n8n/docker-compose.yml up -d
 
 Backups land in `./backups` (override with `BACKUP_DIR`), named
 `<volume>_<UTC timestamp>.tar.gz`; only the `RETENTION_COUNT` most recent
-archives per volume are kept (default 7). n8n has `n8n-data`; the OCR
-service is stateless by design, and vault-mcp's data is the vault itself
+archives per volume are kept (default 7). n8n has `n8n-data`; vault-mcp's data is the vault itself
 (backed up by its own Git remotes, not by this script). Run
 `./backup-restore.sh --help` for the full usage.
 
@@ -175,7 +169,6 @@ Create persistent SSH tunnels (port variables come from
 
 ```bash
 ssh -L 127.0.0.1:<n8n-tunnel-port>:127.0.0.1:5678 \
-    -L 127.0.0.1:<ocr-tunnel-port>:127.0.0.1:3033 \
     -L 127.0.0.1:<vault-mcp-tunnel-port>:127.0.0.1:8081 \
     <remote-alias> -N
 ```
@@ -186,7 +179,7 @@ On Linux, run them as systemd user units for always-on use.
 
 The `vault-library` MCP server (Git-backed read/write to the vault from
 agents) ships in `vault-mcp/` and is deployed by `bootstrap-vps.sh` as the
-third stack: it provisions the bare vault repo + worktree on the VPS
+second stack: it provisions the bare vault repo + worktree on the VPS
 (`vault-mcp/provision-vault-repo.sh`, idempotent), generates
 `VAULT_LIBRARY_TOKEN` into `.env`, and starts the container on
 `127.0.0.1:8081`. In Cloud-Server mode this is the ONLY door for writing
@@ -205,41 +198,9 @@ VAULT_LIBRARY_TOKEN=<value bootstrap-vps.sh wrote into the VPS .env>
 Set `VAULT_MCP_ENABLED=0` before running `bootstrap-vps.sh` to skip this
 stack (e.g. a VPS that only hosts n8n for a Local-Only install).
 
-## Vault OCR (`vault-ocr-api`)
-
-`ocr/` builds the OCR API (FastAPI + RapidOCR) and runs it on
-`127.0.0.1:3033`. Workstations reach it through the OCR tunnel with the
-`vault-ocr` MCP server, which sends the same token.
-
-`POST /ocr` requires a bearer token. `bootstrap-vps.sh` generates
-`VAULT_OCR_TOKEN` into `.env` like the other secrets, and the MCP client reads
-the same variable name, so one value covers both sides: put the generated
-value on the workstation too. Without a token the service fails closed and
-answers `503 VAULT_OCR_TOKEN not configured`. That is the intended state of a
-stack nobody gave a token, not a bug.
-
-| Response | Meaning |
-| --- | --- |
-| `401` | missing or wrong `Authorization: Bearer <token>` |
-| `429` | too many concurrent requests; `Retry-After` says when to come back |
-| `503` | `VAULT_OCR_TOKEN` is not configured on the server |
-| `504` | the request ran past `VAULT_OCR_REQUEST_TIMEOUT_S` |
-
-`GET /health` stays unauthenticated on purpose: it is what the container's own
-healthcheck probes, so it must answer before any token reaches the service.
-
-`VAULT_OCR_ALLOW_NO_TOKEN=1` re-opens `POST /ocr` without authentication when
-no token is set, logging a one-time warning. It exists for a local,
-tunnel-only box that cannot keep a token, and it is not recommended: it leaves
-an OCR service open to anyone who reaches the port.
-
-Concurrency is bounded (`VAULT_OCR_MAX_CONCURRENT`, default 2, answers `429`) and one request is capped by
-`VAULT_OCR_REQUEST_TIMEOUT_S` (default 120, answers `504`); both are optional overrides in `.env.example`.
-
 ## Resource notes
 
 - n8n: 1g memory limit.
-- OCR: 2g memory, 1.5 CPU (RapidOCR model load). Keep one worker.
 - vault-mcp: 512m memory limit.
 - Add `--memory` caps to any extra container you add; an uncapped OOM can
   take down the whole VPS.

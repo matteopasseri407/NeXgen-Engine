@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # nexgen: allow reason="runs on a fresh VPS before Python exists, and is one phase of bootstrap-vps.sh"
-# bootstrap-vps phase: bring the n8n, OCR and vault-mcp stacks up.
+# bootstrap-vps phase: bring the n8n and vault-mcp stacks up.
 # Sourced by bootstrap-vps.sh at this point of the run, not meant to be run on its own; it shares
 # the variables and `set -euo pipefail` of the script that loads it.
 
@@ -14,9 +14,6 @@
 # empty fallback without --env-file, and correctly from .env with it.
 echo "==> n8n"
 docker compose -f n8n/docker-compose.yml --env-file .env up -d --build
-
-echo "==> Vault OCR"
-docker compose -f ocr/docker-compose.yml --env-file .env up -d --build
 
 # vault-mcp: the Git-backed write door for vault NOTES (notes go through
 # MCP, never raw git — see 03-INFRA/vault-write-architecture.md). Provision

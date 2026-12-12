@@ -79,7 +79,6 @@ schema_version: 2
 # module or server is on and they are off, `nexgen doctor` says so with the command that turns them on.
 companion_skills:
   nexgen-n8n: {module: n8n}
-  nexgen-ocr: {module: ocr}
   nexgen-firecrawl: {server: firecrawl}
 
 modules:
@@ -100,15 +99,6 @@ modules:
     mcp_servers: []
     stack: null
     depends_on: [memory]
-
-  ocr:
-    label: "Local OCR (vault-ocr)"
-    kind: connector
-    states: [absent, local, remote]
-    env_gates: [OCR_TUNNEL_PORT]
-    mcp_servers: [vault-ocr]
-    stack: vault-ocr
-    depends_on: []
 
   n8n:
     label: "Automations (n8n workflows and the n8n MCP)"

@@ -5,7 +5,6 @@
 # Local-Full / Cloud-Server); edit it here when something moves.
 #
 #   memory:    always local (this machine) or remote (vault-library on a VPS)
-#   ocr:       local | remote | absent
 #   n8n:       local | remote | absent
 #   semantic-rag: local | remote | absent
 #   browser:   local | absent
@@ -29,7 +28,6 @@ schema_version: 1
 
 modules:
   memory: local
-  ocr: absent
   n8n: absent
   semantic-rag: absent
   browser: local

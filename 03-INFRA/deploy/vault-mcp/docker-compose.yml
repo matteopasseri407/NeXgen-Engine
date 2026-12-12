@@ -1,7 +1,7 @@
 # vault-library MCP server (Git-backed vault writes), built locally from ./.
 #
 # Tagged with an explicit version (matching src/vault_mcp_server/__init__.py
-# __version__) instead of "latest", same rationale as ocr/docker-compose.yml.
+# __version__) instead of "latest", as with the other pinned service images.
 # Rollback: keep the previous build tagged, then
 #   VAULT_MCP_IMAGE=vault-mcp:0.5.0 docker compose -f vault-mcp/docker-compose.yml up -d --no-build
 # That rollback only works if the tag below actually tracks __version__: it had
@@ -52,7 +52,7 @@ services:
       VAULT_GIT_DIR: /vault.git
       # Same token the workstation exports as VAULT_LIBRARY_TOKEN for the
       # CLIs (manifest.yaml bearer auth) — one value covers both sides,
-      # like VAULT_OCR_TOKEN. Required, not optional: this instance has
+      # Required, not optional: this instance has
       # write tools enabled.
       VAULT_TOKEN: ${VAULT_LIBRARY_TOKEN:?empty VAULT_LIBRARY_TOKEN — run bootstrap-vps.sh (auto-generates it) or set it in .env}
       VAULT_WRITE_ENABLED: "true"

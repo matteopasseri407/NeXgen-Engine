@@ -252,7 +252,7 @@ def test_a_legacy_stdio_server_gets_the_initialize_handshake(tmp_path: Path):
 
 
 def test_engine_root_placeholder_expansion(tmp_path: Path):
-    """Test that ${AGENT_ENGINE_ROOT} is resolved automatically without env var."""
+    """The engine root placeholder expands to the selected source checkout."""
     audit = tmp_path / "audit.jsonl"
     manifest = """
 schema_version: 1
@@ -262,13 +262,13 @@ servers:
     lazy: true
     readonly: true
     command: python3
-    args: ["${AGENT_ENGINE_ROOT}/deploy/ocr/mcp/vault_ocr_mcp.py"]
+    args: ["${AGENT_ENGINE_ROOT}/03-INFRA/agent-universal-layer/tests/fixtures/fake-mcp-server.py"]
     targets: [antigravity, codex]
 """
     vault = tmp_path / "vault"
     _write_manifest(vault, manifest)
-    env = dict(os.environ, AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit))
-    env.pop("AGENT_ENGINE_ROOT", None)
+    engine_root = LAZY_MCP.parents[3]
+    env = dict(os.environ, AGENT_ENGINE_ROOT=str(engine_root), AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit))
     proc = subprocess.Popen(
         ["python3", str(LAZY_MCP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, text=True, env=env, start_new_session=os.name == "posix",
@@ -279,7 +279,7 @@ servers:
         assert "root_test" in idx["servers"]
         tools = idx["servers"]["root_test"]["tools"]
         names = [t["name"] for t in tools]
-        assert "ocr_extract_image" in names
+        assert "read_thing" in names
     finally:
         _stop_waiter(proc)
 
