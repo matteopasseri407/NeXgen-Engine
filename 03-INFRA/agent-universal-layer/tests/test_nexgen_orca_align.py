@@ -56,6 +56,17 @@ def _by_id(items):
     return {i["id"]: i for i in items}
 
 
+def test_computer_role_filter_uses_every_registry_role(world):
+    path = world.tmp_path / "vault" / "03-INFRA" / "agent-universal-layer" / "mcp" / "spaces.yaml"
+    path.write_text(
+        "spaces:\n  common:\n    title: Common\n    connector: vault-library\n    repo: common\n"
+        "    port: 8781\n    nodes: all\nroles:\n  sales:\n    spaces: {}\n"
+        "  reviewer:\n    spaces: {}\nnodes:\n  pc-1: [sales, reviewer]\n",
+        encoding="utf-8")
+
+    assert orca_wanted.computer_roles(world.tmp_path / "vault", "pc-1") == {"sales", "reviewer", "server"}
+
+
 @pytest.fixture
 def fleet(world, monkeypatch):
     monkeypatch.setattr(socket, "gethostname", lambda: "pc-1")

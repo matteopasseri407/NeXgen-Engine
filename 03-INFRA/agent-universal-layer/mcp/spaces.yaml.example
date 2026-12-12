@@ -34,6 +34,7 @@ roles:
     mcp: [vault-library]
     skills: [vault-save, vault-close]
 
-# Optional. Which role each computer has (the name it prints with `hostname`).
+# Optional. Which role(s) each computer has (the name it prints with `hostname`).
+# A single role can stay scalar; assign multiple as a list, for example [project-lead, auditor].
 nodes:
   design-1: project-lead

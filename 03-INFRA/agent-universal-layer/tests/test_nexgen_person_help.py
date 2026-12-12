@@ -130,6 +130,18 @@ def test_every_help_line_has_an_italian_translation():
     assert not missing, missing
 
 
+def test_multi_role_help_and_status_lines_are_translated():
+    i18n.set_language("en")
+    catalog = i18n._load_catalog("it")
+    assert {
+        "Add a role to a computer in the spaces registry",
+        "Optional role to remove; omit it to remove all roles",
+        "Remove one or all roles from a computer",
+        "The spaces registry gives '{computer}' the roles: {roles}",
+        "'{computer}' no longer has the role '{role}'.",
+    } <= catalog.keys()
+
+
 def test_the_italian_help_is_italian_from_the_first_line_to_the_last(capsys):
     text = _help(capsys, "--help", lang="it")
     assert "Allinea" in text

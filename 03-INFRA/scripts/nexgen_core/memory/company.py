@@ -100,7 +100,7 @@ def missing(vault: Path, computer: str, role: str) -> list[tuple[str, str]]:
         for name, present in ((row["address"], row["address_present"]), (row["token"], row["token_present"])):
             if row["space"] != COMMON_SPACE and not present:
                 found.append((name, f"nexgen secret set {name} --this-host"))
-    held = registry.role_of(computer)
-    if role and (held is None or held.name != role):
+    held = {item.name for item in registry.roles_of(computer)}
+    if role and role not in held:
         found.append((t("this computer's role '{role}'", role=role), f"nexgen role assign {computer} {role}"))
     return found

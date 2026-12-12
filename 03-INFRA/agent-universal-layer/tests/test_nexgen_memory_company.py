@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import socket
 
-from nexgen_core.memory import record, status
+from nexgen_core.memory import company, record, status
 from nexgen_core.spaces import load
 from nexgen_core.spaces.model import READ, WRITE
 from test_nexgen_memory_setup import REPO_ROOT, URL, _init, computer  # noqa: F401 - the fake computer fixture
@@ -19,6 +19,18 @@ def _registry_file(vault):
 
 def _persisted(monkeypatch):
     monkeypatch.setattr("nexgen_core.memory.machine_env.persist", lambda name, value, home=None: True)
+
+
+def test_missing_role_check_accepts_any_role_assigned_to_the_computer(computer):
+    path = _registry_file(computer)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"spaces:\n  common:\n    title: Common\n    connector: vault-library\n    repo: common\n"
+        f"    port: 8781\n    nodes: all\nroles:\n  first:\n    spaces: {{}}\n"
+        f"  second:\n    spaces: {{}}\nnodes:\n  {HOST}: [first, second]\n",
+        encoding="utf-8")
+
+    assert not any("computer's role" in what for what, _how in company.missing(computer, HOST, "second"))
 
 
 def test_it_writes_the_common_space_and_the_chosen_ones_for_this_computer(computer, capsys, monkeypatch):
