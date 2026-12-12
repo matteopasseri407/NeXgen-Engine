@@ -1,8 +1,8 @@
 """The optional night pass: agent CLIs first, then the Orca server, then a Dreaming proposal.
 
-One job: run the three duties in that order, keep one record of the attempt, and leave a
-readable answer for `nexgen nightly status` and the doctor. Off unless a person turns it on;
-`--check` looks without moving anything, and Dreaming always runs in proposal mode.
+One job: run the requested duties in order, keep one record of the attempt, and leave a
+readable answer for the doctor. `--check` looks without moving anything, and Dreaming always
+runs in proposal mode.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def state_path(home: Path | None = None, state_dir: Path | None = None) -> Path:
 
 
 def read(home: Path | None = None, state_dir: Path | None = None) -> dict:
-    """The record this machine keeps: the opt-in flag and the last attempt; empty when unreadable."""
+    """The record this machine keeps: the last attempt; empty when unreadable."""
     try:
         data = json.loads(state_path(home, state_dir).read_text(encoding="utf-8"))
     except (OSError, ValueError):  # nexgen: allow reason="no record is the ordinary first run, not a failure"
@@ -35,19 +35,6 @@ def read(home: Path | None = None, state_dir: Path | None = None) -> dict:
 
 def write(record: dict, home: Path | None = None, state_dir: Path | None = None) -> None:
     atomic_write_text(state_path(home, state_dir), json.dumps(record, indent=1, sort_keys=True) + "\n")
-
-
-def set_enabled(enabled: bool, home: Path | None = None, state_dir: Path | None = None) -> dict:
-    """Remember the person's choice without losing the last attempt."""
-    record = read(home, state_dir)
-    record["enabled"] = bool(enabled)
-    write(record, home, state_dir)
-    return record
-
-
-def status(home: Path | None = None, state_dir: Path | None = None) -> dict:
-    record = read(home, state_dir)
-    return {"enabled": bool(record.get("enabled")), "last": record.get("last")}
 
 
 def _run_dream(*, check: bool, home: Path, state_dir: Path, vault: Path) -> dict:
@@ -116,6 +103,7 @@ def run(*, check: bool = False, only: tuple[str, ...] = (), home: Path | None = 
     }
     if not check:
         record = read(home, state)
+        record.pop("enabled", None)
         record["last"] = payload
         try:
             write(record, home, state)

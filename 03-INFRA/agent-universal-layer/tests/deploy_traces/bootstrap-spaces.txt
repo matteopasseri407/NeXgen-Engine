@@ -8,19 +8,17 @@ sudo [ufw] [default] [deny] [incoming]
 sudo [ufw] [default] [allow] [outgoing]
 sudo [ufw] [--force] [enable]
 openssl [rand] [-hex] [32]
-docker [compose] [-f] [n8n/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
 --- stdout
 ==> Host firewall (ufw baseline)
   ufw enabled: deny incoming by default, OpenSSH allowed, outgoing allowed.
   This is a minimum baseline, not a substitute for per-service hardening.
-  generated N8N_ENCRYPTION_KEY in .env (auto, first run)
-==> n8n
+  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
+==> optional n8n skipped (set N8N_ENABLED=1 to install it)
 ==> vault-mcp runs one instance per memory space: update them with 'nexgen deploy vault-mcp'
   health: curl -s http://127.0.0.1:8788/healthz  (spaces/administration)
   health: curl -s http://127.0.0.1:8787/healthz  (spaces/common)
 
 Stacks up. Health checks:
-  n8n:        http://127.0.0.1:5678/healthz
   (or: docker compose -f <stack>/docker-compose.yml ps, once the
   per-service healthchecks above have had time to run)
 
@@ -33,8 +31,8 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 --- stderr
 --- .env
 N8N_MCP_TOKEN=
-VAULT_LIBRARY_TOKEN=keep
-N8N_ENCRYPTION_KEY=abababababababababababababababababababababababababababababababab
+VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+N8N_ENCRYPTION_KEY=
 TZ=UTC
 VAULT_MCP_UID=
 VAULT_MCP_GID=

@@ -94,6 +94,12 @@ def _trace(script: str, args: list[str], tmp_path: Path, *, extra_env=None, stdi
            without: tuple[str, ...] = (), prepare=None) -> str:
     env, root, _ = _sandbox(tmp_path, without)
     env.update(extra_env or {})
+    if os.name == "nt":
+        posix_tmp = f"/{tmp_path.drive[0].lower()}{tmp_path.as_posix()[2:]}"
+        env["TMPDIR"] = posix_tmp
+        bash_env = tmp_path / "bash-env.sh"
+        bash_env.write_text(f'export PATH="{posix_tmp}/bin:$PATH"\n', encoding="utf-8")
+        env["BASH_ENV"] = f"{posix_tmp}/bash-env.sh"
     if prepare:
         prepare(root, tmp_path)
     done = subprocess.run([BASH, (root / script).as_posix(), *args], env=env, input=stdin.encode(), cwd=tmp_path,
@@ -191,4 +197,5 @@ def test_the_commands_a_script_issues_stay_the_same(name, tmp_path):
     text = _trace(script, args, tmp_path, **scenario)
     if name == "bootstrap-fresh-template":
         assert text.startswith("exit: 0\n"), text[:600]
+        assert "docker [compose] [-f] [n8n/docker-compose.yml]" not in text
     _check(name, text)

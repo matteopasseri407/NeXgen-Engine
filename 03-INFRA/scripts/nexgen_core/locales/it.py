@@ -4307,6 +4307,8 @@ MESSAGES: dict[str, str] = {
     "The Vault remote refused the Dreaming commits.": "Il remoto del Vault ha rifiutato i commit di Dreaming.",
     "A Vault mirror refused the Dreaming commits.": "Una copia remota del Vault ha rifiutato i commit di Dreaming.",
     # --- Il passo notturno opzionale (nexgen_core/cli/nightly_cmds.py) ------
+    "Run the optional night pass": "Esegui il passaggio notturno opzionale",
+    "Run the night pass now": "Esegui ora il passaggio notturno",
     "The optional night pass: agent CLIs, the Orca server, a Dreaming proposal":
         "Il passo notturno opzionale: CLI degli agenti, server Orca, una proposta di Dreaming",
     "Turn the night pass on at 04:00 local time": "Accendi il passo notturno alle 04:00 ora locale",

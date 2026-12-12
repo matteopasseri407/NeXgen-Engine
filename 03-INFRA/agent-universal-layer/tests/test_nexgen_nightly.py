@@ -1,14 +1,14 @@
-"""The optional night pass: the order it runs, what it remembers, and how it is turned on.
+"""The optional night pass: its run order, record and remaining CLI options.
 
-Off by default. One command installs the timer, another removes it, and the doctor reads the
-last run so a failed or undone update is not silent. The model is never called here.
+The engine only runs the pass on request. The model is never called here.
 """
 from __future__ import annotations
 
+import argparse
 import json
-import subprocess
 
-from nexgen_core import nightly, nightly_schedule, scheduler
+from nexgen_core import nightly
+from nexgen_core.cli import nightly_cmds
 from nexgen_core.checks import nightly_checks
 from nexgen_core.report import Severity
 
@@ -45,6 +45,39 @@ def test_the_pass_runs_the_clis_then_orca_then_dreaming_and_keeps_the_result(tmp
     assert result["result"] == "ok"
     record = json.loads((tmp_path / "state" / "nightly.json").read_text(encoding="utf-8"))
     assert record["last"]["steps"]["orca"]["status"] == "updated"
+
+
+def test_a_run_drops_the_retired_scheduler_flag(tmp_path, monkeypatch):
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "nightly.json").write_text(json.dumps({"enabled": True}), encoding="utf-8")
+    _fake_steps(monkeypatch, [], {
+        "cli": {"result": "ok", "items": {}},
+        "orca": {"status": "up_to_date"},
+        "dream": {"status": "nothing"},
+    })
+
+    nightly.run(home=tmp_path, state_dir=state)
+
+    assert "enabled" not in json.loads((state / "nightly.json").read_text(encoding="utf-8"))
+
+
+def test_nightly_cli_keeps_run_options_and_removes_scheduler_verbs():
+    parser = argparse.ArgumentParser()
+    groups = parser.add_subparsers()
+    nightly_cmds.register(groups)
+
+    args = parser.parse_args(["nightly", "run", "--only", "cli", "--only", "dream", "--json"])
+
+    assert args.nightly_command == "run"
+    assert args.only == ["cli", "dream"] and args.json
+    for verb in ("on", "off", "status"):
+        try:
+            parser.parse_args(["nightly", verb])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError(f"nightly {verb} should no longer be registered")
 
 
 def test_a_dry_run_calls_nothing_that_changes_and_writes_no_record(tmp_path, monkeypatch):
@@ -103,67 +136,6 @@ def test_the_doctor_is_quiet_after_a_good_pass(tmp_path):
     }), encoding="utf-8")
 
     assert nightly_checks.check_nightly(state).severity is Severity.OK
-
-
-def test_the_nightly_units_name_a_command_the_cli_accepts(tmp_path, monkeypatch):
-    home = tmp_path / "home"
-    (home / ".local" / "bin").mkdir(parents=True)
-    (home / ".local" / "bin" / "nexgen").write_text("synthetic", encoding="utf-8")
-    monkeypatch.setattr(scheduler, "_host_mutations_disabled", lambda: False)
-    monkeypatch.setattr(nightly_schedule.sys, "platform", "linux")
-    monkeypatch.setattr(nightly_schedule.scheduler, "_resolve_cmd", lambda _name: "systemctl")
-    calls: list[list[str]] = []
-
-    def run(args, **_kwargs):
-        calls.append([str(word) for word in args])
-        return subprocess.CompletedProcess(args, 0, "", "")
-
-    monkeypatch.setattr(nightly_schedule.scheduler, "_run_external", run)
-
-    ok, message = nightly_schedule.enable(home=home, engine_root=tmp_path, vault_data=tmp_path, vault=tmp_path,
-                                          log=lambda _m: None)
-
-    assert ok, message
-    service = (home / ".config" / "systemd" / "user" / "nexgen-nightly.service").read_text(encoding="utf-8")
-    timer = (home / ".config" / "systemd" / "user" / "nexgen-nightly.timer").read_text(encoding="utf-8")
-    assert "nexgen nightly run" in service
-    assert "OnCalendar=*-*-* 04:00:00" in timer
-    assert any("enable" in call and "nexgen-nightly.timer" in call for call in calls)
-
-
-def test_turning_the_nightly_pass_off_removes_its_units(tmp_path, monkeypatch):
-    home = tmp_path / "home"
-    unit_dir = home / ".config" / "systemd" / "user"
-    unit_dir.mkdir(parents=True)
-    (unit_dir / "nexgen-nightly.service").write_text("synthetic", encoding="utf-8")
-    (unit_dir / "nexgen-nightly.timer").write_text("synthetic", encoding="utf-8")
-    monkeypatch.setattr(scheduler, "_host_mutations_disabled", lambda: False)
-    monkeypatch.setattr(nightly_schedule.sys, "platform", "linux")
-    monkeypatch.setattr(nightly_schedule.scheduler, "_resolve_cmd", lambda _name: "systemctl")
-    calls: list[list[str]] = []
-
-    def run(args, **_kwargs):
-        calls.append([str(word) for word in args])
-        return subprocess.CompletedProcess(args, 0, "", "")
-
-    monkeypatch.setattr(nightly_schedule.scheduler, "_run_external", run)
-
-    ok, _message = nightly_schedule.disable(home=home, log=lambda _m: None)
-
-    assert ok
-    assert not (unit_dir / "nexgen-nightly.timer").exists()
-    assert any("disable" in call for call in calls)
-
-
-def test_turning_the_pass_on_reports_an_unsupported_platform_without_pretending(tmp_path, monkeypatch):
-    monkeypatch.setattr(nightly_schedule.sys, "platform", "darwin")
-    monkeypatch.setattr(scheduler, "_host_mutations_disabled", lambda: False)
-
-    ok, message = nightly_schedule.enable(home=tmp_path, engine_root=tmp_path, vault_data=tmp_path,
-                                          vault=tmp_path, log=lambda _m: None)
-
-    assert ok is False
-    assert "Linux" in message and "Windows" in message
 
 
 def test_an_in_use_cli_is_not_a_problem_for_the_doctor(tmp_path):
