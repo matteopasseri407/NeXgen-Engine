@@ -77,9 +77,10 @@ http.server.HTTPServer(("127.0.0.1", PORT), H).serve_forever()
 
 
 @pytest.fixture(autouse=True)
-def _english():
-    """The assertions read the English text, whatever language the machine speaks."""
+def _english(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """The assertions read the English text, and the gate log lands in this test's own home."""
     i18n.set_language("en")
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "home"))
     yield
     i18n.set_language(None)
 
@@ -214,3 +215,92 @@ def test_a_second_answer_that_is_also_a_call_leaves_no_call_syntax(tmp_path: Pat
         server.close()
     assert _content(reply) == gate_chat.NO_ANSWER
     _no_call_syntax(_content(reply))
+
+
+def _gate_log(tmp_path: Path) -> str:
+    path = tmp_path / "home" / ".local" / "state" / "nexgen" / "local-lane" / "models" / "gate.log"
+    assert path.exists(), "the gate kept no log for an answer written as a call"
+    return path.read_text(encoding="utf-8")
+
+
+def test_the_raw_answer_written_as_a_call_is_kept_in_the_gate_log(tmp_path: Path) -> None:
+    """The next failure must be readable: the gate log holds the answer as the model wrote it."""
+    server = Server(tmp_path, [REAL])
+    try:
+        gate_chat.complete(server.port, {"messages": [{"role": "user", "content": "che versione?"}]}, Ping())
+    finally:
+        server.close()
+    log = _gate_log(tmp_path)
+    assert "written tool call, raw answer:" in log
+    assert "<function=orca orchestration reply --id msg_4b015a984451" in log
+    assert "rilasciata l''8 dicembre 2026" in log
+
+
+def test_the_raw_answer_in_the_log_stops_at_two_thousand_characters(tmp_path: Path) -> None:
+    long_call = ('<tool_call>{"name": "run_shell", "arguments": {"command": "'
+                 + "x" * 3000 + '"}}</tool_call>')
+    server = Server(tmp_path, [long_call, "plain words"])
+    try:
+        gate_chat.complete(server.port, {"messages": [{"role": "user", "content": "rispondi"}]}, Ping())
+    finally:
+        server.close()
+    log = _gate_log(tmp_path)
+    raw = log.split("written tool call, raw answer:\n", 1)[1].split("\n--- end written tool call", 1)[0]
+    assert raw == long_call[:2000]
+    assert len(raw) == gate_chat.LOG_CHARS
+
+
+def _command_call(command: str) -> str:
+    return ("<tool_call>\n<function=bash>\n<parameter=command>\n" + command
+            + "\n</parameter>\n</function>\n</tool_call>")
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("orca orchestration reply --id msg_1 --body 'Testo per la persona'", "Testo per la persona"),
+    ('orca orchestration reply --id msg_1 --text "Testo tra doppi apici"', "Testo tra doppi apici"),
+    ("orca orchestration reply --id msg_1 --message 'l''8 dicembre 2026'", "l'8 dicembre 2026"),
+])
+def test_the_words_inside_a_command_parameter_are_the_answer(tmp_path: Path, command: str,
+                                                             expected: str) -> None:
+    """The model often wraps the `orca ... --body ...` command in a bash/shell call."""
+    server = Server(tmp_path, [_command_call(command)])
+    try:
+        reply = gate_chat.complete(server.port, {"messages": [{"role": "user", "content": "rispondi"}]}, Ping())
+    finally:
+        server.close()
+    assert _content(reply) == expected
+    assert len(server.rounds()) == 1
+
+
+def test_a_body_inside_a_command_quoted_for_bash_lc_is_the_answer(tmp_path: Path) -> None:
+    call = ('<tool_call>\n<function=bash -lc "orca orchestration reply --id msg_1 '
+            '--body \'Testo dentro bash -lc\'">\n</function>\n</tool_call>')
+    server = Server(tmp_path, [call])
+    try:
+        reply = gate_chat.complete(server.port, {"messages": [{"role": "user", "content": "rispondi"}]}, Ping())
+    finally:
+        server.close()
+    assert _content(reply) == "Testo dentro bash -lc"
+
+
+def test_a_body_inside_a_json_command_is_the_answer(tmp_path: Path) -> None:
+    call = ('<tool_call>{"name": "bash", "arguments": {"command": '
+            '"orca orchestration reply --body \\"Testo dal JSON\\""}}</tool_call>')
+    server = Server(tmp_path, [call])
+    try:
+        reply = gate_chat.complete(server.port, {"messages": [{"role": "user", "content": "rispondi"}]}, Ping())
+    finally:
+        server.close()
+    assert _content(reply) == "Testo dal JSON"
+
+
+def test_the_second_answer_carrying_words_in_a_command_still_answers(tmp_path: Path) -> None:
+    """After the plain-words ask, a call with a body is better than "try again"."""
+    second = _command_call("orca orchestration reply --body 'Testo dalla seconda chiamata'")
+    server = Server(tmp_path, [UNKNOWN_WITHOUT_BODY, second])
+    try:
+        reply = gate_chat.complete(server.port, {"messages": [{"role": "user", "content": "rispondi"}]}, Ping())
+    finally:
+        server.close()
+    assert _content(reply) == "Testo dalla seconda chiamata"
+    assert len(server.rounds()) == 2

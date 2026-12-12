@@ -5,7 +5,8 @@ them (Qwen's `<tool_call><function=NAME>...` block, whole or broken, and the JSO
 `{"name": ..., "arguments": ...}` inside `<tool_call>`), so `gate_chat` can run the ones the
 gate offers and keep the rest out of the person's chat. A bot told to reply with `orca ...`
 commands has no shell: the model writes the command into its answer, and today the person
-sees it.
+sees it. The words for the person are read from a `body`/`text`/`message` argument, and from
+a `command` argument too, because the model often wraps the command in a `bash`/`shell` call.
 """
 from __future__ import annotations
 
@@ -28,6 +29,8 @@ WORD = re.compile(r"'((?:[^']|'')*)'|\"((?:[^\"]|\"\")*)\"|(\S+)")
 LEFTOVER = re.compile(r"<function\s*=[^\n]*|</?(?:tool_call|parameter|function)\b[^>]*>?", re.IGNORECASE)
 #: The parameter names that carry what the model meant to say to the person.
 PERSON_KEYS = ("body", "text", "message")
+#: The parameter that carries a shell command, with the words for the person inside it.
+COMMAND_KEYS = ("command",)
 
 
 @dataclass(frozen=True)
@@ -99,7 +102,8 @@ def _parse(block: str) -> TextCall:
         return TextCall("", {}, None)
     arguments: dict[str, object] = _cli_arguments(words[1:])
     arguments.update(_parameters(block))
-    return TextCall(words[0].strip("'\""), arguments, _person_in(arguments))
+    person = _person_in(arguments) or _nested_command_text(words[1:])
+    return TextCall(words[0].strip("'\""), arguments, person)
 
 
 def _json_call(block: str) -> TextCall | None:
@@ -124,11 +128,43 @@ def _json_call(block: str) -> TextCall | None:
 
 
 def _person_in(arguments: dict[str, object]) -> str | None:
-    """The words for the person inside a call's arguments, if it carries any."""
+    """The words for the person inside a call's arguments, even when they ride inside a command."""
+    said = _flags_text(arguments)
+    if said:
+        return said
+    for key in COMMAND_KEYS:
+        value = arguments.get(key)
+        if isinstance(value, str) and value.strip():
+            said = _flags_text(_command_arguments(value))
+            if said:
+                return said
+    return None
+
+
+def _flags_text(arguments: dict[str, object]) -> str | None:
+    """The first `body`, `text` or `message` argument that carries words."""
     for key in PERSON_KEYS:
         value = arguments.get(key)
         if isinstance(value, str) and value.strip():
             return value
+    return None
+
+
+def _command_arguments(command: str) -> dict[str, str]:
+    """The `--name value` pairs of a command a shell tool was asked to run, quotes and all."""
+    words = _words(command.strip())
+    if len(words) == 1 and words[0] and not words[0].startswith("--"):
+        words = _words(words[0])  # the whole command arrived inside one pair of quotes
+    return _cli_arguments(words)
+
+
+def _nested_command_text(words: list[str]) -> str | None:
+    """The words for the person inside a command quoted as an argument: `bash -lc "orca ... --body ..."`."""
+    for word in words:
+        if not word.startswith("-") and (" " in word or "\t" in word):
+            said = _flags_text(_command_arguments(word))
+            if said:
+                return said
     return None
 
 
