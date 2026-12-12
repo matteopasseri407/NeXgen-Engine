@@ -51,19 +51,23 @@ computers with `nexgen vault push`.
 
 ## Your agent CLIs and a headless Orca server
 
-The optional night pass updates the agent CLIs this computer runs: Claude Code, Codex, OpenCode and Gemini through
-their npm package, Antigravity through its own `agy update`. On Linux it also updates an Orca server installed under a
-systemd user unit. Each CLI is updated and then asked for `--version`; a CLI that no longer answers is put back on the
+The optional night command updates the agent CLIs this computer runs: Claude Code, Codex, OpenCode and Gemini through
+their npm package, Antigravity through its own `agy update`. The `--only orca` option also updates, when requested
+manually, an Orca server installed under a systemd user unit. Each CLI is updated and then asked for `--version`; a CLI that no longer answers is put back on the
 version it had, and a broken one never stops the others. An installation by Homebrew or by the CLI's own installer is
 reported with the command you run, and is not moved.
 
+Scheduling moves to an Orca automation. To update only the CLIs and prepare Dreaming proposals, create a daily
+automation with a bot and a low-cost model, for example:
+
 ```bash
-nexgen nightly on             # at 04:00 local time; off until you ask
-nexgen nightly status         # is it on, and how did the last run go
-nexgen nightly run --check    # look only: what would move, change nothing
-nexgen nightly run            # run it now
-nexgen nightly off
+orca automations create --name "NeXgen nightly update" --trigger daily --time 04:00 \
+  --bot <bot-name> --agent <agent> --model <low-cost-model> \
+  --prompt "Run nexgen nightly run --only cli --only dream --json. Report only if anything fails."
 ```
+
+To preview without changes, run `nexgen nightly run --check`; to run immediately, use
+`nexgen nightly run --only cli --only dream --json`.
 
 The pass runs in a fixed order: agent CLIs first, then the Orca server, then `nexgen vault dream --dry-run`, which
 only saves proposals. On Windows a CLI that is still running is left for the next night, because npm cannot replace a
@@ -73,9 +77,9 @@ dry run reports it as unverifiable instead of inventing a version. The Orca upda
 server does not report itself ready at the new version. The desktop app has its own updater and is never touched: no
 server unit, no update.
 
-The schedule uses what the engine already uses: systemd user units on Linux, a hidden scheduled task on Windows.
-macOS has neither, and `nexgen nightly on` says so: run `nexgen nightly run` from your own scheduler there. The last
-run is kept in the engine state, and `nexgen doctor` shows a warning with one command when it failed or went back.
+The `--only orca` pass remains available for a manual server update; leave it out of the Orca automation so its
+scheduler does not update the server it depends on. The last run is kept in engine state, and `nexgen doctor` shows a
+warning with a command when it failed or went back.
 
 ## Going back
 

@@ -54,19 +54,23 @@ altri computer con `nexgen vault push`.
 
 ## Le CLI degli agenti e un server Orca senza schermo
 
-Il passo notturno opzionale aggiorna le CLI degli agenti presenti su questo computer: Claude Code, Codex, OpenCode e
-Gemini attraverso il loro pacchetto npm, Antigravity con il suo `agy update`. Su Linux aggiorna anche un server Orca
-installato sotto una unità systemd utente. Ogni CLI viene aggiornata e poi interrogata con `--version`; una CLI che
+Il comando notturno opzionale aggiorna le CLI degli agenti presenti su questo computer: Claude Code, Codex, OpenCode e
+Gemini attraverso il loro pacchetto npm, Antigravity con il suo `agy update`. L'opzione `--only orca` aggiorna anche,
+quando richiesta a mano, un server Orca installato sotto una unità systemd utente. Ogni CLI viene aggiornata e poi interrogata con `--version`; una CLI che
 non risponde più torna alla versione che aveva, e una rotta non ferma le altre. Un'installazione fatta con Homebrew o
 con l'installer della CLI viene solo indicata con il comando da lanciare, e non viene mossa.
 
+La pianificazione passa a un'automazione Orca. Per aggiornare solo le CLI e preparare proposte Dreaming, crea
+un'automazione giornaliera con un bot e un modello economico, per esempio:
+
 ```bash
-nexgen nightly on             # alle 04:00 ora locale; spento finché non lo chiedi
-nexgen nightly status         # è acceso, e com'è andata l'ultima corsa
-nexgen nightly run --check    # guarda soltanto: cosa si muoverebbe, non cambia niente
-nexgen nightly run            # eseguilo adesso
-nexgen nightly off
+orca automations create --name "Aggiornamento notturno NeXgen" --trigger daily --time 04:00 \
+  --bot <nome-bot> --agent <agente> --model <modello-economico> \
+  --prompt "Esegui nexgen nightly run --only cli --only dream --json. Riferisci solo se qualcosa fallisce."
 ```
+
+Per provare senza cambiare nulla usa `nexgen nightly run --check`; per l'esecuzione immediata usa
+`nexgen nightly run --only cli --only dream --json`.
 
 Il passo segue un ordine fisso: prima le CLI degli agenti, poi il server Orca, poi `nexgen vault dream --dry-run`, che
 salva solo proposte. Su Windows una CLI ancora in esecuzione viene lasciata alla notte successiva, perché npm non può
@@ -76,10 +80,9 @@ L'aggiornamento di Orca scarica il pacchetto server pubblicato di `stablyai/orca
 e rimette quella precedente quando il server nuovo non si dichiara pronto alla versione nuova. L'app desktop ha il suo
 aggiornatore e non viene toccata: nessuna unità server, nessun aggiornamento.
 
-La pianificazione usa ciò che il motore già usa: unità systemd dell'utente su Linux, un'attività pianificata nascosta
-su Windows. macOS non ha né l'una né l'altra, e `nexgen nightly on` lo dice: lì lancia `nexgen nightly run` dal tuo
-programma di pianificazione. L'ultima corsa resta nello stato del motore, e `nexgen doctor` mostra un avviso con un
-solo comando quando è fallita o è tornata indietro.
+Il passaggio `--only orca` resta disponibile per l'aggiornamento manuale del server Orca; non includerlo
+nell'automazione Orca, perché il pianificatore non deve aggiornare il server da cui dipende. L'ultima corsa resta
+nello stato del motore, e `nexgen doctor` mostra un avviso con un comando quando è fallita o è tornata indietro.
 
 ## Tornare indietro
 
