@@ -12,10 +12,10 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core.jsonc import parse_jsonc  # noqa: E402
-from nexgen_core.mcp_render.format_registry import MCP_FORMATS  # noqa: E402
 from nexgen_core.mcp_render.dsh_profiles import load_yaml  # noqa: E402
 from nexgen_core.paths import dsh_profile_patch  # noqa: E402
 from nexgen_core.renderer import McpRenderer  # noqa: E402
+from test_nexgen_mcp_format_registry_data import MCP_FORMATS  # noqa: E402
 
 MANIFEST = """schema_version: 1
 retired_servers: []
