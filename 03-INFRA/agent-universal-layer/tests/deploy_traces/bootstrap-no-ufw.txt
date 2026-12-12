@@ -2,7 +2,6 @@ exit: 0
 --- calls
 docker [compose] [version]
 openssl [rand] [-hex] [32]
-openssl [rand] [-hex] [32]
 docker [compose] [-f] [n8n/docker-compose.yml] [--env-file] [.env] [up] [-d] [--build]
 id [-u]
 id [-g]
@@ -26,7 +25,6 @@ WARNING: ufw not found -- skipping host firewall setup.
   Install ufw (e.g. 'apt-get install ufw' on Debian/Ubuntu) and
   re-run this script, or configure an equivalent firewall by hand.
   generated N8N_ENCRYPTION_KEY in .env (auto, first run)
-  generated VAULT_LIBRARY_TOKEN in .env (auto, first run)
 ==> n8n
 ==> vault-mcp
   initialized bare repo: <TMP>/vault.git (branch main)
@@ -53,7 +51,7 @@ Backup / restore / rollback: see ./backup-restore.sh --help and the
 --- stderr
 --- .env
 N8N_MCP_TOKEN=
-VAULT_LIBRARY_TOKEN=abababababababababababababababababababababababababababababababab
+VAULT_LIBRARY_TOKEN=keep
 N8N_ENCRYPTION_KEY=abababababababababababababababababababababababababababababababab
 TZ=UTC
 VAULT_MCP_UID=1000
