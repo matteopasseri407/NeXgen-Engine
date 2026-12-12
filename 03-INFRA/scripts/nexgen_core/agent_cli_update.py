@@ -136,18 +136,10 @@ def _running_processes() -> list:
         return []
 
 
-def _under(path: str, root: str) -> bool:
-    """Whether a process path is the program or package itself: names alone are not enough."""
-    left = os.path.normcase(os.path.realpath(path))
-    right = os.path.normcase(os.path.realpath(root))
-    return left == right or left.startswith(right + os.sep)
-
-
 def _in_use(installed: dict, processes: list) -> bool:
     """Whether a process is using this CLI's own executable or package folder."""
     roots = [value for value in (installed.get("binary"), installed.get("package_root")) if value]
-    return any(_under(path, root) for process in processes for path in getattr(process, "paths", ())
-               for root in roots)
+    return any(folder_users.using(Path(root), processes) for root in roots)
 
 
 def in_use_decision(installed: dict, *, windows: bool, processes: list) -> tuple[bool, bool]:
