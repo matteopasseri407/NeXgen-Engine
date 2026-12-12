@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+import urllib.error
 import urllib.request
 
 from nexgen_local.gate_mcp import McpTools
@@ -16,6 +17,18 @@ from nexgen_local.gate_mcp import McpTools
 #: How many tool rounds one turn may take before the model is asked to answer without.
 MAX_ROUNDS = 4
 CHAT_TIMEOUT = 3600.0
+#: What a server says when the conversation does not fit the model's context window.
+CONTEXT_MARKERS = ("exceeds the available context size", "maximum context length", "context length exceeded")
+
+
+class ContextTooLong(Exception):
+    """The server refused the request because the conversation does not fit its context window."""
+
+
+def context_too_long(detail: str) -> bool:
+    """Whether a server's own error says the request does not fit the context window."""
+    lowered = detail.lower()
+    return any(marker in lowered for marker in CONTEXT_MARKERS)
 
 
 def _post(port: int, payload: dict, timeout: float) -> dict:
@@ -27,8 +40,14 @@ def _post(port: int, payload: dict, timeout: float) -> dict:
         method="POST",
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(request, timeout=timeout) as reply:
-        return json.loads(reply.read().decode("utf-8", "replace"))
+    try:
+        with opener.open(request, timeout=timeout) as reply:
+            return json.loads(reply.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")
+        if context_too_long(detail):
+            raise ContextTooLong(detail) from exc
+        raise
 
 
 def _arguments(call: dict) -> dict:

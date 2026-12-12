@@ -2,6 +2,7 @@
 # Or let the engine write an entry: nexgen local add <name> --model <file.gguf>
 # Every command is a LIST of arguments: nothing here is ever passed to a shell.
 gpu_vram_gb: 12                          # optional: the video memory models may use (else asked to nvidia-smi)
+game_processes: [forzahorizon6]          # optional: a program running here means the gate waits (default: this one)
 models:
   - name: qwen-small                     # what `nexgen local use <name>` takes
     engine: llama.cpp                    # the engine writes the llama-server command itself
@@ -10,7 +11,7 @@ models:
     port: 8081
     ctx: 32768                           # optional
     gpu_layers: 99                       # optional
-    vram_gb: 6                           # optional: needed for two models to run together
+    vram_gb: 6                           # optional: what it needs on the card (gate guard and two together)
     preset: qwen4                        # where the values below came from; change them freely
     sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0, repeat_penalty: 1.0, presence_penalty: 0.0}
     args: []                             # optional: extra llama-server arguments

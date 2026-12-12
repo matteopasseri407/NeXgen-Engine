@@ -32,6 +32,8 @@ MAX_START_TIMEOUT = 900
 #: The gate every request passes through: how long a model stays up without one, when the entry does not say.
 DEFAULT_IDLE_MINUTES = 15
 MAX_IDLE_MINUTES = 1440
+#: Programs whose presence means a game owns the card: the gate never starts a model behind one.
+DEFAULT_GAME_PROCESSES = ("forzahorizon6",)
 #: The engines that are programs of their own, with their own settings and their own chat: no CLI gets them,
 #: except OpenCode when the entry declares `chat: opencode-adapter`.
 OWN_PROGRAMS = {strata_engine.ENGINE: strata_engine, unsloth_engine.ENGINE: unsloth_engine}
@@ -93,6 +95,8 @@ class ModelSpec:
     start_timeout: int
     port: int = 0
     vram_gb: float | None = None
+    #: Programs that mean the card is busy with a game (the file's top-level `game_processes`).
+    game_processes: tuple[str, ...] = ()
     #: Set only for a model the engine knows how to serve (`llama_cpp`, `strata_engine`, `unsloth_engine`).
     engine: str = ""
     program: str = ""
@@ -132,9 +136,10 @@ def load_models(path: Path | None = None) -> list[ModelSpec]:
     rows = document.get("models") if isinstance(document, dict) else None
     if not isinstance(rows, list):
         raise _invalid(t("`models` must be a list of models"))
+    games = _game_processes(document)
     specs: list[ModelSpec] = []
     for index, row in enumerate(rows, 1):
-        spec = _parse(row, index)
+        spec = _parse(row, index, games)
         if any(spec.name == seen.name for seen in specs):
             raise _invalid(t("Model '{name}' is declared twice", name=spec.name))
         specs.append(spec)
@@ -191,7 +196,15 @@ def _gigabytes(value: object, field: str) -> float | None:
     return float(value)
 
 
-def _parse(row: object, index: int) -> ModelSpec:
+def _game_processes(document: object) -> tuple[str, ...]:
+    """The programs that mean a game owns the card, from the file's top level; the default when absent."""
+    value = document.get("game_processes", list(DEFAULT_GAME_PROCESSES)) if isinstance(document, dict) else None
+    if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+        raise _invalid(t("`game_processes` must be a list of program names"))
+    return tuple(item.strip() for item in value)
+
+
+def _parse(row: object, index: int, games: tuple[str, ...]) -> ModelSpec:
     """One declared model: served by llama.cpp when it names an `engine`, else by the person's own commands."""
     if not isinstance(row, dict):
         raise _invalid(t("Model #{index} must be a mapping with name, start, health and opencode_model", index=index))
@@ -204,7 +217,7 @@ def _parse(row: object, index: int) -> ModelSpec:
     gate = _gate(row.get("gate"), name)
     row = {key: value for key, value in row.items() if key != "gate"}  # the gate is read here, not by each engine
     common = {"name": name, "note": note.strip(), "start_timeout": _timeout(row, name),
-              "vram_gb": _gigabytes(row.get("vram_gb"), "vram_gb"), "gate": gate}
+              "vram_gb": _gigabytes(row.get("vram_gb"), "vram_gb"), "gate": gate, "game_processes": games}
     return _served_by_engine(row, name, common) if "engine" in row else _own_commands(row, name, common)
 
 

@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- The local model gate no longer starts a model while the video card is busy with a game or has less free memory than the model needs: it answers HTTP 503 (`card_busy`, "scheda video occupata, riprova più tardi") at once and queues nothing. The free memory comes from `nvidia-smi`; the games are the file's top-level `game_processes` (default `forzahorizon6`), and a missing or failing query never blocks.
+- When the model's server refuses a conversation longer than its context, the gate returns HTTP 400 `context_length_exceeded` with "la conversazione è troppo lunga per il modello locale, apri una chat nuova", sends the request once and does not retry.
+- Switching between two gated models still works: the game check runs before anything else, then the other model is stopped, and only then does the gate wait up to ten seconds for its video memory. A refusal for a game leaves the running model alone.
+
 ## [4.1.13] - 2026-12-11
 
 ### Changed
