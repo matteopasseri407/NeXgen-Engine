@@ -585,6 +585,8 @@ MESSAGES: dict[str, str] = {
     'rerun without --check to create it': 'rilancia senza --check per crearla',
     'the clone looks incomplete: double-check you cloned the whole repository': 'il clone sembra incompleto: ricontrolla di aver clonato tutto il repository',
     '{count} commands installed in ~/.local/bin': '{count} comandi installati in ~/.local/bin',
+    'To use nexgen in a new shell, add this line to {config}: {command}':
+        'Per usare nexgen in una nuova shell, aggiungi questa riga a {config}: {command}',
     'commands not installed ({error})': 'comandi non installati ({error})',
     'How many CLIs will you use?': 'Quante CLI userai?',
     'How many machines do you want kept in sync?': 'Quante macchine vuoi tenere allineate?',
@@ -1870,6 +1872,8 @@ MESSAGES: dict[str, str] = {
         "Prima serve Orca.",
     "Install Orca from https://orca.dev and open it once":
         "Installa Orca da https://orca.dev e aprilo una volta",
+    "Install Orca from https://orca.dev and open it once, or run `orca-ide serve` on a headless Linux server":
+        "Installa Orca da https://orca.dev e aprilo una volta, oppure avvia `orca-ide serve` su un server Linux senza schermo",
     "Orca {version}":
         "Orca {version}",
     "This install carries no Orca plugin folder.":

@@ -39,6 +39,10 @@ nexgen orca plan     # i passi che preparano Orca qui
 Poi scrivi al tuo bot in Orca. Il bot esiste solo dopo che premi **Crea** sulla sua scheda in Orca. `nexgen init --yes` non chiede niente e tiene la memoria su questo computer.
 La memoria può anche stare su un tuo server, o essere condivisa da un'azienda: le tre forme, e gli altri modi di installare, sono in [docs/it/first-start.md](docs/it/first-start.md).
 
+Su Linux pulito servono Git e Python 3.11 o più recente. L'installer richiede anche il supporto Python `venv`; su Ubuntu installalo con `sudo apt install git python3 python3-venv`. `curl` non serve per i passaggi di clonazione e installazione qui sopra (si usa solo con il comando facoltativo per installare `uv` quando manca Python). Node.js/npm sono facoltativi e servono solo per i connettori MCP o le skill installati tramite `npx`.
+
+L'installer mette i comandi in `~/.local/bin`. Se la cartella non è nel `PATH`, stampa la riga esatta per la shell in uso; aggiungila al file di avvio indicato e apri una shell nuova. L'installer non modifica i file della shell. Su un computer senza schermo, avvia Orca come server remoto con `orca-ide serve`; consulta la [guida ai server remoti di Orca](https://orca.dev/docs/remote-servers).
+
 ## Tre cose da sapere
 
 1. **Scrivi al tuo bot.** Di' cosa vuoi con parole tue. Il bot lancia i comandi del motore e risponde in poche righe.
@@ -63,7 +67,7 @@ Li lancia il tuo bot. Puoi lanciarli anche tu.
 | Usare un modello che gira su questo computer | `nexgen local status`, `nexgen local use` |
 | Passare le tue note agli altri computer | `nexgen vault push` |
 
-`--dry-run` mostra senza cambiare niente, `--yes` non fa domande, `--json` serve a un bot. Aggiungi `--help` a ogni comando.
+`--dry-run` mostra senza cambiare niente e `--json` serve a un bot. `--yes` dipende dal comando: usalo con `nexgen init`, `nexgen update`, `nexgen vault quarantine --delete` o `nexgen vault groom apply` solo se l'help del comando lo indica. Non è un'opzione generale. Aggiungi `--help` a ogni comando.
 
 ## Guide
 
