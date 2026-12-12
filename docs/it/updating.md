@@ -71,6 +71,7 @@ nexgen nightly off
 Il passo segue un ordine fisso: prima le CLI degli agenti, poi il server Orca, poi `nexgen vault dream --dry-run`, che
 salva solo proposte. Su Windows una CLI ancora in esecuzione viene lasciata alla notte successiva, perché npm non può
 sostituire un file che Windows tiene aperto; su Linux e macOS viene aggiornata lo stesso e la riga dice che era in uso.
+Antigravity si aggiorna da sé, quindi in sola prova è «non verificabile» invece di inventare una versione.
 L'aggiornamento di Orca scarica il pacchetto server pubblicato di `stablyai/orca`, controlla lo sha256, riavvia l'unità
 e rimette quella precedente quando il server nuovo non si dichiara pronto alla versione nuova. L'app desktop ha il suo
 aggiornatore e non viene toccata: nessuna unità server, nessun aggiornamento.

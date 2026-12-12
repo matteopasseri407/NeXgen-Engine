@@ -89,8 +89,8 @@ def _cli_lines(step: dict) -> list[str]:
         line = f"  {name}: {item.get('status', '?')}"
         offered = item.get("latest") if item.get("status") in ("would_update", "in_use") else None
         after = offered or item.get("after")
-        if item.get("before") or after:
-            line += f" ({item.get('before')} -> {after})"
+        if item.get("before") and after and item["before"] != after:
+            line += f" ({item['before']} -> {after})"
         if item.get("why"):
             line += f": {item['why']}"
         lines.append(line)

@@ -211,8 +211,6 @@ def _npm_item(spec: CliSpec, npm: str, installed: dict, *, check: bool, runner: 
         return item
     if before == latest:
         item["status"] = "up_to_date"
-        if used:
-            item["why"] = t("in use now; the running copy keeps the old file")
         return item
     if check:
         item["status"] = "would_update"
@@ -251,10 +249,9 @@ def _self_update_item(spec: CliSpec, installed: dict, *, check: bool, runner: Ru
     _answered, before, _why = _answers(spec, runner)
     used, wait = in_use_decision(installed, windows=windows, processes=processes)
     item = {"installed": True, "method": "native", "before": before, "latest": None, "after": before,
-            "status": UNKNOWN, "command": spec.command, "in_use": used,
-            "why": t("this CLI updates itself; no dry check of the latest version is possible")}
+            "status": UNKNOWN, "command": spec.command, "in_use": used, "why": ""}
     if check:
-        item["status"] = "would_update"
+        item.update(status="unverifiable", why=t("not verifiable, it updates itself at the next night"))
         return item
     if wait:
         item.update(status=IN_USE, why=t("in use, retrying next night"))
@@ -270,7 +267,7 @@ def _self_update_item(spec: CliSpec, installed: dict, *, check: bool, runner: Ru
     item["after"] = after or before
     if code == 0 and answered_after:
         item["status"] = "updated" if after != before else "up_to_date"
-        if used:
+        if used and item["status"] == "updated":
             item["why"] = t("in use now; the running copy keeps the old file")
         backup.unlink(missing_ok=True)
         return item

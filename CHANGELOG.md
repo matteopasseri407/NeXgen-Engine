@@ -16,7 +16,7 @@ of any engine release.
 
 ### Fixed
 
-- The night pass no longer breaks a CLI that is running on Windows. It reads the process table, matches the CLI's executable or npm package folder (never the name alone), leaves a running CLI for the next night with `in_use`, and still updates it on Linux and macOS, where the running process keeps the old file; the line says it was in use. A failed install whose rollback also fails is reported as broken, and the doctor names the `npm install -g <package>@<version>` command that puts the previous version back. A dry run now prints the installed version and the version npm offers, instead of the same version twice.
+- The night pass no longer breaks a CLI that is running on Windows. It reads the process table, matches the CLI's executable or npm package folder (never the name alone), leaves a running CLI for the next night with `in_use`, and still updates it on Linux and macOS, where the running process keeps the old file; the line says it was in use. A failed install whose rollback also fails is reported as broken, and the doctor names the `npm install -g <package>@<version>` command that puts the previous version back. A dry run now prints the installed version and the version npm offers, instead of the same version twice; an already current CLI says only `up_to_date`, without a repeated arrow or an in-use note, and Antigravity in a dry run is `unverifiable` with "not verifiable, it updates itself at the next night" because its own updater alone knows the next version.
 
 ## [4.1.14] - 2026-12-12
 

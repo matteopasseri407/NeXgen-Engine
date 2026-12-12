@@ -4313,6 +4313,7 @@ MESSAGES: dict[str, str] = {
     # --- Una CLI in uso (nexgen_core/agent_cli_update.py) -------------------
     "in use, retrying next night": "in uso, riprovo la prossima notte",
     "in use now; the running copy keeps the old file": "in uso adesso; la copia in esecuzione tiene il file vecchio",
+    "not verifiable, it updates itself at the next night": "non verificabile, si aggiorna da sé alla prossima notte",
     "Run '{command}' to put the version that worked back, then 'nexgen nightly run --only cli'.":
         "Lancia '{command}' per rimettere la versione che funzionava, poi 'nexgen nightly run --only cli'.",
 }

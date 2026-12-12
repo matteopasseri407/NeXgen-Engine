@@ -319,3 +319,56 @@ def test_the_in_use_line_has_an_italian_translation():
         assert i18n.t("in use, retrying next night") == "in uso, riprovo la prossima notte"
     finally:
         i18n.set_language(None)
+
+
+def test_an_in_use_cli_already_current_is_just_up_to_date(monkeypatch, tmp_path):
+    from nexgen_core import folder_users
+    from nexgen_core.cli import nightly_cmds
+
+    root, script = _package_under(tmp_path)
+    monkeypatch.setattr(agent_cli_update, "_which",
+                        _which({"codex": "/usr/bin/codex", "npm": "/usr/bin/npm"}))
+    installed = {"version": "0.175.1"}
+
+    result = agent_cli_update.run(
+        only=("codex",), runner=_npm_codex_answers(root, installed), windows=False,
+        processes=[folder_users.Process(1, "node", (str(script),))])
+
+    item = result["items"]["codex"]
+    assert item["status"] == "up_to_date"
+    assert item["why"] == ""
+    line = nightly_cmds._cli_lines({"items": {"codex": item}})[0]
+    assert "->" not in line and "in use" not in line
+
+
+def test_a_dry_run_for_a_self_updating_cli_says_it_cannot_check(monkeypatch, tmp_path):
+    from nexgen_core.cli import nightly_cmds
+
+    binary = tmp_path / "agy"
+    binary.write_text("binary", encoding="utf-8")
+    monkeypatch.setattr(agent_cli_update, "_which", _which({"agy": str(binary)}))
+
+    def call(argv, *, timeout=60, clean_home=False):
+        return (0, "1.5.28") if " ".join(str(word) for word in argv).endswith("--version") else (1, "")
+
+    result = agent_cli_update.run(only=("antigravity",), check=True, runner=call,
+                                  windows=False, processes=[])
+
+    item = result["items"]["antigravity"]
+    assert item["status"] == "unverifiable"
+    assert item["latest"] is None
+    assert "not verifiable" in item["why"]
+    line = nightly_cmds._cli_lines({"items": {"antigravity": item}})[0]
+    assert "->" not in line
+    assert "not verifiable" in line
+
+
+def test_the_unverifiable_line_has_an_italian_translation():
+    from nexgen_core import i18n
+
+    i18n.set_language("it")
+    try:
+        assert i18n.t("not verifiable, it updates itself at the next night") == \
+            "non verificabile, si aggiorna da sé alla prossima notte"
+    finally:
+        i18n.set_language(None)
