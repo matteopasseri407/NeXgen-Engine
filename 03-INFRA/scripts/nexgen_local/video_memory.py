@@ -14,6 +14,7 @@ import csv
 import os
 import shutil
 import subprocess
+import time
 
 from nexgen_core.processes import no_window_kwargs
 
@@ -22,6 +23,8 @@ from .models_config import ModelsConfigError, ModelSpec, card_vram
 DETECT_SECONDS = 15
 #: What a model needs when its entry does not say: a sizeable local model plus its context.
 DEFAULT_NEED_GB = 8.0
+#: How long a start waits for the sibling it just stopped to give its memory back.
+MEMORY_WAIT_SECONDS = 10.0
 
 
 def _ask(query: str) -> str | None:
@@ -120,19 +123,26 @@ def game_running(names: tuple[str, ...] | list[str]) -> str | None:
     return next((name for name in wanted if _image(name) in running), None)
 
 
-def busy(need_gb: float, games: tuple[str, ...] | list[str]) -> str | None:
-    """Why starting a model that needs `need_gb` now would fight for the card, or None when it may start.
+def wait_for_memory(need_gb: float, seconds: float | None = None) -> str | None:
+    """Wait up to `seconds` for the card to free `need_gb`; None when it does, or the card cannot be asked.
 
-    The free-memory rule applies only when the need fits the whole card: a default larger than the card
-    would otherwise refuse every start on a small machine. The detail is for the gate's log, not for the
-    person: the refusal itself is one short sentence."""
-    memory = memory_gb()
-    if memory is not None:
+    A sibling the gate just stopped takes a moment to return its memory, so the first look is not the
+    answer. The free-memory rule applies only when the need fits the whole card: a default larger than the
+    card would otherwise refuse every start on a small machine. The detail is for the gate's log, not for
+    the person: the refusal itself is one short sentence."""
+    deadline = time.monotonic() + (MEMORY_WAIT_SECONDS if seconds is None else seconds)
+    while True:
+        memory = memory_gb()
+        if memory is None:
+            return None
         free, total = memory
-        if total >= need_gb and free < need_gb:
-            return f"{free} GB free, {need_gb:g} GB needed"
-    found = game_running(games)
-    return f"{found} is running" if found else None
+        if total < need_gb or free >= need_gb:
+            return None
+        reason = f"{free} GB free, {need_gb:g} GB needed"
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return reason
+        time.sleep(min(0.5, remaining))
 
 
 def fits(specs: list[ModelSpec]) -> bool:

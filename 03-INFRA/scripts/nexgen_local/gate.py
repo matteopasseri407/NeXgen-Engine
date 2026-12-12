@@ -160,14 +160,19 @@ class GateModel:
         with self.lock:
             if model_slot.probe(self.spec):
                 return
-            reason = video_memory.busy(self.spec.vram_gb or video_memory.DEFAULT_NEED_GB, self.spec.game_processes)
-            if reason:
-                print(f"{self.spec.name}: not started, the video card is busy ({reason})", flush=True)
+            game = video_memory.game_running(self.spec.game_processes)
+            if game:
+                print(f"{self.spec.name}: not started, the video card is busy ({game} is running)", flush=True)
                 raise CardBusy(t("The video card is busy: try again later"))
             for other in self.siblings:
                 if model_slot.probe(other):
                     model_slot.stop_named(self.specs, other.name)
                     mark_stopped(other.name)
+            # The sibling just stopped takes a moment to give its video memory back.
+            reason = video_memory.wait_for_memory(self.spec.vram_gb or video_memory.DEFAULT_NEED_GB)
+            if reason:
+                print(f"{self.spec.name}: not started, the video card is busy ({reason})", flush=True)
+                raise CardBusy(t("The video card is busy: try again later"))
             outcome = model_slot.use(self.specs, self.spec.name, self.idle_minutes, force=True)
             if not outcome.payload.get("ok"):
                 raise GateError(str(outcome.payload.get("message") or t("{name} could not be started", name=self.spec.name)))

@@ -60,25 +60,36 @@ def test_two_cards_are_added_together(monkeypatch) -> None:
 def test_no_nvidia_smi_means_no_block(monkeypatch) -> None:
     _smi(monkeypatch, "", found=None)
     assert video_memory.free_gb() is None
-    assert video_memory.busy(10, ("forzahorizon6",)) is None
+    assert video_memory.wait_for_memory(10, seconds=0) is None
 
 
 def test_a_failing_nvidia_smi_means_no_block(monkeypatch) -> None:
     _smi(monkeypatch, OSError("no driver"))
     assert video_memory.free_gb() is None
-    assert video_memory.busy(10, ()) is None
+    assert video_memory.wait_for_memory(10, seconds=0) is None
 
 
 def test_little_free_memory_is_a_reason_not_to_start(monkeypatch) -> None:
     _smi(monkeypatch, "9000, 12288\n")  # 3.2 GB free
-    assert video_memory.busy(8, ()) == "3.21 GB free, 8 GB needed"
-    assert video_memory.busy(2, ()) is None
+    assert video_memory.wait_for_memory(8, seconds=0) == "3.21 GB free, 8 GB needed"
+    assert video_memory.wait_for_memory(2, seconds=0) is None
 
 
 def test_a_need_larger_than_the_whole_card_does_not_block(monkeypatch) -> None:
     """The 8 GB default must not refuse every start on a 6 GB card: the declaration is what checks the fit."""
     _smi(monkeypatch, "1024, 6144\n")
-    assert video_memory.busy(8, ()) is None
+    assert video_memory.wait_for_memory(8, seconds=0) is None
+
+
+def test_the_wait_gives_a_stopped_sibling_time_to_free_its_memory(monkeypatch) -> None:
+    answers = iter([(2.0, 12.0), (4.0, 12.0), (9.0, 12.0)])
+    monkeypatch.setattr(video_memory, "memory_gb", lambda: next(answers, (9.0, 12.0)))
+    assert video_memory.wait_for_memory(8, seconds=5) is None
+
+
+def test_the_wait_still_refuses_when_the_memory_never_frees(monkeypatch) -> None:
+    monkeypatch.setattr(video_memory, "memory_gb", lambda: (2.0, 12.0))
+    assert video_memory.wait_for_memory(8, seconds=0.2) == "2.0 GB free, 8 GB needed"
 
 
 # --- the games the person named ------------------------------------------------------------------------
@@ -87,14 +98,14 @@ def test_a_need_larger_than_the_whole_card_does_not_block(monkeypatch) -> None:
 def test_a_named_game_running_is_a_reason_not_to_start(monkeypatch) -> None:
     monkeypatch.setattr(video_memory, "memory_gb", lambda: None)
     monkeypatch.setattr(video_memory, "_running_images", lambda: {"forzahorizon6", "explorer"})
-    assert video_memory.busy(8, ("ForzaHorizon6.exe",)) == "ForzaHorizon6.exe is running"
-    assert video_memory.busy(8, ("another-game",)) is None
+    assert video_memory.game_running(("ForzaHorizon6.exe",)) == "ForzaHorizon6.exe"
+    assert video_memory.game_running(("another-game",)) is None
 
 
 def test_an_unreadable_process_list_blocks_nothing(monkeypatch) -> None:
     monkeypatch.setattr(video_memory, "memory_gb", lambda: None)
     monkeypatch.setattr(video_memory, "_running_images", lambda: None)
-    assert video_memory.busy(8, ("forzahorizon6",)) is None
+    assert video_memory.game_running(("forzahorizon6",)) is None
 
 
 def test_the_running_programs_are_read_from_the_system_table(monkeypatch) -> None:

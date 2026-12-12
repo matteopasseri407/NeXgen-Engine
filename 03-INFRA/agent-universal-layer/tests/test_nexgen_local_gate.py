@@ -420,7 +420,8 @@ def test_a_request_is_refused_while_a_game_owns_the_card_and_nothing_is_queued(b
 def test_a_request_is_refused_when_the_free_video_memory_is_below_the_need(box: Box, monkeypatch) -> None:
     box.declare(box.entry("alpha", gate_block=box.gate_block("alpha"), vram=10))
     specs = models_config.load_models()
-    monkeypatch.setattr(video_memory, "memory_gb", lambda: (4.0, 12.0))  # the game holds the rest
+    monkeypatch.setattr(video_memory, "memory_gb", lambda: (4.0, 12.0))  # another program holds the rest
+    monkeypatch.setattr(video_memory, "MEMORY_WAIT_SECONDS", 0.2)
     stop = threading.Event()
     thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
     thread.start()
@@ -432,6 +433,42 @@ def test_a_request_is_refused_when_the_free_video_memory_is_below_the_need(box: 
     finally:
         stop.set()
         thread.join(30)
+
+
+def test_a_game_refuses_without_stopping_the_model_that_is_already_up(box: Box, monkeypatch) -> None:
+    """The game check comes first: switching models while a game runs must not leave the person with none."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha")),
+                box.entry("beta", gate_block=box.gate_block("beta")))
+    specs = models_config.load_models()
+    beta = next(spec for spec in specs if spec.name == "beta")
+    assert model_slot.use(specs, "beta", 5, force=True).payload["ok"]
+    monkeypatch.setattr(video_memory, "_running_images", lambda: {"forzahorizon6"})
+    alpha = gate.GateModel(spec=next(spec for spec in specs if spec.name == "alpha"), specs=specs, siblings=[beta])
+    with pytest.raises(gate.CardBusy):
+        alpha.ensure_up()
+    assert _answers(box.ports["beta"])
+
+
+def test_switching_models_looks_at_the_memory_after_stopping_the_other(box: Box, monkeypatch) -> None:
+    """The fixed PC holds Strata in about 9 GB: checking before stopping it refused the uncensored switch."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha")),
+                box.entry("beta", gate_block=box.gate_block("beta")))
+    specs = models_config.load_models()
+    beta = next(spec for spec in specs if spec.name == "beta")
+    assert model_slot.use(specs, "beta", 5, force=True).payload["ok"]
+    seen: list[float] = []
+
+    def memory() -> tuple[float, float]:
+        free = 2.0 if _answers(box.ports["beta"]) else 10.0
+        seen.append(free)
+        return (free, 12.0)
+
+    monkeypatch.setattr(video_memory, "memory_gb", memory)
+    monkeypatch.setattr(video_memory, "MEMORY_WAIT_SECONDS", 5.0)
+    alpha = gate.GateModel(spec=next(spec for spec in specs if spec.name == "alpha"), specs=specs, siblings=[beta])
+    alpha.ensure_up()
+    assert seen
+    assert _answers(box.ports["alpha"]) and not _answers(box.ports["beta"])
 
 
 def test_a_conversation_too_long_is_explained_and_asked_of_the_server_once(box: Box) -> None:
