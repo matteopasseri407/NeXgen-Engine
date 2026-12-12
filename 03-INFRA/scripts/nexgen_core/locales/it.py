@@ -3906,6 +3906,12 @@ MESSAGES: dict[str, str] = {
         '`models` deve essere un elenco di modelli',
     '`{field}` must be a number of gigabytes':
         '`{field}` deve essere un numero di gigabyte',
+    '`game_processes` must be a list of program names':
+        '`game_processes` deve essere un elenco di nomi di programma',
+    'The video card is busy: try again later':
+        'scheda video occupata, riprova più tardi',
+    'The conversation is too long for the local model: open a new chat':
+        'la conversazione è troppo lunga per il modello locale, apri una chat nuova',
     "Model '{name}': {problem}":
         "Modello '{name}': {problem}",
     'Pick the model {model} on the card.':

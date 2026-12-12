@@ -14,6 +14,14 @@ of any engine release.
 
 - An optional night pass (`nexgen nightly on|off|status|run`) updates the agent CLIs (Claude Code, Codex, OpenCode, Gemini through npm; Antigravity through `agy update`), verifies each with `--version`, and puts back the version that worked when the new one does not answer. On Linux it also updates a headless Orca server installed under a systemd user unit, with a sha256 check, a health probe after the restart and a rollback to the previous unit. Then it runs `nexgen vault dream --dry-run`, which only saves proposals. The schedule is off until asked; the last run is readable from `nexgen nightly status`, and `nexgen doctor` warns with one command when the pass failed or went back. See [Updating](docs/updating.md).
 
+## [4.1.14] - 2026-12-12
+
+### Fixed
+
+- The local model gate no longer starts a model while the video card is busy with a game or has less free memory than the model needs: it answers HTTP 503 (`card_busy`, "scheda video occupata, riprova più tardi") at once and queues nothing. The free memory comes from `nvidia-smi`; the games are the file's top-level `game_processes` (default `forzahorizon6`), and a missing or failing query never blocks.
+- When the model's server refuses a conversation longer than its context, the gate returns HTTP 400 `context_length_exceeded` with "la conversazione è troppo lunga per il modello locale, apri una chat nuova", sends the request once and does not retry.
+- Switching between two gated models still works: the game check runs before anything else, then the other model is stopped, and only then does the gate wait up to ten seconds for its video memory. A refusal for a game leaves the running model alone.
+
 ## [4.1.13] - 2026-12-11
 
 ### Changed

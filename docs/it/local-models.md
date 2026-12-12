@@ -70,6 +70,16 @@ Un blocco `gate` su una voce mette davanti al modello un piccolo server di NeXge
 
 - La prima richiesta accende il modello; se l'altro modello con portinaio risponde, viene spento prima,
   come già decide `nexgen local use`: un modello alla volta.
+- Prima di accendere qualcosa il portinaio guarda la scheda. Rifiuta subito con HTTP 503 (`card_busy`,
+  «scheda video occupata, riprova più tardi») quando `nvidia-smi` riporta meno memoria video libera del
+  `vram_gb` del modello (8 GB se la voce non lo dice), o quando gira un programma elencato in
+  `game_processes` in cima al file (predefinito: `forzahorizon6`). Un `nvidia-smi` assente o in errore, o
+  un elenco dei processi illeggibile, non bloccano mai. Niente coda: il portinaio non riprova una richiesta rifiutata.
+  Il controllo dei giochi viene prima di tutto, quindi un rifiuto non tocca il modello già acceso. Nel cambio,
+  il portinaio spegne prima l'altro modello con portinaio e aspetta fino a dieci secondi che liberi la memoria.
+- Quando il server del modello rifiuta una conversazione più lunga del suo contesto, il portinaio risponde
+  HTTP 400 con `code: context_length_exceeded` e la frase «la conversazione è troppo lunga per il modello
+  locale, apri una chat nuova», invece dell'errore generico del server. Manda la richiesta una volta sola e non riprova.
 - Ogni richiesta riparte col tempo di inattività. Dopo `idle_minutes` senza richieste il portinaio spegne
   il modello che ha acceso lui (mai uno che ha trovato acceso) e libera l'uso.
 - Se il portinaio dichiara `tools`, esegue lui il giro degli strumenti: ogni voce è un server MCP stdio
@@ -104,6 +114,8 @@ I modelli girano uno alla volta, a meno che ognuno dichiari `vram_gb` e la somma
 dichiari, in ciò che riporta `nvidia-smi`). Anche il desktop usa memoria: dichiara quella davvero libera. Chiedere un
 altro modello mentre uno è in uso viene rifiutato (codice 3, chi lo tiene e fino a quando). Un modello più grande
 della scheda non viene avviato. Con poca memoria riduci `ctx` o `gpu_layers`.
+Il portinaio rifiuta di accendere un modello anche mentre un gioco tiene la scheda: `game_processes` in cima
+al file (predefinito `forzahorizon6`) elenca i programmi che controlla.
 
 ## Nelle CLI
 
