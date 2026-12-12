@@ -29,7 +29,7 @@ with open(scenario["log"], "a") as log:
 def ok(result):
     print(json.dumps({"ok": True, "result": result}))
 if args == ["--version"]:
-    print("1.4.292")
+    print(os.environ.get("FAKE_ORCA_VERSION", scenario.get("version", "1.4.292")))
 elif args[:2] == ["bot", "list"]:
     if scenario.get("list_fails"):
         sys.exit(1)
@@ -51,6 +51,8 @@ elif args[:2] == ["account", "list"]:
         sys.exit(1)
     ok({"claude": {"accounts": []}, "rateLimits": scenario["limits"]})
 elif args[:2] == ["plugin", "list"]:
+    if scenario.get("plugins_fail"):
+        sys.exit(1)
     ok({"plugins": scenario.get("plugins", [])})
 else:
     sys.exit(2)

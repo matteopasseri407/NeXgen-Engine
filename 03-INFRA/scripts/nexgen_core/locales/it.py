@@ -3601,9 +3601,38 @@ MESSAGES: dict[str, str] = {
     'Orca did not answer, so its alignment with orca.yaml is unknown.': 'Orca non ha risposto, quindi non si sa se è allineato a orca.yaml.',
     "Orca's plugins and bots here match orca.yaml.": 'Plugin e bot di Orca qui corrispondono a orca.yaml.',
     'Orca on this computer differs from orca.yaml: {counts}.': 'Orca su questo computer è diverso da orca.yaml: {counts}.',
+    'The Vault has no orca.yaml, so plugins and bots are not compared. Create it by copying '
+    '03-INFRA/agent-universal-layer/mcp/orca.yaml.example to orca.yaml beside manifest.yaml.':
+        'Nel Vault manca orca.yaml, quindi plugin e bot non vengono confrontati. Crealo copiando '
+        '03-INFRA/agent-universal-layer/mcp/orca.yaml.example in orca.yaml, accanto a manifest.yaml.',
+    'This bot already exists; adopt it instead of creating another.':
+        'Questo bot esiste già; adottalo invece di crearne un altro.',
+    'This existing bot matches the declared role; adopt it instead of creating another.':
+        'Questo bot esistente corrisponde al ruolo dichiarato; adottalo invece di crearne un altro.',
+    'Orca Desktop is not installed here.': 'Orca Desktop non è installato qui.',
     "Run 'nexgen orca plan' to see each one, then 'nexgen orca apply'.": "Esegui 'nexgen orca plan' per vederli, poi 'nexgen orca apply'.",
     'The card is in the chat: the person presses Create.': 'La scheda è in chat: la persona preme Create.',
     'This Vault has no orca.yaml, so there is nothing to align.': "Questo Vault non ha orca.yaml, quindi non c'è niente da allineare.",
+    'Orca Desktop': 'Orca Desktop',
+    'Orca without a window': 'Orca senza finestra',
+    'Orca CLI': 'CLI di Orca',
+    '{source} {version}': '{source} {version}',
+    'The panel could not be verified from {source}; it is not assumed to be missing.':
+        'Non è stato possibile verificare il pannello da {source}; non si presume che manchi.',
+    '{source} did not list the panel; its absence from the visible Orca cannot be confirmed.':
+        '{source} non ha elencato il pannello; non si può confermare che manchi nell’Orca visibile.',
+    'The plugin list and version were read from {source}.': 'Elenco plugin e versione letti da {source}.',
+    'Several existing bots may match: {choices}. Choose one to adopt before offering a new bot.':
+        'Più bot esistenti potrebbero corrispondere: {choices}. Scegline uno da adottare prima di proporne uno nuovo.',
+    'This existing bot does this role; adopt it instead of creating another.':
+        'Questo bot esistente svolge già il ruolo; adottalo invece di crearne un altro.',
+    'Then review the remaining roles: {commands}': 'Poi controlla i ruoli rimanenti: {commands}',
+    'Existing {role} bot; adopt it instead of creating another: {command}':
+        'Il bot {role} esiste già; adottalo invece di crearne un altro: {command}',
+    'Several existing bots may match {role}: {names}. Choose one to adopt before offering a new bot.':
+        'Più bot esistenti potrebbero corrispondere a {role}: {names}. Scegline uno da adottare prima di proporne uno nuovo.',
+    'A similar automation already exists for {bot}, but its prompt or precheck is unclear. Review it before creating another.':
+        'Esiste già un’automazione simile per {bot}, ma non è chiaro il suo prompt o la precheck. Controllala prima di crearne un’altra.',
     'Orca could not take every offer.': 'Orca non è riuscito a prendere tutte le proposte.',
     "'{key}' is the engine's own panel": "'{key}' è il pannello del motore",
     "leave it out: 'nexgen orca plan' and 'nexgen doctor' already follow its version":

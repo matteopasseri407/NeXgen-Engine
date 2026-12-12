@@ -34,7 +34,7 @@ def test_adopted_bots_count_as_present_and_are_not_offered_again(world, capsys, 
     assert before["team"]["status"] == before["machine-bot"]["status"] == "todo"
     assert "nexgen team offer --run" == before["team"]["command"]
     assert "nexgen team adopt --bot <name or id> --role coordinator|developer" in before["team"]["note"]
-    assert "--role machine" in before["machine-bot"]["note"]
+    assert before["machine-bot"]["command"] == "nexgen team adopt --bot Keeper --role machine"
 
     for bot, role in (("builder", "developer"), ("bot-1", "coordinator"), ("Keeper", "machine")):
         code, reply = _json(capsys, "team", "adopt", "--bot", bot, "--role", role, "--json")

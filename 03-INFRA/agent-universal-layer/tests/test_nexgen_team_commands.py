@@ -33,6 +33,50 @@ def test_plan_recognises_a_bot_by_the_marker_in_its_purpose(world, capsys):
     assert exists == {"coordinator": False, "developer": True, "machine": False}
 
 
+def test_plan_proposes_adoption_for_one_unmarked_machine_bot(world, capsys, monkeypatch):
+    monkeypatch.setattr("socket.gethostname", lambda: "matteo-HP-EliteBook")
+    world.set(bots=[{"id": "mantyne", "name": "Mantyne",
+                     "instructions": "You manage this computer with nexgen-machine-manager."}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = {s["id"]: s for s in json.loads(out)["steps"]}["machine-bot"]
+    assert step["command"] == "nexgen team adopt --bot Mantyne --role machine"
+
+
+def test_plan_lists_multiple_machine_candidates_and_does_not_offer_a_new_bot(world, capsys, monkeypatch):
+    monkeypatch.setattr("socket.gethostname", lambda: "matteo-HP-EliteBook")
+    world.set(bots=[{"id": "one", "name": "Mantyne", "purpose": "computer manager"},
+                    {"id": "two", "name": "Fisso", "instructions": "machine for matteo-HP-EliteBook"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    step = {s["id"]: s for s in json.loads(out)["steps"]}["machine-bot"]
+    assert step["command"] == "" and "Mantyne" in step["note"] and "Fisso" in step["note"]
+    assert step["who"] == "person" and "choose" in step["note"].lower()
+
+
+def test_team_plan_adopts_a_clear_unmarked_developer_bot_without_offering_it(world, capsys):
+    world.set(bots=[{"id": "builder", "name": "Code Keeper", "description": "Developer for repository and code work"}])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    team = {s["id"]: s for s in json.loads(out)["steps"]}["team"]
+    assert team["command"] == "nexgen team adopt --bot 'Code Keeper' --role developer"
+    assert "nexgen team offer --role coordinator" in team["note"]
+
+
+def test_offer_skips_a_clear_candidate_and_lists_adoption(world, capsys):
+    world.set(bots=[{"id": "builder", "name": "Code Keeper", "description": "Developer for repository and code work"}])
+
+    _, out = _run(capsys, "team", "offer", "--role", "developer", "--run", "--json")
+
+    offer = json.loads(out)["offers"][0]
+    assert offer["status"] == "adopt"
+    assert offer["command"] == ["nexgen", "team", "adopt", "--bot", "Code Keeper", "--role", "developer"]
+    assert world.creates() == []
+
+
 def test_the_machine_marker_carries_this_computers_name(world, capsys):
     world.set(bots=[_bot("machine@other-pc")])
     _, out = _run(capsys, "team", "plan", "--json")

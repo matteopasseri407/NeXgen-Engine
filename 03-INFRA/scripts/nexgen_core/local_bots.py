@@ -10,6 +10,7 @@ its fixed list of agents only, so OpenCode carries the chat, with the model pinn
 from __future__ import annotations
 
 import shlex
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -62,6 +63,35 @@ def _declared() -> list[ModelSpec]:
         return []
 
 
+def declared_role_ids() -> set[str]:
+    """The role ids of local model bots declared on this computer, for the adoption command."""
+    return {f"local-{spec.name}" for spec in _declared() if spec.engine not in OWN_PROGRAMS or spec.chat}
+
+
+def _named_model_candidate(spec: ModelSpec, specs: list[ModelSpec], state: team_plan.OrcaState | None) -> dict | None:
+    """An existing bot whose identity names one unique, specific declared model."""
+    if state is None or state.bots is None:
+        return None
+    bots = team_plan.bots_here(state.bots)
+    if spec.bot:
+        configured = spec.bot.casefold()
+        matches = [bot for bot in bots if configured in {
+            str(bot.get("name") or "").casefold(), str(bot.get("id") or "").casefold()}]
+        return matches[0] if len(matches) == 1 else None
+    tokens = set(re.findall(r"[a-z0-9]+", spec.name.casefold()))
+    unique = {token for token in tokens if len(token) > 4
+              and sum(token in re.findall(r"[a-z0-9]+", other.name.casefold()) for other in specs) == 1}
+    matches = [bot for bot in bots if unique & _identity_tokens(bot)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _identity_tokens(bot: dict) -> set[str]:
+    """The fields Orca lists that can identify the model behind an existing bot."""
+    identity = " ".join(str(bot.get(key) or "") for key in (
+        "name", "specialty", "purpose", "description", "instructions", "instruction", "does", "model"))
+    return set(re.findall(r"[a-z0-9]+", identity.casefold()))
+
+
 def bot_steps(template: Role | None, state: team_plan.OrcaState, vault_data: Path, host: str,
               shared: str = "") -> list[dict]:
     """One step per declared model: done when its bot exists, else the card that proposes it.
@@ -77,12 +107,22 @@ def bot_steps(template: Role | None, state: team_plan.OrcaState, vault_data: Pat
     for spec in specs:
         role = model_role(template, spec, shared)
         entry = team_plan.build_plan([role], state, vault_data, host)[0]
-        command = team_plan.offer_command(role, host)
-        command[-1:-1] = ["--agent", AGENT]
+        candidate = (_named_model_candidate(spec, specs, state) if spec.bot else
+                     entry.get("candidate") or _named_model_candidate(spec, specs, state))
+        if candidate:
+            command = ["nexgen", "team", "adopt", "--bot", str(candidate.get("name") or candidate.get("id")),
+                       "--role", role.id]
+            status = "todo"
+            note = t("This existing bot matches the declared role; adopt it instead of creating another.")
+        else:
+            command = team_plan.offer_command(role, host)
+            command[-1:-1] = ["--agent", AGENT]
+            status = "done" if entry["exists"] else "todo"
+            note = "" if entry["exists"] else t("Pick the model {model} on the card.", model=spec.opencode_model)
         steps.append({
-            "id": f"local-bot:{spec.name}", "status": "done" if entry["exists"] else "todo", "who": "bot",
+            "id": f"local-bot:{spec.name}", "status": status, "who": "bot",
             "command": shlex.join(command),
-            "note": "" if entry["exists"] else t("Pick the model {model} on the card.", model=spec.opencode_model),
+            "note": note,
         })
         if spec.chat:
             steps.append(_lock_step(spec))
