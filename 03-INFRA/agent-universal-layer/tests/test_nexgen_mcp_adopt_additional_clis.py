@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 
+from nexgen_core import i18n
 from nexgen_core import renderer_cli
+from nexgen_core.mcp_render import dsh
 from nexgen_core.paths import dsh_profile_patch
 
 
@@ -83,6 +85,86 @@ def test_dsh_profile_preview_maps_credentials_by_name_and_does_not_apply(tmp_pat
     assert '"env": "ACCESS_TOKEN"' in output
     assert "nexgen secret" in output
     assert patch.read_text(encoding="utf-8") == original
+    assert manifest.read_text(encoding="utf-8") == "schema_version: 1\nservers: {}\n"
+
+
+def test_dsh_generated_profile_with_known_server_is_not_analyzed(tmp_path, monkeypatch, capsys):
+    home = tmp_path / "home"
+    patch = dsh_profile_patch(home, "headless")
+    patch.parent.mkdir(parents=True)
+    patch.write_text("[]\n", encoding="utf-8")
+    generated = dsh._profile_content(
+        None,
+        "headless",
+        patch,
+        {"vault-library": {
+            "transport": "http",
+            "url": "https://vault.example.invalid/mcp",
+            "auth": {"type": "bearer", "env": "VAULT_LIBRARY_TOKEN"},
+        }},
+        {},
+    )
+    patch.write_text(generated, encoding="utf-8")
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(
+        "schema_version: 1\nservers:\n  vault-library:\n"
+        "    transport: http\n    url: https://vault.example.invalid/mcp\n"
+        "    auth: {type: bearer, env: VAULT_LIBRARY_TOKEN}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(renderer_cli, "HOME", home)
+    monkeypatch.setattr(renderer_cli, "_manifest_path", lambda: manifest)
+    monkeypatch.setattr(renderer_cli, "_manifest_lock_path", lambda: tmp_path / "manifest.lock")
+
+    assert renderer_cli.cmd_adopt("dsh") == 0
+
+    output = capsys.readouterr()
+    assert "nothing to adopt" in output.out
+    assert "STOP" not in output.err
+    assert "process.env.VAULT_LIBRARY_TOKEN" not in output.out
+    assert patch.read_text(encoding="utf-8") == generated
+    assert "${process.env.VAULT_LIBRARY_TOKEN ?? \"\"}" in generated
+
+    manifest.write_text("schema_version: 1\nservers: {}\n", encoding="utf-8")
+    assert renderer_cli.cmd_adopt("dsh") == 0
+    proposed = capsys.readouterr()
+    assert '"env": "VAULT_LIBRARY_TOKEN"' in proposed.out
+    assert "process.env.VAULT_LIBRARY_TOKEN" not in proposed.out
+
+
+def test_dsh_unreadable_entry_is_skipped_and_other_entries_are_proposed(tmp_path, monkeypatch, capsys):
+    home = tmp_path / "home"
+    patch = dsh_profile_patch(home, "desktop")
+    patch.parent.mkdir(parents=True)
+    patch.write_text(
+        "- id: mcp-manager\n"
+        "  config:\n"
+        "    servers:\n"
+        "      unreadable:\n"
+        "        transport: stdio\n"
+        "        command: node\n"
+        "        headers:\n"
+        "          Authorization: !!js 'readSecret()'\n"
+        "      readable:\n"
+        "        transport: stdio\n"
+        "        command: node\n"
+        "        args: [server.js]\n",
+        encoding="utf-8",
+    )
+    manifest = _manifest(tmp_path)
+    monkeypatch.setattr(renderer_cli, "HOME", home)
+    monkeypatch.setattr(renderer_cli, "_manifest_path", lambda: manifest)
+    monkeypatch.setattr(renderer_cli, "_manifest_lock_path", lambda: tmp_path / "manifest.lock")
+    monkeypatch.setattr(i18n, "_language", "it")
+
+    assert renderer_cli.cmd_adopt("dsh") == 0
+
+    output = capsys.readouterr()
+    assert "unreadable" in output.out
+    assert "Voci MCP DSH" in output.out
+    assert '"readable"' in output.out
+    assert "STOP" not in output.err
+    assert "readSecret" not in output.out
     assert manifest.read_text(encoding="utf-8") == "schema_version: 1\nservers: {}\n"
 
 

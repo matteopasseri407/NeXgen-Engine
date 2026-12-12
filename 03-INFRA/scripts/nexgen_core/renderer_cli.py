@@ -290,12 +290,12 @@ def _emit_manifest_stub(name: str, entry: dict) -> str:
     return "\n".join(lines)
 
 
-def _load_live(cli: str) -> dict | None:
+def _load_live(cli: str, known_names: set[str] | None = None, skipped: list[str] | None = None) -> dict | None:
     """MCP servers present in the CLI's live config, or None if not installed."""
     from nexgen_core import renderer_adopt_readers
 
     try:
-        return renderer_adopt_readers.load_live(cli, HOME, _cli_config_path)
+        return renderer_adopt_readers.load_live(cli, HOME, _cli_config_path, known_names, skipped)
     except Exception:  # noqa: BLE001 - config error is reported, never raises
         print(">>> STOP: " + t("{cli} MCP config cannot be read safely; check its syntax and retry.", cli=cli), file=sys.stderr)
         sys.exit(2)
@@ -399,7 +399,8 @@ def _cmd_adopt_impl(cli: str, apply: bool = False) -> int:
         return plan.code
     if plan.note:
         print(">>> " + plan.note)
-        return plan.code
+        if plan.code or not plan.stubs:
+            return plan.code
     if apply:
         ok, message, bak = adopt_plan.apply(u, plan)
         if not ok:

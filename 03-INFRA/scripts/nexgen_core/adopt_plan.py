@@ -54,23 +54,32 @@ def build(u, cli: str) -> AdoptPlan:
     except Exception as exc:  # noqa: BLE001 - config error is reported, never raises  # nexgen: allow reason="returned as the plan's error"
         plan.code, plan.error = 2, t("invalid MCP manifest ({error}).", error=exc)
         return plan
-    live = u._load_live(cli)
+    known = {name.replace("-", "_") if cli == "codex" else name for name in manifest_servers}
+    skipped: list[str] = []
+    live = u._load_live(cli, known, skipped)
     if live is None:
         plan.code = 3
         plan.note = t("{cli} config not present (not installed, or never launched): nothing to adopt.", cli=cli)
         return plan
-    known = {name.replace("-", "_") if cli == "codex" else name for name in manifest_servers}
     extras = {k: v for k, v in live.items() if k not in known}
     if not extras:
         plan.note = t("{cli}: every live server is already in the manifest -- nothing to adopt.", cli=cli)
-        return plan
     for name in sorted(extras):
         stub, refusal = _stub(u, cli, name, extras[name])
         if refusal:
-            plan.code, plan.error = 2, refusal
-            return plan
+            if cli != "dsh":
+                plan.code, plan.error = 2, refusal
+                return plan
+            skipped.append(name)
+            continue
         plan.names.append(name)
         plan.stubs.append(stub)
+    if skipped:
+        skipped_note = t(
+            "Skipped DSH MCP entries that could not be read or proposed: {names}.",
+            names=", ".join(sorted(set(skipped))),
+        )
+        plan.note = f"{plan.note} {skipped_note}".strip()
     return plan
 
 
