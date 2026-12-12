@@ -107,7 +107,10 @@ def _write_manifest(vault: Path, body: str) -> None:
 
 
 def _spawn_waiter(vault: Path, audit: Path):
-    env = dict(os.environ, AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit))
+    env = dict(os.environ, AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit),
+               NEXGEN_HOME=str(vault.parent / "home"))
+    env.pop("LAZY_MCP_CLI", None)
+    env.pop("LAZY_MCP_ONLY", None)
     return subprocess.Popen(
         ["python3", str(LAZY_MCP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, text=True, env=env, start_new_session=os.name == "posix",
@@ -141,7 +144,7 @@ schema_version: 1
 retired_servers: []
 servers:
   fake:
-    lazy: true
+    exposure: lazy
     command: python3
     args: ["-c", {json.dumps(fake_cmd)}]
     targets: [claude, codex, antigravity, opencode]
@@ -222,7 +225,7 @@ def test_index_lists_servers_and_tools(tmp_path: Path):
     try:
         r = _rpc(proc, "tools/call", {"name": "lazy_list", "arguments": {}}, rid=2)
         idx = json.loads(r["result"]["content"][0]["text"])
-        assert "fake" in idx["servers"]
+        assert "fake" in idx["servers"], idx
         names = [t["name"] for t in idx["servers"]["fake"]["tools"]]
         assert names == ["read_thing", "write_thing"]
         r = _rpc(proc, "tools/call", {"name": "lazy_load", "arguments": {"server": "fake", "tool": "write_thing"}}, rid=3)
@@ -571,7 +574,7 @@ def test_the_first_frame_decides_the_protocol_era_of_a_dual_era_server(tmp_path:
     Regressione: il cameriere apriva con l'envelope 2026-07-28 mancante di
     clientCapabilities; il server dual-era restava inchiodato all'era moderna,
     l'initialize legacy veniva poi rifiutato, e il server restava indicizzato
-    con zero tool per sempre (drive-mcp non chiamabile da nessun agente).
+    con zero tool per sempre (il server non era chiamabile da nessun agente).
     Anche col probe completato (era moderna) le chiamate bare restavano
     rifiutate: il cameriere deve aprire in handshake, che tutti i server
     della flotta parlano, e tenere l'envelope solo per i server solo-moderni.

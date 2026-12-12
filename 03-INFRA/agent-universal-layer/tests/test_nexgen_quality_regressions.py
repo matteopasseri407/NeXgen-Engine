@@ -179,37 +179,6 @@ def test_skill_failure_is_a_failed_cycle_but_no_longer_stops_the_rest(tmp_path, 
     assert runner.heartbeat.recorded_failed_phases() == ["skills"]
 
 
-@pytest.mark.parametrize(
-    "module,directory",
-    [
-        ("drive_mcp", "uploads_dir"),
-    ],
-)
-def test_proposal_update_failure_preserves_reviewed_content(tmp_path, monkeypatch, module, directory):
-    from dataclasses import dataclass
-    from importlib import import_module
-    from nexgen_local.config import LaneConfig
-
-    @dataclass
-    class Proposal:
-        id: str = "synthetic"
-        body: str = "new"
-
-    path = tmp_path / module
-    path.mkdir()
-    target = path / "synthetic.json"
-    target.write_text("reviewed")
-    cfg = LaneConfig(vault_root=tmp_path, **{directory: path})
-
-    def fail(*_):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(files.os, "fsync", fail)
-    with pytest.raises(OSError):
-        import_module("nexgen_local." + module)._save(cfg, Proposal())
-    assert target.read_text() == "reviewed"
-
-
 def test_exclusive_atomic_creation_preserves_existing_artifact(tmp_path):
     target = tmp_path / "proposal.json"
     files.atomic_write_text(target, "reviewed", exclusive=True)

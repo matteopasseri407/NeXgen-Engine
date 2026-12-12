@@ -1,8 +1,8 @@
 """lazy-mcp serving: concurrent requests, visible failure causes, a filtered child environment, read/write split.
 
 Found on a real machine: one slow call held a ping and a call to another server until it finished (a
-600-second n8n tool timeout would have frozen every server behind it for ten minutes); the `drive`
-server died on an import error and the proxy answered "tool not found on drive", with the cause thrown
+600-second tool timeout would have frozen every server behind it for ten minutes); one server
+died on an import error and the proxy answered "tool not found", with the cause thrown
 away; every child inherited every token in the proxy's environment; and one tool carried both reads and
 writes, so a CLI permission for it was all or nothing.
 """
@@ -64,7 +64,7 @@ sys.exit(1)
 def manifest(servers: dict[str, dict]) -> str:
     out = ["schema_version: 1", "retired_servers: []", "servers:"]
     for name, spec in servers.items():
-        out += [f"  {name}:", "    lazy: true", "    command: python3",
+        out += [f"  {name}:", "    exposure: lazy", "    command: python3",
                 f"    args: [\"-c\", {json.dumps(spec['code'])}]"]
         if spec.get("readonly_tools"):
             out.append(f"    readonly_tools: {json.dumps(spec['readonly_tools'])}")
@@ -84,7 +84,9 @@ class Waiter:
         vault = tmp_path / "vault"
         _write_manifest(vault, manifest(servers))
         env = {**os.environ, "AGENT_VAULT_DATA": str(vault), "LAZY_MCP_LOG": str(tmp_path / "audit.jsonl"),
-               **(extra_env or {})}
+               "NEXGEN_HOME": str(tmp_path / "home"), **(extra_env or {})}
+        env.pop("LAZY_MCP_CLI", None)
+        env.pop("LAZY_MCP_ONLY", None)
         self.proc = subprocess.Popen(["python3", str(LAZY_MCP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.DEVNULL, text=True, env=env,
                                      start_new_session=os.name == "posix")
@@ -265,15 +267,15 @@ def test_a_reply_is_written_only_after_its_request_gave_the_slot_back():
 
 
 def test_a_server_that_dies_says_why_instead_of_tool_not_found(waiter):
-    w = waiter({"drive": {"code": DYING_SERVER, "readonly": True}})
+    w = waiter({"source": {"code": DYING_SERVER, "readonly": True}})
 
     listed = json.loads(w.text(w.ask(1, "lazy_list")))
-    loaded = w.ask(2, "lazy_load", server="drive", tool="drive_search")
+    loaded = w.ask(2, "lazy_load", server="source", tool="search")
 
-    assert "ModuleNotFoundError: No module named 'mcp'" in listed["servers"]["drive"]["error"]
+    assert "ModuleNotFoundError: No module named 'mcp'" in listed["servers"]["source"]["error"]
     assert loaded["isError"] is True
     assert "unavailable" in w.text(loaded) and "No module named 'mcp'" in w.text(loaded)
-    assert "not found on drive" not in w.text(loaded)
+    assert "not found on source" not in w.text(loaded)
 
 
 def test_the_cause_never_carries_a_secret_the_proxy_handed_the_child(waiter):

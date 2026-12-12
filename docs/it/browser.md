@@ -2,9 +2,9 @@
 
 🇬🇧 [English](../browser.md)
 
-L'agente lavora nel tuo Chrome, davanti a te. Non avvia un browser suo e non apre nessuna porta di debug. Il manifest
-lancia il server MCP di Playwright in modo a estensione:
-`npx -y @playwright/mcp@0.0.86 --extension --background --no-webmcp`.
+L'agente lavora nel tuo Chrome, davanti a te. Non avvia un browser suo e non apre nessuna porta di debug. Aggiungi
+Playwright al manifest privato con `nexgen mcp add`:
+`nexgen mcp add playwright --command npx --args=-y --args=@playwright/mcp@0.0.86 --args=--extension --args=--background --args=--no-webmcp --eager`.
 
 ## Come funziona
 
