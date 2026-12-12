@@ -39,6 +39,7 @@ feature is used; they are not source-code dependencies of the engine.
 | age and age-keygen | https://github.com/FiloSottile/age | BSD-3-Clause | Encrypt and decrypt the local secrets store |
 | gitleaks | https://github.com/gitleaks/gitleaks | MIT, Copyright (c) 2019 Zachary Rice | Maintainer commit and repository leak scanning |
 | `skills` CLI | https://github.com/vercel-labs/skills | MIT, Copyright (c) 2026 Vercel, Inc. | Optional fetch backend for pinned GitHub skills; NeXgen reimplements its published skill-hash algorithm and test vectors in `nexgen_core/skill_hash.py` |
+| Rulesync 46.0.0 | https://github.com/dyoshikawa/rulesync | MIT | OpenCode V1 MCP format reference in `nexgen_core/mcp_render/format_registry.py`; format metadata only, no code copied |
 | llama.cpp (`llama-server`) | https://github.com/ggml-org/llama.cpp | MIT | Optional user-selected local model server |
 | Strata | https://github.com/Niko1221/Strata | MIT, Copyright (c) 2026 Niko1221 and the Strata contributors | Optional user-selected local model server and profile manager |
 | Unsloth Studio | https://github.com/unslothai/unsloth | AGPL-3.0 for the Studio UI; Apache-2.0 for the core Unsloth package | Optional user-selected local model application; installed and run separately |
