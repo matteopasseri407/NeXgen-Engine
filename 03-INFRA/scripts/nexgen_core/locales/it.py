@@ -3601,6 +3601,15 @@ MESSAGES: dict[str, str] = {
     'Orca did not answer, so its alignment with orca.yaml is unknown.': 'Orca non ha risposto, quindi non si sa se è allineato a orca.yaml.',
     "Orca's plugins and bots here match orca.yaml.": 'Plugin e bot di Orca qui corrispondono a orca.yaml.',
     'Orca on this computer differs from orca.yaml: {counts}.': 'Orca su questo computer è diverso da orca.yaml: {counts}.',
+    'The Vault has no orca.yaml, so plugins and bots are not compared. Create it by copying '
+    '03-INFRA/agent-universal-layer/mcp/orca.yaml.example to orca.yaml beside manifest.yaml.':
+        'Nel Vault manca orca.yaml, quindi plugin e bot non vengono confrontati. Crealo copiando '
+        '03-INFRA/agent-universal-layer/mcp/orca.yaml.example in orca.yaml, accanto a manifest.yaml.',
+    'This bot already exists; adopt it instead of creating another.':
+        'Questo bot esiste già; adottalo invece di crearne un altro.',
+    'This existing bot matches the declared role; adopt it instead of creating another.':
+        'Questo bot esistente corrisponde al ruolo dichiarato; adottalo invece di crearne un altro.',
+    'Orca Desktop is not installed here.': 'Orca Desktop non è installato qui.',
     "Run 'nexgen orca plan' to see each one, then 'nexgen orca apply'.": "Esegui 'nexgen orca plan' per vederli, poi 'nexgen orca apply'.",
     'The card is in the chat: the person presses Create.': 'La scheda è in chat: la persona preme Create.',
     'This Vault has no orca.yaml, so there is nothing to align.': "Questo Vault non ha orca.yaml, quindi non c'è niente da allineare.",

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
-from nexgen_core import team_plan  # noqa: E402
+from nexgen_core import i18n, team_plan  # noqa: E402
 from nexgen_core.cli import orca_clean_cmds  # noqa: E402
 
 _DESKTOP_BINARY = team_plan._desktop_binary
@@ -49,6 +49,16 @@ def test_missing_orca_yaml_is_explained_in_plan(world, capsys, monkeypatch):
     assert "alignment" in json.loads(out)
     assert "no orca.yaml" in json.loads(out)["alignment"]["message"].lower()
     assert "orca.yaml.example" in json.loads(out)["alignment"]["message"]
+
+
+def test_missing_orca_yaml_plan_message_is_italian_when_requested(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    i18n.set_language("it")
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    message = json.loads(out)["alignment"]["message"]
+    assert message.startswith("Nel Vault manca orca.yaml") and "not compared" not in message
 
 
 def test_windowed_app_is_probed_without_display_and_owns_panel_and_version(world, capsys, monkeypatch):

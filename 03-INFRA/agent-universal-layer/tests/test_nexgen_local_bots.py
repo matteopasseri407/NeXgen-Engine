@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
 from nexgen_core import local_bots  # noqa: E402
 from nexgen_local.models_config import ModelSpec  # noqa: E402
+from nexgen_core.team_roles import Role  # noqa: E402
 
 from nexgen_core.checks.local_models_checks import check_local_models  # noqa: E402
 from nexgen_core.report import Severity  # noqa: E402
@@ -64,6 +65,18 @@ def test_no_declaration_no_bot_step(world, capsys, monkeypatch):
     _, out = _run(capsys, "orca", "plan", "--json")
 
     assert not any(s["id"].startswith("local") for s in json.loads(out)["steps"])
+
+
+def test_local_bot_step_without_an_orca_state_keeps_its_create_offer(world, monkeypatch):
+    spec = ModelSpec(name="tiny", start=(), stop=None, health="", opencode_model="local/tiny", note="",
+                     start_timeout=1)
+    template = Role("local", "Local", "p", "here", "light", "s", (), (), (), (), (), "local")
+    monkeypatch.setattr(local_bots, "_declared", lambda: [spec])
+    monkeypatch.setattr(local_bots.team_plan, "build_plan", lambda *a: [{"exists": False}])
+
+    step = local_bots.bot_steps(template, None, world.tmp_path / "vault", "pc-1")[0]
+
+    assert step["status"] == "todo" and step["command"].startswith("orca bot create --offer")
 
 
 def test_existing_local_model_bot_is_an_adoption_step(world, capsys, monkeypatch):

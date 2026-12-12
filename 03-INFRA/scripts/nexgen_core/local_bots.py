@@ -68,9 +68,9 @@ def declared_role_ids() -> set[str]:
     return {f"local-{spec.name}" for spec in _declared() if spec.engine not in OWN_PROGRAMS or spec.chat}
 
 
-def _named_model_candidate(spec: ModelSpec, specs: list[ModelSpec], state: team_plan.OrcaState) -> dict | None:
+def _named_model_candidate(spec: ModelSpec, specs: list[ModelSpec], state: team_plan.OrcaState | None) -> dict | None:
     """An existing bot whose name contains one unique, specific token from exactly one model declaration."""
-    if spec.bot or state.bots is None:
+    if spec.bot or state is None or state.bots is None:
         return None
     tokens = set(re.findall(r"[a-z0-9]+", spec.name.casefold()))
     unique = {token for token in tokens if len(token) > 4
