@@ -3,7 +3,10 @@
 One job: keep one local model up while it is wanted. A model whose entry declares a
 `gate` is reached on the gate's port instead of its own; the first request starts it
 (stopping the other gated model), each request resets its idle clock, and a watcher
-stops it after `idle_minutes` without one. For a model whose gate declares `tools` the
+stops it after `idle_minutes` without one. Before starting anything the gate asks the
+card (`video_memory`): while a game owns it, or the free video memory is less than the
+model needs, the request is refused at once with 503 `card_busy` and nothing is queued.
+For a model whose gate declares `tools` the
 gate also runs the tool loop (`gate_chat`), so the model gets the same read-only tools
 the Strata bot has without any client offering them.
 
@@ -30,7 +33,7 @@ from pathlib import Path
 from nexgen_core.i18n import t
 from nexgen_core.processes import lower_priority, no_window_kwargs
 
-from . import gate_chat, model_process, model_slot, preflight, slot_state
+from . import gate_chat, model_process, model_slot, preflight, slot_state, video_memory
 from .gate_mcp import McpTools
 from .model_slot import Outcome
 from .models_config import DEFAULT_IDLE_MINUTES, ModelSpec
@@ -52,6 +55,10 @@ SERVICE = "nexgen-local-gate"
 
 class GateError(Exception):
     """The gate cannot do what was asked; the message is what a person reads."""
+
+
+class CardBusy(GateError):
+    """The card is busy with a game or another program: refuse now, never start a model behind it."""
 
 
 def gated(specs: list[ModelSpec]) -> list[ModelSpec]:
@@ -153,10 +160,19 @@ class GateModel:
         with self.lock:
             if model_slot.probe(self.spec):
                 return
+            game = video_memory.game_running(self.spec.game_processes)
+            if game:
+                print(f"{self.spec.name}: not started, the video card is busy ({game} is running)", flush=True)
+                raise CardBusy(t("The video card is busy: try again later"))
             for other in self.siblings:
                 if model_slot.probe(other):
                     model_slot.stop_named(self.specs, other.name)
                     mark_stopped(other.name)
+            # The sibling just stopped takes a moment to give its video memory back.
+            reason = video_memory.wait_for_memory(self.spec.vram_gb or video_memory.DEFAULT_NEED_GB)
+            if reason:
+                print(f"{self.spec.name}: not started, the video card is busy ({reason})", flush=True)
+                raise CardBusy(t("The video card is busy: try again later"))
             outcome = model_slot.use(self.specs, self.spec.name, self.idle_minutes, force=True)
             if not outcome.payload.get("ok"):
                 raise GateError(str(outcome.payload.get("message") or t("{name} could not be started", name=self.spec.name)))
@@ -247,6 +263,8 @@ class _Handler(BaseHTTPRequestHandler):
         body = self._body()
         try:
             self.model.ensure_up()
+        except CardBusy as exc:
+            return self._json(503, {"error": {"message": str(exc), "type": "card_busy", "code": "card_busy"}})
         except GateError as exc:
             return self._json(503, {"error": {"message": str(exc), "type": "gate_start_failed"}})
         if self.model.runs_tools and self.command == "POST" and path.endswith("/chat/completions"):
@@ -285,6 +303,13 @@ class _Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
+    def _too_long(self) -> None:
+        """One readable sentence instead of the server's 400, and no second request."""
+        self._json(400, {"error": {
+            "message": t("The conversation is too long for the local model: open a new chat"),
+            "type": "context_too_long", "code": "context_length_exceeded",
+        }})
+
     def _tool_chat(self, body: bytes) -> None:
         """The request runs through the gate's tool loop, then comes back as JSON or as events."""
         try:
@@ -296,6 +321,8 @@ class _Handler(BaseHTTPRequestHandler):
         assert self.model.tools is not None
         try:
             reply = gate_chat.complete(self.model.spec.port, request, self.model.tools)
+        except gate_chat.ContextTooLong:
+            return self._too_long()
         except (OSError, ValueError, http.client.HTTPException) as exc:
             return self._json(502, {"error": {"message": t("the model did not answer: {error}", error=exc),
                                               "type": "upstream_error"}})
@@ -324,6 +351,10 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(502, {"error": {"message": t("the model did not answer: {error}", error=exc),
                                               "type": "upstream_error"}})
         try:
+            if reply.status >= 400:
+                detail = reply.read(1_000_000)
+                if gate_chat.context_too_long(detail.decode("utf-8", "replace")):
+                    return self._too_long()
             self.send_response(reply.status, reply.reason)
             for key, value in reply.getheaders():
                 if key.lower() not in ("connection", "transfer-encoding", "content-length", "server", "date"):
@@ -331,6 +362,12 @@ class _Handler(BaseHTTPRequestHandler):
             if self.command == "HEAD" or reply.status in (204, 304):
                 self.send_header("Content-Length", "0")
                 self.end_headers()
+                return
+            if reply.status >= 400:
+                self.send_header("Content-Length", str(len(detail)))
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(detail)
                 return
             self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()

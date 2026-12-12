@@ -27,7 +27,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import i18n, local_chat  # noqa: E402
 from nexgen_core.mcp_render import local_providers  # noqa: E402
-from nexgen_local import cli, gate, gate_chat, gate_mcp, gate_startup, model_slot, models_config  # noqa: E402
+from nexgen_local import (  # noqa: E402
+    cli, gate, gate_chat, gate_mcp, gate_startup, model_slot, models_config, video_memory,
+)
 from nexgen_local.models_config import GateToolServer  # noqa: E402
 
 
@@ -68,6 +70,32 @@ http.server.HTTPServer(("127.0.0.1", PORT), H).serve_forever()
 QUIT = '''
 import sys, urllib.request
 urllib.request.urlopen("http://127.0.0.1:%s/quit" % sys.argv[1], timeout=5).read()
+'''
+
+#: A server that answers health and models, then refuses every completion as too long, counting each one.
+TOO_LONG = '''
+import http.server, json, sys, threading
+from pathlib import Path
+PORT, NAME = int(sys.argv[1]), sys.argv[2]
+RECORD = Path(__file__).parent / f"{NAME}-too-long.txt"
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def do_GET(self):
+        if self.path == "/quit":
+            self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"ok")
+            threading.Thread(target=self.server.shutdown).start(); return
+        data = json.dumps({"object": "list", "data": [{"id": NAME}]}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        with RECORD.open("a", encoding="utf-8") as record:
+            record.write("request\\n")
+        data = json.dumps({"error": {"message": "request (36382 tokens) exceeds the available context size (32768 tokens), try increasing it",
+                                     "type": "invalid_request_error", "code": 400}}).encode()
+        self.send_response(400); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", PORT), H).serve_forever()
 '''
 
 SCRIPTED = '''
@@ -190,13 +218,17 @@ class Box:
         self.file = tmp_path / "local-models.yaml"
         monkeypatch.setenv("NEXGEN_HOME", str(self.home))
         monkeypatch.setenv("NEXGEN_LOCAL_MODELS", str(self.file))
-        for name, source in (("upstream.py", UPSTREAM), ("quit.py", QUIT), ("scripted.py", SCRIPTED),
-                             ("mcp_server.py", MCP_SERVER)):
+        for name, source in (("upstream.py", UPSTREAM), ("too_long.py", TOO_LONG), ("quit.py", QUIT),
+                             ("scripted.py", SCRIPTED), ("mcp_server.py", MCP_SERVER)):
             (tmp_path / name).write_text(source, encoding="utf-8")
         self.ports = {"alpha": _free_port(), "beta": _free_port()}
         self.gate_ports = {"alpha": _free_port(), "beta": _free_port()}
+        # No test asks the real card or the real games: the guard is exercised by its own stubs.
+        monkeypatch.setattr(video_memory, "memory_gb", lambda: None)
+        monkeypatch.setattr(video_memory, "_running_images", lambda: set())
 
-    def entry(self, name: str, *, gate_block: str | None = None, stop: bool = True, script: str = "upstream.py") -> str:
+    def entry(self, name: str, *, gate_block: str | None = None, stop: bool = True, script: str = "upstream.py",
+              vram: float | None = None) -> str:
         port = self.ports[name]
         py = json.dumps(sys.executable)
         lines = [
@@ -207,6 +239,8 @@ class Box:
         ]
         if stop:
             lines.append(f"    stop: [{py}, {json.dumps(str(self.tmp / 'quit.py'))}, \"{port}\"]")
+        if vram is not None:
+            lines.append(f"    vram_gb: {vram}")
         if gate_block is not None:
             lines.append(gate_block.rstrip("\n"))
         return "\n".join(lines) + "\n"
@@ -347,6 +381,149 @@ def test_a_request_starts_its_model_and_stops_the_other(box: Box) -> None:
         stop.set()
         thread.join(30)
     assert not thread.is_alive()
+
+
+def _refusal(body: bytes) -> dict:
+    return json.loads(body)["error"]
+
+
+def test_a_request_is_refused_while_a_game_owns_the_card_and_nothing_is_queued(box: Box, monkeypatch) -> None:
+    """The case seen on 10/12: a lingering request started a 14 GB model behind a full-screen game.
+
+    The gate must answer 503 at once and never start the model later by itself: only a new request
+    after the game ends may start it."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha")))
+    specs = models_config.load_models()
+    assert specs[0].game_processes == ("forzahorizon6",)
+    monkeypatch.setattr(video_memory, "_running_images", lambda: {"forzahorizon6", "explorer"})
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 503
+        error = _refusal(body)
+        assert (error["type"], error["code"]) == ("card_busy", "card_busy")
+        assert error["message"] == "The video card is busy: try again later"
+        assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
+        time.sleep(1.0)  # nothing queued: the gate does not start it behind the game
+        assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
+        monkeypatch.setattr(video_memory, "_running_images", lambda: set())
+        assert _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})[0] == 200
+        assert _wait(lambda: _answers(box.ports["alpha"]))
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_a_request_is_refused_when_the_free_video_memory_is_below_the_need(box: Box, monkeypatch) -> None:
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha"), vram=10))
+    specs = models_config.load_models()
+    monkeypatch.setattr(video_memory, "memory_gb", lambda: (4.0, 12.0))  # another program holds the rest
+    monkeypatch.setattr(video_memory, "MEMORY_WAIT_SECONDS", 0.2)
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 503 and _refusal(body)["type"] == "card_busy"
+        assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_a_game_refuses_without_stopping_the_model_that_is_already_up(box: Box, monkeypatch) -> None:
+    """The game check comes first: switching models while a game runs must not leave the person with none."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha")),
+                box.entry("beta", gate_block=box.gate_block("beta")))
+    specs = models_config.load_models()
+    beta = next(spec for spec in specs if spec.name == "beta")
+    assert model_slot.use(specs, "beta", 5, force=True).payload["ok"]
+    monkeypatch.setattr(video_memory, "_running_images", lambda: {"forzahorizon6"})
+    alpha = gate.GateModel(spec=next(spec for spec in specs if spec.name == "alpha"), specs=specs, siblings=[beta])
+    with pytest.raises(gate.CardBusy):
+        alpha.ensure_up()
+    assert _answers(box.ports["beta"])
+
+
+def test_switching_models_looks_at_the_memory_after_stopping_the_other(box: Box, monkeypatch) -> None:
+    """The fixed PC holds Strata in about 9 GB: checking before stopping it refused the uncensored switch."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha")),
+                box.entry("beta", gate_block=box.gate_block("beta")))
+    specs = models_config.load_models()
+    beta = next(spec for spec in specs if spec.name == "beta")
+    assert model_slot.use(specs, "beta", 5, force=True).payload["ok"]
+    seen: list[float] = []
+
+    def memory() -> tuple[float, float]:
+        free = 2.0 if _answers(box.ports["beta"]) else 10.0
+        seen.append(free)
+        return (free, 12.0)
+
+    monkeypatch.setattr(video_memory, "memory_gb", memory)
+    monkeypatch.setattr(video_memory, "MEMORY_WAIT_SECONDS", 5.0)
+    alpha = gate.GateModel(spec=next(spec for spec in specs if spec.name == "alpha"), specs=specs, siblings=[beta])
+    alpha.ensure_up()
+    assert seen
+    assert _answers(box.ports["alpha"]) and not _answers(box.ports["beta"])
+
+
+def test_a_conversation_too_long_is_explained_and_asked_of_the_server_once(box: Box) -> None:
+    """The Home Chat of 12/12 sent 36382 tokens to a 32k server: the client must read why, and not a loop."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha"), script="too_long.py"))
+    specs = models_config.load_models()
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 400
+        error = _refusal(body)
+        assert error["message"] == "The conversation is too long for the local model: open a new chat"
+        assert (error["type"], error["code"]) == ("context_too_long", "context_length_exceeded")
+        assert (box.tmp / "alpha-too-long.txt").read_text(encoding="utf-8").splitlines() == ["request"]
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_the_tool_loop_reports_a_conversation_that_does_not_fit(box: Box) -> None:
+    tools = (f"      tools:\n        - name: echo\n          command: [{json.dumps(sys.executable)}, "
+             f"{json.dumps(str(box.tmp / 'mcp_server.py'))}]\n          allow: [ping]\n")
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha", tools=tools), script="too_long.py"))
+    specs = models_config.load_models()
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        status, body = _post(box.gate_ports["alpha"], {"messages": [{"role": "user", "content": "hi"}]})
+        assert status == 400 and _refusal(body)["type"] == "context_too_long"
+        assert (box.tmp / "alpha-too-long.txt").read_text(encoding="utf-8").splitlines() == ["request"]
+    finally:
+        stop.set()
+        thread.join(30)
+
+
+def test_the_too_long_message_is_in_italian() -> None:
+    i18n.set_language("it")
+    try:
+        assert i18n.t("The conversation is too long for the local model: open a new chat") == (
+            "la conversazione è troppo lunga per il modello locale, apri una chat nuova")
+    finally:
+        i18n.set_language("en")
+
+
+def test_the_refusal_is_one_short_italian_sentence() -> None:
+    i18n.set_language("it")
+    try:
+        assert i18n.t("The video card is busy: try again later") == "scheda video occupata, riprova più tardi"
+    finally:
+        i18n.set_language("en")
 
 
 def test_a_gate_with_no_declared_gate_says_so(box: Box) -> None:
