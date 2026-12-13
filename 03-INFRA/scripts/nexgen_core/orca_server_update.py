@@ -32,7 +32,7 @@ from nexgen_core.processes import no_window_kwargs
 REPO = "stablyai/orca"
 SUMS_ASSET = "orca-server-sha256sums.txt"
 TAG_RE = re.compile(r"^v(\d+\.\d+\.\d+)$")
-UNIT_EXEC_RE = re.compile(r"^ExecStart=-?(\S*/orca-server-v([^/\s]+)/bin/orca-ide)\b", re.MULTILINE)
+UNIT_EXEC_RE = re.compile(r"^ExecStart=-?(\S*[\\/]orca-server-v([^\\/\s]+)[\\/]bin[\\/]orca-ide)\b", re.MULTILINE)
 HEALTH_TIMEOUT = 180
 HEALTH_INTERVAL = 10
 
@@ -57,7 +57,11 @@ def _expand(value: str, home: Path) -> str:
 
 
 def find_install(home: Path) -> Install | None:
-    """The user unit that runs a released `orca-server-v*` tree, or None on a desktop install."""
+    """The user unit that runs a released `orca-server-v*` tree, or None on a desktop install.
+
+    The pattern takes either separator, so the same unit text is read the same way on every
+    system; `run` decides whether this system keeps user units at all.
+    """
     unit_dir = home / ".config" / "systemd" / "user"
     for unit in sorted(unit_dir.glob("*.service")):
         try:
@@ -69,6 +73,11 @@ def find_install(home: Path) -> Install | None:
             executable = Path(_expand(match.group(1), home))
             return Install(unit=unit, directory=executable.parent.parent, version=match.group(2))
     return None
+
+
+def _systemd_host() -> bool:
+    """Whether this system keeps user units at all: only Linux runs Orca as a server from one."""
+    return platform.system() == "Linux"
 
 
 def _arch() -> str:
@@ -265,6 +274,8 @@ def run(*, home: Path | None = None, state_dir: Path | None = None, check: bool 
     download = download or _download
     home = resolve_home(home)
     state = resolve_state_dir(home, override=state_dir)
+    if not _systemd_host():
+        return {"status": "skipped", "why": t("the Orca server update runs only on Linux, where a user unit can run it")}
     install = find_install(home)
     if install is None:
         return {"status": "skipped", "why": t("no Orca server unit runs on this machine")}

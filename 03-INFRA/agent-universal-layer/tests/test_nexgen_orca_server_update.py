@@ -2,6 +2,8 @@
 
 Only a Linux install that runs the server from a user unit is touched: the desktop app has its
 own updater. Every download, restart and health probe here is a fake, so nothing real is moved.
+The Linux logic is proven on every system: each test pins the platform the code looks at, so the
+suite says the same thing on Windows and on Linux.
 """
 from __future__ import annotations
 
@@ -27,7 +29,10 @@ def _tarball(version: str) -> bytes:
     return buffer.getvalue()
 
 
-def _machine(tmp_path: Path, version: str = "1.2.3") -> tuple[Path, Path, Path]:
+def _machine(tmp_path: Path, monkeypatch, version: str = "1.2.3") -> tuple[Path, Path, Path]:
+    """A home with the server unit, on a machine that answers as the Linux the update manages."""
+    monkeypatch.setattr(orca_server_update, "_systemd_host", lambda: True)
+    monkeypatch.setattr(orca_server_update, "_arch", lambda: ARCH)
     home = tmp_path / "home"
     unit = home / ".config" / "systemd" / "user" / "orca-serve.service"
     unit.parent.mkdir(parents=True)
@@ -74,9 +79,22 @@ def test_a_machine_without_the_server_unit_is_left_alone(tmp_path):
     assert "server" in result["why"]
 
 
+def test_a_machine_that_keeps_no_user_units_is_left_alone_even_with_the_unit_file(tmp_path, monkeypatch):
+    """Windows and macOS: a matching unit on disk is still not an install this update may move."""
+    home, unit, _current = _machine(tmp_path, monkeypatch)
+    monkeypatch.setattr(orca_server_update, "_systemd_host", lambda: False)
+    before = unit.read_text(encoding="utf-8")
+
+    result = orca_server_update.run(home=home, state_dir=tmp_path / "state",
+                                    fetch_json=lambda _url: (_ for _ in ()).throw(AssertionError("network")))
+
+    assert result["status"] == "skipped"
+    assert "Linux" in result["why"]
+    assert unit.read_text(encoding="utf-8") == before
+
+
 def test_check_reports_a_newer_version_and_moves_nothing(tmp_path, monkeypatch):
-    home, unit, _current = _machine(tmp_path)
-    monkeypatch.setattr(orca_server_update, "_arch", lambda: ARCH)
+    home, unit, _current = _machine(tmp_path, monkeypatch)
     before = unit.read_text(encoding="utf-8")
 
     result = orca_server_update.run(home=home, state_dir=tmp_path / "state", check=True, **_release())
@@ -87,8 +105,7 @@ def test_check_reports_a_newer_version_and_moves_nothing(tmp_path, monkeypatch):
 
 
 def test_a_package_whose_checksum_is_wrong_is_refused(tmp_path, monkeypatch):
-    home, unit, _current = _machine(tmp_path)
-    monkeypatch.setattr(orca_server_update, "_arch", lambda: ARCH)
+    home, unit, _current = _machine(tmp_path, monkeypatch)
     release = _release()
     release["fetch_text"] = lambda _url: f"{'0' * 64}  {ASSET}\n"
     before = unit.read_text(encoding="utf-8")
@@ -104,8 +121,7 @@ def test_a_package_whose_checksum_is_wrong_is_refused(tmp_path, monkeypatch):
 
 
 def test_an_unhealthy_new_version_puts_the_old_unit_back(tmp_path, monkeypatch):
-    home, unit, current = _machine(tmp_path)
-    monkeypatch.setattr(orca_server_update, "_arch", lambda: ARCH)
+    home, unit, current = _machine(tmp_path, monkeypatch)
     calls: list[list[str]] = []
     health_answers = iter([(False, "runtime not ready"), (True, "old ready")])
 
@@ -122,10 +138,9 @@ def test_an_unhealthy_new_version_puts_the_old_unit_back(tmp_path, monkeypatch):
 
 
 def test_a_healthy_new_version_keeps_the_previous_folder_and_removes_the_older_one(tmp_path, monkeypatch):
-    home, unit, current = _machine(tmp_path)
+    home, unit, current = _machine(tmp_path, monkeypatch)
     older = home / ".local" / "opt" / "orca-server-v1.1.0"
     older.mkdir()
-    monkeypatch.setattr(orca_server_update, "_arch", lambda: ARCH)
     calls: list[list[str]] = []
 
     result = orca_server_update.run(
