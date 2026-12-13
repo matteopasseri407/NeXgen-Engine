@@ -47,6 +47,8 @@ from nexgen_core.bootstrap_desktop import (  # noqa: E402,F401 - moved out; re-e
 from nexgen_core.bootstrap_secrets import _ask, wire_absorbed_secrets  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core import browser_mode  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.first_run import (  # noqa: E402 - sys.path shim for cloned checkout
+    FAILED,
+    NO_IDENTITY,
     align_now,
     commit_setup,
     remaining_problems,
@@ -54,6 +56,7 @@ from nexgen_core.first_run import (  # noqa: E402 - sys.path shim for cloned che
     write_remotes,
     write_user_profile,
 )
+from nexgen_core.install_path import path_setup_note  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.first_run_report import Report, next_steps  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.marks import safe_text  # noqa: E402 - sys.path shim for cloned checkout
@@ -435,52 +438,76 @@ def _choose_profile(
     return profile, mode, plan
 
 
+def _show_steps(
+    steps: list[tuple[str, bool, str]], *, c: dict[str, str], report: Report, warnings: set[str],
+) -> None:
+    """Prints what each step did, and keeps the warnings out of the problems.
+
+    A warning is still shown in yellow with the command that fixes it; it just
+    does not make the install look broken.
+    """
+    ok_sym = _sym("✓", "[OK]", sys.stdout)
+    for step_id, ok, label in steps:
+        if step_id in warnings:
+            report.warnings.append(label)
+            print(safe_text(f"  {c['yellow']}!{c['reset']} {label}"))
+            continue
+        report.did(step_id, ok, label)
+        color, symbol = (c["green"], ok_sym) if ok else (c["yellow"], "!")
+        print(safe_text(f"  {color}{symbol}{c['reset']} {label}"))
+
+
 def _apply_setup(
     root: Path, *, profile: str, clis: list[str], c: dict[str, str], report: Report,
     plan: memory_flow.Plan | None = None,
 ) -> tuple[bool, str]:
     print(f"\n{c['bold']}{c['cyan']}5 · " + t("Setting it up") + c['reset'])
-    steps: list[tuple[str, str]] = []
+    steps: list[tuple[str, bool, str]] = []
 
     _written, message = write_user_profile(
         root, profile=profile, clis=clis,
         machines="primary (this one)" if profile == "MINIMAL" else "primary (this one), secondary",
     )
-    steps.append(("profile", message))
-    steps.append(("remotes", write_remotes(root, profile=profile)[1]))
-    steps.append(("skills", seed_skill_manifest(root)[1]))
+    steps.append(("profile", True, message))
+    steps.append(("remotes", True, write_remotes(root, profile=profile)[1]))
+    steps.append(("skills", True, seed_skill_manifest(root)[1]))
     if plan is not None and plan.choice is not None:
-        steps.extend(("memory", line) for _ok, line in memory_apply.apply(plan.choice))
+        steps.extend(("memory", ok, line) for ok, line in memory_apply.apply(plan.choice))
         if plan.choice.company:
-            steps.append(("memory", memory_apply.company_registry(root, plan.choice)))
+            steps.append(("memory", True, memory_apply.company_registry(root, plan.choice)))
     browser = browser_mode.choose_headless(root)
     if browser:
-        steps.append(("browser", browser))
+        steps.append(("browser", True, browser))
 
     note = install_launchers(root)
     if note:
-        steps.append(("commands", note))
+        steps.append(("commands", True, note))
 
     # The alignment refuses to work on a vault with uncommitted changes, and
     # it is right to. These files are the vault's content, so they belong in
     # its history before the alignment looks at it.
     spaces = [root / "03-INFRA" / "agent-universal-layer" / "mcp" / "spaces.yaml"] if plan and plan.choice and plan.choice.company else []
-    steps.append(("history", commit_setup(root, [
+    history, history_message = commit_setup(root, [
         *spaces,
         root / "99-INDEX" / "USER-PROFILE.md",
         root / "03-INFRA" / "agent-universal-layer" / "sync" / "remotes.yaml",
         root / "03-INFRA" / "agent-universal-layer" / "skills" / "skills.manifest.yaml",
-    ])[1]))
+    ])
+    steps.append(("history", history != FAILED, history_message))
+    path_note = path_setup_note()
+    if path_note:
+        steps.append(("path", True, path_note))
 
-    ok_sym = _sym("✓", "[OK]", sys.stdout)
-    err_sym = _sym("✗", "[X]", sys.stdout)
-    for step_id, label in steps:
-        report.did(step_id, True, label)
-        print(safe_text(f"  {c['green']}{ok_sym}{c['reset']} {label}"))
+    # A machine that has never told git who it is still installs. The line
+    # says what to run and is not counted among the problems; a commit that
+    # failed for another reason (history == FAILED) still is.
+    warnings = {"history"} if history == NO_IDENTITY else set()
+    _show_steps(steps, c=c, report=report, warnings=warnings)
 
     aligned, message = align_now()
     report.did("align", aligned, message)
-    print(safe_text(("  " + f"{c['green']}{ok_sym}{c['reset']} " if aligned else "  " + f"{c['red']}{err_sym}{c['reset']} ") + message))
+    mark = _sym("✓", "[OK]", sys.stdout) if aligned else _sym("✗", "[X]", sys.stdout)
+    print(safe_text(f"  {c['green'] if aligned else c['red']}{mark}{c['reset']} {message}"))
     return aligned, message
 
 
@@ -500,6 +527,10 @@ def _report_outcome(
     # up". They came apart during development, and the install said Ready
     # over an alignment that had produced nothing at all.
     count, problems = remaining_problems()
+    for step in report.done:
+        if not step["ok"] and step["label"] not in problems:
+            problems.append(step["label"])
+    count = max(count, len(problems))
     report.problems = problems
     report.ok = aligned and count == 0
     memory_steps = plan.steps if plan else []
@@ -510,11 +541,23 @@ def _report_outcome(
     _print_memory_steps(plan, c)
 
     if report.ok:
-        print(safe_text(f"  {c['green']}" + t("Ready.") + f"{c['reset']} " + t("Nothing else is required.")))
-        if mode == "LOCAL-FULL":
-            print(safe_text(f"  {c['dim']}→ " + t("the local services run here: 'nexgen stack up' starts them.") + c['reset']))
-        elif mode == "CLOUD-SERVER":
-            print(safe_text(f"  {c['dim']}→ " + t("the services live on a server: see 03-INFRA/deploy/.") + c['reset']))
+        if report.warnings:
+            # The installation finished; something is left, and it is not a
+            # failure. Saying "Ready. Nothing else is required." here would be
+            # the one lie an installer must never tell.
+            print(safe_text(f"  {c['yellow']}"
+                            + t("Installed. {count} thing(s) are left for you:",
+                                count=len(report.warnings))
+                            + f"{c['reset']}"))
+            for line in report.warnings:
+                print(safe_text(f"    - {line}"))
+            print(safe_text(f"  {c['dim']}" + t("Everything else is in place.") + c['reset']))
+        else:
+            print(safe_text(f"  {c['green']}" + t("Ready.") + f"{c['reset']} " + t("Nothing else is required.")))
+            if mode == "LOCAL-FULL":
+                print(safe_text(f"  {c['dim']}→ " + t("the local services run here: 'nexgen stack up' starts them.") + c['reset']))
+            elif mode == "CLOUD-SERVER":
+                print(safe_text(f"  {c['dim']}→ " + t("the services live on a server: see 03-INFRA/deploy/.") + c['reset']))
         print(safe_text("\n  " + t("Next: 'nexgen orca plan' lists what sets Orca up here. Then write to your bot.")))
         print(safe_text("  " + t("From now on: 'nexgen doctor' tells you if anything is wrong, "
                                 "and 'nexgen update' brings in a new version.")))

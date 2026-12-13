@@ -112,7 +112,7 @@ def _declared_values(srv: dict) -> dict[str, Any]:
         written["command"] = srv.get("command", "")
         written["args"] = srv.get("args", [])
     # The timeouts the manifest declares apply to both kinds of server. Only the http branch
-    # wrote them, so a stdio server (vault-ocr, drive and lane: 30 s to start, up to 300 s per tool)
+    # wrote them, so a stdio server (drive and lane: 30 s to start, up to 300 s per tool)
     # ran on Codex's defaults (10 s to start), and the manifest comment claiming "Codex renders its native
     # timeout fields" was true for half the servers.
     timeouts = srv.get("timeouts", {})

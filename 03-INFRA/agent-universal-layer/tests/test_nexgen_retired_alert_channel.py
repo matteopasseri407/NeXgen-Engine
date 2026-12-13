@@ -1,4 +1,4 @@
-"""Telegram is gone: a machine left with no way to alert anyone says so, and names what to set.
+"""A machine left with no way to alert anyone says so, and names what to set.
 
 Only the presence of a name is ever read: the old values must not reach the report.
 """
@@ -44,29 +44,30 @@ def test_no_webhook_and_no_desktop_is_a_warning(tmp_path, monkeypatch):
     assert "AGENT_ALERT_WEBHOOK_URL" in outcome.action
 
 
-def test_old_telegram_names_without_a_webhook_are_named_and_never_their_value(tmp_path, monkeypatch):
+def test_an_old_telegram_name_is_not_a_diagnostic(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", SECRET)
 
     outcome = _check(tmp_path)
 
-    assert outcome.severity == Severity.WARN and outcome.shown
-    assert "TELEGRAM_BOT_TOKEN" in outcome.message
-    assert "AGENT_ALERT_WEBHOOK_URL" in outcome.action
+    assert outcome.severity == Severity.OK
+    assert "TELEGRAM" not in f"{outcome.message} {outcome.action} {outcome.detail}"
+    assert outcome.shown is False
     assert SECRET not in f"{outcome.message} {outcome.action} {outcome.detail}"
 
 
-def test_a_name_kept_only_in_the_secrets_deposit_counts(tmp_path):
+def test_an_old_telegram_name_in_the_secrets_deposit_is_ignored(tmp_path):
     deposit = tmp_path / "secrets.env"
     deposit.write_text(f"export TELEGRAM_CHAT_ID={SECRET}\n", encoding="utf-8")
     deposit.chmod(0o600)
 
     outcome = _check(tmp_path)
 
-    assert outcome.severity == Severity.WARN
-    assert "TELEGRAM_CHAT_ID" in outcome.message
+    assert outcome.severity == Severity.OK
+    assert outcome.shown is False
+    assert SECRET not in f"{outcome.message} {outcome.action} {outcome.detail}"
 
 
-def test_a_webhook_settles_it_even_with_the_old_names_left(tmp_path, monkeypatch):
+def test_a_webhook_is_a_working_alert_channel(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", SECRET)
     monkeypatch.setenv("AGENT_ALERT_WEBHOOK_URL", "https://example.invalid/hook")
 

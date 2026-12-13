@@ -143,7 +143,7 @@ def test_every_service_declares_a_compose_file_that_exists():
 def test_the_stack_no_longer_starts_a_firecrawl_backend():
     """Firecrawl is the vendor's cloud API: there is no container to start for it."""
     assert by_name("firecrawl") is None
-    assert {service.name for service in SERVICES} == {"vault-ocr", "n8n", "vault-library"}
+    assert {service.name for service in SERVICES} == {"n8n", "vault-library"}
     assert "firecrawl" not in LOCAL_ONLY_CONNECTORS
 
 

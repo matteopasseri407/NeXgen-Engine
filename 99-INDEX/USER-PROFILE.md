@@ -76,7 +76,7 @@ itself required.
 
 - Everything runs on the local machine. No VPS.
 - Web search → the CLI's native tool (Firecrawl absent).
-- OCR → model vision (self-hosted OCR absent).
+- Images → model vision.
 - Remote automations → not available (remote n8n absent).
 - Environment variable: `KNOWLEDGE_VAULT_REMOTE="local"`
 
@@ -90,7 +90,6 @@ itself required.
 - **Local SSH tunnels**:
   - n8n: `127.0.0.1:[N8N_PORT]` → remote `127.0.0.1:5678`
   - Firecrawl: `127.0.0.1:[FIRECRAWL_PORT]` → remote `127.0.0.1:3002`
-  - OCR: `127.0.0.1:[OCR_PORT]` → remote `127.0.0.1:3033`
 
 ## Model team (configured by the user)
 

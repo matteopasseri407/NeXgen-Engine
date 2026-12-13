@@ -7,6 +7,9 @@ server. It is the engine's copy of the filter the Strata bridge uses
 approving its calls, so the list of tools it can see is the only thing standing between
 it and a write. An allow list is the rule here: a server with no names shows nothing.
 
+Adapted from Strata's NeXgen bridge filter. Copyright (c) 2026 Niko1221 and the Strata contributors.
+The MIT permission notice is included in the repository's CREDITS.md.
+
     python gate_filter.py --allow a,b --stdio <command> [args...]
 
 Each JSON-RPC line on stdin is forwarded, each answer comes back one per line on stdout.

@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 
-def _jsonc_without_comments(text: str) -> str:
+def _jsonc_without_comments(text: str, *, single_quotes: bool = False) -> str:
     """Replaces JSONC comments with spaces, preserving byte offsets.
 
     Keeping newlines and character positions means parse errors and surgical
@@ -21,6 +21,7 @@ def _jsonc_without_comments(text: str) -> str:
     out = list(text)
     i = 0
     in_string = False
+    quote = '"'
     escaped = False
     while i < len(text):
         char = text[i]
@@ -29,12 +30,13 @@ def _jsonc_without_comments(text: str) -> str:
                 escaped = False
             elif char == "\\":
                 escaped = True
-            elif char == '"':
+            elif char == quote:
                 in_string = False
             i += 1
             continue
-        if char == '"':
+        if char == '"' or (single_quotes and char == "'"):
             in_string = True
+            quote = char
             i += 1
             continue
         if char == "/" and i + 1 < len(text) and text[i + 1] == "/":

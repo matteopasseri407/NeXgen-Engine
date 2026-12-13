@@ -106,7 +106,7 @@ niente: una postazione è offline di continuo e non è un incidente.
 
 Riporta anche quando il publisher ha ritirato il supporto per la versione esatta bloccata (`deprecated` di npm), perché
 "non esiste niente di più nuovo" non è lo stesso di "va tutto bene". Sorveglia ciò che un modulo dichiara di portare
-(`upstream:` nel catalogo dei moduli): un programma distribuito come immagine Docker (n8n, l'API OCR del Vault), o una
+(`upstream:` nel catalogo dei moduli): un programma distribuito come immagine Docker (n8n), o una
 versione bloccata dentro uno script launcher (Playwright). Un modulo dice quale file tiene il pin e dove si legge la
 release più nuova, così il controllo non deve saperlo. Questi vengono solo riportati, e il guardiano li trattiene tutti:
 un programma si sostituisce dove gira, quell'host può bloccare altro, quindi anche un salto di patch non è un piccolo ritocco.

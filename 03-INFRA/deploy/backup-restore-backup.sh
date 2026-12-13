@@ -75,8 +75,7 @@ cmd_backup() {
   local target="${1:-all}"
   local stacks=()
   case "$target" in
-    all) stacks=(n8n ocr) ;;
-    n8n|ocr) stacks=("$target") ;;
+    all|n8n) stacks=(n8n) ;;
     *) echo "unknown backup target: $target" >&2; usage >&2; exit 2 ;;
   esac
   local any_volume=0
@@ -91,6 +90,6 @@ cmd_backup() {
   done
   if [ "$any_volume" -eq 0 ]; then
     echo "no named volumes declared for target '$target' — nothing to back up"
-    echo "(ocr is stateless in this stack today; only n8n has a volume)"
+    echo "(no named volumes are declared for this stack)"
   fi
 }

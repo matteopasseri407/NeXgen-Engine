@@ -79,13 +79,11 @@ home e non cambia niente.
 | Rimozione dei workspace Orca finiti | `nexgen_core/orca_clean.py`; letture di Orca in `orca_workspaces.py`; processi che usano una cartella in `folder_users.py` | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
 | Ripiego della versione in un checkout sorgente | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Dispatch della CLI locale e configurazione della corsia | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; comandi in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
-| Persistenza dei token OAuth e payload di refresh | `nexgen_local/connectors/token_store.py`; richieste ai provider in `auth.py` e `drive.py` | `test_nexgen_stabilization_contracts.py`, `test_nexgen_google_client.py` |
-| Id delle proposte, approvazione esclusiva e tentativi durevoli | `nexgen_local/proposals.py`; il cancello di upload in `drive_mcp.py` | `test_nexgen_proposal_execution.py`, `test_nexgen_local_drive_mcp.py`, `test_nexgen_gatefamssplit_pinning.py` |
+| Persistenza generica dei token dei connettori | `nexgen_local/connectors/token_store.py` | `test_nexgen_stabilization_contracts.py` |
 | Componenti di terze parti dentro i moduli (`upstream:` nel catalogo dei moduli) | `nexgen_core/modules.py` (la dichiarazione), `nexgen_core/depwatch.py` (legge il pin, interroga monte) | `test_nexgen_module_upstream.py`, `test_nexgen_depwatch_abandoned.py`, `test_nexgen_playwright_pin.py` |
 | Pulizia dei sottoprocessi posseduti e adapter di avvio Windows | `nexgen_core/processes.py` | `test_nexgen_mcp_transport.py`, `test_vault_groom.py` |
 | Pubblicazione del Vault e file selezionati | `nexgen_core/git_ops_publish.py` (`git_ops.py` lo ri-esporta) | `test_nexgen_scoped_publish.py` |
 | Indicizzazione del Vault MCP autonomo e pubblicazione delle note | `deploy/vault-mcp/src/vault_mcp_server/vault.py` | `test_deploy_vault_mcp.py` |
-| Cancelli dei percorsi OCR e letture di immagini con limite | `deploy/ocr/mcp/vault_ocr_mcp.py` | `test_deploy_ocr_mcp.py` |
 | Politica di montaggio MCP e conservazione dei connettori privati | `nexgen_core/renderer.py`; scrittori di dialetto in `mcp_render/` | `test_nexgen_mcp_preservation.py`, `test_nexgen_phase2.py`, `test_nexgen_lazy_mcp.py` |
 | Scadenze MCP pigre, incorniciatura e correlazione delle risposte, concorrenza, ambiente dei figli, separazione lettura/scrittura | `03-INFRA/agent-universal-layer/mcp/lazy-mcp.py` (vedi [lazy-mcp.md](docs/it/lazy-mcp.md)) | `test_nexgen_mcp_transport.py`, `test_nexgen_lazy_mcp.py`, `test_nexgen_lazy_mcp_serving.py` |
 | Aggiornamento a release del motore e pin meccanico | `nexgen_core/updater.py`; i passi numerati e i loro limiti in `updater_steps.py`, il blocco uno-alla-volta e la riparazione di un aggiornamento interrotto in `updater_lock.py` | `test_nexgen_update_command.py`, `test_nexgen_update_json.py`, `test_nexgen_update_lock.py`, `test_nexgen_update_interrupted.py` |
@@ -122,31 +120,11 @@ usano lo stesso proprietario dei processi, con un budget Git di 120 secondi e un
 guasti dopo l'inizio della mutazione conservano il commit precedente e le istruzioni di recupero manuale. Non dedurre un
 rollback da un comando fallito; verifica il ref reale prima di descrivere l'esito.
 
-I tipi dei campi JSON del router vengono validati prima che percorsi o parole chiave siano usati; le forme malformate
-usano un instradamento deterministico senza un'altra richiesta al modello. Il cancello di upload tiene
-`proposals.proposal_lock` prima di caricare l'artefatto fino alla memoria finale. Un rifiuto di prendere il lock libera
-qualsiasi acquisizione precedente senza consumare la proposta. Dopo la validazione e la ricevuta di intento,
-`record_attempt` persiste `attempted_at` prima di chiamare il provider. Un tentativo precedente senza completamento
-salvato è incerto e non può essere ripetuto, nemmeno dopo un'eccezione o un'interruzione. Controlla il suo esito reale
-prima di preparare una nuova proposta, e non azzerare mai il campo del tentativo per riprovare. `applied_at` resta prova
-di un completamento restituito e salvato; un tentativo da solo non va descritto come successo né come pronto per
-l'approvazione. Gli artefatti più vecchi omettono `attempted_at` e si caricano con il suo valore vuoto. Gli id delle
-proposte appartengono a `proposals.py`, che `drive_mcp.py` importa per id, hash e registri dei tentativi. Creazione e
-aggiornamento delle proposte Drive usano lo scrittore atomico privato. Il vecchio marcatore `sending_at` viene letto come
-`attempted_at`, anche negli elenchi. I metadati di upload vengono legati allo staging con un'impronta versionata. Le
-impronte mancanti richiedono una proposta nuova; quelle vecchie e non ambigue restano leggibili. Le impronte rilevano
-campi cambiati; non sono firme contro uno scrittore che controlla l'intero JSON. L'id dell'artefatto deve corrispondere
-al nome del file bloccato prima di caricare il cancello, e cambiare un id non deve mai dirottare il tentativo durevole
-in un file diverso.
-
-
 `cmds/base.py` possiede la configurazione della CLI locale e l'adapter dei modelli, compreso il confine di compatibilità
 per i chiamanti più vecchi che fanno patch su `cli._config` o `cli._llm`. I comandi di dominio importano quegli helper
-direttamente. Google e
-Outlook condividono pubblicazione dei token e fusione dei payload di refresh tramite `token_store.py`, mentre ogni
-provider mantiene il proprio endpoint e i propri scope. La diagnostica dei guasti su credenziali e manifest registra
-l'operazione e il tipo di eccezione; i messaggi grezzi delle eccezioni possono contenere URL di token o contenuti di
-configurazione, quindi tieni quei payload fuori dai log.
+direttamente. `token_store.py` conserva helper generici per la persistenza atomica dei token dei connettori che li usano.
+La diagnostica dei guasti su credenziali e manifest registra l'operazione e il tipo di eccezione; i messaggi grezzi
+possono contenere URL di token o contenuti di configurazione, quindi tieni quei payload fuori dai log.
 
 Per un bug, aggiungi prima un test che fallisce per il comportamento segnalato. Controlla anche il percorso di guasto
 oltre a quello di successo: una scrittura fallita deve conservare i byte vecchi, una sostituzione fallita deve

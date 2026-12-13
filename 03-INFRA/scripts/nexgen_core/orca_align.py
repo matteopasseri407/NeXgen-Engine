@@ -147,7 +147,12 @@ def compare(wanted: Wanted, vault_data: Path) -> Alignment:
         return result("absent")
     found: list[Difference] = []
     if wanted.plugins is not None:
-        reply = _json(state.binary, "plugin", "list", "--json")
+        # Plugin state belongs to the Orca runtime this command reached. A
+        # separate desktop CLI is only used when the caller can identify one.
+        plugin_binary = state.panel_binary or state.binary
+        if plugin_binary is None:
+            return result("silent")
+        reply = _json(plugin_binary, "plugin", "list", "--json")
         if reply is None or not isinstance(reply.get("plugins"), list):
             return result("silent")
         mine = [p for p in wanted.plugins if orca_wanted.is_for(p, computer, roles)]

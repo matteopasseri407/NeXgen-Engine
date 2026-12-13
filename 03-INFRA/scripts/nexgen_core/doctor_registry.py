@@ -32,13 +32,21 @@ def _orca_checks(run, home, vault, apply_remedies: bool) -> None:
             home, vault, fix=apply_remedies))
 
 
+def _memory_passes(run, vault, state) -> None:
+    """The two passes that keep memory: whether Dreaming can start, and how the last night went."""
+    run("dreaming", lambda: dreaming.check_dreaming(vault))
+    # The optional night pass reads its own record: a failed or undone update is not silent.
+    run("nightly.last", lambda: __import__("nexgen_core.checks.nightly_checks",
+                                           fromlist=["check_nightly"]).check_nightly(state))
+
+
 def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> None:
     """The machine itself: its folders, its launchers, its last cycle, and the
     CLIs that read what a render wrote."""
     vault, home, state = doc.vault_data, doc.home, doc.state_dir
     run("env.state_dir", lambda: u.check_state_dir(state))
     run("env.vault_path", lambda: u.check_vault_path(vault))
-    run("dreaming", lambda: dreaming.check_dreaming(vault))
+    _memory_passes(run, vault, state)
     run("env.runtime", lambda: u.check_engine_runtime(home, doc.engine_root))
     # A config written in a dialect the installed CLI refuses stops OpenCode from
     # starting at all, and no guard phase asks this: only the doctor does.

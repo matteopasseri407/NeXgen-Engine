@@ -185,8 +185,6 @@ regexes = [
   '''^(?:2166136261|16777619)$''',
   '''^1761000000000$''',
   '''^9999999999$''',
-  # The 15 MiB body-size constant used in the OCR examples.
-  '''^15728640$''',
   # Loopback, the wildcard bind address, the broadcast address, and git's null SHA.
   '''^127\.0\.0\.1$''',
   '''^0\.0\.0\.0$''',

@@ -74,6 +74,9 @@ def _sandbox(tmp_path: Path, without: tuple[str, ...] = ()) -> tuple[dict, Path,
     }
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+        scratch = tmp_path / "shell-tmp"
+        scratch.mkdir()
+        env["TMPDIR"] = f"/{tmp_path.drive[0].lower()}{scratch.as_posix()[2:]}"
     return env, root, tmp_path
 
 
@@ -91,6 +94,12 @@ def _trace(script: str, args: list[str], tmp_path: Path, *, extra_env=None, stdi
            without: tuple[str, ...] = (), prepare=None) -> str:
     env, root, _ = _sandbox(tmp_path, without)
     env.update(extra_env or {})
+    if os.name == "nt":
+        posix_tmp = f"/{tmp_path.drive[0].lower()}{tmp_path.as_posix()[2:]}"
+        env["TMPDIR"] = posix_tmp
+        bash_env = tmp_path / "bash-env.sh"
+        bash_env.write_text(f'export PATH="{posix_tmp}/bin:$PATH"\n', encoding="utf-8")
+        env["BASH_ENV"] = f"{posix_tmp}/bash-env.sh"
     if prepare:
         prepare(root, tmp_path)
     done = subprocess.run([BASH, (root / script).as_posix(), *args], env=env, input=stdin.encode(), cwd=tmp_path,
@@ -114,9 +123,9 @@ def _check(name: str, text: str) -> None:
 
 
 def _dotenv(root: Path, _tmp: Path) -> None:
-    # The shipped template, as a person copies it; one secret already filled in must stay as it is.
+    # The shipped template, as a person copies it; an existing secret must stay as it is.
     text = (root / ".env.example").read_text(encoding="utf-8")
-    text = text.replace("\nVAULT_OCR_TOKEN=\n", "\nVAULT_OCR_TOKEN=keep\n")
+    text = text.replace("\nVAULT_LIBRARY_TOKEN=\n", "\nVAULT_LIBRARY_TOKEN=keep\n")
     (root / ".env").write_text(text, encoding="utf-8", newline="\n")
 
 
@@ -188,4 +197,5 @@ def test_the_commands_a_script_issues_stay_the_same(name, tmp_path):
     text = _trace(script, args, tmp_path, **scenario)
     if name == "bootstrap-fresh-template":
         assert text.startswith("exit: 0\n"), text[:600]
+        assert "docker [compose] [-f] [n8n/docker-compose.yml]" not in text
     _check(name, text)

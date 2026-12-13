@@ -2,14 +2,13 @@
 from __future__ import annotations
 
 import importlib.metadata
-import json
 import logging
 import os
 
 import pytest
 
 from nexgen_core import beat, files, git_ops, megaphone, module_install, scheduler
-from nexgen_local.connectors import auth, token_store
+from nexgen_local.connectors import token_store
 from nexgen_local.version import engine_version
 
 
@@ -20,24 +19,6 @@ def test_source_version_without_installed_distribution(tmp_path, monkeypatch):
     monkeypatch.setattr("nexgen_local.version.version", missing)
     (tmp_path / "VERSION").write_text("2.3.9\n", encoding="utf-8")
     assert engine_version(tmp_path) == "2.3.9"
-
-
-def test_local_config_compatibility_allows_wrapping_original(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    from nexgen_local import cli
-    from nexgen_local.cmds import drive
-
-    original = cli._config
-    called = []
-
-    def wrapper(args):
-        called.append(args)
-        return original(args)
-
-    monkeypatch.setattr(cli, "_config", wrapper)
-    args = SimpleNamespace(vault=tmp_path)
-    assert drive._config(args).vault_root == tmp_path
-    assert called == [args]
 
 
 @pytest.mark.parametrize("transport", ["webhook"])
@@ -106,49 +87,6 @@ def test_corrupt_manifest_logs_no_embedded_credentials(kind, tmp_path, monkeypat
             assert beat.Heartbeat._skill_scopes(SimpleNamespace(vault_data=tmp_path)) == {}
     assert caplog.records
     assert marker not in caplog.text
-
-
-@pytest.mark.parametrize("provider,env", [(auth, "WORKSPACE_MCP_TOKEN_DIR")])
-@pytest.mark.parametrize("rotated", ["synthetic-rotated", None])
-def test_refresh_persists_rotated_token_or_keeps_previous(provider, env, rotated, tmp_path, monkeypatch):
-    directory = tmp_path / "tokens"
-    monkeypatch.setenv(env, str(directory))
-    monkeypatch.setattr(provider, "client_id", lambda: "synthetic-client")
-    monkeypatch.setattr(provider, "client_secret", lambda: "")
-    previous = {"refresh_token": "synthetic-old", "access_token": "expired"}
-    payload = {"access_token": "synthetic-access", "expires_in": 3600}
-    if rotated is not None:
-        payload["refresh_token"] = rotated
-
-    def http(req, timeout):
-        return token_store.HttpResult(200, json.dumps(payload).encode())
-
-    result = provider.refresh_tokens(previous, http=http)
-    assert result["refresh_token"] == (rotated or previous["refresh_token"])
-    assert result["access_token"] == payload["access_token"]
-    assert provider.load_tokens() == result
-    if os.name != "nt":
-        assert provider.token_file().stat().st_mode & 0o777 == 0o600
-        assert directory.stat().st_mode & 0o777 == 0o700
-
-
-@pytest.mark.parametrize("provider,env", [(auth, "WORKSPACE_MCP_TOKEN_DIR")])
-@pytest.mark.parametrize("payload", [None, [], {"access_token": None},
-                                     {"access_token": "synthetic", "expires_in": None}])
-def test_invalid_refresh_response_keeps_previous_tokens(provider, env, payload, tmp_path, monkeypatch):
-    monkeypatch.setenv(env, str(tmp_path))
-    monkeypatch.setattr(provider, "client_id", lambda: "synthetic-client")
-    monkeypatch.setattr(provider, "client_secret", lambda: "")
-    previous = {"refresh_token": "synthetic-old", "access_token": "expired"}
-    provider.save_tokens(previous)
-    before = provider.token_file().read_bytes()
-
-    def http(req, timeout):
-        return token_store.HttpResult(200, json.dumps(payload).encode())
-
-    with pytest.raises(provider.AuthError, match="risposta illeggibile"):
-        provider.refresh_tokens(previous, http=http)
-    assert provider.token_file().read_bytes() == before
 
 
 def test_failed_token_publication_preserves_previous_bytes(tmp_path, monkeypatch):

@@ -32,9 +32,7 @@ def _english():
 
 @pytest.mark.parametrize("entry, expected", [
     ({"command": "npx", "args": ["-y", "@playwright/mcp@0.0.86", "--extension", "--background"]}, "third-party"),
-    ({"command": "nexgen-local", "args": ["drive-mcp"]}, "engine"),
     ({"url": "${VAULT_LIBRARY_URL}"}, "engine"),
-    ({"command": "python3", "args": ["${AGENT_VAULT_DATA}/03-INFRA/agent-universal-layer/mcp/workspace_mcp.py"]}, "yours"),
     ({"command": "node", "args": ["/srv/tools/dist/index.js"]}, "yours"),
     ({"command": "npx", "args": ["-y", "firecrawl-mcp@3.25.3"]}, "third-party"),
     ({"url": "https://mcp.example.com/"}, "third-party"),

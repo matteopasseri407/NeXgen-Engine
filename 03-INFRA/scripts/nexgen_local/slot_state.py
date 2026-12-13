@@ -13,6 +13,9 @@ from pathlib import Path
 
 from .config import lane_state_dir
 
+#: The gate's own log under `models/`: its stdout, and the raw answers it had to read as a call.
+GATE_LOG = "gate.log"
+
 
 def now() -> datetime:
     return datetime.now(timezone.utc)

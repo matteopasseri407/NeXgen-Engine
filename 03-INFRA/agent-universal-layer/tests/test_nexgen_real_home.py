@@ -52,20 +52,13 @@ def test_the_allowlist_has_no_stale_entries():
         assert (INFRA / rel).is_file(), f"{rel} is gone: drop it from ALLOWED"
 
 
-def test_the_lane_follows_nexgen_home(tmp_path, monkeypatch):
+def test_the_local_lane_state_follows_nexgen_home(tmp_path, monkeypatch):
     import sys
 
     sys.path.insert(0, str(INFRA / "scripts"))
-    from nexgen_local.config import LaneConfig
+    from nexgen_local.config import lane_state_dir
 
     sandbox = tmp_path / "sandbox"
     monkeypatch.setenv("NEXGEN_HOME", str(sandbox))
-    monkeypatch.delenv("AGENT_VAULT_DATA", raising=False)
-    monkeypatch.delenv("NEXGEN_LOCAL_AUDIT", raising=False)
-    monkeypatch.setenv("KNOWLEDGE_VAULT_PATH", str(tmp_path / "vault"))
-    (tmp_path / "vault").mkdir()
-    cfg = LaneConfig.from_env()
     lane = sandbox / ".local/state/nexgen/local-lane"
-    assert cfg.audit_path == lane / "audit.jsonl"
-    assert cfg.uploads_dir == lane / "uploads"
-    assert cfg.vault_root == (tmp_path / "vault").resolve(), "KNOWLEDGE_VAULT_PATH was ignored"
+    assert lane_state_dir() == lane

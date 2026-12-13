@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ipaddress
+import socket
 import sys
 from typing import Any
 from urllib.parse import urlparse
@@ -15,6 +17,19 @@ from .rooms import RoomsFileError
 
 #: How much of a refused request's body is read before the refusal: past it the connection just closes.
 _REFUSED_BODY_LIMIT = 1024 * 1024
+
+
+def _bound_hostname(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> str | None:
+    """The reverse-DNS name of an address only when it resolves back to that address."""
+    try:
+        hostname = socket.gethostbyaddr(str(address))[0].rstrip(".").lower()
+        resolved = {
+            ipaddress.ip_address(result[4][0])
+            for result in socket.getaddrinfo(hostname, None, type=socket.SOCK_STREAM)
+        }
+    except (OSError, ValueError):  # nexgen: allow reason="reverse DNS is optional; the bind IP remains allowed"
+        return None
+    return hostname if address in resolved else None
 
 
 async def _refuse(response: JSONResponse, scope: dict[str, Any], receive: Any, send: Any) -> None:
@@ -47,6 +62,22 @@ def _build_transport_security(settings: Settings) -> TransportSecuritySettings:
         "http://localhost:*",
         "http://[::1]:*",
     }
+
+    configured_host = settings.host.strip().strip("[]")
+    if configured_host:
+        try:
+            address = ipaddress.ip_address(configured_host)
+        except ValueError:
+            address = None
+        if address is None or not address.is_unspecified:
+            host = f"[{address}]" if isinstance(address, ipaddress.IPv6Address) else configured_host
+            allowed_hosts.add(f"{host}:*")
+            allowed_origins.update({f"http://{host}:*", f"https://{host}:*"})
+            if address is not None and not address.is_loopback:
+                hostname = _bound_hostname(address)
+                if hostname:
+                    allowed_hosts.add(f"{hostname}:*")
+                    allowed_origins.update({f"http://{hostname}:*", f"https://{hostname}:*"})
 
     for origin in settings.allowed_origins:
         cleaned_origin = origin.strip()

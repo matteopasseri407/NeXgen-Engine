@@ -55,18 +55,33 @@ def remove_space(text: str, space: str) -> str:
     return _in_block(text, "spaces", lambda block: manifest_text.delete_entry(block, space))
 
 
-def assign(text: str, computer: str, role: str | None) -> str:
-    """Set (or with `role=None` remove) the line of one computer under `nodes:`."""
-    line_re = re.compile(rf"^(  {re.escape(computer)}:[ \t]*)([^ \t#\r\n]+)([^\n]*\n?)", re.MULTILINE | re.IGNORECASE)
+def _role_value(role: str | list[str] | None) -> str | None:
+    """Keep one role scalar and encode multiple roles as a YAML flow list."""
+    if role is None or role == []:
+        return None
+    if isinstance(role, str):
+        return role
+    return role[0] if len(role) == 1 else f"[{', '.join(role)}]"
+
+
+def assign(text: str, computer: str, role: str | list[str] | None) -> str:
+    """Set one computer's legacy scalar or multi-role list under `nodes:`."""
+    line_re = re.compile(
+        rf"^(  {re.escape(computer)}:[ \t]*)(\[[^\]\r\n]*\]|[^ \t#\r\n]+)([ \t]*(?:\#[^\r\n]*)?\r?\n?)",
+        re.MULTILINE | re.IGNORECASE)
     start, end = _block(text, "nodes")
     block = text[start:end]
     if line_re.search(block):
-        new = line_re.sub("" if role is None else rf"\g<1>{role}\g<3>", block, count=1)
+        value = _role_value(role)
+        new = line_re.sub("" if value is None else lambda match: f"{match.group(1)}{value}{match.group(3)}", block, count=1)
         return text[:start] + new + text[end:]
     if role is None:
         raise ChangeError(t("The line of '{computer}' under 'nodes:' cannot be edited.", computer=computer),
                           t("Edit spaces.yaml by hand, then run 'nexgen doctor'."))
-    return manifest_text.insert_entry(text, "nodes", [f"  {computer}: {role}"])
+    value = _role_value(role)
+    if value is None:
+        return text
+    return manifest_text.insert_entry(text, "nodes", [f"  {computer}: {value}"])
 
 
 def read_text(path: Path) -> str:

@@ -33,7 +33,7 @@ Anti-leak gate: the engine's modes and policy over the gitleaks scanner.
 
 ## 03-INFRA/deploy
 
-Self-hosted stack (vault-mcp, ocr).
+Self-hosted services (n8n, vault-mcp).
 
 ## 03-INFRA/scripts
 
@@ -50,7 +50,6 @@ Top-level script shims.
 | 59 | `resolve_home` | `03-INFRA/scripts/nexgen_core/paths.py:48` |
 | 54 | `atomic_write_text` | `03-INFRA/scripts/nexgen_core/files.py:52` |
 | 52 | `McpRenderer` | `03-INFRA/scripts/nexgen_core/renderer.py:40` |
-| 50 | `LaneConfig` | `03-INFRA/scripts/nexgen_local/config.py:92` |
 | 41 | `add` | `03-INFRA/scripts/nexgen_core/report.py:68` |
 | 40 | `_load_updater` | `03-INFRA/agent-universal-layer/tests/test_nexgen_update_command.py:16` |
 | 40 | `load_mcp_manifest` | `03-INFRA/scripts/nexgen_core/config.py:187` |

@@ -222,7 +222,7 @@ def test_index_lists_servers_and_tools(tmp_path: Path):
     try:
         r = _rpc(proc, "tools/call", {"name": "lazy_list", "arguments": {}}, rid=2)
         idx = json.loads(r["result"]["content"][0]["text"])
-        assert "fake" in idx["servers"]
+        assert "fake" in idx["servers"], idx
         names = [t["name"] for t in idx["servers"]["fake"]["tools"]]
         assert names == ["read_thing", "write_thing"]
         r = _rpc(proc, "tools/call", {"name": "lazy_load", "arguments": {"server": "fake", "tool": "write_thing"}}, rid=3)
@@ -252,7 +252,7 @@ def test_a_legacy_stdio_server_gets_the_initialize_handshake(tmp_path: Path):
 
 
 def test_engine_root_placeholder_expansion(tmp_path: Path):
-    """Test that ${AGENT_ENGINE_ROOT} is resolved automatically without env var."""
+    """The engine root placeholder expands to the selected source checkout."""
     audit = tmp_path / "audit.jsonl"
     manifest = """
 schema_version: 1
@@ -262,13 +262,13 @@ servers:
     lazy: true
     readonly: true
     command: python3
-    args: ["${AGENT_ENGINE_ROOT}/deploy/ocr/mcp/vault_ocr_mcp.py"]
+    args: ["${AGENT_ENGINE_ROOT}/03-INFRA/agent-universal-layer/tests/fixtures/fake-mcp-server.py"]
     targets: [antigravity, codex]
 """
     vault = tmp_path / "vault"
     _write_manifest(vault, manifest)
-    env = dict(os.environ, AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit))
-    env.pop("AGENT_ENGINE_ROOT", None)
+    engine_root = LAZY_MCP.parents[3]
+    env = dict(os.environ, AGENT_ENGINE_ROOT=str(engine_root), AGENT_VAULT_DATA=str(vault), LAZY_MCP_LOG=str(audit))
     proc = subprocess.Popen(
         ["python3", str(LAZY_MCP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, text=True, env=env, start_new_session=os.name == "posix",
@@ -279,7 +279,7 @@ servers:
         assert "root_test" in idx["servers"]
         tools = idx["servers"]["root_test"]["tools"]
         names = [t["name"] for t in tools]
-        assert "ocr_extract_image" in names
+        assert "read_thing" in names
     finally:
         _stop_waiter(proc)
 
@@ -571,7 +571,7 @@ def test_the_first_frame_decides_the_protocol_era_of_a_dual_era_server(tmp_path:
     Regressione: il cameriere apriva con l'envelope 2026-07-28 mancante di
     clientCapabilities; il server dual-era restava inchiodato all'era moderna,
     l'initialize legacy veniva poi rifiutato, e il server restava indicizzato
-    con zero tool per sempre (drive-mcp non chiamabile da nessun agente).
+    con zero tool per sempre (il server non era chiamabile da nessun agente).
     Anche col probe completato (era moderna) le chiamate bare restavano
     rifiutate: il cameriere deve aprire in handshake, che tutti i server
     della flotta parlano, e tenere l'envelope solo per i server solo-moderni.

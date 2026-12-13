@@ -31,6 +31,9 @@ exclude = ["*/locales/*"]
 # dropped, those that match no file the branch changed (eight repeated, the rest for files nobody touched since the
 # fork point). The list empties when the fork point moves past the change, at the next release.
 test_removal_ok = [
+  "03-INFRA/agent-universal-layer/tests/test_deploy_ocr_mcp.py",
+  "03-INFRA/deploy/ocr/api/tests/test_app.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_claude_desktop.py",
   # `bootstrap-alerts` was removed (nothing called it, 2026-12-07): these three listed it as one case.
   "03-INFRA/agent-universal-layer/tests/test_nexgen_cli_bot_config.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_cliengine_pinning.py",
@@ -83,6 +86,17 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_audit_regressions.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_single_writer.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_tools.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_drivemcpsplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_drivesplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_gatefamssplit_pinning.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_google_client.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_local_drive_mcp.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_proposal_execution.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_browser_extension_check.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_command_battery.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_extensions.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_lazy_mcp.py",
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_lazy_mcp_serving.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_quota_*.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_ccusage.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_phase5.py",

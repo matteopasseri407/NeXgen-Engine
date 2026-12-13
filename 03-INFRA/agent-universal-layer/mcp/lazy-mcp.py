@@ -11,7 +11,7 @@ that scales when the manifest grows to tens of servers: the bootstrap pays
 three meta-tools, never the schemas.
 
 Protocol: MCP 2.0 (revision 2026-07-28), same envelope as the engine's
-reference server (vault_ocr_mcp.py): stateless, version negotiated per
+reference server: stateless, version negotiated per
 request via `params._meta["io.modelcontextprotocol/protocolVersion]`,
 `server/discover` for capabilities, `resultType` on every result, and
 `ttlMs`/`cacheScope` on the cacheable ones. Legacy handshake methods are

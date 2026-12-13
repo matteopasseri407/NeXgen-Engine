@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fake_orca_world import _bot, _run, world  # noqa: E402,F401 - the fixture is used by name
 
-from nexgen_core import doctor_registry, orca_align, orca_panel, orca_wanted  # noqa: E402
+from nexgen_core import doctor_registry, orca_align, orca_panel, orca_wanted, team_plan  # noqa: E402
 from nexgen_core.checks import orca_checks  # noqa: E402
 from nexgen_core.cli import engine  # noqa: E402
 
@@ -56,6 +56,17 @@ def _by_id(items):
     return {i["id"]: i for i in items}
 
 
+def test_computer_role_filter_uses_every_registry_role(world):
+    path = world.tmp_path / "vault" / "03-INFRA" / "agent-universal-layer" / "mcp" / "spaces.yaml"
+    path.write_text(
+        "spaces:\n  common:\n    title: Common\n    connector: vault-library\n    repo: common\n"
+        "    port: 8781\n    nodes: all\nroles:\n  sales:\n    spaces: {}\n"
+        "  reviewer:\n    spaces: {}\nnodes:\n  pc-1: [sales, reviewer]\n",
+        encoding="utf-8")
+
+    assert orca_wanted.computer_roles(world.tmp_path / "vault", "pc-1") == {"sales", "reviewer", "server"}
+
+
 @pytest.fixture
 def fleet(world, monkeypatch):
     monkeypatch.setattr(socket, "gethostname", lambda: "pc-1")
@@ -86,6 +97,44 @@ def test_plan_says_what_is_missing_extra_and_different_on_this_computer(fleet, c
         "orca bot create --offer --name Reviewer --purpose 'Reads pull requests and reports risks.' "
         "--agent claude --does 'Model: sonnet. Skills: vault-save.' --json")
     assert "steps" in out  # the checklist the command already printed is still there
+
+
+def test_alignment_lists_plugins_from_desktop_and_bots_from_service(world, monkeypatch):
+    _write(world, "plugins:\n  acme.notes: {}\nbots:\n  Reviewer: {purpose: Reads pull requests.}\n")
+    assert orca_wanted.load(world.tmp_path / "vault").bots is not None
+    state = team_plan.OrcaState("service-cli", "1.4.299", [], "desktop-cli")
+    calls = []
+
+    def listed(binary, *args):
+        calls.append((binary, args))
+        return {"plugins": []} if binary == "desktop-cli" else {"bots": []}
+
+    monkeypatch.setattr(team_plan, "read_orca", lambda: state)
+    monkeypatch.setattr(orca_align, "_json", listed)
+
+    found = orca_align.alignment(world.tmp_path / "vault")
+
+    assert found.orca == "ok" and found.differences[0].id == "acme.notes"
+    assert calls == [("desktop-cli", ("plugin", "list", "--json"))]
+
+
+def test_alignment_uses_reached_orca_for_plugins_on_linux(world, monkeypatch):
+    _write(world, "plugins:\n  acme.notes: {}\n")
+    state = team_plan.OrcaState("service-cli", "1.4.299", [], version_source="Orca without a window")
+    calls = []
+
+    def listed(binary, *args):
+        calls.append((binary, args))
+        return {"plugins": []}
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(team_plan, "read_orca", lambda: state)
+    monkeypatch.setattr(orca_align, "_json", listed)
+
+    found = orca_align.alignment(world.tmp_path / "vault")
+
+    assert found.orca == "ok" and found.differences[0].id == "acme.notes"
+    assert calls == [("service-cli", ("plugin", "list", "--json"))]
 
 
 def test_apply_offers_bots_and_never_installs_updates_or_enables_a_plugin(fleet, capsys):

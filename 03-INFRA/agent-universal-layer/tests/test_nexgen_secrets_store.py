@@ -148,6 +148,22 @@ def test_a_host_only_value_is_read_back_by_this_host_alone(isolated):
     assert deposit_env.read_deposit()["FAKE_HOST_KEY"] == VALUE
 
 
+def test_secret_remove_can_preview_and_remove_a_named_other_host(isolated, capsys):
+    operations.set_value(_layout(), "OCR_TUNNEL_PORT", VALUE, this_host=True)
+    payload = store.load(_layout())
+    payload["per_host"]["vps"] = payload["per_host"].pop("test-host")
+    store.save(_layout(), payload)
+    assert main(["secret", "remove", "OCR_TUNNEL_PORT", "--host", "vps", "--dry-run", "--json"]) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["changed"] is False and preview["host"] == "vps"
+    assert "OCR_TUNNEL_PORT" in store.load(_layout())["per_host"]["vps"]
+    assert main(["secret", "remove", "OCR_TUNNEL_PORT", "--host", "vps", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["changed"] is True and result["host"] == "vps"
+    assert "OCR_TUNNEL_PORT" not in store.load(_layout())["per_host"].get("vps", {})
+    assert "OCR_TUNNEL_PORT" not in deposit_env.read_deposit()
+
+
 def test_create_only_refuses_a_name_that_exists(isolated):
     operations.set_value(_layout(), "FAKE_API_KEY", VALUE)
     with pytest.raises(age_cli.SecretsError, match="already stored"):

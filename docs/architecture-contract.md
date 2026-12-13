@@ -103,7 +103,7 @@ the time and that is not an incident.
 
 It also reports when the publisher has withdrawn support for the exact version pinned (npm `deprecated`), because
 "nothing newer exists" is not the same as "all good". It watches what a module declares it carries (`upstream:` in the
-module catalog): a program shipped as a Docker image (n8n, the Vault OCR API), or a version pinned inside a launcher
+module catalog): a program shipped as a Docker image (n8n), or a version pinned inside a launcher
 script (Playwright). A module says which file holds the pin and where the newest release is read, so the watch does not
 need to know any of that. These are only reported, and the guardian holds every one: a program is replaced where it
 runs, that host may pin something else, so even a patch jump is not a small touch-up.

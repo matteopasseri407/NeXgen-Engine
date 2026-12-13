@@ -35,16 +35,9 @@ class Service:
     """Secrets that must exist before starting: they generate themselves."""
 
 
-#: The three containers. The order is the startup order: whatever depends on
+#: The two containers. The order is the startup order: whatever depends on
 #: nothing starts first, so a failure shows up right away, not halfway through.
 SERVICES: tuple[Service, ...] = (
-    Service(
-        name="vault-ocr",
-        stack="ocr",
-        container="vault-ocr-api",
-        port=3033,
-        exports={"OCR_TUNNEL_PORT": "{port}", "VAULT_OCR_API_URL": "http://127.0.0.1:{port}"},
-    ),
     Service(
         name="n8n",
         stack="n8n",

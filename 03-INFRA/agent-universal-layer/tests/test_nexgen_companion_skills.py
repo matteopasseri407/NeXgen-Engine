@@ -26,12 +26,11 @@ def vault(tmp_path: Path, monkeypatch) -> Path:
     (layer / "mcp").mkdir()
     (layer / "skills" / "skills.manifest.yaml").write_text(
         "skills:\n  nexgen-n8n:\n    origin: engine\n    targets: []\n"
-        "  nexgen-ocr:\n    origin: engine\n    targets: [claude]\n"
         "  nexgen-firecrawl:\n    origin: engine\n    targets: []\n", encoding="utf-8")
     (layer / "mcp" / "manifest.yaml").write_text(
         "schema_version: 1\nservers:\n  firecrawl:\n    transport: stdio\n    command: npx\n"
         "    require_env: FIRECRAWL_API_KEY\n    targets: [claude]\n", encoding="utf-8")
-    (layer / "modules.state.yaml").write_text("modules:\n  n8n: local\n  ocr: local\n", encoding="utf-8")
+    (layer / "modules.state.yaml").write_text("modules:\n  n8n: local\n", encoding="utf-8")
     return tmp_path / "vault"
 
 

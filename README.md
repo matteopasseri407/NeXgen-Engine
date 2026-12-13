@@ -39,6 +39,10 @@ nexgen orca plan     # the steps that set Orca up here
 Then write to your bot in Orca. The bot exists only after you press **Create** on its card in Orca. `nexgen init --yes` asks nothing and keeps the memory on this computer.
 The memory can also live on your server, or be shared by a company: the three forms, and other ways to install, are in [docs/first-start.md](docs/first-start.md).
 
+On a clean Linux install, you need Git and Python 3.11 or later. The installer also needs Python's `venv` support; on Ubuntu, install it with `sudo apt install git python3 python3-venv`. `curl` is not required for the clone-and-install steps above (it is only used by the optional `uv` bootstrap command when Python is missing). Node.js/npm are optional and only needed for MCP connectors or skills installed through `npx`.
+
+The installer puts commands in `~/.local/bin`. If that directory is not on `PATH`, it prints the exact line for your shell; add it to the named shell startup file and open a new shell. The installer does not edit shell files. For a computer without a screen, run Orca as a remote server with `orca-ide serve`; see [Orca's remote server guide](https://orca.dev/docs/remote-servers).
+
 ## Three things to know
 
 1. **Write to your bot.** Say what you want in your own words. The bot runs the engine's commands and answers in a few lines.
@@ -63,7 +67,7 @@ Your bot runs these. You can run them too.
 | Use a model that runs on this computer | `nexgen local status`, `nexgen local use` |
 | Share your notes with your other computers | `nexgen vault push` |
 
-`--dry-run` shows without changing anything, `--yes` asks no questions, `--json` is for a bot. Add `--help` to any command.
+`--dry-run` shows without changing anything and `--json` is for a bot. `--yes` is command-specific: use it with `nexgen init`, `nexgen update`, `nexgen vault quarantine --delete`, or `nexgen vault groom apply` where those commands' help lists it. It is not a general option for every command. Add `--help` to any command.
 
 ## Guides
 

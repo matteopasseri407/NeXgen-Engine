@@ -19,9 +19,11 @@ Take a company of ten people: ten computers and a server.
 | `administration`, invoices and payroll | `office-1` and `server` write, `office-2` reads |
 | `client-nda`, one client under NDA | the computers with the role `project-lead` |
 
-A computer is named as it answers to `hostname`, written in lowercase. A **role** (optional) carries spaces to read or write, the MCP
-servers and the skills of a computer: what a role leaves out is neither mounted nor shown as a skill. A space that
-lists a computer wins over its role, and a role wins over `nodes: all`.
+A computer is named as it answers to `hostname`, written in lowercase. A **role** (optional) carries spaces to read or
+write, MCP servers and skills. `nodes:` accepts one role for compatibility or a list, for example
+`design-1: [project-lead, auditor]`. Spaces, MCP servers and skills from assigned roles are combined; where roles give
+different access to the same space, `write` wins over `read`. A role without `mcp` or `skills` does not narrow that category.
+A space that lists a computer wins over its roles, and roles win over `nodes: all`.
 
 ## What each computer gets
 
@@ -69,12 +71,15 @@ nexgen space grant client-nda design-2 --dry-run --json
 nexgen space grant administration office-3 --read-only --dry-run --json
 nexgen space revoke administration office-3 --dry-run --json
 nexgen role assign design-2 project-lead --dry-run --json
+nexgen role assign design-2 auditor --dry-run --json
+nexgen role unassign design-2 auditor --dry-run --json
 nexgen role unassign design-2 --dry-run --json
 ```
 
 Without `--dry-run` the command changes one line of the registry (comments stay), aligns the computer it runs on and
 answers with `applied` and `next_steps`. `nexgen space remove <name>` takes a space out of the registry; its
-repository is left on the server. Roles themselves are written in the file by a person.
+repository is left on the server. `role assign` adds a role without removing the others; `role unassign COMPUTER ROLE`
+removes one, while omitting the role name removes all of them. Roles themselves are written in the file by a person.
 
 ## What wants a keyboard
 

@@ -62,8 +62,8 @@ without fear of it hanging.
    On Cloud-Server that is the VPS: an update on a machine with the server role
    rebuilds `vault-mcp` itself when the release moved `03-INFRA/deploy/vault-mcp`,
    and `nexgen deploy vault-mcp` is the same rebuild by hand (it probes the
-   service and rolls back if the probe fails). What stays manual is the OCR API
-   and n8n, redeployed by `bootstrap-vps.sh` as `03-INFRA/deploy/README.md`,
+   service and rolls back if the probe fails). What stays manual is n8n,
+   redeployed by `bootstrap-vps.sh` as `03-INFRA/deploy/README.md`,
    section "Upgrading the server side", describes.
    Do not run that by hand for the user because restarting those containers
    interrupts every agent using the vault.

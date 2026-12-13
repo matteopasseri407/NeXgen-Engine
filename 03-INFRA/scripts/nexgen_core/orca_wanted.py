@@ -152,11 +152,13 @@ def parse(text: str, path: Path | str = FILE_NAME, known_roles: set[str] = froze
 
 
 def computer_roles(vault_data: Path, computer: str) -> set[str]:
-    """The roles of this computer: the one `spaces.yaml` assigns and the one `nexgen role set` recorded."""
+    """The roles of this computer, plus the one `nexgen role set` recorded locally."""
     registry = node.registry_of_vault(vault_data)
-    assigned = registry.role_of(computer) if registry else None
-    return {name for name in (assigned.name if assigned else None,
-                              machine_roles.declared_role(vault_root=vault_data)) if name}
+    found = {role.name for role in registry.roles_of(computer)} if registry else set()
+    declared = machine_roles.declared_role(vault_root=vault_data)
+    if declared:
+        found.add(declared)
+    return found
 
 
 def load(vault_data: Path) -> Wanted | None:

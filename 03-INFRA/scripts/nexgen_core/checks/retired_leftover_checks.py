@@ -14,7 +14,6 @@ import yaml
 
 from nexgen_core import notify, retired_claude_plugin, retired_openclaw, retired_shell_hook
 from nexgen_core.checks import security_checks
-from nexgen_core.deposit_env import read_deposit
 from nexgen_core.i18n import t
 from nexgen_core.mcp_render import load_json_object
 from nexgen_core.paths import mcp_manifest, openclaw_config
@@ -22,7 +21,6 @@ from nexgen_core.report import CheckOutcome, Severity
 
 #: The only remote channel the megaphone has, and the names 3.x read for the one it no longer has.
 WEBHOOK_NAME = "AGENT_ALERT_WEBHOOK_URL"
-TELEGRAM_NAMES = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
 #: The grant the 3.x server role installed. Removing it takes root, which the engine never uses by itself.
 SUDO_GRANT = Path("/etc/sudoers.d/nexgen-agents")
 #: The CDP wrapper 4.0 removed; a manifest may still start it.
@@ -84,19 +82,10 @@ def check_alert_channel(home: Path) -> CheckOutcome:
     # The deposit is not a place for the webhook: the commands the timers start load only the manifest's names.
     if os.environ.get(WEBHOOK_NAME) or security_checks._machine_gives(WEBHOOK_NAME, home):
         return CheckOutcome(id="alerts.channel", severity=Severity.OK, message=t("Alerts have a webhook to go to"))
-    deposit = read_deposit()
-    old = [name for name in TELEGRAM_NAMES
-           if name in os.environ or name in deposit or security_checks._machine_gives(name, home)]
     desktop = notify.desktop_is_available()
     action = t("Set {name} to your webhook address as an environment variable of this user "
                "(Linux: a line in ~/.config/environment.d/nexgen.conf; Windows: setx), then sign in again.",
                name=WEBHOOK_NAME)
-    if old:
-        return CheckOutcome(
-            id="alerts.channel", severity=Severity.WARN, shown=True, action=action,
-            message=t("{names} still set, but the engine no longer sends to Telegram and there is no webhook.",
-                      names=", ".join(old)),
-        )
     if not desktop:
         return CheckOutcome(
             id="alerts.channel", severity=Severity.WARN, shown=True, action=action,

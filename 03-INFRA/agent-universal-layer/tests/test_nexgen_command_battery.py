@@ -11,6 +11,7 @@ import io
 import json
 import re
 import shutil
+import subprocess
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -32,8 +33,7 @@ ENGLISH_TELLS = frozenset("the and with for this that your are is of or".split()
 
 #: Groups the dispatcher hands to another parser before its own: they still have to answer in the language asked.
 DELEGATED = (
-    ("local",), ("local", "status"), ("local", "use"), ("local", "stop"), ("local", "drive-propose"),
-    ("local", "drive-upload"), ("local", "drive-mcp"),
+    ("local",), ("local", "status"), ("local", "use"), ("local", "stop"),
     ("release",), ("release", "ship"), ("release", "check-version"), ("release", "preflight"),
 )
 
@@ -118,7 +118,7 @@ def test_a_manifest_that_does_not_load_is_an_error_not_a_clean_plan(sandbox, arg
 
 def test_local_without_a_verb_prints_its_page(sandbox):
     code, out, _err = _call(["local"], "en")
-    assert code == 0 and "drive-propose" in out and "status" in out
+    assert code == 0 and "status" in out and "drive-propose" not in out
 
 
 def test_release_ship_page_is_readable_on_a_machine_that_is_not_a_maintainer(sandbox):
@@ -197,6 +197,19 @@ def test_a_machine_just_installed_with_init_yes_passes_doctor_strict(tmp_path, m
     monkeypatch.setattr(runtime, "missing_imports", lambda: [])
     assert bootstrap.main(["--yes", "--json", "--root", str(vault)]) == 0
     capsys.readouterr()
+    subprocess.run(
+        ["git", "-C", str(vault), "checkout", "--quiet", "-B", "developer"],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(vault), "update-ref", "refs/remotes/origin/developer", "HEAD"],
+        check=True,
+        capture_output=True,
+    )
+    git_path = shutil.which("git")
+    assert git_path is not None, "the clean machine needs Git to verify its checkout"
+    monkeypatch.setenv("PATH", str(Path(git_path).parent))
     code, out, err = _call(["doctor", "--strict", "--summary"], "en")
     assert code == 0, out + err
 
@@ -244,7 +257,7 @@ def test_the_output_of_every_command_speaks_one_language(sandbox, monkeypatch):
 JSON_SKIPPED = frozenset({
     ("update",), ("init",), ("skill", "update"), ("mcp", "update"), ("skill", "bump"), ("mcp", "bump"),
     ("vault", "push"), ("vault", "publish"), ("vault", "groom"), ("local", "use"), ("local", "stop"),
-    ("local", "drive-propose"), ("local", "drive-upload"), ("mcp", "check"), ("tool", "now"),
+    ("mcp", "check"), ("tool", "now"),
 })
 
 

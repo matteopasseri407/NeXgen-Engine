@@ -32,9 +32,12 @@ def _say_registry_role() -> None:
     if registry is None:
         return
     computer = node.computer_name()
-    role = registry.role_of(computer)
-    if role:
-        print(t("The spaces registry gives '{computer}' the role: {role}", computer=computer, role=role.name))
+    assigned = registry.roles_of(computer)
+    if len(assigned) == 1:
+        print(t("The spaces registry gives '{computer}' the role: {role}", computer=computer, role=assigned[0].name))
+    elif assigned:
+        print(t("The spaces registry gives '{computer}' the roles: {roles}", computer=computer,
+                roles=", ".join(role.name for role in assigned)))
     else:
         print(t("The spaces registry gives '{computer}' no role.", computer=computer))
 
@@ -46,6 +49,16 @@ def cmd_role_assign(args) -> int:
             else t("'{computer}' no longer has a role.", computer=args.computer))
     return space_cmds.apply_registry_change(
         args, lambda text: changes.assign(text, args.computer, role), done=done,
+        subject={"computer": args.computer, "role": role}, skills=True)
+
+
+def cmd_role_unassign(args) -> int:
+    """Remove one named role or all roles when none is named."""
+    role = getattr(args, "role", None)
+    done = (t("'{computer}' no longer has the role '{role}'.", computer=args.computer, role=role) if role
+            else t("'{computer}' no longer has a role.", computer=args.computer))
+    return space_cmds.apply_registry_change(
+        args, lambda text: changes.unassign(text, args.computer, role), done=done,
         subject={"computer": args.computer, "role": role}, skills=True)
 
 
@@ -106,13 +119,14 @@ def register(sub) -> None:
     machine_out.add_write_options(q)
     q.set_defaults(func=cmd_role_set)
 
-    q = rsub.add_parser("assign", help=t("Give a computer a role of the spaces registry"))
+    q = rsub.add_parser("assign", help=t("Add a role to a computer in the spaces registry"))
     q.add_argument("computer")
     q.add_argument("role")
     space_cmds.write_options(q)
     q.set_defaults(func=cmd_role_assign)
 
-    q = rsub.add_parser("unassign", help=t("Take its role away from a computer"))
+    q = rsub.add_parser("unassign", help=t("Remove one or all roles from a computer"))
     q.add_argument("computer")
     space_cmds.write_options(q)
-    q.set_defaults(func=cmd_role_assign, role=None)
+    q.add_argument("role", nargs="?", help=t("Optional role to remove; omit it to remove all roles"))
+    q.set_defaults(func=cmd_role_unassign)

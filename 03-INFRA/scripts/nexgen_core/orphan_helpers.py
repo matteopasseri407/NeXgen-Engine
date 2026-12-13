@@ -26,7 +26,7 @@ GENTLE_SECONDS = 5.0
 
 #: The closed list: what the engine and the CLIs start beside a session.
 HELPERS = re.compile(
-    r"mcp-http-bridge\.mjs|lazy-mcp(\.py)?\b|vault_ocr_mcp\.py|vault-library-mcp|"
+    r"mcp-http-bridge\.mjs|lazy-mcp(\.py)?\b|vault-library-mcp|"
     r"nexgen[-_]local(\.exe|\.cmd|\.cli)?[\"']? +drive-mcp|"
     r"@playwright[/\\]mcp|\bplaywright-mcp\b|@modelcontextprotocol[/\\]server-|\bmcp-server-[a-z0-9-]+|"
     r"\b(firecrawl-mcp|n8n-mcp)\b", re.IGNORECASE)

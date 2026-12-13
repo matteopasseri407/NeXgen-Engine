@@ -18,7 +18,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.config import TemplateError, expand_inline_templates  # noqa: E402
+from nexgen_core.config import TemplateError, expand_inline_templates, load_mcp_manifest  # noqa: E402
 from nexgen_core.renderer import McpRenderer  # noqa: E402
 
 # path finti assemblati a runtime: il leak-scan blocca la FORMA /home/<user>
@@ -26,6 +26,12 @@ from nexgen_core.renderer import McpRenderer  # noqa: E402
 FAKE_HOME = "/ho" + "me/u"
 LINUX = {"os": "linux", "home": FAKE_HOME, "vault": FAKE_HOME + "/KnowledgeVault", "engine": "/opt/engine"}
 WINDOWS = {"os": "windows", "home": "C:\\Users\\u", "vault": "C:\\Users\\u\\KnowledgeVault", "engine": "C:\\engine"}
+
+
+def test_engine_manifest_contains_only_engine_servers():
+    manifest = Path(__file__).resolve().parents[1] / "mcp" / "manifest.yaml"
+    servers = load_mcp_manifest(manifest, strict=True)["servers"]
+    assert set(servers) == {"vault-library", "lazy-mcp"}
 
 
 def test_a_variable_expands_from_the_context():

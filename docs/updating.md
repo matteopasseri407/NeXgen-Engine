@@ -49,6 +49,38 @@ same by hand). `nexgen info` shows who owns each item, and `nexgen thirdparty st
 Your notes and your profile are never touched by an update. They live in your Vault, in Git, and move to your other
 computers with `nexgen vault push`.
 
+## Your agent CLIs and a headless Orca server
+
+The optional night command updates the agent CLIs this computer runs: Claude Code, Codex, OpenCode and Gemini through
+their npm package, Antigravity through its own `agy update`. The `--only orca` option also updates, when requested
+manually, an Orca server installed under a systemd user unit. Each CLI is updated and then asked for `--version`; a CLI that no longer answers is put back on the
+version it had, and a broken one never stops the others. An installation by Homebrew or by the CLI's own installer is
+reported with the command you run, and is not moved.
+
+Scheduling moves to an Orca automation. To update only the CLIs and prepare Dreaming proposals, create a daily
+automation with a bot and a low-cost model, for example:
+
+```bash
+orca automations create --name "NeXgen nightly update" --trigger daily --time 04:00 \
+  --bot <bot-name> --agent <agent> --model <low-cost-model> \
+  --prompt "Run nexgen nightly run --only cli --only dream --json. Report only if anything fails."
+```
+
+To preview without changes, run `nexgen nightly run --check`; to run immediately, use
+`nexgen nightly run --only cli --only dream --json`.
+
+The pass runs in a fixed order: agent CLIs first, then the Orca server, then `nexgen vault dream --dry-run`, which
+only saves proposals. On Windows a CLI that is still running is left for the next night, because npm cannot replace a
+file Windows holds open; Linux and macOS update it anyway and say it was in use. Antigravity updates itself, so a
+dry run reports it as unverifiable instead of inventing a version. The Orca update downloads the released
+`stablyai/orca` server package, checks its sha256, restarts the unit, and puts the previous unit back when the new
+server does not report itself ready at the new version. The desktop app has its own updater and is never touched: no
+server unit, no update.
+
+The `--only orca` pass remains available for a manual server update; leave it out of the Orca automation so its
+scheduler does not update the server it depends on. The last run is kept in engine state, and `nexgen doctor` shows a
+warning with a command when it failed or went back.
+
 ## Going back
 
 - The engine goes back by itself when an update fails. To try a release again, name it with `--target`.

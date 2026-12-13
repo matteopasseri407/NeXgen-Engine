@@ -68,7 +68,7 @@ def test_codex_collision_raises(tmp_path):
     r.manifest_path = tmp_path / "manifest.yaml"
     r.home = tmp_path
     # minimal stub: two servers colliding after dash normalization
-    r.load_resolved_servers = lambda cli: {"vault-ocr": {}, "vault_ocr": {}}  # type: ignore
+    r.load_resolved_servers = lambda cli: {"sample-server": {}, "sample_server": {}}  # type: ignore
     r.retired_server_names = lambda: set()  # type: ignore
     r.unmounted_server_names = lambda mounted, cli: set()  # type: ignore
     from nexgen_core.mcp_render import codex as codex_mod

@@ -487,6 +487,8 @@ MESSAGES: dict[str, str] = {
     'invalid MCP manifest ({error}).': 'manifest MCP non valido ({error}).',
     '{cli} config not present (not installed, or never launched): nothing to adopt.': '{cli} config non presente (non installata, o mai avviata): niente da adottare.',
     '{cli}: every live server is already in the manifest -- nothing to adopt.': "{cli}: ogni server vivo e' gia' nel manifest -- niente da adottare.",
+    '{cli} MCP config cannot be read safely; check its syntax and retry.': 'Non riesco a leggere in sicurezza la config MCP di {cli}; controlla la sintassi e riprova.',
+    'Skipped DSH MCP entries that could not be read or proposed: {names}.': 'Voci MCP DSH non leggibili o non proponibili, ignorate: {names}.',
     'a server carries a literal secret (<AUTH>). Convert it to an env-var reference before adopting.': 'un server porta un segreto letterale (<AUTH>). Convertilo in riferimento env-var prima di adottare.',
     'could not read the manifest ({error}).': 'impossibile leggere il manifest ({error}).',
     "could not find the top-level 'servers:' block; add the entries by hand.": "impossibile trovare il blocco top-level 'servers:'; aggiungi le voci a mano.",
@@ -583,6 +585,8 @@ MESSAGES: dict[str, str] = {
     'rerun without --check to create it': 'rilancia senza --check per crearla',
     'the clone looks incomplete: double-check you cloned the whole repository': 'il clone sembra incompleto: ricontrolla di aver clonato tutto il repository',
     '{count} commands installed in ~/.local/bin': '{count} comandi installati in ~/.local/bin',
+    'To use nexgen in a new shell, add this line to {config}: {command}':
+        'Per usare nexgen in una nuova shell, aggiungi questa riga a {config}: {command}',
     'commands not installed ({error})': 'comandi non installati ({error})',
     'How many CLIs will you use?': 'Quante CLI userai?',
     'How many machines do you want kept in sync?': 'Quante macchine vuoi tenere allineate?',
@@ -982,6 +986,10 @@ MESSAGES: dict[str, str] = {
         "Il controllo stesso non è potuto partire: {error}",
     "Installed. {count} thing(s) still need attention:":
         "Installato. {count} cosa/e richiedono ancora attenzione:",
+    "Installed. {count} thing(s) are left for you:":
+        "Installato. {count} cosa/e da fare:",
+    "Everything else is in place.":
+        "Il resto è a posto.",
     "...and {more} more: run 'nexgen doctor'.":
         "...e altre {more}: esegui 'nexgen doctor'.",
     "From now on: 'nexgen doctor' tells you if anything is wrong, and 'nexgen update' brings in a new version.":
@@ -1868,6 +1876,8 @@ MESSAGES: dict[str, str] = {
         "Prima serve Orca.",
     "Install Orca from https://orca.dev and open it once":
         "Installa Orca da https://orca.dev e aprilo una volta",
+    "Install Orca from https://orca.dev and open it once, or run `orca-ide serve` on a headless Linux server":
+        "Installa Orca da https://orca.dev e aprilo una volta, oppure avvia `orca-ide serve` su un server Linux senza schermo",
     "Orca {version}":
         "Orca {version}",
     "This install carries no Orca plugin folder.":
@@ -2795,6 +2805,10 @@ MESSAGES: dict[str, str] = {
     "Would store {name} ({scope}), asking for the value at the keyboard.": "Salverei {name} ({scope}), chiedendo il valore alla tastiera.",
     "Would remove {name}.": "Toglierei {name}.",
     "{name} removed.": "{name} tolta.",
+    "Would remove {name}{scope}.": "Toglierei {name}{scope}.",
+    "{name} removed{scope}.": "{name} tolta{scope}.",
+    " from host {host}": " dall'host {host}",
+    "Remove the key from this host's per-host store": "Togli la chiave dal deposito per macchina indicato",
     "The keys the connectors need: see what is missing, store or remove one": "Le chiavi che servono ai connettori: vedi cosa manca, salvane o togline una",
     "See which keys are missing or stored by name, or store one at this keyboard": "Vedi quali chiavi mancano o sono salvate per nome, o salvane una a questa tastiera",
     "the 'age' program is not installed, so the keys cannot be stored: install it, then run 'nexgen secret set <NAME>' for each key.": "il programma 'age' non è installato, quindi le chiavi non si possono salvare: installalo, poi lancia 'nexgen secret set <NOME>' per ogni chiave.",
@@ -3554,9 +3568,14 @@ MESSAGES: dict[str, str] = {
     "'{computer}' now has the role '{role}'.": "'{computer}' ora ha il ruolo '{role}'.",
     "'{computer}' no longer has a role.": "'{computer}' non ha più un ruolo.",
     "The spaces registry gives '{computer}' the role: {role}": "Il registro degli spazi dà a '{computer}' il ruolo: {role}",
+    "The spaces registry gives '{computer}' the roles: {roles}": "Il registro degli spazi dà a '{computer}' i ruoli: {roles}",
     "The spaces registry gives '{computer}' no role.": "Il registro degli spazi non dà nessun ruolo a '{computer}'.",
     'Give a computer a role of the spaces registry': 'Dà a un computer un ruolo del registro degli spazi',
     'Take its role away from a computer': 'Toglie il ruolo a un computer',
+    'Add a role to a computer in the spaces registry': 'Aggiunge un ruolo a un computer nel registro degli spazi',
+    'Optional role to remove; omit it to remove all roles': 'Ruolo facoltativo da rimuovere; omettilo per rimuovere tutti i ruoli',
+    'Remove one or all roles from a computer': 'Rimuove uno o tutti i ruoli da un computer',
+    "'{computer}' no longer has the role '{role}'.": "'{computer}' non ha più il ruolo '{role}'.",
     'This computer is given spaces whose token it does not have: {names}': 'A questo computer sono dati spazi di cui non ha il token: {names}',
     "At this computer's keyboard, run: {commands}": 'Alla tastiera di questo computer esegui: {commands}',
     'These spaces have no address here, so their connector is not mounted: {names}': 'Questi spazi qui non hanno un indirizzo, quindi il loro connettore non è montato: {names}',
@@ -3590,9 +3609,39 @@ MESSAGES: dict[str, str] = {
     'Orca did not answer, so its alignment with orca.yaml is unknown.': 'Orca non ha risposto, quindi non si sa se è allineato a orca.yaml.',
     "Orca's plugins and bots here match orca.yaml.": 'Plugin e bot di Orca qui corrispondono a orca.yaml.',
     'Orca on this computer differs from orca.yaml: {counts}.': 'Orca su questo computer è diverso da orca.yaml: {counts}.',
+    'The Vault has no orca.yaml, so plugins and bots are not compared. Create it by copying '
+    '03-INFRA/agent-universal-layer/mcp/orca.yaml.example to orca.yaml beside manifest.yaml.':
+        'Nel Vault manca orca.yaml, quindi plugin e bot non vengono confrontati. Crealo copiando '
+        '03-INFRA/agent-universal-layer/mcp/orca.yaml.example in orca.yaml, accanto a manifest.yaml.',
+    'This bot already exists; adopt it instead of creating another.':
+        'Questo bot esiste già; adottalo invece di crearne un altro.',
+    'This existing bot matches the declared role; adopt it instead of creating another.':
+        'Questo bot esistente corrisponde al ruolo dichiarato; adottalo invece di crearne un altro.',
+    "An equivalent automation is already present for {bot}.": "C'è già un'automazione equivalente per {bot}.",
+    'Orca Desktop is not installed here.': 'Orca Desktop non è installato qui.',
     "Run 'nexgen orca plan' to see each one, then 'nexgen orca apply'.": "Esegui 'nexgen orca plan' per vederli, poi 'nexgen orca apply'.",
     'The card is in the chat: the person presses Create.': 'La scheda è in chat: la persona preme Create.',
     'This Vault has no orca.yaml, so there is nothing to align.': "Questo Vault non ha orca.yaml, quindi non c'è niente da allineare.",
+    'Orca Desktop': 'Orca Desktop',
+    'Orca without a window': 'Orca senza finestra',
+    'Orca CLI': 'CLI di Orca',
+    '{source} {version}': '{source} {version}',
+    'The panel could not be verified from {source}; it is not assumed to be missing.':
+        'Non è stato possibile verificare il pannello da {source}; non si presume che manchi.',
+    '{source} did not list the panel; its absence from the visible Orca cannot be confirmed.':
+        '{source} non ha elencato il pannello; non si può confermare che manchi nell’Orca visibile.',
+    'The plugin list and version were read from {source}.': 'Elenco plugin e versione letti da {source}.',
+    'Several existing bots may match: {choices}. Choose one to adopt before offering a new bot.':
+        'Più bot esistenti potrebbero corrispondere: {choices}. Scegline uno da adottare prima di proporne uno nuovo.',
+    'This existing bot does this role; adopt it instead of creating another.':
+        'Questo bot esistente svolge già il ruolo; adottalo invece di crearne un altro.',
+    'Then review the remaining roles: {commands}': 'Poi controlla i ruoli rimanenti: {commands}',
+    'Existing {role} bot; adopt it instead of creating another: {command}':
+        'Il bot {role} esiste già; adottalo invece di crearne un altro: {command}',
+    'Several existing bots may match {role}: {names}. Choose one to adopt before offering a new bot.':
+        'Più bot esistenti potrebbero corrispondere a {role}: {names}. Scegline uno da adottare prima di proporne uno nuovo.',
+    'A similar automation already exists for {bot}, but its prompt or precheck is unclear. Review it before creating another.':
+        'Esiste già un’automazione simile per {bot}, ma non è chiaro il suo prompt o la precheck. Controllala prima di crearne un’altra.',
     'Orca could not take every offer.': 'Orca non è riuscito a prendere tutte le proposte.',
     "'{key}' is the engine's own panel": "'{key}' è il pannello del motore",
     "leave it out: 'nexgen orca plan' and 'nexgen doctor' already follow its version":
@@ -3912,6 +3961,8 @@ MESSAGES: dict[str, str] = {
         'scheda video occupata, riprova più tardi',
     'The conversation is too long for the local model: open a new chat':
         'la conversazione è troppo lunga per il modello locale, apri una chat nuova',
+    'The model answered with a tool call instead of words: try again':
+        'il modello ha risposto con una chiamata a uno strumento invece che con parole, riprova',
     "Model '{name}': {problem}":
         "Modello '{name}': {problem}",
     'Pick the model {model} on the card.':
@@ -4300,4 +4351,22 @@ MESSAGES: dict[str, str] = {
     "The Vault remote points at the public engine repository.": "Il remoto del Vault punta al repository pubblico del motore.",
     "The Vault remote refused the Dreaming commits.": "Il remoto del Vault ha rifiutato i commit di Dreaming.",
     "A Vault mirror refused the Dreaming commits.": "Una copia remota del Vault ha rifiutato i commit di Dreaming.",
+    # --- Il passo notturno opzionale (nexgen_core/cli/nightly_cmds.py) ------
+    "Run the optional night pass": "Esegui il passaggio notturno opzionale",
+    "Run the night pass now": "Esegui ora il passaggio notturno",
+    "The optional night pass: agent CLIs, the Orca server, a Dreaming proposal":
+        "Il passo notturno opzionale: CLI degli agenti, server Orca, una proposta di Dreaming",
+    "Turn the night pass on at 04:00 local time": "Accendi il passo notturno alle 04:00 ora locale",
+    "Turn the night pass off and remove its timer": "Spegni il passo notturno e togli il suo timer",
+    "Say whether the night pass is on and how its last run went":
+        "Dì se il passo notturno è acceso e com'è andata l'ultima corsa",
+    "Run the night pass now (the timer calls this)": "Esegui ora il passo notturno (lo chiama il timer)",
+    "Look only: say what would move, change nothing": "Guarda soltanto: dì cosa si muoverebbe, non cambiare nulla",
+    "Only this duty (repeatable): cli, orca, dream": "Solo questo compito (ripetibile): cli, orca, dream",
+    # --- Una CLI in uso (nexgen_core/agent_cli_update.py) -------------------
+    "in use, retrying next night": "in uso, riprovo la prossima notte",
+    "in use now; the running copy keeps the old file": "in uso adesso; la copia in esecuzione tiene il file vecchio",
+    "not verifiable, it updates itself at the next night": "non verificabile, si aggiorna da sé alla prossima notte",
+    "Run '{command}' to put the version that worked back, then 'nexgen nightly run --only cli'.":
+        "Lancia '{command}' per rimettere la versione che funzionava, poi 'nexgen nightly run --only cli'.",
 }

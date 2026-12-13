@@ -43,7 +43,6 @@ IDLE_CHECK_SECONDS = 30
 #: The files under the lane's state folder: the gate's own process, what it started, its log.
 PROCESS_NAME = "gate-process.json"
 STATE_NAME = "gate.json"
-LOG_NAME = "gate.log"
 #: The Startup entry, its first line the mark that says the file is ours.
 STARTUP_NAME = "NeXgen Local Gate.vbs"
 STARTUP_MARK = "' NeXgen local gate: starts the local model gate hidden at logon"
@@ -516,7 +515,7 @@ def _spawn() -> subprocess.Popen:
     env = {**os.environ}
     root = str(Path(__file__).resolve().parents[1])  # the folder that holds nexgen_local and nexgen_core
     env["PYTHONPATH"] = root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    with (slot_state.directory() / LOG_NAME).open("ab") as log:
+    with (slot_state.directory() / slot_state.GATE_LOG).open("ab") as log:
         return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env, **kwargs)
 
 
@@ -538,7 +537,8 @@ def start(specs: list[ModelSpec]) -> Outcome:
             break
         time.sleep(0.25)
     return Outcome.failure(model_slot.EXIT_FAILED, "gate_start_failed",
-                           t("The gate did not answer in time: read {log}", log=slot_state.directory() / LOG_NAME),
+                           t("The gate did not answer in time: read {log}",
+                             log=slot_state.directory() / slot_state.GATE_LOG),
                            pid=proc.pid)
 
 

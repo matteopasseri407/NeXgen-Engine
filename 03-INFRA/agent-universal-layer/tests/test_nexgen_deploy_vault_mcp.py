@@ -140,7 +140,7 @@ def test_nothing_but_vault_mcp_is_named_on_the_compose_commands(tmp_path: Path):
     assert len(compose_calls) == 2
     for call in compose_calls:
         assert call[-1] == "vault-mcp", call
-        assert "n8n" not in " ".join(call) and "ocr" not in " ".join(call)
+        assert "n8n" not in " ".join(call)
 
 
 def test_the_probe_asks_the_published_port_with_the_stack_token(tmp_path: Path):

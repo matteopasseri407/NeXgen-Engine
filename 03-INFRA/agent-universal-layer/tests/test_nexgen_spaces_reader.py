@@ -36,11 +36,21 @@ def test_a_space_listed_read_only_wins_over_all_and_a_role_wins_over_all():
     assert registry.access("design-1")["common"] == "read"
 
 
+def test_two_roles_union_grants_and_the_higher_space_level_wins():
+    text = GOOD.replace("  design-1: project-lead", "  design-1: [project-lead, auditor]")
+    text = text.replace("roles:\n", "roles:\n  auditor:\n    spaces:\n      write: [administration]\n    mcp: [vault-library, audit-tool]\n    skills: [audit-skill]\n")
+    registry = parse(text)
+
+    assert registry.access("design-1") == {
+        "common": "write", "administration": "write", "client-nda": "write"}
+    assert {role.name for role in registry.roles_of("design-1")} == {"project-lead", "auditor"}
+
+
 @pytest.mark.parametrize(("old", "new", "line", "words"), [
     ("    port: 8788\n", "    port: eight\n", "line 18", "needs a port number"),
     ("    port: 8788\n", "    port: 8787\n", "line 18", "have the same port"),
     ("    read_only_nodes: [office-2]", "    read_only_node: [office-2]", "line 20", "unknown key 'read_only_node'"),
-    ("  design-1: project-lead", "  design-1: boss", "line 39", "unknown role 'boss'"),
+    ("  design-1: project-lead", "  design-1: boss", "line 40", "unknown role 'boss'"),
     ("      write: [client-nda]", "      write: [payroll]", "line 33", "unknown space 'payroll'"),
     ("  client-nda:\n", "  administration:\n", "line 21", "written twice"),
     ("    title: Administration\n", "", "line 14", "has no 'title'"),

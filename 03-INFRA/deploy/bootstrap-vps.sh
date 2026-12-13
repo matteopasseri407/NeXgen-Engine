@@ -7,9 +7,10 @@
 #   cp .env.example .env   # fill in secrets
 #   bash bootstrap-vps.sh
 #
-# Brings up: n8n, Vault OCR, vault-mcp (the Git-backed write door for vault
+# Brings up: optional n8n (automation) and vault-mcp (the Git-backed write door for vault
 # notes). Each stack is independent; you can comment out the ones you do not
-# need (vault-mcp also honors VAULT_MCP_ENABLED=0). Firecrawl is not deployed
+# need (n8n requires N8N_ENABLED=1; vault-mcp also honors VAULT_MCP_ENABLED=0).
+# Firecrawl is not deployed
 # here: the connector is the vendor's cloud API, mounted by the CLIs on the
 # workstation wherever FIRECRAWL_API_KEY exists.
 #
@@ -18,7 +19,7 @@
 # pin a sha256 digest). To roll a stack back to a previous image after a bad
 # deploy, or to back up / restore the n8n volume, use backup-restore.sh next
 # to this script:
-#   ./backup-restore.sh backup [n8n|ocr|all]
+#   ./backup-restore.sh backup [n8n|all]
 #   ./backup-restore.sh restore <backup-file> <volume-name>
 #   ./backup-restore.sh rollback <stack> <image-env-var> <previous-image-ref>
 
@@ -49,8 +50,9 @@ source "$DEPLOY_DIR/bootstrap-vps-stacks.sh"
 
 echo
 echo "Stacks up. Health checks:"
-echo "  n8n:        http://127.0.0.1:5678/healthz"
-echo "  ocr:        curl -s http://127.0.0.1:3033/health"
+if grep -qx 'N8N_ENABLED=1' .env; then
+  echo "  n8n:        http://127.0.0.1:5678/healthz"
+fi
 compgen -G "spaces/*/docker-compose.yml" >/dev/null || echo "  vault-mcp:  curl -s http://127.0.0.1:8081/healthz"
 echo "  (or: docker compose -f <stack>/docker-compose.yml ps, once the"
 echo "  per-service healthchecks above have had time to run)"

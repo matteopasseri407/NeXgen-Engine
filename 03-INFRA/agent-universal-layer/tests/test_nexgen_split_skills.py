@@ -18,7 +18,7 @@ BORN_FROM_THE_SPLIT = (
     "nexgen-working-style", "nexgen-orchestrate", "nexgen-browser-and-web",
     "nexgen-layer-sync", "vault-write-rules", "nexgen-secrets",
 )
-MODULE_SKILLS = ("nexgen-n8n", "nexgen-firecrawl", "nexgen-ocr")
+MODULE_SKILLS = ("nexgen-n8n", "nexgen-firecrawl")
 
 
 def _frontmatter(skill: str) -> dict:

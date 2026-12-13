@@ -22,8 +22,10 @@ Prendi un'azienda di dieci persone: dieci computer e un server.
 | `client-nda`, un cliente sotto NDA | i computer con il ruolo `project-lead` |
 
 Un computer si chiama come risponde a `hostname`, scritto in minuscolo. Un **ruolo** (facoltativo) porta con sé gli spazi da leggere o
-scrivere, i server MCP e le skill di un computer: quello che il ruolo non elenca non viene montato né mostrato come
-skill. Uno spazio che nomina un computer vince sul suo ruolo, e il ruolo vince su `nodes: all`.
+scrivere, i server MCP e le skill di un computer. `nodes:` accetta un ruolo singolo per compatibilità oppure una lista, per esempio
+`design-1: [project-lead, auditor]`. Spazi, server MCP e skill dei ruoli si uniscono; fra ruoli, sullo stesso spazio vince `write` su `read`.
+Un ruolo senza `mcp` o `skills` non restringe quella categoria. Uno spazio che nomina direttamente un computer prevale sui ruoli,
+e i ruoli prevalgono su `nodes: all`.
 
 ## Cosa riceve ogni computer
 
@@ -73,12 +75,15 @@ nexgen space grant client-nda design-2 --dry-run --json
 nexgen space grant administration office-3 --read-only --dry-run --json
 nexgen space revoke administration office-3 --dry-run --json
 nexgen role assign design-2 project-lead --dry-run --json
+nexgen role assign design-2 auditor --dry-run --json
+nexgen role unassign design-2 auditor --dry-run --json
 nexgen role unassign design-2 --dry-run --json
 ```
 
 Senza `--dry-run` il comando cambia una riga del registro (i commenti restano), allinea il computer su cui gira e
 risponde con `applied` e `next_steps`. `nexgen space remove <nome>` toglie uno spazio dal registro; il repository
-resta sul server. I ruoli li scrive una persona nel file.
+resta sul server. `role assign` aggiunge il ruolo senza togliere gli altri; `role unassign COMPUTER RUOLO` ne rimuove uno,
+mentre senza il nome del ruolo li rimuove tutti. I ruoli li scrive una persona nel file.
 
 ## Cosa vuole una tastiera
 

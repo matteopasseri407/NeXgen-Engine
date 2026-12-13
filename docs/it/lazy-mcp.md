@@ -6,6 +6,15 @@ I server che il manifest marca `exposure: lazy` non vengono montati nelle CLI. D
 piccolo e sempre attivo, `lazy-mcp`: elenca i loro tool, carica la definizione completa di un tool quando il modello la
 chiede e inoltra la chiamata. La CLI paga quattro meta-tool invece degli schemi di ogni server.
 
+Il manifest pubblico distribuisce solo server del motore; aggiungi i server di terzi al manifest privato con `nexgen mcp add`.
+Per i servizi Google usa il collegamento Google di Orca, compreso `orca drive` per cercare, leggere e caricare file.
+
+Per aggiungere Firecrawl in privato, configura `FIRECRAWL_API_KEY` nei segreti e poi esegui:
+
+```bash
+nexgen mcp add firecrawl --command npx --args=-y --args=firecrawl-mcp@3.25.3 --env='FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}'
+```
+
 ## Chi riceve cosa
 
 Dove vive un server è una regola sola (`nexgen_core/mcp_placement.py`), interrogata dal renderer, dal gateway e da
@@ -15,7 +24,7 @@ Dichiaralo una volta:
 ```yaml
 servers:
   vault-library: { exposure: eager, ... }   # montato direttamente in ogni CLI elencata in targets
-  github:        { exposure: lazy,  ... }   # dietro il gateway in ogni CLI elencata in targets
+  github:        { exposure: lazy,  ... }   # server privato dietro al gateway
 ```
 
 `targets` è sempre la lista consentita di CLI, e `enabled: false` spegne sempre un server. L'interruttore conta ovunque
@@ -84,14 +93,10 @@ quando scade il suo tempo (24 ore se non dici altro, una settimana al massimo) s
 guardia riordina il record e `doctor` te lo ricorda finché una prova è in corso. Viene validata come una voce del
 manifest, credenziali comprese.
 
-## Cosa non può stare dietro il gateway
+## Server OAuth
 
 Il gateway sa autenticarsi a un server HTTP con un bearer token letto da una variabile d'ambiente (`auth.env`), e
-nient'altro. Un server che vuole OAuth, come i server ospitati di Gmail e Calendar di Google, elenca i tool senza
-credenziali ma risponde `401` a ogni chiamata, quindi la sua lista di tool sembra sana e lui non funziona.
-`nexgen mcp plan` e `doctor` lo segnalano. Un server così va montato dove la CLI gestisce OAuth da sola, oppure
-sostituito con uno che usa un token che il motore può tenere; `workspace-mcp` legge l'archivio dei token Google del
-motore.
+nient'altro.
 
 ## Quanto costa un server
 
@@ -111,9 +116,9 @@ Una voce del manifest può nominare i tool da nascondere (`tools_deny`) o gli un
 
 ```yaml
 servers:
-  n8n-mcp:
+  server-privato:
     exposure: eager
-    tools_deny: [add_data_table_column, delete_data_table_column, rename_data_table]
+    tools_deny: [write_tool_one, write_tool_two]
 ```
 
 La regola è la stessa su ogni CLI. Dietro il gateway filtra il gateway. Un server montato direttamente in una CLI

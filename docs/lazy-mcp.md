@@ -6,6 +6,15 @@ Servers the manifest marks `exposure: lazy` are not mounted in your CLIs. One sm
 stands in front of them: it lists their tools, loads one tool's full definition when the model asks, and forwards the
 call. The CLI pays for four meta-tools instead of the schemas of every server.
 
+The public manifest ships only engine-owned servers; add third-party servers to your private manifest with `nexgen mcp add`.
+For Google services, use Orca's Google connector, including `orca drive` for Drive search, read and upload.
+
+To add Firecrawl privately, configure `FIRECRAWL_API_KEY` in your secret store, then run:
+
+```bash
+nexgen mcp add firecrawl --command npx --args=-y --args=firecrawl-mcp@3.25.3 --env='FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}'
+```
+
 ## Which CLI gets what
 
 Where a server lives is one rule (`nexgen_core/mcp_placement.py`), asked by the renderer, by the gateway and by
@@ -14,7 +23,7 @@ Where a server lives is one rule (`nexgen_core/mcp_placement.py`), asked by the 
 ```yaml
 servers:
   vault-library: { exposure: eager, ... }   # mounted directly in every CLI listed in targets
-  github:        { exposure: lazy,  ... }   # behind the gateway in every CLI listed in targets
+  github:        { exposure: lazy,  ... }   # a private server behind the gateway
 ```
 
 `targets` is always the allow-list of CLIs, and `enabled: false` always switches a server off. The switch counts
@@ -80,13 +89,10 @@ any lazy server, so it never reaches a CLI's configuration, and it stops being o
 unless told otherwise, a week at most) with nothing to restart. The guard cycle tidies the record and `doctor` reminds
 you while one runs. It is validated like a manifest entry, credentials included.
 
-## What cannot go behind the gateway
+## OAuth servers
 
 The gateway can authenticate to an HTTP server with a bearer token read from an environment variable (`auth.env`), and
-nothing else. A server that wants OAuth, such as Google's hosted Gmail and Calendar servers, lists its tools without
-credentials but answers every call with `401`, so its tool list looks healthy and it does not work. `nexgen mcp plan`
-and `doctor` call this out. Such a server has to be mounted where the CLI handles OAuth itself, or replaced by one
-that uses a token the engine can hold; `workspace-mcp` reads the engine's own Google token store.
+nothing else.
 
 ## What a server costs
 
@@ -106,9 +112,9 @@ A manifest entry can name tools to hide (`tools_deny`) or the only ones to keep 
 
 ```yaml
 servers:
-  n8n-mcp:
+  private-server:
     exposure: eager
-    tools_deny: [add_data_table_column, delete_data_table_column, rename_data_table]
+    tools_deny: [write_tool_one, write_tool_two]
 ```
 
 The rule is the same on every CLI. Behind the gateway, the gateway filters. A server mounted directly in a CLI starts

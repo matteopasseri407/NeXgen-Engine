@@ -12,6 +12,7 @@ from nexgen_core import (
     retired_claude_plugin,
     retired_dangling_link,
     retired_openclaw,
+    retired_nightly_schedule,
     retired_shell_hook,
     retired_state_files,
 )
@@ -23,6 +24,7 @@ def retire(home: Path, state_dir: Path, log: Callable[[str], None]) -> None:
     """Runs every retirement step."""
     steps = (
         ("OpenClaw", lambda: retired_openclaw.retire(home, state_dir, log)),
+        ("the old nightly schedule", lambda: retired_nightly_schedule.retire(home, log)),
         ("Claude Code", lambda: retired_claude_plugin.retire(home, state_dir, log)),
         ("the shell profiles", lambda: retired_shell_hook.retire(home, log)),
         ("the state files", lambda: retired_state_files.retire(home, state_dir, log)),

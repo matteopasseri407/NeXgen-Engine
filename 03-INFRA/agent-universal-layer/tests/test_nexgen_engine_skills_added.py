@@ -15,7 +15,7 @@ from nexgen_core.report import Severity  # noqa: E402
 
 ENGINE = SCRIPTS_DIR.parent
 NEW = {"nexgen-working-style", "nexgen-orchestrate", "nexgen-browser-and-web", "nexgen-layer-sync",
-       "vault-write-rules", "nexgen-secrets", "nexgen-n8n", "nexgen-firecrawl", "nexgen-ocr"}
+       "vault-write-rules", "nexgen-secrets", "nexgen-n8n", "nexgen-firecrawl"}
 OLD = """\
 # my manifest
 skills:

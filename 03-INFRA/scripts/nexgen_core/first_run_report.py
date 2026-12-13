@@ -24,6 +24,8 @@ class Report:
     done: list[dict] = field(default_factory=list)
     todo: list[dict] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    #: True, but the install has one line to say that is not a problem.
+    warnings: list[str] = field(default_factory=list)
     delegated: bool = False
     #: The memory decision of this run, and the error of options that cannot be applied.
     memory: dict = field(default_factory=dict)
@@ -36,7 +38,8 @@ class Report:
     def as_dict(self) -> dict:
         body = {
             "ok": self.ok, "profile": self.profile, "services": self.services,
-            "assistants": self.assistants, "done": self.done, "problems": self.problems, "todo": self.todo,
+            "assistants": self.assistants, "done": self.done, "problems": self.problems,
+            "warnings": self.warnings, "todo": self.todo,
         }
         if self.memory:
             body["memory"] = self.memory

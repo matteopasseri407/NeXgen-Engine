@@ -90,9 +90,8 @@ def test_a_switched_off_or_missing_server_is_not_reminded_about(tmp_path):
 
 
 def test_the_real_manifest_runs_the_check_on_a_machine_with_a_screen(tmp_path):
-    """The shipped manifest has the server on: the reminder reaches the people it is meant for."""
-    engine = Path(__file__).resolve().parents[3]
-
-    outcome = desktop_checks.check_browser_extension_token(engine, tmp_path)
+    """A privately added Playwright server gets the reminder; the public template stays neutral."""
+    vault = _vault(tmp_path)
+    outcome = desktop_checks.check_browser_extension_token(vault, tmp_path)
 
     assert outcome is not None and outcome.id == "desktop.browser_extension"

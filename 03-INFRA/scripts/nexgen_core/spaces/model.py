@@ -64,13 +64,18 @@ class Role:
 class Registry:
     spaces: dict[str, Space]
     roles: dict[str, Role] = field(default_factory=dict)
-    assigned: dict[str, str] = field(default_factory=dict)  #: computer name -> role name
+    assigned: dict[str, tuple[str, ...]] = field(default_factory=dict)  #: computer name -> role names
+
+    def roles_of(self, computer: str) -> tuple[Role, ...]:
+        """The roles assigned to this computer, in registry order."""
+        for listed, names in self.assigned.items():
+            if same_computer(listed, computer):
+                return tuple(self.roles[name] for name in names if name in self.roles)
+        return ()
 
     def role_of(self, computer: str) -> Role | None:
-        for listed, role in self.assigned.items():
-            if same_computer(listed, computer):
-                return self.roles.get(role)
-        return None
+        """The first role, for callers that only need one role's descriptive metadata."""
+        return next(iter(self.roles_of(computer)), None)
 
     def grant(self, space: str, computer: str) -> tuple[str, str] | None:
         """(`read` or `write`, where it comes from: `listed`, `role` or `all`), or None."""
@@ -79,10 +84,10 @@ class Registry:
             return READ, "listed"
         if entry.nodes != ALL and lists_computer(entry.nodes, computer):
             return WRITE, "listed"
-        role = self.role_of(computer)
-        if role and space in role.write:
+        roles = self.roles_of(computer)
+        if any(space in role.write for role in roles):
             return WRITE, "role"
-        if role and space in role.read:
+        if any(space in role.read for role in roles):
             return READ, "role"
         return (WRITE, ALL) if entry.nodes == ALL else None
 

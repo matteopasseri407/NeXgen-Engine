@@ -5,6 +5,8 @@
 Scrivi a un bot in Orca, dal telefono o dal computer. Il bot è il bot Machine di quel computer. Lancia i comandi del
 motore, che non fanno mai domande e rispondono in una forma che un bot legge, e ti dice il risultato in poche righe.
 
+Questi comandi gestiscono i server del manifest privato; aggiungi prima un server di terzi con `nexgen mcp add`.
+
 ## Cosa chiedere, e cosa lancia il bot
 
 | Tu scrivi | Il bot lancia |

@@ -113,9 +113,28 @@ def _hand_to_orca(command: list[str], binary: str) -> tuple[str, str]:
 def _status(entry: dict, explicit: bool) -> str:
     if entry["exists"]:
         return "exists"
+    if len(entry.get("candidates") or []) > 1:
+        return "choose"
+    if entry.get("candidate"):
+        return "adopt"
     if not explicit and entry["placement"] != "here":
         return entry["placement"]
     return "proposed"
+
+
+def _offer_entry(entry: dict, roles: dict, host: str, explicit: bool) -> dict:
+    status = _status(entry, explicit)
+    if status == "adopt":
+        bot = entry["candidate"]
+        command = ["nexgen", "team", "adopt", "--bot", str(bot.get("name") or bot["id"]), "--role", entry["id"]]
+    elif status == "choose":
+        command = []
+    else:
+        command = team_plan.offer_command(roles[entry["id"]], host)
+    result = {"role": entry["id"], "status": status, "command": command}
+    if status == "choose":
+        result["candidates"] = [str(bot.get("name") or bot.get("id")) for bot in entry["candidates"]]
+    return result
 
 
 def cmd_team_offer(args) -> int:
@@ -132,10 +151,8 @@ def cmd_team_offer(args) -> int:
         return 1
     host = socket.gethostname()
     by_id = {r.id: r for r in selected}
-    offers = []
-    for entry in team_plan.build_plan(selected, state, resolve_vault_data(), host):
-        offers.append({"role": entry["id"], "status": _status(entry, bool(args.role)),
-                       "command": team_plan.offer_command(by_id[entry["id"]], host)})
+    entries = team_plan.build_plan(selected, state, resolve_vault_data(), host)
+    offers = [_offer_entry(entry, by_id, host, bool(args.role)) for entry in entries]
     code = 0
     for offer in offers:
         if offer["status"] != "proposed" or not args.run:
@@ -155,12 +172,19 @@ def cmd_team_offer(args) -> int:
         print(json.dumps({"orca": orca_json(state), "offers": offers}, indent=2, ensure_ascii=False))
         return code
     todo = [o for o in offers if o["status"] == "proposed"]
-    if not any(o["status"] in ("proposed", "offered", "refused", "failed") for o in offers):
+    if not any(o["status"] in ("proposed", "offered", "refused", "failed", "adopt", "choose") for o in offers):
         print(t("Nothing to offer: every role of the team that belongs here is already on Orca."))
     if todo and any(o["status"] in ("refused", "failed") for o in offers):
         print(t("Not offered: Orca stopped at the first refusal. Run these from a bot's chat:"))
     for offer in todo:
         print(shlex.join(offer["command"]))
+    for offer in offers:
+        if offer["status"] == "adopt":
+            print(t("Existing {role} bot; adopt it instead of creating another: {command}",
+                    role=offer["role"], command=shlex.join(offer["command"])))
+        elif offer["status"] == "choose":
+            print(t("Several existing bots may match {role}: {names}. Choose one to adopt before offering a new bot.",
+                    role=offer["role"], names=", ".join(offer["candidates"])))
     for offer in offers:
         if offer["status"] == "offered":
             print(t("Offered {role}: the person presses Create to accept.", role=offer["role"]))

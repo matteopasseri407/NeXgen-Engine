@@ -10,6 +10,28 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.1.15] - 2026-12-13
+
+- Local OCR is retired; models read images directly.
+
+### Added
+
+- MCP adoption previews now read OpenClaw and DeepSeek Harness configs, preserving command, arguments, URLs and named bearer credentials without applying changes.
+- The optional nightly pass can now be scheduled by an Orca automation with `nexgen nightly run --only cli --only dream --json`; the engine keeps the run command and removes its local timer controls.
+- The VPS bootstrap now skips n8n unless `N8N_ENABLED=1` is set in `.env`; the stack remains available as an optional add-on.
+
+### Changed
+
+- The doctor no longer reports obsolete Telegram token names; `alerts.channel` still checks the webhook and desktop notification paths.
+
+### Changed
+
+- The public MCP manifest now ships only engine-owned servers; use Orca for Google Drive and add third-party servers to your private manifest with `nexgen mcp add`.
+
+### Fixed
+
+- The night pass no longer breaks a CLI that is running on Windows. It reads the process table, matches the CLI's executable or npm package folder (never the name alone), leaves a running CLI for the next night with `in_use`, and still updates it on Linux and macOS, where the running process keeps the old file; the line says it was in use. A failed install whose rollback also fails is reported as broken, and the doctor names the `npm install -g <package>@<version>` command that puts the previous version back. A dry run now prints the installed version and the version npm offers, instead of the same version twice; an already current CLI says only `up_to_date`, without a repeated arrow or an in-use note, and Antigravity in a dry run is `unverifiable` with "not verifiable, it updates itself at the next night" because its own updater alone knows the next version.
+
 ## [4.1.14] - 2026-12-12
 
 ### Fixed

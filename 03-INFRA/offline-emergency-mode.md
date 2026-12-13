@@ -9,7 +9,7 @@ type: reference
 
 # Emergency Mode — Remote Backend Down or Machine Offline
 
-When the remote backend is unreachable, these fall together: note writes (MCP `vault-library`), semantic RAG, OCR and n8n when they live there (Firecrawl is a cloud service and is unaffected). The local layer keeps working in read mode. This runbook says what to do and what not to do, so nobody has to improvise.
+When the remote backend is unreachable, these fall together: note writes (MCP `vault-library`), semantic RAG and n8n when they live there (Firecrawl is a cloud service and is unaffected). The local layer keeps working in read mode. This runbook says what to do and what not to do, so nobody has to improvise.
 
 ## First: figure out what is down
 
@@ -39,4 +39,4 @@ When the remote backend is unreachable, these fall together: note writes (MCP `v
 ## Remote recovery (if the VPS itself is down)
 
 - Always launch containers with an explicit memory limit (the compose files in `03-INFRA/deploy/` have one), so a runaway process is killed early instead of taking the host down.
-- Restart from the cloud provider's web console, then `ssh <remote-alias> "sudo docker ps"` and health-check the containers (`vault-mcp`, `n8n`, `vault-ocr-api`, and the semantic backend if you run one).
+- Restart from the cloud provider's web console, then `ssh <remote-alias> "sudo docker ps"` and health-check the containers (`vault-mcp`, `n8n`, and the semantic backend if you run one).

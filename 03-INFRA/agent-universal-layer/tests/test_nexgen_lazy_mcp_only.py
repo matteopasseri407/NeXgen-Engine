@@ -233,14 +233,14 @@ def test_without_the_variable_every_lazy_server_is_listed_as_before(gateway):
     assert sorted(listed["servers"]) == ["alpha", "beta"]
 
 
-def test_vault_ocr_with_mixed_case_spaces_and_underscore_matches_vault_ocr_manifest_key(gateway):
-    """Allowlist matching ignores case, edge whitespace, and '-' vs '_' differences such as Vault_OCR -> vault-ocr."""
-    client = gateway({"vault-ocr": {}, "beta": {}}, only="  Vault_OCR  ")
+def test_server_allowlist_matching_ignores_case_spaces_and_separator(gateway):
+    """Allowlist matching ignores case, edge whitespace, and '-' vs '_' differences."""
+    client = gateway({"sample-server": {}, "beta": {}}, only="  Sample_Server  ")
 
     listed = json.loads(client.text(client.ask("lazy_list")))
-    called = client.ask("lazy_call", server="vault-ocr", tool="read_thing", arguments={})
+    called = client.ask("lazy_call", server="sample-server", tool="read_thing", arguments={})
 
-    assert list(listed["servers"]) == ["vault-ocr"]
+    assert list(listed["servers"]) == ["sample-server"]
     assert called.get("isError") is not True and client.text(called) == "value:42"
 
 
@@ -256,10 +256,10 @@ def test_the_child_server_does_not_inherit_lazy_mcp_only(gateway):
 def test_served_entry_enforces_the_same_allowlist_and_name_folding(tmp_path: Path, monkeypatch):
     """Direct consumers of served_entry (such as mcp-trim) cannot bypass LAZY_MCP_ONLY."""
     vault = tmp_path / "vault"
-    _write_manifest(vault, {"vault-ocr": {}, "beta": {}})
+    _write_manifest(vault, {"sample-server": {}, "beta": {}})
     monkeypatch.setenv("AGENT_VAULT_DATA", str(vault))
     monkeypatch.setenv("LAZY_MCP_LOG", str(tmp_path / "audit.jsonl"))
-    monkeypatch.setenv("LAZY_MCP_ONLY", "Vault_OCR")
+    monkeypatch.setenv("LAZY_MCP_ONLY", "Sample_Server")
 
     spec = importlib.util.spec_from_file_location("lazy_mcp_only_served_entry", LAZY_MCP)
     assert spec and spec.loader
@@ -268,7 +268,7 @@ def test_served_entry_enforces_the_same_allowlist_and_name_folding(tmp_path: Pat
     before_path = sys.path[:]
     try:
         spec.loader.exec_module(mod)
-        assert mod.served_entry("vault-ocr") is not None
+        assert mod.served_entry("sample-server") is not None
         assert mod.served_entry("beta") is None
     finally:
         mod.WAITER.shutdown()

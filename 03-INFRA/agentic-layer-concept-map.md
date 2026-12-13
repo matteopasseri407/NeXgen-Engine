@@ -31,6 +31,14 @@ cost of the single-source model is the provisioner; the benefit is a system that
    (core + skills)      + skills manifest         (Markdown, Git)   (per CLI)
 ```
 
+## Orca fleet alignment
+
+`mcp/orca.yaml` is the Vault's desired inventory for Orca plugins and bots; `nexgen orca plan` compares it with Orca's
+public command results. The service CLI owns bot and automation state, while the installed desktop CLI owns plugin
+state and the displayed Orca version. Desktop detection follows the installed app, not the environment of a headless
+service. Existing bots with one unambiguous role, marker, exact name or unique local-model name are adopted; uncertain
+matches stay as creation proposals. Equivalent automations already listed are not proposed again.
+
 ## The three planes
 
 1. **Behaviour.** `AGENTS.md` is the single bootstrap, a short core; the rest is skills loaded on demand. Every CLI's pointer
@@ -43,7 +51,7 @@ cost of the single-source model is the provisioner; the benefit is a system that
    upgrade is a tested engine change. `skills/skills.manifest.yaml` does the same for skills (a GitHub skill needs a full
    commit SHA); bodies are selected with `nexgen skill find` and `nexgen skill show`.
    The default MCP set is small: the Vault Library, and Playwright in extension mode (it attaches to the person's own
-   Chrome, who approves the connection). Search, OCR, automations, calendar and mail mount only from the canonical manifest,
+   Chrome, who approves the connection). Search, automations, calendar and mail mount only from the canonical manifest,
    when their key or tunnel is configured. The engine adds no convenience server by inference.
 3. **Memory.** The Vault, written through one door per type: notes through the `vault-library` MCP, infrastructure files
    through `nexgen vault push`. A checkout that is only a reader (a server's clone, or a clone beside a Vault MCP serving
