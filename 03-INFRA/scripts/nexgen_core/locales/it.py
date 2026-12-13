@@ -986,6 +986,10 @@ MESSAGES: dict[str, str] = {
         "Il controllo stesso non è potuto partire: {error}",
     "Installed. {count} thing(s) still need attention:":
         "Installato. {count} cosa/e richiedono ancora attenzione:",
+    "Installed. {count} thing(s) are left for you:":
+        "Installato. {count} cosa/e da fare:",
+    "Everything else is in place.":
+        "Il resto è a posto.",
     "...and {more} more: run 'nexgen doctor'.":
         "...e altre {more}: esegui 'nexgen doctor'.",
     "From now on: 'nexgen doctor' tells you if anything is wrong, and 'nexgen update' brings in a new version.":

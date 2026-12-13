@@ -20,7 +20,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core import bootstrap, first_run_report  # noqa: E402
+from nexgen_core import bootstrap, first_run, first_run_report  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -95,18 +95,39 @@ def test_yes_asks_nothing_and_gets_to_the_end(machine, monkeypatch, capsys):
 
 
 def test_missing_git_identity_is_not_reported_as_ready(machine, monkeypatch, capsys):
+    """Un Ubuntu pulito non sa chi sei, e l'installazione finisce lo stesso.
+
+    Git identity is the one thing a fresh machine does not have yet. It is
+    said once, with the command that fixes it, and it is not a failed install:
+    the files are written and the machine is aligned without a first commit.
+    """
     _no_keyboard(monkeypatch)
     message = ('Git does not know who you are yet, so the setup was not recorded. Run: '
                'git config --global user.email "you@example.com" and '
                'git config --global user.name "Your Name"')
-    monkeypatch.setattr(bootstrap, "commit_setup", lambda root, paths: (False, message))
+    monkeypatch.setattr(bootstrap, "commit_setup",
+                        lambda root, paths: (first_run.NO_IDENTITY, message))
 
-    assert bootstrap.main(["--yes", "--root", str(machine)]) == 1
+    assert bootstrap.main(["--yes", "--root", str(machine)]) == 0
 
     out = capsys.readouterr().out
     assert message in out
     assert "Nothing else is required." not in out
-    assert "Installed. 1 thing(s) still need attention:" in out
+    assert "still need attention" not in out, "un'identità git mancante non è un problema da correggere"
+
+
+def test_a_setup_that_really_failed_still_exits_non_zero(machine, monkeypatch, capsys):
+    """L'avviso non deve diventare un permesso: un errore vero resta un errore."""
+    _no_keyboard(monkeypatch)
+    monkeypatch.setattr(bootstrap, "commit_setup",
+                        lambda root, paths: (first_run.FAILED, "Setup could not be recorded: locked"))
+
+    assert bootstrap.main(["--yes", "--root", str(machine)]) == 1
+
+    out = capsys.readouterr().out
+    assert "locked" in out
+    assert "Nothing else is required." not in out
+
 
 
 def test_local_is_the_same_answer_as_yes(machine, monkeypatch):
