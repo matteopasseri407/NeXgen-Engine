@@ -46,6 +46,15 @@ _AGENT_NOTE_RE = re.compile(
 #: shape means prose containing brackets is never touched by accident.
 _PLACEHOLDER = r"`\[[^`]*\]`"
 
+#: What `commit_setup` did. Four outcomes, because the installer must tell one
+#: warning from the failures: on a clean machine git has no identity yet, and
+#: that must not make the install look broken. `FAILED` is the only one that
+#: stops the install from being ready.
+RECORDED = "recorded"
+NOTHING_TO_RECORD = "nothing-to-record"
+NO_IDENTITY = "no-git-identity"
+FAILED = "failed"
+
 
 def _section_bounds(text: str, heading: str) -> tuple[int, int]:
     """Where a `## heading` section starts and ends.
@@ -262,7 +271,7 @@ def write_remotes(vault_root: Path, *, profile: str) -> tuple[bool, str]:
     return _write_remotes_body(vault_root, profile=profile)
 
 
-def commit_setup(vault_root: Path, paths: list[Path]) -> tuple[bool, str]:
+def commit_setup(vault_root: Path, paths: list[Path]) -> tuple[str, str]:
     """Puts the installer's own writes into the vault's history, before aligning.
 
     Without this the install sabotages itself: it writes the profile, the
@@ -275,10 +284,16 @@ def commit_setup(vault_root: Path, paths: list[Path]) -> tuple[bool, str]:
     Only the files just written are staged. Whatever else the user already
     had in progress is theirs, and stays untouched. Nothing is ever pushed:
     publishing is a separate decision, made by a separate command.
+
+    Returns what happened and the line to show, because a fresh machine has
+    no git identity yet and that one is a warning, not a failure: the files
+    are written, the install goes on, and the first setup commit happens the
+    next time the installer runs on a machine that knows who it is. A commit
+    that fails for any other reason is still a failure.
     """
     tracked = [p for p in paths if p.is_file()]
     if not tracked or not (vault_root / ".git").exists():
-        return False, t("Nothing to record.")
+        return NOTHING_TO_RECORD, t("Nothing to record.")
 
     def git(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -289,22 +304,22 @@ def commit_setup(vault_root: Path, paths: list[Path]) -> tuple[bool, str]:
 
     relative = [str(p.relative_to(vault_root)) for p in tracked]
     if git("add", "--", *relative).returncode != 0:
-        return False, t("Could not stage the setup files.")
+        return FAILED, t("Could not stage the setup files.")
 
     result = git("commit", "-m", "setup: first run", "--", *relative)
     if result.returncode == 0:
-        return True, t("Setup recorded in the vault's history.")
+        return RECORDED, t("Setup recorded in the vault's history.")
 
     detail = (result.stderr or result.stdout or "").lower()
     if "nothing to commit" in detail or "nothing added" in detail:
-        return False, t("Nothing to record.")
+        return NOTHING_TO_RECORD, t("Nothing to record.")
     if "author identity" in detail or "user.email" in detail:
-        return False, t(
+        return NO_IDENTITY, t(
             "Git does not know who you are yet, so the setup was not recorded. "
             "Run: git config --global user.email \"you@example.com\" "
             "and git config --global user.name \"Your Name\""
         )
-    return False, t("Setup could not be recorded: {detail}", detail=detail.strip().splitlines()[-1] if detail.strip() else "")
+    return FAILED, t("Setup could not be recorded: {detail}", detail=detail.strip().splitlines()[-1] if detail.strip() else "")
 
 
 def align_now(timeout: float = 900.0) -> tuple[bool, str]:
