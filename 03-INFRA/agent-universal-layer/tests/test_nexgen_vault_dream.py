@@ -404,6 +404,28 @@ def test_plan_refuses_a_duplicate_append_with_normalized_text(tmp_path):
     assert "already" in operations[0].reason.lower()
 
 
+def test_plan_refuses_duplicate_by_shared_content_words_and_numbers(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    commit_file(vault, "01-NOTES/kiln.md",
+                "# Kiln\n\nIl telaio del pannello misura 1366 × 608 mm.\n\n"
+                "Il portello si chiude verso sinistra.\n")
+    memory(home, ["row one", "row two", "row three", "row four"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    target = note_ref(collected, "01-NOTES/kiln.md")
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": target, "text": "Telaio 1366 × 608."},
+        {"op": "aggiungi", "ref": "m2", "target": target, "text": "Telaio 1366 × 609."},
+        {"op": "aggiungi", "ref": "m3", "target": target, "text": "Il portello si chiude verso destra."},
+        {"op": "aggiungi", "ref": "m4", "target": target, "text": "Telaio pannello."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "valid", "valid", "valid"]
+    assert "already" in operations[0].reason.lower()
+
+
 def test_duplicate_reason_is_written_to_the_diary(tmp_path):
     vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
     commit_file(vault, "01-NOTES/maintenance.md", "# Maintenance\n\nThe kiln needs a new gasket.\n")

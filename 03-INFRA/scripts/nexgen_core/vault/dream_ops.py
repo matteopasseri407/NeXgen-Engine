@@ -168,6 +168,34 @@ def _target_text(vault: Path, rel: str) -> str:
         raise OpError(t("The target note could not be read.")) from exc
 
 
+def _content_tokens(text: str) -> tuple[set[str], set[str]]:
+    """Words of four or more letters and all numbers in normalized text."""
+    normalized = _normalize_fact(text)
+    words = {word for word in re.findall(r"[^\W\d_]+", normalized) if len(word) >= 4}
+    numbers = set(re.findall(r"\d+", normalized))
+    return words, numbers
+
+
+def _duplicate_by_content(fact: str, note: str) -> bool:
+    """True when one line or paragraph repeats the fact's numbers and most content words."""
+    words, numbers = _content_tokens(fact)
+    if not numbers and len(words) < 4:
+        return False
+    total = len(words) + len(numbers)
+    if not total:
+        return False
+    blocks = [line for line in note.splitlines() if line.strip()]
+    blocks += [part for part in re.split(r"\n\s*\n", note) if part.strip()]
+    for block in blocks:
+        block_words, block_numbers = _content_tokens(block)
+        if not numbers <= block_numbers:
+            continue
+        matched = len(words & block_words) + len(numbers & block_numbers)
+        if matched / total >= 0.8:
+            return True
+    return False
+
+
 def _note_index(vault: Path, config: DreamConfig) -> dict[str, str]:
     """Every note the model may link to, keyed by path, stem and title."""
     index: dict[str, str] = {}
@@ -248,8 +276,9 @@ def _append(entry: dict, item: MemoryItem, targets: dict[str, str], vault: Path,
     problem = _content_problem(joined)
     if problem:
         raise OpError(problem)
+    note_text = _target_text(vault, rel)
     fact = _normalize_fact(joined)
-    if fact and fact in _normalize_fact(_target_text(vault, rel)):
+    if (fact and fact in _normalize_fact(note_text)) or _duplicate_by_content(joined, note_text):
         raise OpError(t("This fact is already in the target note."))
     return Operation(
         kind="aggiungi", refs=(item.ref,), paths=(rel,), modified=(rel,),
