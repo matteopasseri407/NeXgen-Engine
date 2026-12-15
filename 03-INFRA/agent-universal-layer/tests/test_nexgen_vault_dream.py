@@ -458,6 +458,26 @@ def test_refused_target_reason_is_in_the_diary(tmp_path):
     assert any("Refused" in line and "private memory" in line.lower() for line in lines)
 
 
+def test_new_dreaming_messages_have_italian_translations():
+    from nexgen_core import i18n
+
+    i18n.set_language("it")
+    try:
+        assert i18n.t("the usage limit was reached") == "il limite d'uso è stato raggiunto"
+        assert i18n.t("The target is a bot's private memory file.") == \
+            "Il bersaglio è un file privato della memoria di un bot."
+        assert i18n.t("The target path is outside the Vault.") == \
+            "Il percorso del bersaglio è fuori dal Vault."
+        assert i18n.t("This fact only points to a bot's private memory file.") == \
+            "Questo fatto è solo un rimando a un file privato della memoria di un bot."
+        assert i18n.t("The target note could not be read.") == \
+            "Non è stato possibile leggere la nota di destinazione."
+        assert i18n.t("This fact is already in the target note.") == \
+            "Questo fatto è già presente nella nota di destinazione."
+    finally:
+        i18n.set_language(None)
+
+
 def test_promote_plan_points_at_a_new_vault_note_without_removing_the_row(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
