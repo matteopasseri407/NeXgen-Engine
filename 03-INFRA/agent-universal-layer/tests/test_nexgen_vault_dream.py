@@ -363,24 +363,30 @@ def test_target_filter_accepts_vault_folders_named_bots_or_memory(tmp_path):
     assert all("not shown" in operation.reason.lower() for operation in operations)
 
 
-def test_content_pointer_filter_needs_a_memory_path_and_few_words(tmp_path):
+def test_content_pointer_filter_requires_a_memory_path_suffix_or_few_words(tmp_path):
     vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
-    memory(home, ["a pointer", "a long fact", "a plain phrase"])
+    memory(home, ["row one", "row two", "row three", "row four", "row five"])
     cfg = config()
     collected = collected_now(vault, home, cfg)
     entries = [
-        {"op": "aggiungi", "ref": "m1", "target": "v1",
-         "text": "See ~/.orca/bots/zephyr/memory/notes.md."},
-        {"op": "promuovi", "ref": "m2", "title": "Long fact",
-         "text": "Dreaming reads MEMORY.md of every configured bot in read-only mode and copies only approved facts into the shared Vault."},
-        {"op": "promuovi", "ref": "m3", "title": "Plain phrase",
-         "text": "Vedi il file privato della memoria di zephyr."},
+        {"op": "promuovi", "ref": "m1", "title": "Squadra di bot",
+         "text": "Squadra di bot (carattere e strumenti, ritiro di un bot): memory/squadra-bot.md"},
+        {"op": "promuovi", "ref": "m2", "title": "Dettagli flotta",
+         "text": "Dettagli in `memory/flotta.md`."},
+        {"op": "promuovi", "ref": "m3", "title": "Dreaming legge",
+         "text": "Dreaming legge MEMORY.md dei bot in sola lettura"},
+        {"op": "promuovi", "ref": "m4", "title": "Riordino notturno",
+         "text": "Il riordino notturno legge memory/journal.md e poi scrive il diario nel Vault"},
+        {"op": "promuovi", "ref": "m5", "title": "Percorso breve",
+         "text": "Vedi memory/flotta.md qui."},
     ]
 
     operations = plan(entries, collected, vault, cfg, "2026-12-11")
 
-    assert [operation.status for operation in operations] == ["invalid", "valid", "valid"]
+    assert [operation.status for operation in operations] == ["invalid", "invalid", "valid", "valid", "invalid"]
     assert "private memory" in operations[0].reason.lower()
+    assert "private memory" in operations[1].reason.lower()
+    assert "private memory" in operations[4].reason.lower()
 
 
 def test_plan_refuses_a_duplicate_append_with_normalized_text(tmp_path):

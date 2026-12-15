@@ -119,9 +119,8 @@ def _ref(value: object) -> str:
 
 _MEMORY_PATH_RE = re.compile(
     r"(?i)(?<![a-z0-9_.-])(?:"
-    r"(?:[^\s`'\"()\[\]<>]*[/\\])?\.orca[/\\]bots(?:[/\\][^\s`'\"()\[\]<>]*)?"
-    r"|(?:[^\s`'\"()\[\]<>]*[/\\])?memory[/\\][^\s/\\`'\"()\[\]<>]+\.md"
-    r"|(?:[^\s`'\"()\[\]<>]*[/\\])?memory\.md"
+    r"(?:[\w.~-]+[/\\])*\.orca[/\\]bots(?:[/\\][\w.~-]+)+"
+    r"|(?:[\w.~-]+[/\\])*memory[/\\][\w.-]+\.md"
     r")")
 
 
@@ -143,11 +142,18 @@ def _target_problem(value: object) -> str | None:
 
 
 def _content_problem(text: str) -> str | None:
-    """Refuse only a pointer: a memory path plus at most eight other words."""
+    """Refuse text that ends with a private memory path or leaves at most three words after one."""
     if not _MEMORY_PATH_RE.search(text):
         return None
+    end = len(text)
+    while end and (text[end - 1].isspace() or text[end - 1] == "`"
+                   or unicodedata.category(text[end - 1])[0] in "PZ"):
+        end -= 1
+    trimmed = text[:end]
+    if any(match.end() == len(trimmed) for match in _MEMORY_PATH_RE.finditer(trimmed)):
+        return t("This fact only points to a bot's private memory file.")
     remainder = _MEMORY_PATH_RE.sub(" ", text)
-    if len(re.findall(r"[^\W_]+", remainder)) <= 8:
+    if len(re.findall(r"[^\W_]+", remainder)) <= 3:
         return t("This fact only points to a bot's private memory file.")
     return None
 
