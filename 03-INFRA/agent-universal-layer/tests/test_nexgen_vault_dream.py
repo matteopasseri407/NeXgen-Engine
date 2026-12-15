@@ -543,6 +543,40 @@ def test_proposal_can_be_applied_later_with_no_model(tmp_path, monkeypatch):
     assert path.read_bytes() == original
 
 
+def test_proposal_only_pass_does_not_lose_its_row_and_can_be_applied_later(tmp_path, monkeypatch):
+    vault = init_repo(tmp_path / "vault")
+    home = tmp_path / "home"
+    memory(home, ["The kiln was rebuilt in May."])
+    state = tmp_path / "dreaming"
+    cfg = config(mode="proponi")
+    output = []
+    first = dream.run(
+        vault=vault, home=home, base_state=state, config=cfg, now=NOW, output=output.append,
+        ask=lambda _prompt: json.dumps([{"op": "promuovi", "ref": "m1", "title": "Kiln rebuilt",
+                                         "why": "Record the project milestone."}]))
+    first_report = dream_diary.read(state)
+    proposal = first_report["proposal"]
+    prompts = []
+    second = dream.run(
+        vault=vault, home=home, base_state=state, config=cfg, now=NOW + timedelta(days=1),
+        output=lambda _line: None, ask=lambda prompt: prompts.append(prompt) or "[]")
+
+    assert first == second == 0
+    assert first_report["operations"][0]["status"] == "valid"
+    assert proposal
+    assert len(prompts) == 1
+    assert "The kiln was rebuilt in May." not in prompts[0]
+    assert dream_diary.read(state)["proposal"] is None
+    assert not (vault / "01-NOTES/kiln-rebuilt.md").exists()
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    monkeypatch.setattr(dream, "resolve_vault_data", lambda: vault)
+    monkeypatch.setattr(dream, "resolve_state_dir", lambda: tmp_path)
+    monkeypatch.setattr(dream, "resolve_home", lambda: home)
+    assert dream.main(["apply", "--proposal", proposal]) == 0
+    assert dream_diary.read(state)["operations"][0]["status"] == "applied"
+    assert "The kiln was rebuilt in May." in (vault / "01-NOTES/kiln-rebuilt.md").read_text(encoding="utf-8")
+
+
 def test_apply_refuses_to_change_a_dirty_vault(tmp_path):
     vault = init_repo(tmp_path / "vault")
     commit_file(vault, "01-NOTES/dirty.md", "# Dirty\n\none\n")
