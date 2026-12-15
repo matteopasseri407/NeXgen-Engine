@@ -319,6 +319,171 @@ def test_invalid_operations_are_refused_without_writing(tmp_path):
     assert (vault / "01-NOTES/taken.md").is_file()
     assert "a fact" in (home / ".orca" / "bots" / "alpha" / "MEMORY.md").read_text(encoding="utf-8")
 
+def test_plan_refuses_bot_memory_targets_and_paths_outside_the_vault(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    commit_file(vault, "01-NOTES/linker.md", "# Linker\n\nSee [[gone]].\n")
+    memory(home, ["a fact"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    refs = {note.rel: note.ref for note in collected.notes}
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": "zephyr/MEMORY.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "~/.orca/bots/zephyr/memory/topic.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "../outside/note.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "C:/" + "Users/someone/notes.md", "text": "A new fact."},
+        {"op": "collega", "ref": refs["01-NOTES/linker.md"], "old": "[[gone]]",
+         "new": "[[~/.orca/bots/zephyr/MEMORY.md]]"},
+        {"op": "aggiungi", "ref": "m1", "target": "zephyr/notes.md", "text": "A new fact."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    reasons = [operation.reason.lower() for operation in operations]
+    assert [operation.status for operation in operations] == ["invalid"] * len(entries)
+    assert "private memory" in reasons[0] and "private memory" in reasons[1]
+    assert "outside the vault" in reasons[2] and "outside the vault" in reasons[3]
+    assert "private memory" in reasons[4]
+    assert "not shown" in reasons[5]
+
+
+def test_target_filter_accepts_vault_folders_named_bots_or_memory(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["a fact"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": "02-PROJECTS/bots/kurisu.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "03-INFRA/memory/note.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "zephyr/memory/topic.md", "text": "A new fact."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "invalid", "invalid"]
+    assert all("not shown" in operation.reason.lower() for operation in operations)
+
+
+def test_content_pointer_filter_requires_a_memory_path_suffix_or_few_words(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["row one", "row two", "row three", "row four", "row five"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    entries = [
+        {"op": "promuovi", "ref": "m1", "title": "Squadra di bot",
+         "text": "Squadra di bot (carattere e strumenti, ritiro di un bot): memory/squadra-bot.md"},
+        {"op": "promuovi", "ref": "m2", "title": "Dettagli flotta",
+         "text": "Dettagli in `memory/flotta.md`."},
+        {"op": "promuovi", "ref": "m3", "title": "Dreaming legge",
+         "text": "Dreaming legge MEMORY.md dei bot in sola lettura"},
+        {"op": "promuovi", "ref": "m4", "title": "Riordino notturno",
+         "text": "Il riordino notturno legge memory/journal.md e poi scrive il diario nel Vault"},
+        {"op": "promuovi", "ref": "m5", "title": "Percorso breve",
+         "text": "Vedi memory/flotta.md qui."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "invalid", "valid", "valid", "invalid"]
+    assert "private memory" in operations[0].reason.lower()
+    assert "private memory" in operations[1].reason.lower()
+    assert "private memory" in operations[4].reason.lower()
+
+
+def test_plan_refuses_a_duplicate_append_with_normalized_text(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    commit_file(vault, "01-NOTES/maintenance.md",
+                "# Maintenance\n\nThe kiln PID\ncontroller uses a thermocouple.\n")
+    memory(home, ["The kiln PID controller uses a thermocouple."])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    target = note_ref(collected, "01-NOTES/maintenance.md")
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": target,
+         "text": "  the KILN pid controller uses a thermocouple!  "},
+        {"op": "aggiungi", "ref": "m1", "target": target,
+         "text": "The kiln needs a new gasket."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "valid"]
+    assert "already" in operations[0].reason.lower()
+
+
+def test_plan_refuses_duplicate_by_shared_content_words_and_numbers(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    commit_file(vault, "01-NOTES/kiln.md",
+                "# Kiln\n\nIl telaio del pannello misura 1366 × 608 mm.\n\n"
+                "Il portello si chiude verso sinistra.\n")
+    memory(home, ["row one", "row two", "row three", "row four"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    target = note_ref(collected, "01-NOTES/kiln.md")
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": target, "text": "Telaio 1366 × 608."},
+        {"op": "aggiungi", "ref": "m2", "target": target, "text": "Telaio 1366 × 609."},
+        {"op": "aggiungi", "ref": "m3", "target": target, "text": "Il portello si chiude verso destra."},
+        {"op": "aggiungi", "ref": "m4", "target": target, "text": "Telaio pannello."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "valid", "valid", "valid"]
+    assert "already" in operations[0].reason.lower()
+
+
+def test_duplicate_reason_is_written_to_the_diary(tmp_path):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    commit_file(vault, "01-NOTES/maintenance.md", "# Maintenance\n\nThe kiln needs a new gasket.\n")
+    memory(home, ["The kiln needs a new gasket."])
+    reply = [{"op": "aggiungi", "ref": "m1", "target": "v1",
+              "text": "The kiln needs a new gasket."}]
+
+    assert apply_reply(vault, home, state, config(), reply) == 0
+
+    report = dream_diary.read(state)
+    assert report["operations"][0]["status"] == "invalid"
+    assert "already" in report["operations"][0]["reason"].lower()
+    lines = []
+    dream_diary.show(report, lines.append)
+    assert any("Refused" in line and "already" in line.lower() for line in lines)
+
+
+def test_refused_target_reason_is_in_the_diary(tmp_path):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    memory(home, ["a fact"])
+    reply = [{"op": "aggiungi", "ref": "m1", "target": "zephyr/MEMORY.md", "text": "A new fact."}]
+
+    assert apply_reply(vault, home, state, config(), reply) == 0
+
+    report = dream_diary.read(state)
+    assert report["operations"][0]["status"] == "invalid"
+    assert "private memory" in report["operations"][0]["reason"].lower()
+    lines = []
+    dream_diary.show(report, lines.append)
+    assert any("Refused" in line and "private memory" in line.lower() for line in lines)
+
+
+def test_new_dreaming_messages_have_italian_translations():
+    from nexgen_core import i18n
+
+    i18n.set_language("it")
+    try:
+        assert i18n.t("the usage limit was reached") == "il limite d'uso è stato raggiunto"
+        assert i18n.t("The target is a bot's private memory file.") == \
+            "Il bersaglio è un file privato della memoria di un bot."
+        assert i18n.t("The target path is outside the Vault.") == \
+            "Il percorso del bersaglio è fuori dal Vault."
+        assert i18n.t("This fact only points to a bot's private memory file.") == \
+            "Questo fatto è solo un rimando a un file privato della memoria di un bot."
+        assert i18n.t("The target note could not be read.") == \
+            "Non è stato possibile leggere la nota di destinazione."
+        assert i18n.t("This fact is already in the target note.") == \
+            "Questo fatto è già presente nella nota di destinazione."
+    finally:
+        i18n.set_language(None)
+
+
 def test_promote_plan_points_at_a_new_vault_note_without_removing_the_row(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
@@ -447,6 +612,57 @@ def test_a_reply_that_is_not_a_json_array_is_refused(tmp_path):
     assert report["operations"] == []
 
 
+def test_ask_model_error_keeps_only_the_redacted_tail(monkeypatch):
+    stderr = "START-OF-NOISE " + ("filler text " * 80) + "END-MARKER"
+    monkeypatch.setattr(
+        dream.subprocess, "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 1, "", stderr))
+
+    with pytest.raises(dream.DreamModelError) as caught:
+        dream.ask_model("prompt", config(model_command=("fake-model",)))
+
+    message = str(caught.value)
+    assert message.startswith("exit 1")
+    assert "END-MARKER" in message
+    assert "START-OF-NOISE" not in message
+    assert len(message) <= 320
+
+
+def test_model_failure_diary_has_exit_code_safe_tail_and_usage_limit_words(tmp_path, monkeypatch, capsys):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["a fact"])
+    state = tmp_path / dream.STATE_NAME
+    monkeypatch.setenv("MY_API_TOKEN", "supersecretvalue12345")
+    fake_key = "sk-" + "ant-" + "abcdefghijklmnopqrstuvwx"
+    stderr = ("START-OF-NOISE " + ("filler text " * 80)
+              + f"Error: You've hit your usage limit. ANTHROPIC_API_KEY={fake_key} "
+                "MY_API_TOKEN=supersecretvalue12345 Bearer zyxwvutsrqponmlk")
+    original_run = subprocess.run
+
+    def fake_model(command, *args, **kwargs):
+        if isinstance(command, (list, tuple)) and command[:1] == ["fake-model"]:
+            return subprocess.CompletedProcess(command, 1, "", stderr)
+        return original_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(dream.subprocess, "run", fake_model)
+    cfg = config(model_command=("fake-model",))
+
+    code = dream.run(vault=vault, home=home, base_state=state, config=cfg, now=NOW, output=lambda _line: None)
+
+    assert code == 1
+    error = dream_diary.read(state)["error"]
+    assert "exit 1" in error
+    assert "usage limit" in error.lower()
+    assert "START-OF-NOISE" not in error
+    assert "sk-ant" not in error and "abcdefghijklmnopqrstuvwx" not in error
+    assert "supersecretvalue12345" not in error and "zyxwvutsrqponmlk" not in error
+    assert len(error) <= 450
+    monkeypatch.setattr(dream, "resolve_vault_data", lambda: vault)
+    monkeypatch.setattr(dream, "resolve_state_dir", lambda: tmp_path)
+    assert dream.main(["--last"]) == 1
+    assert "usage limit" in capsys.readouterr().out.lower()
+
+
 # --- limits ------------------------------------------------------------
 
 
@@ -541,6 +757,40 @@ def test_proposal_can_be_applied_later_with_no_model(tmp_path, monkeypatch):
     assert result["status"] == "applied"
     assert "memory" not in result
     assert path.read_bytes() == original
+
+
+def test_proposal_only_pass_does_not_lose_its_row_and_can_be_applied_later(tmp_path, monkeypatch):
+    vault = init_repo(tmp_path / "vault")
+    home = tmp_path / "home"
+    memory(home, ["The kiln was rebuilt in May."])
+    state = tmp_path / "dreaming"
+    cfg = config(mode="proponi")
+    output = []
+    first = dream.run(
+        vault=vault, home=home, base_state=state, config=cfg, now=NOW, output=output.append,
+        ask=lambda _prompt: json.dumps([{"op": "promuovi", "ref": "m1", "title": "Kiln rebuilt",
+                                         "why": "Record the project milestone."}]))
+    first_report = dream_diary.read(state)
+    proposal = first_report["proposal"]
+    prompts = []
+    second = dream.run(
+        vault=vault, home=home, base_state=state, config=cfg, now=NOW + timedelta(days=1),
+        output=lambda _line: None, ask=lambda prompt: prompts.append(prompt) or "[]")
+
+    assert first == second == 0
+    assert first_report["operations"][0]["status"] == "valid"
+    assert proposal
+    assert len(prompts) == 1
+    assert "The kiln was rebuilt in May." not in prompts[0]
+    assert dream_diary.read(state)["proposal"] is None
+    assert not (vault / "01-NOTES/kiln-rebuilt.md").exists()
+    monkeypatch.setenv("GROOM_NOPUSH", "1")
+    monkeypatch.setattr(dream, "resolve_vault_data", lambda: vault)
+    monkeypatch.setattr(dream, "resolve_state_dir", lambda: tmp_path)
+    monkeypatch.setattr(dream, "resolve_home", lambda: home)
+    assert dream.main(["apply", "--proposal", proposal]) == 0
+    assert dream_diary.read(state)["operations"][0]["status"] == "applied"
+    assert "The kiln was rebuilt in May." in (vault / "01-NOTES/kiln-rebuilt.md").read_text(encoding="utf-8")
 
 
 def test_apply_refuses_to_change_a_dirty_vault(tmp_path):
@@ -880,6 +1130,22 @@ def test_related_notes_limit_the_number_and_length_of_passages(tmp_path):
     matches = collected_now(vault, home, config()).related["m1"]
     assert [match.rel for match in matches] == [f"01-NOTES/{suffix}.md" for suffix in "abc"]
     assert all(len(match.passage) <= 400 and "PID controller" in match.passage for match in matches)
+
+
+def test_prompt_keeps_single_bot_working_rules_and_private_pointers_out_of_the_vault(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["The kiln was rebuilt in May."])
+    cfg = config()
+
+    prompt = dream.build_prompt(collected_now(vault, home, cfg), cfg)
+
+    assert "single bot's working rules" in prompt
+    for example in ("go to a new line after every sentence", "pass the text through a rewriting tool",
+                    "how to treat a certain kind of request", "quota limits"):
+        assert example in prompt
+    assert "projects, decisions, state of machines and services, dates, and procedures" in prompt
+    assert "If it is not clear which Vault note a fact belongs to, do not propose it." in prompt
+    assert "only points to a private bot-memory file" in prompt
 
 
 def test_append_uses_a_target_shown_under_the_fact(tmp_path, monkeypatch):

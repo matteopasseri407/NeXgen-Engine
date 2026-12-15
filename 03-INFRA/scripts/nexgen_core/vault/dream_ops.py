@@ -12,7 +12,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
@@ -117,6 +117,91 @@ def _ref(value: object) -> str:
     return str(value or "").strip().lower()
 
 
+_MEMORY_PATH_RE = re.compile(
+    r"(?i)(?<![a-z0-9_.-])(?:"
+    r"(?:[\w.~-]+[/\\])*\.orca[/\\]bots(?:[/\\][\w.~-]+)+"
+    r"|(?:[\w.~-]+[/\\])*memory[/\\][\w.-]+\.md"
+    r")")
+
+
+def _target_problem(value: object) -> str | None:
+    """A raw target that names bot memory or leaves the Vault is refused before lookup."""
+    raw = str(value or "").strip().strip("\"'`")
+    if not raw:
+        return None
+    link = WIKILINK_RE.match(raw)
+    cleaned = (link.group(1) if link else raw).strip().replace("\\", "/")
+    lowered = cleaned.casefold()
+    parts = [part for part in PurePosixPath(lowered).parts if part not in ("", ".", "/")]
+    if (parts and parts[-1] == "memory.md") or ".orca/bots/" in lowered:
+        return t("The target is a bot's private memory file.")
+    if (cleaned.startswith("~") or PureWindowsPath(cleaned).anchor or PurePosixPath(cleaned).is_absolute()
+            or ".." in parts or bool(parts and ":" in parts[0])):
+        return t("The target path is outside the Vault.")
+    return None
+
+
+def _content_problem(text: str) -> str | None:
+    """Refuse text that ends with a private memory path or leaves at most three words after one."""
+    if not _MEMORY_PATH_RE.search(text):
+        return None
+    end = len(text)
+    while end and (text[end - 1].isspace() or text[end - 1] == "`"
+                   or unicodedata.category(text[end - 1])[0] in "PZ"):
+        end -= 1
+    trimmed = text[:end]
+    if any(match.end() == len(trimmed) for match in _MEMORY_PATH_RE.finditer(trimmed)):
+        return t("This fact only points to a bot's private memory file.")
+    remainder = _MEMORY_PATH_RE.sub(" ", text)
+    if len(re.findall(r"[^\W_]+", remainder)) <= 3:
+        return t("This fact only points to a bot's private memory file.")
+    return None
+
+
+def _normalize_fact(text: str) -> str:
+    """Lowercase text with punctuation and repeated whitespace turned into single spaces."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    plain = "".join(" " if unicodedata.category(char)[0] in "PZ" or char.isspace() else char
+                    for char in folded)
+    return " ".join(plain.split())
+
+
+def _target_text(vault: Path, rel: str) -> str:
+    """Read the destination note so a duplicate append can be refused without a model."""
+    try:
+        return (vault / rel).read_text(encoding="utf-8", errors="ignore")
+    except OSError as exc:
+        raise OpError(t("The target note could not be read.")) from exc
+
+
+def _content_tokens(text: str) -> tuple[set[str], set[str]]:
+    """Words of four or more letters and all numbers in normalized text."""
+    normalized = _normalize_fact(text)
+    words = {word for word in re.findall(r"[^\W\d_]+", normalized) if len(word) >= 4}
+    numbers = set(re.findall(r"\d+", normalized))
+    return words, numbers
+
+
+def _duplicate_by_content(fact: str, note: str) -> bool:
+    """True when one line or paragraph repeats the fact's numbers and most content words."""
+    words, numbers = _content_tokens(fact)
+    if not numbers and len(words) < 4:
+        return False
+    total = len(words) + len(numbers)
+    if not total:
+        return False
+    blocks = [line for line in note.splitlines() if line.strip()]
+    blocks += [part for part in re.split(r"\n\s*\n", note) if part.strip()]
+    for block in blocks:
+        block_words, block_numbers = _content_tokens(block)
+        if not numbers <= block_numbers:
+            continue
+        matched = len(words & block_words) + len(numbers & block_numbers)
+        if matched / total >= 0.8:
+            return True
+    return False
+
+
 def _note_index(vault: Path, config: DreamConfig) -> dict[str, str]:
     """Every note the model may link to, keyed by path, stem and title."""
     index: dict[str, str] = {}
@@ -170,6 +255,9 @@ def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: Dre
     if (vault / rel).exists():
         raise OpError(t("{path} already exists", path=rel))
     body = str(entry.get("text") or "").strip() or item.body or item.text
+    problem = _content_problem(body)
+    if problem:
+        raise OpError(problem)
     return Operation(
         kind="promuovi", refs=(ref,), paths=(rel,), created=(rel,),
         payload={"rel": rel, "title": title, "tags": _clean_tags(entry.get("tags")), "body": body,
@@ -178,8 +266,11 @@ def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: Dre
     )
 
 
-def _append(entry: dict, item: MemoryItem, targets: dict[str, str], today: str) -> Operation:
+def _append(entry: dict, item: MemoryItem, targets: dict[str, str], vault: Path, today: str) -> Operation:
     """Add a single attributed line to a note actually shown to the model."""
+    problem = _target_problem(entry.get("target"))
+    if problem:
+        raise OpError(problem)
     target = _ref(entry.get("target"))
     rel = targets.get(target)
     if rel is None:
@@ -187,9 +278,17 @@ def _append(entry: dict, item: MemoryItem, targets: dict[str, str], today: str) 
     text = entry.get("text")
     if not isinstance(text, str) or not text.strip():
         raise OpError(t("An append operation needs text."))
+    joined = " ".join(text.split())
+    problem = _content_problem(joined)
+    if problem:
+        raise OpError(problem)
+    note_text = _target_text(vault, rel)
+    fact = _normalize_fact(joined)
+    if (fact and fact in _normalize_fact(note_text)) or _duplicate_by_content(joined, note_text):
+        raise OpError(t("This fact is already in the target note."))
     return Operation(
         kind="aggiungi", refs=(item.ref,), paths=(rel,), modified=(rel,),
-        payload={"rel": rel, "text": " ".join(text.split()), "authors": item.authors, "today": today},
+        payload={"rel": rel, "text": joined, "authors": item.authors, "today": today},
     )
 
 
@@ -244,6 +343,9 @@ def _link(entry: dict, notes: dict[str, NoteItem], index: dict[str, str]) -> Ope
     new = str(entry.get("new") or "").strip()
     if not WIKILINK_RE.match(old) or not WIKILINK_RE.match(new):
         raise OpError(t("The old and new destinations must be [[wikilinks]]."))
+    problem = _target_problem(new)
+    if problem:
+        raise OpError(problem)
     if old not in note.text:
         raise OpError(t("{link} does not appear in {note}.", link=old, note=note.rel))
     target = _resolve_target(WIKILINK_RE.match(new).group(1), index)
@@ -267,7 +369,7 @@ def _build(entry: dict, kind: str, items: dict[str, MemoryItem], collected: Coll
             raise OpError(t("Unknown row reference."))
         targets = {ref: note.rel for ref, note in notes.items()}
         targets.update({note.ref: note.rel for note in collected.related.get(ref, ())})
-        return _append(entry, items[ref], targets, today)
+        return _append(entry, items[ref], targets, vault, today)
     if kind == "unisci":
         return _merge(entry, notes, vault, config, seen)
     if kind == "archivia":
