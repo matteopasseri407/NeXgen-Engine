@@ -365,6 +365,44 @@ def test_plan_refuses_a_fact_that_only_points_to_private_bot_memory(tmp_path):
     assert all("private memory" in operation.reason.lower() for operation in operations)
 
 
+def test_plan_refuses_a_duplicate_append_with_normalized_text(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    commit_file(vault, "01-NOTES/maintenance.md",
+                "# Maintenance\n\nThe kiln PID\ncontroller uses a thermocouple.\n")
+    memory(home, ["The kiln PID controller uses a thermocouple."])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    target = note_ref(collected, "01-NOTES/maintenance.md")
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": target,
+         "text": "  the KILN pid controller uses a thermocouple!  "},
+        {"op": "aggiungi", "ref": "m1", "target": target,
+         "text": "The kiln needs a new gasket."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "valid"]
+    assert "already" in operations[0].reason.lower()
+
+
+def test_duplicate_reason_is_written_to_the_diary(tmp_path):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    commit_file(vault, "01-NOTES/maintenance.md", "# Maintenance\n\nThe kiln needs a new gasket.\n")
+    memory(home, ["The kiln needs a new gasket."])
+    reply = [{"op": "aggiungi", "ref": "m1", "target": "v1",
+              "text": "The kiln needs a new gasket."}]
+
+    assert apply_reply(vault, home, state, config(), reply) == 0
+
+    report = dream_diary.read(state)
+    assert report["operations"][0]["status"] == "invalid"
+    assert "already" in report["operations"][0]["reason"].lower()
+    lines = []
+    dream_diary.show(report, lines.append)
+    assert any("Refused" in line and "already" in line.lower() for line in lines)
+
+
 def test_refused_target_reason_is_in_the_diary(tmp_path):
     vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
     memory(home, ["a fact"])

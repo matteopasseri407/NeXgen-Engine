@@ -150,6 +150,22 @@ def _content_problem(text: str) -> str | None:
     return None
 
 
+def _normalize_fact(text: str) -> str:
+    """Lowercase text with punctuation and repeated whitespace turned into single spaces."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    plain = "".join(" " if unicodedata.category(char)[0] in "PZ" or char.isspace() else char
+                    for char in folded)
+    return " ".join(plain.split())
+
+
+def _target_text(vault: Path, rel: str) -> str:
+    """Read the destination note so a duplicate append can be refused without a model."""
+    try:
+        return (vault / rel).read_text(encoding="utf-8", errors="ignore")
+    except OSError as exc:
+        raise OpError(t("The target note could not be read.")) from exc
+
+
 def _note_index(vault: Path, config: DreamConfig) -> dict[str, str]:
     """Every note the model may link to, keyed by path, stem and title."""
     index: dict[str, str] = {}
@@ -214,7 +230,7 @@ def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: Dre
     )
 
 
-def _append(entry: dict, item: MemoryItem, targets: dict[str, str], today: str) -> Operation:
+def _append(entry: dict, item: MemoryItem, targets: dict[str, str], vault: Path, today: str) -> Operation:
     """Add a single attributed line to a note actually shown to the model."""
     problem = _target_problem(entry.get("target"))
     if problem:
@@ -230,6 +246,9 @@ def _append(entry: dict, item: MemoryItem, targets: dict[str, str], today: str) 
     problem = _content_problem(joined)
     if problem:
         raise OpError(problem)
+    fact = _normalize_fact(joined)
+    if fact and fact in _normalize_fact(_target_text(vault, rel)):
+        raise OpError(t("This fact is already in the target note."))
     return Operation(
         kind="aggiungi", refs=(item.ref,), paths=(rel,), modified=(rel,),
         payload={"rel": rel, "text": joined, "authors": item.authors, "today": today},
@@ -313,7 +332,7 @@ def _build(entry: dict, kind: str, items: dict[str, MemoryItem], collected: Coll
             raise OpError(t("Unknown row reference."))
         targets = {ref: note.rel for ref, note in notes.items()}
         targets.update({note.ref: note.rel for note in collected.related.get(ref, ())})
-        return _append(entry, items[ref], targets, today)
+        return _append(entry, items[ref], targets, vault, today)
     if kind == "unisci":
         return _merge(entry, notes, vault, config, seen)
     if kind == "archivia":
