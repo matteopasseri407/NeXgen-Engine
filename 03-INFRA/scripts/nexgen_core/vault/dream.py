@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from nexgen_core import secret_shapes
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
 from nexgen_core.lock import HostLock, LockTimeoutError
@@ -25,10 +28,33 @@ from nexgen_core.vault.git_utils import git
 
 
 STATE_NAME = "dreaming"
+ERROR_TAIL_CHARS = 300
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_USAGE_LIMIT_RE = re.compile(
+    r"(?i)(usage limit|rate limit|hit (?:your|the) (?:usage )?limit|limit (?:has been )?reached"
+    r"|quota (?:exceeded|exhausted|reached)|too many requests|out of quota"
+    r"|insufficient credits|credit balance)")
 
 
 class DreamModelError(NexgenError, RuntimeError):
     """The configured model failed before returning a usable answer."""
+
+
+def _failure_text(result: subprocess.CompletedProcess[str]) -> str:
+    """Exit code, a plain usage-limit note, and a short redacted tail of the error text."""
+    raw = _ANSI_RE.sub("", result.stderr or result.stdout or "")
+    text = " ".join(raw.split())
+    for name, value in os.environ.items():
+        if len(value) >= 6 and secret_shapes.is_secret_name(name):
+            text = text.replace(value, secret_shapes.REDACTED)
+    text = secret_shapes.redact(text)
+    parts = [f"exit {result.returncode}"]
+    if _USAGE_LIMIT_RE.search(text):
+        parts.append(t("the usage limit was reached"))
+    if text:
+        tail = text if len(text) <= ERROR_TAIL_CHARS else "…" + text[-(ERROR_TAIL_CHARS - 1):]
+        parts.append(tail)
+    return ": ".join(parts)
 
 
 def ask_model(prompt: str, config: DreamConfig) -> str:
@@ -42,7 +68,7 @@ def ask_model(prompt: str, config: DreamConfig) -> str:
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise DreamModelError(type(exc).__name__) from exc
     if result.returncode:
-        raise DreamModelError(f"exit {result.returncode}")
+        raise DreamModelError(_failure_text(result))
     return result.stdout
 
 

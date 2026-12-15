@@ -447,6 +447,57 @@ def test_a_reply_that_is_not_a_json_array_is_refused(tmp_path):
     assert report["operations"] == []
 
 
+def test_ask_model_error_keeps_only_the_redacted_tail(monkeypatch):
+    stderr = "START-OF-NOISE " + ("filler text " * 80) + "END-MARKER"
+    monkeypatch.setattr(
+        dream.subprocess, "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 1, "", stderr))
+
+    with pytest.raises(dream.DreamModelError) as caught:
+        dream.ask_model("prompt", config(model_command=("fake-model",)))
+
+    message = str(caught.value)
+    assert message.startswith("exit 1")
+    assert "END-MARKER" in message
+    assert "START-OF-NOISE" not in message
+    assert len(message) <= 320
+
+
+def test_model_failure_diary_has_exit_code_safe_tail_and_usage_limit_words(tmp_path, monkeypatch, capsys):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["a fact"])
+    state = tmp_path / dream.STATE_NAME
+    monkeypatch.setenv("MY_API_TOKEN", "supersecretvalue12345")
+    fake_key = "sk-" + "ant-" + "abcdefghijklmnopqrstuvwx"
+    stderr = ("START-OF-NOISE " + ("filler text " * 80)
+              + f"Error: You've hit your usage limit. ANTHROPIC_API_KEY={fake_key} "
+                "MY_API_TOKEN=supersecretvalue12345 Bearer zyxwvutsrqponmlk")
+    original_run = subprocess.run
+
+    def fake_model(command, *args, **kwargs):
+        if isinstance(command, (list, tuple)) and command[:1] == ["fake-model"]:
+            return subprocess.CompletedProcess(command, 1, "", stderr)
+        return original_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(dream.subprocess, "run", fake_model)
+    cfg = config(model_command=("fake-model",))
+
+    code = dream.run(vault=vault, home=home, base_state=state, config=cfg, now=NOW, output=lambda _line: None)
+
+    assert code == 1
+    error = dream_diary.read(state)["error"]
+    assert "exit 1" in error
+    assert "usage limit" in error.lower()
+    assert "START-OF-NOISE" not in error
+    assert "sk-ant" not in error and "abcdefghijklmnopqrstuvwx" not in error
+    assert "supersecretvalue12345" not in error and "zyxwvutsrqponmlk" not in error
+    assert len(error) <= 450
+    monkeypatch.setattr(dream, "resolve_vault_data", lambda: vault)
+    monkeypatch.setattr(dream, "resolve_state_dir", lambda: tmp_path)
+    assert dream.main(["--last"]) == 1
+    assert "usage limit" in capsys.readouterr().out.lower()
+
+
 # --- limits ------------------------------------------------------------
 
 
