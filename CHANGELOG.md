@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dreaming now keeps a short, redacted tail of the model's error text in the diary, names a reached usage limit in plain words, refuses proposals aimed at bot memory or outside the Vault, refuses an append already present in the destination note, and tells the model to keep single-bot working rules out of the Vault.
+
 ## [4.1.15] - 2026-12-13
 
 - Local OCR is retired; models read images directly.
