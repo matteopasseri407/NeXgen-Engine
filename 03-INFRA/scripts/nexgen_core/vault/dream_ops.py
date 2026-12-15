@@ -134,9 +134,7 @@ def _target_problem(value: object) -> str | None:
     cleaned = (link.group(1) if link else raw).strip().replace("\\", "/")
     lowered = cleaned.casefold()
     parts = [part for part in PurePosixPath(lowered).parts if part not in ("", ".", "/")]
-    if (any(part == "memory.md" for part in parts) or ".orca/bots" in lowered
-            or (len(parts) >= 2 and "memory" in parts[:-1] and parts[-1].endswith(".md"))
-            or ("bots" in parts and parts[-1].endswith(".md"))):
+    if (parts and parts[-1] == "memory.md") or ".orca/bots/" in lowered:
         return t("The target is a bot's private memory file.")
     if (cleaned.startswith("~") or PureWindowsPath(cleaned).anchor or PurePosixPath(cleaned).is_absolute()
             or ".." in parts or bool(parts and ":" in parts[0])):

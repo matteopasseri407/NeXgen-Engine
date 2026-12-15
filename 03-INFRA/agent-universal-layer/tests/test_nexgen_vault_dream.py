@@ -328,7 +328,6 @@ def test_plan_refuses_bot_memory_targets_and_paths_outside_the_vault(tmp_path):
     refs = {note.rel: note.ref for note in collected.notes}
     entries = [
         {"op": "aggiungi", "ref": "m1", "target": "zephyr/MEMORY.md", "text": "A new fact."},
-        {"op": "aggiungi", "ref": "m1", "target": "zephyr/memory/topic.md", "text": "A new fact."},
         {"op": "aggiungi", "ref": "m1", "target": "~/.orca/bots/zephyr/memory/topic.md", "text": "A new fact."},
         {"op": "aggiungi", "ref": "m1", "target": "../outside/note.md", "text": "A new fact."},
         {"op": "aggiungi", "ref": "m1", "target": "C:/" + "Users/someone/notes.md", "text": "A new fact."},
@@ -341,10 +340,27 @@ def test_plan_refuses_bot_memory_targets_and_paths_outside_the_vault(tmp_path):
 
     reasons = [operation.reason.lower() for operation in operations]
     assert [operation.status for operation in operations] == ["invalid"] * len(entries)
-    assert "private memory" in reasons[0] and "private memory" in reasons[1] and "private memory" in reasons[2]
-    assert "outside the vault" in reasons[3] and "outside the vault" in reasons[4]
-    assert "private memory" in reasons[5]
-    assert "not shown" in reasons[6]
+    assert "private memory" in reasons[0] and "private memory" in reasons[1]
+    assert "outside the vault" in reasons[2] and "outside the vault" in reasons[3]
+    assert "private memory" in reasons[4]
+    assert "not shown" in reasons[5]
+
+
+def test_target_filter_accepts_vault_folders_named_bots_or_memory(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["a fact"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": "02-PROJECTS/bots/kurisu.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "03-INFRA/memory/note.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "zephyr/memory/topic.md", "text": "A new fact."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "invalid", "invalid"]
+    assert all("not shown" in operation.reason.lower() for operation in operations)
 
 
 def test_content_pointer_filter_needs_a_memory_path_and_few_words(tmp_path):
