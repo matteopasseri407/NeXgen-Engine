@@ -4369,4 +4369,15 @@ MESSAGES: dict[str, str] = {
     "not verifiable, it updates itself at the next night": "non verificabile, si aggiorna da sé alla prossima notte",
     "Run '{command}' to put the version that worked back, then 'nexgen nightly run --only cli'.":
         "Lancia '{command}' per rimettere la versione che funzionava, poi 'nexgen nightly run --only cli'.",
+    # --- Claude Code e i plugin sincronizzati dall'account (nexgen_core/checks/claude_checks.py)
+    "Claude Code does not sync your claude.ai plugins at startup.":
+        "Claude Code non sincronizza i tuoi plugin di claude.ai all'avvio.",
+    "Claude Code syncs your claude.ai plugins at every startup, which slows every session.":
+        "Claude Code sincronizza i tuoi plugin di claude.ai a ogni avvio, e questo appesantisce ogni sessione.",
+    'Set "syncClaudeAiPlugins": false in {path}.':
+        'Metti "syncClaudeAiPlugins": false in {path}.',
+    "Could not read Claude Code settings at {path}: {error}":
+        "Non riesco a leggere le impostazioni di Claude Code in {path}: {error}",
+    "Could not read Claude Code settings at {path}: the root is not an object.":
+        "Non riesco a leggere le impostazioni di Claude Code in {path}: la radice non è un oggetto.",
 }

@@ -1068,3 +1068,86 @@ def test_engine_doctor_command_survives_a_cp850_console(monkeypatch):
     assert engine_cli.cmd_doctor(args) == 1
     out.flush()
     assert "controllo fallito - da sistemare" in buf.getvalue().decode("cp850")
+
+
+# ---------------------------------------------------------------------------
+# Claude Code: the account plugin sync at startup
+# ---------------------------------------------------------------------------
+
+
+def _claude_settings_home(tmp_path: Path, monkeypatch, raw: str | None) -> Path:
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    bin_dir = tmp_path / "empty-bin"
+    bin_dir.mkdir()
+    monkeypatch.setenv("PATH", str(bin_dir))
+    home = tmp_path / "home"
+    home.mkdir()
+    if raw is not None:
+        path = home / ".claude" / "settings.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(raw, encoding="utf-8")
+    return home
+
+
+def _claude_plugin_check(home: Path):
+    from nexgen_core.checks.claude_checks import check_claude_ai_plugins
+
+    return check_claude_ai_plugins(home)
+
+
+def test_claude_ai_plugins_ignores_missing_settings_or_uninstalled_cli(tmp_path: Path, monkeypatch):
+    home = _claude_settings_home(tmp_path, monkeypatch, None)
+
+    assert _claude_plugin_check(home) is None
+
+    installed_bin = tmp_path / "installed-bin"
+    _make_executable_stub(installed_bin, "claude")
+    monkeypatch.setenv("PATH", str(installed_bin))
+    assert _claude_plugin_check(home) is None
+
+
+def test_claude_ai_plugins_false_is_ok(tmp_path: Path, monkeypatch):
+    home = _claude_settings_home(tmp_path, monkeypatch, json.dumps({"syncClaudeAiPlugins": False}))
+
+    outcome = _claude_plugin_check(home)
+
+    assert outcome is not None
+    assert outcome.severity == Severity.OK
+
+
+def test_claude_ai_plugins_missing_key_warns_with_remedy(tmp_path: Path, monkeypatch):
+    home = _claude_settings_home(tmp_path, monkeypatch, json.dumps({"hooks": {}}))
+
+    outcome = _claude_plugin_check(home)
+
+    assert outcome is not None
+    assert outcome.severity == Severity.WARN
+    action = outcome.action or ""
+    assert '"syncClaudeAiPlugins": false' in action
+    assert "settings.json" in action
+
+
+def test_claude_ai_plugins_true_warns_with_remedy(tmp_path: Path, monkeypatch):
+    home = _claude_settings_home(tmp_path, monkeypatch, json.dumps({"syncClaudeAiPlugins": True}))
+
+    outcome = _claude_plugin_check(home)
+
+    assert outcome is not None
+    assert outcome.severity == Severity.WARN
+    action = outcome.action or ""
+    assert '"syncClaudeAiPlugins": false' in action
+    assert "settings.json" in action
+
+
+def test_claude_ai_plugins_unreadable_json_is_undetermined(tmp_path: Path, monkeypatch):
+    home = _claude_settings_home(tmp_path, monkeypatch, "{not json")
+
+    outcome = _claude_plugin_check(home)
+
+    assert outcome is not None
+    assert outcome.severity == Severity.UNDETERMINED
+
+    (home / ".claude" / "settings.json").write_text("[]", encoding="utf-8")
+    outcome = _claude_plugin_check(home)
+    assert outcome is not None
+    assert outcome.severity == Severity.UNDETERMINED

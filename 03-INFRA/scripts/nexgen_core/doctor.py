@@ -103,6 +103,7 @@ from nexgen_core.checks.guardrail_checks import (  # noqa: E402 - sys.path shim 
     check_guardrail_consulted,
     check_permission_posture,
 )
+from nexgen_core.checks.claude_checks import check_claude_ai_plugins  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.marks import safe_mark, safe_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.host_checks import (  # noqa: E402 - sys.path shim for cloned checkout
     check_launchers,

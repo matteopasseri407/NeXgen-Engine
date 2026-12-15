@@ -52,6 +52,8 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     # starting at all, and no guard phase asks this: only the doctor does.
     run("opencode.config_dialect", lambda: u.check_opencode_config_dialect(home))
     run("guardrail.consulted", lambda: u.check_guardrail_consulted(home))
+    # Claude Code syncs the account's claude.ai plugins at every startup unless its settings turn that off.
+    run("claude.ai_plugins", lambda: u.check_claude_ai_plugins(home))
     # Codex runs no hook before a person accepts it in `/hooks`: a registration it skips looks
     # exactly like a working guardrail, so the doctor says which of the two this machine is in.
     run("guardrail.codex_trust", lambda: u.check_codex_guardrail_trust(home))
