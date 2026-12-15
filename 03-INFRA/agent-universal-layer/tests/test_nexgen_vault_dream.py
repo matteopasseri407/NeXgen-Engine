@@ -967,6 +967,22 @@ def test_related_notes_limit_the_number_and_length_of_passages(tmp_path):
     assert all(len(match.passage) <= 400 and "PID controller" in match.passage for match in matches)
 
 
+def test_prompt_keeps_single_bot_working_rules_and_private_pointers_out_of_the_vault(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["The kiln was rebuilt in May."])
+    cfg = config()
+
+    prompt = dream.build_prompt(collected_now(vault, home, cfg), cfg)
+
+    assert "single bot's working rules" in prompt
+    for example in ("go to a new line after every sentence", "pass the text through a rewriting tool",
+                    "how to treat a certain kind of request", "quota limits"):
+        assert example in prompt
+    assert "projects, decisions, state of machines and services, dates, and procedures" in prompt
+    assert "If it is not clear which Vault note a fact belongs to, do not propose it." in prompt
+    assert "only points to a private bot-memory file" in prompt
+
+
 def test_append_uses_a_target_shown_under_the_fact(tmp_path, monkeypatch):
     vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
     rel = "01-NOTES/maintenance.md"
