@@ -117,11 +117,12 @@ def _ref(value: object) -> str:
     return str(value or "").strip().lower()
 
 
-_MEMORY_POINTER_RE = re.compile(
-    r"(?i)(memory\.md|\.orca[/\\]bots|[/\\]memory[/\\][^\s]+\.md"
-    r"|\bfile (?:privato )?(?:di|della) memoria\b|\bmemoria privata\b"
-    r"|\b(?:bot'?s? )?memory file\b|\bprivate (?:bot )?memory\b"
-    r"|\bmemoria (?:del bot|di un bot|privata)\b)")
+_MEMORY_PATH_RE = re.compile(
+    r"(?i)(?<![a-z0-9_.-])(?:"
+    r"(?:[^\s`'\"()\[\]<>]*[/\\])?\.orca[/\\]bots(?:[/\\][^\s`'\"()\[\]<>]*)?"
+    r"|(?:[^\s`'\"()\[\]<>]*[/\\])?memory[/\\][^\s/\\`'\"()\[\]<>]+\.md"
+    r"|(?:[^\s`'\"()\[\]<>]*[/\\])?memory\.md"
+    r")")
 
 
 def _target_problem(value: object) -> str | None:
@@ -144,8 +145,11 @@ def _target_problem(value: object) -> str | None:
 
 
 def _content_problem(text: str) -> str | None:
-    """A proposed fact that is only a pointer to private bot memory is not promotable."""
-    if _MEMORY_POINTER_RE.search(text):
+    """Refuse only a pointer: a memory path plus at most eight other words."""
+    if not _MEMORY_PATH_RE.search(text):
+        return None
+    remainder = _MEMORY_PATH_RE.sub(" ", text)
+    if len(re.findall(r"[^\W_]+", remainder)) <= 8:
         return t("This fact only points to a bot's private memory file.")
     return None
 

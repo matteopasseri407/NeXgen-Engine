@@ -347,22 +347,24 @@ def test_plan_refuses_bot_memory_targets_and_paths_outside_the_vault(tmp_path):
     assert "not shown" in reasons[6]
 
 
-def test_plan_refuses_a_fact_that_only_points_to_private_bot_memory(tmp_path):
+def test_content_pointer_filter_needs_a_memory_path_and_few_words(tmp_path):
     vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
-    memory(home, ["a fact"])
+    memory(home, ["a pointer", "a long fact", "a plain phrase"])
     cfg = config()
     collected = collected_now(vault, home, cfg)
     entries = [
         {"op": "aggiungi", "ref": "m1", "target": "v1",
          "text": "See ~/.orca/bots/zephyr/memory/notes.md."},
-        {"op": "promuovi", "ref": "m1", "title": "Pointer",
+        {"op": "promuovi", "ref": "m2", "title": "Long fact",
+         "text": "Dreaming reads MEMORY.md of every configured bot in read-only mode and copies only approved facts into the shared Vault."},
+        {"op": "promuovi", "ref": "m3", "title": "Plain phrase",
          "text": "Vedi il file privato della memoria di zephyr."},
     ]
 
     operations = plan(entries, collected, vault, cfg, "2026-12-11")
 
-    assert [operation.status for operation in operations] == ["invalid", "invalid"]
-    assert all("private memory" in operation.reason.lower() for operation in operations)
+    assert [operation.status for operation in operations] == ["invalid", "valid", "valid"]
+    assert "private memory" in operations[0].reason.lower()
 
 
 def test_plan_refuses_a_duplicate_append_with_normalized_text(tmp_path):
