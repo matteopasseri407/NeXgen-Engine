@@ -319,6 +319,67 @@ def test_invalid_operations_are_refused_without_writing(tmp_path):
     assert (vault / "01-NOTES/taken.md").is_file()
     assert "a fact" in (home / ".orca" / "bots" / "alpha" / "MEMORY.md").read_text(encoding="utf-8")
 
+def test_plan_refuses_bot_memory_targets_and_paths_outside_the_vault(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    commit_file(vault, "01-NOTES/linker.md", "# Linker\n\nSee [[gone]].\n")
+    memory(home, ["a fact"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    refs = {note.rel: note.ref for note in collected.notes}
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": "zephyr/MEMORY.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "zephyr/memory/topic.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "~/.orca/bots/zephyr/memory/topic.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "../outside/note.md", "text": "A new fact."},
+        {"op": "aggiungi", "ref": "m1", "target": "C:/" + "Users/someone/notes.md", "text": "A new fact."},
+        {"op": "collega", "ref": refs["01-NOTES/linker.md"], "old": "[[gone]]",
+         "new": "[[~/.orca/bots/zephyr/MEMORY.md]]"},
+        {"op": "aggiungi", "ref": "m1", "target": "zephyr/notes.md", "text": "A new fact."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    reasons = [operation.reason.lower() for operation in operations]
+    assert [operation.status for operation in operations] == ["invalid"] * len(entries)
+    assert "private memory" in reasons[0] and "private memory" in reasons[1] and "private memory" in reasons[2]
+    assert "outside the vault" in reasons[3] and "outside the vault" in reasons[4]
+    assert "private memory" in reasons[5]
+    assert "not shown" in reasons[6]
+
+
+def test_plan_refuses_a_fact_that_only_points_to_private_bot_memory(tmp_path):
+    vault, home = init_repo(tmp_path / "vault"), tmp_path / "home"
+    memory(home, ["a fact"])
+    cfg = config()
+    collected = collected_now(vault, home, cfg)
+    entries = [
+        {"op": "aggiungi", "ref": "m1", "target": "v1",
+         "text": "See ~/.orca/bots/zephyr/memory/notes.md."},
+        {"op": "promuovi", "ref": "m1", "title": "Pointer",
+         "text": "Vedi il file privato della memoria di zephyr."},
+    ]
+
+    operations = plan(entries, collected, vault, cfg, "2026-12-11")
+
+    assert [operation.status for operation in operations] == ["invalid", "invalid"]
+    assert all("private memory" in operation.reason.lower() for operation in operations)
+
+
+def test_refused_target_reason_is_in_the_diary(tmp_path):
+    vault, home, state = init_repo(tmp_path / "vault"), tmp_path / "home", tmp_path / "state"
+    memory(home, ["a fact"])
+    reply = [{"op": "aggiungi", "ref": "m1", "target": "zephyr/MEMORY.md", "text": "A new fact."}]
+
+    assert apply_reply(vault, home, state, config(), reply) == 0
+
+    report = dream_diary.read(state)
+    assert report["operations"][0]["status"] == "invalid"
+    assert "private memory" in report["operations"][0]["reason"].lower()
+    lines = []
+    dream_diary.show(report, lines.append)
+    assert any("Refused" in line and "private memory" in line.lower() for line in lines)
+
+
 def test_promote_plan_points_at_a_new_vault_note_without_removing_the_row(tmp_path):
     vault = init_repo(tmp_path / "vault")
     home = tmp_path / "home"
