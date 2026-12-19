@@ -38,5 +38,11 @@ modules:
 #   my-desktop:
 #     external:
 #       - ~/dev/my-custom-module
+#     # Team roles shipped by an installed product (same schema as agent-universal-layer/team/).
+#     # Each path is a folder with team.yaml and roles/*.yaml. Missing folder = warning, not crash.
+#     # Role ids must start with their pack prefix (e.g. gestionale-coordinator) and must not
+#     # collide with NeXgen roles.
+#     team_packs:
+#       - ~/dev/my-product/team
 #     modules:
 #       custom: local

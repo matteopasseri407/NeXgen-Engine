@@ -17,6 +17,36 @@ without you: the engine proposes a card for each bot, and the bot exists when yo
 | council | Council | Three throwaway workers, one per vendor, read-only, only on request, with the cost stated first. |
 | local | Local | Sensitive data and light jobs on the model of this computer. |
 
+## A product that ships its own team
+
+An installed product can declare its own team folder, and NeXgen proposes those roles with the same flow (`nexgen team plan/offer/adopt`). The real instructions live in the product's skills (already synced by NeXgen); the role's `soul` stays short and points to those skills.
+
+Declare the folder in the per-machine state file, `03-INFRA/agent-universal-layer/modules.state.yaml` (the same file where active modules live), under this host:
+
+```yaml
+hosts:
+  this-machine:
+    team_packs:
+      - ~/path/to/product/team
+```
+
+Each path is a folder with the same schema as `03-INFRA/agent-universal-layer/team/`:
+
+```text
+team/
+  team.yaml
+  roles/
+    <id>.yaml
+```
+
+`team.yaml` lists the role ids. Each role file uses the normal role schema. Rules for an external role:
+- `pack` is the product's own name (for example `gestionale`), never `core`.
+- `id` starts with the pack prefix `<pack>-` (for example `gestionale-coordinator`) and must not collide with a NeXgen role or another external role.
+- `soul` is short and points to the product's skills.
+- `common.yaml` is optional in the external folder.
+
+A missing folder is a warning, not a crash. A colliding id is a readable error. `nexgen team plan` reports missing skills or MCP servers on an existing bot; it does not rewrite a bot's instructions.
+
 The `nexgen council` command no longer exists. The `council` pack proposes three throwaway workers, one per vendor, read-only, only on request and with the cost stated first, not a group chat.
 
 The roles are files in `03-INFRA/agent-universal-layer/team/roles/`. Every role works the same way: it changes nothing

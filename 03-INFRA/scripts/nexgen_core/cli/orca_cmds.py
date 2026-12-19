@@ -13,6 +13,7 @@ from nexgen_core import orca_align, orca_panel, orca_plan, team_plan
 from nexgen_core.cli.team_cmds import _hand_to_orca, orca_json
 from nexgen_core.config import ConfigError
 from nexgen_core.i18n import t
+from nexgen_core.modules import team_pack_paths
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data
 from nexgen_core.team_roles import TeamError, load_common, load_team, team_dir
 
@@ -57,8 +58,10 @@ def cmd_orca_plan(args) -> int:
     from nexgen_core.cli import machine_out
 
     engine_root = resolve_engine_root()
+    vault_data = resolve_vault_data()
+    warnings: list[str] = []
     try:
-        team = load_team(team_dir(engine_root))
+        team = load_team(team_dir(engine_root), team_pack_paths(vault_data), warnings=warnings)
     except TeamError as exc:
         if getattr(args, "json", False):
             machine_out.emit(machine_out.failure(
@@ -71,6 +74,9 @@ def cmd_orca_plan(args) -> int:
         for problem in exc.problems:
             print(f"  - {problem}")
         return 2
+    if warnings and not getattr(args, "json", False):
+        for warning in warnings:
+            print(t("Warning: {message}", message=warning))
     core = [r for r in team if r.pack == "core"]
     state = team_plan.read_orca(include_panel=True)
     steps = orca_plan.build_steps(core, state, resolve_vault_data(),

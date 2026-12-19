@@ -30,6 +30,7 @@ from nexgen_core.team_roles import Role
 
 #: What every proposed bot is told about how to answer, for `orca bot create --reports`.
 REPORTS = "One line with the answer first, then at most five short lines. No wide tables, no pasted JSON."
+BUILTIN_PACKS = frozenset({"core", "automations", "mail", "council", "local"})
 
 
 @dataclass(frozen=True)
@@ -169,9 +170,14 @@ def _have(vault_data: Path) -> dict[str, set[str]]:
 def _missing(role: Role, have: dict[str, set[str]], vault_data: Path) -> dict[str, list[str]]:
     """Declared skills, MCP servers and Vault spaces this machine does not have."""
     spaces = dict.fromkeys((*role.spaces_read, *role.spaces_write))
-    return {"skills": [s for s in role.skills if s not in have["skills"]],
-            "mcp": [m for m in role.mcp if m not in have["mcp"]],
-            "spaces": [s for s in spaces if not (vault_data / s).exists()]}
+    missing = {"skills": [s for s in role.skills if s not in have["skills"]],
+               "mcp": [m for m in role.mcp if m not in have["mcp"]],
+               "spaces": [s for s in spaces if not (vault_data / s).exists()]}
+    # External packs own their skills/MCP in the product plugin, not in NeXgen manifests.
+    if role.pack not in BUILTIN_PACKS:
+        missing["skills"] = []
+        missing["mcp"] = []
+    return missing
 
 
 def proposal(role: Role, host: str) -> dict[str, str]:

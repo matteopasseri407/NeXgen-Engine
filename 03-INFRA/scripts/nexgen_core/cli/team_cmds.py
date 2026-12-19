@@ -17,6 +17,7 @@ import subprocess
 from nexgen_core import team_plan
 from nexgen_core.cli import team_adopt_cmds
 from nexgen_core.i18n import t
+from nexgen_core.modules import team_pack_paths
 from nexgen_core.paths import resolve_engine_root, resolve_vault_data
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.team_roles import TeamError, load_team, team_dir
@@ -28,9 +29,16 @@ def _load(args):
     """The selected roles and what Orca says, or an exit code after printing why not."""
     from nexgen_core.cli import machine_out
 
+    vault_data = resolve_vault_data()
+    warnings: list[str] = []
     try:
-        all_roles = load_team(team_dir(resolve_engine_root()))
-        selected = team_plan.select_roles(all_roles, args.pack or [], getattr(args, "role", None))
+        core_dir = team_dir(resolve_engine_root())
+        core_roles = load_team(core_dir)
+        all_roles = load_team(core_dir, team_pack_paths(vault_data), warnings=warnings)
+        builtin_packs = {r.pack for r in core_roles}
+        extra_packs = list(dict.fromkeys(r.pack for r in all_roles if r.pack not in builtin_packs))
+        packs = list(dict.fromkeys([*(args.pack or []), *extra_packs]))
+        selected = team_plan.select_roles(all_roles, packs, getattr(args, "role", None))
     except TeamError as exc:
         if getattr(args, "json", False):
             machine_out.emit(machine_out.failure(
@@ -49,7 +57,10 @@ def _load(args):
             return 2
         print(str(exc))
         return 2
-    return selected, team_plan.read_orca()
+    if warnings and not getattr(args, "json", False):
+        for warning in warnings:
+            print(t("Warning: {message}", message=warning))
+    return selected, team_plan.read_orca(), warnings
 
 
 def orca_json(state: team_plan.OrcaState) -> dict:
@@ -71,10 +82,13 @@ def cmd_team_plan(args) -> int:
     loaded = _load(args)
     if isinstance(loaded, int):
         return loaded
-    selected, state = loaded
+    selected, state, warnings = loaded
     entries = team_plan.build_plan(selected, state, resolve_vault_data())
     if args.json:
-        print(json.dumps({"orca": orca_json(state), "roles": entries}, indent=2, ensure_ascii=False))
+        payload = {"orca": orca_json(state), "roles": entries}
+        if warnings:
+            payload["warnings"] = warnings
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
     if state.binary is None:
         print(t("Orca is not installed on this machine, so the bots cannot be checked."))
@@ -142,7 +156,7 @@ def cmd_team_offer(args) -> int:
     loaded = _load(args)
     if isinstance(loaded, int):
         return loaded
-    selected, state = loaded
+    selected, state, warnings = loaded
     if state.binary is None:
         print(t("Orca is not installed on this machine, so there is nothing to propose to."))
         return 0

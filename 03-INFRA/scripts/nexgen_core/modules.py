@@ -275,6 +275,26 @@ def external_paths(vault_data: Path, host: str | None = None) -> list[str]:
     return [str(p) for p in paths]
 
 
+def team_pack_paths(vault_data: Path, host: str | None = None) -> list[str]:
+    """Team folders declared by installed products on this machine.
+
+    Per host by nature: an installed product exists where it exists. Each path is
+    a team dir with team.yaml and roles/*.yaml in the same schema as the core team.
+    Missing folders are tolerated by the loader (warning, not crash).
+    """
+    raw = _load_state_raw(vault_data)
+    if not raw:
+        return []
+    hosts = raw.get("hosts", {}) or {}
+    mine = hosts.get(host or current_host(), {}) or {}
+    if not isinstance(mine, dict):
+        return []
+    paths = mine.get("team_packs", []) or []
+    if not isinstance(paths, list):
+        raise ConfigError(f"{_state_file_path(vault_data)}: 'team_packs' must be a list of paths")
+    return [str(p) for p in paths]
+
+
 def _env_gates_satisfied(module: ModuleDef, env: dict[str, str]) -> bool:
     if not module.env_gates:
         return True
