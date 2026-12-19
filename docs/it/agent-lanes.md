@@ -33,7 +33,7 @@ Stampa una riga `== step` per ogni passo e finisce con `OK vX.Y.Z` oppure `STOP 
    Se il preflight fallisce, il bump viene annullato.
    Il bump viene saltato quando `VERSION` è già avanti rispetto al tag più recente.
 2. **pull request**: apre la pull request da `developer` a `main`, oppure riusa quella aperta.
-   Nessuna pull request viene aperta se non cambierebbe alcun file: quando `main` porta già l'albero del ramo, che è quello che lascia `sync-developer`, il rilascio passa diretto ai controlli e al tag.
+   Nessuna pull request viene aperta se non cambierebbe alcun file: quando `main` porta già l'albero del ramo, che è quello che lascia il merge di `main` dentro `developer`, il rilascio passa diretto ai controlli e al tag.
 3. **smoke qui, controlli sulla pull request**: lo smoke di questa macchina (`03-INFRA/scripts/smoke.py` del checkout candidato) gira mentre GitHub esegue i controlli, e il suo esito viene pubblicato sulla testa della pull request come stato di commit, `smoke-local` su Linux e `smoke-windows` su Windows, con la durata nella descrizione.
    Anche un fallimento viene pubblicato, e non viene unito nulla.
    Poi aspetta i controlli richiesti dalla protezione del ramo `main`, letti con `gh api .../branches/main/protection/required_status_checks`.
@@ -50,7 +50,7 @@ Stampa una riga `== step` per ogni passo e finisce con `OK vX.Y.Z` oppure `STOP 
    Un tag già presente sul remoto viene riusato, e un tag lasciato qui da una run interrotta viene verificato e spinto invece di essere creato di nuovo.
 7. **release workflow**: spinge il tag, aspetta `release.yml` e lo rilancia una volta se fallisce.
    Poi controlla che la release GitHub non sia una bozza e che abbia gli asset.
-8. **sync developer**: aspetta che `sync-developer` unisca `main` di nuovo dentro `developer`.
+8. **sync developer**: dopo il rilascio, unisci main in developer con `python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine`.
 9. **install** (solo con `--install`): esegue `nexgen update --yes --target vX.Y.Z` attraverso il launcher installato (`~/.local/bin/nexgen.cmd` su Windows, `~/.local/bin/nexgen` altrove), mai attraverso il `nexgen` che risolve il PATH: lanciato da un checkout di sviluppo, quello risponde "già alla versione richiesta" parlando di sé e non aggiorna nulla.
    Una macchina senza launcher installato si ferma qui e lo dice.
    Un aggiornamento fallito e riportato indietro viene ritentato una volta; un rifiuto perché il vault ha file non committati o non tracciati non viene ritentato, e viene riportato in una riga che nomina la cartella.
@@ -63,7 +63,7 @@ Le copie installate accettano solo i firmatari che hanno fissato, quindi una chi
 
 Dopo uno stop, correggi il motivo e rilancia: riprende dal primo passo non fatto.
 Una versione già alzata non viene alzata di nuovo, una pull request di rilascio aperta viene riusata, una pull request che non cambierebbe file non viene aperta, un commit di rilascio già su `main` salta dritto alla CI e al tag, e un tag già pubblicato prosegue da lì.
-Un rilancio mentre `main` non è ancora tornato in `developer` chiude il rilascio già uscito (il tag viene riusato, il sync aspettato, `--install` installa la versione che trova) invece di alzare una seconda versione.
+Un rilancio mentre `main` non è ancora tornato in `developer` chiude il rilascio già uscito (il tag viene riusato, `--install` installa la versione che trova) invece di alzare una seconda versione. Dopo il rilascio, unisci main in developer con `python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine`.
 
 ## Verifica e lavoro in parallelo
 
@@ -90,13 +90,16 @@ La CI riporta le violazioni dopo il push, e la protezione dei rami di GitHub dec
 Doctor accetta il lavoro locale su `developer`, avvisa per il lavoro su `main` o su rami ritirati, e riporta i ref remoti mancanti come non verificati.
 Non sposta e non committa mai quel lavoro.
 
-## Allineamento automatico
+## Allineamento manuale dopo il rilascio
 
-`.github/workflows/sync-developer.yml` parte dopo che `main` avanza e si può anche avviare a mano.
-Il suo entry point Python chiede a GitHub un merge atomico di `main` dentro `developer`; un ramo già allineato è un no-op riuscito.
-Conflitti, rami mancanti e errori di trasporto fermano il workflow.
+Dopo ogni rilascio, chi rilascia unisce `main` in `developer` a mano da un checkout amministratore:
+
+`python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine`
+
+Il comando chiede a GitHub un merge atomico di `main` dentro `developer` con l'account `gh` autenticato; un ramo già allineato è un no-op riuscito.
+Conflitti, rami mancanti e errori di trasporto fermano il comando.
 Un conflitto si risolve su `developer`, si verifica il risultato e si spinge quel ramo.
-Il workflow non crea rami temporanei e non fa mai force-push.
+Il comando non crea rami temporanei e non fa mai force-push.
 
 La cancellazione automatica dei rami uniti deve restare disattivata nelle impostazioni del repository, così un rilascio lascia `developer` disponibile.
-I checkout locali ricevono lo stato remoto risultante con un fetch normale e un pull in fast-forward; il workflow non tocca mai i worktree locali.
+I checkout locali ricevono lo stato remoto risultante con un fetch normale e un pull in fast-forward.

@@ -239,7 +239,7 @@ def test_a_missing_unlock_file_is_the_closed_default(tmp_path):
 def _new_release(origin: Path, version: str, pub: Path) -> None:
     """A new signed release on origin/main, containing what developer already has.
 
-    That is the real order: `sync-developer` brings main back into developer, so
+    That is the real order: main is merged back into developer after the release, so
     the release a machine returns to contains the commits it was already running.
     """
     _git(origin, "checkout", "-q", "main")

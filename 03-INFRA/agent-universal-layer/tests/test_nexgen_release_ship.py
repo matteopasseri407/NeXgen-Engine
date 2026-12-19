@@ -266,6 +266,17 @@ def test_a_release_goes_from_developer_to_a_synced_tag(repo):
     assert pushed_tag, "the tag must be pushed"
 
 
+def test_after_the_release_it_prints_the_manual_merge_command(repo):
+    """The sync-developer workflow is gone: ship prints the admin command instead of waiting."""
+    world = FakeWorld(repo)
+    logs: list[str] = []
+    shipper = Shipper(repo=repo, engine_root=repo / "engine", run=world, sleep=lambda _s: None,
+                      log=logs.append, poll_seconds=1)
+    assert shipper.ship("minor") == "v2.14.0"
+    assert any("python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine" in line for line in logs)
+    assert not any(c[:4] == ("git", "fetch", "origin", "developer") for c in world.calls)
+
+
 def test_the_ignored_lane_guard_does_not_stop_it_but_a_real_failure_does(repo):
     world = FakeWorld(repo)
     world.rollups = [[{"name": "test", "status": "COMPLETED", "conclusion": "FAILURE"}]]
@@ -765,7 +776,7 @@ def test_a_rerun_after_the_merge_does_not_open_a_second_pull_request(repo):
 
 
 def test_a_branch_main_already_carries_skips_the_pull_request(repo):
-    """After sync-developer merged main back, developer is 'ahead' only by that merge:
+    """After main was merged back into developer, developer is 'ahead' only by that merge:
     a pull request would change no file, GitHub opens it anyway, and the release
     looped on empty pull requests (#124, #125 on 2026-10-17)."""
     (repo / "VERSION").write_text("2.14.0\n", encoding="utf-8")

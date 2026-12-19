@@ -9,8 +9,9 @@ The steps were always the same and always done by hand: bump, open the
 `developer -> main` pull request, wait for its checks, merge, wait for the CI
 on the merge commit (the release workflow refuses a tag before that is green),
 sign the tag, check that installed copies would accept it, push it, wait for
-the release workflow, and wait for `sync-developer` to bring main back. Each
-wait is a place where a person either stares at a terminal or forgets a step.
+the release workflow, then print the manual command to merge `main` back into
+`developer`. Each wait is a place where a person either stares at a terminal or
+forgets a step.
 
 `ship` does them in order and stops at the first one that is not green, with
 the step and the reason on one line. It signs with whatever key this
@@ -152,9 +153,9 @@ class Shipper(TagStep):
 
         Two ways to be there. The release commit is already on main (a rerun after
         the merge), or main already carries this branch's tree, which is what
-        sync-developer leaves behind: developer is 'ahead' only by the merge of
-        main, a pull request would change no file, GitHub opens it anyway, and the
-        release looped on empty pull requests (#124, #125 on 2026-10-17).
+        merging main back into developer leaves behind: developer is 'ahead' only by
+        the merge of main, a pull request would change no file, GitHub opens it
+        anyway, and the release looped on empty pull requests (#124, #125 on 2026-10-17).
         """
         self._do("git", "fetch", "origin", "main")
         head = self._do("git", "rev-parse", "HEAD")
@@ -363,16 +364,10 @@ class Shipper(TagStep):
         if info.get("isDraft") or not info.get("assets"):
             raise ShipStop(self._step, f"{tag} is published as a draft or without assets")
 
-    def _sync_developer(self, merged: str) -> None:
+    def _sync_developer(self) -> None:
         self._enter("sync developer")
-
-        def synced() -> str | None:
-            self._do("git", "fetch", "origin", self.branch)
-            ok = self.run(["git", "merge-base", "--is-ancestor", merged, f"origin/{self.branch}"], self.repo)
-            return "ok" if ok.returncode == 0 else None
-
-        self._wait(synced, "sync-developer to merge main back")
-        self._do("git", "merge", "--ff-only", f"origin/{self.branch}", what="fast-forward to origin")
+        self.log("   merge main into developer manually, from an admin checkout:")
+        self.log("   python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine")
 
     def _install(self, version: str) -> None:
         """This machine's half of the release: `release_install` owns the steps, ship the step name."""
@@ -394,7 +389,7 @@ class Shipper(TagStep):
         self._wait_main_ci(merged, tested)
         tag = self._tag(version, merged)
         self._wait_release(tag)
-        self._sync_developer(merged)
+        self._sync_developer()
         if install:
             self._install(version)
         return tag

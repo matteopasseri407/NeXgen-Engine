@@ -3443,7 +3443,7 @@ MESSAGES: dict[str, str] = {
     'Plan:': 'Piano:',
     'Update cancelled. No installed files or branch were changed.': 'Aggiornamento annullato. Nessun file installato né ramo è stato cambiato.',
     'Invalid GitHub repository.': 'Repository GitHub non valido.',
-    'Realignment not verified. Check the sync-developer workflow on GitHub.': 'Riallineamento non verificato. Controlla il workflow sync-developer su GitHub.',
+    'Realignment not verified. Check gh authentication and the merge of main into developer on GitHub.': "Riallineamento non verificato. Controlla l'autenticazione gh e il merge di main in developer su GitHub.",
     'Realignment stopped. Check the merge of main into developer on GitHub.': 'Riallineamento fermato. Controlla il merge main verso developer su GitHub.',
     'The merge answer cannot be verified. Check developer on GitHub.': 'Risposta del merge non verificabile. Controlla developer su GitHub.',
     'Developer already includes main.': 'Developer include già main.',
