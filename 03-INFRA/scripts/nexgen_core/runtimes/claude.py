@@ -38,9 +38,11 @@ _HOOK_TIMEOUT_SECONDS = 10
 #: registered, looked healthy to the doctor, and left every PowerShell command unchecked in the one
 #: posture where it is the only brake (https://code.claude.com/docs/en/hooks, Windows tab).
 _GUARDRAIL_MATCHER = "Bash|PowerShell"
+#: Base policy also classifies MCP tools (server + tool name), so it must see them too.
+_GUARDRAIL_MATCHER_WITH_MCP = "Bash|PowerShell|mcp__.*"
 
 #: Matchers that already reach the PowerShell tool: every tool, or both tools by name.
-_GUARDRAIL_MATCHERS_COVERING = (None, "", "*", _GUARDRAIL_MATCHER)
+_GUARDRAIL_MATCHERS_COVERING = (None, "", "*", _GUARDRAIL_MATCHER, _GUARDRAIL_MATCHER_WITH_MCP)
 
 #: The hook that re-grounds a reloaded or compacted session in the vault. The save-reminder step
 #: deploys it with its briefing text and registers it on `SessionStart`, so its registration in
@@ -56,7 +58,7 @@ def adapter_name() -> str:
     return _ADAPTER_NAME
 
 
-def _register_guardrail_hook(entries: list[Any], command: str, legacy_command: str) -> str:
+def _register_guardrail_hook(entries: list[Any], command: str, legacy_command: str, *, matcher: str = _GUARDRAIL_MATCHER, covering: tuple = _GUARDRAIL_MATCHERS_COVERING) -> str:
     """Put the adapter under `PreToolUse`, repairing an older registration in place.
 
     Returns "added" for a new group, "updated" when an existing handler or matcher was repaired
@@ -93,20 +95,20 @@ def _register_guardrail_hook(entries: list[Any], command: str, legacy_command: s
             continue
         kept_ours = True
         kept.append(group)
-        if all(handler == wanted for handler in ours) and group.get("matcher") in _GUARDRAIL_MATCHERS_COVERING:
+        if all(handler == wanted for handler in ours) and group.get("matcher") in covering:
             continue
         for handler in ours:
             handler.clear()
             handler.update(wanted)
-        if group.get("matcher") not in _GUARDRAIL_MATCHERS_COVERING:
-            group["matcher"] = _GUARDRAIL_MATCHER
+        if group.get("matcher") not in covering:
+            group["matcher"] = matcher
         updated = True
     if updated:
         entries[:] = kept
         return "updated"
     if kept_ours:
         return ""
-    entries.append({"matcher": _GUARDRAIL_MATCHER, "hooks": [wanted]})
+    entries.append({"matcher": matcher, "hooks": [wanted]})
     return "added"
 
 
@@ -178,7 +180,7 @@ class ClaudeRuntime(Runtime):
         # directly fails open, because Claude treats any exit code but 2, and any timeout,
         # as a non-blocking error and runs the command anyway.
         body_dst = claude_dir / "nexgen-guardrail-hooks" / hook_source.name
-        body_changed = self.deploy_bytes(body_dst, hook_source.read_bytes())
+        body_changed = self.deploy_guardrail_body(body_dst, hook_source)
         adapter_src = engine_hooks_dir / _ADAPTER_NAME
         if not adapter_src.is_file():
             raise GuardrailError(f"claude: missing engine adapter ({adapter_src})")
@@ -198,7 +200,14 @@ class ClaudeRuntime(Runtime):
         entries = hooks.setdefault("PreToolUse", [])
         if not isinstance(entries, list):
             raise GuardrailError("claude: settings.hooks.PreToolUse is not a list")
-        outcome = _register_guardrail_hook(entries, command, legacy_command)
+        is_base = hook_source.name == "nexgen-guardrail-base.mjs"
+        if is_base:
+            matcher = _GUARDRAIL_MATCHER_WITH_MCP
+            covering = _GUARDRAIL_MATCHERS_COVERING
+        else:
+            matcher = _GUARDRAIL_MATCHER
+            covering = (None, "", "*", _GUARDRAIL_MATCHER)
+        outcome = _register_guardrail_hook(entries, command, legacy_command, matcher=matcher, covering=covering)
         if outcome:
             path = self._settings_path(home)
             self.backup(path)
