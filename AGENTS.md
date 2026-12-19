@@ -15,8 +15,10 @@ A detached worktree may hold uncommitted review work; one integrator applies
 and commits the verified result on `developer`.
 A branch in a shared directory does not isolate files from another writer.
 
-The `sync-developer` workflow merges `main` back into `developer` whenever
-`main` advances. Conflicts fail the workflow; neither branch is force-pushed.
+After a release, merge `main` back into `developer` manually from an admin
+checkout:
+`python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine`.
+Conflicts stop the merge; neither branch is force-pushed.
 Keep automatic branch deletion disabled so a release preserves `developer`.
 
 Read module owners, callers and tests in `CONTRIBUTING.md` before editing.

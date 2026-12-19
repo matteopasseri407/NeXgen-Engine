@@ -31,7 +31,7 @@ It prints one `== step` line per step and ends with `OK vX.Y.Z` or `STOP <step>:
    A failed preflight undoes the bump.
    The bump is skipped when `VERSION` is already ahead of the newest tag.
 2. **pull request**: opens the `developer` to `main` pull request, or reuses the open one.
-   No pull request is opened when it would change no file: if `main` already carries the branch's tree, which is what `sync-developer` leaves behind, the release goes straight to the checks and the tag.
+   No pull request is opened when it would change no file: if `main` already carries the branch's tree, which is what merging `main` back into `developer` leaves behind, the release goes straight to the checks and the tag.
 3. **smoke here, and checks on the pull request**: this machine's own smoke (`03-INFRA/scripts/smoke.py` of the candidate checkout) runs while GitHub runs the checks, and its verdict is published on the pull request head as a commit status, `smoke-local` on Linux and `smoke-windows` on Windows, with the duration in the description.
    A failure is published too, and nothing is merged.
    Then it waits for the checks that `main`'s branch protection requires, read with `gh api .../branches/main/protection/required_status_checks`.
@@ -48,7 +48,7 @@ It prints one `== step` line per step and ends with `OK vX.Y.Z` or `STOP <step>:
    A tag already on the remote is reused, and a tag left here by an interrupted run is verified and pushed instead of being made again.
 7. **release workflow**: pushes the tag, waits for `release.yml`, and reruns it once if it fails.
    It then checks that the GitHub release is not a draft and has assets.
-8. **sync developer**: waits for `sync-developer` to merge `main` back into `developer`.
+8. **sync developer**: after the release, merge `main` back into `developer` manually from an admin checkout with `python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine`.
 9. **install** (only with `--install`): runs `nexgen update --yes --target vX.Y.Z` through the installed launcher (`~/.local/bin/nexgen.cmd` on Windows, `~/.local/bin/nexgen` elsewhere), never through the `nexgen` that PATH resolves: run from a development checkout, that one answers "already at the requested released version" about itself and updates nothing.
    A machine with no installed launcher stops here saying so.
    A failed update that is rolled back is retried once; a refusal because the vault has uncommitted or untracked files is not retried, and is reported in one line naming the folder.
@@ -60,7 +60,7 @@ Every maintainer machine signs with its own key, and that key has to be listed i
 Installed copies only accept signers they pin, so a new key takes two releases (see [SECURITY.md](../SECURITY.md)).
 
 After a stop, fix the reason and run it again. It resumes from the first step that is not done: a version already bumped is not bumped again, an open release pull request is reused, a pull request that would change no file is not opened, a release commit already on `main` skips to the CI and the tag, and a tag already published goes on from there.
-A rerun while `main` is not yet back in `developer` finishes the release that is out (the tag is reused, the sync is awaited, `--install` installs the version it finds) instead of bumping a second version.
+A rerun while `main` is not yet back in `developer` finishes the release that is out (the tag is reused, `--install` installs the version it finds) instead of bumping a second version. After the release, merge `main` back into `developer` manually with `python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine`.
 
 ## Verification and concurrent work
 
@@ -87,13 +87,16 @@ CI reports violations after a push, and GitHub branch protection decides which f
 Doctor accepts local work on `developer`, warns on work on `main` or retired branches, and reports missing remote refs as unverified.
 It never moves or commits that work.
 
-## Automatic alignment
+## Manual alignment after release
 
-`.github/workflows/sync-developer.yml` runs after `main` advances and can also be started manually.
-Its Python entry point requests an atomic GitHub merge of `main` into `developer`; an already aligned branch is a successful no-op.
-Conflicts, missing branches and transport failures stop the workflow.
+After each release, the person who released merges `main` back into `developer` manually from an admin checkout:
+
+`python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine`
+
+The command asks GitHub for an atomic merge of `main` into `developer` through the authenticated `gh` account; an already aligned branch is a successful no-op.
+Conflicts, missing branches and transport failures stop the command.
 Resolve a conflict on `developer`, verify the result, and push that branch.
-The workflow creates no temporary branch and never force-pushes.
+The command creates no temporary branch and never force-pushes.
 
 Automatic deletion of merged branches must stay disabled in the repository settings, so merging a release keeps `developer` available.
 Local checkouts receive the resulting remote state through a normal fetch and fast-forward pull; the workflow never touches local worktrees.
