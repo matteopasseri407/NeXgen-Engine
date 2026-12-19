@@ -9,18 +9,24 @@ without you: the engine proposes a card for each bot, and the bot exists when yo
 
 | Pack | Role | What it does |
 |---|---|---|
-| core | Coordinator | The front door, on the server: routes requests and reports back. |
-| core | Developer | Code: directs workers, never publishes without a yes. |
+| core | Coordinator | The head, always on the server: keeps priorities and final technical decisions, supervises development, and cares for the Linux side and from-scratch trials. |
+| core | Developer | Second in command on the development computer: directs workers there, tries that system, and signs and publishes releases, never without a yes. |
 | core | Machine | One per computer: governs NeXgen on that computer from the phone. |
 | automations | Automations | Builds and maintains flows and scheduled automations. |
 | mail | Mail | Reads only what the rules did not settle; never replies or deletes without a yes. |
-| council | Council | Three advisers from different vendors, only on request, with the cost stated first. |
+| council | Council | Three throwaway workers, one per vendor, read-only, only on request, with the cost stated first. |
 | local | Local | Sensitive data and light jobs on the model of this computer. |
 
-The `nexgen council` command no longer exists. The `council` pack proposes three bots from different vendors, and they discuss in an Orca group chat, not in the terminal.
+The `nexgen council` command no longer exists. The `council` pack proposes three throwaway workers, one per vendor, read-only, only on request and with the cost stated first, not a group chat.
 
 The roles are files in `03-INFRA/agent-universal-layer/team/roles/`. Every role works the same way: it changes nothing
 outside the chat until you say so, saves durable facts to the Vault without being asked, and never puts a secret in chat.
+
+Three rules apply to every role:
+
+- **One owner per job.** A job has one bot that carries it and answers for it; the others ask that bot.
+- **Reading others' content means no administrator powers.** Bots exposed to mail, reports or pages from others run under a system user with no administration. The head has its own, separate user.
+- **A less trusted server never connects to a more trusted one.** Connecting one Orca to another allows opening terminals on it, so the connection goes only from the more trusted to the less trusted.
 
 ## Setting up a company, in order
 

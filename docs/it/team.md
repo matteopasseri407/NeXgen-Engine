@@ -9,19 +9,25 @@ di te: il motore propone una scheda per ogni bot, e il bot esiste quando premi *
 
 | Pacchetto | Ruolo | Cosa fa |
 |---|---|---|
-| core | Coordinator | La porta d'ingresso, sul server: smista le richieste e riporta. |
-| core | Developer | Il codice: dirige i worker, non pubblica mai senza un sì. |
+| core | Coordinator | Il capo, sempre acceso sul server: tiene le priorità e le decisioni tecniche finali, supervisiona lo sviluppo e cura la parte Linux e le prove da zero. |
+| core | Developer | Il secondo sul computer di sviluppo: dirige i worker lì, prova su quel sistema e firma e pubblica i rilasci, mai senza un sì. |
 | core | Machine | Uno per computer: governa NeXgen su quel computer dal telefono. |
 | automations | Automations | Costruisce e mantiene flussi e automazioni programmate. |
 | mail | Mail | Legge solo ciò che le regole non hanno risolto; non risponde né cancella senza un sì. |
-| council | Council | Tre consiglieri di fornitori diversi, solo su richiesta, con il costo detto prima. |
+| council | Council | Tre worker usa e getta, uno per fornitore, in sola lettura, solo su richiesta, con il costo detto prima. |
 | local | Local | Dati delicati e lavori leggeri sul modello di questo computer. |
 
-Il comando `nexgen council` non esiste più. Il pacchetto `council` propone tre bot di fornitori diversi, e discutono in una chat di gruppo di Orca, non nel terminale.
+Il comando `nexgen council` non esiste più. Il pacchetto `council` propone tre worker usa e getta, uno per fornitore, in sola lettura, solo su richiesta e con il costo detto prima, non una chat di gruppo.
 
 I ruoli sono file in `03-INFRA/agent-universal-layer/team/roles/`. Ogni ruolo lavora allo stesso modo: non cambia niente
 fuori dalla chat finché non lo dici, salva nel Vault i fatti durevoli senza che glielo si chieda, e non mette mai un
 segreto in chat.
+
+Tre regole valgono per ogni ruolo:
+
+- **Un solo responsabile per lavoro.** Un lavoro ha un solo bot che lo porta e risponde; gli altri chiedono a lui.
+- **Chi legge contenuti di estranei non ha poteri da amministratore.** I bot esposti a posta, segnalazioni o pagine di terzi girano sotto un utente di sistema senza amministrazione. Il capo ha un utente suo, separato.
+- **Un server meno fidato non si collega mai a uno più fidato.** Collegare un Orca a un altro permette di aprire terminali su quello, quindi il collegamento va solo dal più fidato verso il meno fidato.
 
 ## Mettere su un'azienda, in ordine
 
