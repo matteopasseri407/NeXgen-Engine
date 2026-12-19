@@ -17,6 +17,36 @@ di te: il motore propone una scheda per ogni bot, e il bot esiste quando premi *
 | council | Council | Tre worker usa e getta, uno per fornitore, in sola lettura, solo su richiesta, con il costo detto prima. |
 | local | Local | Dati delicati e lavori leggeri sul modello di questo computer. |
 
+## Un prodotto che porta la sua squadra
+
+Un prodotto installato puo' dichiarare una sua cartella di squadra, e NeXgen propone quei ruoli con lo stesso flusso (`nexgen team plan/offer/adopt`). Le istruzioni vere stanno nelle skill del prodotto (gia' sincronizzate da NeXgen); il campo `soul` del ruolo resta breve e rimanda a quelle skill.
+
+Si dichiara la cartella nel file di stato di questa macchina, `03-INFRA/agent-universal-layer/modules.state.yaml` (lo stesso dove stanno i moduli attivi), sotto questo host:
+
+```yaml
+hosts:
+  questo-computer:
+    team_packs:
+      - ~/percorso/del/prodotto/team
+```
+
+Ogni percorso e' una cartella con lo stesso schema di `03-INFRA/agent-universal-layer/team/`:
+
+```text
+team/
+  team.yaml
+  roles/
+    <id>.yaml
+```
+
+`team.yaml` elenca gli id dei ruoli. Ogni file ruolo usa lo schema normale. Regole per un ruolo esterno:
+- `pack` e' il nome del prodotto (per esempio `gestionale`), mai `core`.
+- `id` inizia con il prefisso del pacchetto `<pack>-` (per esempio `gestionale-coordinator`) e non deve collidere con un ruolo di NeXgen ne' con un altro ruolo esterno.
+- `soul` e' breve e rimanda alle skill del prodotto.
+- `common.yaml` e' facoltativo nella cartella esterna.
+
+Una cartella mancante e' un avviso, non un crash. Una collisione di id e' un errore leggibile. `nexgen team plan` segnala le skill o i server MCP mancanti su un bot esistente; non riscrive le istruzioni del bot.
+
 Il comando `nexgen council` non esiste più. Il pacchetto `council` propone tre worker usa e getta, uno per fornitore, in sola lettura, solo su richiesta e con il costo detto prima, non una chat di gruppo.
 
 I ruoli sono file in `03-INFRA/agent-universal-layer/team/roles/`. Ogni ruolo lavora allo stesso modo: non cambia niente

@@ -200,3 +200,94 @@ def test_the_automations_role_proposes_dreaming_at_night():
     assert dreaming.precheck == "nexgen vault dream --check"
     assert "nexgen vault dream --last" in dreaming.asks
     assert "vault-groom" in role.skills
+
+def _external_team(tmp_path, name="gestionale", role_id="gestionale-coordinator"):
+    team = tmp_path / name
+    (team / "roles").mkdir(parents=True)
+    (team / "team.yaml").write_text(f"roles:\n  - {role_id}\n", encoding="utf-8")
+    (team / "roles" / f"{role_id}.yaml").write_text(
+        f"""id: {role_id}
+name: Gestionale Coordinator
+purpose: Coordinates gestionale work.
+lives: any
+tier: standard
+soul: |
+  Use the gestionale skills for real instructions.
+skills: [gestionale-skill]
+mcp: [gestionale-mcp]
+spaces:
+  read: [01-NOTES]
+  write: []
+pack: {name}
+""",
+        encoding="utf-8",
+    )
+    return team
+
+
+def test_external_team_dir_is_loaded_with_its_own_pack(tmp_path):
+    extra = _external_team(tmp_path)
+
+    roles = team_roles.load_team(SHIPPED, [extra])
+
+    assert [r.id for r in roles[:3]] == ["coordinator", "developer", "machine"]
+    external = [r for r in roles if r.pack == "gestionale"]
+    assert [(r.id, r.pack, r.skills, r.mcp) for r in external] == [
+        ("gestionale-coordinator", "gestionale", ("gestionale-skill",), ("gestionale-mcp",))]
+    assert external[0].soul == "Use the gestionale skills for real instructions."
+
+
+def test_external_role_id_collision_with_core_is_a_readable_error(tmp_path):
+    extra = _external_team(tmp_path, role_id="gestionale-coordinator")
+    bad = extra / "roles" / "gestionale-coordinator.yaml"
+    bad.write_text(bad.read_text(encoding="utf-8").replace("id: gestionale-coordinator", "id: coordinator")
+                   .replace("pack: gestionale", "pack: core", 1), encoding="utf-8")
+    (extra / "team.yaml").write_text("roles:\n  - coordinator\n", encoding="utf-8")
+    bad.rename(extra / "roles" / "coordinator.yaml")
+
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(SHIPPED, [extra])
+
+    assert any("collides" in p and "coordinator" in p for p in err.value.problems), err.value.problems
+
+
+def test_external_role_without_pack_prefix_is_rejected(tmp_path):
+    extra = _external_team(tmp_path)
+    bad = extra / "roles" / "gestionale-coordinator.yaml"
+    bad.write_text(bad.read_text(encoding="utf-8").replace("id: gestionale-coordinator", "id: coordinator-gestionale"), encoding="utf-8")
+    (extra / "team.yaml").write_text("roles:\n  - coordinator-gestionale\n", encoding="utf-8")
+    bad.rename(extra / "roles" / "coordinator-gestionale.yaml")
+
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(SHIPPED, [extra])
+
+    assert any("gestionale-" in p and "coordinator-gestionale" in p for p in err.value.problems), err.value.problems
+
+
+def test_missing_external_team_folder_is_a_warning_not_a_crash(tmp_path):
+    warnings = []
+    missing = tmp_path / "nope"
+
+    roles = team_roles.load_team(SHIPPED, [missing], warnings=warnings)
+
+    assert [r.id for r in roles] == ["coordinator", "developer", "machine", "automations", "mail", "council", "local"]
+    assert len(warnings) == 1 and "nope" in warnings[0]
+
+
+def test_no_extra_dirs_keeps_neuxgen_roles_unchanged():
+    baseline = team_roles.load_team(SHIPPED)
+    assert team_roles.load_team(SHIPPED, []) == baseline
+    assert team_roles.load_team(SHIPPED, (), warnings=[]) == baseline
+
+def test_external_role_collision_between_two_dirs_is_rejected(tmp_path):
+    a = _external_team(tmp_path, name="gestionale", role_id="gestionale-coordinator")
+    b = tmp_path / "gestionale2"
+    (b / "roles").mkdir(parents=True)
+    (b / "team.yaml").write_text("roles:\n  - gestionale-coordinator\n", encoding="utf-8")
+    (b / "roles" / "gestionale-coordinator.yaml").write_text(
+        (a / "roles" / "gestionale-coordinator.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+
+    with pytest.raises(team_roles.TeamError) as err:
+        team_roles.load_team(SHIPPED, [a, b])
+
+    assert any("collides" in p for p in err.value.problems), err.value.problems
