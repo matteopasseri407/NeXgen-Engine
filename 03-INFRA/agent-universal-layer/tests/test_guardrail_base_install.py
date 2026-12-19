@@ -12,8 +12,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from nexgen_core.guard import GuardRunner
-from nexgen_core.runtimes.claude import ClaudeRuntime
+from nexgen_core.guard import GuardRunner  # noqa: E402
 
 REAL_HOOKS = Path(__file__).resolve().parents[1] / "hooks"
 

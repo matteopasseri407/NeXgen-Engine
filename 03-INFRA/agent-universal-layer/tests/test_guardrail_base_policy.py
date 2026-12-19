@@ -2,8 +2,6 @@ import json
 import subprocess
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
 HOOKS = ROOT / "agent-universal-layer" / "hooks"
 POLICY_JSON = HOOKS / "nexgen-guardrail-base-policy.json"
