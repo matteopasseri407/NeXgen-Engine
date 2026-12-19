@@ -291,3 +291,32 @@ def test_external_role_collision_between_two_dirs_is_rejected(tmp_path):
         team_roles.load_team(SHIPPED, [a, b])
 
     assert any("collides" in p for p in err.value.problems), err.value.problems
+
+def test_external_role_with_real_gestionale_shape_is_accepted(tmp_path):
+    # Real shape from gestionale-core PR #47: extra field `pacchetti`, no `spaces`.
+    team = tmp_path / "gestionale"
+    (team / "roles").mkdir(parents=True)
+    (team / "team.yaml").write_text("roles:\n  - gestionale-progettazione\n", encoding="utf-8")
+    (team / "roles" / "gestionale-progettazione.yaml").write_text(
+        """id: gestionale-progettazione
+name: Progettazione
+purpose: "Prepara disegni, distinta e documenti di produzione nel gestionale."
+lives: server
+tier: standard
+soul: |
+  Sei il bot della progettazione del gestionale. Usa le skill del plugin.
+skills: [far-progettazione, far-preventivi]
+mcp: [far]
+pacchetti: [arredamento]
+pack: gestionale
+""",
+        encoding="utf-8",
+    )
+
+    roles = team_roles.load_team(SHIPPED, [team])
+
+    role = next(r for r in roles if r.id == "gestionale-progettazione")
+    assert role.pack == "gestionale"
+    assert role.spaces_read == () and role.spaces_write == ()
+    assert role.skills == ("far-progettazione", "far-preventivi")
+    assert role.mcp == ("far",)
