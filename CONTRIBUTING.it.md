@@ -34,6 +34,19 @@ fallisce e non invoca mai sync o release. Per un cambiamento circoscritto, passa
 esegui il comando completo prima dell'integrazione. Correggi i nuovi rilievi del linter invece di rigenerare la
 baseline.
 
+Su una macchina reale, con la tua configurazione già presente, il passo dei test (pytest) di quel comando può fallire
+perché alcuni test leggono configurazione e stato della macchina dalla tua cartella personale. In automatico (CI) la
+cartella personale è già vuota, quindi il problema non compare. Lancia solo il passo dei test con una cartella personale
+usa-e-getta (non l'intero `check_engine.py`, che esegue anche git e gitleaks e senza la configurazione della macchina
+produrrebbe altri falsi fallimenti):
+
+```sh
+tmp="$(mktemp -d)"
+HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.local/state" XDG_DATA_HOME="$tmp/.local/share" \
+  python -m pytest -q
+rm -rf "$tmp"
+```
+
 Il cancello prima del push esegue i test di ogni commit `fix` non pubblicato, due commit alla volta, e stampa una riga
 quando ciascuno è deciso. Una prova verde resta in memoria fuori dal repository, così il push successivo non la ripete.
 `NEXGEN_GATE_JOBS` cambia quanti commit si giudicano insieme e `NEXGEN_GATE_MEMORY=0` rifà tutte le prove.
