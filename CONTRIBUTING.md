@@ -33,6 +33,18 @@ function may exist but never grow) and the full pytest suite. It stops on the fi
 or release. For a bounded change, pass the relevant test file first and run the full command before integration. Fix
 new lint findings rather than regenerating the baseline.
 
+On a real machine that already has your own configuration, the pytest step of that command may fail because some tests
+read machine configuration and state from your home directory. In CI the home is already empty, so this does not appear.
+Run only the pytest step with a disposable home (not the whole `check_engine.py`, which also runs git and gitleaks and
+would produce other false failures without your machine's configuration):
+
+```sh
+tmp="$(mktemp -d)"
+HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.local/state" XDG_DATA_HOME="$tmp/.local/share" \
+  python -m pytest -q
+rm -rf "$tmp"
+```
+
 The gate before a push runs the tests of each unpublished `fix` commit, two commits at a time, and prints a line as each
 one is settled. A green proof is remembered outside the repository, so the next push does not run it again. Set
 `NEXGEN_GATE_JOBS` to change the number of commits judged together, and `NEXGEN_GATE_MEMORY=0` to run every proof again.
