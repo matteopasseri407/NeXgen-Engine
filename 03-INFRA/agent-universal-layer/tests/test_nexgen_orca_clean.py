@@ -496,3 +496,30 @@ def test_the_text_for_a_phone_says_what_can_go_what_stays_and_the_next_command(w
     assert "- done: its head is already in origin/developer" in out
     assert "- dirty: 1 file(s) not committed" in out
     assert "nexgen orca clean --apply" in out
+
+
+def test_commits_already_on_a_branch_of_origin_let_the_workspace_go(world, capsys):
+    pushed = world.workspace("pushed")
+    _commit(pushed, "only-on-my-branch")
+    _git(pushed, "push", "-q", "origin", "pushed")
+    half = world.workspace("half")
+    _commit(half, "sent")
+    _git(half, "push", "-q", "origin", "half")
+    _commit(half, "not-sent")
+
+    _code, answer = _clean(capsys)
+
+    found = _by_name(answer)
+    assert found["pushed"] == ("removable", "its commits are already on origin/pushed")
+    assert found["half"] == ("keep", "2 commit(s) are not in origin/developer")
+
+
+def test_a_branch_deleted_on_origin_proves_nothing(world, capsys):
+    stale = world.workspace("stale")
+    _commit(stale, "only-here-now")
+    _git(stale, "push", "-q", "origin", "stale")
+    _git(world.root / "origin.git", "update-ref", "-d", "refs/heads/stale")
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["stale"] == ("keep", "1 commit(s) are not in origin/developer")
