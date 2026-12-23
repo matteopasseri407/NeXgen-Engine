@@ -4,7 +4,8 @@ nexgen: one-job reason="judge each workspace as removable or kept, and remove th
 One job: a workspace can go only when all of this holds: nobody is in it (no worker
 with a terminal, no agent), no running process uses its folder, `git status` is empty,
 no ignored file would be lost, and its content is already in the integration branch (its head is there, a commit
-there has exactly the same files, or `git cherry` finds every commit there as a patch). A finished worker's chat,
+there has exactly the same files, or `git cherry` finds every commit there as a patch) or a branch `origin` has
+right now holds its head. A finished worker's chat,
 still listed, is nobody (`orca_finished`). Whatever cannot be proven keeps the workspace,
 with the reason. Removal is Orca's own, never forced; branches are never deleted.
 """
@@ -94,6 +95,21 @@ def merged_proof(path: Path, ref: str) -> tuple[bool, str]:
     return True, t("every commit is already in {ref} as a patch", ref=ref)
 
 
+def on_origin(path: Path) -> str:
+    """The branch `origin` has right now that holds this head, or an empty string.
+
+    Origin is asked, not the local copy of its branches: one deleted there proves nothing.
+    """
+    listed = run_git(path, "ls-remote", "--heads", "origin", timeout=60)
+    if listed.returncode:
+        return ""
+    for line in listed.stdout.splitlines():
+        sha, _, ref = line.partition("\t")
+        if run_git(path, "merge-base", "--is-ancestor", "HEAD", sha).returncode == 0:
+            return ref.removeprefix("refs/heads/")
+    return ""
+
+
 def ignored_leftovers(path: Path) -> list[str] | None:
     """The ignored files that nothing would rebuild; None when git cannot list them."""
     listed = run_git(path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")
@@ -128,7 +144,12 @@ def _git_state(path: Path, into: str | None) -> tuple[bool, str]:
     ref = integration_ref(path, into)
     if ref is None:
         return False, t("no integration branch to compare with (name it with --into)")
-    return merged_proof(path, ref)
+    merged, proof = merged_proof(path, ref)
+    if not merged:
+        pushed = on_origin(path)
+        if pushed:
+            return True, t("its commits are already on origin/{branch}", branch=pushed)
+    return merged, proof
 
 
 def processes_now() -> list[folder_users.Process] | str:
