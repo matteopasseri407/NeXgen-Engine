@@ -264,7 +264,8 @@ def judge_github_skill(
     finding = GuardFinding(what=what, pinned=pinned, upstream=head)
     scope = _normalized_scope(scope)
     tmp_parent = Path(tempfile.gettempdir())
-    work = tmp_parent / f".nexgen-guard-{time.time_ns()}"
+    held = tempfile.TemporaryDirectory(prefix=".nexgen-guard-", dir=tmp_parent, ignore_cleanup_errors=True)
+    work = Path(held.name) / "clone"
 
     def _ok(proc: subprocess.CompletedProcess[str], step: str) -> bool:
         if proc.returncode == 0:
@@ -306,7 +307,7 @@ def judge_github_skill(
         finding.plain = t("The check stopped halfway: it stays where it is and I will try again by myself.")
         return finding
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        held.cleanup()
 
 
 def _npm_jump_rule(

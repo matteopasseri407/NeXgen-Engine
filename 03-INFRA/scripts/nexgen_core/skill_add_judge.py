@@ -8,10 +8,8 @@ skill is executed: git lists and diffs bytes, that is all.
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 import tempfile
-import time
 from pathlib import Path
 
 from nexgen_core.i18n import t
@@ -58,7 +56,8 @@ def judge_new_skill(what: str, repo: str, head: str, scope: str = ".") -> guard.
     """The verdict (`batch` or `hold`) for this skill at this commit; a failure to look is a hold."""
     finding = guard.GuardFinding(what=what, pinned="", upstream=head)
     scope = guard._normalized_scope(scope)
-    work = Path(tempfile.gettempdir()) / f".nexgen-skill-add-{time.time_ns()}"
+    held = tempfile.TemporaryDirectory(prefix=".nexgen-skill-add-", ignore_cleanup_errors=True)
+    work = Path(held.name) / "clone"
     try:
         if not guard._clone_no_checkout(repo, work):
             finding.reasons.append("cannot clone for inspection")
@@ -73,4 +72,4 @@ def judge_new_skill(what: str, repo: str, head: str, scope: str = ".") -> guard.
         finding.plain = t("The check stopped halfway: it stays where it is.")
         return finding
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        held.cleanup()
