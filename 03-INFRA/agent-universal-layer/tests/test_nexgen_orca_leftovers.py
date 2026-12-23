@@ -84,7 +84,7 @@ def test_apply_with_terminals_closes_the_idle_one_only(world, capsys):
 
 def test_check_exits_0_only_when_apply_would_remove_something(world, capsys, monkeypatch):
     assert main(["orca", "clean", "--check"]) == 1
-    assert capsys.readouterr().out == "workspaces 0, helpers 0, idle terminals 0, missing projects 0\n"
+    assert capsys.readouterr().out == "workspaces 0, helpers 0, programs 0, idle terminals 0, missing projects 0\n"
 
     _orphan_bridge(monkeypatch)
     assert main(["orca", "clean", "--check", "--json"]) == 0

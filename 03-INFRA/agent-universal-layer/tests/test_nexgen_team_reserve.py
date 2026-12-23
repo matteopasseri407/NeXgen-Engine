@@ -51,8 +51,8 @@ def test_a_round_with_a_reserve_is_proposed_as_a_pair_with_opposite_checks(world
     steps = _plan(world, capsys, monkeypatch)
     main, twin = _options(steps[CLEANUP]), _options(steps[CLEANUP + ":reserve"])
 
-    assert main["--precheck"] == "nexgen orca clean --check && nexgen orca quota claude"
-    assert twin["--precheck"] == "nexgen orca clean --check && nexgen orca quota claude --missing"
+    assert main["--precheck"] == "nexgen orca quota claude && nexgen orca clean --apply --unattended"
+    assert twin["--precheck"] == "nexgen orca quota claude --missing && nexgen orca clean --apply --unattended"
     assert (main["--agent"], main["--model"]) == ("claude", "small-one")
     assert (twin["--agent"], twin["--model"]) == ("codex", "spare-one")
     assert (main["--trigger"], main["--prompt"]) == (twin["--trigger"], twin["--prompt"])
@@ -93,7 +93,7 @@ def test_an_agent_orca_lists_no_plan_for_gets_neither_the_quota_check_nor_a_twin
 
     assert not [step for step in steps if step.endswith(":reserve")]
     assert all("nexgen orca quota" not in step["command"] for step in steps.values())
-    assert "nexgen orca clean --check" in steps[CLEANUP]["command"]
+    assert "nexgen orca clean --apply --unattended" in steps[CLEANUP]["command"]
     assert "claude has no plan in Orca's list" in steps[CLEANUP]["note"]
     assert world.calls().count(["account", "list", "--json"]) == 1
 

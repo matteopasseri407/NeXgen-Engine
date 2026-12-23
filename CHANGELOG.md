@@ -10,12 +10,19 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen orca clean` lists, and with `--apply` closes, the programs a finished worker left running (demos, test servers, browsers with no window), only when nobody can be waiting for them; every other one stays with its reason. `--apply --unattended` runs the whole cleanup as an automation's check, with no model: silent and exit 1 when all is well. The proposed daily cleanup uses it.
+
 ### Changed
+
+- `nexgen orca clean` also removes a workspace whose commits a branch of `origin` holds right now. A headless test browser with a temporary profile is now closed only by the stricter rules for programs (idle for an hour, nothing connected) instead of after ten minutes.
 
 - Telegram add-on docs now point to Orca's built-in Telegram connector; the standalone bridge is archived.
 
 ### Fixed
 
+- The third-party guardian, `skill add` and `update --show` no longer leave their temporary clones behind on Windows.
 - Dreaming now keeps a short, redacted tail of the model's error text in the diary, names a reached usage limit in plain words, refuses proposals aimed at bot memory or outside the Vault, refuses an append already present in the destination note, and tells the model to keep single-bot working rules out of the Vault.
 
 ## [4.1.15] - 2026-12-13

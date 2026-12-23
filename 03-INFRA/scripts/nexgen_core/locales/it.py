@@ -4161,8 +4161,34 @@ MESSAGES: dict[str, str] = {
         'Progetti la cui cartella non esiste più (toglili tu)',
     'Idle terminals are only reported. To close them: nexgen orca clean --apply --terminals':
         'I terminali fermi vengono solo segnalati. Per chiuderli: nexgen orca clean --apply --terminals',
-    'workspaces {workspaces}, helpers {helpers}, idle terminals {terminals}, missing projects {projects}':
-        'workspace {workspaces}, aiutanti {helpers}, terminali fermi {terminals}, progetti senza cartella {projects}',
+    'workspaces {workspaces}, helpers {helpers}, programs {programs}, idle terminals {terminals}, missing projects {projects}':
+        'workspace {workspaces}, aiutanti {helpers}, programmi {programs}, terminali fermi {terminals}, progetti senza cartella {projects}',
+    'its commits are already on origin/{branch}':
+        'i suoi commit sono già su origin/{branch}',
+    'Programs left running (who started them is over)':
+        'Programmi rimasti accesi (chi li ha avviati è finito)',
+    'can be closed':
+        'si può chiudere',
+    'Orca is not here to say who is in it':
+        'qui non c\u2019è Orca a dire chi ci sta dentro',
+    'something is connected to it':
+        'c\u2019è una connessione aperta',
+    'its connections could not be read':
+        'non ho potuto leggere le sue connessioni',
+    'its processor time could not be read':
+        'non ho potuto leggere il suo tempo di processore',
+    'it is working':
+        'sta lavorando',
+    'it holds something never closed here: {name}':
+        'contiene qualcosa che qui non si chiude mai: {name}',
+    'its start time could not be read':
+        'non ho potuto leggere quando è partito',
+    'started less than an hour ago':
+        'è partito da meno di un\u2019ora',
+    "'--unattended' goes with '--apply': nexgen orca clean --apply --unattended":
+        "'--unattended' va insieme a '--apply': nexgen orca clean --apply --unattended",
+    "With --apply, for an automation's precheck: silent, exit 1 when all is well, 0 when something would not close":
+        'Con --apply, come controllo di un\u2019automazione: zitto, esce 1 se va tutto bene, 0 se qualcosa non si chiude',
     'The keep list could not be read: {why}':
         'La lista delle cose da lasciare stare non si legge: {why}',
     "Fix {path}, then run 'nexgen orca clean' again.":
@@ -4171,8 +4197,8 @@ MESSAGES: dict[str, str] = {
         'Non è stato possibile togliere tutto.',
     'List what was left behind after the work; --apply removes it':
         'Elenca quello che è rimasto dopo il lavoro; --apply lo toglie',
-    'Remove the safe workspaces and close the orphaned helpers':
-        'Toglie i workspace sicuri e chiude gli aiutanti orfani',
+    'Remove the safe workspaces and close what finished work left running':
+        'Toglie i workspace sicuri e chiude ciò che il lavoro finito ha lasciato acceso',
     'One line; exit 0 when there is something to remove, 1 when there is nothing':
         "Una riga; esce 0 se c'è qualcosa da togliere, 1 se non c'è niente",
     'With --apply, also close the terminals idle for more than a day':

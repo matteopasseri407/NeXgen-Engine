@@ -224,11 +224,11 @@ def test_empty_plugin_list_from_headless_linux_does_not_claim_visible_panel_miss
 
 def test_clean_precheck_uses_zero_for_work_and_one_for_nothing(monkeypatch, capsys):
     args = SimpleNamespace(into=None, terminals=False, json=False)
-    clean = SimpleNamespace(workspaces=[], helpers=[], terminals=[], projects=[], orca=True, silent=None)
+    clean = SimpleNamespace(workspaces=[], helpers=[], programs=[], terminals=[], projects=[], orca=True, silent=None)
     monkeypatch.setattr(orca_clean_cmds, "collect", lambda *a, **k: clean)
     assert orca_clean_cmds._check("orca", args) == 1
     found = SimpleNamespace(verdict="removable")
-    dirty = SimpleNamespace(workspaces=[found], helpers=[], terminals=[], projects=[], orca=True, silent=None)
+    dirty = SimpleNamespace(workspaces=[found], helpers=[], programs=[], terminals=[], projects=[], orca=True, silent=None)
     monkeypatch.setattr(orca_clean_cmds, "collect", lambda *a, **k: dirty)
     assert orca_clean_cmds._check("orca", args) == 0
 
@@ -242,9 +242,9 @@ def test_the_daily_cleanup_runs_behind_its_check_on_the_agents_cheapest_model(wo
     _, out = _run(capsys, "orca", "plan", "--json")
     command = _steps(out)["automation:machine:daily-end-of-work-cleanup"]["command"]
 
-    assert "--precheck 'nexgen orca clean --check' --precheck-timeout 300" in command
+    assert "--precheck 'nexgen orca clean --apply --unattended' --precheck-timeout 300" in command
     assert command.endswith("--model claude-haiku-9")
-    assert "nexgen orca clean --apply" in command and "'0 8 * * *'" in command
+    assert "nexgen orca clean --json" in command and "'0 8 * * *'" in command
     health = _steps(out)["automation:machine:weekly-health-check"]["command"]
     assert "--precheck 'nexgen doctor --check'" in health and health.endswith("--model claude-haiku-9")
 
