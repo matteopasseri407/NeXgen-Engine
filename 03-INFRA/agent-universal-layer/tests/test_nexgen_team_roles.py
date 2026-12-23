@@ -183,7 +183,7 @@ def test_the_shipped_health_and_cleanup_rounds_start_behind_a_check_on_the_cheap
     machine = next(r for r in team_roles.load_team(SHIPPED) if r.id == "machine")
 
     assert [(a.precheck, a.lightest, a.reserve) for a in machine.automations] == [
-        ("nexgen doctor --check", True, True), ("nexgen orca clean --check", True, True)]
+        ("nexgen doctor --check", True, True), ("nexgen orca clean --apply --unattended", True, True)]
 
 
 def test_the_shipped_automations_use_five_field_schedules():

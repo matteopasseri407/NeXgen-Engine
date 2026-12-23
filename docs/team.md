@@ -89,7 +89,16 @@ never stops a process that is using a workspace, and never touches the main or a
 such a process: close it first. A process of another user, or an elevated one, cannot be seen. Orca also has an automatic cleanup in Settings → Workspace Cleanup,
 off by default. Keep at most 4 workers at once on one computer.
 
-The same command also clears what a finished session leaves behind, on Windows and Linux:
+A workspace whose commits a branch of `origin` holds right now also goes, even before the merge: the work is saved there.
+
+The same command also clears what a finished session leaves behind, on Windows, Linux and macOS:
+
+- **Programs left running**: demos, test servers, browsers with no window. One is closed only when all of this holds: it
+  was born in an Orca workspace (program, working directory or script inside it), or it is a headless test browser with
+  a profile in the temporary folder; who started it is over; it has run for an hour; it used next to no processor time
+  over five seconds; no TCP connection is open; no worker or agent is in its workspace; and nothing in its tree is an
+  agent CLI, Orca, a bot, an MCP server, a model server, a browser with a window or on the keep list. Whatever cannot be
+  read keeps it, and the line says why. macOS is read through `ps`, `lsof` and `launchctl` and has not been tried live.
 
 - **Orphaned helpers**: MCP bridges and servers, and headless browsers something was driving, from a closed list of
   command lines, running for more than 10 minutes with no agent CLI, Orca or other living program above them. On Linux
@@ -99,13 +108,17 @@ The same command also clears what a finished session leaves behind, on Windows a
 - **Terminals** with no output for more than 24 hours: only reported. `--apply --terminals` closes them.
 - **Projects** whose folder is gone: reported with Orca's own `orca project setup-delete` command, which you run.
 
-Without Orca only the helpers are listed. What must be left alone goes in `~/.config/nexgen/clean-keep.txt`, one entry
+Without Orca only the helpers and temporary test browsers are listed or closed. What must be left alone goes in `~/.config/nexgen/clean-keep.txt`, one entry
 per line: a folder, or a piece of a command line. `--check` prints one line and exits 0 when `--apply` would remove
 something, 1 when it would not; with `--terminals` idle terminals count too. `--json` works everywhere.
 
-`nexgen orca plan` proposes a **daily end-of-work cleanup** for the Machine bot: Orca runs `nexgen orca clean --check` first, so no
-model is started when there is nothing to remove, and on Claude and Codex it names their cheapest model (other agents
-keep the bot's own).
+To run the cleanup with no model, use `--apply --unattended` as an automation's precheck: it prints nothing and exits 1
+when all is well, so no run starts; when something would not close or be removed it prints it and exits 0.
+
+`nexgen orca plan` proposes a **daily end-of-work cleanup** for the Machine bot: Orca runs
+`nexgen orca clean --apply --unattended` as its check, which does the cleanup itself, so a model starts only when
+something would not close; on Claude and Codex it names their cheapest model (other agents keep the bot's own). An
+automation you already have with the old `--check` keeps working.
 
 ### The basic rounds and the reserve model
 
@@ -118,7 +131,7 @@ two rounds take the cheapest one of Claude and Codex once the bot exists.
 
 A tier may name a `reserve` on another agent. A recurring round that allows it is then proposed twice, with the same
 schedule and the same request: the main one runs only while its agent has quota, the twin on the reserve model only
-when it does not. A check the round already had still applies to both. A round marked as sensitive data (the mail
+when it does not. The quota is asked first, so only one of the two runs the round's own check. A check the round already had still applies to both. A round marked as sensitive data (the mail
 digest) never has a twin and never changes model: when its plan is out, that run is skipped.
 
 The check is `nexgen orca quota <agent>`. It reads only `orca account list --json` (session, week and month, where
