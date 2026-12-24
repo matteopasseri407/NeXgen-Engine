@@ -109,7 +109,9 @@ def on_origin(path: Path) -> str:
                     "refs/remotes/origin")
     held = {name: sha for sha, _, name in (line.partition(" ") for line in local.stdout.splitlines())}
     held.pop("HEAD", None)
-    if local.returncode or not held:
+    # A clone that fetches only some branches keeps no copy of the others: then only origin can name them.
+    narrow = "refs/heads/*:" not in (_out(path, "config", "--get-all", "remote.origin.fetch") or "") if not held else False
+    if local.returncode or not (held or narrow):
         return ""
     listed = run_git(path, "ls-remote", "--heads", "origin", timeout=60)
     if listed.returncode:
@@ -118,6 +120,10 @@ def on_origin(path: Path) -> str:
              for sha, _, ref in (line.partition("\t") for line in listed.stdout.splitlines())}
     for name, sha in held.items():
         if there.get(name) == sha:
+            return name
+    head = _out(path, "rev-parse", "HEAD")
+    for name, sha in there.items():
+        if sha == head:
             return name
     for name in held:  # it moved there since the last fetch: it counts only if it still holds the head
         if name in there and run_git(path, "merge-base", "--is-ancestor", "HEAD", there[name]).returncode == 0:

@@ -598,3 +598,14 @@ def test_hundreds_of_branches_on_origin_cost_a_handful_of_processes(world, monke
 
     assert orca_clean.on_origin(mine) == "zzz-mine"
     assert len(launched) == 2, launched
+
+
+def test_a_clone_that_fetches_only_some_branches_still_finds_its_own_on_origin(world, capsys):
+    """Such a clone keeps no local copy of the branch it pushed, so nothing local can name the candidate."""
+    _git(world.main, "config", "remote.origin.fetch", "+refs/heads/developer:refs/remotes/origin/developer")
+    _pushed(world, "narrow", **_by_an_agent())
+    assert not _git(world.main, "for-each-ref", "refs/remotes/origin/narrow")
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["narrow"] == ("removable", "its commits are already on origin/narrow")
