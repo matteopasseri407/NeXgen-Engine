@@ -4,7 +4,9 @@ nexgen: one-job reason="judge each workspace as removable or kept, and remove th
 One job: a workspace can go only when all of this holds: nobody is in it (no worker
 with a terminal, no agent), no running process uses its folder, `git status` is empty,
 no ignored file would be lost, and its content is already in the integration branch (its head is there, a commit
-there has exactly the same files, or `git cherry` finds every commit there as a patch). A finished worker's chat,
+there has exactly the same files, or `git cherry` finds every commit there as a patch) or a branch `origin` has
+right now holds its head; in that last case it is not merged yet, so it goes only if an agent created it and it has
+been left alone for a day. A finished worker's chat,
 still listed, is nobody (`orca_finished`). Whatever cannot be proven keeps the workspace,
 with the reason. Removal is Orca's own, never forced; branches are never deleted.
 """
@@ -12,6 +14,7 @@ from __future__ import annotations
 
 import functools
 import os
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -23,6 +26,8 @@ from nexgen_core.paths import is_inside
 
 #: Tried in this order when `--into` names nothing.
 INTEGRATION_REFS = ("origin/developer", "origin/HEAD", "origin/main", "origin/master")
+#: How long an unmerged workspace must have been left alone before it can go.
+UNMERGED_IDLE_HOURS = 24
 #: A workspace that has one of these checked out is somebody's standing checkout.
 STANDING_BRANCHES = ("developer", "main", "master")
 #: Ignored folders a tool rebuilds by itself. Any other ignored file would be lost with the folder.
@@ -94,6 +99,56 @@ def merged_proof(path: Path, ref: str) -> tuple[bool, str]:
     return True, t("every commit is already in {ref} as a patch", ref=ref)
 
 
+def on_origin(path: Path) -> str:
+    """The branch `origin` has right now that holds this head, or an empty string.
+
+    The local copies of origin's branches name the candidates in one command, however many branches there
+    are. Then origin is asked, because one deleted or rewritten there proves nothing.
+    """
+    local = run_git(path, "for-each-ref", "--contains", "HEAD", "--format=%(objectname) %(refname:lstrip=3)",
+                    "refs/remotes/origin")
+    held = {name: sha for sha, _, name in (line.partition(" ") for line in local.stdout.splitlines())}
+    held.pop("HEAD", None)
+    # A clone that fetches only some branches keeps no copy of the others: then only origin can name them.
+    narrow = "refs/heads/*:" not in (_out(path, "config", "--get-all", "remote.origin.fetch") or "") if not held else False
+    if local.returncode or not (held or narrow):
+        return ""
+    listed = run_git(path, "ls-remote", "--heads", "origin", timeout=60)
+    if listed.returncode:
+        return ""
+    there = {ref.removeprefix("refs/heads/"): sha
+             for sha, _, ref in (line.partition("\t") for line in listed.stdout.splitlines())}
+    for name, sha in held.items():
+        if there.get(name) == sha:
+            return name
+    head = _out(path, "rev-parse", "HEAD")
+    for name, sha in there.items():
+        if sha == head:
+            return name
+    for name in held:  # it moved there since the last fetch: it counts only if it still holds the head
+        if name in there and run_git(path, "merge-base", "--is-ancestor", "HEAD", there[name]).returncode == 0:
+            return name
+    return ""
+
+
+def still_wanted(row: dict, branch: str) -> str:
+    """Why a workspace whose work is safe on `branch` but not merged may still be waited for, or "".
+
+    It goes only when Orca says an agent created it and nothing happened in it for a day: a person
+    who opened a pull request in the evening finds the workspace again in the morning. A missing
+    fact keeps it.
+    """
+    owner, last = row.get("botOwner"), row.get("lastActivityAt")
+    safe = {"branch": branch}
+    if not isinstance(owner, dict) or owner.get("how") != "created":
+        return t("its commits are safe on origin/{branch}, but you opened it", **safe)
+    if not isinstance(last, (int, float)) or last <= 0:
+        return t("its commits are safe on origin/{branch}, but Orca does not say when it was last used", **safe)
+    if time.time() - last / 1000 < UNMERGED_IDLE_HOURS * 3600:
+        return t("its commits are safe on origin/{branch}, but it was used in the last 24 hours", **safe)
+    return ""
+
+
 def ignored_leftovers(path: Path) -> list[str] | None:
     """The ignored files that nothing would rebuild; None when git cannot list them."""
     listed = run_git(path, "ls-files", "--others", "--ignored", "--exclude-standard", "-z")
@@ -103,32 +158,39 @@ def ignored_leftovers(path: Path) -> list[str] | None:
             and not any(part in REBUILT or part.endswith(".egg-info") for part in name.split("/"))]
 
 
-def _git_state(path: Path, into: str | None) -> tuple[bool, str]:
-    """(it can go, the proof or the reason it stays) as far as the folder's own git says."""
+def _git_state(path: Path, into: str | None) -> tuple[bool, str, str]:
+    """(it can go, the proof or the reason it stays, the origin branch) as far as the folder's own git says.
+
+    The branch is named only when it is the whole proof: the work is saved there and not merged yet.
+    """
     dirs = _out(path, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
     if dirs is None:
-        return False, t("not a git checkout")
+        return False, t("not a git checkout"), ""
     own, common = dirs.splitlines()
     if Path(own) == Path(common):
-        return False, t("it is the main checkout of its repository")
+        return False, t("it is the main checkout of its repository"), ""
     branch = _out(path, "rev-parse", "--abbrev-ref", "HEAD")
     if branch in STANDING_BRANCHES:
-        return False, t("it holds the {branch} branch", branch=branch)
+        return False, t("it holds the {branch} branch", branch=branch), ""
     # --no-optional-locks: a listing must not take the index lock of a checkout somebody may be using.
     status = _out(path, "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal")
     if status is None:
-        return False, t("git status failed")
+        return False, t("git status failed"), ""
     if status:
-        return False, t("{count} file(s) not committed", count=len(status.splitlines()))
+        return False, t("{count} file(s) not committed", count=len(status.splitlines())), ""
     leftovers = ignored_leftovers(path)
     if leftovers is None:
-        return False, t("git could not list its ignored files")
+        return False, t("git could not list its ignored files"), ""
     if leftovers:
-        return False, t("ignored files would be lost: {names}", names=", ".join(leftovers[:3]))
+        return False, t("ignored files would be lost: {names}", names=", ".join(leftovers[:3])), ""
     ref = integration_ref(path, into)
     if ref is None:
-        return False, t("no integration branch to compare with (name it with --into)")
-    return merged_proof(path, ref)
+        return False, t("no integration branch to compare with (name it with --into)"), ""
+    merged, proof = merged_proof(path, ref)
+    pushed = "" if merged else on_origin(path)
+    if pushed:
+        return True, t("its commits are already on origin/{branch}", branch=pushed), pushed
+    return merged, proof, ""
 
 
 def processes_now() -> list[folder_users.Process] | str:
@@ -181,7 +243,10 @@ def judge(row: dict, inside: orca_workspaces.Occupancy, into: str | None, binary
         verdict.reason = t("its path has characters the Orca launcher cannot take: remove it from the app")
     else:
         verdict.head = _out(folder, "rev-parse", "--short=8", "HEAD") or ""
-        can_go, verdict.reason = _git_state(folder, into)
+        can_go, verdict.reason, unmerged = _git_state(folder, into)
+        waiting = still_wanted(row, unmerged) if unmerged else ""
+        if waiting:
+            can_go, verdict.reason = False, waiting
         held = in_use(folder, processes()) if can_go else ""
         if held:
             can_go, verdict.reason = False, held

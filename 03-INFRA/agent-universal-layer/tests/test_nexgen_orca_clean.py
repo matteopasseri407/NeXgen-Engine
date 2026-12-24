@@ -12,12 +12,13 @@ import os
 import stat
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-from nexgen_core import folder_users, i18n, process_table
+from nexgen_core import folder_users, i18n, orca_clean, process_table
 from nexgen_core.cli import main
 from nexgen_core.processes import no_window_kwargs
 
@@ -496,3 +497,115 @@ def test_the_text_for_a_phone_says_what_can_go_what_stays_and_the_next_command(w
     assert "- done: its head is already in origin/developer" in out
     assert "- dirty: 1 file(s) not committed" in out
     assert "nexgen orca clean --apply" in out
+
+
+def _pushed(world, name: str, **row) -> Path:
+    """A workspace with one commit that is on a branch of origin and nowhere else."""
+    path = world.workspace(name, **row)
+    _commit(path, f"only-on-{name}")
+    _git(path, "push", "-q", "origin", name)
+    return path
+
+
+def _by_an_agent(hours_ago: float = 48) -> dict:
+    """What `worktree ps` says of a workspace an agent created and nobody has used since."""
+    return {"botOwner": {"botId": "b1", "how": "created"}, "lastActivityAt": int((time.time() - hours_ago * 3600) * 1000)}
+
+
+def test_commits_already_on_a_branch_of_origin_let_the_workspace_go(world, capsys):
+    pushed = world.workspace("pushed", **_by_an_agent())
+    _commit(pushed, "only-on-my-branch")
+    _git(pushed, "push", "-q", "origin", "pushed")
+    half = world.workspace("half", **_by_an_agent())
+    _commit(half, "sent")
+    _git(half, "push", "-q", "origin", "half")
+    _commit(half, "not-sent")
+
+    _code, answer = _clean(capsys)
+
+    found = _by_name(answer)
+    assert found["pushed"] == ("removable", "its commits are already on origin/pushed")
+    assert found["half"] == ("keep", "2 commit(s) are not in origin/developer")
+
+
+def test_a_branch_deleted_on_origin_proves_nothing(world, capsys):
+    stale = world.workspace("stale", **_by_an_agent())
+    _commit(stale, "only-here-now")
+    _git(stale, "push", "-q", "origin", "stale")
+    _git(world.root / "origin.git", "update-ref", "-d", "refs/heads/stale")
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["stale"] == ("keep", "1 commit(s) are not in origin/developer")
+
+
+@pytest.mark.parametrize("row, but", [
+    ({"lastActivityAt": _by_an_agent()["lastActivityAt"]}, "you opened it"),
+    ({**_by_an_agent(), "botOwner": {"botId": "b1", "how": "adopted"}}, "you opened it"),
+    ({**_by_an_agent(), "botOwner": None, "parentWorktreeId": "repo::elsewhere"}, "you opened it"),
+    (_by_an_agent(hours_ago=23), "it was used in the last 24 hours"),
+    ({**_by_an_agent(), "lastActivityAt": None}, "Orca does not say when it was last used"),
+])
+def test_only_on_origin_stays_unless_an_agent_made_it_and_left_it_for_a_day(world, capsys, row, but):
+    _pushed(world, "waiting", **row)
+
+    _code, answer = _clean(capsys, "--apply")
+
+    assert _by_name(answer)["waiting"] == ("keep", f"its commits are safe on origin/waiting, but {but}")
+    assert world.removed() == []
+
+
+def test_a_pinned_workspace_stays_even_when_it_is_merged(world, capsys):
+    world.workspace("mine", isPinned=True, **_by_an_agent())
+
+    _code, answer = _clean(capsys, "--apply")
+
+    assert _by_name(answer)["mine"] == ("keep", "it is pinned") and world.removed() == []
+
+
+def test_a_merged_one_goes_whoever_made_it_and_however_recent(world, capsys):
+    world.workspace("merged")
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["merged"][0] == "removable"
+
+
+def test_a_branch_that_moved_on_origin_counts_only_while_it_still_holds_the_head(world, capsys):
+    ahead = _pushed(world, "ahead", **_by_an_agent())
+    _commit(ahead, "pushed-later-by-somebody")
+    _git(ahead, "push", "-q", "origin", "ahead")
+    _git(ahead, "reset", "-q", "--hard", "HEAD~1")
+    rewritten = _pushed(world, "rewritten", **_by_an_agent())
+    _git(world.root / "origin.git", "update-ref", "refs/heads/rewritten", "refs/heads/main")
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["ahead"] == ("removable", "its commits are already on origin/ahead")
+    assert _by_name(answer)["rewritten"][0] == "keep" and rewritten.is_dir()
+
+
+def test_hundreds_of_branches_on_origin_cost_a_handful_of_processes(world, monkeypatch):
+    mine = _pushed(world, "zzz-mine")
+    base = _git(world.main, "rev-parse", "origin/developer")
+    for repo, prefix in ((world.root / "origin.git", "refs/heads"), (world.main, "refs/remotes/origin")):
+        subprocess.run(["git", "-C", str(repo), "update-ref", "--stdin"], check=True, **no_window_kwargs(),
+                       # bytes: a Windows pipe in text mode would add a carriage return git refuses
+                       input="".join(f"create {prefix}/other-{n:03} {base}\n" for n in range(300)).encode())
+    launched: list[tuple] = []
+    real = orca_clean.run_git
+    monkeypatch.setattr(orca_clean, "run_git", lambda *a, **k: launched.append(a[1:]) or real(*a, **k))
+
+    assert orca_clean.on_origin(mine) == "zzz-mine"
+    assert len(launched) == 2, launched
+
+
+def test_a_clone_that_fetches_only_some_branches_still_finds_its_own_on_origin(world, capsys):
+    """Such a clone keeps no local copy of the branch it pushed, so nothing local can name the candidate."""
+    _git(world.main, "config", "remote.origin.fetch", "+refs/heads/developer:refs/remotes/origin/developer")
+    _pushed(world, "narrow", **_by_an_agent())
+    assert not _git(world.main, "for-each-ref", "refs/remotes/origin/narrow")
+
+    _code, answer = _clean(capsys)
+
+    assert _by_name(answer)["narrow"] == ("removable", "its commits are already on origin/narrow")

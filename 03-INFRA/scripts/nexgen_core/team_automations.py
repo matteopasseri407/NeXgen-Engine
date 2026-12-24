@@ -88,14 +88,15 @@ def _steps_of(automation: Automation, role: Role, name: str, bot: str, waiting: 
         note = t("{agent} has no plan in Orca's list: no quota check, no reserve.", agent=agent)
     if not note and unknown and name not in have:
         note = t("No cheaper model could be told apart for this agent: it runs on the bot's own.")
-    steps = [("", name, _command(name, automation, bot, [automation.precheck, gate], model), note)]
+    # Quota first: a check may act (the cleanup removes), so only the round that will run may run it.
+    steps = [("", name, _command(name, automation, bot, [gate, automation.precheck], model), note)]
     if reserve:
         twin = f"{name} (reserve)"
         check = _quota_check(agent, missing=True)
         note = waiting
         if not note and name in have and twin not in have:
             note = t("'{name}' already exists: add this check to it if it has none: {check}", name=name, check=gate)
-        steps.append((":reserve", twin, _command(twin, automation, bot, [automation.precheck, check],
+        steps.append((":reserve", twin, _command(twin, automation, bot, [check, automation.precheck],
                                                 ["--agent", reserve.agent, "--model", reserve.model]), note))
     return steps
 
