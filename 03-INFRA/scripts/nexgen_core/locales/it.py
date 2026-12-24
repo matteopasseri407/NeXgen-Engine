@@ -4333,4 +4333,5 @@ MESSAGES: dict[str, str] = {
         "Restano cartelle di worker finiti: {names}.",
     "The next Orca worker removes them; see worker-trace.log if they stay.":
         "Le toglie il prossimo worker di Orca; se restano, guarda worker-trace.log.",
+    "Run the night pass now": "Esegui ora il passaggio notturno",
 }
