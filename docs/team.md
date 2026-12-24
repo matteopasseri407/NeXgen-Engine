@@ -89,7 +89,9 @@ never stops a process that is using a workspace, and never touches the main or a
 such a process: close it first. A process of another user, or an elevated one, cannot be seen. Orca also has an automatic cleanup in Settings → Workspace Cleanup,
 off by default. Keep at most 4 workers at once on one computer.
 
-A workspace whose commits a branch of `origin` holds right now also goes, even before the merge: the work is saved there.
+A workspace whose commits a branch of `origin` holds right now can go even before the merge, because the work is saved
+there, but only if Orca says an agent created it and nothing has happened in it for 24 hours. One you opened yourself, or
+used since yesterday, stays and the line says so. A pinned workspace always stays.
 
 The same command also clears what a finished session leaves behind, on Windows, Linux and macOS:
 
