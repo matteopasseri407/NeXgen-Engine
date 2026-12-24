@@ -30,7 +30,9 @@ IDLE_CPU_SECONDS = 0.25
 
 #: What a worker starts by name; a program built inside the workspace counts whatever its name.
 PROGRAMS = re.compile(rf"{orphan_helpers.RUNNERS.pattern}|{orphan_helpers.BROWSERS.pattern}|^(esbuild|git)$")
-NEVER_IN_A_TREE = re.compile(r"[/\\]\.orca[/\\]bots\b|[/\\]mcp\b|mcp[-_]|[-_]mcp\b", re.IGNORECASE)
+NEVER_IN_A_TREE = re.compile(r"[/\\]mcp\b|mcp[-_]|[-_]mcp\b", re.IGNORECASE)
+#: A place that protects a person's programs and live work, not those of a worker that already delivered.
+BOT_PLACE = re.compile(r"[/\\]\.orca[/\\]bots\b", re.IGNORECASE)
 PROFILE = re.compile(r"""--user-data-dir=(?:"([^"]+)"|(.+?))(?=["']?(?:\s+--|\s*$))""")
 #: A workspace by its place, so one Orca no longer lists is still known.
 PLACE = re.compile(r"^(.*/orca/workspaces/[^/]+/([^/]+))(?:/|$)", re.IGNORECASE)
@@ -110,7 +112,7 @@ def _born_here(top: Entry, used: tuple[str, ...], spaces: Spaces) -> bool:
     return os.path.basename(built).casefold() == os.path.basename(top.name).casefold() and bool(_space(built, spaces))
 
 
-def _protected(members: list[Entry], used: process_activity.Paths, keep: tuple[str, ...]) -> str:
+def _protected(members: list[Entry], used: process_activity.Paths, keep: tuple[str, ...], places: bool = True) -> str:
     """The name of the first process in the tree that nothing may end, or an empty string."""
     for member in members:
         line = " ".join(member.argv)
@@ -119,7 +121,8 @@ def _protected(members: list[Entry], used: process_activity.Paths, keep: tuple[s
             and "headless" not in orphan_helpers._program(member.name)
         if (not member.mine or headed or orphan_helpers._is_orca(member) or orphan_helpers._owns_a_session(member)
                 or orphan_helpers.NEVER.search(line) or orphan_helpers.HELPERS.search(line)
-                or NEVER_IN_A_TREE.search(line) or clean_keep.covers(keep, line, *used.get(member.pid, ()))):
+                or NEVER_IN_A_TREE.search(line)
+                or (places and BOT_PLACE.search(line)) or clean_keep.covers(keep, line, *used.get(member.pid, ()))):
             return f"{orphan_helpers._program(member.name)} (pid {member.pid})"
     return ""
 

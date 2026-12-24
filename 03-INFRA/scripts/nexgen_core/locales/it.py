@@ -4349,4 +4349,12 @@ MESSAGES: dict[str, str] = {
         "L'elenco clean-keep non protegge più gli spazi dalla rimozione: {names}.",
     "Pin them in Orca; the list still protects programs.":
         "Fissali in Orca; l'elenco protegge ancora i programmi.",
+    "Save reminders are off, so what Orca workers create is not removed.":
+        "I promemoria di salvataggio sono spenti: ciò che creano i worker di Orca non viene tolto.",
+    "Turn `save_reminders` back on in the permission manifest.":
+        "Riaccendi `save_reminders` nel manifest dei permessi.",
+    "Folders of finished workers are still there: {names}.":
+        "Restano cartelle di worker finiti: {names}.",
+    "The next Orca worker removes them; see worker-trace.log if they stay.":
+        "Le toglie il prossimo worker di Orca; se restano, guarda worker-trace.log.",
 }

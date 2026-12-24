@@ -14,6 +14,8 @@ _BASIC_INFORMATION, _WOW64_INFORMATION = 0, 26
 #: Pointer size, then where the parameter block is in the PEB, and the folder and command in that block.
 _LAYOUT_64 = (8, 0x20, 0x38, 0x70)
 _LAYOUT_32 = (4, 0x10, 0x24, 0x40)
+#: By pointer size: where the environment block and its length are in the parameter block.
+_ENVIRONMENT = {8: (0x80, 0x3F0), 4: (0x48, 0x290)}
 
 
 def _libraries():
@@ -58,18 +60,41 @@ def _text(kernel32, handle, address: int, pointer: int) -> str:
         "utf-16-le", "replace")
 
 
-def _folder_and_command(kernel32, ntdll, handle) -> tuple[str, str]:
-    """The working directory and command line from the process's parameter block."""
+def _parameters(kernel32, ntdll, handle) -> tuple[tuple[int, int, int, int], int]:
+    """The layout and the address of the process's parameter block; 0 when it cannot be found."""
     wow = ctypes.c_size_t()  # not zero for a 32-bit process, whose blocks are laid out differently
     status = ntdll.NtQueryInformationProcess(handle, _WOW64_INFORMATION, ctypes.byref(wow), ctypes.sizeof(wow), None)
     if status == 0 and wow.value:
-        (pointer, at_parameters, at_folder, at_command), peb = _LAYOUT_32, wow.value
+        layout, peb = _LAYOUT_32, wow.value
     else:
         basic = (ctypes.c_size_t * 6)()
         if ntdll.NtQueryInformationProcess(handle, _BASIC_INFORMATION, ctypes.byref(basic), ctypes.sizeof(basic), None):
-            return "", ""
-        (pointer, at_parameters, at_folder, at_command), peb = _LAYOUT_64, basic[1]
-    parameters = _number(kernel32, handle, peb + at_parameters, pointer)
+            return _LAYOUT_64, 0
+        layout, peb = _LAYOUT_64, basic[1]
+    return layout, _number(kernel32, handle, peb + layout[1], layout[0])
+
+
+def environment(pid: int) -> list[str] | None:
+    """The `NAME=value` words of a process's environment, or None when they cannot be read."""
+    kernel32, ntdll, _shell32 = _libraries()
+    handle = kernel32.OpenProcess(_QUERY_AND_READ, False, pid)
+    if not handle:
+        return None
+    try:
+        layout, parameters = _parameters(kernel32, ntdll, handle)
+        if not parameters:
+            return None
+        at_block, at_size = _ENVIRONMENT[layout[0]]
+        size = min(_number(kernel32, handle, parameters + at_size, layout[0]), 1 << 20)
+        block = _read(kernel32, handle, _number(kernel32, handle, parameters + at_block, layout[0]), size)
+    finally:
+        kernel32.CloseHandle(handle)
+    return block.decode("utf-16-le", "replace").split("\0") if block else None
+
+
+def _folder_and_command(kernel32, ntdll, handle) -> tuple[str, str]:
+    """The working directory and command line from the process's parameter block."""
+    (pointer, _, at_folder, at_command), parameters = _parameters(kernel32, ntdll, handle)
     if not parameters:
         return "", ""
     return (_text(kernel32, handle, parameters + at_folder, pointer),

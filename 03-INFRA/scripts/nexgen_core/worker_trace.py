@@ -21,8 +21,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from nexgen_core import clean_keep, leftover_programs, orphan_helpers, process_table  # noqa: E402 - script entry
-from nexgen_core.checks.orca_checks import _binary  # noqa: E402
+from nexgen_core import clean_keep, leftover_programs, orphan_helpers, process_table, processes  # noqa: E402 - script entry
 from nexgen_core.folder_users import Unreadable  # noqa: E402
 from nexgen_core.orca_finished import FINAL_STATES  # noqa: E402
 from nexgen_core.orca_workspaces import _call  # noqa: E402
@@ -60,13 +59,15 @@ def say(line: str) -> None:
 
 def state_of(handle: str) -> tuple[str, str] | None:
     """(worker state, terminal state) of this handle's newest dispatch; None when Orca cannot say."""
+    from nexgen_core.checks.orca_checks import _binary  # here: the doctor's module imports this one
+
     binary = _binary()
     if binary is None:
         return None
-    ok, result, _said = _call(binary, "orchestration", "worker-list", "--limit", "100")
+    ok, result, _said = _call(binary, "orchestration", "worker-list", "--full", "--limit", "100")
     for row in (result.get("workers") or []) if ok else []:
-        if row.get("terminal") == handle:
-            return str(row.get("state")), str(row.get("terminalState"))
+        if row.get("agentTerminalHandle") == handle:
+            return str(row.get("workerState")), str(row.get("terminalState"))
     return None
 
 
@@ -79,7 +80,7 @@ def programs_of(handle: str, born: float) -> tuple[list[process_table.Entry], in
         environment = process_table.environment(entry.pid)
         if environment is None:
             unread += 1
-        elif environment.get(HANDLE) == handle and not leftover_programs._protected([entry], {}, keep):
+        elif environment.get(HANDLE) == handle and not leftover_programs._protected([entry], {}, keep, places=False):
             found.append(entry)
     return found, unread
 
@@ -170,21 +171,39 @@ def sweep_dead(own: str) -> None:
             finish(folder.name)
 
 
-def birth(handle: str) -> int | None:
+def birth(handle: str) -> None:
     """The worker's folder and card; its commands' temporary files go there where the CLI allows it."""
     folder = root() / handle
     folder.mkdir(parents=True, exist_ok=True)
     owner = _owner()
-    card = {"born": time.time(), **card_of(folder), "handle": handle,
+    card = {**card_of(folder), "handle": handle, "born": owner.created if owner else 0,
             "owner": owner.pid if owner else 0, "owner_started": owner.created if owner else 0}
     (folder / CARD).write_text(json.dumps(card), encoding="utf-8")
+    if owner:
+        processes.lower_priority(owner.pid)  # once: what it starts inherits it
     env_file = os.environ.get("CLAUDE_ENV_FILE")
     if env_file:
         quoted = folder.as_posix().replace("'", "'\\''")
         with open(env_file, "a", encoding="utf-8", newline="\n") as out:
             out.writelines(f"export {name}='{quoted}'\n" for name in ("TMP", "TEMP", "TMPDIR"))
     sweep_dead(handle)
-    return card["owner"] or None
+
+
+def stale() -> list[str]:
+    """The folders that should have gone: their worker's program is gone, or their date has passed."""
+    folders = list(root().glob("structworker_*"))
+    if not folders:
+        return []
+    alive = {(e.pid, e.created) for e in process_table.running()}
+    today = date.today().isoformat()
+    found = []
+    for folder in folders:
+        card = card_of(folder)
+        dead = bool(card.get("owner")) and (card["owner"], card.get("owner_started")) not in alive
+        expired = bool(card.get("until")) and str(card["until"]) < today
+        if expired or (dead and not kept(card)):
+            found.append(str(folder))
+    return found
 
 
 def main(argv: list[str]) -> int:
@@ -193,7 +212,7 @@ def main(argv: list[str]) -> int:
         return 0
     try:
         if argv[1] == "birth":
-            print(birth(handle) or "")
+            birth(handle)
         else:
             delivered(handle)
     except (OSError, Unreadable) as exc:

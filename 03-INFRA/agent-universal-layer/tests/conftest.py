@@ -91,6 +91,10 @@ def nothing_left_in_temp(tmp_path_factory):
     assert not left, f"the tests left these in the temporary folder: {left[:20]}"
 
 
+# A run inside an Orca worker must not have the hooks under test treat it as one.
+os.environ.pop("ORCA_TERMINAL_HANDLE", None)
+
+
 def pytest_sessionstart(session: pytest.Session) -> None:
     """One seat per run: the xdist controller takes it, its workers and a collect-only run do not."""
     config = session.config
