@@ -12,6 +12,7 @@ of any engine release.
 
 ### Added
 
+- What an Orca worker creates goes with it once its work is delivered: the programs that carry its code are closed and its own temporary folder is removed. A worker that died is cleared by the next one, and `nexgen doctor` names folders that stayed. It runs from the save-reminder hooks, so `save_reminders: false` turns it off too.
 - `nexgen orca clean` lists, and with `--apply` closes, the programs a finished worker left running (demos, test servers, browsers with no window), only when nobody can be waiting for them; every other one stays with its reason. `--apply --unattended` runs the whole cleanup as an automation's check, with no model: silent and exit 1 when all is well. The proposed daily cleanup uses it.
 
 ### Changed
