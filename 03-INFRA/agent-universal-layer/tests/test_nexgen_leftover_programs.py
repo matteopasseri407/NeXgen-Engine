@@ -251,8 +251,9 @@ def test_a_real_orphan_of_this_test_is_seen_idle_and_closed(tmp_path):
 
     try:
         time.sleep(1)
-        # Who adopts an orphan differs by Linux host (init, systemd, a CI runner): that rule is proven above.
-        entries = [replace(e, ppid=1) if e.pid == pid and os.name != "nt" else e for e in visible()]
+        # Who adopts an orphan and which systemd unit it lands in depend on the host (a CI runner is itself a
+        # service, whose processes are rightly left alone). Both rules are proven above, on pretend rows.
+        entries = [replace(e, ppid=1, unit="") if e.pid == pid and os.name != "nt" else e for e in visible()]
         paths = {p.pid: p.paths for p in folder_users.running() if p.pid in mine}
         found = leftover_programs.find(entries, paths, lambda: leftover_programs.Spaces({str(folder): ("demo", "")}),
                                        now=time.time() + 7200)
