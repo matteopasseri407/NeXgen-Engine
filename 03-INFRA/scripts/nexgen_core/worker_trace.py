@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """What an Orca worker leaves behind goes with it, without anything left running to watch for it.
 
 nexgen: one-job reason="mark a worker at birth and, once its work is delivered and its terminal released, close its programs and remove its folder"
@@ -22,6 +23,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from nexgen_core import clean_keep, leftover_programs, orphan_helpers, process_table, processes  # noqa: E402 - script entry
+from nexgen_core.files import atomic_write_text  # noqa: E402
 from nexgen_core.folder_users import Unreadable  # noqa: E402
 from nexgen_core.orca_finished import FINAL_STATES  # noqa: E402
 from nexgen_core.orca_workspaces import _call  # noqa: E402
@@ -178,7 +180,7 @@ def birth(handle: str) -> None:
     owner = _owner()
     card = {**card_of(folder), "handle": handle, "born": owner.created if owner else 0,
             "owner": owner.pid if owner else 0, "owner_started": owner.created if owner else 0}
-    (folder / CARD).write_text(json.dumps(card), encoding="utf-8")
+    atomic_write_text(folder / CARD, json.dumps(card))
     if owner:
         processes.lower_priority(owner.pid)  # once: what it starts inherits it
     env_file = os.environ.get("CLAUDE_ENV_FILE")

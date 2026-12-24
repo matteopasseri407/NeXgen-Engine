@@ -174,7 +174,10 @@ def lower_priority(pid: int = 0) -> bool:
         return False
     try:
         if os.name != "nt":
-            os.setpriority(os.PRIO_PROCESS, pid, max(_POSIX_NICENESS, os.getpriority(os.PRIO_PROCESS, pid)))
+            if pid:
+                os.setpriority(os.PRIO_PROCESS, pid, max(_POSIX_NICENESS, os.getpriority(os.PRIO_PROCESS, pid)))
+            else:
+                os.nice(max(0, _POSIX_NICENESS - os.nice(0)))  # relative: a nested run must not sink further
             return True
         import ctypes
         from ctypes import wintypes
