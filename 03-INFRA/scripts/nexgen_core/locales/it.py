@@ -3957,6 +3957,20 @@ MESSAGES: dict[str, str] = {
         '`{field}` deve essere un numero di gigabyte',
     '`game_processes` must be a list of program names':
         '`game_processes` deve essere un elenco di nomi di programma',
+    'Heavy jobs':
+        'Lavori pesanti',
+    'no new heavy job':
+        'nessun lavoro pesante nuovo',
+    '{percent}% of memory kept free':
+        'resta libero il {percent}% della memoria',
+    'somebody is playing':
+        'qualcuno sta giocando',
+    'somebody is at the computer':
+        'c\'è qualcuno al computer',
+    'nobody is at the computer':
+        'non c\'è nessuno al computer',
+    '{who}, {reserve}; working: {working}; waiting: {waiting}':
+        '{who}, {reserve}; al lavoro: {working}; in attesa: {waiting}',
     'The video card is busy: try again later':
         'scheda video occupata, riprova più tardi',
     'The conversation is too long for the local model: open a new chat':

@@ -31,6 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core import computer
 from nexgen_core.processes import lower_priority, no_window_kwargs
 
 from . import gate_chat, model_process, model_slot, preflight, slot_state, video_memory
@@ -159,7 +160,8 @@ class GateModel:
         with self.lock:
             if model_slot.probe(self.spec):
                 return
-            game = video_memory.game_running(self.spec.game_processes)
+            game = video_memory.game_running(self.spec.game_processes) or (
+                computer.person_state() == computer.PLAYING and "something full screen")
             if game:
                 print(f"{self.spec.name}: not started, the video card is busy ({game} is running)", flush=True)
                 raise CardBusy(t("The video card is busy: try again later"))

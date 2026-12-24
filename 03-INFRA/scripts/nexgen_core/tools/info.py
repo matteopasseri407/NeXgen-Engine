@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import __version__
+from nexgen_core import __version__, heavy_slots
 from nexgen_core.i18n import t
 from nexgen_core.modules import modules_state
 from nexgen_core.paths import (
@@ -193,6 +193,7 @@ def _gather(vault_data: Path | None, *, with_doctor: bool) -> dict[str, Any]:
         "notes_count": notes_count,
         "last_sync_at": _last_sync_at(home),
         "extensions": extensions,
+        "heavy_jobs": heavy_slots.summary(heavy_slots.slot_dir()),
     }
 
 
@@ -270,7 +271,7 @@ def _extension_lines(ext: dict[str, Any], show_all: bool) -> list[str]:
     return out
 
 
-_CELL_LABELS = ("Behavior", "Configuration", "Memory", "Active", "Standby/Off", "State", "Secrets Store", "Health/Doctor")
+_CELL_LABELS = ("Behavior", "Configuration", "Memory", "Active", "Standby/Off", "State", "Secrets Store", "Health/Doctor", "Heavy jobs")
 
 
 def _cell(label: str) -> str:
@@ -344,6 +345,7 @@ def _security_and_footer(info: dict[str, Any]) -> list[str]:
     out.append(f"  {C_EMERALD}{C_BOLD}{t('SECURITY & DIAGNOSTICS')}{C_RESET}")
     out.append(f"  {_cell('Secrets Store')}{info['secrets']}")
     out.append(f"  {_cell('Health/Doctor')}{C_GREEN}● {info['doctor']}{C_RESET}")
+    out.append(f"  {_cell('Heavy jobs')}{info['heavy_jobs']}")
     out.append("")
     out.append(f"  {C_DARK_SLATE}{'─' * 74}{C_RESET}")
     footer = t("Run 'nexgen doctor' for full diagnosis · 'nexgen modules list' for module matrix")

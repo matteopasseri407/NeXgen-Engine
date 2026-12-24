@@ -102,7 +102,7 @@ def _in_a_seat(argv: list[str], tree: Path, commit: str) -> subprocess.Completed
     env, seat = _child_env(), None
     if pytest_report.is_pytest(argv):
         seat = heavy_slots.take_slot(heavy_slots.slot_dir(), lambda line: _say(f"{commit[:8]} {line}"), env,
-                                     max_wait=SLOT_WAIT, required=True)
+                                     max_wait=SLOT_WAIT, required=True, job="gate proof")
     try:
         return subprocess.run(argv, cwd=tree, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=TIMEOUT, env=env, stdin=subprocess.DEVNULL, **no_window_kwargs())
