@@ -54,6 +54,7 @@ Do not touch:
 3. Run only the listed verification commands, re-running the check after every attempt, not only at the end, and
    report before and after.
 4. Return concise findings, not raw logs.
+5. Finished means nothing you created and no longer need is left: close your programs, remove your temporary folders.
 
 ### Verification
 
@@ -78,6 +79,7 @@ Return once, at the end, with no progress messages in between. Put first any pre
 - Commands run:
 - Verification result (before and after):
 - Risks/uncertainty:
+- Folders created by you, and how many remain:
 - Recommended frontier review points:
 
 ### Budget Rules

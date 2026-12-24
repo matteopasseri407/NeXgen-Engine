@@ -24,6 +24,8 @@ Read `99-INDEX/USER-PROFILE.md` (who they are, their machines, the `profile` fie
 ## Verify, and spend wisely
 
 - Before saying "done", run the check and show its output, or say what you could not check.
+- Work is finished when nothing you created and no longer need is left: programs, temporary folders, workspaces.
+  Say in the report how many folders you created and how many remain.
 - Cheapest tool first: `rg`, bounded reads and commands before model reasoning. Ask before large crawls or batches.
 - Heavy, repetitive or bulk work goes to cheaper workers; frontier tokens are for judgment.
 - For dates, deadlines and anything recent, check the clock and use the current year in searches.
