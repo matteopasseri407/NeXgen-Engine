@@ -4407,4 +4407,16 @@ MESSAGES: dict[str, str] = {
     "not verifiable, it updates itself at the next night": "non verificabile, si aggiorna da sé alla prossima notte",
     "Run '{command}' to put the version that worked back, then 'nexgen nightly run --only cli'.":
         "Lancia '{command}' per rimettere la versione che funzionava, poi 'nexgen nightly run --only cli'.",
+    "Orca did not say which automatic cleanup rules are on.":
+        "Orca non ha detto quali regole di pulizia automatica sono accese.",
+    "Update Orca or start it once, then run 'nexgen doctor' again.":
+        "Aggiorna Orca o avvialo una volta, poi rilancia 'nexgen doctor'.",
+    "Orca removes finished workspaces by itself.":
+        "Orca toglie da solo gli spazi finiti.",
+    "Orca's automatic cleanup is off for: {rules}.":
+        "La pulizia automatica di Orca è spenta per: {rules}.",
+    "Run 'nexgen orca plan' and turn each one on after a yes.":
+        "Lancia 'nexgen orca plan' e accendile una per una, dopo un sì.",
+    "Orca then removes by itself the finished workspaces this rule names; local files and unpushed commits keep them.":
+        "Da lì in poi Orca toglie da solo gli spazi finiti che questa regola indica; file locali e commit non spediti li trattengono.",
 }

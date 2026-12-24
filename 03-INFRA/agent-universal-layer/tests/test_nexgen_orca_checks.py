@@ -71,15 +71,32 @@ def test_the_four_facts_are_green_on_a_working_machine(tmp_path, monkeypatch):
             return _done("1.4.292\n")
         if args == ("pair", "devices", "--json"):
             return _done(json.dumps({"result": {"devices": [{"deviceId": "a"}]}}))
+        if args[:2] == ("workspace", "cleanup"):
+            return _done(_rules())
         return _done(json.dumps({"result": {"servers": []}}))
 
     monkeypatch.setattr(orca_checks, "_run", run)
 
     outcomes = orca_checks.check_orca(home, _vault(tmp_path))
 
-    assert [o.id for o in outcomes] == ["orca.cli", "orca.paired", "orca.mcp_duplicates", "orca.instructions"]
+    assert [o.id for o in outcomes] == ["orca.cli", "orca.paired", "orca.mcp_duplicates", "orca.cleanup",
+                                        "orca.instructions"]
     assert all(o.severity == Severity.OK for o in outcomes)
     assert "1.4.292" in outcomes[0].message
+
+
+def _rules(*off):
+    names = ("botWorkspaces", "merged", "unchanged", "inactive", "automationRuns", "orchestrationWorkers")
+    return json.dumps({"result": {name: {"enabled": name not in off} for name in names}})
+
+
+@pytest.mark.parametrize("reply, said", [(_rules("merged", "inactive"), "off for: merged."), ("{}", "did not say")])
+def test_cleanup_rules_that_are_off_or_unknown_are_a_warning(monkeypatch, reply, said):
+    monkeypatch.setattr(orca_checks, "_run", lambda *_a: _done(reply))
+
+    outcome = orca_checks._cleanup("orca")
+
+    assert outcome.severity == Severity.WARN and said in outcome.message
 
 
 def test_an_unpaired_machine_is_a_warning(tmp_path, monkeypatch):

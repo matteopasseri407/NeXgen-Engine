@@ -269,6 +269,32 @@ def _panel(binary: str) -> list[CheckOutcome]:
                   t("Run it yourself, Orca may ask you to approve it: {command}", command=panel.command))]
 
 
+#: Orca's automatic cleanup rules NeXgen wants on, and their keys in its reply. `inactive` stays the person's choice.
+CLEANUP_RULES = {"bot-workspaces": "botWorkspaces", "merged": "merged", "unchanged": "unchanged",
+                 "orchestration-workers": "orchestrationWorkers", "automation-runs": "automationRuns"}
+
+
+def cleanup_rules_off(binary: str) -> list[str] | None:
+    """The wanted cleanup rules that are off here, or None when this Orca cannot say."""
+    result = _json(binary, "workspace", "cleanup", "rules", "--json")
+    rules = {name: result.get(key) for name, key in CLEANUP_RULES.items()} if result else {}
+    if not rules or not all(isinstance(rule, dict) for rule in rules.values()):
+        return None
+    return [name for name, rule in rules.items() if rule.get("enabled") is not True]
+
+
+def _cleanup(binary: str) -> CheckOutcome:
+    """Whether Orca removes finished workspaces by itself."""
+    off = cleanup_rules_off(binary)
+    if off is None:
+        return _line("orca.cleanup", False, t("Orca did not say which automatic cleanup rules are on."),
+                     t("Update Orca or start it once, then run 'nexgen doctor' again."))
+    if not off:
+        return _line("orca.cleanup", True, t("Orca removes finished workspaces by itself."))
+    return _line("orca.cleanup", False, t("Orca's automatic cleanup is off for: {rules}.", rules=", ".join(off)),
+                 t("Run 'nexgen orca plan' and turn each one on after a yes."))
+
+
 def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
     """The facts about Orca, or one silent OK when Orca is not installed at all."""
     binary = _binary()
@@ -277,4 +303,5 @@ def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
     if binary is None or match is None:
         return [_line("orca.cli", True, t("Orca is not installed here, so there is nothing to compare with it."))]
     return [_line("orca.cli", True, t("Orca {version} answers its CLI.", version=match.group(1))),
-            _paired(binary), _duplicates(binary, vault_data), *_instruction_copies(home), *_panel(binary)]
+            _paired(binary), _duplicates(binary, vault_data), _cleanup(binary),
+            *_instruction_copies(home), *_panel(binary)]
