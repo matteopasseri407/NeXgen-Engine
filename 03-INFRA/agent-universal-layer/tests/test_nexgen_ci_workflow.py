@@ -75,7 +75,8 @@ def test_the_nightly_runs_on_developer_and_publishes_a_status_on_the_commit():
         gate = job["if"]
         assert "schedule" in gate and "workflow_dispatch" in gate
         checkout = next(s for s in job["steps"] if "actions/checkout" in s.get("uses", ""))
-        assert checkout["with"]["ref"] == "developer", name
+        assert job["needs"] == "full-suite-target", name
+        assert checkout["with"]["ref"] == "${{ needs.full-suite-target.outputs.sha }}", name
 
     status = jobs["full-suite-status"]
     assert set(status["needs"]) == set(legs)
@@ -92,6 +93,17 @@ def test_the_nightly_runs_on_developer_and_publishes_a_status_on_the_commit():
         recorded = next(s for s in jobs[name]["steps"] if s.get("id") == "tested")
         assert "git rev-parse HEAD" in recorded["run"], name
         assert jobs[name]["outputs"]["sha"] == "${{ steps.tested.outputs.sha }}"
+
+
+def test_the_night_tests_developer_and_a_run_by_hand_tests_its_own_commit():
+    """A run started from a branch used to test `developer`: the branch was never proved."""
+    jobs = workflow()["jobs"]
+    step = jobs["full-suite-target"]["steps"][0]["run"]
+    assert 'sha="$GITHUB_SHA"' in step and '"$GITHUB_EVENT_NAME" = schedule' in step
+    assert "git/ref/heads/developer" in step
+    publish = next(s for s in jobs["full-suite-status"]["steps"] if "statuses/" in s.get("run", ""))["run"]
+    # Only the tip of developer opens `beta`: another branch runs the tests and publishes nothing.
+    assert publish.index('"$EVENT" != schedule ] && [ "$LINUX_SHA" != "$tip"') < publish.index("gh api -X POST")
 
 
 def test_the_fast_windows_gate_is_what_nightly_needs():
@@ -197,5 +209,9 @@ def test_a_release_is_proved_by_an_install_from_scratch():
 
 
 def test_the_nightly_windows_suite_has_room_to_finish():
-    """It takes 23 to 25 minutes serially, and a limit of 25 cancelled most nights."""
-    assert workflow()["jobs"]["full-suite-windows"]["timeout-minutes"] >= 45
+    """Serial it outgrew 45 minutes; in four parts at once each has 25, and one red part stops none."""
+    job = workflow()["jobs"]["full-suite-windows"]
+    assert job["timeout-minutes"] == 25
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"part": [1, 2, 3, 4]}}
+    assert job["steps"][-1]["run"] == (
+        "python 03-INFRA/scripts/ci_shards.py --part ${{ matrix.part }} --of ${{ strategy.job-total }}")
