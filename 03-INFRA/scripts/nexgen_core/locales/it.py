@@ -2266,8 +2266,6 @@ MESSAGES: dict[str, str] = {
         'Aggiungi e guarda i connettori MCP',
     'Add one server to the manifest: validated, atomic, with backup':
         'Aggiungi un server al manifest: controllato, scritto in un colpo solo, con copia di sicurezza',
-    'Additional Chrome arguments or URLs':
-        'Altri argomenti o indirizzi per Chrome',
     'Allowlist every tool of this (lazy) server as read-only':
         'Ammetti ogni strumento di questo server (lazy) come sola lettura',
     'Allowlist every tool of this server as read-only':
@@ -2478,8 +2476,6 @@ MESSAGES: dict[str, str] = {
         'Guarda la squadra di bot qui e proponi quelli che mancano',
     'Publish the work saved in the Vault':
         'Pubblica il lavoro salvato nel Vault',
-    'Say which keys are missing, by name (never a value)':
-        'Dì quali chiavi mancano, per nome (mai un valore)',
     'Local models, only if you use them':
         'Modelli locali, solo se li usi',
     'Options:':
@@ -2939,18 +2935,6 @@ MESSAGES: dict[str, str] = {
         'Un solo comando da `developer` a una versione pubblicata e firmata.',
     'Governed local lane: read-only, tools chosen by the engine, receipts on the audit log.':
         'Corsia locale governata: sola lettura, strumenti scelti dal motore, ricevute nel registro di controllo.',
-    'prepare an upload to Drive (inside the vault or the repos)':
-        'prepara un caricamento su Drive (dentro il Vault o i repository)',
-    'local file to upload':
-        'file locale da caricare',
-    'name on Drive (default: the file name)':
-        'nome su Drive (predefinito: il nome del file)',
-    'destination folder id':
-        'id della cartella di destinazione',
-    'upload an approved proposal (needs --yes)':
-        'carica una proposta approvata (serve --yes)',
-    'stdio MCP server: Drive for every agent':
-        'server MCP stdio: Drive per tutti gli agenti',
     'A directory containing {manifest} is a module. Adding it registers it for THIS machine only, because a checkout exists where it exists.':
         'Una cartella che contiene {manifest} è un modulo. Aggiungerla la registra solo per QUESTA macchina, perché una copia esiste dove si trova.',
     "No skill named {names} is shipped by the engine: see the list with 'nexgen skills adopt'.":
@@ -4297,14 +4281,6 @@ MESSAGES: dict[str, str] = {
     "A Vault mirror refused the Dreaming commits.": "Una copia remota del Vault ha rifiutato i commit di Dreaming.",
     # --- Il passo notturno opzionale (nexgen_core/cli/nightly_cmds.py) ------
     "Run the optional night pass": "Esegui il passaggio notturno opzionale",
-    "Run the night pass now": "Esegui ora il passaggio notturno",
-    "The optional night pass: agent CLIs, the Orca server, a Dreaming proposal":
-        "Il passo notturno opzionale: CLI degli agenti, server Orca, una proposta di Dreaming",
-    "Turn the night pass on at 04:00 local time": "Accendi il passo notturno alle 04:00 ora locale",
-    "Turn the night pass off and remove its timer": "Spegni il passo notturno e togli il suo timer",
-    "Say whether the night pass is on and how its last run went":
-        "Dì se il passo notturno è acceso e com'è andata l'ultima corsa",
-    "Run the night pass now (the timer calls this)": "Esegui ora il passo notturno (lo chiama il timer)",
     "Look only: say what would move, change nothing": "Guarda soltanto: dì cosa si muoverebbe, non cambiare nulla",
     "Only this duty (repeatable): cli, orca, dream": "Solo questo compito (ripetibile): cli, orca, dream",
     # --- Una CLI in uso (nexgen_core/agent_cli_update.py) -------------------
@@ -4349,4 +4325,13 @@ MESSAGES: dict[str, str] = {
         "L'elenco clean-keep non protegge più gli spazi dalla rimozione: {names}.",
     "Pin them in Orca; the list still protects programs.":
         "Fissali in Orca; l'elenco protegge ancora i programmi.",
+    "Save reminders are off, so what Orca workers create is not removed.":
+        "I promemoria di salvataggio sono spenti: ciò che creano i worker di Orca non viene tolto.",
+    "Turn `save_reminders` back on in the permission manifest.":
+        "Riaccendi `save_reminders` nel manifest dei permessi.",
+    "Folders of finished workers are still there: {names}.":
+        "Restano cartelle di worker finiti: {names}.",
+    "The next Orca worker removes them; see worker-trace.log if they stay.":
+        "Le toglie il prossimo worker di Orca; se restano, guarda worker-trace.log.",
+    "Run the night pass now": "Esegui ora il passaggio notturno",
 }

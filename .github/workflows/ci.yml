@@ -640,6 +640,28 @@ jobs:
           test_nexgen_text_encoding.py
           test_nexgen_pathssplit_pinning.py
 
+  full-suite-target:
+    # The one commit every leg and part below tests. The night judges `developer` (GitHub runs `schedule`
+    # only on the default branch, so it has to be looked up); a run by hand judges the commit it was
+    # started from. Resolved once, so parts that start minutes apart cannot test different commits.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+    steps:
+      - name: Choose the commit the full suite tests
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="$GITHUB_SHA"
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            sha=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/developer" --jq .object.sha)
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   full-suite-linux:
     # The Linux leg of the nightly full-suite run: the proof the `beta` channel
     # reads. GitHub runs `schedule` only on a repository's default branch, so a
@@ -648,6 +670,7 @@ jobs:
     # night and no commit of `developer` could ever be proved. Same reason for
     # full-suite-windows below.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: full-suite-target
     runs-on: ubuntu-latest
     timeout-minutes: 15
     #: The commit this leg tested: the status is published on THIS sha, not on
@@ -657,7 +680,7 @@ jobs:
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          ref: developer
+          ref: ${{ needs.full-suite-target.outputs.sha }}
           fetch-depth: 0
 
       - name: Record the commit this leg tested
@@ -673,23 +696,28 @@ jobs:
         # a second hand-kept list that drifts away from it.
         run: pip install . pytest
 
-      - name: Engine regression suite on developer
+      - name: Engine regression suite
         working-directory: 03-INFRA/agent-universal-layer/tests
         run: python3 -m pytest -q
 
   full-suite-windows:
-    # The Windows leg of the nightly, on `developer` (see full-suite-linux).
-    # Serial, and 23 to 25 minutes when it finishes: a 25 minute limit cancelled
-    # most nights, so no commit got its `full-suite` proof.
+    # The Windows leg (see full-suite-linux), in four parts that run at the same time: serial it took up
+    # to 44 minutes of a 45 minute limit and was cancelled. `ci_shards.py` splits the test files and
+    # refuses to run if together the parts are not every file exactly once.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: full-suite-target
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     outputs:
       sha: ${{ steps.tested.outputs.sha }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
-          ref: developer
+          ref: ${{ needs.full-suite-target.outputs.sha }}
           fetch-depth: 0
 
       - name: Record the commit this leg tested
@@ -706,9 +734,8 @@ jobs:
       - name: Install the engine's dependencies from this checkout
         run: pip install . pytest
 
-      - name: Engine regression suite on developer
-        working-directory: 03-INFRA/agent-universal-layer/tests
-        run: python -m pytest -q
+      - name: Engine regression suite, one part
+        run: python 03-INFRA/scripts/ci_shards.py --part ${{ matrix.part }} --of ${{ strategy.job-total }}
 
   full-suite-status:
     # The one thing that opens `beta`: a `full-suite` commit status on the
@@ -732,10 +759,17 @@ jobs:
           WINDOWS: ${{ needs.full-suite-windows.result }}
           LINUX_SHA: ${{ needs.full-suite-linux.outputs.sha }}
           WINDOWS_SHA: ${{ needs.full-suite-windows.outputs.sha }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           if [ -z "$LINUX_SHA" ]; then
             echo "no leg reported a commit to mark (linux=$LINUX windows=$WINDOWS); nothing published"
+            exit 0
+          fi
+          # A run by hand from another branch proves its commit and opens nothing: `beta` reads this status.
+          tip=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/developer" --jq .object.sha)
+          if [ "$EVENT" != schedule ] && [ "$LINUX_SHA" != "$tip" ]; then
+            echo "$LINUX_SHA is not the tip of developer (linux=$LINUX windows=$WINDOWS); nothing published"
             exit 0
           fi
           if [ "$LINUX" = success ] && [ "$WINDOWS" = success ] && [ "$LINUX_SHA" = "$WINDOWS_SHA" ]; then
