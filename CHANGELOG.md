@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-25
+
 ### Added
 
 - What an Orca worker creates goes with it once its work is delivered: the programs that carry its code are closed and its own temporary folder is removed. A worker that died is cleared by the next one, and `nexgen doctor` names folders that stayed. It runs from the save-reminder hooks, so `save_reminders: false` turns it off too.
