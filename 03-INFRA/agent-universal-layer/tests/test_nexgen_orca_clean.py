@@ -66,6 +66,9 @@ if args[:2] == ["worktree", "rm"]:
         sys.exit(1)
     done = subprocess.run(["git", "-C", scenario["main"], "worktree", "remove", path], capture_output=True,
                           creationflags=0x08000000 if os.name == "nt" else 0)
+    if os.path.basename(path) in scenario.get("taken", []):  # Orca's own cleanup was already removing it
+        print(json.dumps({"ok": False, "error": {"message": "the workspace is already being removed"}}))
+        sys.exit(1)
     if done.returncode:
         sys.exit(1)
     ok({"removed": True})
@@ -476,6 +479,16 @@ def test_a_refusal_is_reported_and_the_next_one_is_still_removed(world, capsys):
     assert _by_name(answer)["stuck"] == ("refused", "a terminal did not stop")
     assert _by_name(answer)["done"][0] == "removed"
     assert stuck.is_dir()
+
+
+def test_a_workspace_orca_removed_in_the_meantime_is_not_a_failure(world, capsys):
+    taken = world.workspace("taken")
+    world.set(taken=["taken"])
+
+    code, answer = _clean(capsys, "--apply")
+
+    assert code == 0 and _by_name(answer)["taken"][0] == "removed"
+    assert not taken.exists()
 
 
 def test_without_an_integration_branch_nothing_is_removable(world, capsys):
