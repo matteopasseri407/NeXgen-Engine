@@ -14,17 +14,20 @@ of any engine release.
 
 - What an Orca worker creates goes with it once its work is delivered: the programs that carry its code are closed and its own temporary folder is removed. A worker that died is cleared by the next one, and `nexgen doctor` names folders that stayed. It runs from the save-reminder hooks, so `save_reminders: false` turns it off too.
 - `nexgen orca clean` lists, and with `--apply` closes, the programs a finished worker left running (demos, test servers, browsers with no window), only when nobody can be waiting for them; every other one stays with its reason. `--apply --unattended` runs the whole cleanup as an automation's check, with no model: silent and exit 1 when all is well. The proposed daily cleanup uses it.
+- Team roles can come from another product: list its folders under `team_packs` in `modules.state.yaml` and `nexgen team plan`, `offer` and `adopt` see them. A missing folder is a warning, a clashing role name is refused.
 
 ### Changed
 
 - `nexgen orca clean` no longer removes workspaces: Orca's own Workspace Cleanup covers it (`--into` is gone, `clean-keep.txt` now protects programs and terminals only; pin a workspace in Orca to keep it). `nexgen orca plan` turns that cleanup's rules on after a yes and `nexgen doctor` says which are off. A test run keeps only its last failed one.
 - A headless test browser with a temporary profile is now closed only by the stricter rules for programs (idle for an hour, nothing connected) instead of after ten minutes.
-
+- The proposed team has a head on the always-on server and a second in command on the development computer; the council runs only on request, with its cost stated first.
 - Telegram add-on docs now point to Orca's built-in Telegram connector; the standalone bridge is archived.
 
 ### Fixed
 
 - The third-party guardian, `skill add` and `update --show` no longer leave their temporary clones behind on Windows.
+- Backup rotation can no longer remove the copy it has just made when two copies share the same clock tick on Windows.
+- `nexgen vault groom` keeps only its last ten logs in the temporary folder.
 - Dreaming now keeps a short, redacted tail of the model's error text in the diary, names a reached usage limit in plain words, refuses proposals aimed at bot memory or outside the Vault, refuses an append already present in the destination note, and tells the model to keep single-bot working rules out of the Vault.
 
 ## [4.1.15] - 2026-12-13
