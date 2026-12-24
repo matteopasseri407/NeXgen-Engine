@@ -54,6 +54,10 @@ elif args[:2] == ["plugin", "list"]:
     if scenario.get("plugins_fail"):
         sys.exit(1)
     ok({"plugins": scenario.get("plugins", [])})
+elif args[:3] == ["workspace", "cleanup", "rules"]:
+    off = scenario.get("cleanup_off", [])
+    ok({key: {"enabled": key not in off} for key in (
+        "botWorkspaces", "merged", "unchanged", "inactive", "automationRuns", "orchestrationWorkers")})
 else:
     sys.exit(2)
 '''

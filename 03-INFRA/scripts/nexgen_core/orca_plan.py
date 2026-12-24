@@ -19,7 +19,7 @@ from pathlib import Path
 from nexgen_core import local_bots, orca_panel, team_automations, team_models, team_plan
 from nexgen_core.checks.local_models_checks import check_local_models
 from nexgen_core.checks.desktop_checks import _has_screen
-from nexgen_core.checks.orca_checks import _json, check_orca_secrets_deposit
+from nexgen_core.checks.orca_checks import _json, check_orca_secrets_deposit, cleanup_rules_off
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
 from nexgen_core.report import Severity
@@ -72,6 +72,20 @@ def _secrets_step(vault_data: Path, home: Path | None) -> dict:
     if outcome.severity is Severity.OK:
         return _step("server-secrets", "done", "person", command)
     return _step("server-secrets", "todo", "person", command, outcome.message)
+
+
+def _cleanup_steps(state: team_plan.OrcaState) -> list[dict]:
+    """One step for each cleanup rule to turn on: from then on Orca removes finished workspaces."""
+    off = cleanup_rules_off(state.binary) if state.binary else None
+    if off is None:
+        return [_step("cleanup-rules", "not-applicable", "person", "orca workspace cleanup rules",
+                      t("Orca did not say which automatic cleanup rules are on."))]
+    if not off:
+        return [_step("cleanup-rules", "done", "person", "orca workspace cleanup rules")]
+    note = t("Orca then removes by itself the finished workspaces this rule names; local files and unpushed "
+             "commits keep them.")
+    return [_step(f"cleanup:{rule}", "todo", "person", f"orca workspace cleanup rules set --rule {rule} --on", note)
+            for rule in off]
 
 
 def _local_models_step() -> list[dict]:
@@ -149,6 +163,7 @@ def build_steps(core: list[Role], state: team_plan.OrcaState, vault_data: Path, 
                    orca_note if present else "")]
     steps += [_secrets_step(vault_data, home), _panel_step(state, plugin_dir)]
     steps += _local_models_step()
+    steps += _cleanup_steps(state)
     steps += local_bots.bot_steps(local_template, state, vault_data, host, shared_rules)
     entries = team_plan.build_plan(core, state, vault_data, host)
     here = [e for e in entries if e["placement"] == "here"]

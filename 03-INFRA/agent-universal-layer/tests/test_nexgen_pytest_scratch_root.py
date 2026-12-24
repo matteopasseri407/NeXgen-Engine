@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import conftest
 import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
@@ -89,8 +90,10 @@ def test_every_reading_of_the_platform_spells_windows_the_same_way():
 
 
 @pytest.mark.skipif(not scratch.is_windows(), reason="the default temp directory is inside the home only on Windows")
-def test_on_this_machine_the_root_is_real_and_outside_the_home():
+def test_on_this_machine_the_root_is_real_and_outside_the_home(monkeypatch):
     """The rule as it lands here: a folder this account can write, outside the home, created already."""
+    for name, value in conftest.HOST_TEMP.items():  # the suite moved them; this is about the machine's own
+        monkeypatch.setenv(name, value) if value else monkeypatch.delenv(name, raising=False)
     home = Path.home()
     if not scratch.system_temp().is_relative_to(home):
         pytest.skip("this machine already keeps its temporary files outside the home")

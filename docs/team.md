@@ -78,22 +78,14 @@ Three rules apply to every role:
 
 ### When the work is done
 
-Ask the Machine bot for the end-of-work cleanup. `nexgen orca clean` only lists: which workspaces can go, with the proof, and why
-each other one stays. After your yes, `--apply` removes those that can go, one at a time: nobody inside (no worker, no
-agent), no running process using its folder (the line names it), nothing uncommitted, no ignored file that would be
-lost, and the content already in `origin/developer` (or the default branch), also when a commit there has exactly the
-same files, as after a branch is rebuilt as one commit. The chat of a finished worker stays listed and counts as nobody
-only when Orca released all its tasks, holds no process for it and nothing happened in it since; any other chat keeps
-the workspace, and so does the workspace open on screen. A message typed and not yet sent is invisible. It never forces, never deletes a branch,
-never stops a process that is using a workspace, and never touches the main or a folder workspace. A terminal whose shell sits in the folder is
-such a process: close it first. A process of another user, or an elevated one, cannot be seen. Orca also has an automatic cleanup in Settings → Workspace Cleanup,
-off by default. Keep at most 4 workers at once on one computer.
+Finished workspaces are removed by Orca itself (Settings → Workspace Cleanup, every hour). `nexgen orca plan` shows each
+rule that is off and, after your yes, turns it on: bot workspaces, merged, unchanged, orchestration workers, automation
+runs; `inactive` is left to you. `nexgen doctor` says which are off. `orca workspace cleanup preview` says what would go
+and why the rest stays. To keep one, pin it in Orca. For a bot's workspace Orca does not let ignored files hold it back:
+they go with the folder, while its branch stays. Keep at most 4 workers at once on one computer.
 
-A workspace whose commits a branch of `origin` holds right now can go even before the merge, because the work is saved
-there, but only if Orca says an agent created it and nothing has happened in it for 24 hours. One you opened yourself, or
-used since yesterday, stays and the line says so. A pinned workspace always stays.
-
-The same command also clears what a finished session leaves behind, on Windows, Linux and macOS:
+Ask the Machine bot for the end-of-work cleanup. `nexgen orca clean` lists, and `--apply` closes, what a finished session
+leaves running, which Orca does not look for, on Windows, Linux and macOS:
 
 - **Programs left running**: demos, test servers, browsers with no window. One is closed only when all of this holds: it
   was born in an Orca workspace (program, working directory or script inside it), or it is a headless test browser with
@@ -111,11 +103,11 @@ The same command also clears what a finished session leaves behind, on Windows, 
 - **Projects** whose folder is gone: reported with Orca's own `orca project setup-delete` command, which you run.
 
 Without Orca only the helpers and temporary test browsers are listed or closed. What must be left alone goes in `~/.config/nexgen/clean-keep.txt`, one entry
-per line: a folder, or a piece of a command line. `--check` prints one line and exits 0 when `--apply` would remove
+per line: a folder, or a piece of a command line. `--check` prints one line and exits 0 when `--apply` would close
 something, 1 when it would not; with `--terminals` idle terminals count too. `--json` works everywhere.
 
 To run the cleanup with no model, use `--apply --unattended` as an automation's precheck: it prints nothing and exits 1
-when all is well, so no run starts; when something would not close or be removed it prints it and exits 0.
+when all is well, so no run starts; when something would not close it prints it and exits 0.
 
 `nexgen orca plan` proposes a **daily end-of-work cleanup** for the Machine bot: Orca runs
 `nexgen orca clean --apply --unattended` as its check, which does the cleanup itself, so a model starts only when
