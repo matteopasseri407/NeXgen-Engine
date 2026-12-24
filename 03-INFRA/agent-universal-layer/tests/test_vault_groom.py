@@ -6,6 +6,7 @@ finti sotto tmp_path.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -571,3 +572,17 @@ def test_vault_groom_json_returns_valid_json_on_runner_error(tmp_path, monkeypat
     assert payload["ok"] is False
     assert "could not start" in payload["error"]
     assert payload["remedy"]
+
+
+def test_only_the_recent_grooming_logs_stay_in_the_temporary_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(groom.tempfile, "tempdir", str(tmp_path))
+    for age in range(1, 26):
+        old = tmp_path / f"vault-groom-old{age:02}.preview.log"
+        old.write_text("x", encoding="utf-8")
+        os.utime(old, (1000 + age, 1000 + age))
+
+    newest = groom.make_log_path(".execute")
+
+    left = sorted(p.name for p in tmp_path.iterdir())
+    assert len(left) == 10 and newest.name in left
+    assert "vault-groom-old25.preview.log" in left and "vault-groom-old16.preview.log" not in left
