@@ -92,8 +92,9 @@ dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un al
 si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
 su un computer.
 
-Si toglie anche un workspace i cui commit sono in un ramo che `origin` ha in questo momento, pure prima dell'unione:
-il lavoro lì è salvo.
+Un workspace i cui commit sono in un ramo che `origin` ha in questo momento si può togliere anche prima dell'unione,
+perché il lavoro lì è salvo, ma solo se Orca dice che lo ha creato un agente e da 24 ore non vi succede niente. Quello che
+hai aperto tu, o usato da ieri, resta e la riga lo dice. Un workspace fissato resta sempre.
 
 Lo stesso comando toglie anche quello che una sessione finita lascia indietro, su Windows, Linux e macOS:
 

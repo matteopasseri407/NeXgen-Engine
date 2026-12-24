@@ -4165,6 +4165,12 @@ MESSAGES: dict[str, str] = {
         'workspace {workspaces}, aiutanti {helpers}, programmi {programs}, terminali fermi {terminals}, progetti senza cartella {projects}',
     'its commits are already on origin/{branch}':
         'i suoi commit sono già su origin/{branch}',
+    'its commits are safe on origin/{branch}, but you opened it':
+        'i suoi commit sono al sicuro su origin/{branch}, ma lo hai aperto tu',
+    'its commits are safe on origin/{branch}, but it was used in the last 24 hours':
+        'i suoi commit sono al sicuro su origin/{branch}, ma è stato usato nelle ultime 24 ore',
+    'its commits are safe on origin/{branch}, but Orca does not say when it was last used':
+        'i suoi commit sono al sicuro su origin/{branch}, ma Orca non dice quando è stato usato l’ultima volta',
     'Programs left running (who started them is over)':
         'Programmi rimasti accesi (chi li ha avviati è finito)',
     'can be closed':
