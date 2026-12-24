@@ -25,10 +25,10 @@ const BRIEFING_NAME = "vault-briefing.txt";
 const CONFIG_NAME = "nexgen-save-reminder.config.json";
 
 // What the engine wrote for the hooks to say, in its language; nothing for a script deployed alone.
-function sidecarTexts() {
+function sidecar() {
   try {
     const path = join(dirname(fileURLToPath(import.meta.url)), CONFIG_NAME);
-    return JSON.parse(readFileSync(path, "utf8")).texts || {};
+    return JSON.parse(readFileSync(path, "utf8")) || {};
   } catch {
     return {};
   }
@@ -58,6 +58,8 @@ function briefingText() {
   return "";
 }
 
+await import("./nexgen-worker.mjs").then((worker) => worker.workerHook(sidecar(), false), () => {});
+
 process.stdin.on("error", () => process.exit(0));
 process.stdout.on("error", () => process.exit(0));
 
@@ -76,7 +78,7 @@ process.stdin.on("end", () => {
   const name = event.hook_event_name || event.hookEventName || "";
   const source = event.source || event.trigger || "";
   let context = "";
-  const texts = sidecarTexts();
+  const texts = sidecar().texts || {};
 
   if (name === "SessionStart") {
     const parts = [];

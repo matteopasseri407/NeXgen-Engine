@@ -17,12 +17,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nexgen_core import clean_keep, orca_panel, orca_workspaces
+from nexgen_core import clean_keep, orca_panel, orca_workspaces, worker_trace
 from nexgen_core.checks.instruction_limits_checks import INSTRUCTION_READERS
+from nexgen_core.folder_users import Unreadable
 from nexgen_core.i18n import t
 from nexgen_core.paths import mcp_manifest, resolve_engine_root
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.save_reminders import read_settings
 
 COMMAND_TIMEOUT_SECONDS = 5  #: a reporting command; anything slower is a hang
 
@@ -312,6 +314,23 @@ def _keep_list(binary: str) -> list[CheckOutcome]:
                   t("Pin them in Orca; the list still protects programs."))]
 
 
+def _workers(settings_on: bool) -> list[CheckOutcome]:
+    """Silent when what Orca's workers create goes with them."""
+    if not settings_on:
+        return [_line("orca.worker_traces", False,
+                      t("Save reminders are off, so what Orca workers create is not removed."),
+                      t("Turn `save_reminders` back on in the permission manifest."))]
+    try:
+        left = worker_trace.stale()
+    except (OSError, Unreadable):  # nexgen: allow reason="a system that cannot list processes is reported by the program checks"
+        return []
+    if not left:
+        return []
+    return [_line("orca.worker_traces", False,
+                  t("Folders of finished workers are still there: {names}.", names=", ".join(left[:3])),
+                  t("The next Orca worker removes them; see worker-trace.log if they stay."))]
+
+
 def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
     """The facts about Orca, or one silent OK when Orca is not installed at all."""
     binary = _binary()
@@ -321,4 +340,5 @@ def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
         return [_line("orca.cli", True, t("Orca is not installed here, so there is nothing to compare with it."))]
     return [_line("orca.cli", True, t("Orca {version} answers its CLI.", version=match.group(1))),
             _paired(binary), _duplicates(binary, vault_data), _cleanup(binary), *_keep_list(binary),
+            *_workers(read_settings(vault_data).enabled),
             *_instruction_copies(home), *_panel(binary)]

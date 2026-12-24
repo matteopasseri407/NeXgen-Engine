@@ -166,6 +166,7 @@ try {
   if (event === "selftest") {
     process.stdout.write(JSON.stringify({ ok: config !== null }) + "\n");
   } else if (config && ["claude", "codex", "antigravity", "dsh"].includes(cli)) {
+    if (event === "stop") await import("./nexgen-worker.mjs").then((worker) => worker.workerHook(config, true), () => {});
     const payload = readStdin();
     const out = cli === "dsh" ? (event === "stop" ? dshStop(config, payload, sessions) : "")
       : event === "precompact" ? precompact(cli, config, payload) : event === "stop" ? stop(cli, config, payload)
