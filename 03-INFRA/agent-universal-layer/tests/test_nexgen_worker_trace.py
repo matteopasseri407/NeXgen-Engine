@@ -181,3 +181,16 @@ def test_switched_off_means_the_hook_starts_nothing(tmp_path, enabled):
                    env={**os.environ, worker_trace.HANDLE: "structworker_switch"}, check=True, timeout=30,
                    **no_window_kwargs())
     assert marker.exists() == (enabled == "true")
+
+
+def test_workers_cut_off_by_a_restart_are_left_for_orca_to_resume(machine, monkeypatch):
+    handles = [f"structworker_restart{n}" for n in range(9)]
+    for handle in handles:
+        folder = worker_trace.root() / handle
+        folder.mkdir(parents=True)
+        (folder / worker_trace.CARD).write_text(json.dumps({"owner": 2**22 - 3, "owner_started": 1.0}), encoding="utf-8")
+        os.utime(folder, (1, 1))
+    monkeypatch.setattr(worker_trace, "states", lambda: {h: ("ready", "released", "run") for h in handles})
+    monkeypatch.setattr(worker_trace, "named", lambda handle, run: False)
+    worker_trace.sweep_dead("structworker_new")
+    assert all((worker_trace.root() / handle).exists() for handle in handles)
