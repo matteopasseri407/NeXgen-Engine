@@ -7,14 +7,15 @@ import { join } from "node:path";
 
 export function workerHook(config, turnEnd) {
   const handle = process.env.ORCA_TERMINAL_HANDLE || "";
-  if (!handle.startsWith("structworker_") || !config || !config.worker) return;
+  if (!handle.startsWith("structworker_") || !config || !config.enabled || !config.worker) return;
   const [python, script] = config.worker;
   const quiet = { cwd: homedir(), stdio: "ignore" };
-  if (!turnEnd || !existsSync(join(tmpdir(), "nexgen", handle, ".nexgen-card.json"))) {
-    spawnSync(python, [script, "birth", handle], { ...quiet, windowsHide: true, timeout: 8000 });
-  }
-  if (!turnEnd) return;
+  const born = !turnEnd || !existsSync(join(tmpdir(), "nexgen", handle, ".nexgen-card.json"));
+  if (born) spawnSync(python, [script, "birth", handle], { ...quiet, windowsHide: true, timeout: 8000 });
   const env = { ...process.env };
   delete env.ORCA_TERMINAL_HANDLE; // or it would count itself among the worker's programs
-  spawn(python, [script, "delivered", handle], { ...quiet, windowsHide: true, env, detached: true }).on("error", () => {}).unref();
+  const later = (action) =>
+    spawn(python, [script, action, handle], { ...quiet, windowsHide: true, env, detached: true }).on("error", () => {}).unref();
+  if (born) later("sweep"); // asking Orca must not hold up the session's start
+  if (turnEnd) later("delivered");
 }

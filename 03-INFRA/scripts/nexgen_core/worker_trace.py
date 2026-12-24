@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import sys
 import tempfile
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -33,6 +34,7 @@ HANDLE = "ORCA_TERMINAL_HANDLE"
 CARD = ".nexgen-card.json"
 #: How long after delivery the terminal may stay open before nothing is touched, and how often Orca is asked.
 RELEASE_WAIT_SECONDS, ASK_EVERY_SECONDS, GENTLE_SECONDS = 600, 30, 3
+REPORT_DAYS, UNLISTED_SECONDS = 7, 86400
 
 
 def root() -> Path:
@@ -59,25 +61,41 @@ def say(line: str) -> None:
         out.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {line}\n")
 
 
-def state_of(handle: str) -> tuple[str, str] | None:
-    """(worker state, terminal state) of this handle's newest dispatch; None when Orca cannot say."""
+def states() -> dict[str, tuple[str, str, str]] | None:
+    """By handle: (worker state, terminal state, run) of its newest dispatch; None when Orca cannot say."""
     from nexgen_core.checks.orca_checks import _binary  # here: the doctor's module imports this one
 
     binary = _binary()
-    if binary is None:
+    ok, result, _said = _call(binary, "orchestration", "worker-list", "--full", "--limit", "100") if binary else (False, {}, "")
+    if not ok:
         return None
-    ok, result, _said = _call(binary, "orchestration", "worker-list", "--full", "--limit", "100")
-    for row in (result.get("workers") or []) if ok else []:
-        if row.get("agentTerminalHandle") == handle:
-            return str(row.get("workerState")), str(row.get("terminalState"))
-    return None
+    found: dict[str, tuple[str, str, str]] = {}
+    for row in result.get("workers") or []:
+        found.setdefault(str(row.get("agentTerminalHandle")),
+                         (str(row.get("workerState")), str(row.get("terminalState")), str(row.get("runId") or "")))
+    return found
+
+
+def state_of(handle: str) -> tuple[str, str, str] | None:
+    return (states() or {}).get(handle)
+
+
+def named(handle: str, run: str) -> bool:
+    """Whether a message of the worker's run points inside its folder; unreadable counts as yes."""
+    from nexgen_core.checks.orca_checks import _binary
+
+    binary = _binary()
+    ok, result, _said = _call(binary, "orchestration", "inbox", "--run", run, "--full", "--limit", "500") if binary else (False, {}, "")
+    said = re.sub(r"[\\/]+", "/", json.dumps(result.get("messages") or []))  # JSON doubles backslashes
+    return not ok or f"nexgen/{handle}".casefold() in said.casefold()
 
 
 def programs_of(handle: str, born: float) -> tuple[list[process_table.Entry], int]:
     """The processes that carry this worker's handle and may be closed, and how many could not be read."""
     keep, found, unread = clean_keep.load(), [], 0
     for entry in process_table.running():
-        if not entry.mine or entry.pid == os.getpid() or (entry.created or born) < born - 1:
+        # a console's own host ends with its program; ending it would end a protected one
+        if not entry.mine or entry.pid == os.getpid() or entry.name.casefold() == "conhost.exe" or (entry.created or born) < born - 1:
             continue
         environment = process_table.environment(entry.pid)
         if environment is None:
@@ -102,8 +120,11 @@ def close(entries: list[process_table.Entry]) -> list[process_table.Entry]:
     return [e for e in process_table.running() if (e.pid, e.created) in mine]
 
 
-def _writable_again(function, path, _error) -> None:
-    os.chmod(path, stat.S_IWRITE)
+def _writable_again(function, path, error) -> None:
+    """A read-only entry: only the two calls that take a path alone are tried again, never through a link."""
+    if function not in (os.unlink, os.rmdir) or os.path.islink(path):
+        raise error if isinstance(error, BaseException) else error[1]
+    os.chmod(path, os.stat(path).st_mode | stat.S_IWUSR)
     function(path)
 
 
@@ -122,15 +143,18 @@ def remove(folder: Path, tries: int = 3) -> bool:
     return False
 
 
-def finish(handle: str) -> None:
-    """Close this worker's programs and remove its folder, and write what happened."""
+def finish(handle: str, run: str = "") -> None:
+    """Close this worker's programs and remove its folder, unless its delivery points into it."""
     folder = root() / handle
     card = card_of(folder)
     programs, unread = programs_of(handle, float(card.get("born") or 0))
     left = close(programs)
+    if folder.exists() and run and not card.get("until") and named(handle, run):
+        card["until"] = (date.today() + timedelta(days=REPORT_DAYS)).isoformat()
+        atomic_write_text(folder / CARD, json.dumps(card))
     gone = not folder.exists() or (not kept(card) and remove(folder))
     say(f"{handle}: closed {len(programs) - len(left)}, still running {len(left)}, unreadable {unread}, "
-        f"folder {'removed' if gone else 'kept' if kept(card) else 'NOT removed'}")
+        f"folder {'removed' if gone else 'kept until ' + card['until'] if kept(card) else 'NOT removed'}")
 
 
 def delivered(handle: str, sleep=time.sleep) -> None:
@@ -140,7 +164,7 @@ def delivered(handle: str, sleep=time.sleep) -> None:
         return
     for _ in range(RELEASE_WAIT_SECONDS // ASK_EVERY_SECONDS):
         if state[1] == "released":
-            finish(handle)
+            finish(handle, state[2])
             return
         sleep(ASK_EVERY_SECONDS)
         state = state_of(handle)
@@ -162,15 +186,22 @@ def _owner() -> process_table.Entry | None:
 
 
 def sweep_dead(own: str) -> None:
-    """Workers that ended abruptly: only the cards under `nexgen/`, and only where Orca agrees they are over."""
+    """Workers that ended abruptly: only the cards under `nexgen/`, and Orca is asked once for all."""
     alive = {(e.pid, e.created) for e in process_table.running()}
-    for folder in root().glob("structworker_*"):
-        card = card_of(folder)
-        if folder.name == own or not card.get("owner") or (card["owner"], card.get("owner_started")) in alive:
-            continue
-        state = state_of(folder.name)
-        if state is not None and (state[0] in FINAL_STATES or state[1] == "released"):
-            finish(folder.name)
+    suspects = [(folder, card) for folder in root().glob("structworker_*")
+                if folder.name != own and not kept(card := card_of(folder))
+                and (card.get("owner"), card.get("owner_started")) not in alive]
+    listed = states() if suspects else None
+    if listed is None:
+        return
+    for folder, card in suspects:
+        state = listed.get(folder.name)
+        if state is None:  # older than the newest hundred: over once it has been still for a day
+            over = time.time() - folder.stat().st_mtime > UNLISTED_SECONDS
+        else:
+            over = state[1] == "released" or bool(card.get("owner")) and state[0] in FINAL_STATES
+        if over:
+            finish(folder.name, state[2] if state else "")
 
 
 def birth(handle: str) -> None:
@@ -188,7 +219,6 @@ def birth(handle: str) -> None:
         quoted = folder.as_posix().replace("'", "'\\''")
         with open(env_file, "a", encoding="utf-8", newline="\n") as out:
             out.writelines(f"export {name}='{quoted}'\n" for name in ("TMP", "TEMP", "TMPDIR"))
-    sweep_dead(handle)
 
 
 def stale() -> list[str]:
@@ -213,10 +243,7 @@ def main(argv: list[str]) -> int:
     if not handle.startswith("structworker_") or Path(handle).name != handle:
         return 0
     try:
-        if argv[1] == "birth":
-            birth(handle)
-        else:
-            delivered(handle)
+        {"birth": birth, "sweep": sweep_dead, "delivered": delivered}[argv[1]](handle)
     except (OSError, Unreadable) as exc:
         say(f"{handle}: nothing touched: {exc}")
     return 0
