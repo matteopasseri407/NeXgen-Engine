@@ -39,7 +39,7 @@ These commands manage servers in your private manifest; add a third-party server
 | "What did the sync set aside?" | `nexgen vault quarantine --json`; to delete one, `--delete <branch> --yes` |
 | "Use that remote for the Vault." | `nexgen config authoritative_remote <name> --dry-run --json`, then without |
 | "Set up Orca." | `nexgen orca plan --json`, then each step |
-| "Do the end-of-work cleanup." | `nexgen orca clean --json`, then `nexgen orca clean --apply --json` (workspaces and orphaned helpers; `--terminals` also closes idle terminals) |
+| "Do the end-of-work cleanup." | `nexgen orca clean --json`, then `nexgen orca clean --apply --json` (helpers and programs left running; `--terminals` also closes idle terminals; finished workspaces are Orca's own Workspace Cleanup) |
 | "Propose the team." | `nexgen team plan --json`, then `nexgen team offer --run` from a bot's chat; you press **Create** |
 | "Use the local model." | `nexgen local use <name> --json` |
 

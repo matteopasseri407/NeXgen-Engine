@@ -38,7 +38,7 @@ Senza Orca non c'è niente da confrontare. Il controllo dei bot funziona anche s
 - **Togliere** ciò che è in più, e cambiare l'agente di un bot che esiste già.
 
 Il pannello del motore non va in `orca.yaml`: `nexgen orca plan` e `nexgen doctor` dicono già quando Orca ne esegue
-uno più vecchio. I workspace finiti sono un altro comando, `nexgen orca clean`.
+uno più vecchio. I workspace finiti li toglie la Workspace Cleanup di Orca.
 
 ## Un server il cui Orca ha una sua cartella di configurazione
 

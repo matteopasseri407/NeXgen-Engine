@@ -16,7 +16,8 @@ of any engine release.
 
 ### Changed
 
-- `nexgen orca clean` also removes a workspace that is not merged yet when a branch of `origin` holds its commits right now, an agent created it and it has been left alone for 24 hours. A headless test browser with a temporary profile is now closed only by the stricter rules for programs (idle for an hour, nothing connected) instead of after ten minutes.
+- `nexgen orca clean` no longer removes workspaces: Orca's own Workspace Cleanup covers it (`--into` is gone, `clean-keep.txt` now protects programs and terminals only; pin a workspace in Orca to keep it). `nexgen orca plan` turns that cleanup's rules on after a yes and `nexgen doctor` says which are off. A test run keeps only its last failed one.
+- A headless test browser with a temporary profile is now closed only by the stricter rules for programs (idle for an hour, nothing connected) instead of after ten minutes.
 
 - Telegram add-on docs now point to Orca's built-in Telegram connector; the standalone bridge is archived.
 

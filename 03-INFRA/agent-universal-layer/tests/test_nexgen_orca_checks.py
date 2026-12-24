@@ -99,6 +99,18 @@ def test_cleanup_rules_that_are_off_or_unknown_are_a_warning(monkeypatch, reply,
     assert outcome.severity == Severity.WARN and said in outcome.message
 
 
+def test_the_keep_list_says_which_workspaces_it_no_longer_protects(monkeypatch):
+    rows = [{"path": "/w/named", "displayName": "named"}, {"path": "/w/pinned", "isPinned": True}]
+    monkeypatch.setattr(orca_checks.clean_keep, "load", lambda: ("/w", ))
+    monkeypatch.setattr(orca_checks.orca_workspaces, "workspaces", lambda _binary: rows)
+
+    [outcome] = orca_checks._keep_list("orca")
+
+    assert outcome.severity == Severity.WARN and "named" in outcome.message and "pinned" not in outcome.message
+    rows[0]["isPinned"] = True
+    assert orca_checks._keep_list("orca") == []
+
+
 def test_an_unpaired_machine_is_a_warning(tmp_path, monkeypatch):
     monkeypatch.setattr(orca_checks, "_binary", lambda: "orca")
     monkeypatch.setattr(orca_checks, "_run", lambda _b, *a: _done(
