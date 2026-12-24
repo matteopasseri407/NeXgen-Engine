@@ -92,7 +92,7 @@ def test_orca_plan_marks_done_what_orca_already_has(world, capsys, monkeypatch):
     _, out = _run(capsys, "orca", "plan", "--json")
 
     assert {k: v["status"] for k, v in _steps(out).items()} == {
-        "orca": "done", "server-secrets": "not-applicable", "panel": "done", "team": "todo",
+        "orca": "done", "server-secrets": "not-applicable", "panel": "done", "cleanup-rules": "done", "team": "todo",
         "machine-bot": "todo", "automation:machine:weekly-health-check": "done",
         "automation:machine:daily-end-of-work-cleanup": "todo"}
     assert _steps(out)["machine-bot"]["command"] == "nexgen team adopt --bot x --role machine"
@@ -295,6 +295,19 @@ def test_orca_plan_on_linux_asks_for_the_fix_when_the_server_unit_misses_the_dep
 
     step = _steps(out)["server-secrets"]
     assert step["status"] == "todo" and step["command"] == "nexgen doctor --fix" and "secrets deposit" in step["note"]
+
+
+def test_orca_plan_offers_to_turn_on_each_cleanup_rule_that_is_off_and_never_inactive(world, capsys, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    world.set(cleanup_off=["merged", "automationRuns", "inactive"])
+
+    _, out = _run(capsys, "orca", "plan", "--json")
+
+    steps = {name: step for name, step in _steps(out).items() if name.startswith("cleanup")}
+    assert sorted(steps) == ["cleanup:automation-runs", "cleanup:merged"]
+    assert steps["cleanup:merged"]["command"] == "orca workspace cleanup rules set --rule merged --on"
+    assert (steps["cleanup:merged"]["status"], steps["cleanup:merged"]["who"]) == ("todo", "person")
+    assert not any(call[:4] == ["workspace", "cleanup", "rules", "set"] for call in world.calls())
 
 
 def test_orca_plan_recognises_the_panel_by_the_id_in_its_manifest(world, capsys, monkeypatch):
