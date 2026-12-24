@@ -58,8 +58,9 @@ _SLOT = pytest.StashKey[object]()
 HOST_TEMP = {name: os.environ.get(name) for name in scratch.TEMP_VARIABLES}
 
 
-#: What a real CLI started by a test unpacks for itself: it goes with the run, it is not the test's to remove.
-TOOL_CACHES = (".bun-*", "opencode", "node-compile-cache")
+#: What a real CLI started by a test unpacks for itself, and the grooming logs the engine keeps on purpose
+#: (`groom.KEPT_LOGS`): they go with the run, they are not the test's to remove.
+TOOL_CACHES = (".bun-*", "opencode", "node-compile-cache", "vault-groom-*.log")
 
 
 def forget_dead_runs(root: Path) -> None:
