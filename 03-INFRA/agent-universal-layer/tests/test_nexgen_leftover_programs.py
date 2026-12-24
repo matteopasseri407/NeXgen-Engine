@@ -131,7 +131,8 @@ def test_a_workspace_already_removed_is_still_known_by_its_place():
     assert judged(ORPHAN, {10: (gone,)})[10][0] == "closable"
 
 
-def test_a_headless_test_browser_with_a_temporary_profile_counts_and_a_real_profile_never():
+def test_a_headless_test_browser_with_a_temporary_profile_counts_and_a_real_profile_never(monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", TEMP)  # PROFILE was built before the suite moved its temp folder
     def browser(*words):
         return proc(10, 5, "chrome", *words, name="chrome")
 
