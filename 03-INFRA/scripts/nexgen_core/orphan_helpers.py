@@ -46,7 +46,10 @@ AGENT_SCRIPT = re.compile(r"claude-code|@openai[/\\]codex|gemini-cli|opencode-ai
 #: Linux processes that take in other people's children (`comm` keeps 15 characters).
 ADOPTERS = frozenset({"systemd", "init", "orca-agents", "orca-provider-e", "orca-provider-exec"})
 #: Never listed, whatever else matches: the local model servers.
-NEVER = re.compile(r"llama[-_]server|\bollama\b|\bvllm\b|lm[-_ ]?studio|\bstrata\b|\bunsloth\b|opencode[\"']? +serve",
+NEVER = re.compile(r"llama[-_]server|\bollama\b|\bvllm\b|lm[-_ ]?studio|\bstrata\b|\bunsloth\b|opencode[\"']? +serve"
+                   # shared by everything on the computer: ending a signing agent can raise a password window
+                   r"|(?:^|[/\\])(?:gpg-agent|keyboxd|scdaemon|dirmngr|ssh-agent|adb|dockerd|containerd|com\.docker[.\w]*"
+                   r"|docker desktop)(?:\.exe)?(?=[\"' ]|$)|nexgen[-_ ]local(?:\.\w+)?[\"']? +gate\b|gate_filter\.py",
                    re.IGNORECASE)
 
 
