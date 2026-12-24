@@ -1897,50 +1897,6 @@ MESSAGES: dict[str, str] = {
     "List the steps that prepare Orca here, with their state and who runs each":
         "Elenca i passi che preparano Orca qui, con lo stato e chi li lancia",
     # --- nexgen orca clean ----------------------------------------------
-    'every commit is already in {ref} as a patch':
-        'ogni commit è già in {ref} come patch',
-    'its head is already in {ref}':
-        'la sua testa è già in {ref}',
-    'git could not compare it with {ref}':
-        'git non è riuscito a confrontarlo con {ref}',
-    '{count} commit(s) are not in {ref}':
-        '{count} commit non sono in {ref}',
-    'it has a merge commit that is not in {ref}':
-        'ha un commit di unione che non è in {ref}',
-    'not a git checkout':
-        'non è un checkout git',
-    'it is the main checkout of its repository':
-        'è il checkout principale del suo repository',
-    'it holds the {branch} branch':
-        'ha il ramo {branch}',
-    'git status failed':
-        'git status è fallito',
-    '{count} file(s) not committed':
-        '{count} file non salvati in un commit',
-    'git could not list its ignored files':
-        'git non è riuscito a elencare i file ignorati',
-    'ignored files would be lost: {names}':
-        'si perderebbero file ignorati: {names}',
-    'no integration branch to compare with (name it with --into)':
-        'nessun ramo di integrazione con cui confrontare (indicalo con --into)',
-    'a folder workspace, never removed here':
-        'è un workspace di cartella, qui non si toglie mai',
-    'the main workspace, never removed here':
-        'è il workspace principale, qui non si toglie mai',
-    'it lives on another computer: run this there':
-        'sta su un altro computer: lancia il comando lì',
-    'it is pinned':
-        'è fissato',
-    'its folder is not on this computer':
-        'la sua cartella non è su questo computer',
-    'this command is running inside it':
-        'questo comando sta girando lì dentro',
-    'its path has characters the Orca launcher cannot take: remove it from the app':
-        "il percorso ha caratteri che il comando orca non regge: toglilo dall'app",
-    'Orca no longer lists it':
-        'Orca non lo elenca più',
-    'Orca answered, but the folder is still there':
-        "Orca ha risposto, ma la cartella c'è ancora",
     "'orca {command}' did not answer: {said}":
         "'orca {command}' non ha risposto: {said}",
     "'orca {command}' returned only part of its list.":
@@ -1949,48 +1905,18 @@ MESSAGES: dict[str, str] = {
         'un worker ha ancora il suo terminale aperto lì',
     'the running processes could not be checked: {why}':
         'non è stato possibile controllare i processi in corso: {why}',
-    'running processes use its folder: {names}':
-        'processi in corso usano la sua cartella: {names}',
     "somebody used a finished worker's chat after Orca released it":
         "qualcuno ha usato la chat di un worker concluso dopo che Orca l'aveva rilasciato",
     'it is the workspace open in Orca right now':
         'è il workspace aperto in Orca in questo momento',
-    'its content is identical to commit {commit} of {ref}':
-        'il suo contenuto è identico al commit {commit} di {ref}',
     "'orca {command}' answered in a form this version cannot read.":
         "'orca {command}' ha risposto in una forma che questa versione non sa leggere.",
     'an agent is open in it':
         "c'è un agente aperto",
     'Orca cannot say what one of its terminals is running':
         'Orca non sa dire cosa gira in uno dei suoi terminali',
-    '; its {count} plain terminal(s) close with it':
-        '; con lui si chiudono {count} terminali senza agente',
-    'Orca is not installed here, so there are no workspaces to tidy.':
-        'Orca qui non è installato, quindi non ci sono workspace da ripulire.',
-    'Removed':
-        'Tolti',
-    'Orca refused':
-        'Rifiutati da Orca',
-    'Can be removed':
-        'Si possono togliere',
-    'Staying':
-        'Restano',
-    'Orca lists no workspace here.':
-        'Orca qui non elenca nessun workspace.',
     "Open Orca on this computer, then run 'nexgen orca clean' again.":
         "Apri Orca su questo computer, poi rilancia 'nexgen orca clean'.",
-    'Their branches are all still there.':
-        'I loro rami ci sono ancora tutti.',
-    'Nothing was removed. To remove those that can go: nexgen orca clean --apply':
-        'Non ho tolto niente. Per togliere quelli che si possono togliere: nexgen orca clean --apply',
-    "Read the reason of each refused entry, then run 'nexgen orca clean' again.":
-        "Leggi il motivo di ogni voce rifiutata, poi rilancia 'nexgen orca clean'.",
-    'git fetch failed, so the comparison used what was already downloaded.':
-        'git fetch è fallito, quindi il confronto ha usato quello che era già scaricato.',
-    'The integration branch to compare with (default: origin/developer, else the default branch)':
-        'Il ramo di integrazione con cui confrontare (di norma origin/developer, altrimenti il ramo predefinito)',
-    'Prepare Orca on this machine, or tidy away finished workspaces':
-        'Prepara Orca su questa macchina, o togli i workspace finiti',
     # --- nexgen update: i passi ---------------------------------------------
     "Reading the release list and its notes": "Leggo l'elenco delle versioni e le note",
     "Checking the machine before the update": "Controllo la macchina prima dell'aggiornamento",
@@ -2340,8 +2266,6 @@ MESSAGES: dict[str, str] = {
         'Aggiungi e guarda i connettori MCP',
     'Add one server to the manifest: validated, atomic, with backup':
         'Aggiungi un server al manifest: controllato, scritto in un colpo solo, con copia di sicurezza',
-    'Additional Chrome arguments or URLs':
-        'Altri argomenti o indirizzi per Chrome',
     'Allowlist every tool of this (lazy) server as read-only':
         'Ammetti ogni strumento di questo server (lazy) come sola lettura',
     'Allowlist every tool of this server as read-only':
@@ -2552,8 +2476,6 @@ MESSAGES: dict[str, str] = {
         'Guarda la squadra di bot qui e proponi quelli che mancano',
     'Publish the work saved in the Vault':
         'Pubblica il lavoro salvato nel Vault',
-    'Say which keys are missing, by name (never a value)':
-        'Dì quali chiavi mancano, per nome (mai un valore)',
     'Local models, only if you use them':
         'Modelli locali, solo se li usi',
     'Options:':
@@ -3013,18 +2935,6 @@ MESSAGES: dict[str, str] = {
         'Un solo comando da `developer` a una versione pubblicata e firmata.',
     'Governed local lane: read-only, tools chosen by the engine, receipts on the audit log.':
         'Corsia locale governata: sola lettura, strumenti scelti dal motore, ricevute nel registro di controllo.',
-    'prepare an upload to Drive (inside the vault or the repos)':
-        'prepara un caricamento su Drive (dentro il Vault o i repository)',
-    'local file to upload':
-        'file locale da caricare',
-    'name on Drive (default: the file name)':
-        'nome su Drive (predefinito: il nome del file)',
-    'destination folder id':
-        'id della cartella di destinazione',
-    'upload an approved proposal (needs --yes)':
-        'carica una proposta approvata (serve --yes)',
-    'stdio MCP server: Drive for every agent':
-        'server MCP stdio: Drive per tutti gli agenti',
     'A directory containing {manifest} is a module. Adding it registers it for THIS machine only, because a checkout exists where it exists.':
         'Una cartella che contiene {manifest} è un modulo. Aggiungerla la registra solo per QUESTA macchina, perché una copia esiste dove si trova.',
     "No skill named {names} is shipped by the engine: see the list with 'nexgen skills adopt'.":
@@ -3443,7 +3353,7 @@ MESSAGES: dict[str, str] = {
     'Plan:': 'Piano:',
     'Update cancelled. No installed files or branch were changed.': 'Aggiornamento annullato. Nessun file installato né ramo è stato cambiato.',
     'Invalid GitHub repository.': 'Repository GitHub non valido.',
-    'Realignment not verified. Check the sync-developer workflow on GitHub.': 'Riallineamento non verificato. Controlla il workflow sync-developer su GitHub.',
+    'Realignment not verified. Check gh authentication and the merge of main into developer on GitHub.': "Riallineamento non verificato. Controlla l'autenticazione gh e il merge di main in developer su GitHub.",
     'Realignment stopped. Check the merge of main into developer on GitHub.': 'Riallineamento fermato. Controlla il merge main verso developer su GitHub.',
     'The merge answer cannot be verified. Check developer on GitHub.': 'Risposta del merge non verificabile. Controlla developer su GitHub.',
     'Developer already includes main.': 'Developer include già main.',
@@ -4143,8 +4053,6 @@ MESSAGES: dict[str, str] = {
         'Sul server: lo spazio comune rifiuta le prime note di un computer. Questo lo apre per 15 minuti.',
     'On the server, right after the push.':
         "Sul server, subito dopo l'invio.",
-    "it is on this machine's keep list":
-        'è nella lista delle cose da lasciare stare di questa macchina',
     'Orphaned helpers (their session is over)':
         'Aiutanti orfani (la loro sessione è finita)',
     'closed':
@@ -4161,20 +4069,34 @@ MESSAGES: dict[str, str] = {
         'Progetti la cui cartella non esiste più (toglili tu)',
     'Idle terminals are only reported. To close them: nexgen orca clean --apply --terminals':
         'I terminali fermi vengono solo segnalati. Per chiuderli: nexgen orca clean --apply --terminals',
-    'workspaces {workspaces}, helpers {helpers}, idle terminals {terminals}, missing projects {projects}':
-        'workspace {workspaces}, aiutanti {helpers}, terminali fermi {terminals}, progetti senza cartella {projects}',
+    'Programs left running (who started them is over)':
+        'Programmi rimasti accesi (chi li ha avviati è finito)',
+    'can be closed':
+        'si può chiudere',
+    'Orca is not here to say who is in it':
+        'qui non c\u2019è Orca a dire chi ci sta dentro',
+    'something is connected to it':
+        'c\u2019è una connessione aperta',
+    'its connections could not be read':
+        'non ho potuto leggere le sue connessioni',
+    'its processor time could not be read':
+        'non ho potuto leggere il suo tempo di processore',
+    'it is working':
+        'sta lavorando',
+    'it holds something never closed here: {name}':
+        'contiene qualcosa che qui non si chiude mai: {name}',
+    'its start time could not be read':
+        'non ho potuto leggere quando è partito',
+    'started less than an hour ago':
+        'è partito da meno di un\u2019ora',
+    "'--unattended' goes with '--apply': nexgen orca clean --apply --unattended":
+        "'--unattended' va insieme a '--apply': nexgen orca clean --apply --unattended",
+    "With --apply, for an automation's precheck: silent, exit 1 when all is well, 0 when something would not close":
+        'Con --apply, come controllo di un\u2019automazione: zitto, esce 1 se va tutto bene, 0 se qualcosa non si chiude',
     'The keep list could not be read: {why}':
         'La lista delle cose da lasciare stare non si legge: {why}',
     "Fix {path}, then run 'nexgen orca clean' again.":
         "Correggi {path}, poi rilancia 'nexgen orca clean'.",
-    'Not everything could be removed.':
-        'Non è stato possibile togliere tutto.',
-    'List what was left behind after the work; --apply removes it':
-        'Elenca quello che è rimasto dopo il lavoro; --apply lo toglie',
-    'Remove the safe workspaces and close the orphaned helpers':
-        'Toglie i workspace sicuri e chiude gli aiutanti orfani',
-    'One line; exit 0 when there is something to remove, 1 when there is nothing':
-        "Una riga; esce 0 se c'è qualcosa da togliere, 1 se non c'è niente",
     'With --apply, also close the terminals idle for more than a day':
         'Con --apply, chiude anche i terminali fermi da più di un giorno',
     "No cheaper model could be told apart for this agent: it runs on the bot's own.":
@@ -4339,6 +4261,12 @@ MESSAGES: dict[str, str] = {
     "{link} does not name an existing note": "{link} non indica una nota esistente",
     "The plan reuses a note or memory reference.": "Il piano usa più volte una nota o un riferimento alla memoria.",
     "The operation limit was reached.": "È stato raggiunto il limite di operazioni.",
+    "the usage limit was reached": "il limite d'uso è stato raggiunto",
+    "The target is a bot's private memory file.": "Il bersaglio è un file privato della memoria di un bot.",
+    "The target path is outside the Vault.": "Il percorso del bersaglio è fuori dal Vault.",
+    "This fact only points to a bot's private memory file.": "Questo fatto è solo un rimando a un file privato della memoria di un bot.",
+    "The target note could not be read.": "Non è stato possibile leggere la nota di destinazione.",
+    "This fact is already in the target note.": "Questo fatto è già presente nella nota di destinazione.",
     "This note is outside the plan.": "La nota è fuori dal piano.",
     "The old link is not broken.": "Il vecchio collegamento funziona.",
     "Unsafe note path: {path}.": "Percorso della nota non consentito ({path}).",
@@ -4353,14 +4281,6 @@ MESSAGES: dict[str, str] = {
     "A Vault mirror refused the Dreaming commits.": "Una copia remota del Vault ha rifiutato i commit di Dreaming.",
     # --- Il passo notturno opzionale (nexgen_core/cli/nightly_cmds.py) ------
     "Run the optional night pass": "Esegui il passaggio notturno opzionale",
-    "Run the night pass now": "Esegui ora il passaggio notturno",
-    "The optional night pass: agent CLIs, the Orca server, a Dreaming proposal":
-        "Il passo notturno opzionale: CLI degli agenti, server Orca, una proposta di Dreaming",
-    "Turn the night pass on at 04:00 local time": "Accendi il passo notturno alle 04:00 ora locale",
-    "Turn the night pass off and remove its timer": "Spegni il passo notturno e togli il suo timer",
-    "Say whether the night pass is on and how its last run went":
-        "Dì se il passo notturno è acceso e com'è andata l'ultima corsa",
-    "Run the night pass now (the timer calls this)": "Esegui ora il passo notturno (lo chiama il timer)",
     "Look only: say what would move, change nothing": "Guarda soltanto: dì cosa si muoverebbe, non cambiare nulla",
     "Only this duty (repeatable): cli, orca, dream": "Solo questo compito (ripetibile): cli, orca, dream",
     # --- Una CLI in uso (nexgen_core/agent_cli_update.py) -------------------
@@ -4369,4 +4289,49 @@ MESSAGES: dict[str, str] = {
     "not verifiable, it updates itself at the next night": "non verificabile, si aggiorna da sé alla prossima notte",
     "Run '{command}' to put the version that worked back, then 'nexgen nightly run --only cli'.":
         "Lancia '{command}' per rimettere la versione che funzionava, poi 'nexgen nightly run --only cli'.",
+    "Orca did not say which automatic cleanup rules are on.":
+        "Orca non ha detto quali regole di pulizia automatica sono accese.",
+    "Update Orca or start it once, then run 'nexgen doctor' again.":
+        "Aggiorna Orca o avvialo una volta, poi rilancia 'nexgen doctor'.",
+    "Orca removes finished workspaces by itself.":
+        "Orca toglie da solo gli spazi finiti.",
+    "Orca's automatic cleanup is off for: {rules}.":
+        "La pulizia automatica di Orca è spenta per: {rules}.",
+    "Run 'nexgen orca plan' and turn each one on after a yes.":
+        "Lancia 'nexgen orca plan' e accendile una per una, dopo un sì.",
+    "Orca then removes by itself the finished workspaces this rule names; local files and unpushed commits keep them.":
+        "Da lì in poi Orca toglie da solo gli spazi finiti che questa regola indica; file locali e commit non spediti li trattengono.",
+    "Nothing was closed. To close those that can go: nexgen orca clean --apply":
+        "Non ho chiuso niente. Per chiudere quelli che si possono chiudere: nexgen orca clean --apply",
+    "Nothing was left running.":
+        "Non è rimasto niente di acceso.",
+    "helpers {helpers}, programs {programs}, idle terminals {terminals}, missing projects {projects}":
+        "aiutanti {helpers}, programmi {programs}, terminali fermi {terminals}, progetti mancanti {projects}",
+    "Orca is not installed here, so there are no terminals or projects to look at.":
+        "Orca non è installato qui, quindi non ci sono terminali o progetti da guardare.",
+    "Not everything could be closed.":
+        "Non si è potuto chiudere tutto.",
+    "Read the reason of each entry that would not close, then run 'nexgen orca clean' again.":
+        "Leggi il motivo di ogni voce che non si chiude, poi rilancia 'nexgen orca clean'.",
+    "List what was left running after the work; --apply closes it":
+        "Elenca ciò che il lavoro ha lasciato acceso; --apply lo chiude",
+    "Close what finished work left running":
+        "Chiude ciò che il lavoro finito ha lasciato acceso",
+    "One line; exit 0 when there is something to close, 1 when there is nothing":
+        "Una riga; esce 0 se c'è qualcosa da chiudere, 1 se non c'è niente",
+    "Prepare Orca on this machine, or close what finished work left running":
+        "Prepara Orca su questa macchina, o chiude ciò che il lavoro finito ha lasciato acceso",
+    "The keep list no longer protects workspaces from removal: {names}.":
+        "L'elenco clean-keep non protegge più gli spazi dalla rimozione: {names}.",
+    "Pin them in Orca; the list still protects programs.":
+        "Fissali in Orca; l'elenco protegge ancora i programmi.",
+    "Save reminders are off, so what Orca workers create is not removed.":
+        "I promemoria di salvataggio sono spenti: ciò che creano i worker di Orca non viene tolto.",
+    "Turn `save_reminders` back on in the permission manifest.":
+        "Riaccendi `save_reminders` nel manifest dei permessi.",
+    "Folders of finished workers are still there: {names}.":
+        "Restano cartelle di worker finiti: {names}.",
+    "The next Orca worker removes them; see worker-trace.log if they stay.":
+        "Le toglie il prossimo worker di Orca; se restano, guarda worker-trace.log.",
+    "Run the night pass now": "Esegui ora il passaggio notturno",
 }

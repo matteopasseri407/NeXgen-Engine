@@ -10,7 +10,8 @@ from __future__ import annotations
 from nexgen_core import team_adopted, team_plan
 from nexgen_core.cli import machine_out
 from nexgen_core.i18n import t
-from nexgen_core.paths import resolve_engine_root
+from nexgen_core.modules import team_pack_paths
+from nexgen_core.paths import resolve_engine_root, resolve_vault_data
 from nexgen_core.team_roles import load_team, team_dir
 
 
@@ -71,7 +72,17 @@ def _adopt(args) -> int:
     """Check the role and the bot, then record that this bot covers it."""
     if not args.bot or not args.role:
         return _fail(args, t("Say which bot covers which role."), "nexgen team adopt --bot <name or id> --role <role>")
-    known = [r.id for r in load_team(team_dir(resolve_engine_root()))]
+    vault_data = resolve_vault_data()
+    warnings: list[str] = []
+    try:
+        known = [r.id for r in load_team(team_dir(resolve_engine_root()), team_pack_paths(vault_data), warnings=warnings)]
+    except team_adopted.AdoptionError:
+        raise
+    except Exception as exc:
+        from nexgen_core.team_roles import TeamError
+        if isinstance(exc, TeamError):
+            return _fail(args, t("The role files are not valid:"), " ".join(exc.problems), 2)
+        raise
     from nexgen_core.local_bots import declared_role_ids
     known.extend(sorted(declared_role_ids() - set(known)))
     if args.role not in known:

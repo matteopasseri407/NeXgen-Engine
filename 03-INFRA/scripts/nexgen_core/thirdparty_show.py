@@ -7,7 +7,6 @@ all of it. A package has no file list to show here: it says so and points at its
 """
 from __future__ import annotations
 
-import shutil
 import tempfile
 from pathlib import Path
 
@@ -25,8 +24,8 @@ def _git_details(target: dict, pinned: str, head: str) -> tuple[list[dict], str]
     """(files with their line counts, the text of the change) between the pin and upstream, inside the skill."""
     from nexgen_core.thirdparty_guard import _clone_no_checkout, _normalized_scope, _run_git, _scope_pathspec
 
-    work = Path(tempfile.mkdtemp(prefix=".nexgen-show-"))
-    try:
+    with tempfile.TemporaryDirectory(prefix=".nexgen-show-", ignore_cleanup_errors=True) as held:
+        work = Path(held)
         if not _clone_no_checkout(str(target.get("repo")), work / "clone"):
             raise RuntimeError(t("Could not download the source to read the change."))
         clone = work / "clone"
@@ -39,8 +38,6 @@ def _git_details(target: dict, pinned: str, head: str) -> tuple[list[dict], str]
                           "removed": int(removed) if removed.isdigit() else 0})
         body = _run_git(["diff", "--no-color", "--no-renames", f"{pinned}..{head}", *scope], cwd=clone)
         return files, body.stdout
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
 
 
 def show(*, scope: str, name: str, home: Path | None = None, vault_data: Path | None = None,

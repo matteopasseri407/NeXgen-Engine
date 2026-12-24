@@ -97,7 +97,7 @@ def sync_developer(repository: str) -> int:
             **no_window_kwargs(),
         )
     except (OSError, subprocess.TimeoutExpired):
-        print(t("Realignment not verified. Check the sync-developer workflow on GitHub."), file=sys.stderr)
+        print(t("Realignment not verified. Check gh authentication and the merge of main into developer on GitHub."), file=sys.stderr)
         return 1
     if result.returncode:
         print(t("Realignment stopped. Check the merge of main into developer on GitHub."), file=sys.stderr)

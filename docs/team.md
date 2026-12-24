@@ -9,18 +9,54 @@ without you: the engine proposes a card for each bot, and the bot exists when yo
 
 | Pack | Role | What it does |
 |---|---|---|
-| core | Coordinator | The front door, on the server: routes requests and reports back. |
-| core | Developer | Code: directs workers, never publishes without a yes. |
+| core | Coordinator | The head, always on the server: keeps priorities and final technical decisions, supervises development, and cares for the Linux side and from-scratch trials. |
+| core | Developer | Second in command on the development computer: directs workers there, tries that system, and signs and publishes releases, never without a yes. |
 | core | Machine | One per computer: governs NeXgen on that computer from the phone. |
 | automations | Automations | Builds and maintains flows and scheduled automations. |
 | mail | Mail | Reads only what the rules did not settle; never replies or deletes without a yes. |
-| council | Council | Three advisers from different vendors, only on request, with the cost stated first. |
+| council | Council | Three throwaway workers, one per vendor, read-only, only on request, with the cost stated first. |
 | local | Local | Sensitive data and light jobs on the model of this computer. |
 
-The `nexgen council` command no longer exists. The `council` pack proposes three bots from different vendors, and they discuss in an Orca group chat, not in the terminal.
+## A product that ships its own team
+
+An installed product can declare its own team folder, and NeXgen proposes those roles with the same flow (`nexgen team plan/offer/adopt`). The real instructions live in the product's skills (already synced by NeXgen); the role's `soul` stays short and points to those skills.
+
+Declare the folder in the per-machine state file, `03-INFRA/agent-universal-layer/modules.state.yaml` (the same file where active modules live), under this host:
+
+```yaml
+hosts:
+  this-machine:
+    team_packs:
+      - ~/path/to/product/team
+```
+
+Each path is a folder with the same schema as `03-INFRA/agent-universal-layer/team/`:
+
+```text
+team/
+  team.yaml
+  roles/
+    <id>.yaml
+```
+
+`team.yaml` lists the role ids. Each role file uses the normal role schema. Rules for an external role:
+- `pack` is the product's own name (for example `gestionale`), never `core`.
+- `id` starts with the pack prefix `<pack>-` (for example `gestionale-coordinator`) and must not collide with a NeXgen role or another external role.
+- `soul` is short and points to the product's skills.
+- `common.yaml` is optional in the external folder.
+
+A missing folder is a warning, not a crash. A colliding id is a readable error. `nexgen team plan` reports missing skills or MCP servers on an existing bot; it does not rewrite a bot's instructions.
+
+The `nexgen council` command no longer exists. The `council` pack proposes three throwaway workers, one per vendor, read-only, only on request and with the cost stated first, not a group chat.
 
 The roles are files in `03-INFRA/agent-universal-layer/team/roles/`. Every role works the same way: it changes nothing
 outside the chat until you say so, saves durable facts to the Vault without being asked, and never puts a secret in chat.
+
+Three rules apply to every role:
+
+- **One owner per job.** A job has one bot that carries it and answers for it; the others ask that bot.
+- **Reading others' content means no administrator powers.** Bots exposed to mail, reports or pages from others run under a system user with no administration. The head has its own, separate user.
+- **A less trusted server never connects to a more trusted one.** Connecting one Orca to another allows opening terminals on it, so the connection goes only from the more trusted to the less trusted.
 
 ## Setting up a company, in order
 
@@ -42,18 +78,21 @@ outside the chat until you say so, saves durable facts to the Vault without bein
 
 ### When the work is done
 
-Ask the Machine bot for the end-of-work cleanup. `nexgen orca clean` only lists: which workspaces can go, with the proof, and why
-each other one stays. After your yes, `--apply` removes those that can go, one at a time: nobody inside (no worker, no
-agent), no running process using its folder (the line names it), nothing uncommitted, no ignored file that would be
-lost, and the content already in `origin/developer` (or the default branch), also when a commit there has exactly the
-same files, as after a branch is rebuilt as one commit. The chat of a finished worker stays listed and counts as nobody
-only when Orca released all its tasks, holds no process for it and nothing happened in it since; any other chat keeps
-the workspace, and so does the workspace open on screen. A message typed and not yet sent is invisible. It never forces, never deletes a branch,
-never stops a process that is using a workspace, and never touches the main or a folder workspace. A terminal whose shell sits in the folder is
-such a process: close it first. A process of another user, or an elevated one, cannot be seen. Orca also has an automatic cleanup in Settings → Workspace Cleanup,
-off by default. Keep at most 4 workers at once on one computer.
+Finished workspaces are removed by Orca itself (Settings → Workspace Cleanup, every hour). `nexgen orca plan` shows each
+rule that is off and, after your yes, turns it on: bot workspaces, merged, unchanged, orchestration workers, automation
+runs; `inactive` is left to you. `nexgen doctor` says which are off. `orca workspace cleanup preview` says what would go
+and why the rest stays. To keep one, pin it in Orca. For a bot's workspace Orca does not let ignored files hold it back:
+they go with the folder, while its branch stays. Keep at most 4 workers at once on one computer.
 
-The same command also clears what a finished session leaves behind, on Windows and Linux:
+Ask the Machine bot for the end-of-work cleanup. `nexgen orca clean` lists, and `--apply` closes, what a finished session
+leaves running, which Orca does not look for, on Windows, Linux and macOS:
+
+- **Programs left running**: demos, test servers, browsers with no window. One is closed only when all of this holds: it
+  was born in an Orca workspace (program, working directory or script inside it), or it is a headless test browser with
+  a profile in the temporary folder; who started it is over; it has run for an hour; it used next to no processor time
+  over five seconds; no TCP connection is open; no worker or agent is in its workspace; and nothing in its tree is an
+  agent CLI, Orca, a bot, an MCP server, a model server, a browser with a window or on the keep list. Whatever cannot be
+  read keeps it, and the line says why. macOS is read through `ps`, `lsof` and `launchctl` and has not been tried live.
 
 - **Orphaned helpers**: MCP bridges and servers, and headless browsers something was driving, from a closed list of
   command lines, running for more than 10 minutes with no agent CLI, Orca or other living program above them. On Linux
@@ -63,13 +102,17 @@ The same command also clears what a finished session leaves behind, on Windows a
 - **Terminals** with no output for more than 24 hours: only reported. `--apply --terminals` closes them.
 - **Projects** whose folder is gone: reported with Orca's own `orca project setup-delete` command, which you run.
 
-Without Orca only the helpers are listed. What must be left alone goes in `~/.config/nexgen/clean-keep.txt`, one entry
-per line: a folder, or a piece of a command line. `--check` prints one line and exits 0 when `--apply` would remove
+Without Orca only the helpers and temporary test browsers are listed or closed. What must be left alone goes in `~/.config/nexgen/clean-keep.txt`, one entry
+per line: a folder, or a piece of a command line. `--check` prints one line and exits 0 when `--apply` would close
 something, 1 when it would not; with `--terminals` idle terminals count too. `--json` works everywhere.
 
-`nexgen orca plan` proposes a **daily end-of-work cleanup** for the Machine bot: Orca runs `nexgen orca clean --check` first, so no
-model is started when there is nothing to remove, and on Claude and Codex it names their cheapest model (other agents
-keep the bot's own).
+To run the cleanup with no model, use `--apply --unattended` as an automation's precheck: it prints nothing and exits 1
+when all is well, so no run starts; when something would not close it prints it and exits 0.
+
+`nexgen orca plan` proposes a **daily end-of-work cleanup** for the Machine bot: Orca runs
+`nexgen orca clean --apply --unattended` as its check, which does the cleanup itself, so a model starts only when
+something would not close; on Claude and Codex it names their cheapest model (other agents keep the bot's own). An
+automation you already have with the old `--check` keeps working.
 
 ### The basic rounds and the reserve model
 
@@ -82,7 +125,7 @@ two rounds take the cheapest one of Claude and Codex once the bot exists.
 
 A tier may name a `reserve` on another agent. A recurring round that allows it is then proposed twice, with the same
 schedule and the same request: the main one runs only while its agent has quota, the twin on the reserve model only
-when it does not. A check the round already had still applies to both. A round marked as sensitive data (the mail
+when it does not. The quota is asked first, so only one of the two runs the round's own check. A check the round already had still applies to both. A round marked as sensitive data (the mail
 digest) never has a twin and never changes model: when its plan is out, that run is skipped.
 
 The check is `nexgen orca quota <agent>`. It reads only `orca account list --json` (session, week and month, where

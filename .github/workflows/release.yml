@@ -27,6 +27,10 @@
 #
 # Cutting a release is now one command:
 #   git tag -s vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z
+#
+# After the release, merge main back into developer manually (from an admin
+# checkout, with gh authenticated):
+#   python 03-INFRA/scripts/lane_guard.py --sync-developer matteopasseri407/NeXgen-Engine
 name: release
 
 on:

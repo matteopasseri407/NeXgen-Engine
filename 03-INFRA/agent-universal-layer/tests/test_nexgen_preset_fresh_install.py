@@ -47,6 +47,6 @@ def test_init_then_orca_plan_has_the_rules_the_reminder_and_the_basic_rounds(mac
     rounds = {name: shlex.split(step["command"]) for name, step in steps.items() if name.startswith("automation:machine:")}
     assert {name: words[words.index("--precheck") + 1] for name, words in rounds.items()} == {
         "automation:machine:weekly-health-check": "nexgen doctor --check",
-        "automation:machine:daily-end-of-work-cleanup": "nexgen orca clean --check"}
+        "automation:machine:daily-end-of-work-cleanup": "nexgen orca clean --apply --unattended"}
     # The cheap model is named once Orca can say which agent the bot runs on: the plan says it waits for the bot.
     assert all(steps[name]["status"] == "todo" and "bot to exist first" in steps[name]["note"] for name in rounds)

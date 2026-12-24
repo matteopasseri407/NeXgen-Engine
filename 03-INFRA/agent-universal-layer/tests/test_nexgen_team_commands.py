@@ -212,3 +212,45 @@ def test_a_refusal_in_json_mode_stays_machine_readable(world, capsys):
 
     first = json.loads(out)["offers"][0]
     assert code == 1 and first["status"] == "refused" and "from a bot, in chat" in first["message"]
+
+def test_plan_and_offer_include_external_pack_roles(world, capsys, tmp_path):
+    extra = tmp_path / "gestionale-team"
+    (extra / "roles").mkdir(parents=True)
+    (extra / "team.yaml").write_text("roles:\n  - gestionale-coordinator\n", encoding="utf-8")
+    (extra / "roles" / "gestionale-coordinator.yaml").write_text(
+        """id: gestionale-coordinator
+name: Gestionale Coordinator
+purpose: Coordinates gestionale work.
+lives: any
+tier: standard
+soul: |
+  Use the gestionale skills for real instructions.
+skills: [vault-save]
+mcp: [vault-library]
+spaces:
+  read: [01-NOTES]
+  write: []
+pack: gestionale
+""",
+        encoding="utf-8",
+    )
+    vault = Path(world.tmp_path) / "vault"
+    state = vault / "03-INFRA" / "agent-universal-layer" / "modules.state.yaml"
+    state.write_text(
+        "schema_version: 2\nhosts:\n  pc-1:\n    team_packs:\n      - " + str(extra).replace("\\", "/") + "\n",
+        encoding="utf-8",
+    )
+
+    code, out = _run(capsys, "team", "plan", "--json")
+
+    data = json.loads(out)
+    assert code == 0
+    ids = [r["id"] for r in data["roles"]]
+    assert "gestionale-coordinator" in ids
+    role = next(r for r in data["roles"] if r["id"] == "gestionale-coordinator")
+    assert role["pack"] == "gestionale" and role["exists"] is False
+    assert role["proposal"]["purpose"].startswith("[nexgen-role:gestionale-coordinator]")
+
+    code2, out2 = _run(capsys, "team", "offer", "--role", "gestionale-coordinator", "--json")
+    offer = json.loads(out2)["offers"][0]
+    assert code2 == 0 and offer["role"] == "gestionale-coordinator" and offer["status"] == "proposed"

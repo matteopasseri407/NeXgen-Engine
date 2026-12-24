@@ -68,6 +68,7 @@ async function turnEnded(ctx, event) {
   const settings = config();
   const sessionID = (event.data || event.properties || {}).sessionID;
   if (!settings || !settings.stateDir || !sessionID) return;
+  await import("./nexgen-worker.mjs").then((worker) => worker.workerHook(settings, true), () => {});
   const key = keyOf(sessionID);
   const kept = loadKept(settings.stateDir, key);
   if (!kept.scan || await isChild(ctx, sessionID)) return;

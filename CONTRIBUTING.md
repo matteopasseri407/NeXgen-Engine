@@ -33,6 +33,18 @@ function may exist but never grow) and the full pytest suite. It stops on the fi
 or release. For a bounded change, pass the relevant test file first and run the full command before integration. Fix
 new lint findings rather than regenerating the baseline.
 
+On a real machine that already has your own configuration, the pytest step of that command may fail because some tests
+read machine configuration and state from your home directory. In CI the home is already empty, so this does not appear.
+Run only the pytest step with a disposable home (not the whole `check_engine.py`, which also runs git and gitleaks and
+would produce other false failures without your machine's configuration):
+
+```sh
+tmp="$(mktemp -d)"
+HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.local/state" XDG_DATA_HOME="$tmp/.local/share" \
+  python -m pytest -q
+rm -rf "$tmp"
+```
+
 The gate before a push runs the tests of each unpublished `fix` commit, two commits at a time, and prints a line as each
 one is settled. A green proof is remembered outside the repository, so the next push does not run it again. Set
 `NEXGEN_GATE_JOBS` to change the number of commits judged together, and `NEXGEN_GATE_MEMORY=0` to run every proof again.
@@ -73,7 +85,7 @@ deletes the rest. On Linux the system temporary directory is already outside the
 | Where a process puts its scratch files | `nexgen_core/scratch.py`; caller is `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Host locking | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Seats for heavy test runs, low priority | `nexgen_core/heavy_slots.py`, `nexgen_core/processes.py` | `test_nexgen_heavy_slots.py`, `test_nexgen_low_priority.py` |
-| Removing finished Orca workspaces | `nexgen_core/orca_clean.py`; Orca reads in `orca_workspaces.py`; processes using a folder in `folder_users.py` | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
+| Who is inside an Orca workspace | Orca reads in `nexgen_core/orca_workspaces.py`; processes using a folder in `folder_users.py`. Removing finished workspaces is Orca's job | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
 | Source checkout version fallback | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Local CLI dispatch and lane configuration | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; commands in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | Local models: declaration, engines, one-at-a-time lock, memory | `nexgen_local/models_config.py`, `llama_cpp.py`, `strata_engine.py`, `unsloth_engine.py`, `own_config.py` (settings read from Strata and Unsloth), `model_slot.py`, `video_memory.py`; providers in `nexgen_core/mcp_render/local_providers.py`, bots in `nexgen_core/local_bots.py`, the chat adapter's pin in `nexgen_core/local_chat.py` | `test_nexgen_local_*.py` |

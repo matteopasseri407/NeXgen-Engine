@@ -46,7 +46,10 @@ AGENT_SCRIPT = re.compile(r"claude-code|@openai[/\\]codex|gemini-cli|opencode-ai
 #: Linux processes that take in other people's children (`comm` keeps 15 characters).
 ADOPTERS = frozenset({"systemd", "init", "orca-agents", "orca-provider-e", "orca-provider-exec"})
 #: Never listed, whatever else matches: the local model servers.
-NEVER = re.compile(r"llama[-_]server|\bollama\b|\bvllm\b|lm[-_ ]?studio|\bstrata\b|\bunsloth\b|opencode[\"']? +serve",
+NEVER = re.compile(r"llama[-_]server|\bollama\b|\bvllm\b|lm[-_ ]?studio|\bstrata\b|\bunsloth\b|opencode[\"']? +serve"
+                   # shared by everything on the computer: ending a signing agent can raise a password window
+                   r"|(?:^|[/\\])(?:gpg-agent|keyboxd|scdaemon|dirmngr|ssh-agent|adb|dockerd|containerd|com\.docker[.\w]*"
+                   r"|docker desktop)(?:\.exe)?(?=[\"' ]|$)|nexgen[-_ ]local(?:\.\w+)?[\"']? +gate\b|gate_filter\.py",
                    re.IGNORECASE)
 
 
@@ -135,24 +138,27 @@ def _passes(entry: Entry) -> bool:
                 or LAUNCHER_SCRIPT.search(_line(entry)))
 
 
+def parent_gone(child: Entry, parent: Entry | None, windows: bool) -> bool:
+    """Whether who started `child` is over. `parent` is the process now wearing its parent number."""
+    if windows:
+        if parent is None:
+            return True
+        if parent.created is None or child.created is None:
+            return False
+        return parent.created > child.created  # the number was given again to a younger process
+    if child.ppid <= 1:
+        return True
+    return parent is not None and bool(_names(parent) & ADOPTERS or parent.name in ADOPTERS)
+
+
 def _abandoned(entry: Entry, by_pid: dict[int, Entry], windows: bool) -> bool:
     child, seen = entry, {entry.pid}
     while True:
         parent = by_pid.get(child.ppid)
-        if windows:
-            if parent is None:
-                return True
-            if parent.created is None or child.created is None:
-                return False
-            if parent.created > child.created:  # the number was given again to a younger process
-                return True
-        else:
-            if child.ppid <= 1:
-                return True
-            if parent is None:
-                return False
-            if _names(parent) & ADOPTERS or parent.name in ADOPTERS:
-                return True
+        if parent_gone(child, parent, windows):
+            return True
+        if parent is None or (windows and (parent.created is None or child.created is None)):
+            return False
         if parent.pid in seen or _owns_a_session(parent) or not parent.argv or not _passes(parent):
             return False
         seen.add(parent.pid)
@@ -164,8 +170,16 @@ def _unit_of_its_own(entry: Entry) -> bool:
     return entry.unit.endswith(".service") and not entry.unit.startswith(("user@", "orca"))
 
 
-def tree(top: Entry, entries: list[Entry], keep: tuple[str, ...] = ()) -> list[Entry]:
-    """`top` and everything it started; a browser with a window, Orca and kept entries stay, with their own."""
+def spared(child: Entry, keep: tuple[str, ...]) -> bool:
+    """A browser with a window, Orca, a model server and kept entries are never ended with their parent."""
+    line = _line(child)
+    headed = _is_browser(child) and "--headless" not in line and "--type=" not in line
+    return headed or _is_orca(child) or bool(NEVER.search(line)) or clean_keep.covers(keep, line)
+
+
+def tree(top: Entry, entries: list[Entry], keep: tuple[str, ...] = (),
+         spare: Callable[[Entry, tuple[str, ...]], bool] = spared) -> list[Entry]:
+    """`top` and everything it started, without what `spare` leaves running (and its own)."""
     found, waiting = [top], [top]
     while waiting:
         parent = waiting.pop()
@@ -174,9 +188,7 @@ def tree(top: Entry, entries: list[Entry], keep: tuple[str, ...] = ()) -> list[E
                 continue
             if child.created is not None and parent.created is not None and child.created < parent.created:
                 continue  # an older process only wears a reused parent number
-            line = _line(child)
-            headed = _is_browser(child) and "--headless" not in line and "--type=" not in line
-            if headed or _is_orca(child) or NEVER.search(line) or clean_keep.covers(keep, line):
+            if spare(child, keep):
                 continue
             found.append(child)
             waiting.append(child)

@@ -7,6 +7,8 @@ Controlla le note cambiate e, a rotazione, un gruppo di note vecchie, dieci per 
 Ripara i collegamenti con una destinazione certa prima di consultare il modello.
 Per ogni fatto candidato cerca i passaggi pertinenti in un massimo di tre note simili del Vault.
 Il modello giudica il fatto nel merito e propone di aggiungerlo a una nota esistente, creare una nota per un argomento nuovo oppure lasciarlo com'è.
+Senza il modello, Dreaming rifiuta una proposta che punta alla memoria di un bot o a un percorso fuori dal Vault, che contiene solo un rimando a un file privato di memoria o che ripete un fatto già presente nella nota di destinazione; il diario scrive il motivo.
+Quando il modello fallisce, il diario tiene il codice di uscita e una coda corta e ripulita del testo d'errore, e dice in parole semplici se è finito il limite d'uso.
 Le righe identiche compaiono una volta sola con l'elenco degli autori.
 La memoria dei bot è in sola lettura. Dreaming copia i fatti approvati nel Vault e lascia gli originali al loro posto.
 Le cartelle e le etichette sensibili sono escluse dalla richiesta al modello.

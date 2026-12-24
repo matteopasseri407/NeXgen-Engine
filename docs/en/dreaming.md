@@ -6,6 +6,8 @@ Dreaming reviews shared Vault notes and bot memory. It starts with changed notes
 Dreaming repairs unambiguous wikilinks before consulting the model.
 For each memory candidate, it supplies the relevant passages from up to three similar Vault notes.
 The model compares the fact with what is already saved and proposes adding it to a note, creating a note for a new topic, or leaving it alone.
+Without the model, Dreaming refuses a proposal that points to bot memory or outside the Vault, that only points to a private bot memory file, or that repeats a fact already in the destination note; the diary records the reason.
+When the model fails, the diary keeps the exit code and a short, redacted tail of the error text, and says in plain words when the usage limit was reached.
 Identical rows appear once with all their authors.
 Bot memory is read-only. Dreaming copies approved facts into the Vault and leaves the originals in place.
 The engine excludes sensitive folders and tags before constructing the prompt.

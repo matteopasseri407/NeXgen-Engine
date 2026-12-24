@@ -1,4 +1,4 @@
-"""`nexgen orca clean` beyond the workspaces: helpers, idle terminals, missing projects, `--check`.
+"""`nexgen orca clean` on helpers, idle terminals, missing projects, `--check`.
 
 Orca is the pretend one of `test_nexgen_orca_clean` and the processes are a table the test
 writes: closing is replaced, so nothing on this computer is ever signalled.
@@ -14,7 +14,7 @@ import pytest
 from nexgen_core import clean_keep, orphan_helpers, process_table
 from nexgen_core.cli import main
 from nexgen_core.process_table import Entry
-from test_nexgen_orca_clean import _by_name, _clean, world  # noqa: F401  (the fixture)
+from test_nexgen_orca_clean import _clean, world  # noqa: F401  (the fixture)
 
 HOUR_MS = 3_600_000
 
@@ -54,11 +54,11 @@ def test_the_listing_names_all_four_and_changes_nothing(world, capsys, monkeypat
     code, answer = _clean(capsys)
 
     assert code == 0 and answer["changed"] is False
-    assert _by_name(answer)["shell"][0] == "removable"
+    assert "workspaces" not in answer
     assert [h["pid"] for h in answer["helpers"]] == [41_001]
     assert [(x["handle"], x["hours"]) for x in answer["terminals"]] == [("term_old", 30)]
     assert [p["command"] for p in answer["projects"]] == ['orca project setup-delete --setup "p::gone"']
-    assert closed == [] and world.calls("terminal", "close") == [] and world.removed() == []
+    assert closed == [] and world.calls("terminal", "close") == [] and world.calls("worktree", "rm") == []
 
 
 def test_apply_closes_helpers_but_a_terminal_only_when_asked(world, capsys, monkeypatch):
@@ -68,7 +68,7 @@ def test_apply_closes_helpers_but_a_terminal_only_when_asked(world, capsys, monk
     code, answer = _clean(capsys, "--apply")
 
     assert code == 0 and closed == [41_001] and answer["helpers"][0]["verdict"] == "closed"
-    assert world.removed() == ["shell"] and world.calls("terminal", "close") == []
+    assert world.calls("worktree", "rm") == [] and world.calls("terminal", "close") == []
     assert world.calls("project", "setup-delete") == []
 
 
@@ -84,7 +84,7 @@ def test_apply_with_terminals_closes_the_idle_one_only(world, capsys):
 
 def test_check_exits_0_only_when_apply_would_remove_something(world, capsys, monkeypatch):
     assert main(["orca", "clean", "--check"]) == 1
-    assert capsys.readouterr().out == "workspaces 0, helpers 0, idle terminals 0, missing projects 0\n"
+    assert capsys.readouterr().out == "helpers 0, programs 0, idle terminals 0, missing projects 0\n"
 
     _orphan_bridge(monkeypatch)
     assert main(["orca", "clean", "--check", "--json"]) == 0
@@ -105,7 +105,7 @@ def test_check_cannot_be_asked_together_with_apply(world):
         main(["orca", "clean", "--check", "--apply"])
 
 
-def test_the_keep_list_holds_back_workspace_helper_terminal_and_project(world, capsys, monkeypatch):
+def test_the_keep_list_holds_back_helper_terminal_and_project(world, capsys, monkeypatch):
     closed = _orphan_bridge(monkeypatch)
     _leftovers(world)
     keep = clean_keep.keep_file()
@@ -116,9 +116,9 @@ def test_the_keep_list_holds_back_workspace_helper_terminal_and_project(world, c
     code, answer = _clean(capsys, "--apply", "--terminals")
 
     assert code == 0 and answer["changed"] is False
-    assert _by_name(answer)["shell"] == ("keep", "it is on this machine's keep list")
+    assert "workspaces" not in answer
     assert answer["helpers"] == answer["terminals"] == answer["projects"] == []
-    assert closed == [] and world.removed() == [] and world.calls("terminal", "close") == []
+    assert closed == [] and world.calls("worktree", "rm") == [] and world.calls("terminal", "close") == []
 
 
 def test_without_orca_the_helpers_are_still_listed_and_its_sections_are_silent(world, capsys, monkeypatch):

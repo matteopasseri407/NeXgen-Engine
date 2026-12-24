@@ -66,6 +66,20 @@ def windows_table() -> list[Entry]:
             for pid, ppid, exe, argv, created in rows]
 
 
+def environment(pid: int) -> dict[str, str] | None:
+    """A process's environment, or None when it cannot be read."""
+    try:
+        if os.name == "nt":
+            from nexgen_core import folder_users_windows
+
+            words = folder_users_windows.environment(pid)
+        else:
+            words = Path(f"/proc/{pid}/environ").read_bytes().decode("utf-8", "replace").split("\0")
+    except OSError:  # nexgen: allow reason="unreadable is its own answer: the caller leaves it alone and counts it"
+        return None
+    return None if words is None else dict(word.split("=", 1) for word in words if "=" in word[1:])
+
+
 def running() -> list[Entry]:
     """This computer's processes, proven readable by finding this one with its parent."""
     if os.name == "nt":

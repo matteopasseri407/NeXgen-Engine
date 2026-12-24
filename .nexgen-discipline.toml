@@ -146,4 +146,6 @@ test_removal_ok = [
   "03-INFRA/agent-universal-layer/tests/test_nexgen_command_display.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_claude_plugin.py",
   "03-INFRA/agent-universal-layer/tests/test_nexgen_skill_names.py",
+  # Matteo, 2026-12-24: «nel nexgen metti SOLO quello che non copre già orca». Removing workspaces went with its tests.
+  "03-INFRA/agent-universal-layer/tests/test_nexgen_orca_clean.py",
 ]

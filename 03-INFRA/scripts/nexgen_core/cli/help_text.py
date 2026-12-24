@@ -60,7 +60,7 @@ def person_groups() -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
         )),
         (t("Team and Orca"), (
             ("team plan | team offer", t("See the team of bots here, and propose the missing ones")),
-            ("orca plan | orca clean", t("Prepare Orca on this machine, or tidy away finished workspaces")),
+            ("orca plan | orca clean", t("Prepare Orca on this machine, or close what finished work left running")),
         )),
         (t("Vault and keys"), (
             ("vault push", t("Publish the work saved in the Vault")),

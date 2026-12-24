@@ -10,6 +10,7 @@ without moving anything that is not ours. Each adapter owns where its CLI keeps 
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,8 +23,9 @@ LEDGER_NAME = "nexgen-save-ledger.mjs"
 DUE_NAME = "nexgen-save-due.mjs"
 RESUME_NAME = "nexgen-save-resume.mjs"
 SESSION_NAME = "nexgen-save-session.mjs"
+WORKER_NAME = "nexgen-worker.mjs"
 #: The files a CLI needs for the reminder script to run: it imports the log reader, the register and the rule beside it.
-REMINDER_SOURCES = (SCRIPT_NAME, SCAN_NAME, LEDGER_NAME, DUE_NAME, RESUME_NAME, SESSION_NAME)
+REMINDER_SOURCES = (SCRIPT_NAME, SCAN_NAME, LEDGER_NAME, DUE_NAME, RESUME_NAME, SESSION_NAME, WORKER_NAME)
 CONFIG_NAME = "nexgen-save-reminder.config.json"
 CHECKPOINT_NAME = "claude-vault-checkpoint.mjs"
 BRIEFING_NAME = "vault-briefing.txt"
@@ -80,10 +82,18 @@ def hook_texts() -> dict[str, str]:
     }
 
 
+def _worker_command() -> list[str]:
+    """The engine's Python and the program the worker hook starts; `pythonw`, where it exists, has no console."""
+    windowless = Path(sys.executable).with_name("pythonw.exe")
+    python = windowless if windowless.is_file() else Path(sys.executable)
+    return [str(python), str(Path(__file__).with_name("worker_trace.py"))]
+
+
 def config_text(settings: ReminderSettings, state_dir: Path) -> str:
     """The sidecar the hooks read on every call: switch, threshold, where they keep their marks, what they say."""
     config = {
         "enabled": settings.enabled, "threshold": settings.threshold, "stateDir": str(state_dir), "texts": hook_texts(),
+        "worker": _worker_command(),
     }
     return json.dumps(config, indent=2) + "\n"
 

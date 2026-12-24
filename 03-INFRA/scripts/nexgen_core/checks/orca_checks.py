@@ -17,12 +17,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nexgen_core import orca_panel
+from nexgen_core import clean_keep, orca_panel, orca_workspaces, worker_trace
 from nexgen_core.checks.instruction_limits_checks import INSTRUCTION_READERS
+from nexgen_core.folder_users import Unreadable
 from nexgen_core.i18n import t
 from nexgen_core.paths import mcp_manifest, resolve_engine_root
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.report import CheckOutcome, Severity
+from nexgen_core.save_reminders import read_settings
 
 COMMAND_TIMEOUT_SECONDS = 5  #: a reporting command; anything slower is a hang
 
@@ -269,6 +271,66 @@ def _panel(binary: str) -> list[CheckOutcome]:
                   t("Run it yourself, Orca may ask you to approve it: {command}", command=panel.command))]
 
 
+#: Orca's automatic cleanup rules NeXgen wants on, and their keys in its reply. `inactive` stays the person's choice.
+CLEANUP_RULES = {"bot-workspaces": "botWorkspaces", "merged": "merged", "unchanged": "unchanged",
+                 "orchestration-workers": "orchestrationWorkers", "automation-runs": "automationRuns"}
+
+
+def cleanup_rules_off(binary: str) -> list[str] | None:
+    """The wanted cleanup rules that are off here, or None when this Orca cannot say."""
+    result = _json(binary, "workspace", "cleanup", "rules", "--json")
+    rules = {name: result.get(key) for name, key in CLEANUP_RULES.items()} if result else {}
+    if not rules or not all(isinstance(rule, dict) for rule in rules.values()):
+        return None
+    return [name for name, rule in rules.items() if rule.get("enabled") is not True]
+
+
+def _cleanup(binary: str) -> CheckOutcome:
+    """Whether Orca removes finished workspaces by itself."""
+    off = cleanup_rules_off(binary)
+    if off is None:
+        return _line("orca.cleanup", False, t("Orca did not say which automatic cleanup rules are on."),
+                     t("Update Orca or start it once, then run 'nexgen doctor' again."))
+    if not off:
+        return _line("orca.cleanup", True, t("Orca removes finished workspaces by itself."))
+    return _line("orca.cleanup", False, t("Orca's automatic cleanup is off for: {rules}.", rules=", ".join(off)),
+                 t("Run 'nexgen orca plan' and turn each one on after a yes."))
+
+
+def _keep_list(binary: str) -> list[CheckOutcome]:
+    """The workspaces the keep list names and Orca does not pin: the list protects programs, not them."""
+    try:
+        keep = clean_keep.load()
+        rows = orca_workspaces.workspaces(binary) if keep else []
+    except (OSError, orca_workspaces.OrcaSilent):  # nexgen: allow reason="both are reported by the lines that read them"
+        return []
+    named = [str(row.get("displayName") or row["path"]) for row in rows
+             if row.get("path") and not (row.get("isPinned") or row.get("isMainWorktree") or row.get("botHome"))
+             and clean_keep.covers(keep, str(row["path"]))]
+    if not named:
+        return []
+    return [_line("orca.keep_list", False,
+                  t("The keep list no longer protects workspaces from removal: {names}.", names=", ".join(named[:5])),
+                  t("Pin them in Orca; the list still protects programs."))]
+
+
+def _workers(settings_on: bool) -> list[CheckOutcome]:
+    """Silent when what Orca's workers create goes with them."""
+    if not settings_on:
+        return [_line("orca.worker_traces", False,
+                      t("Save reminders are off, so what Orca workers create is not removed."),
+                      t("Turn `save_reminders` back on in the permission manifest."))]
+    try:
+        left = worker_trace.stale()
+    except (OSError, Unreadable):  # nexgen: allow reason="a system that cannot list processes is reported by the program checks"
+        return []
+    if not left:
+        return []
+    return [_line("orca.worker_traces", False,
+                  t("Folders of finished workers are still there: {names}.", names=", ".join(left[:3])),
+                  t("The next Orca worker removes them; see worker-trace.log if they stay."))]
+
+
 def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
     """The facts about Orca, or one silent OK when Orca is not installed at all."""
     binary = _binary()
@@ -277,4 +339,6 @@ def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
     if binary is None or match is None:
         return [_line("orca.cli", True, t("Orca is not installed here, so there is nothing to compare with it."))]
     return [_line("orca.cli", True, t("Orca {version} answers its CLI.", version=match.group(1))),
-            _paired(binary), _duplicates(binary, vault_data), *_instruction_copies(home), *_panel(binary)]
+            _paired(binary), _duplicates(binary, vault_data), _cleanup(binary), *_keep_list(binary),
+            *_workers(read_settings(vault_data).enabled),
+            *_instruction_copies(home), *_panel(binary)]

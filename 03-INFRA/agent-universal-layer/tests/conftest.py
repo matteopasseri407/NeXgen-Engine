@@ -6,6 +6,7 @@ that exercise an override set their own temporary value explicitly.
 """
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import importlib.util
 import os
@@ -14,6 +15,7 @@ import site
 import stat
 import subprocess
 import sys
+import tempfile
 import uuid
 import warnings
 from dataclasses import dataclass
@@ -35,7 +37,7 @@ REAL_SCRIPTS = REAL_VAULT / "03-INFRA" / "scripts"
 if str(REAL_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(REAL_SCRIPTS))
 
-from nexgen_core import heavy_slots, scratch  # noqa: E402 - the engine has to be importable before its tests run
+from nexgen_core import heavy_slots, process_table, scratch  # noqa: E402 - the engine has to be importable before its tests run
 
 #: pytest's temporary trees move outside the home on Windows, before the first
 #: `tmp_path` exists. The gateway watches the home with one recursive handle, and
@@ -52,11 +54,54 @@ SLOT_DIR = heavy_slots.slot_dir()
 _SLOT = pytest.StashKey[object]()
 
 
+#: The temporary folder as this machine gave it, before the suite moves its own inside pytest's.
+HOST_TEMP = {name: os.environ.get(name) for name in scratch.TEMP_VARIABLES}
+
+
+#: What a real CLI started by a test unpacks for itself, and the grooming logs the engine keeps on purpose
+#: (`groom.KEPT_LOGS`): they go with the run, they are not the test's to remove.
+TOOL_CACHES = (".bun-*", "opencode", "node-compile-cache", "vault-groom-*.log")
+
+
+def forget_dead_runs(root: Path) -> None:
+    """Unlock the folders of killed runs, so that pytest removes them now and not after three days."""
+    try:
+        alive = {entry.pid for entry in process_table.running()}
+    except process_table.Unreadable:  # nexgen: allow reason="unproven dead means the folder waits for pytest's own expiry"
+        return
+    for lock in root.glob("pytest-*/.lock"):
+        try:
+            if int(lock.read_text()) not in alive:
+                lock.unlink()
+        except (OSError, ValueError):  # nexgen: allow reason="another run removed it, or it is still being written"
+            continue
+
+
+@pytest.fixture(scope="session", autouse=True)
+def nothing_left_in_temp(tmp_path_factory):
+    """Every temporary file of the run goes to one folder, which has to be empty when the run ends."""
+    own = tmp_path_factory.mktemp("system-temp")
+    with pytest.MonkeyPatch.context() as patch:
+        for name in scratch.TEMP_VARIABLES:
+            patch.setenv(name, str(own))
+        patch.setattr(tempfile, "tempdir", None)
+        yield own
+    left = sorted(entry.name for entry in own.iterdir()
+                  if not any(fnmatch.fnmatch(entry.name, cache) for cache in TOOL_CACHES))
+    assert not left, f"the tests left these in the temporary folder: {left[:20]}"
+
+
+# A run inside an Orca worker must not have the hooks under test treat it as one.
+os.environ.pop("ORCA_TERMINAL_HANDLE", None)
+
+
 def pytest_sessionstart(session: pytest.Session) -> None:
     """One seat per run: the xdist controller takes it, its workers and a collect-only run do not."""
     config = session.config
     if hasattr(config, "workerinput") or config.option.collectonly:
         return
+    temproot = Path(os.environ.get(scratch.PYTEST_TEMPROOT_VAR) or tempfile.gettempdir())
+    forget_dead_runs(temproot / f"pytest-of-{scratch.user_tag()}")
     reporter = config.pluginmanager.get_plugin("terminalreporter")
 
     def say(line: str) -> None:

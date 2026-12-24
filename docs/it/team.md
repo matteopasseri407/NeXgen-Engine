@@ -9,19 +9,55 @@ di te: il motore propone una scheda per ogni bot, e il bot esiste quando premi *
 
 | Pacchetto | Ruolo | Cosa fa |
 |---|---|---|
-| core | Coordinator | La porta d'ingresso, sul server: smista le richieste e riporta. |
-| core | Developer | Il codice: dirige i worker, non pubblica mai senza un sì. |
+| core | Coordinator | Il capo, sempre acceso sul server: tiene le priorità e le decisioni tecniche finali, supervisiona lo sviluppo e cura la parte Linux e le prove da zero. |
+| core | Developer | Il secondo sul computer di sviluppo: dirige i worker lì, prova su quel sistema e firma e pubblica i rilasci, mai senza un sì. |
 | core | Machine | Uno per computer: governa NeXgen su quel computer dal telefono. |
 | automations | Automations | Costruisce e mantiene flussi e automazioni programmate. |
 | mail | Mail | Legge solo ciò che le regole non hanno risolto; non risponde né cancella senza un sì. |
-| council | Council | Tre consiglieri di fornitori diversi, solo su richiesta, con il costo detto prima. |
+| council | Council | Tre worker usa e getta, uno per fornitore, in sola lettura, solo su richiesta, con il costo detto prima. |
 | local | Local | Dati delicati e lavori leggeri sul modello di questo computer. |
 
-Il comando `nexgen council` non esiste più. Il pacchetto `council` propone tre bot di fornitori diversi, e discutono in una chat di gruppo di Orca, non nel terminale.
+## Un prodotto che porta la sua squadra
+
+Un prodotto installato puo' dichiarare una sua cartella di squadra, e NeXgen propone quei ruoli con lo stesso flusso (`nexgen team plan/offer/adopt`). Le istruzioni vere stanno nelle skill del prodotto (gia' sincronizzate da NeXgen); il campo `soul` del ruolo resta breve e rimanda a quelle skill.
+
+Si dichiara la cartella nel file di stato di questa macchina, `03-INFRA/agent-universal-layer/modules.state.yaml` (lo stesso dove stanno i moduli attivi), sotto questo host:
+
+```yaml
+hosts:
+  questo-computer:
+    team_packs:
+      - ~/percorso/del/prodotto/team
+```
+
+Ogni percorso e' una cartella con lo stesso schema di `03-INFRA/agent-universal-layer/team/`:
+
+```text
+team/
+  team.yaml
+  roles/
+    <id>.yaml
+```
+
+`team.yaml` elenca gli id dei ruoli. Ogni file ruolo usa lo schema normale. Regole per un ruolo esterno:
+- `pack` e' il nome del prodotto (per esempio `gestionale`), mai `core`.
+- `id` inizia con il prefisso del pacchetto `<pack>-` (per esempio `gestionale-coordinator`) e non deve collidere con un ruolo di NeXgen ne' con un altro ruolo esterno.
+- `soul` e' breve e rimanda alle skill del prodotto.
+- `common.yaml` e' facoltativo nella cartella esterna.
+
+Una cartella mancante e' un avviso, non un crash. Una collisione di id e' un errore leggibile. `nexgen team plan` segnala le skill o i server MCP mancanti su un bot esistente; non riscrive le istruzioni del bot.
+
+Il comando `nexgen council` non esiste più. Il pacchetto `council` propone tre worker usa e getta, uno per fornitore, in sola lettura, solo su richiesta e con il costo detto prima, non una chat di gruppo.
 
 I ruoli sono file in `03-INFRA/agent-universal-layer/team/roles/`. Ogni ruolo lavora allo stesso modo: non cambia niente
 fuori dalla chat finché non lo dici, salva nel Vault i fatti durevoli senza che glielo si chieda, e non mette mai un
 segreto in chat.
+
+Tre regole valgono per ogni ruolo:
+
+- **Un solo responsabile per lavoro.** Un lavoro ha un solo bot che lo porta e risponde; gli altri chiedono a lui.
+- **Chi legge contenuti di estranei non ha poteri da amministratore.** I bot esposti a posta, segnalazioni o pagine di terzi girano sotto un utente di sistema senza amministrazione. Il capo ha un utente suo, separato.
+- **Un server meno fidato non si collega mai a uno più fidato.** Collegare un Orca a un altro permette di aprire terminali su quello, quindi il collegamento va solo dal più fidato verso il meno fidato.
 
 ## Mettere su un'azienda, in ordine
 
@@ -43,20 +79,22 @@ segreto in chat.
 
 ### A lavoro finito
 
-Chiedi al bot Machine di ripulire a fine lavoro. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
-prova, e perché ognuno degli altri resta. Dopo il tuo sì, `--apply` toglie quelli che si possono togliere, uno alla
-volta: nessuno dentro (nessun worker, nessun agente), nessun processo in corso che usi la cartella (la riga lo nomina), niente fuori dai commit, nessun file
-ignorato che andrebbe perso, e il contenuto già in `origin/developer` (o nel ramo predefinito), anche quando un commit lì
-ha esattamente gli stessi file, come dopo un ramo ricomposto in un commit solo. La chat di un worker concluso resta
-elencata e conta come nessuno solo se Orca ha rilasciato tutti i suoi compiti, non tiene un processo per lei e da allora
-non vi è successo niente; ogni altra chat trattiene il workspace, e così quello aperto sullo schermo. Un messaggio
-scritto e non ancora inviato non si vede. Non forza mai, non
-cancella rami, non ferma processi che usano un workspace e non tocca il workspace principale né quelli di cartella. Un terminale con la shell
-dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un altro utente, o con privilegi elevati, non
-si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
-su un computer.
+Gli spazi finiti li toglie Orca da sé (Impostazioni → Workspace Cleanup, ogni ora). `nexgen orca plan` mostra ogni regola
+spenta e, dopo il tuo sì, la accende: spazi dei bot, uniti, senza modifiche, dei worker di orchestrazione, delle
+automazioni; `inactive` resta a te. `nexgen doctor` dice quali sono spente. `orca workspace cleanup preview` dice che cosa
+andrebbe via e perché il resto resta. Per tenerne uno, fissalo in Orca. Negli spazi di un bot Orca non si ferma per i file
+ignorati: vanno via con la cartella, mentre il ramo resta. Tieni al massimo 4 worker insieme su un computer.
 
-Lo stesso comando toglie anche quello che una sessione finita lascia indietro, su Windows e Linux:
+Chiedi al bot Machine di ripulire a fine lavoro. `nexgen orca clean` elenca, e `--apply` chiude, quello che una sessione
+finita lascia acceso, e che Orca non cerca, su Windows, Linux e macOS:
+
+- **Programmi rimasti accesi**: demo, server di prova, browser senza finestra. Se ne chiude uno solo se vale tutto questo:
+  è nato in un workspace di Orca (programma, cartella di lavoro o script lì dentro), o è un browser di prova senza testa
+  con il profilo nella cartella temporanea; chi l'ha avviato è finito; è acceso da un'ora; in cinque secondi ha usato
+  quasi nulla di processore; non ha connessioni TCP aperte; nel suo workspace non c'è un worker né un agente; e nel suo
+  albero non c'è una CLI agente, Orca, un bot, un server MCP, un server di modelli, un browser con finestra o qualcosa
+  della lista da lasciare stare. Quello che non si riesce a leggere lo tiene acceso, e la riga dice perché. macOS si
+  legge con `ps`, `lsof` e `launchctl` e non è stato provato dal vivo.
 
 - **Aiutanti orfani**: ponti e server MCP, e browser senza testa che qualcosa stava pilotando, da un elenco chiuso di
   righe di comando, vivi da più di 10 minuti e senza sopra una CLI agente, Orca o un altro programma vivo. Su Linux il
@@ -66,13 +104,18 @@ Lo stesso comando toglie anche quello che una sessione finita lascia indietro, s
 - **Terminali** senza output da più di 24 ore: solo segnalati. `--apply --terminals` li chiude.
 - **Progetti** la cui cartella non esiste più: segnalati con il comando di Orca `orca project setup-delete`, che lanci tu.
 
-Senza Orca si elencano solo gli aiutanti. Quello che va lasciato stare si scrive in `~/.config/nexgen/clean-keep.txt`,
+Senza Orca si elencano e chiudono solo gli aiutanti e i browser di prova temporanei. Quello che va lasciato stare si scrive in `~/.config/nexgen/clean-keep.txt`,
 una voce per riga: una cartella, o un pezzo di riga di comando. `--check` stampa una riga ed esce 0 se `--apply`
-toglierebbe qualcosa, 1 se no; con `--terminals` contano anche i terminali fermi. `--json` vale ovunque.
+chiuderebbe qualcosa, 1 se no; con `--terminals` contano anche i terminali fermi. `--json` vale ovunque.
 
-`nexgen orca plan` propone per il bot Machine la **pulizia di fine lavoro quotidiana**: Orca lancia prima
-`nexgen orca clean --check`, così nessun modello parte se non c'è niente da togliere, e su Claude e Codex indica il loro
-modello più economico (gli altri agenti restano su quello del bot).
+Per fare la pulizia senza modello, usa `--apply --unattended` come controllo di un'automazione: non stampa niente ed
+esce 1 quando va tutto bene, così non parte nessuna esecuzione; se qualcosa non si chiude  lo stampa ed
+esce 0.
+
+`nexgen orca plan` propone per il bot Machine la **pulizia di fine lavoro quotidiana**: Orca lancia come controllo
+`nexgen orca clean --apply --unattended`, che fa già la pulizia, così un modello parte solo quando qualcosa non si
+chiude; su Claude e Codex indica il loro modello più economico (gli altri agenti restano su quello del bot).
+Un'automazione che hai già con il vecchio `--check` continua a funzionare.
 
 ### Le automazioni di base e il modello di riserva
 
@@ -86,6 +129,7 @@ automazioni prendono quello più economico di Claude e Codex quando il bot esist
 Un gradino può indicare una `reserve` su un altro agente. Un'automazione ricorrente che la ammette viene allora
 proposta due volte, con lo stesso orario e lo stesso testo: la principale gira solo finché il suo agente ha quota, la
 gemella sul modello di riserva solo quando non ne ha. Un controllo che l'automazione aveva già vale per entrambe.
+La quota si chiede per prima, così solo una delle due esegue il controllo dell'automazione.
 Un'automazione marcata come dati delicati (il riepilogo della posta) non ha mai una gemella e non cambia modello: se il
 suo piano è finito, quel giro salta.
 

@@ -162,8 +162,8 @@ _BELOW_NORMAL, _IDLE = 0x00004000, 0x00000040
 _POSIX_NICENESS = 10
 
 
-def lower_priority() -> bool:
-    """Put this process below normal priority, so heavy work leaves the computer usable.
+def lower_priority(pid: int = 0) -> bool:
+    """Put this process, or `pid`, below normal priority, so heavy work leaves the computer usable.
 
     Children inherit it: Windows hands a below-normal class down to what a process starts,
     POSIX hands down the niceness. Skipped in CI and when `NEXGEN_LOW_PRIORITY=0`. False
@@ -174,7 +174,10 @@ def lower_priority() -> bool:
         return False
     try:
         if os.name != "nt":
-            os.nice(max(0, _POSIX_NICENESS - os.nice(0)))  # relative: a nested run must not sink further
+            if pid:
+                os.setpriority(os.PRIO_PROCESS, pid, max(_POSIX_NICENESS, os.getpriority(os.PRIO_PROCESS, pid)))
+            else:
+                os.nice(max(0, _POSIX_NICENESS - os.nice(0)))  # relative: a nested run must not sink further
             return True
         import ctypes
         from ctypes import wintypes
@@ -183,10 +186,16 @@ def lower_priority() -> bool:
         kernel32.GetCurrentProcess.restype = wintypes.HANDLE
         kernel32.GetPriorityClass.argtypes = [wintypes.HANDLE]
         kernel32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-        process = kernel32.GetCurrentProcess()
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        # query limited and set information; our own handle needs neither opening nor closing
+        process = kernel32.OpenProcess(0x1200, False, pid) if pid else kernel32.GetCurrentProcess()
         if kernel32.GetPriorityClass(process) == _IDLE:
             return False  # already lower than what is asked for
-        return bool(kernel32.SetPriorityClass(process, _BELOW_NORMAL))
+        done = bool(kernel32.SetPriorityClass(process, _BELOW_NORMAL))
+        if pid:
+            kernel32.CloseHandle(process)
+        return done
     except (OSError, AttributeError):  # nexgen: allow reason="a system that refuses leaves the work at normal priority"
         return False
 

@@ -35,6 +35,6 @@ beside the MCP manifest, and "Model team" in `99-INDEX/USER-PROFILE.md`.
 9. **Local models** serve offline, private or tiny mechanical work. Run `nexgen local status` first
    (`docs/local-models.md`, `03-INFRA/agent-universal-layer/instructions/LOCAL-WORKER.md`).
 10. **End-of-work cleanup,** without being asked: `nexgen orca clean`, then `--apply`; say what stayed and why, and
-    save to the Vault what stays true. Orca's own automatic cleanup (Settings → Workspace Cleanup) is off by default.
+    save to the Vault what stays true. Finished workspaces are Orca's Workspace Cleanup: `nexgen doctor` says if a rule is off.
 
 Routing detail: `03-INFRA/agent-orchestration-protocol.md`, `03-INFRA/model-routing-cost-strategy.md`.

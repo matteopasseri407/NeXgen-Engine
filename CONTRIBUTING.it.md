@@ -34,6 +34,19 @@ fallisce e non invoca mai sync o release. Per un cambiamento circoscritto, passa
 esegui il comando completo prima dell'integrazione. Correggi i nuovi rilievi del linter invece di rigenerare la
 baseline.
 
+Su una macchina reale, con la tua configurazione già presente, il passo dei test (pytest) di quel comando può fallire
+perché alcuni test leggono configurazione e stato della macchina dalla tua cartella personale. In automatico (CI) la
+cartella personale è già vuota, quindi il problema non compare. Lancia solo il passo dei test con una cartella personale
+usa-e-getta (non l'intero `check_engine.py`, che esegue anche git e gitleaks e senza la configurazione della macchina
+produrrebbe altri falsi fallimenti):
+
+```sh
+tmp="$(mktemp -d)"
+HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" XDG_STATE_HOME="$tmp/.local/state" XDG_DATA_HOME="$tmp/.local/share" \
+  python -m pytest -q
+rm -rf "$tmp"
+```
+
 Il cancello prima del push esegue i test di ogni commit `fix` non pubblicato, due commit alla volta, e stampa una riga
 quando ciascuno è deciso. Una prova verde resta in memoria fuori dal repository, così il push successivo non la ripete.
 `NEXGEN_GATE_JOBS` cambia quanti commit si giudicano insieme e `NEXGEN_GATE_MEMORY=0` rifà tutte le prove.
@@ -76,7 +89,7 @@ home e non cambia niente.
 | Dove un processo mette i suoi file temporanei | `nexgen_core/scratch.py`; il chiamante è `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Lock dell'host | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Posti per le corse di test pesanti, priorità bassa | `nexgen_core/heavy_slots.py`, `nexgen_core/processes.py` | `test_nexgen_heavy_slots.py`, `test_nexgen_low_priority.py` |
-| Rimozione dei workspace Orca finiti | `nexgen_core/orca_clean.py`; letture di Orca in `orca_workspaces.py`; processi che usano una cartella in `folder_users.py` | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
+| Chi è dentro uno spazio di Orca | letture di Orca in `nexgen_core/orca_workspaces.py`; processi che usano una cartella in `folder_users.py`. Togliere gli spazi finiti spetta a Orca | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
 | Ripiego della versione in un checkout sorgente | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Dispatch della CLI locale e configurazione della corsia | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; comandi in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | Persistenza generica dei token dei connettori | `nexgen_local/connectors/token_store.py` | `test_nexgen_stabilization_contracts.py` |

@@ -14,6 +14,8 @@ _BASIC_INFORMATION, _WOW64_INFORMATION = 0, 26
 #: Pointer size, then where the parameter block is in the PEB, and the folder and command in that block.
 _LAYOUT_64 = (8, 0x20, 0x38, 0x70)
 _LAYOUT_32 = (4, 0x10, 0x24, 0x40)
+#: By pointer size: where the environment block and its length are in the parameter block.
+_ENVIRONMENT = {8: (0x80, 0x3F0), 4: (0x48, 0x290)}
 
 
 def _libraries():
@@ -58,18 +60,41 @@ def _text(kernel32, handle, address: int, pointer: int) -> str:
         "utf-16-le", "replace")
 
 
-def _folder_and_command(kernel32, ntdll, handle) -> tuple[str, str]:
-    """The working directory and command line from the process's parameter block."""
+def _parameters(kernel32, ntdll, handle) -> tuple[tuple[int, int, int, int], int]:
+    """The layout and the address of the process's parameter block; 0 when it cannot be found."""
     wow = ctypes.c_size_t()  # not zero for a 32-bit process, whose blocks are laid out differently
     status = ntdll.NtQueryInformationProcess(handle, _WOW64_INFORMATION, ctypes.byref(wow), ctypes.sizeof(wow), None)
     if status == 0 and wow.value:
-        (pointer, at_parameters, at_folder, at_command), peb = _LAYOUT_32, wow.value
+        layout, peb = _LAYOUT_32, wow.value
     else:
         basic = (ctypes.c_size_t * 6)()
         if ntdll.NtQueryInformationProcess(handle, _BASIC_INFORMATION, ctypes.byref(basic), ctypes.sizeof(basic), None):
-            return "", ""
-        (pointer, at_parameters, at_folder, at_command), peb = _LAYOUT_64, basic[1]
-    parameters = _number(kernel32, handle, peb + at_parameters, pointer)
+            return _LAYOUT_64, 0
+        layout, peb = _LAYOUT_64, basic[1]
+    return layout, _number(kernel32, handle, peb + layout[1], layout[0])
+
+
+def environment(pid: int) -> list[str] | None:
+    """The `NAME=value` words of a process's environment, or None when they cannot be read."""
+    kernel32, ntdll, _shell32 = _libraries()
+    handle = kernel32.OpenProcess(_QUERY_AND_READ, False, pid)
+    if not handle:
+        return None
+    try:
+        layout, parameters = _parameters(kernel32, ntdll, handle)
+        if not parameters:
+            return None
+        at_block, at_size = _ENVIRONMENT[layout[0]]
+        size = min(_number(kernel32, handle, parameters + at_size, layout[0]), 1 << 20)
+        block = _read(kernel32, handle, _number(kernel32, handle, parameters + at_block, layout[0]), size)
+    finally:
+        kernel32.CloseHandle(handle)
+    return block.decode("utf-16-le", "replace").split("\0") if block else None
+
+
+def _folder_and_command(kernel32, ntdll, handle) -> tuple[str, str]:
+    """The working directory and command line from the process's parameter block."""
+    (pointer, _, at_folder, at_command), parameters = _parameters(kernel32, ntdll, handle)
     if not parameters:
         return "", ""
     return (_text(kernel32, handle, parameters + at_folder, pointer),
@@ -138,6 +163,44 @@ def _parent_and_start(libraries, pid: int) -> tuple[int, float | None]:
         kernel32.CloseHandle(handle)
     ticks = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime  # 100 ns since 1601
     return basic[5], ticks / 1e7 - (369 * 365 + 89) * 86400  # 1601 to 1970 in seconds
+
+
+def cpu_seconds(pids: list[int]) -> dict[int, float]:
+    """Processor time each process has used so far; one that cannot be asked is left out."""
+    kernel32, found = _libraries()[0], {}
+    for pid in pids:
+        handle = kernel32.OpenProcess(_QUERY_LIMITED, False, pid)
+        if not handle:
+            continue
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if kernel32.GetProcessTimes(handle, *(ctypes.byref(one) for one in times)):
+                found[pid] = sum((one.dwHighDateTime << 32) | one.dwLowDateTime for one in times[2:]) / 1e7
+        finally:
+            kernel32.CloseHandle(handle)
+    return found
+
+
+def connected() -> set[int]:
+    """The processes with an established TCP connection, IPv4 or IPv6. OSError when not listable."""
+    iphlpapi = ctypes.WinDLL("iphlpapi")  # type: ignore[attr-defined]
+    found = set()
+    # (address family, bytes per row, offset of the state, offset of the owner)
+    for family, width, state_at, pid_at in ((2, 24, 0, 20), (23, 56, 48, 52)):
+        size = wintypes.DWORD(0)
+        for _attempt in range(5):  # the table may grow between asking its size and reading it
+            buffer = ctypes.create_string_buffer(size.value or 4)
+            code = iphlpapi.GetExtendedTcpTable(buffer, ctypes.byref(size), False, family, 5, 0)  # OWNER_PID_ALL
+            if code != 122:  # ERROR_INSUFFICIENT_BUFFER
+                break
+        if code:
+            raise OSError(f"Windows error {code} reading the TCP table")
+        raw = buffer.raw
+        for index in range(int.from_bytes(raw[:4], "little")):
+            row = raw[4 + index * width:4 + (index + 1) * width]
+            if int.from_bytes(row[state_at:state_at + 4], "little") == 5:  # ESTABLISHED
+                found.add(int.from_bytes(row[pid_at:pid_at + 4], "little"))
+    return found
 
 
 def table() -> list[tuple[int, int, str, list[str], float | None]]:
