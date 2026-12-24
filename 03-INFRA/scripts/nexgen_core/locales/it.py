@@ -1897,50 +1897,6 @@ MESSAGES: dict[str, str] = {
     "List the steps that prepare Orca here, with their state and who runs each":
         "Elenca i passi che preparano Orca qui, con lo stato e chi li lancia",
     # --- nexgen orca clean ----------------------------------------------
-    'every commit is already in {ref} as a patch':
-        'ogni commit è già in {ref} come patch',
-    'its head is already in {ref}':
-        'la sua testa è già in {ref}',
-    'git could not compare it with {ref}':
-        'git non è riuscito a confrontarlo con {ref}',
-    '{count} commit(s) are not in {ref}':
-        '{count} commit non sono in {ref}',
-    'it has a merge commit that is not in {ref}':
-        'ha un commit di unione che non è in {ref}',
-    'not a git checkout':
-        'non è un checkout git',
-    'it is the main checkout of its repository':
-        'è il checkout principale del suo repository',
-    'it holds the {branch} branch':
-        'ha il ramo {branch}',
-    'git status failed':
-        'git status è fallito',
-    '{count} file(s) not committed':
-        '{count} file non salvati in un commit',
-    'git could not list its ignored files':
-        'git non è riuscito a elencare i file ignorati',
-    'ignored files would be lost: {names}':
-        'si perderebbero file ignorati: {names}',
-    'no integration branch to compare with (name it with --into)':
-        'nessun ramo di integrazione con cui confrontare (indicalo con --into)',
-    'a folder workspace, never removed here':
-        'è un workspace di cartella, qui non si toglie mai',
-    'the main workspace, never removed here':
-        'è il workspace principale, qui non si toglie mai',
-    'it lives on another computer: run this there':
-        'sta su un altro computer: lancia il comando lì',
-    'it is pinned':
-        'è fissato',
-    'its folder is not on this computer':
-        'la sua cartella non è su questo computer',
-    'this command is running inside it':
-        'questo comando sta girando lì dentro',
-    'its path has characters the Orca launcher cannot take: remove it from the app':
-        "il percorso ha caratteri che il comando orca non regge: toglilo dall'app",
-    'Orca no longer lists it':
-        'Orca non lo elenca più',
-    'Orca answered, but the folder is still there':
-        "Orca ha risposto, ma la cartella c'è ancora",
     "'orca {command}' did not answer: {said}":
         "'orca {command}' non ha risposto: {said}",
     "'orca {command}' returned only part of its list.":
@@ -1949,48 +1905,18 @@ MESSAGES: dict[str, str] = {
         'un worker ha ancora il suo terminale aperto lì',
     'the running processes could not be checked: {why}':
         'non è stato possibile controllare i processi in corso: {why}',
-    'running processes use its folder: {names}':
-        'processi in corso usano la sua cartella: {names}',
     "somebody used a finished worker's chat after Orca released it":
         "qualcuno ha usato la chat di un worker concluso dopo che Orca l'aveva rilasciato",
     'it is the workspace open in Orca right now':
         'è il workspace aperto in Orca in questo momento',
-    'its content is identical to commit {commit} of {ref}':
-        'il suo contenuto è identico al commit {commit} di {ref}',
     "'orca {command}' answered in a form this version cannot read.":
         "'orca {command}' ha risposto in una forma che questa versione non sa leggere.",
     'an agent is open in it':
         "c'è un agente aperto",
     'Orca cannot say what one of its terminals is running':
         'Orca non sa dire cosa gira in uno dei suoi terminali',
-    '; its {count} plain terminal(s) close with it':
-        '; con lui si chiudono {count} terminali senza agente',
-    'Orca is not installed here, so there are no workspaces to tidy.':
-        'Orca qui non è installato, quindi non ci sono workspace da ripulire.',
-    'Removed':
-        'Tolti',
-    'Orca refused':
-        'Rifiutati da Orca',
-    'Can be removed':
-        'Si possono togliere',
-    'Staying':
-        'Restano',
-    'Orca lists no workspace here.':
-        'Orca qui non elenca nessun workspace.',
     "Open Orca on this computer, then run 'nexgen orca clean' again.":
         "Apri Orca su questo computer, poi rilancia 'nexgen orca clean'.",
-    'Their branches are all still there.':
-        'I loro rami ci sono ancora tutti.',
-    'Nothing was removed. To remove those that can go: nexgen orca clean --apply':
-        'Non ho tolto niente. Per togliere quelli che si possono togliere: nexgen orca clean --apply',
-    "Read the reason of each refused entry, then run 'nexgen orca clean' again.":
-        "Leggi il motivo di ogni voce rifiutata, poi rilancia 'nexgen orca clean'.",
-    'git fetch failed, so the comparison used what was already downloaded.':
-        'git fetch è fallito, quindi il confronto ha usato quello che era già scaricato.',
-    'The integration branch to compare with (default: origin/developer, else the default branch)':
-        'Il ramo di integrazione con cui confrontare (di norma origin/developer, altrimenti il ramo predefinito)',
-    'Prepare Orca on this machine, or tidy away finished workspaces':
-        'Prepara Orca su questa macchina, o togli i workspace finiti',
     # --- nexgen update: i passi ---------------------------------------------
     "Reading the release list and its notes": "Leggo l'elenco delle versioni e le note",
     "Checking the machine before the update": "Controllo la macchina prima dell'aggiornamento",
@@ -4143,8 +4069,6 @@ MESSAGES: dict[str, str] = {
         'Sul server: lo spazio comune rifiuta le prime note di un computer. Questo lo apre per 15 minuti.',
     'On the server, right after the push.':
         "Sul server, subito dopo l'invio.",
-    "it is on this machine's keep list":
-        'è nella lista delle cose da lasciare stare di questa macchina',
     'Orphaned helpers (their session is over)':
         'Aiutanti orfani (la loro sessione è finita)',
     'closed':
@@ -4161,16 +4085,6 @@ MESSAGES: dict[str, str] = {
         'Progetti la cui cartella non esiste più (toglili tu)',
     'Idle terminals are only reported. To close them: nexgen orca clean --apply --terminals':
         'I terminali fermi vengono solo segnalati. Per chiuderli: nexgen orca clean --apply --terminals',
-    'workspaces {workspaces}, helpers {helpers}, programs {programs}, idle terminals {terminals}, missing projects {projects}':
-        'workspace {workspaces}, aiutanti {helpers}, programmi {programs}, terminali fermi {terminals}, progetti senza cartella {projects}',
-    'its commits are already on origin/{branch}':
-        'i suoi commit sono già su origin/{branch}',
-    'its commits are safe on origin/{branch}, but you opened it':
-        'i suoi commit sono al sicuro su origin/{branch}, ma lo hai aperto tu',
-    'its commits are safe on origin/{branch}, but it was used in the last 24 hours':
-        'i suoi commit sono al sicuro su origin/{branch}, ma è stato usato nelle ultime 24 ore',
-    'its commits are safe on origin/{branch}, but Orca does not say when it was last used':
-        'i suoi commit sono al sicuro su origin/{branch}, ma Orca non dice quando è stato usato l’ultima volta',
     'Programs left running (who started them is over)':
         'Programmi rimasti accesi (chi li ha avviati è finito)',
     'can be closed':
@@ -4199,14 +4113,6 @@ MESSAGES: dict[str, str] = {
         'La lista delle cose da lasciare stare non si legge: {why}',
     "Fix {path}, then run 'nexgen orca clean' again.":
         "Correggi {path}, poi rilancia 'nexgen orca clean'.",
-    'Not everything could be removed.':
-        'Non è stato possibile togliere tutto.',
-    'List what was left behind after the work; --apply removes it':
-        'Elenca quello che è rimasto dopo il lavoro; --apply lo toglie',
-    'Remove the safe workspaces and close what finished work left running':
-        'Toglie i workspace sicuri e chiude ciò che il lavoro finito ha lasciato acceso',
-    'One line; exit 0 when there is something to remove, 1 when there is nothing':
-        "Una riga; esce 0 se c'è qualcosa da togliere, 1 se non c'è niente",
     'With --apply, also close the terminals idle for more than a day':
         'Con --apply, chiude anche i terminali fermi da più di un giorno',
     "No cheaper model could be told apart for this agent: it runs on the bot's own.":
@@ -4419,4 +4325,28 @@ MESSAGES: dict[str, str] = {
         "Lancia 'nexgen orca plan' e accendile una per una, dopo un sì.",
     "Orca then removes by itself the finished workspaces this rule names; local files and unpushed commits keep them.":
         "Da lì in poi Orca toglie da solo gli spazi finiti che questa regola indica; file locali e commit non spediti li trattengono.",
+    "Nothing was closed. To close those that can go: nexgen orca clean --apply":
+        "Non ho chiuso niente. Per chiudere quelli che si possono chiudere: nexgen orca clean --apply",
+    "Nothing was left running.":
+        "Non è rimasto niente di acceso.",
+    "helpers {helpers}, programs {programs}, idle terminals {terminals}, missing projects {projects}":
+        "aiutanti {helpers}, programmi {programs}, terminali fermi {terminals}, progetti mancanti {projects}",
+    "Orca is not installed here, so there are no terminals or projects to look at.":
+        "Orca non è installato qui, quindi non ci sono terminali o progetti da guardare.",
+    "Not everything could be closed.":
+        "Non si è potuto chiudere tutto.",
+    "Read the reason of each entry that would not close, then run 'nexgen orca clean' again.":
+        "Leggi il motivo di ogni voce che non si chiude, poi rilancia 'nexgen orca clean'.",
+    "List what was left running after the work; --apply closes it":
+        "Elenca ciò che il lavoro ha lasciato acceso; --apply lo chiude",
+    "Close what finished work left running":
+        "Chiude ciò che il lavoro finito ha lasciato acceso",
+    "One line; exit 0 when there is something to close, 1 when there is nothing":
+        "Una riga; esce 0 se c'è qualcosa da chiudere, 1 se non c'è niente",
+    "Prepare Orca on this machine, or close what finished work left running":
+        "Prepara Orca su questa macchina, o chiude ciò che il lavoro finito ha lasciato acceso",
+    "The keep list no longer protects workspaces from removal: {names}.":
+        "L'elenco clean-keep non protegge più gli spazi dalla rimozione: {names}.",
+    "Pin them in Orca; the list still protects programs.":
+        "Fissali in Orca; l'elenco protegge ancora i programmi.",
 }

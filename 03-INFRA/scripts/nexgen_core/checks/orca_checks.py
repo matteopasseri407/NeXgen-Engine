@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from nexgen_core import orca_panel
+from nexgen_core import clean_keep, orca_panel, orca_workspaces
 from nexgen_core.checks.instruction_limits_checks import INSTRUCTION_READERS
 from nexgen_core.i18n import t
 from nexgen_core.paths import mcp_manifest, resolve_engine_root
@@ -295,6 +295,23 @@ def _cleanup(binary: str) -> CheckOutcome:
                  t("Run 'nexgen orca plan' and turn each one on after a yes."))
 
 
+def _keep_list(binary: str) -> list[CheckOutcome]:
+    """The workspaces the keep list names and Orca does not pin: the list protects programs, not them."""
+    try:
+        keep = clean_keep.load()
+        rows = orca_workspaces.workspaces(binary) if keep else []
+    except (OSError, orca_workspaces.OrcaSilent):  # nexgen: allow reason="both are reported by the lines that read them"
+        return []
+    named = [str(row.get("displayName") or row["path"]) for row in rows
+             if row.get("path") and not (row.get("isPinned") or row.get("isMainWorktree") or row.get("botHome"))
+             and clean_keep.covers(keep, str(row["path"]))]
+    if not named:
+        return []
+    return [_line("orca.keep_list", False,
+                  t("The keep list no longer protects workspaces from removal: {names}.", names=", ".join(named[:5])),
+                  t("Pin them in Orca; the list still protects programs."))]
+
+
 def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
     """The facts about Orca, or one silent OK when Orca is not installed at all."""
     binary = _binary()
@@ -303,5 +320,5 @@ def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
     if binary is None or match is None:
         return [_line("orca.cli", True, t("Orca is not installed here, so there is nothing to compare with it."))]
     return [_line("orca.cli", True, t("Orca {version} answers its CLI.", version=match.group(1))),
-            _paired(binary), _duplicates(binary, vault_data), _cleanup(binary),
+            _paired(binary), _duplicates(binary, vault_data), _cleanup(binary), *_keep_list(binary),
             *_instruction_copies(home), *_panel(binary)]

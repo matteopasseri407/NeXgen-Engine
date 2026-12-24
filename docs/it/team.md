@@ -79,24 +79,14 @@ Tre regole valgono per ogni ruolo:
 
 ### A lavoro finito
 
-Chiedi al bot Machine di ripulire a fine lavoro. `nexgen orca clean` elenca soltanto: quali workspace si possono togliere, con la
-prova, e perché ognuno degli altri resta. Dopo il tuo sì, `--apply` toglie quelli che si possono togliere, uno alla
-volta: nessuno dentro (nessun worker, nessun agente), nessun processo in corso che usi la cartella (la riga lo nomina), niente fuori dai commit, nessun file
-ignorato che andrebbe perso, e il contenuto già in `origin/developer` (o nel ramo predefinito), anche quando un commit lì
-ha esattamente gli stessi file, come dopo un ramo ricomposto in un commit solo. La chat di un worker concluso resta
-elencata e conta come nessuno solo se Orca ha rilasciato tutti i suoi compiti, non tiene un processo per lei e da allora
-non vi è successo niente; ogni altra chat trattiene il workspace, e così quello aperto sullo schermo. Un messaggio
-scritto e non ancora inviato non si vede. Non forza mai, non
-cancella rami, non ferma processi che usano un workspace e non tocca il workspace principale né quelli di cartella. Un terminale con la shell
-dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un altro utente, o con privilegi elevati, non
-si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
-su un computer.
+Gli spazi finiti li toglie Orca da sé (Impostazioni → Workspace Cleanup, ogni ora). `nexgen orca plan` mostra ogni regola
+spenta e, dopo il tuo sì, la accende: spazi dei bot, uniti, senza modifiche, dei worker di orchestrazione, delle
+automazioni; `inactive` resta a te. `nexgen doctor` dice quali sono spente. `orca workspace cleanup preview` dice che cosa
+andrebbe via e perché il resto resta. Per tenerne uno, fissalo in Orca. Negli spazi di un bot Orca non si ferma per i file
+ignorati: vanno via con la cartella, mentre il ramo resta. Tieni al massimo 4 worker insieme su un computer.
 
-Un workspace i cui commit sono in un ramo che `origin` ha in questo momento si può togliere anche prima dell'unione,
-perché il lavoro lì è salvo, ma solo se Orca dice che lo ha creato un agente e da 24 ore non vi succede niente. Quello che
-hai aperto tu, o usato da ieri, resta e la riga lo dice. Un workspace fissato resta sempre.
-
-Lo stesso comando toglie anche quello che una sessione finita lascia indietro, su Windows, Linux e macOS:
+Chiedi al bot Machine di ripulire a fine lavoro. `nexgen orca clean` elenca, e `--apply` chiude, quello che una sessione
+finita lascia acceso, e che Orca non cerca, su Windows, Linux e macOS:
 
 - **Programmi rimasti accesi**: demo, server di prova, browser senza finestra. Se ne chiude uno solo se vale tutto questo:
   è nato in un workspace di Orca (programma, cartella di lavoro o script lì dentro), o è un browser di prova senza testa
@@ -116,10 +106,10 @@ Lo stesso comando toglie anche quello che una sessione finita lascia indietro, s
 
 Senza Orca si elencano e chiudono solo gli aiutanti e i browser di prova temporanei. Quello che va lasciato stare si scrive in `~/.config/nexgen/clean-keep.txt`,
 una voce per riga: una cartella, o un pezzo di riga di comando. `--check` stampa una riga ed esce 0 se `--apply`
-toglierebbe qualcosa, 1 se no; con `--terminals` contano anche i terminali fermi. `--json` vale ovunque.
+chiuderebbe qualcosa, 1 se no; con `--terminals` contano anche i terminali fermi. `--json` vale ovunque.
 
 Per fare la pulizia senza modello, usa `--apply --unattended` come controllo di un'automazione: non stampa niente ed
-esce 1 quando va tutto bene, così non parte nessuna esecuzione; se qualcosa non si chiude o non si toglie lo stampa ed
+esce 1 quando va tutto bene, così non parte nessuna esecuzione; se qualcosa non si chiude  lo stampa ed
 esce 0.
 
 `nexgen orca plan` propone per il bot Machine la **pulizia di fine lavoro quotidiana**: Orca lancia come controllo

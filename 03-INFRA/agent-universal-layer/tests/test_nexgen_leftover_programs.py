@@ -219,7 +219,6 @@ def test_unattended_exits_0_and_says_what_would_not_close(world, capsys, monkeyp
     _world_orphan(world, monkeypatch, demo)
     monkeypatch.setattr(leftover_programs.orphan_helpers, "signal_process", lambda pid, force: None)
     monkeypatch.setattr(leftover_programs.orphan_helpers, "GENTLE_SECONDS", 0)
-    world.set(refuse=["demo"])
 
     code, out = _clean(capsys, "--apply", "--unattended")
 

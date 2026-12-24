@@ -223,12 +223,11 @@ def test_empty_plugin_list_from_headless_linux_does_not_claim_visible_panel_miss
 
 
 def test_clean_precheck_uses_zero_for_work_and_one_for_nothing(monkeypatch, capsys):
-    args = SimpleNamespace(into=None, terminals=False, json=False)
-    clean = SimpleNamespace(workspaces=[], helpers=[], programs=[], terminals=[], projects=[], orca=True, silent=None)
+    args = SimpleNamespace(terminals=False, json=False)
+    clean = SimpleNamespace(helpers=[], programs=[], terminals=[], projects=[], orca=True, silent=None)
     monkeypatch.setattr(orca_clean_cmds, "collect", lambda *a, **k: clean)
     assert orca_clean_cmds._check("orca", args) == 1
-    found = SimpleNamespace(verdict="removable")
-    dirty = SimpleNamespace(workspaces=[found], helpers=[], programs=[], terminals=[], projects=[], orca=True, silent=None)
+    dirty = SimpleNamespace(helpers=[object()], programs=[], terminals=[], projects=[], orca=True, silent=None)
     monkeypatch.setattr(orca_clean_cmds, "collect", lambda *a, **k: dirty)
     assert orca_clean_cmds._check("orca", args) == 0
 
