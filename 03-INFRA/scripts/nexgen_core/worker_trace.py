@@ -199,7 +199,8 @@ def sweep_dead(own: str) -> None:
         if state is None:  # older than the newest hundred: over once it has been still for a day
             over = time.time() - folder.stat().st_mtime > UNLISTED_SECONDS
         else:
-            over = state[1] == "released" or bool(card.get("owner")) and state[0] in FINAL_STATES
+            # after a restart many are `ready` with a dead program and are resumed: only a final state ends one
+            over = state[0] in FINAL_STATES and (bool(card.get("owner")) or state[1] == "released")
         if over:
             finish(folder.name, state[2] if state else "")
 
