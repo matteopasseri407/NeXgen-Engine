@@ -306,7 +306,7 @@ def apply(binary: str, into: str | None, keep: tuple[str, ...] = ()) -> tuple[li
         if now.verdict != "removable":
             continue
         ok, said = orca_workspaces.remove(binary, now.id)
-        if ok and not os.path.isdir(now.path):
+        if not os.path.isdir(now.path):  # gone is gone, also when Orca's own cleanup got there first
             now.verdict = "removed"
         else:
             now.verdict = "refused"
