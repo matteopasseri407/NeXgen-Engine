@@ -325,7 +325,7 @@ def _backup_file_impl(path: Path, *, tag: str | None = None, keep: int | None = 
         backup_path.unlink(missing_ok=True)
         raise
     if keep is not None:
-        _prune_backups(path, keep)
+        _prune_backups(path, keep, backup_path)
     return backup_path
 
 
@@ -335,7 +335,7 @@ def backup_file(path: Path, *, tag: str | None = None, keep: int | None = DEFAUL
     return _backup_file_impl(path, tag=tag, keep=keep, text=text, skip_if_committed=skip_if_committed)
 
 
-def _prune_backups(path: Path, keep: int) -> None:
+def _prune_backups(path: Path, keep: int, made: Path | None = None) -> None:
     """Drops rotated-out backups, oldest first. Runs only after the new
     content is safely on disk: pruning before a write that then fails
     would delete history and deliver nothing.
@@ -344,7 +344,8 @@ def _prune_backups(path: Path, keep: int) -> None:
     not keep three copies of each. Only :data:`_ENGINE_BACKUP` names are
     candidates, and they are ordered by the stamp in the name (a `copy2` backup
     carries the source's mtime, so the filesystem cannot answer this); a copy
-    the person named by hand is never deleted here.
+    the person named by hand is never deleted here. `made`, the copy this call just made, never goes:
+    Windows' clock can give two copies one number, and then only their random part orders them.
     """
     found = []
     for candidate in path.parent.iterdir():
@@ -354,7 +355,8 @@ def _prune_backups(path: Path, keep: int) -> None:
         if match:
             found.append((match.group(1) or match.group(3), int(match.group(2) or match.group(4) or 0),
                           candidate.name, candidate))
-    for _, _, _, old in sorted(found)[: max(len(found) - keep, 0)]:
+    older = [old for *_, old in sorted(found) if old != made]
+    for old in older[: max(len(found) - keep, 0)]:
         old.unlink(missing_ok=True)
 
 
@@ -405,11 +407,12 @@ def _write_text_if_changed_impl(
     # The clean-vs-HEAD proof must be taken on the file that is written
     # (`target`), not on the link: a committed link is "clean" even while the
     # real file it points to has uncommitted edits.
+    made = None
     if not (skip_if_committed and _is_clean_vs_head(target)):
-        backup_file(path, tag=tag)
+        made = backup_file(path, tag=tag)
     atomic_write_text(target, text, newline=newline)
     if keep is not None:
-        _prune_backups(path, keep)
+        _prune_backups(path, keep, made)
     return True
 
 

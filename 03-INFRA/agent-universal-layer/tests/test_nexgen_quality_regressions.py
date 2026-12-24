@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -242,3 +243,24 @@ def test_backup_rotation_preserves_other_files_and_hand_named_copies(tmp_path):
     assert not other.exists()
     assert foreign.read_text() == 'user backup'
     assert hand.read_text() == 'mine'
+
+
+@pytest.mark.parametrize(("older_tag", "older", "newer"),
+                         [(None, "aaaaaaaa", "zzzzzzzz"), (None, "zzzzzzzz", "aaaaaaaa"), ("other", "aaaaaaaa", "aaaaaaaa")])
+def test_backup_rotation_never_removes_the_copy_it_just_made(tmp_path, monkeypatch, older_tag, older, newer):
+    """Windows' clock gives two copies the same number; the random part of the name must not decide."""
+    suffixes = iter([older, newer])
+
+    def mkstemp(prefix, suffix, dir):  # noqa: A002 - the name `tempfile.mkstemp` takes
+        name = Path(dir) / f"{prefix}{next(suffixes)}{suffix}"
+        return os.open(name, os.O_CREAT | os.O_EXCL | os.O_RDWR), str(name)
+
+    monkeypatch.setattr(files.tempfile, "mkstemp", mkstemp)
+    monkeypatch.setattr(files.time, "time_ns", lambda: 1_700_000_000_000_000_000)
+    monkeypatch.setattr(files.time, "strftime", lambda _format: "20260101-000000")
+    target = tmp_path / "config.json"
+    target.write_text("first")
+    first = files.backup_file(target, tag=older_tag, keep=1)
+    target.write_text("second")
+    second = files.backup_file(target, keep=1)
+    assert second.read_text() == "second" and not first.exists()
