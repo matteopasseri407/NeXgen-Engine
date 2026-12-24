@@ -38,7 +38,7 @@ Without Orca, there is nothing to compare. Bot checks work on a server with no s
 - **Removing** anything extra, and changing the agent of a bot that exists.
 
 The engine's own panel does not go in `orca.yaml`: `nexgen orca plan` and `nexgen doctor` already say when Orca runs
-an older one. Finished workspaces are another command, `nexgen orca clean`.
+an older one. Finished workspaces are removed by Orca's own Workspace Cleanup.
 
 ## A server whose Orca keeps its own configuration folder
 

@@ -1,8 +1,8 @@
 """This computer's Orca workspaces and who is still inside each, read with Orca's public commands.
 
 nexgen: one-job reason="read Orca's workspaces, open agents, terminals and workers, and refuse to answer from a partial list"
-One job: answer which workspaces exist here and which of them somebody still uses,
-and run the one removal command. Everything here fails closed: a command that does
+One job: answer which workspaces exist here and which of them somebody still uses.
+Everything here fails closed: a command that does
 not answer, or a list Orca says it cut short, raises `OrcaSilent`, because an
 unread worker or terminal must never look like an empty workspace.
 
@@ -21,7 +21,6 @@ from nexgen_core.orca_finished import Workers, chat_reason, judge_workers
 from nexgen_core.processes import no_window_kwargs
 
 READ_TIMEOUT_SECONDS = 30
-REMOVE_TIMEOUT_SECONDS = 180  #: Orca stops the workspace's terminals, then deletes its folder
 LIST_LIMIT = "10000"
 WORKER_PAGE = "100"
 
@@ -36,11 +35,11 @@ def key(worktree_id: str) -> str:
     return text.casefold() if os.name == "nt" else text
 
 
-def _call(binary: str, *args: str, timeout: int = READ_TIMEOUT_SECONDS) -> tuple[bool, dict, str]:
+def _call(binary: str, *args: str) -> tuple[bool, dict, str]:
     """One Orca command: (it succeeded, its `result` object, what it said when it did not)."""
     try:
         done = subprocess.run([binary, *args, "--environment", "local", "--json"], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
+                              encoding="utf-8", errors="replace", timeout=READ_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL,
                               check=False, **no_window_kwargs())
     except (OSError, subprocess.SubprocessError) as exc:
         return False, {}, str(exc)
@@ -136,7 +135,6 @@ class Occupancy:
 
     workers: Workers
     agents: set[str]
-    shells: dict[str, int]
 
     def reason(self, row: dict) -> str:
         """Why somebody is still in this workspace, or an empty string."""
@@ -157,20 +155,9 @@ class Occupancy:
 
 
 def occupancy(binary: str, workers: Workers) -> Occupancy:
-    """The agents and plain shells per workspace, beside the workers already read."""
+    """The workspaces with an agent in a terminal, beside the workers already read."""
     agents: set[str] = set()
-    shells: dict[str, int] = {}
     for terminal in terminals(binary):
-        here = key(str(terminal.get("worktreeId", "")))
         if terminal.get("agentIdentity") or terminal.get("agent"):
-            agents.add(here)
-        else:
-            shells[here] = shells.get(here, 0) + 1
-    return Occupancy(workers, agents, shells)
-
-
-def remove(binary: str, worktree_id: str) -> tuple[bool, str]:
-    """`orca worktree rm` for one workspace: never forced, and its branch stays."""
-    ok, _result, said = _call(binary, "worktree", "rm", "--worktree", f"id:{worktree_id}",
-                              timeout=REMOVE_TIMEOUT_SECONDS)
-    return ok, said
+            agents.add(key(str(terminal.get("worktreeId", ""))))
+    return Occupancy(workers, agents)

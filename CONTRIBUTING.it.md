@@ -89,7 +89,7 @@ home e non cambia niente.
 | Dove un processo mette i suoi file temporanei | `nexgen_core/scratch.py`; il chiamante è `tests/conftest.py` | `test_nexgen_pytest_scratch_root.py` |
 | Lock dell'host | `nexgen_core/lock.py` | `test_nexgen_lock.py` |
 | Posti per le corse di test pesanti, priorità bassa | `nexgen_core/heavy_slots.py`, `nexgen_core/processes.py` | `test_nexgen_heavy_slots.py`, `test_nexgen_low_priority.py` |
-| Rimozione dei workspace Orca finiti | `nexgen_core/orca_clean.py`; letture di Orca in `orca_workspaces.py`; processi che usano una cartella in `folder_users.py` | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
+| Chi è dentro uno spazio di Orca | letture di Orca in `nexgen_core/orca_workspaces.py`; processi che usano una cartella in `folder_users.py`. Togliere gli spazi finiti spetta a Orca | `test_nexgen_orca_clean.py`, `test_nexgen_folder_users.py` |
 | Ripiego della versione in un checkout sorgente | `nexgen_local/version.py` | `test_nexgen_command_surface.py` |
 | Dispatch della CLI locale e configurazione della corsia | `nexgen_local/cli.py`, `nexgen_local/cmds/base.py`, `nexgen_local/config.py`; comandi in `cmds/` | `test_nexgen_command_surface.py`, `test_nexgen_local_help_surface.py` |
 | Persistenza generica dei token dei connettori | `nexgen_local/connectors/token_store.py` | `test_nexgen_stabilization_contracts.py` |

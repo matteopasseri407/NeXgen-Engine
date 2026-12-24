@@ -85,6 +85,9 @@ where = ["03-INFRA/scripts"]
 include = ["nexgen_core*", "nexgen_local*"]
 
 [tool.pytest.ini_options]
+# A run leaves only what failed, and only the last failed run stays (`test_nexgen_no_leftovers.py`).
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 testpaths = ["03-INFRA/agent-universal-layer/tests"]
 pythonpath = ["03-INFRA/scripts"]
 # `xdist_group` is read by pytest-xdist's `--dist loadgroup` (see ci.yml):

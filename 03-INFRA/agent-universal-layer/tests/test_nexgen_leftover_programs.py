@@ -131,7 +131,8 @@ def test_a_workspace_already_removed_is_still_known_by_its_place():
     assert judged(ORPHAN, {10: (gone,)})[10][0] == "closable"
 
 
-def test_a_headless_test_browser_with_a_temporary_profile_counts_and_a_real_profile_never():
+def test_a_headless_test_browser_with_a_temporary_profile_counts_and_a_real_profile_never(monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", TEMP)  # PROFILE was built before the suite moved its temp folder
     def browser(*words):
         return proc(10, 5, "chrome", *words, name="chrome")
 
@@ -218,7 +219,6 @@ def test_unattended_exits_0_and_says_what_would_not_close(world, capsys, monkeyp
     _world_orphan(world, monkeypatch, demo)
     monkeypatch.setattr(leftover_programs.orphan_helpers, "signal_process", lambda pid, force: None)
     monkeypatch.setattr(leftover_programs.orphan_helpers, "GENTLE_SECONDS", 0)
-    world.set(refuse=["demo"])
 
     code, out = _clean(capsys, "--apply", "--unattended")
 

@@ -24,5 +24,5 @@ automations:
     precheck: nexgen orca clean --apply --unattended
     model: lightest
     reserve: true
-    asks: Run nexgen orca clean --json and tell me in two lines what would not close or be removed, and why.
+    asks: Run nexgen orca clean --json and tell me in two lines what would not close, and why.
 pack: core

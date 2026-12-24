@@ -28,6 +28,7 @@ from nexgen_core.vault.runner import Runner, RunnerError, get_runner
 
 PLAYBOOK = "03-INFRA/vault-grooming-playbook.md"
 DEFAULT_ARCHIVE_ROOT = "99-ARCHIVE"
+KEPT_LOGS = 10  #: a person reads the recent ones; the older ones are removed by the next pass
 DEFAULT_RUNNER = "claude"
 DEFAULT_MODEL = "claude-sonnet-5"
 
@@ -80,6 +81,9 @@ def make_log_path(suffix: str) -> Path:
     """An unpredictable log path (mkstemp, not a timestamp name)."""
     fd, name = tempfile.mkstemp(suffix=f"{suffix}.log", prefix="vault-groom-")
     os.close(fd)
+    logs = sorted(Path(name).parent.glob("vault-groom-*.log"), key=os.path.getmtime, reverse=True)
+    for old in logs[KEPT_LOGS:]:
+        old.unlink(missing_ok=True)
     return Path(name)
 
 
