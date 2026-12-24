@@ -92,7 +92,19 @@ dentro la cartella è uno di quei processi: chiudilo prima. Un processo di un al
 si vede. Orca ha anche una pulizia automatica in Impostazioni → Workspace Cleanup, spenta di default. Tieni al massimo 4 worker insieme
 su un computer.
 
-Lo stesso comando toglie anche quello che una sessione finita lascia indietro, su Windows e Linux:
+Un workspace i cui commit sono in un ramo che `origin` ha in questo momento si può togliere anche prima dell'unione,
+perché il lavoro lì è salvo, ma solo se Orca dice che lo ha creato un agente e da 24 ore non vi succede niente. Quello che
+hai aperto tu, o usato da ieri, resta e la riga lo dice. Un workspace fissato resta sempre.
+
+Lo stesso comando toglie anche quello che una sessione finita lascia indietro, su Windows, Linux e macOS:
+
+- **Programmi rimasti accesi**: demo, server di prova, browser senza finestra. Se ne chiude uno solo se vale tutto questo:
+  è nato in un workspace di Orca (programma, cartella di lavoro o script lì dentro), o è un browser di prova senza testa
+  con il profilo nella cartella temporanea; chi l'ha avviato è finito; è acceso da un'ora; in cinque secondi ha usato
+  quasi nulla di processore; non ha connessioni TCP aperte; nel suo workspace non c'è un worker né un agente; e nel suo
+  albero non c'è una CLI agente, Orca, un bot, un server MCP, un server di modelli, un browser con finestra o qualcosa
+  della lista da lasciare stare. Quello che non si riesce a leggere lo tiene acceso, e la riga dice perché. macOS si
+  legge con `ps`, `lsof` e `launchctl` e non è stato provato dal vivo.
 
 - **Aiutanti orfani**: ponti e server MCP, e browser senza testa che qualcosa stava pilotando, da un elenco chiuso di
   righe di comando, vivi da più di 10 minuti e senza sopra una CLI agente, Orca o un altro programma vivo. Su Linux il
@@ -102,13 +114,18 @@ Lo stesso comando toglie anche quello che una sessione finita lascia indietro, s
 - **Terminali** senza output da più di 24 ore: solo segnalati. `--apply --terminals` li chiude.
 - **Progetti** la cui cartella non esiste più: segnalati con il comando di Orca `orca project setup-delete`, che lanci tu.
 
-Senza Orca si elencano solo gli aiutanti. Quello che va lasciato stare si scrive in `~/.config/nexgen/clean-keep.txt`,
+Senza Orca si elencano e chiudono solo gli aiutanti e i browser di prova temporanei. Quello che va lasciato stare si scrive in `~/.config/nexgen/clean-keep.txt`,
 una voce per riga: una cartella, o un pezzo di riga di comando. `--check` stampa una riga ed esce 0 se `--apply`
 toglierebbe qualcosa, 1 se no; con `--terminals` contano anche i terminali fermi. `--json` vale ovunque.
 
-`nexgen orca plan` propone per il bot Machine la **pulizia di fine lavoro quotidiana**: Orca lancia prima
-`nexgen orca clean --check`, così nessun modello parte se non c'è niente da togliere, e su Claude e Codex indica il loro
-modello più economico (gli altri agenti restano su quello del bot).
+Per fare la pulizia senza modello, usa `--apply --unattended` come controllo di un'automazione: non stampa niente ed
+esce 1 quando va tutto bene, così non parte nessuna esecuzione; se qualcosa non si chiude o non si toglie lo stampa ed
+esce 0.
+
+`nexgen orca plan` propone per il bot Machine la **pulizia di fine lavoro quotidiana**: Orca lancia come controllo
+`nexgen orca clean --apply --unattended`, che fa già la pulizia, così un modello parte solo quando qualcosa non si
+chiude; su Claude e Codex indica il loro modello più economico (gli altri agenti restano su quello del bot).
+Un'automazione che hai già con il vecchio `--check` continua a funzionare.
 
 ### Le automazioni di base e il modello di riserva
 
@@ -122,6 +139,7 @@ automazioni prendono quello più economico di Claude e Codex quando il bot esist
 Un gradino può indicare una `reserve` su un altro agente. Un'automazione ricorrente che la ammette viene allora
 proposta due volte, con lo stesso orario e lo stesso testo: la principale gira solo finché il suo agente ha quota, la
 gemella sul modello di riserva solo quando non ne ha. Un controllo che l'automazione aveva già vale per entrambe.
+La quota si chiede per prima, così solo una delle due esegue il controllo dell'automazione.
 Un'automazione marcata come dati delicati (il riepilogo della posta) non ha mai una gemella e non cambia modello: se il
 suo piano è finito, quel giro salta.
 

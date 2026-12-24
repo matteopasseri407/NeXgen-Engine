@@ -1,20 +1,23 @@
 """The verb `nexgen orca clean`: the end-of-work cleanup, from a chat on a phone.
 
-One job: print what was left behind (finished workspaces, orphaned helpers, idle terminals,
-missing project folders) as short lines or one JSON object, and remove only what the options
+One job: print what was left behind (finished workspaces, orphaned helpers, programs left
+running, idle terminals, missing project folders) as short lines or one JSON object, and remove only what the options
 ask for. Without `--apply` nothing is written.
 """
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass, field
 
 from nexgen_core import (
     clean_keep,
+    leftover_programs,
     orca_clean,
     orca_leftovers,
     orca_workspaces,
     orphan_helper_names,
     orphan_helpers,
+    process_activity,
     process_table,
 )
 from nexgen_core.checks.orca_checks import _binary
@@ -30,6 +33,7 @@ class Table:
     orca: bool
     workspaces: list = field(default_factory=list)
     helpers: list = field(default_factory=list)
+    programs: list = field(default_factory=list)
     terminals: list = field(default_factory=list)
     projects: list = field(default_factory=list)
     stale: list = field(default_factory=list)
@@ -39,15 +43,28 @@ class Table:
     def payload(self) -> dict:
         done = any(w.verdict == "removed" for w in self.workspaces) \
             or any(h.verdict in ("closed", "forced") for h in self.helpers) \
-            or any(x.verdict == "closed" for x in self.terminals)
+            or any(x.verdict == "closed" for x in self.terminals) \
+            or any(p.verdict in ("closed", "forced") for p in self.programs)
         return {"changed": done, "fetch_failed": self.stale, "workspaces": [w.to_dict() for w in self.workspaces],
-                "helpers": [h.to_dict() for h in self.helpers], "terminals": [x.to_dict() for x in self.terminals],
+                "helpers": [h.to_dict() for h in self.helpers],
+                "programs": [p.to_dict() for p in self.programs], "terminals": [x.to_dict() for x in self.terminals],
                 "projects": [p.to_dict() for p in self.projects], "processes_unreadable": self.blind}
 
     def failed(self) -> bool:
         return any(w.verdict == "refused" for w in self.workspaces) \
             or any(h.verdict == "still running" for h in self.helpers) \
-            or any(x.verdict == "refused" for x in self.terminals)
+            or any(x.verdict == "refused" for x in self.terminals) \
+            or any(p.verdict == "still running" for p in self.programs)
+
+
+def _programs(found: Table, binary: str | None, keep: tuple[str, ...], applying: bool) -> None:
+    try:
+        entries, used = process_activity.view()
+        found.programs = leftover_programs.find(entries, used, lambda: leftover_programs.spaces_of(binary), keep)
+        if applying:
+            leftover_programs.close(found.programs, keep)
+    except Unreadable as exc:
+        found.blind = str(exc)
 
 
 def collect(binary: str | None, into: str | None, applying: bool, closing: bool) -> Table:
@@ -55,12 +72,15 @@ def collect(binary: str | None, into: str | None, applying: bool, closing: bool)
     found = Table(orca=binary is not None)
     keep = clean_keep.load()
     try:
-        found.helpers = orphan_helpers.find(process_table.running(), keep)
+        # A headless test browser with a throwaway profile is judged with the programs, by their stricter rules.
+        found.helpers = [h for h in orphan_helpers.find(process_table.running(), keep)
+                         if not (h.kind == "browser" and leftover_programs.temp_profile(h.words))]
         orphan_helper_names.name(found.helpers)
         if applying and found.helpers:
             orphan_helpers.close(found.helpers, keep)
     except Unreadable as exc:
         found.blind = str(exc)
+    _programs(found, binary, keep, applying)
     if binary is None:
         return found
     try:
@@ -139,6 +159,19 @@ def _helper_lines(helpers: list) -> list[str]:
     return lines
 
 
+def _print_programs(programs: list) -> None:
+    if not programs:
+        return
+    words = {"closable": t("can be closed"), "closed": t("closed"), "forced": t("closed by force"),
+             "still running": t("still running")}
+    print("\n" + t("Programs left running (who started them is over)"))
+    for program in programs:
+        where = f" ({program.space})" if program.space else ""
+        said = program.reason if program.verdict == "keep" else words[program.verdict]
+        print(f"- {program.name}{where}, " + t("{minutes} min", minutes=program.minutes)
+              + f", pid {program.pid}: {said}")
+
+
 def _print_leftovers(found: Table) -> None:
     if found.terminals:
         print("\n" + t("Terminals idle for more than a day"))
@@ -159,8 +192,9 @@ def _print(found: Table, applying: bool, closing: bool) -> None:
     if found.workspaces or (found.orca and not found.silent):
         _print_workspaces(found.workspaces)
     _print_helpers(found)
+    _print_programs(found.programs)
     _print_leftovers(found)
-    if not applying and (found.helpers or any(r.verdict == "removable" for r in found.workspaces)):
+    if not applying and (found.helpers or any(p.verdict == "closable" for p in found.programs) or any(r.verdict == "removable" for r in found.workspaces)):
         print("\n" + t("Nothing was removed. To remove those that can go: nexgen orca clean --apply"))
     if found.terminals and not (applying and closing):
         print("\n" + t("Idle terminals are only reported. To close them: nexgen orca clean --apply --terminals"))
@@ -172,12 +206,14 @@ def _check(binary: str | None, args) -> int:
     """0 when `--apply`, with these options, would remove something; 1 when it would not."""
     found = collect(binary, args.into, False, False)
     counts = {"workspaces": sum(w.verdict == "removable" for w in found.workspaces),
-              "helpers": len(found.helpers), "terminals": len(found.terminals), "projects": len(found.projects)}
-    dirty = bool(counts["workspaces"] or counts["helpers"] or (args.terminals and counts["terminals"]))
+              "helpers": len(found.helpers),
+              "programs": sum(p.verdict == "closable" for p in found.programs), "terminals": len(found.terminals), "projects": len(found.projects)}
+    dirty = bool(counts["workspaces"] or counts["helpers"] or counts["programs"] or (args.terminals and counts["terminals"]))
     if args.json:
         machine_out.emit({"ok": True, "changed": False, "dirty": dirty, "counts": counts, "orca_silent": found.silent})
     else:
-        print(t("workspaces {workspaces}, helpers {helpers}, idle terminals {terminals}, missing projects {projects}",
+        print(t("workspaces {workspaces}, helpers {helpers}, programs {programs}, idle terminals {terminals}, "
+                "missing projects {projects}",
                 **counts))
     return 0 if dirty else 1
 
@@ -193,10 +229,31 @@ def _unreadable_keep_list(exc: OSError, args) -> int:
     return 2
 
 
+def _unattended(binary: str | None, args) -> int:
+    """`--apply` as an automation's precheck: 1 and silent when all is well, 0 when something would not close."""
+    try:
+        found = collect(binary, args.into, True, args.terminals)
+    except OSError as exc:
+        _unreadable_keep_list(exc, args)
+        return 0
+    if not (found.silent or found.failed()):
+        return 1
+    if args.json:
+        machine_out.emit({**found.payload(), "ok": False, "applied": True})
+    else:
+        _print(found, True, args.terminals)
+    return 0
+
+
 def cmd_orca_clean(args) -> int:
     """List what was left behind; with `--apply`, remove what can go."""
     binary = _binary()
     applying = args.apply and not args.dry_run
+    if args.unattended:
+        if applying:
+            return _unattended(binary, args)
+        print(t("'--unattended' goes with '--apply': nexgen orca clean --apply --unattended"), file=sys.stderr)
+        return 2
     try:
         if args.check:
             return _check(binary, args)
@@ -222,9 +279,12 @@ def register(orca_verbs) -> None:
     q = orca_verbs.add_parser("clean", help=t("List what was left behind after the work; --apply removes it"))
     how = q.add_mutually_exclusive_group()
     how.add_argument("--apply", action="store_true",
-                     help=t("Remove the safe workspaces and close the orphaned helpers"))
+                     help=t("Remove the safe workspaces and close what finished work left running"))
     how.add_argument("--check", action="store_true",
                      help=t("One line; exit 0 when there is something to remove, 1 when there is nothing"))
+    q.add_argument("--unattended", action="store_true",
+                   help=t("With --apply, for an automation's precheck: silent, exit 1 when all is well, "
+                          "0 when something would not close"))
     q.add_argument("--terminals", action="store_true",
                    help=t("With --apply, also close the terminals idle for more than a day"))
     q.add_argument("--into", metavar="REF",

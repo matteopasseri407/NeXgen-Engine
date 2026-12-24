@@ -140,6 +140,44 @@ def _parent_and_start(libraries, pid: int) -> tuple[int, float | None]:
     return basic[5], ticks / 1e7 - (369 * 365 + 89) * 86400  # 1601 to 1970 in seconds
 
 
+def cpu_seconds(pids: list[int]) -> dict[int, float]:
+    """Processor time each process has used so far; one that cannot be asked is left out."""
+    kernel32, found = _libraries()[0], {}
+    for pid in pids:
+        handle = kernel32.OpenProcess(_QUERY_LIMITED, False, pid)
+        if not handle:
+            continue
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if kernel32.GetProcessTimes(handle, *(ctypes.byref(one) for one in times)):
+                found[pid] = sum((one.dwHighDateTime << 32) | one.dwLowDateTime for one in times[2:]) / 1e7
+        finally:
+            kernel32.CloseHandle(handle)
+    return found
+
+
+def connected() -> set[int]:
+    """The processes with an established TCP connection, IPv4 or IPv6. OSError when not listable."""
+    iphlpapi = ctypes.WinDLL("iphlpapi")  # type: ignore[attr-defined]
+    found = set()
+    # (address family, bytes per row, offset of the state, offset of the owner)
+    for family, width, state_at, pid_at in ((2, 24, 0, 20), (23, 56, 48, 52)):
+        size = wintypes.DWORD(0)
+        for _attempt in range(5):  # the table may grow between asking its size and reading it
+            buffer = ctypes.create_string_buffer(size.value or 4)
+            code = iphlpapi.GetExtendedTcpTable(buffer, ctypes.byref(size), False, family, 5, 0)  # OWNER_PID_ALL
+            if code != 122:  # ERROR_INSUFFICIENT_BUFFER
+                break
+        if code:
+            raise OSError(f"Windows error {code} reading the TCP table")
+        raw = buffer.raw
+        for index in range(int.from_bytes(raw[:4], "little")):
+            row = raw[4 + index * width:4 + (index + 1) * width]
+            if int.from_bytes(row[state_at:state_at + 4], "little") == 5:  # ESTABLISHED
+                found.add(int.from_bytes(row[pid_at:pid_at + 4], "little"))
+    return found
+
+
 def table() -> list[tuple[int, int, str, list[str], float | None]]:
     """(pid, parent, program, argv, start) of every process, also the ones that cannot be read."""
     libraries = _libraries()
