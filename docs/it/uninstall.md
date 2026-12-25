@@ -9,7 +9,8 @@ nexgen uninstall --yes  # lo fa
 
 Toglie ciò che il motore ha scritto su questo computer, per ogni assistente: comandi, stato e il suo ambiente Python,
 collegamenti e copie delle skill, ganci, i suoi connettori e le sue righe nei file di configurazione, unit di systemd,
-attività pianificate di Windows e script di avvio. Un file a cui aveva solo aggiunto qualcosa torna al tuo testo.
+attività pianificate di Windows e script di avvio. Un file a cui aveva solo aggiunto qualcosa torna al tuo testo,
+con i permessi che aveva.
 Lanciarlo due volte non fa danni, e se si interrompe basta rilanciarlo.
 
 **Resta di proposito, e il comando lo dice:**

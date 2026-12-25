@@ -19,6 +19,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from nexgen_core import file_modes
 from nexgen_core.i18n import t
 from nexgen_core.processes import no_window_kwargs
 
@@ -302,6 +303,7 @@ def _backup_file_impl(path: Path, *, tag: str | None = None, keep: int | None = 
     path = Path(path)
     if text is None and not path.is_file():
         return None
+    file_modes.remember(path)  # every engine write of a person's file passes here first
     if skip_if_committed and text is None and _is_clean_vs_head(path):
         return None
     stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}"

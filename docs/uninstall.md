@@ -9,7 +9,7 @@ nexgen uninstall --yes  # does it
 
 It removes what the engine wrote on this computer, for every assistant: commands, state and its Python environment,
 skill links and copies, hooks, its connectors and lines in your configuration files, systemd units, Windows scheduled
-tasks and sign-in scripts. A file it only added to goes back to your text. Running it twice is harmless, and an
+tasks and sign-in scripts. A file it only added to goes back to your text, with the permissions it had. Running it twice is harmless, and an
 interrupted run is finished by running it again.
 
 **Stays on purpose, and the command names it:**

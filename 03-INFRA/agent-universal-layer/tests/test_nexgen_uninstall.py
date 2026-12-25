@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -87,7 +88,8 @@ def _snapshot(home: Path) -> dict[str, object]:
         if name.split("/")[0] in ("KnowledgeVault", "tmp") or name.startswith("AppData/Local/Microsoft") \
                 or name == "AppData/Local" and all(p.name == "Microsoft" for p in path.iterdir()):  # Windows makes it
             continue
-        seen[name] = "link" if path.is_symlink() else "folder" if path.is_dir() else path.read_bytes()
+        seen[name] = "link" if path.is_symlink() else "folder" if path.is_dir() \
+            else (stat.S_IMODE(path.stat().st_mode) if os.name != "nt" else 0, path.read_bytes())
     return seen
 
 
