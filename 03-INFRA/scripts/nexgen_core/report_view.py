@@ -58,7 +58,6 @@ def render_plain(report) -> str:
     broken = _fold(report.broken)
     undetermined = _fold(report.undetermined)
     warnings = _fold(report.warnings)
-    shown = [(o, ids) for o, ids in warnings if o.shown]
     lines = [_verdict(len(broken), len(undetermined) + len(warnings), report.ok_count)]
     if len(lines[0]) and not broken and not undetermined and not warnings:
         return lines[0]
@@ -66,10 +65,11 @@ def render_plain(report) -> str:
         lines += ["", t("To fix:")]
         for number, (outcome, ids) in enumerate(broken, 1):
             lines += _entry(number, outcome, ids)
-    if shown:
+    if warnings:
+        # One line for each; only the ones marked as worth it carry their why and fix, the rest keep them for -v.
         lines += ["", t("Worth knowing:")]
-        for outcome, ids in shown:
-            lines += _entry(None, outcome, ids)
+        for outcome, ids in warnings:
+            lines += _entry(None, outcome, ids) if outcome.shown else [f"  - {outcome.message}{_counts(ids)}"]
     if undetermined:
         lines += ["", t("Could not be checked right now:")]
         for outcome, ids in undetermined:

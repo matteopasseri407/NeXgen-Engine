@@ -14,6 +14,8 @@ import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+# Bound here: stand-ins for `shutil.which` fake the CLIs, not the runtime the hooks need.
+from shutil import which
 from typing import Any
 
 from nexgen_core.i18n import t
@@ -75,6 +77,11 @@ def read_settings(vault_data: Path) -> ReminderSettings:
         threshold=calls if isinstance(calls, int) and not isinstance(calls, bool) and calls > 0 else DEFAULT_THRESHOLD,
         cleanup=raw.get("worker_cleanup") is not False,
     )
+
+
+def node_available() -> bool:
+    """Whether the hooks can start at all: every reminder is a `node` script, and Node is optional."""
+    return which("node") is not None
 
 
 def hook_texts() -> dict[str, str]:

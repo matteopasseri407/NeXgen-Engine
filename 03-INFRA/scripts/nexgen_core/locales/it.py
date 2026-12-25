@@ -578,7 +578,6 @@ MESSAGES: dict[str, str] = {
     'install Homebrew (https://brew.sh), then: brew install': 'installa Homebrew (https://brew.sh), poi: brew install',
     "your system's package manager": 'il gestore di pacchetti del tuo sistema',
     'needs Python {wanted} or later → {hint} python3': 'serve Python {wanted} o successivo → {hint} python3',
-    'only needed to mount MCP connectors or skills installed via npx': 'serve solo per montare connettori MCP o skill installate da npx',
     'only needed if you keep encrypted secrets in 99-SECRETS/': 'serve solo se tieni segreti cifrati in 99-SECRETS/',
     'only needed for the full install on this machine (nexgen stack up)': "serve solo per l'installazione completa su questa macchina (nexgen stack up)",
     '{name}/ (created)': '{name}/ (creata)',
@@ -998,8 +997,6 @@ MESSAGES: dict[str, str] = {
         "Vuoi anche il percorso guidato, per portare dentro i tuoi documenti? Apri INIT.md.",
     "Everything required is in place. Run the installer without --check.":
         "C'è tutto quello che serve. Esegui l'installer senza --check.",
-    "Not a terminal: the questions were skipped. Run 'nexgen init --yes' to use the default answers.":
-        "Non è un terminale: le domande sono state saltate. Esegui 'nexgen init --yes' per usare le risposte predefinite.",
     "One question": "Una domanda",
     "Do you also use other computers, or a phone, with the same assistants?":
         "Usi anche altri computer, o un telefono, con gli stessi assistenti?",
@@ -3021,8 +3018,6 @@ MESSAGES: dict[str, str] = {
         '{harness}: disattivato',
     '~/.claude/CLAUDE.md holds your own instructions, so Claude Code reads those instead of the canonical AGENTS.md. The engine leaves that file alone.':
         "~/.claude/CLAUDE.md contiene istruzioni tue, quindi Claude Code legge quelle invece dell'AGENTS.md canonico. Il motore non tocca quel file.",
-    "Decide which one Claude Code should read: move your own lines elsewhere and let 'nexgen sync' write the pointer to {canon}, or keep this file and accept that Claude Code does not load the canonical rules.":
-        "Decidi quale deve leggere Claude Code: sposta altrove le tue righe e lascia che 'nexgen sync' scriva il puntatore a {canon}, oppure tieni questo file e accetta che Claude Code non carichi le regole canoniche.",
     "OpenCode's global AGENTS.md scope file points elsewhere ({scope}).":
         'Il file AGENTS.md globale di OpenCode punta altrove ({scope}).',
     "Run 'nexgen sync' to restore it to canonical.":
@@ -4334,4 +4329,20 @@ MESSAGES: dict[str, str] = {
     "The next Orca worker removes them; see worker-trace.log if they stay.":
         "Le toglie il prossimo worker di Orca; se restano, guarda worker-trace.log.",
     "Run the night pass now": "Esegui ora il passaggio notturno",
+    # --- Il primo giorno e l'ultimo (installazione, promemoria) --------------
+    "needed for the save reminders, and for MCP connectors or skills installed via npx":
+        "serve per i promemoria di salvataggio, e per i connettori MCP o le skill installati con npx",
+    "No keyboard and no --yes: the questions were skipped and nothing was set up (memory, profile and first alignment are missing). Run 'sh install.sh --yes' or 'nexgen init --yes' to use the default answers.":
+        "Niente tastiera e niente --yes: le domande sono state saltate e non è stato configurato nulla (mancano memoria, profilo e primo allineamento). Esegui 'sh install.sh --yes' o 'nexgen init --yes' per usare le risposte predefinite.",
+    "The NeXgen rules are not active in your CLAUDE.md. To add them without touching your text: {command}":
+        "Le regole di NeXgen non sono attive nel tuo CLAUDE.md. Per aggiungerle senza toccare il tuo testo: {command}",
+    "Save reminders are not active: they need Node.js, which is not on PATH.":
+        "I promemoria di salvataggio non sono attivi: serve Node.js, che non è nel PATH.",
+    "Keep your text and add the rules after it: {command}":
+        "Tieni il tuo testo e aggiungi le regole in fondo: {command}",
+    "save reminders not registered: Node.js is not on PATH. Install it, then run 'nexgen sync'.":
+        "promemoria di salvataggio non registrati: Node.js non è nel PATH. Installalo, poi esegui 'nexgen sync'.",
+    "{clis}: the save reminder is registered but cannot start, because Node.js is not on PATH.":
+        "{clis}: il promemoria di salvataggio è registrato ma non può partire, perché Node.js non è nel PATH.",
+    "Install Node.js, then run 'nexgen sync'.": "Installa Node.js, poi esegui 'nexgen sync'.",
 }

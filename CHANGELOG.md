@@ -16,6 +16,12 @@ of any engine release.
 
 ### Fixed
 
+- On a computer without Node.js the save reminders are no longer registered (they could not start and failed on every turn); a sync takes back the ones left behind, and `nexgen doctor` says so instead of reporting them as fine.
+- `install.sh --check` stops on the same things as the real install, a missing `python3-venv` included.
+- Without a keyboard and without `--yes` the installer says what is missing and exits 2 instead of 0.
+- A person who already has their own `CLAUDE.md` is told at the end that the NeXgen rules are not active there, with the command that adds them without changing their text; "Nothing else is required" is no longer printed when something is missing.
+- `nexgen doctor` prints one line for every warning it counts; the detail stays in `-v`.
+- The README's start lines work one after another in the same window, on Linux and on Windows.
 - Worker cleanup on Linux: the program that waits for the delivery runs as a transient `systemd --user` service, so closing the worker's terminal no longer ends it. Without `systemd-run`, or when it refuses (logged), it works as before.
 - A delivered worker whose terminal Orca still holds keeps its programs and folder. Where the user's home folder reads like a CLI's package (a user named `openclaw`), the card no longer records the hook itself as the worker's agent.
 - OpenCode: the cleanup also starts from the command that sends `worker_done`, so it no longer depends on the turn ending. In the other CLIs a terminal released before the turn ends leaves the folder to the next worker.

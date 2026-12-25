@@ -14,7 +14,7 @@ from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_state_dir
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.runtimes import REGISTRY
-from nexgen_core.save_reminders import read_settings
+from nexgen_core.save_reminders import node_available, read_settings
 from nexgen_core.unsaved_sessions import age_days, open_sessions
 
 #: What each CLI can carry: Claude the briefing, the instructions for a summary, and the end-of-turn reminder;
@@ -179,6 +179,20 @@ def reminder_actions(home: Path, vault_data: Path) -> list[str]:
     return actions
 
 
+def _without_node(home: Path) -> CheckOutcome:
+    """The reminders are Node scripts: without it a registered hook cannot start, and none is registered anew."""
+    left = [r.name for r in REGISTRY.values() if r.is_installed(home) and r.save_reminder_events(home)]
+    return CheckOutcome(
+        id="save_reminders.node",
+        severity=Severity.BROKEN if left else Severity.WARN,
+        message=t("{clis}: the save reminder is registered but cannot start, because Node.js is not on PATH.",
+                  clis=", ".join(left)) if left
+        else t("Save reminders are not active: they need Node.js, which is not on PATH."),
+        action=t("Install Node.js, then run 'nexgen sync'."),
+        shown=True,
+    )
+
+
 def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
     """The switch first, then one outcome per installed CLI when it is on."""
     settings = read_settings(vault_data)
@@ -189,6 +203,8 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
             message=t("Save reminders are off (save_reminders: false in the permission manifest)."),
             action=t("Remove that line from the manifest to turn them on again."),
         )]
+    if not node_available():
+        return [_without_node(home)]
     outcomes = [CheckOutcome(
         id="save_reminders.switch",
         severity=Severity.OK,
