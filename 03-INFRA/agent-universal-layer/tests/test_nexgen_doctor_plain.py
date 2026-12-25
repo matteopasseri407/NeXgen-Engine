@@ -151,3 +151,35 @@ def test_the_retired_targets_warning_says_what_to_remove_and_what_to_run(monkeyp
     assert count == 1, "the manifest is read many times in one run and the warning is said once"
     assert "gone-cli, gone-too" in message and "nexgen doctor --fix" in message
     assert entries  # the helper under test never touches what it was not given
+
+
+def _memory_report(monkeypatch, tmp_path, *, summary=False):
+    """`nexgen doctor` with the checks out of the way, on a computer whose home is `tmp_path`."""
+    from nexgen_core import doctor
+
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path))
+    for name in ("VAULT_LIBRARY_URL", "AGENT_STATE_DIR", "XDG_STATE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr("nexgen_core.machine_variables.machine_gives", lambda name, home: False)
+
+    def clean(self, apply_remedies=False):
+        report = Report()
+        report.add(_ok(1)[0])
+        return report
+
+    monkeypatch.setattr(doctor.Doctor, "run_diagnostics", clean)
+    monkeypatch.setattr(doctor, "companion_skill_notes", lambda *a: [])
+    return doctor.diagnose(summary=summary)
+
+
+def test_a_memory_that_is_not_set_up_is_a_thing_to_fix_with_its_command(monkeypatch, tmp_path):
+    text = _memory_report(monkeypatch, tmp_path).format_human()
+
+    assert "Nothing to fix" not in text and "Everything is aligned" not in text
+    assert text.splitlines()[0] == "1 thing to fix, 0 notices."
+    assert "nexgen init --memory local --yes" in text
+
+
+def test_the_one_line_summary_the_updater_reads_does_not_count_the_memory(monkeypatch, tmp_path):
+    assert _memory_report(monkeypatch, tmp_path, summary=True).broken == []

@@ -113,6 +113,17 @@ def _env(engine: Path, data: Path | None = None) -> dict[str, str]:
     }
 
 
+def _split_vault(tmp_path: Path, engine: Path) -> Path:
+    """A private data clone beside the engine: the machine that publishes the engine pin."""
+    data = tmp_path / "data"
+    (data / "99-INDEX").mkdir(parents=True)
+    _git(data, "init", "-q", "-b", "main")
+    (data / "99-INDEX" / "ENGINE-PIN.txt").write_text(_git(engine, "rev-parse", "HEAD").stdout, encoding="utf-8")
+    _git(data, "add", "-A")
+    _git(data, "commit", "-q", "-m", "seed engine pin")
+    return data
+
+
 def test_release_without_command_entry_is_refused_before_engine_moves(tmp_path, monkeypatch):
     origin, engine = _upgrade_fixture(tmp_path)
     entry = "03-INFRA/scripts/nexgen_core/cli/__init__.py"
@@ -279,7 +290,7 @@ def test_declined_confirmation_moves_nothing(tmp_path, capsys):
     assert "Update cancelled" in capsys.readouterr().out
 
 
-def test_dirty_data_repo_blocks_before_engine_ref_moves(tmp_path, capsys):
+def test_an_unsaved_note_in_the_vault_does_not_stop_the_update(tmp_path, monkeypatch):
     updater = _load_updater()
     _origin, engine = _upgrade_fixture(tmp_path)
     before = _git(engine, "rev-parse", "HEAD").stdout.strip()
@@ -293,14 +304,15 @@ def test_dirty_data_repo_blocks_before_engine_ref_moves(tmp_path, capsys):
     _git(data, "commit", "-m", "seed data")
     note.write_text("work in progress\n", encoding="utf-8")
 
+    monkeypatch.setattr(updater, "_commit_split_pin", lambda **_kwargs: None)  # the pin has its own tests
     result = updater.main(["--yes", "--allow-unverified"], environ=_env(engine, data))
 
-    assert result == 1
-    assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
-    assert "data repository is dirty" in capsys.readouterr().err
+    assert result == 0
+    assert _git(engine, "rev-parse", "HEAD").stdout.strip() != before
+    assert note.read_text(encoding="utf-8") == "work in progress\n"
 
 
-def test_dirty_engine_repo_blocks_before_merge(tmp_path, capsys):
+def test_an_unsaved_file_beside_the_engine_does_not_stop_the_update(tmp_path):
     updater = _load_updater()
     _origin, engine = _upgrade_fixture(tmp_path)
     before = _git(engine, "rev-parse", "HEAD").stdout.strip()
@@ -308,9 +320,9 @@ def test_dirty_engine_repo_blocks_before_merge(tmp_path, capsys):
 
     result = updater.main(["--yes", "--allow-unverified"], environ=_env(engine))
 
-    assert result == 1
-    assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
-    assert "engine repository is dirty" in capsys.readouterr().err
+    assert result == 0
+    assert _git(engine, "rev-parse", "HEAD").stdout.strip() != before
+    assert (engine / "local-work.txt").read_text(encoding="utf-8") == "do not overwrite\n"
 
 
 def test_detached_engine_checkout_is_refused(tmp_path, capsys):
@@ -566,16 +578,28 @@ def test_split_engine_history_must_fast_forward(tmp_path, capsys):
     assert "is not a fast-forward" in capsys.readouterr().err
 
 
-def test_missing_single_clone_merge_identity_has_actionable_error(tmp_path, monkeypatch):
+@pytest.mark.parametrize("known", [True, False])
+def test_the_joining_commit_is_made_without_asking_who_the_person_is(tmp_path, monkeypatch, known):
+    """A person who never told git a name still updates; one who did signs with their own, and nothing is configured."""
     updater = _load_updater()
+    _origin, engine = _upgrade_fixture(tmp_path)
+    (engine / "local.md").write_text("mine\n", encoding="utf-8")
+    _git(engine, "add", "local.md")
+    _git(engine, "commit", "-m", "local history")
+    for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "none"))
+    _git(engine, "config", "user.useConfigOnly", "true")
+    if known:
+        _git(engine, "config", "user.name", "Zoë")
+        _git(engine, "config", "user.email", "zoe@localhost")
+    config = (engine / ".git" / "config").read_bytes()
 
-    def missing_identity(_repo, *args, **_kwargs):
-        assert args == ("var", "GIT_COMMITTER_IDENT")
-        return subprocess.CompletedProcess(args, 128, "", "identity missing")
+    assert updater.main(["--yes", "--allow-unverified"], environ=_env(engine)) == 0
 
-    monkeypatch.setattr(updater, "_git", missing_identity)
-    with pytest.raises(updater.UpdateError, match="Git user.name and user.email"):
-        updater._assert_merge_identity(tmp_path)
+    assert (engine / ".git" / "config").read_bytes() == config
+    author = subprocess.run(["git", "-C", str(engine), "log", "-1", "--format=%an"], capture_output=True, check=True)
+    assert author.stdout.decode("utf-8").strip() == ("Zoë" if known else "NeXgen Engine")
 
 
 def test_explicit_downgrade_is_refused(tmp_path, capsys):
@@ -856,7 +880,7 @@ def test_live_silent_update_command_obeys_deadline_and_is_reaped(tmp_path, monke
         pool.shutdown(wait=True)
 
 
-def test_a_conflicted_merge_whose_abort_fails_is_undone_by_the_rollback(tmp_path, capsys, monkeypatch):
+def test_a_conflicted_merge_whose_abort_fails_never_reaches_the_folder(tmp_path, monkeypatch):
     updater = _load_updater()
     _, engine = _upgrade_fixture(tmp_path)
     _git(engine, "config", "user.name", "nexgen merge test")
@@ -877,8 +901,7 @@ def test_a_conflicted_merge_whose_abort_fails_is_undone_by_the_rollback(tmp_path
     assert updater.main(["--yes", "--allow-unverified"], environ=_env(engine)) == 1
     assert _git(engine, "rev-parse", "HEAD").stdout.strip() == previous
     assert changelog.read_text(encoding="utf-8") == "Local conflicting changelog.\n"  # no conflict markers left
-    error = capsys.readouterr().err
-    assert "Rolled back to v0.1.0" in error
+    assert _git(engine, "status", "--porcelain").stdout == ""
 
 
 def test_new_doctor_failure_is_rolled_back(tmp_path, capsys, monkeypatch):
@@ -906,7 +929,7 @@ def test_new_doctor_failure_is_rolled_back(tmp_path, capsys, monkeypatch):
     assert "Rolled back to v0.1.0" in error
 
 
-def test_interactive_rollback_that_cannot_finish_keeps_the_manual_recovery(tmp_path, capsys, monkeypatch):
+def test_a_way_back_that_cannot_finish_says_which_command_repairs_it(tmp_path, capsys, monkeypatch):
     updater = _load_updater()
     _origin, engine = _upgrade_fixture(tmp_path)
     previous = _git(engine, "rev-parse", "HEAD").stdout.strip()
@@ -918,7 +941,7 @@ def test_interactive_rollback_that_cannot_finish_keeps_the_manual_recovery(tmp_p
     def fake_sync_and_broken_reset(args, **kwargs):
         if args == entry + ["apply"]:
             return subprocess.CompletedProcess(args, 0, "", "")
-        if args[-3:] == ["reset", "--hard", previous]:
+        if args[-3:] == ["reset", "--keep", previous]:
             raise updater.UpdateError("synthetic reset failure")
         return real_run(args, **kwargs)
 
@@ -927,8 +950,8 @@ def test_interactive_rollback_that_cannot_finish_keeps_the_manual_recovery(tmp_p
 
     assert result == updater.EXIT_ROLLBACK_FAILED  # a wrapper can tell this from "restored"
     error = capsys.readouterr().err
-    assert "could not be completed" in error
-    assert f"git -C {engine} reset --hard {previous}" in error
+    assert "going back failed too" in error
+    assert "nexgen update --yes" in error and "git -C" not in error
     assert "Rolled back" not in error
 
 
@@ -1052,7 +1075,7 @@ def test_doctor_with_undetermined_checks_does_not_block_update(tmp_path, capsys,
 
 def test_a_commit_made_during_the_update_is_never_reset_away(tmp_path, capsys, monkeypatch):
     """The lock is released before apply: a commit someone makes on the engine
-    meanwhile must survive the rollback, which then hands over to the person."""
+    meanwhile must survive the rollback, in the folder and in the history."""
     updater = _load_updater()
     _origin, engine = _upgrade_fixture(tmp_path)
     doctor_results = iter(((0, 0), (1, 1)))
@@ -1074,9 +1097,11 @@ def test_a_commit_made_during_the_update_is_never_reset_away(tmp_path, capsys, m
     monkeypatch.setattr(updater, "_run", apply_while_someone_commits)
     result = updater.main(["--yes", "--allow-unverified"], environ=_env(engine))
 
-    assert result == updater.EXIT_ROLLBACK_FAILED
-    assert _git(engine, "rev-parse", "HEAD").stdout.strip() == committed[0]
-    assert "would be lost" in capsys.readouterr().err
+    assert result == 1
+    assert (engine / "LOCAL-NOTE.md").read_text(encoding="utf-8") == "work in progress\n"
+    assert _git(engine, "log", "-1", "--format=%s").stdout.strip() == "local work"
+    assert (engine / "VERSION").read_text(encoding="utf-8").strip() == "0.1.0"
+    assert "Rolled back to v0.1.0" in capsys.readouterr().err
 
 
 def test_an_interrupt_during_apply_rolls_the_engine_back(tmp_path, monkeypatch):

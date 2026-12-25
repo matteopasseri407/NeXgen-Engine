@@ -1,8 +1,8 @@
-"""What the update asks of the repositories: where they are, whether they are clean, and the engine pin.
+"""What the update asks of the repositories: where they are, what the engine can move to, and the signature.
 
 One job: the checks and lookups on the engine and Vault repositories that come before and after a merge. Each
 function takes the `updater` module's view first and calls back through it, so a test that replaces
-`updater._git` or `updater._assert_clean` still replaces it here. `updater.py` keeps the names as thin wrappers.
+`updater._git` or `updater._is_ancestor` still replaces it here. `updater.py` keeps the names as thin wrappers.
 """
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
-from nexgen_core import update_channel
+from nexgen_core import update_channel, updater_side, updater_tree
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
 from nexgen_core.release_trust import BAD, UNTRUSTED, TagVerdict
-from nexgen_core.updater_errors import UpdateError, UpdateRefused
+from nexgen_core.updater_errors import InTheWay, UpdateError, UpdateRefused
 
 
 def tree_entry(u, engine_repo: Path) -> list[str]:
@@ -29,9 +29,14 @@ def tree_entry(u, engine_repo: Path) -> list[str]:
     and the update fails closed before anything moves.
     """
     entry = engine_repo / "03-INFRA" / "scripts" / "nexgen_core" / "cli" / "__init__.py"
-    if not entry.is_file():
+    if not _here_or_saved(u, engine_repo, entry):
         raise UpdateError(f"engine checkout is missing its command entry: {entry}")
     return [sys.executable, str(entry)]
+
+
+def _here_or_saved(u, engine_repo: Path, path: Path) -> bool:
+    """Whether the engine has this file: on disk, or in its history when a cut-off move had just taken it away."""
+    return path.is_file() or updater_tree.holds(u._git, engine_repo, "HEAD", path.relative_to(engine_repo).as_posix())
 
 
 def git_root(u, candidate: Path, *, label: str) -> Path:
@@ -65,15 +70,6 @@ def changelog_between(u, engine_repo: Path, current: str, target: str) -> str:
     return "\n\n".join(sections)
 
 
-def assert_clean(u, repo: Path, *, label: str) -> None:
-    status = u._git(repo, "status", "--porcelain=v1", "--untracked-files=normal").stdout.strip()
-    if status:
-        sample = "\n".join(status.splitlines()[:8])
-        raise UpdateError(
-            f"{label} repository is dirty; commit or stash your work yourself before updating:\n{sample}"
-        )
-
-
 def assert_attached_branch(u, engine_repo: Path) -> None:
     branch = u._git(engine_repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
     if branch.returncode != 0 or not branch.stdout.strip():
@@ -100,25 +96,19 @@ def assert_fast_forward(u, engine_repo: Path, target: str) -> None:
         )
 
 
-def assert_merge_identity(u, engine_repo: Path) -> None:
-    identity = u._git(engine_repo, "var", "GIT_COMMITTER_IDENT", check=False)
-    if identity.returncode != 0:
-        raise UpdateError(
-            "the single-clone update needs a Git user.name and user.email to "
-            "preserve local data commits in a merge"
-        )
+def assert_mergeable(u, engine_repo: Path, state_dir: Path, target: str, *, split_topology: bool) -> str:
+    """The commit the engine can move to, prepared aside, or the refusal that says what stands in the way.
 
-
-def assert_mergeable(u, engine_repo: Path, data_repo: Path, target: str, *, split_topology: bool) -> None:
-    """The state the merge needs. Checked once early, for a clear refusal, and
-    again under the host lock, because a guard cycle may have run in between."""
+    Asked once early, for a clear refusal, and again under the host lock, because a guard cycle may have run in
+    between. Work the person has not saved is never a reason to stop, unless it is in a file the move writes."""
     u._assert_attached_branch(engine_repo)
-    u._assert_clean(engine_repo, label="engine")
     if split_topology:
-        u._assert_clean(data_repo, label="data")
         u._assert_fast_forward(engine_repo, target)
-    elif not u._is_ancestor(engine_repo, target):
-        u._assert_merge_identity(engine_repo)
+    to = updater_side.joined(u, engine_repo, state_dir, target)
+    files = updater_tree.in_the_way(u._git, engine_repo, to)
+    if files:
+        raise InTheWay(files, engine_repo)
+    return to
 
 
 def lost_commits(u, engine_repo: Path, previous_head: str, *, target: str) -> list[str]:
@@ -169,7 +159,7 @@ def resolve_repositories(u, environ: Mapping[str, str], *, script: Path) -> tupl
     else:
         engine_repo = u._git_root(script.resolve(), label="engine script")
 
-    if not (engine_repo / "VERSION").is_file() or not (engine_repo / "03-INFRA").is_dir():
+    if not _here_or_saved(u, engine_repo, engine_repo / "VERSION") or not (engine_repo / "03-INFRA").is_dir():
         raise UpdateError(f"not a complete NeXgen Engine clone: {engine_repo}")
 
     data_hint = environ.get("AGENT_VAULT_DATA") or environ.get("KNOWLEDGE_VAULT_PATH")

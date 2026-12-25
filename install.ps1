@@ -1,5 +1,5 @@
 # nexgen: allow reason="bootstrap launcher must locate or install Python before Python exists"
-# NeXgen Engine — bootstrap (Windows).
+# NeXgen Engine - bootstrap (Windows).
 #
 # Twin of install.sh, and deliberately just as thin: find Python and hand
 # off to it. The logic doesn't live here, it lives in

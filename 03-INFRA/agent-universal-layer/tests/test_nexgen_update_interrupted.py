@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 from conftest import REAL_VAULT
-from test_nexgen_update_command import _env, _git, _write_release
+from test_nexgen_update_command import _env, _git, _split_vault, _write_release
 
 pytestmark = pytest.mark.xdist_group("serial")
 
@@ -104,17 +104,6 @@ def _kill_tree(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
-def _split_data(tmp_path: Path, engine: Path) -> Path:
-    """A private data clone beside the engine: the machine that publishes the engine pin."""
-    data = tmp_path / "data"
-    (data / "99-INDEX").mkdir(parents=True)
-    _git(data, "init", "-q", "-b", "main")
-    (data / "99-INDEX" / "ENGINE-PIN.txt").write_text(_git(engine, "rev-parse", "HEAD").stdout, encoding="utf-8")
-    _git(data, "add", "-A")
-    _git(data, "commit", "-q", "-m", "seed engine pin")
-    return data
-
-
 def _run_until_it_hangs_at(step: str, engine: Path, marker: Path, data: Path | None) -> None:
     """Starts the real updater, waits until `step` is the one running, and kills the whole tree."""
     env = {**_env(engine, data), "FIXTURE_STALL": step, "FIXTURE_MARKER_DIR": str(marker), "NEXGEN_DISABLE_HOST_MUTATIONS": "1"}
@@ -143,7 +132,7 @@ def test_killed_in_the_middle_of_a_step_the_next_update_leaves_the_machine_whole
     marker = tmp_path / "marker"
     marker.mkdir()
     state = engine.parent / "state"
-    data = _split_data(tmp_path, engine) if step == "pin" else None
+    data = _split_vault(tmp_path, engine) if step == "pin" else None
 
     _run_until_it_hangs_at(step, engine, marker, data)
 

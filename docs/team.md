@@ -135,6 +135,27 @@ stderr says so. A name is matched ignoring case, hyphens and underscores (`openc
 `opencodeGo` are one plan); a name Orca does not list exits 2 and prints the valid ones. `nexgen orca plan` adds neither the check
 nor the twin for an agent that has no plan in that list, and says so on the step. A round created before the file existed has no quota check: `nexgen orca plan` shows which one to add.
 
+`nexgen orca quota` shows how fast each plan is going and remembers the person's answer. With no name it prints,
+per plan: state (`to ask`, `divided` or `free`), used, renewal day, days to renewal, and whether at the average pace
+since a window started it runs out before renewal (`too early to tell` in the first half day). Every window longer
+than a day is checked: the first one to empty is named with its days. When the state is `to ask` and a plan runs
+out, the line is followed by the question to put to the person and the two commands, and JSON carries the same text
+in `question`. A plan Orca lists with no reading is left out of the text and stays `known: false` in JSON.
+
+Record the answer with `nexgen orca quota <agent> --pace daily [--keep 26] [--days-off 2026-12-28]` or
+`--pace free`. It is one answer per plan, shared by every agent on the computer, and it lasts until the window that
+was tightest when it was given renews (a date that moves by less than an hour is the same renewal); the other plans keep theirs. `daily` splits the quota across the local
+calendar days left: today's share is `start + (100 - keep - start) / days`, where `start` is the first reading of the
+day and `keep` is what stays yours. `--days-off` leaves out future dates. The session window is not split, the cap
+never goes above `--below`, and with today's share used the check exits 1 (0 with `--missing`), so the reserve can
+start. With `to ask` or `free` the check's text and exit code are the usual ones. The answers live in
+`orca-quota.json` in the engine state directory; if it is damaged the check says so and starts again.
+
+For an agent: before a worker or a long job, read the picture. When it prints a question, ask the person once and
+record the answer; record it without asking if the person already said it. Automations and workers with nobody in the
+chat never ask. Name the worker's model, leave a lane at its limit alone, run one heavy
+worker at a time and at most 4 light ones per computer. A worker already started cannot be stopped.
+
 The reserve covers automations only. A bot's own chat cannot be moved to another model from outside: that needs Orca.
 
 For each further computer, repeat steps 1 to 3 and 5. The Coordinator lives on the server, so a workstation is offered

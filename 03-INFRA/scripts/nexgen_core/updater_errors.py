@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from nexgen_core.errors import NexgenError
+from nexgen_core.i18n import t
 from nexgen_core.lock import EXIT_BUSY_MANUAL
 
 #: Exit codes the heartbeat turns into alerts. 0 and 1 keep their old meaning.
@@ -34,6 +35,27 @@ class StepTimeout(UpdateError):
     def __init__(self, message: str, *, waited: float):
         super().__init__(message)
         self.waited = waited
+
+
+class InTheWay(UpdateError):
+    """The new version changes files the person changed too: nothing moved, and the files are named."""
+
+    step = "merge"
+    #: How many names fit in the sentence before "and N more".
+    SHOWN = 8
+
+    def __init__(self, files: list[str], folder: Path):
+        more = len(files) - self.SHOWN
+        named = "".join(f"\n  {name}" for name in files[: self.SHOWN]) + (f"\n  +{more}" if more > 0 else "")
+        self.files = tuple(files)
+        self.remedy = t(
+            "Move your copy of what is listed out of {folder}, to the Desktop for example, then run 'nexgen update --yes' "
+            "again: the new version takes its place and you can copy your changes back into it.", folder=folder,
+        )
+        super().__init__(
+            t("The new version changes files that you changed too, so nothing was installed and nothing of yours was touched:")
+            + f"{named}\n{self.remedy}"
+        )
 
 
 class ConfirmationNeeded(UpdateError):

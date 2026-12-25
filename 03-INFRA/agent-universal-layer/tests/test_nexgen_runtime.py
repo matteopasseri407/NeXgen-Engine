@@ -632,3 +632,20 @@ def test_the_installer_runs_inside_the_environment_it_fills(tmp_path, monkeypatc
 
     install_cwd = next(cwd for args, cwd in seen if "install" in args)
     assert install_cwd == str(rt)
+
+
+@pytest.mark.parametrize("stamp,rebuilt", [("", True), ('{"fingerprint": "older"}', False)],
+                         ids=["no-stamp", "older-stamp"])
+def test_an_environment_without_its_stamp_is_built_again_from_nothing(tmp_path, stamp, rebuilt):
+    """A removal or a build that was cut leaves packages listed as installed with their files gone."""
+    rt = tmp_path / "runtime"
+    python = runtime.runtime_python(rt)
+    python.parent.mkdir(parents=True)
+    python.write_text("", encoding="utf-8")
+    if stamp:
+        (rt / runtime.STAMP_NAME).write_text(stamp, encoding="utf-8")
+    run = FakeRun()
+
+    runtime.ensure_runtime(rt, _checkout(tmp_path), run=run, log=lambda _l: None)
+
+    assert any("--clear" in command for command in run.calls) is rebuilt

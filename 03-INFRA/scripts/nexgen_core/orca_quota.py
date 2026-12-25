@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from datetime import datetime, timezone
 
 from nexgen_core.processes import no_window_kwargs
 
@@ -62,6 +63,17 @@ def account_limits(binary: str | None) -> dict | None:
     return limits if isinstance(limits, dict) else None
 
 
+def shown_name(key: str) -> str:
+    """How a person spells the plan Orca files under this key."""
+    return _SHOWN.get(key, (key,))[0]
+
+
+def plan_id(provider: str) -> str:
+    """One id per subscription, however the agent or the plan is spelled."""
+    name = _plain(provider)
+    return _plain(_AGENTS.get(name, name))
+
+
 def has_plan(limits: dict | None, agent: str) -> bool:
     """Whether there is a quota to check for this agent; yes when Orca cannot say, as before."""
     try:
@@ -71,21 +83,45 @@ def has_plan(limits: dict | None, agent: str) -> bool:
     return True
 
 
-def windows(binary: str | None, provider: str) -> dict[str, float] | None:
-    """Percent used per known window of this provider, or None when Orca cannot say; `UnknownProvider` for a typo."""
+def _moment(value: object) -> datetime | None:
+    """Orca's `resetsAt`, sent as epoch milliseconds or as an ISO date."""
+    try:
+        if isinstance(value, (int, float)):
+            return datetime.fromtimestamp(value / (1000 if value > 1e11 else 1), timezone.utc)
+        moment = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+    except (ValueError, OverflowError, OSError):  # nexgen: allow reason="an unreadable reset time leaves it unknown"
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _number(value: object) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _windows(entry: object) -> dict[str, dict]:
+    """The readable windows of one plan: percent used, when it renews and how long it lasts."""
+    found = {}
+    for name in WINDOWS:
+        raw = entry.get(name) if isinstance(entry, dict) else None
+        used = _number(raw.get("usedPercent")) if isinstance(raw, dict) else None
+        if used is not None:
+            found[name] = {"used": used, "resets": _moment(raw.get("resetsAt")),
+                           "minutes": _number(raw.get("windowMinutes"))}
+    return found
+
+
+def readings(binary: str | None) -> dict[str, dict] | None:
+    """Every plan Orca lists with its readable windows, or None when Orca cannot say."""
     limits = account_limits(binary)
     if limits is None:
         return None
-    try:
-        key = _key(limits, provider)
-        if key is None:
-            return None
-        entry = limits[key]
-        found = {window: (entry.get(window) or {}).get("usedPercent") for window in WINDOWS}
-    except (TypeError, AttributeError):  # nexgen: allow reason="a plan with no readable windows is 'unknown'"
-        return None
-    known = {window: float(used) for window, used in found.items() if isinstance(used, (int, float))}
-    return known or None
+    return {key: _windows(value) for key, value in limits.items()
+            if (value is None or isinstance(value, dict)) and not key.endswith("Target")}
+
+
+def pick(plans: dict[str, dict], provider: str) -> dict:
+    """This provider's windows, empty when there is nothing to read; `UnknownProvider` for a typo."""
+    return plans.get(_key(plans, provider), {})
 
 
 def has_room(used: dict[str, float], below: float = BELOW) -> bool:

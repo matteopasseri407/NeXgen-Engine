@@ -314,12 +314,12 @@ def _keep_list(binary: str) -> list[CheckOutcome]:
                   t("Pin them in Orca; the list still protects programs."))]
 
 
-def _workers(settings_on: bool) -> list[CheckOutcome]:
+def _workers(cleanup_on: bool) -> list[CheckOutcome]:
     """Silent when what Orca's workers create goes with them."""
-    if not settings_on:
+    if not cleanup_on:
         return [_line("orca.worker_traces", False,
-                      t("Save reminders are off, so what Orca workers create is not removed."),
-                      t("Turn `save_reminders` back on in the permission manifest."))]
+                      t("Worker cleanup is off, so what Orca workers create is not removed."),
+                      t("Remove `worker_cleanup: false` from the permission manifest."))]
     try:
         left = worker_trace.stale()
     except (OSError, Unreadable):  # nexgen: allow reason="a system that cannot list processes is reported by the program checks"
@@ -340,5 +340,5 @@ def check_orca(home: Path, vault_data: Path) -> list[CheckOutcome]:
         return [_line("orca.cli", True, t("Orca is not installed here, so there is nothing to compare with it."))]
     return [_line("orca.cli", True, t("Orca {version} answers its CLI.", version=match.group(1))),
             _paired(binary), _duplicates(binary, vault_data), _cleanup(binary), *_keep_list(binary),
-            *_workers(read_settings(vault_data).enabled),
+            *_workers(read_settings(vault_data).cleanup),
             *_instruction_copies(home), *_panel(binary)]

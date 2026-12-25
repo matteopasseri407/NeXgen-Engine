@@ -10,6 +10,60 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-25
+
+### Changed
+
+- Installing, updating, removing and installing again were tried from nothing on clean Windows and Linux computers, power cuts included: notes and settings were never lost.
+
+### Updating from 4.2.0 or 4.1.x
+
+This one update is still done by the old program, which refuses to start when files are not saved. If it does, run
+these in your NeXgen folder, then `nexgen update` again:
+
+```sh
+git config user.name "Your Name"
+git config user.email "you@example.com"
+git add -A
+git commit -m "my changes"
+```
+
+### Added
+
+- `nexgen orca quota` with no name shows each plan's pace on every long window and, when a plan will run out before it renews, prints the question to put to the person with its two commands (`question` in JSON). The answer, `--pace daily [--keep 26] [--days-off 2026-12-28]` or `--pace free`, is one per plan, shared by every agent on the computer, and lasts until the window it was tied to renews. With `daily` the check exits 1 once today's share is used (`--missing` inverts it); with no answer or `free` it behaves as before.
+- `nexgen uninstall` shows what it would remove and, with `--yes`, takes back what the engine wrote on this computer;
+  notes, secrets and files you changed stay, and it says where.
+
+### Changed
+
+- The cleanup of what Orca workers create has its own switch, `worker_cleanup`, on by default. `save_reminders: false` no longer turns it off: who had it off finds the cleanup on again (Codex may ask to trust the hooks).
+
+### Fixed
+
+- A Claude Code just installed, with no `settings.json` yet, gets the save reminders: the engine creates the file with only its own hooks. The same for an Antigravity that ran and never changed a setting; one never started is no longer reported by `nexgen doctor`.
+- Installing again after `nexgen uninstall`, or on a second computer with the same Vault, sets the memory up: a filled profile in the Vault no longer counts as a memory on this computer. `nexgen doctor` lists a memory that is not set up as a thing to fix, with its command.
+- An engine environment that was cut while being built or removed is built again from nothing, instead of stopping on a library it cannot import.
+- On Windows, `nexgen`, the scheduled check, the local gate and the module commands work when the user folder has an
+  accent: launchers no longer spell that folder, and scripts and Task Scheduler answers are read in Windows' own encoding.
+- On a computer without Node.js the save reminders are no longer registered (they could not start and failed on every turn); a sync takes back the ones left behind, and `nexgen doctor` says so instead of reporting them as fine.
+- `install.sh --check` stops on the same things as the real install, a missing `python3-venv` included.
+- Without a keyboard and without `--yes` the installer says what is missing and exits 2 instead of 0.
+- A person who already has their own `CLAUDE.md` is told at the end that the NeXgen rules are not active there, with the command that adds them without changing their text; "Nothing else is required" is no longer printed when something is missing.
+- `nexgen doctor` prints one line for every warning it counts; the detail stays in `-v`.
+- The README's start lines work one after another in the same window, on Linux and on Windows.
+- `nexgen update` no longer refuses to start because of notes, settings or files that are not saved yet: they stay byte for byte as they were, also when the update fails or is killed. It stops only when you changed an engine file that the new version changes too, names it, and says what to do without Git.
+- An update cut off in the middle is finished by running `nexgen update --yes` again. Notes saved or written after the cut stay in the folder and in the history, and no message asks for a Git command any more. When an update has to go back, what arrived meanwhile comes along. `rollback_command` in the `--json` answer is now always `null`.
+- An update cut off in the instant it replaces the program itself no longer leaves a `nexgen` that does not start. A spare copy of the program sits in the state folder while the files move; the next `nexgen` command uses it to put the engine back, then runs.
+- `nexgen doctor` counts an update that was cut off as a thing to fix, with its version and the command that finishes it. It also says when `gpg` is missing, what that means for updates and how to install it.
+- `SECURITY.md` said a machine without `gpg` refuses unattended updates. It installs them, as it does by hand, and says the signature was not checked: the page now says what the engine does. No signature check changed.
+- An install on a machine where Git has no name set, or where commit signing does not work, no longer leaves its own files pending. On such a machine the first new release also moved saved notes and settings out of the folder, into a quarantine branch: they now stay where they are.
+- Worker cleanup on Linux: the program that waits for the delivery runs as a transient `systemd --user` service, so closing the worker's terminal no longer ends it. Without `systemd-run`, or when it refuses (logged), it works as before.
+- A delivered worker whose terminal Orca still holds keeps its programs and folder. Where the user's home folder reads like a CLI's package (a user named `openclaw`), the card no longer records the hook itself as the worker's agent.
+- OpenCode: the cleanup also starts from the command that sends `worker_done`, so it no longer depends on the turn ending. In the other CLIs a terminal released before the turn ends leaves the folder to the next worker.
+- Each user has their own folder for workers (`nexgen-<uid>`), so a second user no longer gets `Permission denied`; folders under the old shared name are removed by their owner, and a folder that vanishes during the sweep no longer stops it.
+- OpenCode workers: from the agent's first shell command, temporary files go into the worker's folder. A file written to `/tmp` by naming that path is still not removed. Not yet tried on a live OpenCode.
+- `release ship` merges with `--admin --match-head-commit`, after the checks are green on that head; after a merge done by hand, a rerun proves the merge commit on this machine (same tree only) instead of waiting forever, and a long wait names the missing checks.
+
 ## [4.2.0] - 2026-12-25
 
 ### Added

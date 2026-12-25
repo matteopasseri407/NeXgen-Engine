@@ -19,7 +19,7 @@ from nexgen_core.save_reminders import ReminderSettings, hook_texts
 
 HOOKS = REAL_VAULT / "03-INFRA" / "agent-universal-layer" / "hooks"
 ON = ReminderSettings(enabled=True, threshold=15)
-OFF = ReminderSettings(enabled=False, threshold=15)
+OFF = ReminderSettings(enabled=False, threshold=15, cleanup=False)
 NODE = shutil.which("node") or "node"
 
 #: Two hooks of another program (Orca) already in the file, on events we also use.
@@ -289,3 +289,14 @@ def test_the_opencode_plugin_appends_a_system_part_on_v2_compaction_event(tmp_pa
     )
     assert off.returncode == 0, off.stderr
     assert len(json.loads(off.stdout)["system"]) == 1
+
+
+def test_antigravity_that_ran_without_changing_a_setting_gets_the_reminder(tmp_path):
+    home = tmp_path / "home"
+    state = home / ".gemini" / "antigravity-cli"
+    state.mkdir(parents=True)
+    (state / "history.jsonl").write_text("{}\n", encoding="utf-8")
+
+    AntigravityRuntime().install_save_reminders(home, HOOKS, ON)
+
+    assert set(AntigravityRuntime().save_reminder_events(home)) == {"SessionStart", "Stop"}

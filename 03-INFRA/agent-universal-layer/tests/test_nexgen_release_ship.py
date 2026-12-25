@@ -896,3 +896,61 @@ def test_a_machine_on_nightly_updates_along_its_channel_not_to_the_tag(repo, ins
 
     updates = world.launches("nexgen", "update")
     assert updates and all("--target" not in call for call in updates)
+
+
+def test_the_merge_is_an_admin_merge_pinned_to_the_proven_head(repo):
+    world = FakeWorld(repo)
+    lines: list[str] = []
+    shipper = _shipper(repo, world)
+    shipper.log = lines.append
+    shipper.ship("minor")
+    merge = next(c for c in world.calls if c[:3] == ("gh", "pr", "merge"))
+    assert merge[3:] == ("114", "--merge", "--admin", "--match-head-commit", RELEASE_HEAD)
+    assert any("--admin" in line and RELEASE_HEAD[:8] in line for line in lines)
+
+
+def _merged_by_hand(repo) -> FakeWorld:
+    """The pull request was merged outside `ship`: the merge commit has no smoke of this machine."""
+    (repo / "VERSION").write_text("2.14.0\n", encoding="utf-8")
+    world = FakeWorld(repo)
+    world.already_merged = True
+    world.required_checks = ["test", SMOKE_CONTEXT]
+    world.check_runs[MERGED] = [{"name": "test", "status": "completed", "conclusion": "success"}]
+    answer = world.answer
+
+    def recording(argv):
+        if argv[:2] == ("gh", "api") and f"statuses/{MERGED}" in " ".join(argv):
+            world.check_runs[MERGED].append({"name": SMOKE_CONTEXT, "status": "completed", "conclusion": "success"})
+        return answer(argv)
+
+    world.answer = recording
+    return world
+
+
+def test_a_resume_after_a_merge_by_hand_proves_the_merged_commit_here(repo):
+    world = _merged_by_hand(repo)
+    assert _shipper(repo, world, wait_limit_seconds=3).ship("minor") == "v2.14.0"
+    assert any(call[-1].endswith("smoke.py") for call in world.calls)
+    assert f"repos/{{owner}}/{{repo}}/statuses/{MERGED}" in world.statuses[0]
+
+
+def test_a_merged_commit_with_another_tree_is_not_proved_by_this_checkout(repo):
+    world = _merged_by_hand(repo)
+    answer = world.answer
+    world.answer = lambda argv: ("f" * 40, 0) if argv[-1] == "HEAD^{tree}" else answer(argv)
+    with pytest.raises(ShipStop, match="not the tree of this checkout"):
+        _shipper(repo, world, wait_limit_seconds=3).ship("minor")
+    assert not world.statuses and not any(c[:3] == ("git", "tag", "-s") for c in world.calls)
+
+
+def test_a_long_wait_says_which_checks_are_missing(repo):
+    world = FakeWorld(repo)
+    world.merge_tree = "b" * 40
+    world.check_runs[MERGED] = []
+    lines: list[str] = []
+    shipper = _shipper(repo, world, wait_limit_seconds=700)
+    shipper.log, shipper.poll_seconds = lines.append, 100
+    with pytest.raises(ShipStop, match="gave up waiting"):
+        shipper.ship("minor")
+    assert [line for line in lines if "still waiting" in line and line.endswith(": test")] and len(
+        [line for line in lines if "still waiting" in line]) == 2

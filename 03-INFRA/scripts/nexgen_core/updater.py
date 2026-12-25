@@ -4,10 +4,12 @@
 
 The command updates only to a released semantic-version tag. It never stashes
 or commits user-authored data and never checks out a detached HEAD. If an
-update fails after the engine moved, it goes back to the previous head and
-re-applies the old tree, interactive or not. In a split install it may commit
-the mechanical engine pin, and only that exact file, through ``vault-push``. A
-dirty engine or data repository stops the update before the engine ref moves.
+update fails after the engine moved, it goes back to the previous version and
+re-applies the old tree, interactive or not, and what the person saved or wrote
+meanwhile comes along. In a split install it may commit the mechanical engine
+pin, and only that exact file, through ``vault-push``. Work nobody saved never
+stops an update and is never written over (``updater_tree``): only a file of
+the engine that both the person and the release changed does, before anything moves.
 
 ``--unattended`` is the one behaviour change from that interactive contract:
 it skips the confirmation prompt the way ``--yes`` does, but caps how large a
@@ -117,10 +119,6 @@ def _changelog_between(engine_repo: Path, current: str, target: str) -> str:
     return updater_repo.changelog_between(_host, engine_repo, current, target)
 
 
-def _assert_clean(repo: Path, *, label: str) -> None:
-    return updater_repo.assert_clean(_host, repo, label=label)
-
-
 def _assert_attached_branch(engine_repo: Path) -> None:
     return updater_repo.assert_attached_branch(_host, engine_repo)
 
@@ -131,10 +129,6 @@ def _is_ancestor(engine_repo: Path, target: str) -> bool:
 
 def _assert_fast_forward(engine_repo: Path, target: str) -> None:
     return updater_repo.assert_fast_forward(_host, engine_repo, target)
-
-
-def _assert_merge_identity(engine_repo: Path) -> None:
-    return updater_repo.assert_merge_identity(_host, engine_repo)
 
 
 def _commit_split_pin(*, pin_file: Path, target_head: str, target: str, data_repo: Path, entry: list[str]) -> None:
@@ -165,8 +159,8 @@ def _read_ceiling(state_dir: Path) -> str:
     return updater_memory.read_ceiling(_host, state_dir)
 
 
-def _assert_mergeable(engine_repo: Path, data_repo: Path, target: str, *, split_topology: bool) -> None:
-    return updater_repo.assert_mergeable(_host, engine_repo, data_repo, target, split_topology=split_topology)
+def _assert_mergeable(engine_repo: Path, state_dir: Path, target: str, *, split_topology: bool) -> str:
+    return updater_repo.assert_mergeable(_host, engine_repo, state_dir, target, split_topology=split_topology)
 
 
 def _lost_commits(engine_repo: Path, previous_head: str, *, target: str) -> list[str]:
@@ -191,10 +185,6 @@ def _confirm(input_fn: Callable[[str], str], *, current: str, target: str) -> bo
 
 def build_parser() -> argparse.ArgumentParser:
     return updater_cli.build_parser(_host)
-
-
-def _report_post_merge_error(exc: PostMergeError, pin_file: Path | None) -> int:
-    return updater_rollback.report_post_merge_error(_host, exc, pin_file)
 
 
 def _came_from_label(current: str, previous_head: str, *, release: bool) -> str:
@@ -270,12 +260,8 @@ def _file_in_use(merge: subprocess.CompletedProcess[str]) -> bool:
     return updater_merge.file_in_use(_host, merge)
 
 
-def _merge_waiting_for_files(engine_repo: Path, merge_mode: str, target: update_channel.TargetPlan, previous_head: str):
-    return updater_merge.merge_waiting_for_files(_host, engine_repo, merge_mode, target, previous_head)
-
-
-def _merge_step(*, args: argparse.Namespace, engine_repo: Path, data_repo: Path, state_dir: Path, target: update_channel.TargetPlan, split_topology: bool, merge_mode: str, mutation: _Mutation, current: str, pin_file: Path | None) -> str | None:
-    return updater_merge.merge_step(_host, args=args, engine_repo=engine_repo, data_repo=data_repo, state_dir=state_dir, target=target, split_topology=split_topology, merge_mode=merge_mode, mutation=mutation, current=current, pin_file=pin_file)
+def _merge_step(*, args: argparse.Namespace, engine_repo: Path, state_dir: Path, target: update_channel.TargetPlan, split_topology: bool, merge_mode: str, mutation: _Mutation, current: str, pin_file: Path | None) -> str | None:
+    return updater_merge.merge_step(_host, args=args, engine_repo=engine_repo, state_dir=state_dir, target=target, split_topology=split_topology, merge_mode=merge_mode, mutation=mutation, current=current, pin_file=pin_file)
 
 
 def main(

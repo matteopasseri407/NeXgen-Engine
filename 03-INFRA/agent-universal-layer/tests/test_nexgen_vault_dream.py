@@ -23,7 +23,7 @@ from nexgen_core.cli import build_parser  # noqa: E402 - sys.path shim for clone
 from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.checks.dreaming import check_dreaming  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core.vault import audit, dream, dream_diary, gate, proposals  # noqa: E402
+from nexgen_core.vault import audit, dream, dream_diary, dream_sources, gate, proposals  # noqa: E402
 from nexgen_core.vault.dream_config import DreamConfig, DreamConfigError, load  # noqa: E402
 from nexgen_core.vault.dream_ops import plan  # noqa: E402
 from nexgen_core.vault.dream_sources import DreamState, collect, digest  # noqa: E402
@@ -32,6 +32,20 @@ NOW = datetime.now(UTC)
 
 
 # --- helpers -----------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def one_clock(monkeypatch):
+    """One hour for the whole test: `check` asks the clock itself, and a suite that crosses midnight UTC would
+    hand it another day than the `NOW` the passes before it ran with."""
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW.astimezone(tz)
+
+    for module in (dream, dream_sources):
+        monkeypatch.setattr(module, "datetime", Frozen)
 
 
 def _git(repo: Path, *args: str) -> str:

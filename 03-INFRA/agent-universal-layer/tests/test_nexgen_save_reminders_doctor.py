@@ -103,3 +103,13 @@ def test_a_harness_profile_without_the_bridge_is_named_in_that_line(tmp_path, mo
     message = next(o.message for o in check_save_reminders(home, vault) if o.id == "save_reminders.session_end")
 
     assert "dsh (web)" in message and "desktop" not in message
+
+
+def test_an_antigravity_never_started_is_not_reported_as_missing_a_reminder(tmp_path, monkeypatch):
+    """`agy` on PATH and never run: there is nowhere to register yet and nothing a person could do about it."""
+    home, vault = _home(tmp_path), tmp_path / "vault"
+    monkeypatch.setattr("nexgen_core.runtimes.antigravity.shutil.which", lambda name: f"/fake/{name}")
+
+    assert "save_reminders.antigravity" not in {o.id for o in check_save_reminders(home, vault)}
+    (home / ".gemini" / "antigravity-cli" / "conversations").mkdir(parents=True)
+    assert "save_reminders.antigravity" in {o.id for o in check_save_reminders(home, vault)}

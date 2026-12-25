@@ -29,19 +29,32 @@ controlla che lo siano ancora, tiene i segreti in un posto solo e ricorda in fil
 
 ## Per cominciare
 
+Linux, una riga dopo l'altra nella stessa finestra:
+
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
 cd ~/KnowledgeVault
-sh install.sh        # Windows PowerShell: .\install.ps1. Lancia nexgen init, che chiede della memoria.
-nexgen orca plan     # i passi che preparano Orca qui
+sh install.sh                          # lancia nexgen init, che chiede della memoria
+export PATH="$HOME/.local/bin:$PATH"   # così questa finestra trova il comando nexgen
+nexgen orca plan                       # i passi che preparano Orca qui
+```
+
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/matteopasseri407/NeXgen-Engine.git "$HOME\KnowledgeVault"
+cd "$HOME\KnowledgeVault"
+.\install.ps1
+$env:Path = "$HOME\.local\bin;$env:Path"
+nexgen orca plan
 ```
 
 Poi scrivi al tuo bot in Orca. Il bot esiste solo dopo che premi **Crea** sulla sua scheda in Orca. `nexgen init --yes` non chiede niente e tiene la memoria su questo computer.
 La memoria può anche stare su un tuo server, o essere condivisa da un'azienda: le tre forme, e gli altri modi di installare, sono in [docs/it/first-start.md](docs/it/first-start.md).
 
-Su Linux pulito servono Git e Python 3.11 o più recente. L'installer richiede anche il supporto Python `venv`; su Ubuntu installalo con `sudo apt install git python3 python3-venv`. `curl` non serve per i passaggi di clonazione e installazione qui sopra (si usa solo con il comando facoltativo per installare `uv` quando manca Python). Node.js/npm sono facoltativi e servono solo per i connettori MCP o le skill installati tramite `npx`.
+Su Linux pulito servono Git e Python 3.11 o più recente. L'installer richiede anche il supporto Python `venv`; su Ubuntu installalo con `sudo apt install git python3 python3-venv`. `curl` non serve per i passaggi di clonazione e installazione qui sopra (si usa solo con il comando facoltativo per installare `uv` quando manca Python). Node.js/npm sono facoltativi: servono per i promemoria di salvataggio (senza Node non ne viene registrato nessuno e `nexgen doctor` lo dice) e per i connettori MCP o le skill installati tramite `npx`.
 
-L'installer mette i comandi in `~/.local/bin`. Se la cartella non è nel `PATH`, stampa la riga esatta per la shell in uso; aggiungila al file di avvio indicato e apri una shell nuova. L'installer non modifica i file della shell. Su un computer senza schermo, avvia Orca come server remoto con `orca-ide serve`; consulta la [guida ai server remoti di Orca](https://orca.dev/docs/remote-servers).
+L'installer mette i comandi in `~/.local/bin` e non modifica i file della shell: la riga qui sopra vale per la finestra in cui sei. Per le finestre nuove, aggiungi la riga che l'installer stampa al file che nomina. Su un computer senza schermo, avvia Orca come server remoto con `orca-ide serve`; consulta la [guida ai server remoti di Orca](https://orca.dev/docs/remote-servers).
 
 ## Tre cose da sapere
 

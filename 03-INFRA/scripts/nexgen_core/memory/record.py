@@ -80,14 +80,3 @@ def current(home: Path | None = None) -> Memory:
     if visible(URL_VARIABLE, home):
         return Memory(form=SERVER, url=os.environ.get(URL_VARIABLE, ""))
     return Memory()
-
-
-def already_installed(vault: Path, home: Path | None = None) -> bool:
-    """Whether someone set this up before: a record, or a profile that is no longer the empty template."""
-    if load(home) is not None:
-        return True
-    try:
-        text = (Path(vault) / "99-INDEX" / "USER-PROFILE.md").read_text(encoding="utf-8")
-    except OSError:  # nexgen: allow reason="no profile is a vault nobody has set up yet"
-        return False
-    return "- **profile**: `" in text and "- **profile**: `[" not in text

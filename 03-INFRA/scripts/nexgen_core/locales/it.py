@@ -578,7 +578,6 @@ MESSAGES: dict[str, str] = {
     'install Homebrew (https://brew.sh), then: brew install': 'installa Homebrew (https://brew.sh), poi: brew install',
     "your system's package manager": 'il gestore di pacchetti del tuo sistema',
     'needs Python {wanted} or later → {hint} python3': 'serve Python {wanted} o successivo → {hint} python3',
-    'only needed to mount MCP connectors or skills installed via npx': 'serve solo per montare connettori MCP o skill installate da npx',
     'only needed if you keep encrypted secrets in 99-SECRETS/': 'serve solo se tieni segreti cifrati in 99-SECRETS/',
     'only needed for the full install on this machine (nexgen stack up)': "serve solo per l'installazione completa su questa macchina (nexgen stack up)",
     '{name}/ (created)': '{name}/ (creata)',
@@ -998,8 +997,6 @@ MESSAGES: dict[str, str] = {
         "Vuoi anche il percorso guidato, per portare dentro i tuoi documenti? Apri INIT.md.",
     "Everything required is in place. Run the installer without --check.":
         "C'è tutto quello che serve. Esegui l'installer senza --check.",
-    "Not a terminal: the questions were skipped. Run 'nexgen init --yes' to use the default answers.":
-        "Non è un terminale: le domande sono state saltate. Esegui 'nexgen init --yes' per usare le risposte predefinite.",
     "One question": "Una domanda",
     "Do you also use other computers, or a phone, with the same assistants?":
         "Usi anche altri computer, o un telefono, con gli stessi assistenti?",
@@ -1041,10 +1038,6 @@ MESSAGES: dict[str, str] = {
         "Non è stato possibile preparare i file di configurazione.",
     "Setup could not be recorded: {detail}":
         "Non è stato possibile registrare la configurazione: {detail}",
-    'Git does not know who you are yet, so the setup was not recorded. Run: git config --global user.email "you@example.com" and git config --global user.name "Your Name"':
-        "Git non sa ancora chi sei, quindi la configurazione non è stata registrata. "
-        'Esegui: git config --global user.email "tu@example.com" '
-        'e git config --global user.name "Il Tuo Nome"',
     " No remote is set up yet, so it stays local for now; 'nexgen config authoritative_remote <name>' names one later.":
         " Non c'è ancora nessun remoto configurato, quindi per ora resta locale; "
         "'nexgen config authoritative_remote <nome>' lo imposterà più avanti.",
@@ -1211,18 +1204,6 @@ MESSAGES: dict[str, str] = {
             "Raggiungibilità MCP, versioni upstream e drift segreti: solo doctor, "
             "servono rete o credenziali live che un plan non tocca mai."
         ),
-    (
-        "Resetting the engine is only half the recovery: generated configs and views "
-        "may already be half-new. Re-run provisioning from the restored tree afterwards:\n"
-        "  python3 {entry} apply\n"
-        "  nexgen doctor --summary"
-    ):
-        (
-            "Resettare il motore è metà del recupero: config generate e viste "
-            "potrebbero essere già mezze nuove. Rilancia il provisioning dall'albero ripristinato:\n"
-            "  python3 {entry} apply\n"
-            "  nexgen doctor --summary"
-        ),
 
     # --- Agent lanes: un solo workflow per gli agenti -----------------------
     "Engine checkout on '{branch}', clean and aligned":
@@ -1266,7 +1247,6 @@ MESSAGES: dict[str, str] = {
     "Engine development belongs on developer (current branch: {branch}).": "Lo sviluppo dell'Engine va su developer (ramo attuale: {branch}).",
     "Move the work to developer and run the engine test gate.": "Porta il lavoro su developer ed esegui il gate dei test dell'Engine.",
     "Engine installed from releases on 'main'; the maintainer lane does not apply.": "Engine installato dalle release su 'main'; la corsia del manutentore non si applica qui.",
-    "To go back to the commit before this update: {command}": "Per tornare al commit prima di questo aggiornamento: {command}",
     "Engine checkout on developer; development commits and local edits are allowed.": "Checkout dell'Engine su developer; commit di sviluppo e modifiche locali sono consentiti.",
     "Engine branch check failed: {detail}": "Controllo del ramo Engine fallito: {detail}",
     'settings outside the server list':
@@ -1935,12 +1915,8 @@ MESSAGES: dict[str, str] = {
         "Un passo ha superato il tempo concesso. Se questa macchina è solo lenta, rilancia con {env}=3 (ogni limite tre volte più lungo); altrimenti scopri che cosa aspettava il passo '{step}'.",
     "Run 'nexgen doctor' to see what is wrong, then run 'nexgen update --yes' again.":
         "Lancia 'nexgen doctor' per vedere cosa non va, poi rilancia 'nexgen update --yes'.",
-    "A previous update was cut off: 'nexgen update --yes' puts the machine back and updates it.":
-        "Un aggiornamento precedente è stato interrotto: 'nexgen update --yes' rimette a posto la macchina e la aggiorna.",
     "The previous update (pid {pid}) ended without finishing; nothing was left half done.":
         "L'aggiornamento precedente (pid {pid}) è finito senza concludere; non ha lasciato niente a metà.",
-    "The previous update to {target} was cut off at step '{step}': putting the machine back on {previous} first.":
-        "L'aggiornamento precedente a {target} è stato interrotto al passo '{step}': prima rimetto la macchina su {previous}.",
     "Wait for the running update to finish, then run it again.":
         "Aspetta che l'aggiornamento in corso finisca, poi rilancialo.",
     "Another alignment is running on this machine; trying again in {seconds}s...":
@@ -3021,8 +2997,6 @@ MESSAGES: dict[str, str] = {
         '{harness}: disattivato',
     '~/.claude/CLAUDE.md holds your own instructions, so Claude Code reads those instead of the canonical AGENTS.md. The engine leaves that file alone.':
         "~/.claude/CLAUDE.md contiene istruzioni tue, quindi Claude Code legge quelle invece dell'AGENTS.md canonico. Il motore non tocca quel file.",
-    "Decide which one Claude Code should read: move your own lines elsewhere and let 'nexgen sync' write the pointer to {canon}, or keep this file and accept that Claude Code does not load the canonical rules.":
-        "Decidi quale deve leggere Claude Code: sposta altrove le tue righe e lascia che 'nexgen sync' scriva il puntatore a {canon}, oppure tieni questo file e accetta che Claude Code non carichi le regole canoniche.",
     "OpenCode's global AGENTS.md scope file points elsewhere ({scope}).":
         'Il file AGENTS.md globale di OpenCode punta altrove ({scope}).',
     "Run 'nexgen sync' to restore it to canonical.":
@@ -4137,6 +4111,54 @@ MESSAGES: dict[str, str] = {
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':
         'Il contrario: esce 0 solo se il fornitore ha finito la quota',
+    "Record the person's answer for this plan: daily to divide, free to run to the limit":
+        'Registra la risposta della persona per questo abbonamento: daily per dividere, free per arrivare in fondo',
+    '1 day left':
+        'manca 1 giorno',
+    '{days} days left':
+        'mancano {days} giorni',
+    '{provider}: {used}% of the week used, {left}. Divide what remains, about {share}% a day, or run until it is gone?':
+        "{provider}: usato {used}% della settimana, {left}. Dividere quello che resta, circa {share}% al giorno, o andare finché ce n'è?",
+    '{provider}: {used}% of the month used, {left}. Divide what remains, about {share}% a day, or run until it is gone?':
+        "{provider}: usato {used}% del mese, {left}. Dividere quello che resta, circa {share}% al giorno, o andare finché ce n'è?",
+    'Quota unknown: Orca has no reading for any plan.':
+        'Quota sconosciuta: Orca non ha letture per nessun abbonamento.',
+    'Percent kept for you, outside the daily split (default: 0)':
+        'Percentuale che resta a te, fuori dalla divisione giornaliera (predefinito: 0)',
+    'Excluded days as comma-separated ISO dates, like 2026-12-28':
+        'Giorni esclusi come date ISO separate da virgola, per esempio 2026-12-28',
+    'The quota state file could not be read; starting from the current reading.':
+        'Il file di stato della quota non si legge; si riparte dalla lettura attuale.',
+    'Quota unknown: Orca did not answer.':
+        'Quota sconosciuta: Orca non ha risposto.',
+    '{provider}: quota unknown':
+        '{provider}: quota sconosciuta',
+    '{provider}: {state}; used {numbers}; renews {renews}':
+        '{provider}: {state}; usato {numbers}; rinnovo {renews}',
+    'state to ask':
+        'stato da chiedere',
+    'state divided':
+        'stato diviso',
+    'state free':
+        'stato libero',
+    '{days} days to renewal; pace: {pace}':
+        '{days} giorni al rinnovo; passo: {pace}',
+    'too early to tell':
+        'troppo presto per dirlo',
+    'runs out before renewal':
+        'finisce prima del rinnovo',
+    'reaches renewal':
+        'arriva al rinnovo',
+    "today's cap {cap}%; {left}% left today":
+        'tetto di oggi {cap}%; resta {left}% oggi',
+    'today is an excluded day':
+        'oggi è un giorno escluso',
+    '{provider}: today is an excluded day.':
+        '{provider}: oggi è un giorno escluso.',
+    '{provider}: the share for today is over: {cap}%, used {used}%; tomorrow it reaches {tomorrow}%.':
+        '{provider}: la parte di oggi è finita: {cap}%, usato {used}%; domani si arriva al {tomorrow}%.',
+    'Day off must be a date like 2026-12-28: {value}':
+        'Un giorno escluso deve essere una data come 2026-12-28: {value}',
     '{where}: only {allowed} are understood':
         '{where}: si capiscono solo {allowed}',
     "{where}: 'agent' and 'model' must each be one id, without spaces":
@@ -4325,13 +4347,107 @@ MESSAGES: dict[str, str] = {
         "L'elenco clean-keep non protegge più gli spazi dalla rimozione: {names}.",
     "Pin them in Orca; the list still protects programs.":
         "Fissali in Orca; l'elenco protegge ancora i programmi.",
-    "Save reminders are off, so what Orca workers create is not removed.":
-        "I promemoria di salvataggio sono spenti: ciò che creano i worker di Orca non viene tolto.",
-    "Turn `save_reminders` back on in the permission manifest.":
-        "Riaccendi `save_reminders` nel manifest dei permessi.",
+    "Worker cleanup is off, so what Orca workers create is not removed.":
+        "La pulizia dei worker è spenta: ciò che creano i worker di Orca non viene tolto.",
+    "Remove `worker_cleanup: false` from the permission manifest.":
+        "Togli `worker_cleanup: false` dal manifest dei permessi.",
     "Folders of finished workers are still there: {names}.":
         "Restano cartelle di worker finiti: {names}.",
     "The next Orca worker removes them; see worker-trace.log if they stay.":
         "Le toglie il prossimo worker di Orca; se restano, guarda worker-trace.log.",
     "Run the night pass now": "Esegui ora il passaggio notturno",
+    # --- Il primo giorno e l'ultimo (installazione, promemoria) --------------
+    "needed for the save reminders, and for MCP connectors or skills installed via npx":
+        "serve per i promemoria di salvataggio, e per i connettori MCP o le skill installati con npx",
+    "No keyboard and no --yes: the questions were skipped and nothing was set up (memory, profile and first alignment are missing). Run 'sh install.sh --yes' or 'nexgen init --yes' to use the default answers.":
+        "Niente tastiera e niente --yes: le domande sono state saltate e non è stato configurato nulla (mancano memoria, profilo e primo allineamento). Esegui 'sh install.sh --yes' o 'nexgen init --yes' per usare le risposte predefinite.",
+    "The NeXgen rules are not active in your CLAUDE.md. To add them without touching your text: {command}":
+        "Le regole di NeXgen non sono attive nel tuo CLAUDE.md. Per aggiungerle senza toccare il tuo testo: {command}",
+    "Save reminders are not active: they need Node.js, which is not on PATH.":
+        "I promemoria di salvataggio non sono attivi: serve Node.js, che non è nel PATH.",
+    "Keep your text and add the rules after it: {command}":
+        "Tieni il tuo testo e aggiungi le regole in fondo: {command}",
+    "save reminders not registered: Node.js is not on PATH. Install it, then run 'nexgen sync'.":
+        "promemoria di salvataggio non registrati: Node.js non è nel PATH. Installalo, poi esegui 'nexgen sync'.",
+    "{clis}: the save reminder is registered but cannot start, because Node.js is not on PATH.":
+        "{clis}: il promemoria di salvataggio è registrato ma non può partire, perché Node.js non è nel PATH.",
+    "Install Node.js, then run 'nexgen sync'.": "Installa Node.js, poi esegui 'nexgen sync'.",
+    'Set this machine up, or remove NeXgen from it (uninstall shows first, --yes does it)':
+        'Configura questa macchina, o ne toglie NeXgen (uninstall prima mostra, con --yes lo fa)',
+    'Remove NeXgen from this computer; your notes stay':
+        'Togli NeXgen da questo computer; le note restano',
+    'Do it; without this it only shows what would go':
+        'Fallo davvero; senza, mostra solo cosa toglierebbe',
+    'Only show what would go':
+        'Mostra soltanto cosa toglierebbe',
+    'Removed:':
+        'Tolto:',
+    "This would be removed (run 'nexgen uninstall --yes' to do it):":
+        "Questo verrebbe tolto (per farlo, esegui 'nexgen uninstall --yes'):",
+    'nothing: the engine has nothing left here':
+        'niente: qui il motore non ha più nulla',
+    'Kept: {what}':
+        'Resta: {what}',
+    'Your notes, secrets and profile stay in {vault}. Delete that folder yourself only if you no longer want them.':
+        'Note, segreti e profilo restano in {vault}. Cancella tu quella cartella solo se non ti servono più.',
+    'engine permission rule removed':
+        'tolta la regola dei permessi del motore',
+    'the NeXgen rules line removed':
+        'tolta la riga con le regole di NeXgen',
+    'engine hooks removed':
+        'tolti i ganci del motore',
+    'engine copy removed':
+        'tolta la copia del motore',
+    'engine instructions removed':
+        'tolte le istruzioni del motore',
+    'engine block removed':
+        'tolto il blocco del motore',
+    'engine connectors removed':
+        'tolti i connettori del motore',
+    '{cli} connectors, not removed: {error}':
+        'connettori di {cli} non tolti: {error}',
+    "scheduled task '{name}'":
+        "attività pianificata '{name}'",
+    'scheduled task \'{name}\': Windows refused; from an administrator terminal run schtasks /Delete /TN "{name}" /F, then uninstall again':
+        'attività pianificata \'{name}\': Windows ha rifiutato; da un terminale da amministratore esegui schtasks /Delete /TN "{name}" /F, poi rilancia la disinstallazione',
+    '{path}: holds something of yours (logins, or files an update set aside)':
+        '{path}: contiene qualcosa di tuo (accessi, o file che un aggiornamento ha messo da parte)',
+    '{path}: changed by you':
+        '{path}: modificato da te',
+    '{path}: holds commits or a stash that exist only here':
+        '{path}: contiene commit o uno stash che esistono solo qui',
+    '{path}: could not be removed whole, delete it by hand':
+        '{path}: non si è riusciti a toglierla per intero, cancellala a mano',
+    '{path}: cannot be read, left as it is ({error})':
+        "{path}: non si riesce a leggere, resta com'è ({error})",
+    '{path}: safety copy of a file that is gone':
+        "{path}: copia di sicurezza di un file che non c'è più",
+    '{path}: safety copy that may hold something of yours':
+        '{path}: copia di sicurezza che può contenere qualcosa di tuo',
+    '{path}: {count} file(s) not committed, left as they are':
+        '{path}: {count} file senza commit, lasciati come sono',
+    # nexgen update: what the person wrote is never lost and never a reason to stop.
+    "A previous update was cut off: 'nexgen update --yes' finishes it.":
+        "Un aggiornamento precedente è stato interrotto: 'nexgen update --yes' lo porta a termine.",
+    "The previous update to {target} was cut off at step '{step}': finishing what it left.":
+        "L'aggiornamento precedente a {target} è stato interrotto al passo '{step}': porto a termine quello che ha lasciato.",
+    "The new version changes files that you changed too, so nothing was installed and nothing of yours was touched:":
+        "La versione nuova cambia dei file che hai cambiato anche tu, quindi non è stato installato niente e niente di tuo è stato toccato:",
+    "Move your copy of what is listed out of {folder}, to the Desktop for example, then run 'nexgen update --yes' again: the new version takes its place and you can copy your changes back into it.":
+        "Sposta la tua copia di quello che è elencato fuori da {folder}, per esempio sul Desktop, poi rilancia 'nexgen update --yes': la versione nuova prende il suo posto e puoi ricopiarci dentro le tue modifiche.",
+    "The update to {target} failed and going back failed too ({reason}). Nothing of yours was lost. Run 'nexgen update --yes' to repair it: it goes on from where this one stopped.":
+        "L'aggiornamento a {target} non è riuscito e nemmeno il ritorno indietro ({reason}). Niente di tuo è andato perso. Lancia 'nexgen update --yes' per ripararlo: riparte da dove questo si è fermato.",
+    "Another program is still working in {folder}. Wait a minute, then run 'nexgen update --yes' again.":
+        "Un altro programma sta ancora lavorando in {folder}. Aspetta un minuto, poi rilancia 'nexgen update --yes'.",
+    "{files} changed here, not saved yet, and on another computer too. Move your copy out of {folder}, to the Desktop for example":
+        "{files}: cambiato qui, non ancora salvato, e anche su un altro computer. Sposta la tua copia fuori da {folder}, per esempio sul Desktop",
+    "kept by the update": "tenuto dall'aggiornamento",
+    "{count} unsaved files stay as they are during an update": "{count} file non salvati restano come sono durante un aggiornamento",
+    "The update to {target} was cut off before it finished. Your notes and files are safe.":
+        "L'aggiornamento a {target} è stato interrotto prima della fine. Le tue note e i tuoi file sono al sicuro.",
+    "gpg is not installed: updates still arrive, but nobody checks that they are signed by who makes NeXgen.":
+        "gpg non è installato: gli aggiornamenti arrivano lo stesso, ma nessuno controlla che siano firmati da chi fa NeXgen.",
+    "Updates are stopped on this machine: the {channel} channel installs only signed versions, and gpg, which checks the signature, is not installed.":
+        "Gli aggiornamenti sono fermi su questa macchina: il canale {channel} installa solo versioni firmate, e gpg, che controlla la firma, non è installato.",
+    "nexgen: an update was cut off while it replaced the program, and the program could not be put back ({reason}). Your notes are safe. Close the programs that use NeXgen, or restart the computer, then run the same command again.": "nexgen: un aggiornamento si è interrotto mentre sostituiva il programma, e il programma non è tornato a posto ({reason}). Le tue note sono al sicuro. Chiudi i programmi che usano NeXgen, o riavvia il computer, poi lancia di nuovo lo stesso comando.",
 }

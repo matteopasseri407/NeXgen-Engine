@@ -61,13 +61,15 @@ nexgen update
 (Nome storico, ancora installato e funzionante: `nexgen-update`.)
 
 Il primo comando scarica i tag rilasciati e stampa il changelog senza spostare il ramo né cambiare file installati. Il
-secondo ripete i controlli, verifica che sia il clone del motore sia il clone separato dei dati siano puliti, mostra il
-piano di merge, provisioning e doctor, e chiede conferma. `nexgen update --yes` è la conferma esplicita (e l'unica che
+secondo ripete i controlli, mostra il piano di merge, provisioning e doctor, e chiede conferma. Note, impostazioni e file
+che non hai ancora salvato non lo fermano e non vengono toccati. Si ferma solo se hai cambiato un file del motore che la
+versione nuova cambia anche lei: dice quale, e ti chiede di spostare la tua copia fuori dalla cartella e rilanciarlo. `nexgen update --yes` è la conferma esplicita (e l'unica che
 hanno un bot o uno script: senza `--yes` e senza un terminale il comando si ferma subito con codice di uscita 2 e la
 riga da scrivere; non aspetta mai una tastiera). `--json` stampa un solo oggetto su stdout, mentre i passi numerati
 ("3/6 Installo v4.0.0...") vanno su stderr. Ogni passo ha il suo tempo massimo, e `NEXGEN_UPDATE_TIMEOUT_SCALE=3` li
 allunga tutti di tre volte. Su una macchina gira un solo aggiornamento alla volta: un secondo esce subito (codice 75) e
-dice quale processo tiene il blocco. Un aggiornamento interrotto a metà lo ripara il giro dopo. Oltre a questo, `nexgen update --unattended` in più rifiuta ogni salto più grande di una release patch. Una macchina da maintainer può
+dice quale processo tiene il blocco. Un aggiornamento interrotto a metà lo porta a termine il giro dopo, insieme
+a quello che hai scritto nel frattempo, e fino ad allora `nexgen doctor` dice la versione e il comando. Oltre a questo, `nexgen update --unattended` in più rifiuta ogni salto più grande di una release patch. Una macchina da maintainer può
 alzare il tetto alle release minor con `nexgen update --set-unattended-ceiling minor`, salvato nella directory di stato
 di questa macchina; `patch` lo riporta indietro. Una release major non viene mai presa in automatico.
 
@@ -90,14 +92,15 @@ installata (vedi [SECURITY.it.md](../../SECURITY.it.md)). Una firma sbagliata, o
 ferma l'aggiornamento in ogni modalità con uscita `70`. Una release che non riesce a verificare affatto, perché non c'è
 firma o non c'è lo strumento di verifica sulla macchina, si installa comunque con una riga semplice che lo dice, in ogni
 modalità compresa `--unattended`: una macchina che non può controllare ha comunque bisogno dei suoi aggiornamenti, e una
-domanda che l'installer non sa valutare insegnerebbe solo a confermare alla cieca. Il merge aspetta che un sync in corso
+domanda che l'installer non sa valutare insegnerebbe solo a confermare alla cieca. `nexgen doctor` dice quando manca `gpg` e come installarlo. Il merge aspetta che un sync in corso
 finisca, invece di fondere sotto di esso.
 
-`--unattended` è l'unica modalità che disfa il proprio lavoro. Se l'aggiornamento fallisce dopo che il motore si è
-mosso, torna alla versione che funzionava, ripristina il pin del motore, ricorda la release come rifiutata così il
+Se l'aggiornamento fallisce dopo che il motore si è mosso, torna alla versione che funzionava e ripristina il pin del
+motore, in ogni modalità. Quello che hai salvato o scritto durante l'aggiornamento viene con lui: le note salvate tornano
+sopra la versione di prima, e `refs/nexgen/before-rollback` conserva la storia lasciata. `--unattended` in più ricorda la release come rifiutata così il
 battito successivo non la ritenta ogni ora, e lancia un allarme. Esegui `nexgen update --target <version>` tu stesso per
 riprovare quella release. Codici di uscita: `70` rifiutata per la firma, `71` fallita e disfatta, `72` fallita e non
-disfacibile, con il recupero manuale stampato.
+disfacibile: la ripara `nexgen update --yes`.
 
 ### L'ambiente Python del motore
 
@@ -153,9 +156,9 @@ bootstrap da una versione precedente al comando.
      ancora i server MCP che ti aspetti e che veda ancora le tue skill.
 5. Se `nexgen doctor` riporta nuovi `FAIL` che prima dell'aggiornamento non c'erano (MULTI), o la tua CLI smette di
    comportarsi come prima (MINIMAL), qualcosa nella nuova versione non si adatta al tuo setup. Torna al commit su cui
-   era il motore prima dell'aggiornamento. `nexgen update` stampa il comando alla fine (`To go back to the commit before this update`,
-   «per tornare al commit prima di questo aggiornamento») e `nexgen update --json` lo riporta come `rollback_command`, con il commit in
-   `previous_commit`. A mano è `git -C <cartella del motore> reset --hard <commit prima dell'aggiornamento>`. Non usare un tag di
+   era il motore prima dell'aggiornamento: `nexgen update --json` lo riporta come `previous_commit` (`rollback_command` è sempre vuoto:
+   nessun comando da solo torna indietro senza perdere quello che hai salvato dopo). A mano è
+   `git -C <cartella del motore> reset --keep <commit prima dell'aggiornamento>`, che lascia stare il lavoro non salvato. Non usare un tag di
    release: il tag non contiene i commit che hai fatto tu e il reset li perderebbe. Il reset toglie anche i commit fatti dopo
    l'aggiornamento, quindi metti da parte quello che hai scritto da allora. Poi lancia `nexgen sync`: il reset rimette a posto i
    file, e solo il sync rimette a posto la macchina (collegamenti delle skill, file degli assistenti). Poi segnala cosa si è rotto.
@@ -167,7 +170,7 @@ bootstrap da una versione precedente al comando.
    ```
    Prendi il commit della riga subito sotto `merge v4.0.0`, poi:
    ```bash
-   git -C <cartella del motore> reset --hard <quel commit>
+   git -C <cartella del motore> reset --keep <quel commit>
    nexgen sync
    nexgen doctor --summary
    ```

@@ -40,7 +40,9 @@ Stampa una riga `== step` per ogni passo e finisce con `OK vX.Y.Z` oppure `STOP 
    Un job che nessuno richiede, `engine-tests-windows` compreso, viene riportato dalla CI senza trattenere il rilascio.
    Quando la protezione non è leggibile, valgono tutti i controlli della run, come prima.
    Il controllo `lane-guard` qui viene ignorato, perché rifiuta ogni push che non arrivi da un ramo di feature.
-4. **merge**: unisce con un merge commit.
+4. **merge**: unisce con un merge commit, con `--admin` (il ruleset di `main` rifiuta il merge semplice) e `--match-head-commit` sulla testa che ha superato i controlli, solo quando sono verdi.
+   Un'attesa lunga scrive ogni cinque minuti quali controlli mancano ancora.
+   Se la pull request è stata unita a mano, la ripresa esegue lo smoke di questa macchina sul merge commit quando lo stato manca, solo se quel commit ha l'albero del checkout; altrimenti si ferma.
 5. **CI su main**: aspetta gli stessi controlli richiesti sul merge commit, oppure, quando la protezione non è leggibile, l'intera run `ci.yml`.
    Non c'è una seconda CI da aspettare quando il merge commit porta esattamente l'albero che i controlli della pull request hanno superato (`refs/pull/<n>/merge`): quei controlli sono la prova.
 6. **tag**: crea il tag con `git tag -s`, firmato con la chiave che il git di questa macchina è configurato per usare.

@@ -226,6 +226,8 @@ def test_plan_declares_missing_save_reminder_events_for_antigravity(sandbox, mon
     for module in ("claude", "codex", "opencode"):
         monkeypatch.setattr(f"nexgen_core.runtimes.{module}.shutil.which", lambda *_a, **_k: None)
     monkeypatch.setattr("nexgen_core.runtimes.antigravity.shutil.which", lambda name: f"/fake/{name}")
+    # Started once: before that there is nowhere to hook and the plan says nothing about it.
+    (Path.home() / ".gemini" / "antigravity-cli" / "conversations").mkdir(parents=True, exist_ok=True)
 
     plan = build_sync_plan()
 

@@ -474,3 +474,55 @@ def test_the_quarantine_helpers_are_the_ones_git_ops_exports() -> None:
     assert git_ops.quarantine_diverged_commits is git_ops_quarantine.quarantine_diverged_commits
     assert git_ops.list_quarantine_branches is git_ops_quarantine.list_quarantine_branches
     assert git_ops_quarantine.quarantine_diverged_commits("/nonexistent", remote="-evil")[:2] == (False, "")
+
+
+@pytest.mark.parametrize("road", ["the guard", "a publication", "one named note"])
+def test_saved_work_stays_in_the_folder_on_a_machine_without_a_git_identity(tmp_path, monkeypatch, road):
+    """The setup and the notes left the folder at the first new release: git only wanted a name to put on them."""
+    from types import SimpleNamespace
+
+    from nexgen_core.guard_git import converge_git_phase
+    from nexgen_core.guard_result import GuardMode
+
+    origin, vault = tmp_path / "origin", tmp_path / "casa mia è" / "vault"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True, capture_output=True, timeout=60)
+    profile = "03-INFRA/profile.yaml"
+    (origin / "03-INFRA").mkdir()
+    (origin / profile).write_bytes(b"one\n")
+    _git(origin, "add", "-A")
+    _git(origin, "commit", "-qm", "old")
+    subprocess.run(["git", "clone", "-q", str(origin), str(vault)], check=True, capture_output=True, timeout=60)
+    note = "nota di lunedì.md"
+    (vault / note).write_bytes("però\r\n".encode())
+    _git(vault, "add", "-A")
+    _git(vault, "commit", "-qm", "a note")
+    (vault / profile).write_bytes(b"mine\n")  # a setting changed and not yet saved
+    (origin / "new").write_bytes(b"new\n")
+    _git(origin, "add", "-A")
+    _git(origin, "commit", "-qm", "new")
+    _git(origin, "checkout", "-q", "-b", "elsewhere")  # so that main can be published to
+
+    for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "none"))
+    _git(vault, "config", "user.useConfigOnly", "true")
+    config = (vault / ".git" / "config").read_bytes()
+
+    if road == "the guard":
+        runner = SimpleNamespace(vault_data=vault, home=tmp_path, engine_root=vault / "03-INFRA")
+        stopped = converge_git_phase(runner, GuardMode.APPLY, False, "origin", "main", [])
+        assert stopped is None, stopped.message
+    else:
+        (vault / "seconda nota.md").write_bytes(b"two\n")
+        if road == "one named note":
+            _git(vault, "reset", "-q", "--soft", "HEAD~1")  # only the named notes are on their way
+        named = [note, "seconda nota.md"] if road == "one named note" else None
+        ok, message = publish_changes(vault, commit_msg="notes", files_to_commit=named)
+        assert ok, message
+        assert (vault / "seconda nota.md").read_bytes() == b"two\n"
+
+    assert (vault / note).read_bytes() == "però\r\n".encode()
+    assert (vault / profile).read_bytes() == b"mine\n"
+    assert (vault / "new").read_bytes() == b"new\n"
+    assert list_quarantine_branches(vault) == []
+    assert (vault / ".git" / "config").read_bytes() == config

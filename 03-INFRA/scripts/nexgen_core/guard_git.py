@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from nexgen_core import vault_readonly
+from nexgen_core import git_ops_run, vault_readonly
 from nexgen_core.action_notes import WARN
 from nexgen_core.git_ops import (
     GitState,
@@ -48,6 +48,11 @@ def _auto_commit_and_report(vault_data: Path, actions: list[str]) -> None:
             "New infra files never committed ({count}): stage them with nexgen vault push, or they stay local-only.",
             count=len(untracked_infra),
         ))
+
+
+def _rebase(vault_data: Path, onto: str):
+    """Without a name git refuses the rebase, and saved work would be parked outside the folder for nothing."""
+    return run_git(vault_data, *git_ops_run.stand_in_identity(vault_data), "rebase", onto)
 
 
 def converge_git_phase(
@@ -92,7 +97,7 @@ def converge_git_phase(
             )
         actions.append(ff_msg)
     elif git_status.state == GitState.DIVERGED:
-        rebase_res = run_git(runner.vault_data, "rebase", f"{auth_remote}/{branch}")
+        rebase_res = _rebase(runner.vault_data, f"{auth_remote}/{branch}")
         if rebase_res.returncode == 0:
             actions.append(t("Realigned with {remote}/{branch} via rebase", remote=auth_remote, branch=branch))
         else:

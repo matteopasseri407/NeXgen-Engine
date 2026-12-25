@@ -66,7 +66,7 @@ class DshRuntime(Runtime):
         from nexgen_core.runtimes import dsh_hooks
 
         patches = served_patches(home)
-        linkable = {name for name, patch in patches if settings.enabled and dsh_hooks.bridge_installed(patch)}
+        linkable = {name for name, patch in patches if settings.deployed and dsh_hooks.bridge_installed(patch)}
         directory = dsh_hooks.hooks_dir(home)
         files_changed = self._sync_hook_files(directory, home, engine_hooks_dir, settings, bool(linkable))
         changed = [
@@ -85,7 +85,7 @@ class DshRuntime(Runtime):
         from nexgen_core.runtimes.dsh_hooks import HOOKS_FILE, hooks_text
 
         sources = (*REMINDER_SOURCES, CHECKPOINT_NAME, BRIEFING_NAME)
-        effective = settings if wanted else ReminderSettings(enabled=False)
+        effective = settings if wanted else ReminderSettings(enabled=False, cleanup=False)
         changed = self.sync_reminder_files(directory, home, engine_hooks_dir, effective, sources)
         hooks = directory / HOOKS_FILE
         if not wanted:

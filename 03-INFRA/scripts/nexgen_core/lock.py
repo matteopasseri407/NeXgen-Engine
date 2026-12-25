@@ -26,10 +26,7 @@ import math
 import os
 import time
 from pathlib import Path
-from typing import Any
-
-from filelock import FileLock
-from filelock import Timeout as FileLockTimeout
+from typing import TYPE_CHECKING, Any
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
@@ -39,6 +36,9 @@ EXIT_BUSY_MANUAL = 75
 EXIT_BUSY_GUARD = 0
 DEFAULT_TIMEOUT_SECONDS = 30.0
 LOCK_FILENAME = "agent-sync.lock"
+
+if TYPE_CHECKING:  # `filelock` is asked for only when a lock is taken: importing this needs no third-party library
+    from filelock import FileLock
 
 
 class LockTimeoutError(NexgenError, TimeoutError):
@@ -105,6 +105,8 @@ class HostLock:
             raise LockIOError(
                 t("Could not prepare the lock directory '{path}' ({error}).", path=self.lock_path.parent, error=exc),
             ) from exc
+
+        from filelock import FileLock, Timeout as FileLockTimeout
 
         # filelock reads a negative timeout as "wait forever" and 0 as "one
         # attempt"; this contract is "try once and fail fast" for both, so a

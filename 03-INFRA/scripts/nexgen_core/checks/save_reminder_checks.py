@@ -14,7 +14,7 @@ from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_state_dir
 from nexgen_core.report import CheckOutcome, Severity
 from nexgen_core.runtimes import REGISTRY
-from nexgen_core.save_reminders import read_settings
+from nexgen_core.save_reminders import node_available, read_settings
 from nexgen_core.unsaved_sessions import age_days, open_sessions
 
 #: What each CLI can carry: Claude the briefing, the instructions for a summary, and the end-of-turn reminder;
@@ -56,7 +56,9 @@ def unsupported_event_notes(home: Path, vault_data: Path) -> list[str]:
 
 
 def _hookable(name: str, home: Path) -> bool:
-    """Whether this CLI has somewhere to hook: DeepSeek Harness only where a profile has the bridge package."""
+    """Whether this CLI has somewhere to hook: a started Antigravity, a Harness profile with the bridge package."""
+    if name == "antigravity":
+        return REGISTRY[name].has_run(home)
     if name != "dsh":
         return True
     from nexgen_core.runtimes.dsh_hooks import profile_states
@@ -170,13 +172,27 @@ def reminder_actions(home: Path, vault_data: Path) -> list[str]:
         return []
     from nexgen_core.runtimes.dsh_hooks import pending
 
-    link, unlink = pending(home, read_settings(vault_data).enabled)
+    link, unlink = pending(home, read_settings(vault_data).deployed)
     actions = []
     if link:
         actions.append(t("[save reminders] dsh: would link them in profiles {profiles}", profiles=", ".join(link)))
     if unlink:
         actions.append(t("[save reminders] dsh: would remove them from profiles {profiles}", profiles=", ".join(unlink)))
     return actions
+
+
+def _without_node(home: Path) -> CheckOutcome:
+    """The reminders are Node scripts: without it a registered hook cannot start, and none is registered anew."""
+    left = [r.name for r in REGISTRY.values() if r.is_installed(home) and r.save_reminder_events(home)]
+    return CheckOutcome(
+        id="save_reminders.node",
+        severity=Severity.BROKEN if left else Severity.WARN,
+        message=t("{clis}: the save reminder is registered but cannot start, because Node.js is not on PATH.",
+                  clis=", ".join(left)) if left
+        else t("Save reminders are not active: they need Node.js, which is not on PATH."),
+        action=t("Install Node.js, then run 'nexgen sync'."),
+        shown=True,
+    )
 
 
 def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
@@ -189,6 +205,8 @@ def check_save_reminders(home: Path, vault_data: Path) -> list[CheckOutcome]:
             message=t("Save reminders are off (save_reminders: false in the permission manifest)."),
             action=t("Remove that line from the manifest to turn them on again."),
         )]
+    if not node_available():
+        return [_without_node(home)]
     outcomes = [CheckOutcome(
         id="save_reminders.switch",
         severity=Severity.OK,
