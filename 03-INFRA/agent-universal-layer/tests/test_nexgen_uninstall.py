@@ -211,6 +211,65 @@ def test_an_interrupted_uninstall_is_finished_by_running_it_again(tmp_path, monk
     assert _difference(before, _snapshot(home)) == {}
 
 
+#: A Python with none of the engine's libraries, as a clean Ubuntu has: run the command line in it.
+BARE = """
+import runpy, sys
+for name in ("yaml", "mcp", "filelock", "tomlkit", "anyio", "pydantic"):
+    sys.modules[name] = None
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def _environment(home: Path) -> Path:
+    folder = home / ".local" / "share" / "nexgen-engine"
+    for name in ("runtime/.provisioned", "runtime/lib/one.py", "runtime/lib/two.py"):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text("x", encoding="utf-8")
+    return folder
+
+
+def test_an_uninstall_killed_while_removing_the_environment_is_finished_by_the_same_command(tmp_path, monkeypatch):
+    _alone(monkeypatch)
+    home = tmp_path / "home"
+    folder = _environment(home)
+
+    def killed(path):
+        next(path.rglob("one.py")).unlink()
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(uninstall.worker_trace, "remove", killed)
+        with pytest.raises(KeyboardInterrupt):
+            uninstall.Removal(home, apply=True).engine_itself()
+
+    assert not folder.exists()  # half an environment is never left where the launchers and the installer look
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AGENT", "XDG", "NEXGEN", "KNOWLEDGE"))}
+    env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "roaming"), NEXGEN_DISABLE_HOST_MUTATIONS="1",
+               PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
+
+    _run(env, "-c", BARE, str(SCRIPTS_DIR / "nexgen_core" / "cli" / "__init__.py"), "uninstall", "--yes")
+
+    assert list((home / ".local").rglob("*")) == []
+
+
+def test_an_environment_that_cannot_be_renamed_is_removed_where_it_is(tmp_path, monkeypatch):
+    _alone(monkeypatch)
+    folder = _environment(tmp_path / "home")
+    real = os.replace
+
+    def in_use(source, target):
+        if Path(source) == folder:
+            raise PermissionError("in use")
+        real(source, target)
+
+    monkeypatch.setattr(uninstall.os, "replace", in_use)
+
+    uninstall.Removal(tmp_path / "home", apply=True).engine_itself()
+
+    assert not folder.exists()
+
+
 def test_a_safety_copy_holding_something_the_file_no_longer_has_stays(tmp_path):
     settings = tmp_path / ".claude" / "settings.json"
     settings.parent.mkdir()

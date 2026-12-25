@@ -23,6 +23,7 @@ of any engine release.
 ### Fixed
 
 - Installing again after `nexgen uninstall`, or on a second computer with the same Vault, sets the memory up: a filled profile in the Vault no longer counts as a memory on this computer. `nexgen doctor` lists a memory that is not set up as a thing to fix, with its command.
+- An engine environment that was cut while being built or removed is built again from nothing, instead of stopping on a library it cannot import.
 - On Windows, `nexgen`, the scheduled check, the local gate and the module commands work when the user folder has an
   accent: launchers no longer spell that folder, and scripts and Task Scheduler answers are read in Windows' own encoding.
 - On a computer without Node.js the save reminders are no longer registered (they could not start and failed on every turn); a sync takes back the ones left behind, and `nexgen doctor` says so instead of reporting them as fine.

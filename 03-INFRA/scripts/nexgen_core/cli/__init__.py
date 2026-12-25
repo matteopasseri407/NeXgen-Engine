@@ -21,10 +21,16 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import __version__  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.console import use_utf8  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core import uninstall  # noqa: E402 - sys.path shim for cloned checkout
+
+# A removal cut while it took the engine's libraries away is finished before anything below asks for them.
+if __name__ == "__main__" and sys.argv[1:2] == ["uninstall"] and uninstall.cut_short():
+    use_utf8()
+    raise SystemExit(uninstall.finish(sys.argv[2:]))
+
 from nexgen_core.cli import conventions, help_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import browser_cmds, deploy_cmds, engine, local_cmds, maintainer_cmds, module_cmds, nightly_cmds, orca_cmds, role_cmds, secret_cmds, skill_cmds, space_cmds, stack_cmds, team_cmds, tool_cmds, vault_cmds  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.cli import memory_cmds  # noqa: E402 - sys.path shim for cloned checkout
-from nexgen_core import uninstall  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import set_language, t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.update_channel import DEFAULT_CHANNEL, read_channel, short_head  # noqa: E402 - sys.path shim for cloned checkout
 
