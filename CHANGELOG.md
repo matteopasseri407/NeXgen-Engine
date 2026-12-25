@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, starting the local gate no longer opens a Terminal window: what stays running in the background gets a console that is never shown.
+
 ## [4.3.0] - 2026-12-25
 
 ### Changed

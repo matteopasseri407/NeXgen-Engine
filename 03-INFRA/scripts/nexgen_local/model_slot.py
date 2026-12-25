@@ -12,7 +12,6 @@ stdin. The records are `slot_state`'s; each model's log sits beside them. `statu
 """
 from __future__ import annotations
 
-import os
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -23,7 +22,7 @@ from filelock import FileLock
 from filelock import Timeout as LockTimeout
 
 from nexgen_core.i18n import t
-from nexgen_core.processes import no_window_kwargs, windows_command_argv
+from nexgen_core.processes import detached_kwargs, no_window_kwargs, windows_command_argv
 
 from . import lock_check, preflight, slot_state, start_progress, strata_engine, unsloth_engine, video_memory
 from .model_process import identity, kill_if_ours, kill_tree, pid_alive, probe
@@ -252,25 +251,12 @@ def _log_tail(name: str) -> list[str]:
     return [line[:300] for line in text.splitlines() if line.strip()][-LOG_TAIL_LINES:]
 
 
-def _detach_kwargs(windows: bool) -> dict[str, Any]:
-    """How a server is started apart from the terminal.
-
-    On Windows it gets a console of its own that is never shown, which the programs it starts inherit. With
-    no console at all (`DETACHED_PROCESS`) each console program under a `.cmd` launcher opened a visible one."""
-    if not windows:
-        return {"start_new_session": True}
-    kwargs = no_window_kwargs()
-    kwargs["creationflags"] = kwargs.get("creationflags", 0x08000000) | 0x00000200  # NO_WINDOW | NEW_PROCESS_GROUP
-    return kwargs
-
-
 def _spawn(spec: ModelSpec) -> subprocess.Popen:
     """Start the model detached from the terminal, its output in its own log, nothing read from stdin."""
     slot_state.directory().mkdir(parents=True, exist_ok=True)
     argv = windows_command_argv(list(spec.start))
-    kwargs = _detach_kwargs(os.name == "nt")
     with open(slot_state.directory() / f"{spec.name}.log", "wb") as log:
-        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **kwargs)
+        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **detached_kwargs())
 
 
 def _wait_ready(spec: ModelSpec, proc: subprocess.Popen) -> str | None:
