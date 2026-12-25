@@ -10,12 +10,14 @@ An alias isn't a copy of the logic: it's `nexgen` with some verbs already in fro
 """
 from __future__ import annotations
 
+import os
 import stat
 import sys
 from pathlib import Path
 
+from nexgen_core import updater_rescue
 from nexgen_core.files import atomic_write_text
-from nexgen_core.paths import installed_as_package, resolve_home, resolve_runtime_dir
+from nexgen_core.paths import installed_as_package, resolve_home, resolve_runtime_dir, resolve_state_dir
 
 #: The real command.
 PRIMARY = "nexgen"
@@ -56,6 +58,8 @@ fi
 # ~/.nexgen-engine (the README's ~/KnowledgeVault) is not a missing engine.
 AGENT_ENGINE_ROOT="${{NEXGEN_ENTRY%/scripts/nexgen_core/cli/__init__.py}}"
 export AGENT_ENGINE_ROOT
+# An update cut off while it replaced the program left a whole copy of it, which repairs the folder first.
+if [ -f "{rescue}" ]; then NEXGEN_ENTRY="{rescue}"; fi
 # The engine's own environment, once the guard has provisioned and verified it: it
 # holds the libraries the local lane and the MCP servers need. A plain
 # file test decides, so no interpreter is started just to choose one. Until then (or
@@ -86,6 +90,8 @@ if defined AGENT_ENGINE_ROOT (
 )
 rem The engine that runs is the engine every command resolves (see the POSIX launcher).
 for %%I in ("%NEXGEN_ENTRY%\\..\\..\\..\\..") do set "AGENT_ENGINE_ROOT=%%~fI"
+rem An update cut off while it replaced the program left a whole copy of it, which repairs the folder first.
+if exist "{rescue}" set "NEXGEN_ENTRY={rescue}"
 rem The engine's own environment, once provisioned and verified (see the POSIX launcher).
 set "NEXGEN_RUNTIME={runtime}"
 if exist "%NEXGEN_RUNTIME%\\.provisioned" if exist "%NEXGEN_RUNTIME%\\Scripts\\python.exe" (
@@ -120,7 +126,7 @@ def ensure_executable(path: Path) -> None:
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_dir: Path) -> str:
+def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_dir: Path, rescue: str = "") -> str:
     note = (
         f"'{name}' is the historical name for '{PRIMARY} {' '.join(prefix)}'."
         if prefix
@@ -128,7 +134,15 @@ def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_di
     )
     prefix_str = ("".join(f'"{v}" ' for v in prefix)) if prefix else ""
     template = _WINDOWS_TEMPLATE if windows else _POSIX_TEMPLATE
-    return template.format(note=note, entry=str(entry), prefix=prefix_str, runtime=str(runtime_dir))
+    return template.format(note=note, entry=str(entry), prefix=prefix_str, runtime=str(runtime_dir), rescue=rescue)
+
+
+def _rescue(home: Path, target_bin: Path, windows: bool) -> str:
+    """Where a cut-off update leaves the spare copy of the program (`updater_rescue`)."""
+    spare = updater_rescue.script(resolve_state_dir(home))
+    if windows and spare.drive == target_bin.drive:  # from the launcher's own folder: an accent in the home is misread in a .cmd
+        return "%~dp0" + os.path.relpath(spare, target_bin)
+    return str(spare)
 
 
 def _is_stale_windows_ps1_shim(text: str) -> bool:
@@ -229,7 +243,7 @@ def _remove_stale_powershell_shims(target_bin: Path) -> None:
 
 
 def _write_launchers(
-    target_bin: Path, suffix: str, entry: Path, windows: bool, runtime_dir: Path,
+    target_bin: Path, suffix: str, entry: Path, windows: bool, runtime_dir: Path, rescue: str,
     changed: list[str] | None,
 ) -> list[str]:
     """Write and collect the current launchers."""
@@ -238,7 +252,7 @@ def _write_launchers(
         launcher = target_bin / f"{name}{suffix}"
         if name in PERSONAL_NAMES and launcher.exists() and not _is_engine_launcher(launcher):
             continue  # the person's own launcher for this name is theirs: it stays
-        content = _render(name, prefix, entry, windows, runtime_dir)
+        content = _render(name, prefix, entry, windows, runtime_dir, rescue)
         _repair_launcher(launcher, content, changed)
         ensure_executable(launcher)
         installed.append(str(launcher))
@@ -291,7 +305,7 @@ def install_shims(
     windows = sys.platform == "win32"
     suffix = ".cmd" if windows else ""
 
-    installed = _write_launchers(target_bin, suffix, entry, windows, runtime_dir, changed)
+    installed = _write_launchers(target_bin, suffix, entry, windows, runtime_dir, _rescue(home_dir, target_bin, windows), changed)
 
     # A verb the engine dropped keeps its launcher forever otherwise: it still runs, and it answers "invalid
     # choice". Only the files this module wrote are taken back, recognised by the header; anything else in the

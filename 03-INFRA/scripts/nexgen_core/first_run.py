@@ -32,6 +32,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import git_ops_run  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.files import atomic_write_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
@@ -285,11 +286,14 @@ def commit_setup(vault_root: Path, paths: list[Path]) -> tuple[str, str]:
     had in progress is theirs, and stays untouched. Nothing is ever pushed:
     publishing is a separate decision, made by a separate command.
 
-    Returns what happened and the line to show, because a fresh machine has
-    no git identity yet and that one is a warning, not a failure: the files
-    are written, the install goes on, and the first setup commit happens the
-    next time the installer runs on a machine that knows who it is. A commit
-    that fails for any other reason is still a failure.
+    A fresh machine has no git identity yet, and one that signs its commits may
+    have a key that does not work here. Neither may leave these files pending,
+    because the person would have to know Git to get out of it: this one commit
+    is then made in the engine's name, or unsigned. Their configuration is not
+    touched, and an identity they have is always the one used.
+
+    Returns what happened and the line to show. A commit that fails for any
+    other reason is still a failure.
     """
     tracked = [p for p in paths if p.is_file()]
     if not tracked or not (vault_root / ".git").exists():
@@ -299,26 +303,30 @@ def commit_setup(vault_root: Path, paths: list[Path]) -> tuple[str, str]:
         return subprocess.run(
             ["git", "-C", str(vault_root), *args],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False,
-            **no_window_kwargs(),
+            stdin=subprocess.DEVNULL, **no_window_kwargs(),
         )
 
     relative = [str(p.relative_to(vault_root)) for p in tracked]
     if git("add", "--", *relative).returncode != 0:
         return FAILED, t("Could not stage the setup files.")
 
-    result = git("commit", "-m", "setup: first run", "--", *relative)
+    commit = [*git_ops_run.stand_in_identity(vault_root), "commit", "-m", "setup: first run", "--", *relative]
+    try:
+        result = git(*commit)
+    except subprocess.TimeoutExpired:  # a key that waits for a passphrase nobody is asked for
+        lock = git("rev-parse", "--git-path", "index.lock").stdout.strip()
+        (vault_root / lock).unlink(missing_ok=True)  # the stopped commit's own
+        result = None
+    if (result is None or result.returncode) and git("config", "--bool", "commit.gpgsign").stdout.strip() == "true":
+        result = git("-c", "commit.gpgsign=false", *commit)
+    if result is None:
+        return FAILED, t("Setup could not be recorded: {detail}", detail=t("no reason given"))
     if result.returncode == 0:
         return RECORDED, t("Setup recorded in the vault's history.")
 
     detail = (result.stderr or result.stdout or "").lower()
     if "nothing to commit" in detail or "nothing added" in detail:
         return NOTHING_TO_RECORD, t("Nothing to record.")
-    if "author identity" in detail or "user.email" in detail:
-        return NO_IDENTITY, t(
-            "Git does not know who you are yet, so the setup was not recorded. "
-            "Run: git config --global user.email \"you@example.com\" "
-            "and git config --global user.name \"Your Name\""
-        )
     return FAILED, t("Setup could not be recorded: {detail}", detail=detail.strip().splitlines()[-1] if detail.strip() else "")
 
 

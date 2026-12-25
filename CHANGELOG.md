@@ -16,6 +16,12 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen update` no longer refuses to start because of notes, settings or files that are not saved yet: they stay byte for byte as they were, also when the update fails or is killed. It stops only when you changed an engine file that the new version changes too, names it, and says what to do without Git.
+- An update cut off in the middle is finished by running `nexgen update --yes` again. Notes saved or written after the cut stay in the folder and in the history, and no message asks for a Git command any more. When an update has to go back, what arrived meanwhile comes along. `rollback_command` in the `--json` answer is now always `null`.
+- An update cut off in the instant it replaces the program itself no longer leaves a `nexgen` that does not start. A spare copy of the program sits in the state folder while the files move; the next `nexgen` command uses it to put the engine back, then runs.
+- `nexgen doctor` counts an update that was cut off as a thing to fix, with its version and the command that finishes it. It also says when `gpg` is missing, what that means for updates and how to install it.
+- `SECURITY.md` said a machine without `gpg` refuses unattended updates. It installs them, as it does by hand, and says the signature was not checked: the page now says what the engine does. No signature check changed.
+- An install on a machine where Git has no name set, or where commit signing does not work, no longer leaves its own files pending. On such a machine the first new release also moved saved notes and settings out of the folder, into a quarantine branch: they now stay where they are.
 - Worker cleanup on Linux: the program that waits for the delivery runs as a transient `systemd --user` service, so closing the worker's terminal no longer ends it. Without `systemd-run`, or when it refuses (logged), it works as before.
 - A delivered worker whose terminal Orca still holds keeps its programs and folder. Where the user's home folder reads like a CLI's package (a user named `openclaw`), the card no longer records the hook itself as the worker's agent.
 - OpenCode: the cleanup also starts from the command that sends `worker_done`, so it no longer depends on the turn ending. In the other CLIs a terminal released before the turn ends leaves the folder to the next worker.

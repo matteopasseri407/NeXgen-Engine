@@ -221,7 +221,8 @@ def test_a_rollback_that_itself_fails_is_reported_as_the_worst_case(tmp_path, mo
     result = updater.main(["--unattended"], environ=_env(engine), input_fn=_no_prompt)
 
     assert result == updater.EXIT_ROLLBACK_FAILED == 72
-    assert "reset --hard" in capsys.readouterr().err  # the manual recovery is printed
+    error = capsys.readouterr().err
+    assert "nexgen update --yes" in error and "reset --hard" not in error  # the command that repairs it
 
 
 def test_the_engine_pin_goes_back_with_the_engine(tmp_path, monkeypatch):

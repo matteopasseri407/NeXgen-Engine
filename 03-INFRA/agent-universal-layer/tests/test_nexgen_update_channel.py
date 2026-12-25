@@ -360,9 +360,11 @@ def test_an_unattended_nightly_failure_is_rolled_back_and_remembered(tmp_path, m
 def test_a_nightly_rollback_never_resets_away_a_commit_made_during_the_update(tmp_path, monkeypatch, capsys):
     """The anti-loss rev-list must name the commit the channel installs, not its display
     label: `developer@<sha>` is not a revision, so git used to answer with an error and an
-    empty list, and the rollback reset the engine as if nothing had been committed."""
+    empty list, and the rollback reset the engine as if nothing had been committed.
+    The commit now comes back with the engine, on top of the version it returns to."""
     _gates_green(monkeypatch)
     machine = _machine(tmp_path, tip_signed=True)
+    before = _head(machine.engine)
     doctor_results = iter(((0, 0), (1, 1)))
     monkeypatch.setattr(updater, "_doctor", lambda *_args, **_kwargs: next(doctor_results))
     real_run = updater._run
@@ -381,9 +383,11 @@ def test_a_nightly_rollback_never_resets_away_a_commit_made_during_the_update(tm
     result = updater.main(["--yes", "--channel", "nightly"], environ=_env(machine))
 
     assert committed, "the test needs a commit the rollback could erase"
-    assert result == updater.EXIT_ROLLBACK_FAILED
-    assert _head(machine.engine) == committed[0]
-    assert "would be lost" in capsys.readouterr().err
+    assert result == 1
+    assert (machine.engine / "LOCAL-NOTE.md").read_text(encoding="utf-8") == "work in progress\n"
+    assert _git(machine.engine, "rev-list", "--format=%s", "HEAD~1..HEAD").stdout.split("\n")[1] == "local work"
+    assert _git(machine.engine, "rev-parse", "HEAD~1").stdout.strip() == before
+    assert "Rolled back" in capsys.readouterr().err
 
 
 def test_a_rollback_that_cannot_check_for_lost_commits_does_not_reset(tmp_path, monkeypatch, capsys):
