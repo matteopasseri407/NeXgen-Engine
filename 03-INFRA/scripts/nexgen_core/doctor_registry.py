@@ -40,6 +40,12 @@ def _memory_passes(run, vault, state) -> None:
                                            fromlist=["check_nightly"]).check_nightly(state))
 
 
+def _update_checks():
+    from nexgen_core.checks import update_checks
+
+    return update_checks
+
+
 def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> None:
     """The machine itself: its folders, its launchers, its last cycle, and the
     CLIs that read what a render wrote."""
@@ -93,9 +99,9 @@ def environment_checks(u, run, doc: Doctor, apply_remedies: bool = False) -> Non
     # "are all my machines migrated?".
     run("takeover.engine_version", lambda: u.check_engine_version_recorded(state))
     run("guard.last_cycle", lambda: u.check_last_cycle_phases(state))
-    # Speaks only when the newest update that moved the engine was undone.
-    run("update.last", lambda: __import__("nexgen_core.checks.update_checks",
-                                          fromlist=["check_last_update"]).check_last_update(state))
+    # The newest update, when it was undone or left half way; and, where gpg is missing, whether updates still arrive.
+    run("update.last", lambda: _update_checks().check_last_update(state))
+    run("update.signature_tool", lambda: _update_checks().check_signature_tool(state))
     # Green on every normal installation; a warning only on a machine that asked for the
     # maintainer tools and cannot use them, which is the half-registration nothing else names.
     run("maintainer.registration",
