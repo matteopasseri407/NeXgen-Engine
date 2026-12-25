@@ -97,8 +97,11 @@ back only what the engine added. `save_reminder_tool_calls` in the same file cha
 The cleanup of what an Orca worker creates travels on the same hooks and has its own switch, on by default:
 `worker_cleanup: false` in the same file. Turning the reminders off does not turn it off. A worker's temporary folder is
 `nexgen/<handle>` under the system's temporary folder, or `nexgen-<uid>/<handle>` where that folder is shared between
-users. On Linux the program that waits for the delivery runs in a `systemd` scope of its own, so closing the worker's
-terminal does not end it. In OpenCode the folder is made at the agent's first shell command, which gets it as `TMPDIR`;
+users. On Linux the program that waits for the delivery runs as a short `systemd --user` service (it is given only a few
+folder and program variables), so closing the worker's terminal does not end it. While Orca still holds a worker's
+terminal, its programs and folder stay. The wait starts when the worker's turn ends; in OpenCode also from the command
+that sends `worker_done`. In the other assistants, if the coordinator releases the terminal before the turn has ended,
+nothing starts it and the folder stays until the next worker's start removes it. In OpenCode the folder is made at the agent's first shell command, which gets it as `TMPDIR`;
 a file written to `/tmp` by naming that path is not removed.
 
 ## An existing installation

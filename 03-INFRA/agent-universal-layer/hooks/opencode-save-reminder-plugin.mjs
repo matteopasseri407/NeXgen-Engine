@@ -48,6 +48,18 @@ async function worker(turnEnd, commandEnv) {
 
 const keyOf = (sessionID) => `opencode-${String(sessionID).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80)}`;
 
+// Sessions whose own command already delivered: the coordinator may close the terminal before the turn ends.
+const delivering = new Set();
+const DELIVERY = /orchestration\s+send\b[\s\S]*?--type[\s=]+["']?worker_done\b/;
+
+async function deliveredByCommand(event) {
+  const command = event && event.input && event.input.command;
+  if (!event.sessionID || event.status === "error" || !DELIVERY.test(String(command || ""))) return;
+  if (delivering.has(event.sessionID)) return;
+  delivering.add(event.sessionID);
+  await worker(true);
+}
+
 async function countCall(ctx, event) {
   const settings = config();
   if (!settings || !settings.stateDir || !event || !event.sessionID) return;
@@ -75,9 +87,9 @@ async function isChild(ctx, sessionID) {
 }
 
 async function turnEnded(ctx, event) {
-  await worker(true);
-  const settings = config();
   const sessionID = (event.data || event.properties || {}).sessionID;
+  if (!delivering.delete(sessionID)) await worker(true);
+  const settings = config();
   if (!settings || !settings.stateDir || !sessionID) return;
   const key = keyOf(sessionID);
   const kept = loadKept(settings.stateDir, key);
@@ -150,6 +162,7 @@ export default {
       });
     }));
     await quietly(() => ctx.tool.hook("execute.after", async (event) => {
+      await quietly(() => deliveredByCommand(event));
       await quietly(() => countCall(ctx, event));
     }));
     // Before the agent's first command: the card is made and `TMPDIR` points into the worker's folder.

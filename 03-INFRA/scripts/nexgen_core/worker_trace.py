@@ -34,8 +34,14 @@ from nexgen_core.save_reminders import WORKER_FOLDER  # noqa: E402
 
 HANDLE = "ORCA_TERMINAL_HANDLE"
 CARD = ".nexgen-card.json"
-#: Set on the program that already moved out of the terminal's scope, so it does not move again.
+#: Set on the program that already moved into a service of its own, so it does not move again.
 APART = "NEXGEN_APART"
+#: What the cleaner and its `orca orchestration worker-list` read from the environment. A service inherits
+#: none of it and the values show on its command line: a closed list of folders and programs, never more.
+SERVICE_ENV = ("PATH", "HOME", "TMPDIR", "TEMP", "TMP", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "AGENT_STATE_DIR",
+               "NEXGEN_HOME", "ORCA_CLI_COMMAND", "ORCA_USER_DATA_PATH")
+#: The programs that run our hooks: they stand between `birth` and the agent, and are never the agent.
+HOOK_PROGRAMS = re.compile(r"worker_trace\.py|nexgen-save-reminder\.mjs|claude-vault-checkpoint\.mjs")
 #: How long after delivery the terminal may stay open before nothing is touched, and how often Orca is asked.
 RELEASE_WAIT_SECONDS, ASK_EVERY_SECONDS, GENTLE_SECONDS = 600, 30, 3
 REPORT_DAYS, UNLISTED_SECONDS = 7, 86400
@@ -204,7 +210,8 @@ def _owner() -> process_table.Entry | None:
     by_pid = {e.pid: e for e in process_table.running()}
     at, seen = by_pid.get(os.getpid()), set()
     while at is not None and at.pid not in seen:
-        if orphan_helpers._owns_a_session(at):
+        # a home folder can read like a CLI's package (a user named `openclaw`), so our own hooks are passed by
+        if not HOOK_PROGRAMS.search(" ".join(at.argv)) and orphan_helpers._owns_a_session(at):
             return at
         seen.add(at.pid)
         at = by_pid.get(at.ppid)
@@ -231,8 +238,9 @@ def sweep_dead(own: str) -> None:
             except FileNotFoundError:  # nexgen: allow reason="gone meanwhile is what was wanted; the others are still looked at"
                 continue
         else:
-            # after a restart many are `ready` with a dead program and are resumed: only a final state ends one
-            over = state[0] in FINAL_STATES and (bool(card.get("owner")) or state[1] == "released")
+            # after a restart many are `ready` with a dead program and are resumed: only a final state ends one.
+            # While Orca holds the terminal somebody can continue the worker, whatever the card says of its owner.
+            over = state[0] in FINAL_STATES and state[1] == "released"
         if over:
             finish(folder.name, state[2] if state else "")
 
@@ -275,26 +283,26 @@ def stale() -> list[str]:
     return found
 
 
-def apart(argv: list[str]) -> None:
-    """Linux: Orca closes the terminal's whole systemd scope, so the program that waits moves to one of its own.
+def moved(argv: list[str]) -> bool:
+    """Linux: Orca ends the terminal's scope and every descendant of its provider, so the wait goes to a service.
 
-    A scope, not a service: it keeps this environment and ends with the program. Without `systemd-run` or a
-    user manager it stays where it is, and the next worker's sweep removes what was left.
+    True when the service was started and this program is done. Its return code is read here, so a refusal is
+    logged and the wait stays in this process; the next worker's sweep removes what was left.
     """
     runner = shutil.which("systemd-run") if sys.platform.startswith("linux") else None
     if os.environ.pop(APART, "") or not runner:
-        return
-    scope = [runner, "--user", "--scope", "--collect", "--quiet", "--"]
+        return False
+    given = [f"--setenv={name}={os.environ[name]}" for name in SERVICE_ENV if name in os.environ]
+    service = [runner, "--user", "--collect", "--quiet", f"--setenv={APART}=1", *given, "--", sys.executable, *argv]
     try:
-        probe = subprocess.run([*scope, "true"], capture_output=True, timeout=10, check=False,
-                               **processes.no_window_kwargs())
+        done = subprocess.run(service, capture_output=True, text=True, errors="replace", timeout=10, check=False,
+                              **processes.no_window_kwargs())
+        refused = "" if done.returncode == 0 else " ".join(done.stderr.split())[:200] or f"exit {done.returncode}"
     except subprocess.TimeoutExpired:
-        probe = None
-    if probe is None or probe.returncode != 0:
-        say("systemd-run gave no scope: the cleanup may end with the terminal")
-        return
-    os.environ[APART] = "1"
-    os.execv(runner, [*scope, sys.executable, *argv])
+        refused = "no answer"
+    if refused:
+        say(f"systemd-run gave no service ({refused}): the cleanup may end with the terminal")
+    return not refused
 
 
 def main(argv: list[str]) -> int:
@@ -302,8 +310,8 @@ def main(argv: list[str]) -> int:
     if not handle.startswith("structworker_") or Path(handle).name != handle:
         return 0
     try:
-        if argv[1] == "delivered":
-            apart(argv)
+        if argv[1] == "delivered" and moved(argv):
+            return 0
         {"birth": birth, "sweep": sweep_dead, "delivered": delivered}[argv[1]](handle)
     except (OSError, Unreadable) as exc:
         say(f"{handle}: nothing touched: {exc}")

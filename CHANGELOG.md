@@ -16,7 +16,9 @@ of any engine release.
 
 ### Fixed
 
-- Worker cleanup on Linux: the program that waits for the delivery moves to a `systemd` scope of its own, so closing the worker's terminal no longer ends it. Without `systemd-run` it works as before.
+- Worker cleanup on Linux: the program that waits for the delivery runs as a transient `systemd --user` service, so closing the worker's terminal no longer ends it. Without `systemd-run`, or when it refuses (logged), it works as before.
+- A delivered worker whose terminal Orca still holds keeps its programs and folder. Where the user's home folder reads like a CLI's package (a user named `openclaw`), the card no longer records the hook itself as the worker's agent.
+- OpenCode: the cleanup also starts from the command that sends `worker_done`, so it no longer depends on the turn ending. In the other CLIs a terminal released before the turn ends leaves the folder to the next worker.
 - Each user has their own folder for workers (`nexgen-<uid>`), so a second user no longer gets `Permission denied`; folders under the old shared name are removed by their owner, and a folder that vanishes during the sweep no longer stops it.
 - OpenCode workers: from the agent's first shell command, temporary files go into the worker's folder. A file written to `/tmp` by naming that path is still not removed. Not yet tried on a live OpenCode.
 - `release ship` merges with `--admin --match-head-commit`, after the checks are green on that head; after a merge done by hand, a rerun proves the merge commit on this machine (same tree only) instead of waiting forever, and a long wait names the missing checks.
