@@ -119,7 +119,7 @@ def _commit_selected_work(
         return False, t("Could not inspect staged changes: {error}", error=staged_check.stderr)
     if staged_check.returncode == 1:
         commit_args = ["--only", *paths] if files_to_commit else []
-        c_res = git_ops_run.run_git(repo_dir, "commit", "-m", commit_msg, *commit_args)
+        c_res = git_ops_run.run_git(repo_dir, *git_ops_run.stand_in_identity(repo_dir), "commit", "-m", commit_msg, *commit_args)
         if c_res.returncode != 0:
             return False, t("git commit failed: {error}", error=c_res.stderr)
         return True, None
@@ -230,7 +230,7 @@ def _rebase_or_quarantine(repo_dir: Path, remote: str, branch: str) -> str | Non
     auto_commit_infra_files(repo_dir)
     stashed = _stash_unsaved_work(repo_dir)
 
-    rebase_res = git_ops_run.run_git(repo_dir, "rebase", f"{remote}/{branch}")
+    rebase_res = git_ops_run.run_git(repo_dir, *git_ops_run.stand_in_identity(repo_dir), "rebase", f"{remote}/{branch}")
     if rebase_res.returncode == 0:
         if stashed:
             pop_res = git_ops_run.run_git(repo_dir, "stash", "pop")

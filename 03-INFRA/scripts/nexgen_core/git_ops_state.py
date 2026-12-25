@@ -100,7 +100,7 @@ def auto_commit_infra_files(
     add_res = git_ops_run.run_git(repo_dir, "add", "--", *infra_dirty)
     if add_res.returncode != 0:
         return False, []
-    c_res = git_ops_run.run_git(repo_dir, "commit", "-m", commit_msg, "--only", "--", *infra_dirty)
+    c_res = git_ops_run.run_git(repo_dir, *git_ops_run.stand_in_identity(repo_dir), "commit", "-m", commit_msg, "--only", "--", *infra_dirty)
     if c_res.returncode != 0:
         return False, []
     return True, infra_dirty
