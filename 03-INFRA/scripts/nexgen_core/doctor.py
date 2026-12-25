@@ -350,6 +350,16 @@ def summary_budget(*, summary: bool, fix: bool) -> float | None:
     return schedule.SUMMARY_DEADLINE_SECONDS if summary and not fix else None
 
 
+def _report_memory(report: Report, memory: memory_status.Status) -> None:
+    """A memory never set up is a thing to fix; any other form is one line beside the checks."""
+    if memory.memory.form != memory_status.record.NONE:
+        report.note(memory.line())
+        return
+    report.add(CheckOutcome(
+        id="memory.form", severity=Severity.BROKEN, action=memory_status.SETUP_COMMAND,
+        message=t("Memory: {form}.", form=t("not set up"))))
+
+
 def diagnose(*, summary: bool = False, fix: bool = False) -> Report:
     """Run every check the way the caller asked: no deadline, or the summary's."""
     doctor = Doctor()
@@ -360,7 +370,7 @@ def diagnose(*, summary: bool = False, fix: bool = False) -> Report:
         for line in companion_skill_notes(doctor.vault_data, doctor.engine_root):
             report.note(line)
         home = getattr(doctor, "home", None)  # absent means the home of whoever runs it
-        report.note(memory_status.read(doctor.vault_data, doctor.engine_root, home).line())
+        _report_memory(report, memory_status.read(doctor.vault_data, doctor.engine_root, home))
     for message, count in logged:
         shown = message if count < 2 else t("{message} ({count} times)", message=message, count=count)
         report.add(CheckOutcome(id="log.warning", severity=Severity.WARN, message=shown, shown=True))

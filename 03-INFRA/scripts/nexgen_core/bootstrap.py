@@ -404,12 +404,14 @@ def _skip_questions(root: Path, c: dict[str, str], report: Report) -> None:
 def _advanced_questions(
     root: Path, args: argparse.Namespace, *, desktop_new: list[str], c: dict[str, str]
 ) -> tuple[str, str, memory_flow.Plan | None]:
-    """The three fine questions. The memory changes only if its options were passed."""
+    """The three fine questions. A memory already set up changes only if its options were passed."""
     print(f"\n{c['bold']}{c['cyan']}4 · " + t("Three questions") + c['reset'])
     profile, mode = guided_profile()
     if desktop_new:
         _absorb_desktop_servers(root, desktop_new)
-    plan = memory_flow.decide(args, root, interactive=False) if memory_choice.given(args) else None
+    # No fourth question: a computer with no memory gets the default, shown before anything is written.
+    wanted = memory_choice.given(args) or memory_flow.unset()
+    plan = memory_flow.decide(args, root, interactive=False) if wanted else None
     return profile, mode, plan
 
 

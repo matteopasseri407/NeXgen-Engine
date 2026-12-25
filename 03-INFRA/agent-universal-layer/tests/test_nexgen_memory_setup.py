@@ -125,14 +125,44 @@ def test_running_it_again_shows_the_form_and_changes_nothing(computer, capsys):
     assert record.record_path().read_text(encoding="utf-8") == before
 
 
-def test_an_installation_from_before_is_left_exactly_as_it_is(computer, capsys):
+def test_a_filled_profile_without_a_memory_is_set_up_like_a_first_install(computer, capsys):
+    """A reinstall, or a second computer with the same Vault: the profile is filled, this computer has nothing."""
     profile = computer / "99-INDEX" / "USER-PROFILE.md"
     profile.write_text("## Installation profile\n\n- **profile**: `MULTI`\n", encoding="utf-8")
 
     code, report = _init(computer, capsys, "--yes")
 
-    assert code == 0 and report["memory"]["changes"] is False
-    assert record.load() is None and load_mcp_state().get("servers") is None
+    assert code == 0 and report["memory"]["changes"] is True and report["memory"]["form"] == "minimal"
+    assert local.connected() and "vault-library" in load_mcp_state()["servers"]
+    assert record.load().form == "minimal"
+
+
+def test_a_filled_profile_without_a_memory_asks_the_questions_not_whether_to_change(computer, monkeypatch):
+    (computer / "99-INDEX" / "USER-PROFILE.md").write_text("- **profile**: `MINIMAL`\n", encoding="utf-8")
+    asked = _person(monkeypatch, [])
+
+    assert bootstrap.main(["--root", str(computer)]) == 0
+
+    assert len(asked) == 2 and not any("change it" in question for question in asked)
+    assert record.load().form == "minimal" and local.connected()
+
+
+def test_the_detailed_first_install_sets_the_memory_up_too(computer, capsys, monkeypatch):
+    monkeypatch.setattr(bootstrap, "guided_profile", lambda: ("MINIMAL", "LOCAL-ONLY"))
+    _person(monkeypatch, [])
+
+    assert bootstrap.main(["--advanced", "--root", str(computer)]) == 0
+
+    assert record.load().form == "minimal"
+
+
+def test_a_server_left_half_way_never_changes_on_its_own(computer, capsys):
+    _init(computer, capsys, "--memory", "new-server", "--yes")
+    before = record.record_path().read_text(encoding="utf-8")
+
+    _code, report = _init(computer, capsys, "--yes")
+
+    assert report["memory"]["changes"] is False and record.record_path().read_text(encoding="utf-8") == before
 
 
 def test_a_server_address_already_set_is_never_replaced_by_the_local_default(computer, capsys, monkeypatch):

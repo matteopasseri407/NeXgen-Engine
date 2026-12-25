@@ -3,8 +3,9 @@
 One job: choose between the options passed, the questions, the default and "leave it as it
 is". It writes nothing: `apply.apply` does that, after the summary has been shown.
 
-- a computer nobody set up and no options: the memory stays here (the minimal form);
-- a computer already set up (or already given a server address) and no options: nothing changes, and the current form is said;
+- a computer with no memory and no options: the memory stays here (the minimal form), whatever the profile in the
+  Vault says: that travels between computers and survives an uninstall;
+- a computer that has a form (or a server address) and no options: nothing changes, and the current form is said;
 - options or answers: that form.
 """
 from __future__ import annotations
@@ -66,11 +67,15 @@ def _company_part(vault: Path, chosen: choices.Choice) -> tuple[list[dict[str, s
     return company.steps(chosen, *company.preview(vault, chosen)), []
 
 
+def unset(home: Path | None = None) -> bool:
+    """Whether this computer has no memory yet: no record, and no server address either."""
+    return record.current(home).form == record.NONE
+
+
 def decide(args: argparse.Namespace, vault: Path, *, interactive: bool, home: Path | None = None) -> Plan:
     """The plan for this run. Raises `choice.ChoiceError` on options that cannot be applied."""
     current = record.current(home)
-    # A server address already on this computer is a setup someone made, whatever the profile says.
-    installed = record.already_installed(vault, home) or current.form != record.NONE
+    installed = current.form != record.NONE
     if not choices.given(args):
         if installed and not interactive:
             return _unchanged(current)
