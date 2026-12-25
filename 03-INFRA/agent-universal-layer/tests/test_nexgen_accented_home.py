@@ -89,12 +89,11 @@ def test_a_module_launcher_does_not_spell_the_persons_folder(tmp_path, monkeypat
 
 @pytest.mark.skipif(sys.platform != "win32", reason=WHY)
 def test_the_answer_of_task_scheduler_is_read_in_its_own_code_page(monkeypatch):
-    seen = {}
-    monkeypatch.setattr(subprocess, "run", lambda args, **kw: seen.update(kw) or subprocess.CompletedProcess(args, 0, "", ""))
+    answer = f"<Arguments>{NAME}</Arguments>".encode("oem")
+    monkeypatch.setattr(subprocess, "run", lambda args, **kw: subprocess.CompletedProcess(
+        args, 0, answer if "encoding" not in kw else answer.decode("utf-8", "replace"), b""))
 
-    scheduler._run_external(["schtasks.exe", "/Query"])
-
-    assert seen["encoding"] == "oem"
+    assert NAME in scheduler._run_external(["schtasks.exe", "/Query"]).stdout
 
 
 def test_the_printed_command_appends_the_rules_in_utf8_on_windows(monkeypatch):

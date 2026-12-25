@@ -200,11 +200,14 @@ class Removal:
         renderer = McpRenderer(vault_data=self.vault, engine_root=self.engine, home=self.home)
         main = paths.antigravity_config(self.home)  # the renderer also links or copies it to three other places
         for copy in self.home.glob(".gemini/antigravity*/mcp_config.json"):
-            if main.is_file() and copy.read_bytes() == main.read_bytes():
+            if copy.is_symlink():  # where the system makes links, the renderer's copy is one
+                if copy.resolve() == main.resolve():
+                    self.drop(copy)
+            elif main.is_file() and copy.read_bytes() == main.read_bytes():
                 self.rewrite(copy, "{}", t("engine copy removed"))
         with tempfile.TemporaryDirectory() as scratch:
             renderer.manifest_path = Path(scratch) / "manifest.yaml"
-            renderer.manifest_path.write_text("schema_version: 1\nservers: {}\n", encoding="utf-8")
+            files.atomic_write_text(renderer.manifest_path, "schema_version: 1\nservers: {}\n")
             for target in ("claude", "claude-desktop", "antigravity", "opencode", "codex", "openclaw", "dsh"):
                 try:
                     changes = renderer.pending_changes(target)

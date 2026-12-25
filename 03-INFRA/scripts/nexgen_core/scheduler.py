@@ -164,10 +164,13 @@ def _systemd_heartbeat_content(home: Path, engine_root: Path, vault_data: Path, 
 def _run_external(args: Sequence[str], *, timeout: int = 30) -> subprocess.CompletedProcess:
     from nexgen_core.processes import no_window_kwargs
 
-    # schtasks answers in the console's code page: read as UTF-8, a task of an accented home was never recognised.
-    encoding = "oem" if sys.platform == "win32" and args[0] == "schtasks.exe" else "utf-8"
     try:
-        return subprocess.run(list(args), timeout=timeout, capture_output=True, text=True, encoding=encoding, errors="replace", check=False, **no_window_kwargs())
+        if sys.platform == "win32" and args[0] == "schtasks.exe":
+            # It answers in the console's code page: read as UTF-8, a task of an accented home was never recognised.
+            raw = subprocess.run(list(args), timeout=timeout, capture_output=True, check=False, **no_window_kwargs())
+            said = [s.decode("oem", "replace") if isinstance(s, bytes) else s for s in (raw.stdout, raw.stderr)]
+            return subprocess.CompletedProcess(raw.args, raw.returncode, *said)
+        return subprocess.run(list(args), timeout=timeout, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, **no_window_kwargs())
     except subprocess.TimeoutExpired as exc:
         stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
         return subprocess.CompletedProcess(list(args), 1, stdout, f"timed out after {timeout}s")

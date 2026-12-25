@@ -249,6 +249,19 @@ def test_a_broken_hook_list_is_left_and_named_without_stopping_the_uninstall(tmp
     assert any("settings.json" in line for line in removal.kept)
 
 
+def test_a_linked_copy_of_the_antigravity_connectors_is_taken_away(tmp_path):
+    main = tmp_path / ".gemini" / "config" / "mcp_config.json"
+    copy = tmp_path / ".gemini" / "antigravity" / "mcp_config.json"
+    main.parent.mkdir(parents=True)
+    copy.parent.mkdir()
+    main.write_text("{}", encoding="utf-8")
+    copy.symlink_to(main)
+
+    uninstall.Removal(tmp_path, apply=True).connectors()
+
+    assert not copy.is_symlink() and main.is_file()
+
+
 def test_a_script_the_person_changed_stays(tmp_path):
     hooks = tmp_path / "home" / ".claude"
     hooks.mkdir(parents=True)

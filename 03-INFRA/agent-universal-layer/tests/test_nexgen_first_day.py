@@ -92,7 +92,7 @@ def test_a_persons_own_claude_md_is_named_at_the_end_with_the_command(machine, m
 
     out = capsys.readouterr().out
     assert "Nothing else is required" not in out and "Non serve altro" not in out
-    assert "CLAUDE.md" in out and "@" + str(first_run.canonical_instructions(machine)) in out
+    assert first_run.rules_command(Path.home(), first_run.canonical_instructions(machine)) in out
     assert own.read_text(encoding="utf-8") == "# mine\n"
 
 
