@@ -17,7 +17,7 @@ Lanciarlo due volte non fa danni, e se si interrompe basta rilanciarlo.
 - il tuo Vault: note, segreti, profilo e tutto ciò che non hai ancora salvato con un commit. Se vuoi, cancella tu la cartella;
 - uno script o una cartella del motore che hai modificato: ormai è tuo;
 - una copia di sicurezza che può contenere qualcosa che il tuo file non ha più;
-- il profilo del browser degli agenti, perché contiene i tuoi accessi;
+- il profilo del browser degli agenti, perché contiene i tuoi accessi, e i tuoi file che un aggiornamento ha messo da parte;
 - un'attività pianificata che Windows rifiuta di eliminare, con il comando da amministratore.
 
 **Non ancora coperto.** Su Windows togli a mano, se li hai, l'indirizzo del server impostato da un'installazione su più

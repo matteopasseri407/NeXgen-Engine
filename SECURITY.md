@@ -70,9 +70,12 @@ An unsigned tag after `v0.3.0` violates the release policy.
 | verified | signed by a pinned key | installs | installs |
 | bad | the signature does not match the tag, or its key is revoked | refused | refused |
 | untrusted | a valid signature, by a key the install does not pin | refused | refused |
-| unverifiable | unsigned or lightweight tag, no anchor installed yet, `gpg`/`ssh-keygen` missing, pinned key expired | warns, you decide | refused |
+| unverifiable | unsigned or lightweight tag, no anchor installed yet, pinned key expired | refused, unless you add `--allow-unverified` | refused |
+| no verifier | the release is signed, but this machine has no `gpg` (or no `ssh-keygen` for an SSH signature) | installs and says the signature was not checked | installs and says the same |
 
 `--check` reports the same verdict and refuses `bad` and `untrusted` too.
+
+**Without `gpg` there is no signature check, by hand or unattended.** The update still arrives, because a machine that stops receiving fixes is the greater risk, and what protects it is then only the connection to GitHub. `nexgen doctor` says so until `gpg` is installed and prints the command that installs it. The `nightly` and `beta` channels are stricter: they install only a commit whose signature was verified, so without `gpg` they stop, and the doctor says that too.
 
 Pinned signers today, the keys that signed the `v2.x` releases:
 

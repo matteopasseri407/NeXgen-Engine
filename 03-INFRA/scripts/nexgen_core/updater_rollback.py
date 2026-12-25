@@ -1,6 +1,6 @@
 """Going back when an update fails after the engine moved, and putting right an update that was cut off.
 
-One job: the way back. It resets the engine to where it was, restores the pin, runs `nexgen sync` from the old tree
+One job: the way back. It returns the engine to where it was with the person's work on top, restores the pin, runs `nexgen sync` from the old tree
 and says what happened. Each function takes the `updater` module's view first and calls back through it, so a test
 that replaces `updater._run` or `_git` still replaces it; `updater.py` keeps the names as one-line wrappers.
 """
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from nexgen_core import update_channel, updater_exec, updater_lock, updater_pin, updater_record
+from nexgen_core import update_channel, updater_deadlocks, updater_exec, updater_lock, updater_pin, updater_record, updater_side, updater_tree
 from nexgen_core.i18n import t
 from nexgen_core.lock import LockTimeoutError, host_mutation
 from nexgen_core.updater_errors import EXIT_ROLLBACK_FAILED, EXIT_ROLLED_BACK, PostMergeError, UpdateError
@@ -46,6 +46,7 @@ def roll_back(
     # One line here; the whole of it is in the record of the attempt.
     print(f"nexgen update: ERROR: {(str(exc).splitlines() or [''])[0]}", file=sys.stderr)
     print(f"The {'unattended ' if unattended else ''}update to {target.label} failed; going back to {previous_label}.", file=sys.stderr)
+    updater_lock.mark_step(state_dir, "rollback")
     if not _put_engine_back(u, exc, state_dir, target):
         return EXIT_ROLLBACK_FAILED
     notes = _realign(u, exc, entry=entry, data_repo=data_repo, pin_file=pin_file, previous_label=previous_label)
@@ -59,23 +60,59 @@ def roll_back(
 
 
 def _put_engine_back(u, exc: PostMergeError, state_dir: Path, target: update_channel.TargetPlan) -> bool:
-    """Resets the engine to where it was, under the host lock. False (and the by-hand command printed) when it cannot."""
+    """Returns the engine to where it was, under the host lock. False (and what to do) when it cannot."""
     try:
         with host_mutation("nexgen-update-rollback", state_dir=state_dir, timeout=u.UPDATE_LOCK_WAIT_SECONDS):
-            u._git(exc.engine_repo, "merge", "--abort", check=False)
-            foreign = u._lost_commits(exc.engine_repo, exc.previous_head, target=target.ref)
-            if foreign:
-                raise UpdateError(f"{len(foreign)} commit(s) made on the engine during the update would be lost")
-            u._git(exc.engine_repo, "reset", "--hard", exc.previous_head)
+            go_back(u, exc.engine_repo, state_dir, exc.previous_head, target)
     except (LockTimeoutError, UpdateError, OSError) as rollback_exc:
-        print(
-            f"nexgen update: the rollback itself failed "
-            f"({rollback_exc if isinstance(rollback_exc, UpdateError) else type(rollback_exc).__name__}). "
-            f"The engine is left as it is. By hand:\n  git -C {exc.engine_repo} reset --hard {exc.previous_head}",
-            file=sys.stderr,
-        )
+        exc.notes = (str(rollback_exc),)
+        print(t(
+            "The update to {target} failed and going back failed too ({reason}). Nothing of yours was lost. "
+            "Run 'nexgen update --yes' to repair it: it goes on from where this one stopped.",
+            target=target.label,
+            reason=(str(rollback_exc).splitlines() or [""])[0] if isinstance(rollback_exc, UpdateError) else type(rollback_exc).__name__,
+        ), file=sys.stderr)
         return False
     return True
+
+
+def arrived(u, engine_repo: Path, target_rev: str) -> bool:
+    """Whether the engine's branch already carries the version an update was moving to."""
+    return bool(target_rev) and updater_tree.is_ancestor(u._git, engine_repo, target_rev, "HEAD")
+
+
+def go_back(u, engine_repo: Path, state_dir: Path, previous: str, target: update_channel.TargetPlan) -> None:
+    """Moves the engine to `previous` with everything the person did since on top of it, saved or not.
+
+    What was saved is laid on the old version away from the folder; what was not stays where it is. A file both the
+    person and the move want waits aside and comes back as it was. `refs/nexgen/before-rollback` keeps the history left.
+    """
+    updater_tree.settle(u, engine_repo, state_dir)
+    if not arrived(u, engine_repo, target.rev):
+        return
+    since = _where_it_arrived(u, engine_repo, target.rev)
+    now = u._git(engine_repo, "rev-parse", "HEAD").stdout.strip()
+    saved = u._lost_commits(engine_repo, previous, target=target.ref)
+    to = previous
+    if now != since:
+        u._git(engine_repo, "update-ref", "refs/nexgen/before-rollback", now)
+        to = updater_side.replayed(u, engine_repo, state_dir, saved[::-1], onto=previous, since=since)
+    updater_tree.keep_aside(u, engine_repo, state_dir, updater_tree.in_the_way(u._git, engine_repo, to))
+    try:
+        moved = updater_tree.move(u, engine_repo, state_dir, ["reset", "--keep", to], to)
+        if moved.returncode:
+            raise UpdateError((moved.stderr or moved.stdout or "git reset failed").strip())
+    finally:
+        updater_tree.settle(u, engine_repo, state_dir)
+
+
+def _where_it_arrived(u, engine_repo: Path, target_rev: str) -> str:
+    """The commit the update itself put on the branch: the release, or the one that joined it to the person's work."""
+    after = u._git(engine_repo, "rev-list", "--first-parent", "--ancestry-path", f"{target_rev}..HEAD").stdout.split()
+    if not after:
+        return target_rev
+    parents = u._git(engine_repo, "rev-parse", f"{after[-1]}^@").stdout.split()
+    return target_rev if parents[0] == target_rev else after[-1]
 
 
 def _realign(
@@ -120,32 +157,6 @@ def _say_rolled_back(
         ), file=sys.stderr)
 
 
-def report_post_merge_error(u, exc: PostMergeError, pin_file: Path | None) -> int:
-    print(f"nexgen update: ERROR: {exc}", file=sys.stderr)
-    print(
-        "The automatic rollback could not be completed. The recoverable rollback by hand is:\n"
-        f"  git -C {exc.engine_repo} reset --hard {exc.previous_head}",
-        file=sys.stderr,
-    )
-    print(
-        t(
-            "Resetting the engine is only half the recovery: generated configs and views "
-            "may already be half-new. Re-run provisioning from the restored tree afterwards:\n"
-            "  python3 {entry} apply\n"
-            "  nexgen doctor --summary",
-            entry=f"{exc.engine_repo}/03-INFRA/scripts/nexgen_core/cli/__init__.py",
-        ),
-        file=sys.stderr,
-    )
-    if pin_file:
-        print(
-            "If 99-INDEX/ENGINE-PIN.txt moved, realign it to the same commit "
-            "through nexgen vault push before running nexgen sync again.",
-            file=sys.stderr,
-        )
-    return 1
-
-
 def came_from_label(u, current: str, previous_head: str, *, release: bool) -> str:
     """Where a rollback goes back to: `vX.Y.Z` on stable, the short commit on a moving channel.
 
@@ -178,40 +189,46 @@ def recover_failed_update(
     report.rolled_back = code == EXIT_ROLLED_BACK
     if args.unattended:
         return code
-    if code == EXIT_ROLLBACK_FAILED:
-        # The rollback could not be finished, so the person needs the full
-        # manual recovery, which is what this path printed before. The exit
-        # code says so too: a wrapper must tell "restored" from "half-new".
-        u._report_post_merge_error(exc, pin_file)
-        return EXIT_ROLLBACK_FAILED
-    return 1
+    # The exit code tells a wrapper "restored" from "half-new".
+    return EXIT_ROLLBACK_FAILED if code == EXIT_ROLLBACK_FAILED else 1
 
 
 def repair_cut_off_update(
     u,
     cut: dict[str, Any], *, entry: list[str], engine_repo: Path, data_repo: Path, state_dir: Path,
 ) -> int:
-    """Puts the machine back on the version a cut-off update started from. 0 when it is whole again.
+    """Puts in order what a cut-off update left half done. 0 when the run can go on.
 
-    The previous run died between two steps, so the engine may be on the new tree with nothing applied. The only
-    state this run can vouch for is the old one: it goes back there, and the update then starts again, clean.
+    A folder cut while it was moving goes back to the version it left. An update that was already going back finishes
+    doing that. One that had arrived is left where it is: `UpdateRun` runs the steps it still owes.
     """
-    label, previous = str(cut.get("target_label", "?")), str(cut.get("previous_label", "?"))
-    print(t(
-        "The previous update to {target} was cut off at step '{step}': putting the machine back on {previous} first.",
-        target=label, step=cut.get("step", "?"), previous=previous,
-    ))
-    target = update_channel.TargetPlan(
-        channel=str(cut.get("target_channel", "stable")), ref=str(cut.get("target_ref", "")), rev=str(cut.get("target_rev", "")),
-        version=str(cut.get("target_version", "")), label=label, release=bool(cut.get("release", True)),
-    )
-    exc = PostMergeError(f"the previous update to {label} was cut off", previous_head=str(cut.get("previous_head", "")), engine_repo=engine_repo)
-    pin = Path(cut["pin_file"]) if cut.get("pin_file") else None
+    target = plan_of(cut)
+    rev, step = target.rev, str(cut.get("step", "?"))
+    print(t("The previous update to {target} was cut off at step '{step}': finishing what it left.", target=target.label, step=step))
+    for repo in {engine_repo, data_repo}:
+        updater_deadlocks.clear(u, repo, float(cut.get("at", 0)))
+    updater_side.forget(u, engine_repo, state_dir)
+    if step != "rollback":
+        updater_tree.settle(u, engine_repo, state_dir)
+        if arrived(u, engine_repo, rev):
+            return 0
+        if step == "merge":  # nothing was aligned with the new version yet
+            updater_lock.clear_journal(state_dir)
+            return 0
+    exc = PostMergeError(f"the previous update to {target.label} was cut off", previous_head=str(cut.get("previous_head", "")), engine_repo=engine_repo)
     code = u._roll_back(
-        exc, entry=entry, data_repo=data_repo, pin_file=pin, state_dir=state_dir, target=target,
-        previous_label=previous, unattended=False, cut_off=True,
+        exc, entry=entry, data_repo=data_repo, pin_file=Path(cut["pin_file"]) if cut.get("pin_file") else None, state_dir=state_dir,
+        target=target, previous_label=str(cut.get("previous_label", "?")), unattended=False, cut_off=True,
     )
-    if code == EXIT_ROLLED_BACK:
-        updater_lock.clear_journal(state_dir)
-        return 0
-    return code
+    if code != EXIT_ROLLED_BACK:
+        return code
+    updater_lock.clear_journal(state_dir)
+    return 0
+
+
+def plan_of(cut: dict[str, Any]) -> update_channel.TargetPlan:
+    """The target of the update a journal tells of."""
+    return update_channel.TargetPlan(
+        channel=str(cut.get("target_channel", "stable")), ref=str(cut.get("target_ref", "")), rev=str(cut.get("target_rev", "")),
+        version=str(cut.get("target_version", "")), label=str(cut.get("target_label", "?")), release=bool(cut.get("release", True)),
+    )

@@ -160,7 +160,7 @@ def test_the_human_summary_is_five_lines_at_most_and_says_what_changed(tmp_path,
     assert "Doctor: 0 fail" in text
 
 
-def test_the_answer_and_the_summary_name_the_commit_before_the_update_and_the_command_that_goes_back_to_it(tmp_path, capsys):
+def test_the_answer_names_the_commit_before_the_update_and_offers_no_command_that_drops_work(tmp_path, capsys):
     updater = _load_updater()
     _origin, engine = _upgrade_fixture(tmp_path)
     before = _git(engine, "rev-parse", "HEAD").stdout.strip()
@@ -169,12 +169,10 @@ def test_the_answer_and_the_summary_name_the_commit_before_the_update_and_the_co
 
     captured = capsys.readouterr()
     answer = json.loads(captured.out)
-    command = f"git -C {engine} reset --hard {before}"
     assert answer["previous_commit"] == before
-    assert answer["rollback_command"] == command
-    assert command in captured.err, "the person's summary carries the same command"
-    subprocess.run(command.split(), check=True, capture_output=True)
-    assert _git(engine, "rev-parse", "HEAD").stdout.strip() == before
+    assert answer["rollback_command"] is None
+    assert "reset --hard" not in captured.err, "going back by hand would drop what was saved since"
+    assert _git(engine, "rev-parse", "HEAD").stdout.strip() != before
 
 
 def test_an_update_that_changed_nothing_has_no_command_to_go_back(tmp_path, capsys):

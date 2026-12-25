@@ -37,11 +37,12 @@ STATE_NAMES = (
     "nexgen-update.journal.json", "nexgen-update.lock", "nightly.json", "plugins/claude", "scheduled-task-logon-attempt",
     "skill-target.lock", "skills-tool", "spaces-registry.lock", "start-agent-heartbeat-hidden.vbs", "sudoers",
     "start-agent-sync-hidden.vbs", "start-agent-nightly-hidden.vbs", "nexgen-update-check-hidden.vbs", "third-party-bump.lock", "unsaved-sessions",
-    "update-aligned-version", "update-channel", "update-log", "update-unattended-ceiling", "vault-groom",
+    "update-aligned-version", "update-channel", "update-log", "update-rescue", "update-rescue.part", "update-side",
+    "update-unattended-ceiling", "vault-groom",
     "worker-trace.log",
 )
-#: In the state folder but not removed: the browser profile holds the person's logins.
-STATE_KEPT = ("browser-profile",)
+#: In the state folder but not removed: the person's logins, and their files an update set aside.
+STATE_KEPT = ("browser-profile", "update-kept")
 _UNITS = ("agent-sync.service", "agent-sync.timer", "agent-heartbeat.service", "agent-heartbeat.timer",
           "agent-alert@.service", retired_nightly_schedule.SERVICE, retired_nightly_schedule.TIMER)
 #: Tasks of older versions: a sync already deletes them wherever it finds them.
@@ -319,7 +320,7 @@ class Removal:
         for name in STATE_NAMES:
             if not (self.refused and name.endswith(".vbs")):
                 self.drop(state / name)
-        self.kept += [t("{path}: holds your logins", path=state / name) for name in STATE_KEPT if (state / name).is_dir()]
+        self.kept += [t("{path}: holds something of yours (logins, or files an update set aside)", path=state / name) for name in STATE_KEPT if (state / name).is_dir()]
         self.drop(paths.claude_desktop_config(self.home).with_suffix(".managed.json"))  # names the renderer declared
         conf = self.home / ".config" / "environment.d"
         for path in conf.glob("*.conf") if conf.is_dir() else []:

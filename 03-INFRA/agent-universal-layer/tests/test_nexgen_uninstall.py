@@ -262,6 +262,22 @@ def test_a_linked_copy_of_the_antigravity_connectors_is_taken_away(tmp_path):
     assert not copy.is_symlink() and main.is_file()
 
 
+def test_files_an_update_set_aside_stay_and_are_named(tmp_path, monkeypatch):
+    for name in ("AGENT_STATE_DIR", "XDG_STATE_HOME", "AGENT_VAULT_DATA", "KNOWLEDGE_VAULT_PATH", "NEXGEN_RUNTIME_DIR",
+                 "XDG_DATA_HOME", "AGENT_ENGINE_ROOT"):
+        monkeypatch.delenv(name, raising=False)
+    state = tmp_path / ".local" / "state"
+    for name in ("update-kept", "update-rescue", "update-side"):
+        (state / name).mkdir(parents=True)
+        (state / name / "note.md").write_text("mine", encoding="utf-8")
+    removal = uninstall.Removal(tmp_path, apply=True)
+
+    removal.engine_itself()
+
+    assert [path.name for path in state.iterdir()] == ["update-kept"]
+    assert any("update-kept" in line for line in removal.kept)
+
+
 def test_a_script_the_person_changed_stays(tmp_path):
     hooks = tmp_path / "home" / ".claude"
     hooks.mkdir(parents=True)

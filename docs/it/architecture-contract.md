@@ -84,8 +84,9 @@ che gira regolarmente senza tenere il lock della guardia.
 
 ### L'auto-aggiornatore
 
-Prende una release pubblicata senza chiedere e non ne parla. Rifiuta su un albero sporco, e considera solo un tag che
-esiste come release pubblicata. Ha un tetto su quanto grande può essere il salto preso in automatico,
+Prende una release pubblicata senza chiedere e non ne parla. Il lavoro non salvato nell'albero non lo ferma e non
+viene toccato; rifiuta solo se la persona ha cambiato un file del motore che la release cambia anche lei. Considera solo
+un tag che esiste come release pubblicata. Ha un tetto su quanto grande può essere il salto preso in automatico,
 predefinito al minimo, perché una macchina che cambia comportamento durante la notte l'ha cambiato senza che nessuno lo
 scegliesse. Parla solo quando non riesce a fare il lavoro, e un tentativo fallito deve nominare il recupero, non il
 controllo.

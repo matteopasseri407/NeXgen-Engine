@@ -82,7 +82,8 @@ guard's lock.
 
 ### The self-upgrader
 
-Takes a released upgrade without asking and says nothing about it. Refuses on a dirty tree, and considers only a tag
+Takes a released upgrade without asking and says nothing about it. Unsaved work in the tree neither stops it nor is
+touched; it refuses only when a person changed an engine file the release changes too. It considers only a tag
 that exists as a published release. It has a ceiling on how large a jump it may take unattended, defaulting to the
 smallest, because a machine that changes its own behaviour overnight changed it without anyone choosing that. It
 speaks only when it cannot do the work, and a failed attempt must name the recovery, not the check.

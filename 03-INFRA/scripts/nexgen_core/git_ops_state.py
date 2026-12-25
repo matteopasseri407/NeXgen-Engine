@@ -9,6 +9,7 @@ classification used to auto-commit infra work. It only reads, except
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -16,6 +17,11 @@ from pathlib import Path
 from nexgen_core import git_ops_run
 from nexgen_core.git_ops_remote import assert_safe_git_refs
 from nexgen_core.i18n import t
+
+
+#: Set by `nexgen update` for the sync and the doctor it runs: a note somebody is writing neither stops the update nor
+#: counts against it. Nothing is pulled or rebased around that work either; the next sync does it, as always.
+DURING_UPDATE_ENV = "NEXGEN_DURING_UPDATE"
 
 
 class GitState(str, Enum):
@@ -100,7 +106,7 @@ def auto_commit_infra_files(
     add_res = git_ops_run.run_git(repo_dir, "add", "--", *infra_dirty)
     if add_res.returncode != 0:
         return False, []
-    c_res = git_ops_run.run_git(repo_dir, "commit", "-m", commit_msg, "--only", "--", *infra_dirty)
+    c_res = git_ops_run.run_git(repo_dir, *git_ops_run.stand_in_identity(repo_dir), "commit", "-m", commit_msg, "--only", "--", *infra_dirty)
     if c_res.returncode != 0:
         return False, []
     return True, infra_dirty
@@ -269,6 +275,10 @@ def _checkout_verdict(repo_dir: Path, expected_branch: str) -> tuple[GitStatusRe
 
     # 3. Uncommitted files (dirty)
     uncommitted = get_uncommitted_files(repo_dir)
+    if uncommitted and os.environ.get(DURING_UPDATE_ENV) == "1":
+        return GitStatusResult(
+            GitState.FRESH, t("{count} unsaved files stay as they are during an update", count=len(uncommitted)), curr_branch, uncommitted,
+        ), curr_branch
     if uncommitted:
         return GitStatusResult(
             GitState.DIRTY,
