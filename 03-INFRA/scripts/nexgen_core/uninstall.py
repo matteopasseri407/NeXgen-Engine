@@ -18,7 +18,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from nexgen_core import file_modes, files, guard_instructions, openclaw_instructions, paths, retired_nightly_schedule
+from nexgen_core import file_modes, files, folder_users, guard_instructions, openclaw_instructions, paths, retired_nightly_schedule
 from nexgen_core import retired_update_check, scheduler, scheduler_startup, shims, worker_trace
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc, set_jsonc_top_level_value
@@ -376,6 +376,23 @@ def _environment_folders(home: Path) -> tuple[Path, Path]:
     """Where the engine's environment is, and the name it takes while it is being removed."""
     folder = paths.resolve_runtime_dir(home).parent
     return folder, folder.with_name(folder.name + ".removing")
+
+
+def sweep_leftover(home: Path | None = None) -> Path | None:
+    """Removes the environment a cut removal left aside, once another one is installed; returns what went.
+
+    Only the engine's own: its name, holding nothing but the environment, and no running process using it.
+    """
+    folder, aside = _environment_folders(paths.resolve_home(home))
+    if aside.name != f"{paths.RUNTIME_SUBPATH[-2]}.removing" or not folder.is_dir():
+        return None
+    if is_link(aside) or not aside.is_dir() or any(entry.name != paths.RUNTIME_SUBPATH[-1] for entry in aside.iterdir()):
+        return None
+    try:
+        used = folder_users.using(aside, folder_users.running())
+    except folder_users.Unreadable:  # nexgen: allow reason="when nobody can be asked the folder stays"
+        return None
+    return aside if not used and worker_trace.remove(aside) else None
 
 
 def cut_short(home: Path | None = None) -> bool:

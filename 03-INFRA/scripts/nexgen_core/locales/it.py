@@ -4901,4 +4901,5 @@ MESSAGES: dict[str, str] = {
         "controllala a mano, poi cancellala quando hai finito.",
     "could not remove the promoted clone ({exc}) -- safe to delete by hand: {clone}":
         "non ho potuto togliere la copia promossa ({exc}), la puoi cancellare a mano: {clone}",
+    "Removed what an interrupted removal had left: {path}": "Tolto ciò che una rimozione interrotta aveva lasciato: {path}",
 }
