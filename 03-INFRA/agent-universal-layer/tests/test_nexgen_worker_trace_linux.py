@@ -39,8 +39,9 @@ def linux(monkeypatch, machine):
     monkeypatch.setattr(worker_trace, "delivered", seen["delivered"].append)
     monkeypatch.delenv("NEXGEN_APART", raising=False)
 
-    def run(argv, **_kw):
+    def run(argv, **kw):
         seen["run"].append(argv)
+        seen["read_as"] = (kw.get("encoding"), kw.get("errors"))
         return subprocess.CompletedProcess(argv, seen["code"], "", "Failed to parse argument")
 
     monkeypatch.setattr(worker_trace.subprocess, "run", run)
@@ -62,6 +63,7 @@ def test_on_linux_the_waiting_cleaner_is_a_service_with_a_closed_list_of_variabl
     given = {word.split("=")[1] for word in service if word.startswith("--setenv=")}
     assert given <= {*worker_trace.SERVICE_ENV, "NEXGEN_APART"}
     assert linux["delivered"] == []  # the service does the waiting, this program ends
+    assert linux["read_as"] == ("utf-8", "replace")
     monkeypatch.setenv("NEXGEN_APART", "1")  # the program the service starts
     assert worker_trace.main(argv) == 0
     assert linux["delivered"] == ["structworker_a"] and len(linux["run"]) == 1

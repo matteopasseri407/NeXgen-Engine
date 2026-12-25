@@ -295,7 +295,7 @@ def moved(argv: list[str]) -> bool:
     given = [f"--setenv={name}={os.environ[name]}" for name in SERVICE_ENV if name in os.environ]
     service = [runner, "--user", "--collect", "--quiet", f"--setenv={APART}=1", *given, "--", sys.executable, *argv]
     try:
-        done = subprocess.run(service, capture_output=True, text=True, errors="replace", timeout=10, check=False,
+        done = subprocess.run(service, capture_output=True, encoding="utf-8", errors="replace", timeout=10, check=False,
                               **processes.no_window_kwargs())
         refused = "" if done.returncode == 0 else " ".join(done.stderr.split())[:200] or f"exit {done.returncode}"
     except subprocess.TimeoutExpired:
