@@ -314,7 +314,7 @@ class CodexRuntime(Runtime):
         codex_dir = codex_home(home)
         hooks_path = _hooks_path(home)
         files_changed = self.sync_reminder_files(codex_dir, home, engine_hooks_dir, settings, REMINDER_SOURCES)
-        if not settings.enabled and not hooks_path.is_file():
+        if not settings.deployed and not hooks_path.is_file():
             return f"codex: save reminders removed from {codex_dir}" if files_changed else None
         data = _load_hooks(hooks_path)
         hooks = data["hooks"]
@@ -323,7 +323,7 @@ class CodexRuntime(Runtime):
         registered = False
         written: set[str] = set()
         for event in _REMINDER_EVENTS:
-            if settings.enabled:
+            if settings.deployed:
                 events = hooks.setdefault(event, [])
                 if not isinstance(events, list):
                     raise GuardrailError(f"codex: {hooks_path}: hooks.{event} must be a list")
@@ -337,14 +337,14 @@ class CodexRuntime(Runtime):
         if registered:
             self.backup(hooks_path)
             self.atomic_write(hooks_path, json.dumps(data, indent=2) + "\n")
-        if settings.enabled:
+        if settings.deployed:
             _remember_reminder_trust(home, hooks, written)
-        if registered and settings.enabled:
+        if registered and settings.deployed:
             return (
                 f"codex: save reminders registered in {hooks_path}; Codex skips them until you accept them: "
                 "run /hooks inside Codex and trust the NeXgen save reminder hooks"
             )
-        if registered or (files_changed and not settings.enabled):
+        if registered or (files_changed and not settings.deployed):
             return f"codex: save reminders removed from {hooks_path}"
         return f"codex: save reminder files updated in {codex_dir}" if files_changed else None
 

@@ -10,6 +10,16 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- The cleanup of what Orca workers create has its own switch, `worker_cleanup`, on by default. `save_reminders: false` no longer turns it off: who had it off finds the cleanup on again (Codex may ask to trust the hooks).
+
+### Fixed
+
+- Worker cleanup on Linux: the program that waits for the delivery moves to a `systemd` scope of its own, so closing the worker's terminal no longer ends it. Without `systemd-run` it works as before.
+- Each user has their own folder for workers (`nexgen-<uid>`), so a second user no longer gets `Permission denied`; folders under the old shared name are removed by their owner, and a folder that vanishes during the sweep no longer stops it.
+- OpenCode workers: from the agent's first shell command, temporary files go into the worker's folder. A file written to `/tmp` by naming that path is still not removed. Not yet tried on a live OpenCode.
+
 ## [4.2.0] - 2026-12-25
 
 ### Added

@@ -170,7 +170,7 @@ def reminder_actions(home: Path, vault_data: Path) -> list[str]:
         return []
     from nexgen_core.runtimes.dsh_hooks import pending
 
-    link, unlink = pending(home, read_settings(vault_data).enabled)
+    link, unlink = pending(home, read_settings(vault_data).deployed)
     actions = []
     if link:
         actions.append(t("[save reminders] dsh: would link them in profiles {profiles}", profiles=", ".join(link)))

@@ -262,7 +262,7 @@ class OpenCodeRuntime(Runtime):
         if not self._config_path(home).is_file():
             return None  # OpenCode never launched here
         plugin_dir = self._reminder_dir(home)
-        if not settings.enabled:
+        if not settings.deployed:
             if not plugin_dir.is_dir():
                 return None
             shutil.rmtree(plugin_dir, ignore_errors=True)

@@ -48,7 +48,7 @@ function textOf(config, key) {
 function loadConfig() {
   try {
     const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
-    return config && config.enabled === true ? config : null;
+    return config && (config.enabled === true || config.cleanup === true) ? config : null;
   } catch {
     return null;
   }
@@ -164,11 +164,11 @@ try {
   const [cli, event, sessions] = process.argv.slice(2);
   const config = loadConfig();
   if (event === "selftest") {
-    process.stdout.write(JSON.stringify({ ok: config !== null }) + "\n");
+    process.stdout.write(JSON.stringify({ ok: config !== null && config.enabled === true }) + "\n");
   } else if (config && ["claude", "codex", "antigravity", "dsh"].includes(cli)) {
     if (event === "stop") await import("./nexgen-worker.mjs").then((worker) => worker.workerHook(config, true), () => {});
     const payload = readStdin();
-    const out = cli === "dsh" ? (event === "stop" ? dshStop(config, payload, sessions) : "")
+    const out = !config.enabled ? "" : cli === "dsh" ? (event === "stop" ? dshStop(config, payload, sessions) : "")
       : event === "precompact" ? precompact(cli, config, payload) : event === "stop" ? stop(cli, config, payload)
       : "";
     if (out) process.stdout.write(out);

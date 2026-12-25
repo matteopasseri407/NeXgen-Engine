@@ -237,7 +237,7 @@ class ClaudeRuntime(Runtime):
         # Older engines added a next-prompt bot reminder; this policy drops it from Claude settings.
         registered |= self._drop_ours(data, "UserPromptSubmit")
         for event, command in self._reminder_commands(claude_dir).items():
-            if settings.enabled:
+            if settings.deployed:
                 groups = data.setdefault("hooks", {}).setdefault(event, [])
                 registered |= append_handler(groups, command)
                 continue
@@ -246,11 +246,11 @@ class ClaudeRuntime(Runtime):
         if registered:
             self.backup(path)
             self.atomic_write(path, json.dumps(data, indent=2) + "\n")
-        verb = "registered in" if settings.enabled else "removed from"
+        verb = "registered in" if settings.deployed else "removed from"
         if registered:
             return f"claude: save reminders {verb} {path}"
         if files_changed:
-            return f"claude: save reminders {'updated' if settings.enabled else 'removed'} in {claude_dir}"
+            return f"claude: save reminders {'updated' if settings.deployed else 'removed'} in {claude_dir}"
         return None
 
     @staticmethod

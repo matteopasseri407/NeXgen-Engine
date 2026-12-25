@@ -133,7 +133,7 @@ DeepSeek Harness porta i promemoria di salvataggio solo in un profilo a cui hai 
 la libreria che il ponte importa (vedi [clis.md](clis.md)); il motore non installa né l'uno né l'altra. Lì scrive una
 riga `insert`, `nexgen-save-reminder`, nel `cordis.patch.yml` del profilo (con copia di sicurezza prima) e, in
 `$DSH_HOME/nexgen-hooks/`, `hooks.json`, i due script del promemoria, il testo del briefing e il loro file di
-impostazioni. `save_reminders: false`, o la rimozione dei pacchetti, toglie riga e file alla sync successiva. Senza i
+impostazioni. `save_reminders: false` insieme a `worker_cleanup: false`, o la rimozione dei pacchetti, toglie riga e file alla sync successiva. Senza i
 pacchetti non si scrive nulla, e `nexgen plan` lo dice (`[save reminders] dsh: ...`).
 
 ### Quanto del bootstrap legge ogni CLI
@@ -285,8 +285,8 @@ una macchina i cui avvisi non arrivano a nessuno (imposta `AGENT_ALERT_WEBHOOK_U
     (`save_reminder_tool_calls` nel manifest dei permessi) e nessuna scrittura tramite `vault-library` è riuscita; una
     scrittura su `MEMORY.md` o su `memory/*.md` dentro la cartella di casa di un bot Orca vale come una. Nella chat di un
     bot Orca il turno non viene mai trattenuto: la frase aspetta il prompt successivo, che solo Claude Code porta. Una
-    riga, `save_reminders: false` in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, li toglie tutti, e
-    `nexgen doctor` dice come sta.
+    riga, `save_reminders: false` in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, li spegne (i ganci spariscono solo se
+    c'è anche `worker_cleanup: false`), e `nexgen doctor` dice come sta.
   - Il promemoria di `Stop` scrive anche nella cartella di stato del motore: `save-reminder/<cli>-<sessione>` (quante
     volte quella sessione è stata avvisata), `save-reminder/<cli>-<sessione>.pending` (la frase in attesa del prompt
     successivo di una chat di bot) e `unsaved-sessions/<cli>-<sessione>.json` (data, assistente, identificativo

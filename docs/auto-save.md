@@ -92,6 +92,15 @@ hooks in `/hooks`; OpenClaw; a session closed or crashed before its first turn e
 `save_reminders: false` in your Vault, in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`; the next `nexgen sync` takes
 back only what the engine added. `save_reminder_tool_calls` in the same file changes the 40.
 
+## What an Orca worker leaves behind
+
+The cleanup of what an Orca worker creates travels on the same hooks and has its own switch, on by default:
+`worker_cleanup: false` in the same file. Turning the reminders off does not turn it off. A worker's temporary folder is
+`nexgen/<handle>` under the system's temporary folder, or `nexgen-<uid>/<handle>` where that folder is shared between
+users. On Linux the program that waits for the delivery runs in a `systemd` scope of its own, so closing the worker's
+terminal does not end it. In OpenCode the folder is made at the agent's first shell command, which gets it as `TMPDIR`;
+a file written to `/tmp` by naming that path is not removed.
+
 ## An existing installation
 
 An installation made before this rule does not receive it on its own: the doctor reads the copy of the rules in your

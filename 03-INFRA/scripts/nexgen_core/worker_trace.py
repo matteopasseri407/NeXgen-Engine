@@ -3,7 +3,7 @@
 
 nexgen: one-job reason="mark a worker at birth and, once its work is delivered and its terminal released, close its programs and remove its folder"
 One job: a worker is known by `ORCA_TERMINAL_HANDLE`, which everything it starts inherits. At birth it gets
-a folder of its own under `<temp>/nexgen/`; after delivery the processes that carry its handle are closed and
+a folder of its own under `<temp>/nexgen/` (`nexgen-<uid>/` where the temporary folder is shared); after delivery the processes that carry its handle are closed and
 the folder goes. A turn that ends is not a delivery: only Orca's `worker-list` says that. What cannot be read
 is left alone and logged. Started by the CLI hooks (`nexgen-worker.mjs`), never on a clock.
 """
@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -29,16 +30,34 @@ from nexgen_core.folder_users import Unreadable  # noqa: E402
 from nexgen_core.orca_finished import FINAL_STATES  # noqa: E402
 from nexgen_core.orca_workspaces import _call  # noqa: E402
 from nexgen_core.paths import resolve_state_dir  # noqa: E402
+from nexgen_core.save_reminders import WORKER_FOLDER  # noqa: E402
 
 HANDLE = "ORCA_TERMINAL_HANDLE"
 CARD = ".nexgen-card.json"
+#: Set on the program that already moved out of the terminal's scope, so it does not move again.
+APART = "NEXGEN_APART"
 #: How long after delivery the terminal may stay open before nothing is touched, and how often Orca is asked.
 RELEASE_WAIT_SECONDS, ASK_EVERY_SECONDS, GENTLE_SECONDS = 600, 30, 3
 REPORT_DAYS, UNLISTED_SECONDS = 7, 86400
 
 
 def root() -> Path:
-    return Path(tempfile.gettempdir()) / "nexgen"
+    return Path(tempfile.gettempdir()) / WORKER_FOLDER
+
+
+def mine(path: Path) -> bool:
+    """Whether this path is this user's; where there is no uid, the temporary folder already is."""
+    try:
+        owner = path.lstat().st_uid
+    except (FileNotFoundError, PermissionError):  # nexgen: allow reason="gone or not ours to see: nothing to do with it"
+        return False
+    return not hasattr(os, "getuid") or owner == os.getuid()
+
+
+def folders(pattern: str) -> list[Path]:
+    """This user's worker folders that match, also under the shared name older versions used."""
+    bases = dict.fromkeys((root(), root().with_name("nexgen")))
+    return [folder for base in bases for folder in base.glob(pattern) if mine(folder)]
 
 
 def card_of(folder: Path) -> dict:
@@ -87,7 +106,7 @@ def named(handle: str, run: str) -> bool:
     binary = _binary()
     ok, result, _said = _call(binary, "orchestration", "inbox", "--run", run, "--full", "--limit", "500") if binary else (False, {}, "")
     said = re.sub(r"[\\/]+", "/", json.dumps(result.get("messages") or []))  # JSON doubles backslashes
-    return not ok or f"nexgen/{handle}".casefold() in said.casefold()
+    return not ok or bool(re.search(rf"nexgen(-\d+)?/{re.escape(handle)}", said, re.IGNORECASE))
 
 
 def programs_of(handle: str, born: float) -> tuple[list[process_table.Entry], int]:
@@ -143,18 +162,25 @@ def remove(folder: Path, tries: int = 3) -> bool:
     return False
 
 
-def finish(handle: str, run: str = "") -> None:
-    """Close this worker's programs and remove its folder, unless its delivery points into it."""
-    folder = root() / handle
+def _clear(folder: Path, handle: str, run: str) -> str:
+    """Remove one folder, unless its delivery points into it; says which happened."""
     card = card_of(folder)
-    programs, unread = programs_of(handle, float(card.get("born") or 0))
-    left = close(programs)
-    if folder.exists() and run and not card.get("until") and named(handle, run):
+    if run and not card.get("until") and named(handle, run):
         card["until"] = (date.today() + timedelta(days=REPORT_DAYS)).isoformat()
         atomic_write_text(folder / CARD, json.dumps(card))
-    gone = not folder.exists() or (not kept(card) and remove(folder))
+    if kept(card):
+        return f"kept until {card['until']}"
+    return "removed" if remove(folder) else "NOT removed"
+
+
+def finish(handle: str, run: str = "") -> None:
+    """Close this worker's programs and remove its folder."""
+    born = min((float(card_of(folder).get("born") or 0) for folder in folders(handle)), default=0.0)
+    programs, unread = programs_of(handle, born)
+    left = close(programs)
+    ends = [_clear(folder, handle, run) for folder in folders(handle)] or ["removed"]
     say(f"{handle}: closed {len(programs) - len(left)}, still running {len(left)}, unreadable {unread}, "
-        f"folder {'removed' if gone else 'kept until ' + card['until'] if kept(card) else 'NOT removed'}")
+        f"folder {', '.join(ends)}")
 
 
 def delivered(handle: str, sleep=time.sleep) -> None:
@@ -186,9 +212,12 @@ def _owner() -> process_table.Entry | None:
 
 
 def sweep_dead(own: str) -> None:
-    """Workers that ended abruptly: only the cards under `nexgen/`, and Orca is asked once for all."""
+    """Workers that ended abruptly: only this user's cards, and Orca is asked once for all."""
+    shared = root().with_name("nexgen")
+    if shared != root() and mine(shared) and not any(shared.iterdir()):
+        shared.rmdir()  # the old shared name, once nothing is left in it
     alive = {(e.pid, e.created) for e in process_table.running()}
-    suspects = [(folder, card) for folder in root().glob("structworker_*")
+    suspects = [(folder, card) for folder in folders("structworker_*")
                 if folder.name != own and not kept(card := card_of(folder))
                 and (card.get("owner"), card.get("owner_started")) not in alive]
     listed = states() if suspects else None
@@ -197,7 +226,10 @@ def sweep_dead(own: str) -> None:
     for folder, card in suspects:
         state = listed.get(folder.name)
         if state is None:  # older than the newest hundred: over once it has been still for a day
-            over = time.time() - folder.stat().st_mtime > UNLISTED_SECONDS
+            try:
+                over = time.time() - folder.stat().st_mtime > UNLISTED_SECONDS
+            except FileNotFoundError:  # nexgen: allow reason="gone meanwhile is what was wanted; the others are still looked at"
+                continue
         else:
             # after a restart many are `ready` with a dead program and are resumed: only a final state ends one
             over = state[0] in FINAL_STATES and (bool(card.get("owner")) or state[1] == "released")
@@ -207,8 +239,12 @@ def sweep_dead(own: str) -> None:
 
 def birth(handle: str) -> None:
     """The worker's folder and card; its commands' temporary files go there where the CLI allows it."""
-    folder = root() / handle
-    folder.mkdir(parents=True, exist_ok=True)
+    base = root()
+    base.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not mine(base):
+        raise PermissionError(f"{base} belongs to another user")
+    folder = base / handle
+    folder.mkdir(exist_ok=True)
     owner = _owner()
     card = {**card_of(folder), "handle": handle, "born": owner.created if owner else 0,
             "owner": owner.pid if owner else 0, "owner_started": owner.created if owner else 0}
@@ -224,13 +260,13 @@ def birth(handle: str) -> None:
 
 def stale() -> list[str]:
     """The folders that should have gone: their worker's program is gone, or their date has passed."""
-    folders = list(root().glob("structworker_*"))
-    if not folders:
+    held = folders("structworker_*")
+    if not held:
         return []
     alive = {(e.pid, e.created) for e in process_table.running()}
     today = date.today().isoformat()
     found = []
-    for folder in folders:
+    for folder in held:
         card = card_of(folder)
         dead = bool(card.get("owner")) and (card["owner"], card.get("owner_started")) not in alive
         expired = bool(card.get("until")) and str(card["until"]) < today
@@ -239,11 +275,35 @@ def stale() -> list[str]:
     return found
 
 
+def apart(argv: list[str]) -> None:
+    """Linux: Orca closes the terminal's whole systemd scope, so the program that waits moves to one of its own.
+
+    A scope, not a service: it keeps this environment and ends with the program. Without `systemd-run` or a
+    user manager it stays where it is, and the next worker's sweep removes what was left.
+    """
+    runner = shutil.which("systemd-run") if sys.platform.startswith("linux") else None
+    if os.environ.pop(APART, "") or not runner:
+        return
+    scope = [runner, "--user", "--scope", "--collect", "--quiet", "--"]
+    try:
+        probe = subprocess.run([*scope, "true"], capture_output=True, timeout=10, check=False,
+                               **processes.no_window_kwargs())
+    except subprocess.TimeoutExpired:
+        probe = None
+    if probe is None or probe.returncode != 0:
+        say("systemd-run gave no scope: the cleanup may end with the terminal")
+        return
+    os.environ[APART] = "1"
+    os.execv(runner, [*scope, sys.executable, *argv])
+
+
 def main(argv: list[str]) -> int:
     handle = argv[2] if len(argv) > 2 else os.environ.get(HANDLE, "")
     if not handle.startswith("structworker_") or Path(handle).name != handle:
         return 0
     try:
+        if argv[1] == "delivered":
+            apart(argv)
         {"birth": birth, "sweep": sweep_dead, "delivered": delivered}[argv[1]](handle)
     except (OSError, Unreadable) as exc:
         say(f"{handle}: nothing touched: {exc}")

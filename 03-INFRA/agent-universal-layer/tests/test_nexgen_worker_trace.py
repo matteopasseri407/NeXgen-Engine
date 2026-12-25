@@ -175,7 +175,7 @@ def test_switched_off_means_the_hook_starts_nothing(tmp_path, enabled):
     script = tmp_path / "program.py"
     script.write_text(f"open({str(marker)!r}, 'w').close()", encoding="utf-8")
     hook = (Path(worker_trace.__file__).parents[2] / "agent-universal-layer/hooks/nexgen-worker.mjs").as_uri()
-    config = json.dumps({"enabled": enabled == "true", "worker": [sys.executable, str(script)]})
+    config = json.dumps({"cleanup": enabled == "true", "worker": [sys.executable, str(script)], "workerFolder": "nexgen"})
     subprocess.run([shutil.which("node"), "--input-type=module", "-e",
                     f"import({json.dumps(hook)}).then((m) => m.workerHook({config}, false))"],
                    env={**os.environ, worker_trace.HANDLE: "structworker_switch"}, check=True, timeout=30,

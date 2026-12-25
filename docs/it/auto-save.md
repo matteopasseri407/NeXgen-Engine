@@ -93,6 +93,15 @@ di OpenCode.
 scrivi `save_reminders: false` nel tuo Vault, in `03-INFRA/agent-universal-layer/permissions/manifest.yaml`; il prossimo `nexgen sync`
 toglie solo ciò che aveva aggiunto il motore. `save_reminder_tool_calls` nello stesso file cambia il 40.
 
+## Ciò che un worker di Orca lascia
+
+La pulizia di ciò che un worker di Orca crea viaggia sugli stessi ganci e ha il suo interruttore, acceso di serie:
+`worker_cleanup: false` nello stesso file. Spegnere i promemoria non la spegne. La cartella temporanea di un worker è
+`nexgen/<handle>` nella cartella temporanea del sistema, oppure `nexgen-<uid>/<handle>` dove quella cartella è condivisa
+tra utenti. Su Linux il programma che aspetta la consegna gira in uno scope `systemd` suo, così la chiusura del terminale
+del worker non lo termina. In OpenCode la cartella nasce al primo comando di shell dell'agente, che la riceve come
+`TMPDIR`; un file scritto in `/tmp` nominando quel percorso non viene tolto.
+
 ## Un'installazione esistente
 
 Un'installazione fatta prima di questa regola non la riceve da sola: il doctor legge la copia delle regole che sta nel

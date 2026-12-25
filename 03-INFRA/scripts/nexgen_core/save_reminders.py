@@ -4,12 +4,13 @@ Three automatic reminders ask a model to save what cost work to learn: the vault
 resumed session (Claude), a line before the context is summarized, and one at the end of a long
 session that wrote nothing to the vault. This module owns what every CLI adapter shares: whether
 they are on (`save_reminders` in the private permission manifest, on unless it says false), their
-threshold, the sidecar the hook script reads, and how a handler is put into a CLI's hook list
+threshold, the other switch for the cleanup of Orca workers that travels on the same hooks (`worker_cleanup`), the sidecar the hook script reads, and how a handler is put into a CLI's hook list
 without moving anything that is not ours. Each adapter owns where its CLI keeps that list.
 """
 from __future__ import annotations
 
 import json
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,9 @@ CHECKPOINT_NAME = "claude-vault-checkpoint.mjs"
 BRIEFING_NAME = "vault-briefing.txt"
 #: Forty calls is work worth one sentence: the reminder is not a running commentary on a long chat.
 DEFAULT_THRESHOLD = 40
+#: The folder of the workers' own folders under the temporary folder, per user where that folder is shared.
+#: The hooks read it from the sidecar, so the name is written here only.
+WORKER_FOLDER = f"nexgen-{os.getuid()}" if hasattr(os, "getuid") else "nexgen"
 HOOK_TIMEOUT_SECONDS = 10
 
 
@@ -40,10 +44,17 @@ class ReminderSettings:
 
     enabled: bool = True
     threshold: int = DEFAULT_THRESHOLD
+    cleanup: bool = True
+
+    @property
+    def deployed(self) -> bool:
+        """Whether the hooks are needed at all: each script then does only what is switched on."""
+        return self.enabled or self.cleanup
 
 
 def read_settings(vault_data: Path) -> ReminderSettings:
-    """The switch, from the private permission manifest: `save_reminders: false` turns every reminder off.
+    """The switches, from the private permission manifest: `save_reminders: false` turns every reminder off,
+    `worker_cleanup: false` the cleanup of what Orca workers create.
 
     `save_reminder_tool_calls` sets the threshold. A missing or unreadable manifest, or a value that is
     not what it should be, means the default: the reminders are part of the product, so a broken file
@@ -62,6 +73,7 @@ def read_settings(vault_data: Path) -> ReminderSettings:
     return ReminderSettings(
         enabled=raw.get("save_reminders") is not False,
         threshold=calls if isinstance(calls, int) and not isinstance(calls, bool) and calls > 0 else DEFAULT_THRESHOLD,
+        cleanup=raw.get("worker_cleanup") is not False,
     )
 
 
@@ -93,7 +105,7 @@ def config_text(settings: ReminderSettings, state_dir: Path) -> str:
     """The sidecar the hooks read on every call: switch, threshold, where they keep their marks, what they say."""
     config = {
         "enabled": settings.enabled, "threshold": settings.threshold, "stateDir": str(state_dir), "texts": hook_texts(),
-        "worker": _worker_command(),
+        "worker": _worker_command(), "cleanup": settings.cleanup, "workerFolder": WORKER_FOLDER,
     }
     return json.dumps(config, indent=2) + "\n"
 

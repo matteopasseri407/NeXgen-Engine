@@ -9,6 +9,7 @@
 //   end of a turn (`session.idle`, `session.execution.*` on `ctx.event`): notes the session in the register
 //     of unsaved ones and, when due, attaches a `session.instructions` entry: OpenCode announces it at the
 //     next step without queuing a turn. The entry leaves at the next successful write.
+// In an Orca worker, whose cleanup has its own switch, a command also gets the worker's folder as temporary folder.
 // Whether it is on, and the one sentence each moment says, live in the sidecar `nexgen-save-reminder.config.json` beside it, read on every call.
 //
 // Contract checked against the OpenCode V2 plugin reference and the types of @opencode/plugin 2.4.6:
@@ -27,13 +28,22 @@ const ENTRY = "nexgen-save-reminder";
 const TURN_ENDS = new Set([
   "session.idle", "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted",
 ]);
-function config() {
+function sidecar() {
   try {
-    const read = JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
-    return read && read.enabled === true ? read : null;
+    return JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
   } catch {
     return null;
   }
+}
+
+// The reminders' settings; null when they are off.
+function config() {
+  const read = sidecar();
+  return read && read.enabled === true ? read : null;
+}
+
+async function worker(turnEnd, commandEnv) {
+  await import("./nexgen-worker.mjs").then((module) => module.workerHook(sidecar(), turnEnd, commandEnv), () => {});
 }
 
 const keyOf = (sessionID) => `opencode-${String(sessionID).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80)}`;
@@ -65,10 +75,10 @@ async function isChild(ctx, sessionID) {
 }
 
 async function turnEnded(ctx, event) {
+  await worker(true);
   const settings = config();
   const sessionID = (event.data || event.properties || {}).sessionID;
   if (!settings || !settings.stateDir || !sessionID) return;
-  await import("./nexgen-worker.mjs").then((worker) => worker.workerHook(settings, true), () => {});
   const key = keyOf(sessionID);
   const kept = loadKept(settings.stateDir, key);
   if (!kept.scan || await isChild(ctx, sessionID)) return;
@@ -141,6 +151,10 @@ export default {
     }));
     await quietly(() => ctx.tool.hook("execute.after", async (event) => {
       await quietly(() => countCall(ctx, event));
+    }));
+    // Before the agent's first command: the card is made and `TMPDIR` points into the worker's folder.
+    await quietly(() => ctx.shell.hook("create.before", async (event) => {
+      await quietly(() => worker(false, event.env));
     }));
     return listen(ctx);
   },

@@ -16,7 +16,7 @@ from nexgen_core.save_reminders import ReminderSettings, read_settings
 
 HOOKS = REAL_VAULT / "03-INFRA" / "agent-universal-layer" / "hooks"
 ON = ReminderSettings(enabled=True, threshold=15)
-OFF = ReminderSettings(enabled=False, threshold=15)
+OFF = ReminderSettings(enabled=False, threshold=15, cleanup=False)
 
 #: Another program's hooks on the very events we use.
 FOREIGN = {
