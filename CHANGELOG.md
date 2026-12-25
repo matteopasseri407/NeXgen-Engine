@@ -12,7 +12,7 @@ of any engine release.
 
 ### Added
 
-- `nexgen orca quota <agent> --daily on` splits a plan's quota across the days left until it renews (`--keep` keeps a percent for you, `--days-off` leaves out ISO dates); today's share ends with exit 1 and `--missing` still inverts it, and `nexgen orca quota` with no name shows one line per plan with today's cap and what is left.
+- `nexgen orca quota` records one answer per computer with `--pace daily [--keep 26] [--days-off 2026-12-28]` or `--pace free`: the states are `to ask`, `divided` and `free`, the answer is shared by every agent and expires when its window renews (`resetsAt` changes); `divided` keeps the daily split (`start + (100 - keep - start) / days`, excluded future dates, exit 1 when today's share is used and `--missing` still inverts it), while `to ask` and `free` keep the old check. The summary shows state, used, renewal, days left, whether the average daily pace since the window started runs out before renewal (`too early to tell` in the first half day) and today's cap when divided, and JSON adds `ask` for the question.
 
 ### Changed
 

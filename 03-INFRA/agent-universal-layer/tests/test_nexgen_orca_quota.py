@@ -106,7 +106,7 @@ def test_a_listed_plan_with_no_windows_stays_unknown(world, capsys):
     assert _run(capsys, "orca", "quota", "kimi", "--missing")[0] == 1
 
 
-# --- Daily share: on request, remembered in one small state file -------------------------------
+# --- Pace: ask, divided or free, remembered in one small state file ----------------------------
 
 from datetime import datetime, timedelta, timezone  # noqa: E402
 
@@ -114,6 +114,7 @@ from nexgen_core import orca_quota  # noqa: E402
 
 WEEKLY_RESET = "2026-12-29T01:00:00Z"   # 02:00 in Rome
 NEXT_WEEKLY_RESET = "2027-01-05T01:00:00Z"
+RESET_THREE_DAYS = "2026-12-29T11:00:00Z"  # 12:00 in Rome, three days after 22/12 12:00
 
 
 def _rome_clock(monkeypatch, month, day, hour=12, year=2026):
@@ -138,6 +139,10 @@ def _plan(weekly=None, monthly=None, session=None):
     return {"claude": {"provider": "claude", "status": "ok", **windows}}
 
 
+def _plans(**agents):
+    return {name: {"provider": name, "status": "ok", **windows} for name, windows in agents.items()}
+
+
 def _quota_json(capsys, *argv):
     code, out = _run(capsys, "orca", "quota", *argv, "--json")
     return code, json.loads(out)
@@ -148,134 +153,253 @@ def _quota_json_summary(capsys):
     return code, json.loads(out)
 
 
-def test_off_is_byte_for_byte_what_it_was_before(world, capsys, monkeypatch):
+def test_ask_leaves_the_text_and_exit_code_as_before(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(60, RESET_THREE_DAYS)))
+    code, said = _run(capsys, "orca", "quota", "claude")
+    assert code == 0 and said == "claude has quota (session 10%, weekly 60%).\n"
+    code, answer = _quota_json(capsys, "claude")
+    assert code == 0 and answer["state"] == "ask" and answer["ask"] is True
+    assert {"ok", "changed", "provider", "known", "has_quota", "below", "windows"} <= set(answer)
     world.set(limits=_plan(weekly=_window(96)))
-    before = _run(capsys, "orca", "quota", "claude", "--json")
-    plain_before = _run(capsys, "orca", "quota", "claude")
-    off_code, off_out = _run(capsys, "orca", "quota", "claude", "--daily", "off", "--json")
-    after = _run(capsys, "orca", "quota", "claude", "--json")
-    plain_after = _run(capsys, "orca", "quota", "claude")
-    assert before == after and plain_before == plain_after
-    assert off_code == before[0] == 1 and json.loads(off_out) == json.loads(before[1])
-    assert set(json.loads(before[1])) == {"ok", "changed", "provider", "known", "has_quota", "below", "windows"}
+    code, said = _run(capsys, "orca", "quota", "claude")
+    assert code == 1 and said == "claude is out of quota (session 10%, weekly 96%).\n"
+    assert _run(capsys, "orca", "quota", "claude", "--missing")[0] == 0
+
+
+def test_the_old_daily_switch_is_gone(world, capsys, monkeypatch):
+    from nexgen_core.cli import main
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(34)))
+    assert main(["orca", "quota", "claude", "--daily", "on"]) == 2
+    assert "--daily" in capsys.readouterr().err
 
 
 def test_the_day_cap_divides_what_is_left_by_the_days_left(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(34)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on")[0] == 0
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
     code, answer = _quota_json(capsys, "claude")
-    assert code == 0
-    assert answer["daily"]["days"] == 4
-    assert answer["daily"]["cap"] == 50.5
-    assert answer["daily"]["start"] == 34.0
+    assert code == 0 and answer["state"] == "daily" and answer["ask"] is False
+    assert answer["daily"]["days"] == 4 and answer["daily"]["cap"] == 50.5 and answer["daily"]["start"] == 34.0
     world.set(limits=_plan(weekly=_window(51)))
     code, said = _run(capsys, "orca", "quota", "claude")
-    assert code == 1
-    assert "50.5" in said and "51" in said and "67" in said and "tomorrow" in said.lower()
+    assert code == 1 and "50.5" in said and "51" in said and "67" in said and "tomorrow" in said.lower()
     assert _run(capsys, "orca", "quota", "claude", "--missing")[0] == 0
     code, answer = _quota_json(capsys, "claude")
-    assert code == 1 and answer["has_quota"] is False
-    assert {"daily", "windows", "known", "below", "provider", "has_quota", "ok", "changed"} <= set(answer)
+    assert code == 1 and answer["has_quota"] is False and answer["daily"]["reason"] == "over"
+    assert {"daily", "windows", "known", "below", "provider", "has_quota", "ok", "changed", "state", "ask"} <= set(answer)
     assert answer["windows"] == {"session": 10.0, "weekly": 51.0}
 
 
 def test_keep_and_excluded_days_change_the_cap(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(34)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on",
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily",
                 "--keep", "26", "--days-off", "2026-12-28")[0] == 0
     code, answer = _quota_json(capsys, "claude")
-    assert code == 0
-    assert answer["daily"]["days"] == 3
-    assert round(answer["daily"]["cap"], 2) == 47.33
+    assert code == 0 and answer["daily"]["days"] == 3 and round(answer["daily"]["cap"], 2) == 47.33
+
+
+def test_past_excluded_days_are_ignored(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(34)))
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily", "--days-off", "2026-12-24")[0] == 0
+    code, answer = _quota_json(capsys, "claude")
+    assert code == 0 and answer["daily"]["days"] == 4 and answer["daily"]["cap"] == 50.5
+    stored = json.loads(orca_quota.state_path().read_text(encoding="utf-8"))
+    assert stored["pace"]["days_off"] == []
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "excluded" not in said.lower()
 
 
 def test_an_excluded_day_is_always_no(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 28)
     world.set(limits=_plan(weekly=_window(1)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on",
-                "--days-off", "2026-12-28")[0] == 1
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily", "--days-off", "2026-12-28")[0] == 1
     code, said = _run(capsys, "orca", "quota", "claude")
     assert code == 1 and "excluded" in said.lower()
     assert _run(capsys, "orca", "quota", "claude", "--missing")[0] == 0
     code, answer = _quota_json(capsys, "claude")
-    assert code == 1 and answer["has_quota"] is False
-    assert answer["daily"]["reason"] == "excluded"
+    assert code == 1 and answer["has_quota"] is False and answer["daily"]["reason"] == "excluded"
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "today is an excluded day" in said
 
 
 def test_a_new_day_starts_from_its_first_reading(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(34)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on")[0] == 0
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
     _rome_clock(monkeypatch, 12, 26)
     world.set(limits=_plan(weekly=_window(40)))
     code, answer = _quota_json(capsys, "claude")
-    assert code == 0
-    assert answer["daily"]["days"] == 3 and answer["daily"]["cap"] == 60.0
+    assert code == 0 and answer["daily"]["days"] == 3 and answer["daily"]["cap"] == 60.0
     assert answer["daily"]["start"] == 40.0
 
 
 def test_a_renewed_window_starts_from_its_first_reading(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 29, hour=9)
     world.set(limits=_plan(weekly=_window(3, NEXT_WEEKLY_RESET)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on")[0] == 0
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
     code, answer = _quota_json(capsys, "claude")
-    assert code == 0
-    assert answer["daily"]["days"] == 7
-    assert round(answer["daily"]["cap"], 2) == 16.86
+    assert code == 0 and answer["daily"]["days"] == 7 and round(answer["daily"]["cap"], 2) == 16.86
 
 
 def test_a_falling_reading_with_a_new_reset_rewrites_the_start(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(40)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on")[0] == 0
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
     world.set(limits=_plan(weekly=_window(5, NEXT_WEEKLY_RESET)))
     code, answer = _quota_json(capsys, "claude")
-    assert code == 0
-    assert answer["daily"]["start"] == 5.0
-    assert answer["daily"]["days"] == 11
+    assert code == 0 and answer["state"] == "ask" and "daily" not in answer
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
+    code, answer = _quota_json(capsys, "claude")
+    assert code == 0 and answer["daily"]["start"] == 5.0 and answer["daily"]["days"] == 11
     stored = json.loads(orca_quota.state_path().read_text(encoding="utf-8"))
     assert stored["agents"]["claude"]["windows"]["weekly"]["start"] == 5.0
 
 
-def test_an_old_or_missing_reading_counts_as_unknown_in_the_summary(world, capsys, monkeypatch):
+def test_an_answer_expires_when_resets_at_changes(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
-    world.set(limits=_plan(weekly=_window(90, "2026-12-20T01:00:00Z")))
+    world.set(limits=_plan(weekly=_window(34)))
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
+    world.set(limits=_plan(weekly=_window(34, NEXT_WEEKLY_RESET)))
+    code, answer = _quota_json(capsys, "claude")
+    assert code == 0 and answer["state"] == "ask" and answer["ask"] is False and "daily" not in answer
+    stored = json.loads(orca_quota.state_path().read_text(encoding="utf-8"))
+    assert "pace" not in stored
     code, said = _run(capsys, "orca", "quota")
-    assert code == 0 and "claude" in said and "unknown" in said.lower()
-    assert "full" not in said.lower() and "free" not in said.lower() and "out of quota" not in said.lower()
+    assert code == 0 and "to ask" in said
+
+
+def test_one_answer_is_shared_by_every_agent_on_the_computer(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plans(claude={"session": _window(10, "2026-12-25T21:00:00Z", 300), "weekly": _window(34)},
+                            codex={"session": _window(5, "2026-12-25T21:00:00Z", 300), "weekly": _window(20)}))
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily", "--keep", "10")[0] == 0
+    code, answer = _quota_json(capsys, "codex")
+    assert code == 0 and answer["state"] == "daily" and answer["ask"] is False
+    assert answer["daily"]["start"] == 20.0 and answer["daily"]["cap"] == 37.5
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and said.count("divided") == 2 and "to ask" not in said
+    code, answer = _quota_json_summary(capsys)
+    assert answer["ask"] is False and {item["state"] for item in answer["providers"].values()} == {"daily"}
+
+
+@pytest.mark.parametrize("used, runs_out, ask, pace", [
+    (60, True, True, "runs out before renewal"),
+    (20, False, False, "reaches renewal"),
+])
+def test_the_summary_prepares_the_question(world, capsys, monkeypatch, used, runs_out, ask, pace):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(used, RESET_THREE_DAYS)))
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "state to ask" in said and "4 days to renewal" in said and pace in said
+    code, answer = _quota_json_summary(capsys)
+    item = answer["providers"]["claude"]
+    assert code == 0 and answer["ask"] is ask
+    assert item["state"] == "ask" and item["ask"] is ask and item["days"] == 4
+    assert item["runs_out"] is runs_out and item["pace"] == ("runs_out" if runs_out else "lasts")
+    assert item["used"] == float(used) and item["windows"]["weekly"] == float(used)
+
+
+def test_after_free_ask_is_false_even_at_ninety(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(90, RESET_THREE_DAYS)))
+    code, said = _run(capsys, "orca", "quota", "claude", "--pace", "free")
+    assert code == 0 and said == "claude has quota (session 10%, weekly 90%).\n"
+    code, answer = _quota_json(capsys, "claude")
+    assert code == 0 and answer["state"] == "free" and answer["ask"] is False
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "free" in said and "today's cap" not in said
+    code, answer = _quota_json_summary(capsys)
+    assert code == 0 and answer["ask"] is False and answer["providers"]["claude"]["state"] == "free"
+    assert answer["providers"]["claude"]["ask"] is False and "cap" not in answer["providers"]["claude"]
+
+
+def test_too_early_to_tell_is_not_a_question(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(50, "2027-01-01T05:00:00Z")))
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "too early to tell" in said
+    code, answer = _quota_json_summary(capsys)
+    item = answer["providers"]["claude"]
+    assert item["ask"] is False and item["runs_out"] is None and item["pace"] == "too_early"
+    assert answer["ask"] is False
+
+
+def test_summary_drops_a_window_without_reset_and_keeps_the_good_week(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plans(claude={"session": {"usedPercent": 10}, "weekly": _window(44)}))
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "unknown" not in said.lower() and "44" in said and "2026-12-29" in said
+    assert "session" not in said and "4 days to renewal" in said
+    code, answer = _quota_json_summary(capsys)
+    item = answer["providers"]["claude"]
+    assert item["known"] is True and item["windows"] == {"weekly": 44.0} and item["renews"] == {"weekly": "2026-12-29"}
+
+
+def test_summary_drops_a_stale_session_and_keeps_the_good_week(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    stale = _window(10, "2026-12-25T10:00:00Z", 300)
+    world.set(limits=_plans(claude={"session": stale, "weekly": _window(44)}))
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "unknown" not in said.lower() and "44" in said and "session" not in said
+
+
+def test_summary_is_unknown_only_when_no_long_window_is_readable(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plans(claude={"session": _window(10, "2026-12-25T21:00:00Z", 300),
+                                    "weekly": _window(44, "2026-12-20T01:00:00Z")}))
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "unknown" in said.lower() and "full" not in said.lower() and "free" not in said.lower()
+    code, answer = _quota_json_summary(capsys)
+    assert answer["providers"]["claude"]["known"] is False and answer["providers"]["claude"]["ask"] is False
     world.set()
     code, said = _run(capsys, "orca", "quota")
     assert code == 0 and "unknown" in said.lower()
 
 
-def test_the_summary_shows_used_renewal_cap_and_what_is_left(world, capsys, monkeypatch):
+def test_the_summary_shows_divided_state_used_renewal_cap_and_left(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(34)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on")[0] == 0
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
     world.set(limits=_plan(weekly=_window(44)))
     code, said = _run(capsys, "orca", "quota")
-    assert code == 0
-    line = next(line for line in said.splitlines() if line.startswith("claude"))
-    assert "44" in line and "2026-12-29" in line and "50.5" in line and "6.5" in line
+    assert code == 0 and "claude: state divided" in said and "44" in said and "2026-12-29" in said
+    assert "today's cap 50.5%; 6.5% left today" in said and "4 days to renewal" in said
+    code, answer = _quota_json_summary(capsys)
+    assert code == 0 and answer["providers"]["claude"]["known"] is True
+    item = answer["providers"]["claude"]
+    assert item["state"] == "daily" and item["ask"] is False and item["windows"]["weekly"] == 44.0
+    assert item["days"] == 4 and item["cap"] == 50.5 and item["left"] == 6.5 and item["used"] == 44.0
 
 
-def test_orca_not_answering_behaves_as_before_with_daily_on_or_off(world, capsys, monkeypatch):
+def test_orca_not_answering_behaves_as_before_with_pace(world, capsys, monkeypatch):
     from nexgen_core.cli import main
     _rome_clock(monkeypatch, 12, 25)
     world.set()
-    assert main(["orca", "quota", "claude", "--daily", "on"]) == 0
+    assert main(["orca", "quota", "claude", "--pace", "daily"]) == 0
     said = capsys.readouterr()
     assert said.out == "" and "unknown" in said.err
     assert main(["orca", "quota", "claude", "--missing"]) == 1
     said = capsys.readouterr()
     assert said.out == "" and "unknown" in said.err
-    assert main(["orca", "quota", "claude", "--daily", "off"]) == 0
+    assert main(["orca", "quota", "claude", "--pace", "free"]) == 0
     capsys.readouterr()
     assert main(["orca", "quota", "claude", "--missing"]) == 1
     assert "unknown" in capsys.readouterr().err
+
+
+def test_a_pace_recorded_without_orca_takes_its_window_later(world, capsys, monkeypatch):
+    from nexgen_core.cli import main
+    _rome_clock(monkeypatch, 12, 25)
+    world.set()
+    assert main(["orca", "quota", "claude", "--pace", "daily"]) == 0
+    capsys.readouterr()
+    world.set(limits=_plan(weekly=_window(34)))
+    code, answer = _quota_json(capsys, "claude")
+    assert code == 0 and answer["state"] == "daily" and answer["daily"]["cap"] == 50.5
 
 
 def test_a_damaged_state_file_is_said_and_reading_restarts_today(world, capsys, monkeypatch):
@@ -288,10 +412,18 @@ def test_a_damaged_state_file_is_said_and_reading_restarts_today(world, capsys, 
     assert main(["orca", "quota", "claude"]) == 0
     said = capsys.readouterr()
     assert "state" in said.err.lower()
-    assert main(["orca", "quota", "claude", "--daily", "on"]) == 0
+    assert main(["orca", "quota", "claude", "--pace", "daily"]) == 0
     capsys.readouterr()
     stored = json.loads(path.read_text(encoding="utf-8"))
     assert stored["agents"]["claude"]["windows"]["weekly"]["start"] == 12.0
+
+
+def test_bad_days_off_is_a_clear_error(world, capsys, monkeypatch):
+    from nexgen_core.cli import main
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(12)))
+    assert main(["orca", "quota", "claude", "--pace", "daily", "--days-off", "not-a-date"]) == 2
+    assert "2026-12-28" in capsys.readouterr().err
 
 
 def test_dst_inside_the_window_counts_dates_not_hours():
@@ -302,20 +434,17 @@ def test_dst_inside_the_window_counts_dates_not_hours():
 
 def test_the_tightest_long_window_decides(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
-    world.set(limits=_plan(weekly=_window(34),
-                           monthly=_window(34, "2027-01-01T01:00:00Z", 43200)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on")[0] == 0
-    world.set(limits=_plan(weekly=_window(44),
-                           monthly=_window(44, "2027-01-01T01:00:00Z", 43200)))
+    world.set(limits=_plan(weekly=_window(34), monthly=_window(34, "2027-01-01T01:00:00Z", 43200)))
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
+    world.set(limits=_plan(weekly=_window(44), monthly=_window(44, "2027-01-01T01:00:00Z", 43200)))
     code, answer = _quota_json(capsys, "claude")
-    assert code == 1 and answer["daily"]["window"] == "monthly"
-    assert round(answer["daily"]["cap"], 2) == 43.43
+    assert code == 1 and answer["daily"]["window"] == "monthly" and round(answer["daily"]["cap"], 2) == 43.43
 
 
 def test_a_start_already_beyond_the_keep_is_no(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(80)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on", "--keep", "26")[0] == 1
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily", "--keep", "26")[0] == 1
     code, answer = _quota_json(capsys, "claude")
     assert code == 1 and answer["has_quota"] is False
 
@@ -332,9 +461,20 @@ def test_the_daily_message_is_italian(world, capsys, monkeypatch):
     from nexgen_core import i18n
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(34)))
-    assert _run(capsys, "orca", "quota", "claude", "--daily", "on")[0] == 0
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
     i18n.set_language("it")
     world.set(limits=_plan(weekly=_window(51)))
     code, said = _run(capsys, "orca", "quota", "claude")
     assert code == 1
     assert "parte di oggi" in said.lower() and "50,5" in said and "51%" in said and "67%" in said
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "diviso" in said and "giorni al rinnovo" in said and "tetto di oggi" in said
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "free")[0] == 0
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "libero" in said
+    path = orca_quota.state_path()
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored.pop("pace", None)
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "da chiedere" in said

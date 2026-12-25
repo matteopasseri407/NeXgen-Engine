@@ -4137,8 +4137,8 @@ MESSAGES: dict[str, str] = {
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':
         'Il contrario: esce 0 solo se il fornitore ha finito la quota',
-    'Split the quota by the days left: on or off (default: off)':
-        'Divide la quota per i giorni che restano: on oppure off (predefinito: off)',
+    "Record the person's answer for this computer: daily to divide, free to run to the limit":
+        'Registra la risposta della persona per questo computer: daily per dividere, free per arrivare in fondo',
     'Percent kept for you, outside the daily split (default: 0)':
         'Percentuale che resta a te, fuori dalla divisione giornaliera (predefinito: 0)',
     'Excluded days as comma-separated ISO dates, like 2026-12-28':
@@ -4149,14 +4149,26 @@ MESSAGES: dict[str, str] = {
         'Quota sconosciuta: Orca non ha risposto.',
     '{provider}: quota unknown':
         '{provider}: quota sconosciuta',
-    '{provider}: used {numbers}; renews {renews}':
-        '{provider}: usato {numbers}; rinnovo {renews}',
+    '{provider}: {state}; used {numbers}; renews {renews}':
+        '{provider}: {state}; usato {numbers}; rinnovo {renews}',
+    'state to ask':
+        'stato da chiedere',
+    'state divided':
+        'stato diviso',
+    'state free':
+        'stato libero',
+    '{days} days to renewal; pace: {pace}':
+        '{days} giorni al rinnovo; passo: {pace}',
+    'too early to tell':
+        'troppo presto per dirlo',
+    'runs out before renewal':
+        'finisce prima del rinnovo',
+    'reaches renewal':
+        'arriva al rinnovo',
     "today's cap {cap}%; {left}% left today":
         'tetto di oggi {cap}%; resta {left}% oggi',
     'today is an excluded day':
         'oggi è un giorno escluso',
-    'daily off':
-        'divisione spenta',
     '{provider}: today is an excluded day.':
         '{provider}: oggi è un giorno escluso.',
     '{provider}: the share for today is over: {cap}%, used {used}%; tomorrow it reaches {tomorrow}%.':

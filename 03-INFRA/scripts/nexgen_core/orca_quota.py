@@ -24,6 +24,7 @@ _AGENTS = {"opencode": "opencodeGo", "opencode2": "opencodeGo"}
 #: How a key of Orca's list is shown to a person when it is not spelled as the agent is.
 _SHOWN = {"opencodeGo": ("opencode", "opencode-go")}
 STATE_NAME = "orca-quota.json"
+LONG = ("weekly", "monthly")
 
 
 class UnknownProvider(ValueError):
@@ -84,32 +85,20 @@ def _when(value: object) -> datetime | None:
 
 
 def _entry(value: object) -> dict[str, dict]:
-    if not isinstance(value, dict):
-        return {}
-    found = {}
-    for name in WINDOWS:
-        raw = value.get(name)
-        used = raw.get("usedPercent") if isinstance(raw, dict) else None
-        if isinstance(used, (int, float)) and not isinstance(used, bool):
-            minutes = raw.get("windowMinutes")
-            found[name] = {"used": float(used), "resets": _when(raw.get("resetsAt")),
-                           "minutes": float(minutes) if isinstance(minutes, (int, float)) else None}
-    return found
+    source = value if isinstance(value, dict) else {}
+    return {name: {"used": float(used), "resets": _when(raw.get("resetsAt")), "minutes": float(m) if isinstance(m := raw.get("windowMinutes"), (int, float)) else None} for name in WINDOWS if isinstance(raw := source.get(name), dict) and isinstance(used := raw.get("usedPercent"), (int, float)) and not isinstance(used, bool)}
 
 
-def readings(binary: str | None, provider: str | None = None) -> dict | None:
+def readings(binary: str | None) -> dict | None:
     limits = account_limits(binary)
-    if limits is None:
-        return None
-    if provider is None:
-        return {key: _entry(value) for key, value in limits.items()
-                if (value is None or isinstance(value, dict)) and not key.endswith("Target")}
-    try:
-        key = _key(limits, provider)
-        found = _entry(limits[key]) if key is not None else {}
-    except (TypeError, AttributeError):  # nexgen: allow reason="a plan with no readable windows is 'unknown'"
-        return None
-    return found or None
+    return None if limits is None else {key: _entry(value) for key, value in limits.items() if (value is None or isinstance(value, dict)) and not key.endswith("Target")}
+
+
+def pick(plans: dict, provider: str) -> dict:
+    found = next((value for key, value in plans.items() if _plain(key) == _plain(_AGENTS.get(_plain(provider), provider))), None)
+    if plans and found is None:
+        raise UnknownProvider(sorted(shown for key in plans for shown in _SHOWN.get(key, (key,))))
+    return found or {}
 
 
 def has_room(used: dict[str, float], below: float = BELOW) -> bool:
@@ -138,55 +127,82 @@ def load_state() -> tuple[dict, bool]:
         return {"version": 1, "agents": {}}, False
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or not isinstance(data.get("agents"), dict):
-            raise ValueError("not an agent table")
+        ok = isinstance(data, dict) and isinstance(data.get("agents"), dict) and isinstance(data.get("pace"), (dict, type(None)))
     except (OSError, ValueError):
-        return {"version": 1, "agents": {}}, True
-    return data, False
+        data, ok = None, False
+    return (data, False) if ok else ({"version": 1, "agents": {}}, True)
 
 
 def save_state(state: dict) -> None:
     atomic_write_text(state_path(), json.dumps(state, ensure_ascii=False, indent=2) + "\n")
 
 
-def days_to_reset(today: datetime, reset: datetime, days_off: list[str] | tuple[str, ...] = ()) -> int:
-    start, end = today.date(), reset.date()
-    last = end if reset.time() > time(12, 0) else end - timedelta(days=1)
-    if last < start:
-        return 0
-    return sum(1 for shift in range((last - start).days + 1)
-               if (start + timedelta(days=shift)).isoformat() not in set(days_off))
+def days_to_reset(today: datetime, reset: datetime, days_off=()) -> int:
+    start, last = today.date(), reset.date() if reset.time() > time(12, 0) else reset.date() - timedelta(days=1)
+    off = set(days_off)
+    return sum((start + timedelta(days=i)).isoformat() not in off for i in range(max((last - start).days + 1, 0)))
 
 
-def daily_answer(entry: dict, found: dict[str, dict], below: float = BELOW) -> dict:
-    now, keep = local_now(), float(entry.get("keep", 0))
-    today, days_off = now.date().isoformat(), list(entry.get("days_off") or [])
-    day_changed = entry.get("day") != today
-    entry["day"], memory, changed, candidates = today, entry.setdefault("windows", {}), False, []
+def anchor(found: dict, now: datetime, keep: float = 0.0, days_off=()):
+    caps = [(min(info["used"] + (100 - keep - info["used"]) / max(days_to_reset(now, to_local(info["resets"]), days_off), 1), 100 - keep), name, info["resets"])
+            for name, info in found.items() if info.get("resets") and (name in LONG or (info.get("minutes") or 0) > 1440) and to_local(info["resets"]) > now]
+    if not caps:
+        return None, None
+    _, name, reset = min(caps, key=lambda item: item[0])
+    return name, reset.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def pace_state(state: dict) -> str:
+    pace = state.get("pace")
+    return pace["mode"] if isinstance(pace, dict) and pace.get("mode") in ("daily", "free") else "ask"
+
+
+def refresh(state: dict, plans: dict | None, now: datetime) -> bool:
+    pace = state.get("pace")
+    if not isinstance(pace, dict):
+        return False
+    found = next((f for key, f in (plans or {}).items() if agent_key(key) == pace.get("plan")), None)
+    if not pace.get("window"):
+        pace["window"], pace["resets_at"] = anchor(found or {}, now, float(pace.get("keep", 0)), pace.get("days_off") or [])
+        return bool(pace["window"])
+    reset = ((found or {}).get(pace["window"]) or {}).get("resets")
+    fresh = bool((due := _when(pace.get("resets_at"))) and to_local(due) > now) if plans is None else bool(
+        reset is not None and reset.astimezone(timezone.utc).isoformat(timespec="seconds") == pace.get("resets_at") and to_local(reset) > now)
+    if not fresh:
+        state.pop("pace", None)
+    return not fresh
+
+
+def outlook(found: dict, now: datetime, name: str | None = None, keep: float = 0.0, days_off=()):
+    name = name or anchor(found, now, keep, days_off)[0]
+    info = found.get(name or "") or {}
+    reset, minutes = info.get("resets"), info.get("minutes")
+    if not reset or not minutes:
+        return name, None, None, "too_early"
+    local, days = to_local(reset), max(days_to_reset(now, to_local(reset), days_off), 1)
+    elapsed = (now - (local - timedelta(minutes=minutes))).total_seconds() / 86400
+    runs_out = None if elapsed < 0.5 else info["used"] * (1 + (local - now).total_seconds() / 86400 / elapsed) > 100
+    return name, days, runs_out, "too_early" if runs_out is None else "runs_out" if runs_out else "lasts"
+
+
+def daily_answer(entry: dict, found: dict[str, dict], below: float = BELOW, keep: float = 0.0, days_off=()) -> dict:
+    now, today = (now := local_now()), now.date().isoformat()
+    changed = entry.get("day") != today
+    entry["day"], memory, candidates = today, entry.setdefault("windows", {}), []
     for name, info in found.items():
-        reset = info.get("resets")
-        if not reset or not (name in ("weekly", "monthly") or (info.get("minutes") or 0) > 1440):
+        if not (reset := info.get("resets")) or not (name in LONG or (info.get("minutes") or 0) > 1440) or to_local(reset) <= now:
             continue
-        local_reset = to_local(reset)
-        if local_reset <= now:
-            continue
-        stamp = local_reset.isoformat(timespec="seconds")
-        stored = memory.get(name)
-        if day_changed or not isinstance(stored, dict) or stored.get("resets_at") != stamp:
+        local = to_local(reset)
+        stamp, stored = local.isoformat(timespec="seconds"), memory.get(name)
+        if changed or not isinstance(stored, dict) or stored.get("resets_at") != stamp:
             stored, changed = {"start": info["used"], "resets_at": stamp}, True
             memory[name] = stored
-        start = float(stored.get("start", info["used"]))
-        days, spent = max(days_to_reset(now, local_reset, days_off), 1), start >= 100 - keep
+        days, spent = max(days_to_reset(now, local, days_off), 1), (start := float(stored.get("start", info["used"]))) >= 100 - keep
         cap = min(100 - keep, below) if spent else min(start + (100 - keep - start) / days, below)
-        candidates.append({"window": name, "start": start, "used": info["used"], "days": days,
-                           "cap": cap, "spent": spent})
-    excluded = today in set(days_off)
-    over = [item for item in candidates if item["spent"] or item["used"] >= item["cap"]]
-    deciding = min(over or candidates, key=lambda item: item["cap"] - item["used"] if over else item["cap"],
-                   default=None)
-    answer = {"reason": "excluded" if excluded else "over" if over else "ok", "changed": day_changed or changed}
+        candidates.append({"window": name, "start": start, "used": info["used"], "days": days, "cap": cap, "spent": spent})
+    excluded, over = today in set(days_off), [i for i in candidates if i["spent"] or i["used"] >= i["cap"]]
+    deciding = min(over or candidates, key=lambda i: i["cap"] - i["used"] if over else i["cap"], default=None)
+    answer = {"reason": "excluded" if excluded else "over" if over else "ok", "changed": changed}
     if deciding:
-        tomorrow = min(deciding["used"] + (100 - keep - deciding["used"]) / max(deciding["days"] - 1, 1), below)
-        answer.update({key: deciding[key] for key in ("window", "start", "used", "days", "cap")})
-        answer.update(tomorrow=tomorrow, left=max(deciding["cap"] - deciding["used"], 0.0))
+        answer.update({key: deciding[key] for key in ("window", "start", "used", "days", "cap")}, tomorrow=min(deciding["used"] + (100 - keep - deciding["used"]) / max(deciding["days"] - 1, 1), below), left=max(deciding["cap"] - deciding["used"], 0.0))
     return answer

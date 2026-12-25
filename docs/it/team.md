@@ -140,16 +140,22 @@ lo dice. Il nome si confronta senza badare a maiuscole, trattini e sottolineatur
 `opencodeGo` sono lo stesso piano); un nome che Orca non elenca esce 2 e stampa quelli validi. Per un agente che in quell'elenco non ha un piano,
 `nexgen orca plan` non mette né il controllo né la gemella, e lo scrive nel passo. Un'automazione creata prima del file non ha il controllo di quota: `nexgen orca plan` indica quale aggiungere.
 
-`nexgen orca quota <agente> --daily on` divide la quota di un piano sui giorni di calendario locali fino al
-rinnovo: la parte di oggi è `start + (100 - keep - start) / days`, dove `start` è la prima lettura del giorno e
-`keep` è la percentuale che tieni per te (`--keep`, predefinita 0). `--days-off 2026-12-28,2026-12-29` esclude quei
-giorni. Quando la parte di oggi è finita il controllo esce 1 (0 con `--missing`) e il testo spiega perché; la
-finestra di sessione non si divide e il tetto non supera mai `--below`. Le opzioni stanno in un solo file piccolo
-nella cartella di stato del motore (`orca-quota.json`); se è danneggiato il controllo avvisa su stderr e riparte
-dalla lettura attuale. Con `--daily off` il controllo risponde come prima, e `nexgen orca quota` senza nome stampa
-una riga per piano: usato, giorno di rinnovo, tetto di oggi e quanto resta oggi, oppure `sconosciuta` quando la
-lettura è vecchia o manca. Un worker già partito non si ferma con questo controllo: guarda il quadro prima di
-lanciarlo.
+`nexgen orca quota` ricorda la risposta della persona su quanto in fretta usare un piano. Il comando la registra
+per questo computer con `nexgen orca quota <agente> --pace daily [--keep 26] [--days-off 2026-12-28]` oppure
+`--pace free`; senza risposta lo stato è `da chiedere`, e una risposta vale per tutti gli agenti del computer finché
+la finestra scelta non si rinnova (`resetsAt` cambia). `daily` (diviso) divide la quota di un piano sui giorni di
+calendario locali fino al rinnovo: la parte di oggi è `start + (100 - keep - start) / days`, dove `start` è la prima
+lettura del giorno, `keep` è la percentuale che tieni per te (`--keep`, predefinita 0) e `--days-off` esclude le date
+ISO future; la finestra di sessione non si divide, il tetto non supera mai `--below` e, quando la parte di oggi è
+finita, il controllo esce 1 (0 con `--missing`) così può partire la riserva. `free` (libero) lascia il controllo di
+sempre; con `da chiedere` o `libero` testo e codice di uscita sono quelli di prima. Le opzioni stanno in un solo
+file piccolo nella cartella di stato del motore (`orca-quota.json`); se è danneggiato il controllo avvisa su stderr
+e riparte dalla lettura attuale. `nexgen orca quota` senza nome mostra per ogni piano stato (`da chiedere`, `diviso`
+o `libero`), usato, giorno di rinnovo, giorni al rinnovo, se al passo medio giornaliero dall'inizio della finestra
+la quota finisce prima del rinnovo (`troppo presto per dirlo` nel primo mezzo giorno) e, se `diviso`, tetto di oggi
+e quanto resta. Una finestra vecchia o senza orario di rinnovo viene lasciata fuori; un piano senza settimana o
+mese leggibile dice `sconosciuta`. Un worker già partito non si ferma con questo controllo: guarda il quadro prima
+di lanciarlo e, quando `ask` è vero, chiedi alla persona prima di partire.
 
 La riserva vale solo per le automazioni. La chat di un bot non si può spostare su un altro modello da fuori: serve Orca.
 
