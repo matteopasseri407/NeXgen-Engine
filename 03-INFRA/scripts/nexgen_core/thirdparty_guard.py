@@ -164,12 +164,12 @@ def _check_skill_history(finding, work, pinned, head):
     for rev in (pinned, head):
         probe = _run_git(["rev-parse", "--verify", f"{rev}^{{commit}}"], cwd=work)
         if probe.returncode != 0:
-            finding.reasons.append(f"rev {rev[:9]} not reachable, cannot verify")
+            finding.reasons.append(t("rev {rev} not reachable, cannot verify", rev=rev[:9]))
             finding.plain = t("Something is off in the version numbers: look at it first.")
             return finding
     ancestor = _run_git(["merge-base", "--is-ancestor", pinned, head], cwd=work)
     if ancestor.returncode != 0:
-        finding.reasons.append("HEAD is not a descendant of the pin: history rewritten")
+        finding.reasons.append(t("HEAD is not a descendant of the pin: history rewritten"))
         finding.plain = t("The project's history was rewritten: unusual, look at it first.")
         return finding
 
@@ -183,7 +183,7 @@ def _check_skill_main_file(finding, work, head, scope, _ok):
     if not _ok(tree, "ls-tree"):
         return finding
     if not tree.stdout.strip():
-        finding.reasons.append("SKILL.md missing at HEAD in the vendored scope")
+        finding.reasons.append(t("SKILL.md missing at HEAD in the vendored scope"))
         finding.plain = t("The skill's main file disappears: look at it first.")
         return finding
     return None
@@ -206,7 +206,7 @@ def _check_skill_hooks(finding, scoped):
         if Path(name).name in HOOK_NAMES or "/hooks/" in name
     ]
     if touched_hooks:
-        finding.reasons.append(f"hook wiring touched: {', '.join(touched_hooks[:5])}")
+        finding.reasons.append(t("hook wiring touched: {value}", value=', '.join(touched_hooks[:5])))
         finding.plain = t("It touches the automatic hooks ({names}): look at it first.", names=', '.join(touched_hooks[:2]))
         return finding
     return None
@@ -216,7 +216,7 @@ def _check_skill_prose(finding, scoped):
     """Apply one ordered rule for a changed skill."""
     foreign = [name for _, name in scoped if Path(name).suffix.lower() not in PROSE_SUFFIXES]
     if foreign:
-        finding.reasons.append(f"non-prose files touched: {', '.join(foreign[:5])}")
+        finding.reasons.append(t("non-prose files touched: {value}", value=', '.join(foreign[:5])))
         finding.plain = t("It changes files that are not text ({names}): look at it first.", names=', '.join(foreign[:2]))
         return finding
     return None
@@ -234,7 +234,8 @@ def _check_skill_size(finding, work, pinned, head, scope_arg, _ok):
             files += 1
             lines += int(parts[0]) + int(parts[1])
     if files > BATCH_MAX_FILES or lines > BATCH_MAX_LINES:
-        finding.reasons.append(f"too big to batch blindly ({files} files, {lines} lines)")
+        finding.reasons.append(t("too big to batch blindly ({files} files, {lines} lines)",
+                                 files=files, lines=lines))
         finding.plain = t("Too much changes at once ({files} files): look at it first.", files=files)
         return finding
 
@@ -270,13 +271,13 @@ def judge_github_skill(
     def _ok(proc: subprocess.CompletedProcess[str], step: str) -> bool:
         if proc.returncode == 0:
             return True
-        finding.reasons.append(f"inspection failed at {step}, cannot verify")
+        finding.reasons.append(t("inspection failed at {step}, cannot verify", step=step))
         finding.plain = t("I could not check it properly: it stays where it is and I will try again by myself.")
         return False
 
     try:
         if not _clone_no_checkout(repo, work):
-            finding.reasons.append("cannot clone for inspection")
+            finding.reasons.append(t("cannot clone for inspection"))
             finding.plain = t("I could not download it to check it: I will try again by myself next time.")
             return finding
         if _check_skill_history(finding, work, pinned, head) is not None:
@@ -303,7 +304,7 @@ def judge_github_skill(
 
         return _judge_skill_changes(finding, work, pinned, head, scope, scope_arg, scoped, _ok)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        finding.reasons.append(f"inspection failed: {exc}")
+        finding.reasons.append(t("inspection failed: {exc}", exc=exc))
         finding.plain = t("The check stopped halfway: it stays where it is and I will try again by myself.")
         return finding
     finally:
@@ -336,13 +337,13 @@ def judge_npm_package(what: str, pinned: str, latest: str) -> GuardFinding:
     finding = GuardFinding(what=what, pinned=pinned, upstream=latest)
     old, new = STRICT_SEMVER_RE.match(pinned.strip()), STRICT_SEMVER_RE.match(latest.strip())
     if not old or not new:
-        finding.reasons.append("not a strict x.y.z version, cannot judge the jump")
+        finding.reasons.append(t("not a strict x.y.z version, cannot judge the jump"))
         finding.plain = t("The version is written in an unusual way: I cannot judge it, it stays where it is.")
         return finding
     old_v = tuple(int(g) for g in old.groups())
     new_v = tuple(int(g) for g in new.groups())
     if new_v <= old_v:
-        finding.reasons.append("upstream is not newer")
+        finding.reasons.append(t("upstream is not newer"))
         finding.plain = t("Nothing new: it stays where it is.")
         return finding
     verdict, reason, plain = _npm_jump_rule(old_v, new_v, pinned, latest)
@@ -373,7 +374,7 @@ def judge_finding(
     if route == "current":
         verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                                upstream=finding.upstream or "")
-        verdict.reasons.append("nothing moved or unreachable")
+        verdict.reasons.append(t("nothing moved or unreachable"))
         verdict.plain = t("Nothing new: it stays where it is.")
         return verdict
     if route == "module":
@@ -381,7 +382,8 @@ def judge_finding(
         # replaced where it runs, after trying it. Even a patch jump is held, because the Playwright
         # wrapper edits that exact version's files and a "small touch-up" would stop it starting.
         verdict = GuardFinding(what=finding.what, pinned=finding.pinned, upstream=finding.upstream)
-        verdict.reasons.append("a component of a module: replaced where it runs, after trying it, never rewritten from here")
+        verdict.reasons.append(t("a component of a module: replaced where it runs, after trying it, never "
+                                 "rewritten from here"))
         verdict.plain = t("It is a component of a module (a program or a patched launcher): update it by hand after trying it. Here it is only reported.")
         return verdict
     if route == "git-commit":
@@ -395,7 +397,7 @@ def judge_finding(
         if not key:
             verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                                    upstream=finding.upstream)
-            verdict.reasons.append("cannot tell which repo to inspect")
+            verdict.reasons.append(t("cannot tell which repo to inspect"))
             verdict.plain = t("I cannot tell where it comes from: it stays where it is.")
             return verdict
         return judge_github_skill(finding.what, key, finding.pinned, finding.upstream, scope)
@@ -403,7 +405,7 @@ def judge_finding(
         return judge_npm_package(finding.what, finding.pinned, finding.upstream)
     verdict = GuardFinding(what=finding.what, pinned=finding.pinned,
                            upstream=finding.upstream)
-    verdict.reasons.append(f"unknown pin kind '{finding.kind}'")
+    verdict.reasons.append(t("unknown pin kind '{kind}'", kind=finding.kind))
     verdict.plain = t("Unknown type: it stays where it is.")
     return verdict
 
@@ -461,7 +463,7 @@ def run_guardian(
             except Exception as exc:  # noqa: BLE001 - guard failure is reported, never raises
                 held = GuardFinding(what=item.what, pinned=item.pinned,
                                     upstream=item.upstream or "")
-                held.reasons.append(f"judge crashed: {exc}")
+                held.reasons.append(t("judge crashed: {exc}", exc=exc))
                 held.plain = t("The check broke: it stays where it is.")
                 verdicts.append(held)
             targets.append(_target_of_pin(item, skill_scopes))

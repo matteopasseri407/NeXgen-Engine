@@ -20,7 +20,7 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 def _reasons_for(finding: guard.GuardFinding, step: str) -> guard.GuardFinding:
-    finding.reasons.append(f"inspection failed at {step}, cannot verify")
+    finding.reasons.append(t("inspection failed at {step}, cannot verify", step=step))
     finding.plain = t("I could not check it properly: it stays where it is.")
     return finding
 
@@ -60,7 +60,7 @@ def judge_new_skill(what: str, repo: str, head: str, scope: str = ".") -> guard.
     work = Path(held.name) / "clone"
     try:
         if not guard._clone_no_checkout(repo, work):
-            finding.reasons.append("cannot clone for inspection")
+            finding.reasons.append(t("cannot clone for inspection"))
             finding.plain = t("I could not download it to check it: try again when you are online.")
             return finding
         probe = guard._run_git(["rev-parse", "--verify", f"{head}^{{commit}}"], cwd=work)
@@ -68,7 +68,7 @@ def judge_new_skill(what: str, repo: str, head: str, scope: str = ".") -> guard.
             return _reasons_for(finding, "rev-parse")
         return _judge_files(finding, work, head, scope)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        finding.reasons.append(f"inspection failed: {exc}")
+        finding.reasons.append(t("inspection failed: {exc}", exc=exc))
         finding.plain = t("The check stopped halfway: it stays where it is.")
         return finding
     finally:

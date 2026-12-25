@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from nexgen_core.config import RUNTIMES
+from nexgen_core.i18n import t
 
 #: The CLIs this rule answers for, in order: the engine's one list of runtimes, not a second copy.
 CLIS: tuple[str, ...] = RUNTIMES
@@ -126,11 +127,13 @@ def _problems_impl(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = C
     for cli in clis:
         routed = sorted(name for name, row in table.items() if name != GATEWAY and row[cli].kind == GATEWAY_KIND)
         if routed and (gateway is None or gateway[cli].kind != DIRECT):
-            found.append(f"{cli}: {', '.join(routed)} are routed to the gateway ({GATEWAY}), which is not mounted there")
+            found.append(t("{cli}: {value} are routed to the gateway ({gateway}), which is not mounted there",
+                           cli=cli, value=', '.join(routed), gateway=GATEWAY))
     for name, row in table.items():
         for cli, placement in row.items():
             if placement.why.startswith("unknown exposure"):
-                found.append(f"{name}: {placement.why} (expected one of {', '.join(EXPOSURES)}); not mounted in {cli}")
+                found.append(t("{name}: {why} (expected one of {value}); not mounted in {cli}",
+                               name=name, why=placement.why, value=', '.join(EXPOSURES), cli=cli))
                 break
     for name, srv in servers.items():
         if not isinstance(srv, dict) or not _oauth_only(srv):
@@ -138,13 +141,15 @@ def _problems_impl(servers: dict[str, dict[str, Any]], clis: tuple[str, ...] = C
         behind = [cli for cli in clis if _place_impl(srv, cli, name=name).kind == GATEWAY_KIND]
         if behind:
             found.append(
-                f"{name}: a server that authenticates with OAuth cannot do it behind the gateway (which can only send a bearer "
-                f"token read from an environment variable), so every call fails with 401 while its tool list still looks healthy "
-                f"({', '.join(behind)}); give it `auth.env`, or mount it where the CLI handles OAuth itself (exposure: eager)"
+                t("{name}: a server that authenticates with OAuth cannot do it behind the gateway (which can "
+                  "only send a bearer token read from an environment variable), so every call fails with 401 "
+                  "while its tool list still looks healthy ({value}); give it `auth.env`, or mount it where "
+                  "the CLI handles OAuth itself (exposure: eager)",
+                  name=name, value=', '.join(behind))
             )
     gateway_srv = servers.get(GATEWAY)
     if isinstance(gateway_srv, dict) and gateway_srv.get("exposure") == "lazy":
-        found.append(f"{GATEWAY}: the gateway cannot be behind itself; use exposure: eager")
+        found.append(t("{gateway}: the gateway cannot be behind itself; use exposure: eager", gateway=GATEWAY))
     return found
 
 

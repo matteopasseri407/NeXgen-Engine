@@ -311,11 +311,11 @@ def check_secrets_materialized(home: Path, vault_data: Path | None = None) -> Ch
 
     if not secrets_env.is_file():
         if vault_data and (vault_data / "99-SECRETS" / "secrets.yaml.age").is_file():
-            issues.append("secrets.env is missing (run 'nexgen secret set <NAME>' for any key to write it)")
+            issues.append(t("secrets.env is missing (run 'nexgen secret set <NAME>' for any key to write it)"))
     elif os.name != "nt":
         mode = secrets_env.stat().st_mode & 0o777
         if mode & 0o077:
-            issues.append(f"secrets.env has loose permissions ({oct(mode)}), expected 0600")
+            issues.append(t("secrets.env has loose permissions ({value}), expected 0600", value=oct(mode)))
 
     if secrets_env.is_file():
         try:
@@ -361,19 +361,22 @@ def _check_opencode_auth(opencode_auth: Path, env_vars: dict[str, str], issues: 
         if os.name != "nt":
             mode = opencode_auth.stat().st_mode & 0o777
             if mode & 0o077:
-                issues.append(f"opencode auth.json has loose permissions ({oct(mode)}), expected 0600")
+                issues.append(t("opencode auth.json has loose permissions ({value}), expected 0600",
+                                value=oct(mode)))
         try:
             data = json.loads(opencode_auth.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
-                issues.append("opencode auth.json root is not an object")
+                issues.append(t("opencode auth.json root is not an object"))
             else:
                 for env_key, provider in OPENCODE_PROVIDER_ENV.items():
                     if env_vars.get(env_key):
                         auth_entry = data.get(provider)
                         if not isinstance(auth_entry, dict) or auth_entry.get("key") != env_vars[env_key]:
-                            issues.append(f"provider key mismatch for '{provider}' between secrets.env and auth.json")
+                            issues.append(t("provider key mismatch for '{provider}' between secrets.env and "
+                                            "auth.json",
+                                            provider=provider))
         except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-            issues.append(f"opencode auth.json is not valid JSON ({exc})")
+            issues.append(t("opencode auth.json is not valid JSON ({exc})", exc=exc))
 
 
 def _normalized(path: Path) -> list[str]:

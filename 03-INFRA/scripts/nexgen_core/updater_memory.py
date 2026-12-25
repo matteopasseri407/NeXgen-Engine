@@ -16,6 +16,7 @@ from nexgen_core import update_channel
 from nexgen_core.files import atomic_write_text
 from nexgen_core.paths import resolve_state_dir
 from nexgen_core.updater_errors import UpdateError
+from nexgen_core.i18n import t
 
 
 def state_dir(u, env: Mapping[str, str]) -> Path:
@@ -104,7 +105,8 @@ def rolled_back_before(u, state_dir: Path, target: str) -> bool:
     if u._read_rejected(state_dir).get("target") != target:
         return False
     print(
-        f"{target} was rolled back after a failed unattended update; unattended updates skip it. "
-        f"Review it, then run 'nexgen update --target {target.removeprefix('v')}' to try again."
+        t("{target} was rolled back after a failed unattended update; unattended updates skip it. Review it, "
+          "then run 'nexgen update --target {value}' to try again.",
+          target=target, value=target.removeprefix('v'))
     )
     return True

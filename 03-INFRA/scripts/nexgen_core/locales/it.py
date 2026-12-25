@@ -4454,4 +4454,451 @@ MESSAGES: dict[str, str] = {
     "Updates are stopped on this machine: the {channel} channel installs only signed versions, and gpg, which checks the signature, is not installed.":
         "Gli aggiornamenti sono fermi su questa macchina: il canale {channel} installa solo versioni firmate, e gpg, che controlla la firma, non è installato.",
     "nexgen: an update was cut off while it replaced the program, and the program could not be put back ({reason}). Your notes are safe. Close the programs that use NeXgen, or restart the computer, then run the same command again.": "nexgen: un aggiornamento si è interrotto mentre sostituiva il programma, e il programma non è tornato a posto ({reason}). Le tue note sono al sicuro. Chiudi i programmi che usano NeXgen, o riavvia il computer, poi lancia di nuovo lo stesso comando.",
+    # The texts the whole-engine check found without Italian (test_nexgen_italian_complete).
+    "the live config uses an HTTP transport the shared manifest cannot represent.":
+        "la configurazione attuale usa un trasporto HTTP che il manifest condiviso non sa rappresentare.",
+    "the live config has HTTP headers the shared manifest cannot represent ({headers}).":
+        "la configurazione attuale ha intestazioni HTTP che il manifest condiviso non sa rappresentare ({headers}).",
+    "the live config carries an entry I refuse to import ({reason}).":
+        "la configurazione attuale contiene una voce che non importo ({reason}).",
+    "installed by its own installer: update it with '{command} update'":
+        "installato dal suo installatore: aggiornalo con '{command} update'",
+    "not installed": "non installato",
+    "not installed here": "non installato qui",
+    "installed by Homebrew: update it with 'brew upgrade {formula}'":
+        "installato con Homebrew: aggiornalo con 'brew upgrade {formula}'",
+    "the latest version could not be read from npm": "non ho potuto leggere da npm l'ultima versione",
+    "the current binary could not be copied aside: {error}":
+        "non ho potuto mettere da parte una copia del programma attuale: {error}",
+    "the update failed and the previous binary could not be restored: {error}":
+        "l'aggiornamento è fallito e non ho potuto ripristinare il programma precedente: {error}",
+    "Absorb the {count} Claude Desktop MCP server(s) into the manifest now (review stub, nothing applied)?":
+        "Assorbo ora nel manifest i {count} server MCP di Claude Desktop (solo una bozza da rivedere, non applico niente)?",
+    "This engine is installed as a package, so there is no repository folder to use as the vault. Pass --root PATH (for example ~/KnowledgeVault).":
+        "Questo motore è installato come pacchetto, quindi non c'è una cartella del repository da usare come Vault. Passa --root PERCORSO (per esempio ~/KnowledgeVault).",
+    "Claude Desktop app holds {count} MCP server(s) outside the manifest: {names}":
+        "L'app Claude Desktop ha {count} server MCP fuori dal manifest: {names}",
+    "absorb them with 'nexgen import --from claude-desktop'": "assorbili con 'nexgen import --from claude-desktop'",
+    "manifest.yaml STUB below -- review it, adjust it, then place it under 'servers:'.":
+        "BOZZA di manifest.yaml qui sotto: rivedila, correggila, poi mettila sotto 'servers:'.",
+    "Opting a server into the Desktop app itself is a separate manual 'desktop_allow: true' with 'readonly: true', or 'desktop_allow: write' for a server that writes.":
+        "Abilitare un server nell'app Desktop è un passo manuale a parte: 'desktop_allow: true' con 'readonly: true', oppure 'desktop_allow: write' per un server che scrive.",
+    "Or run 'nexgen import --from claude-desktop --apply' to add them (backup + re-validation).":
+        "Oppure lancia 'nexgen import --from claude-desktop --apply' per aggiungerli (copia di sicurezza e nuova verifica).",
+    "the Desktop config is gone: nothing to absorb.": "la configurazione di Desktop non c'è più: niente da assorbire.",
+    "skipping {name}: refused by validation.": "salto {name}: la verifica lo rifiuta.",
+    "nothing left to absorb.": "non resta niente da assorbire.",
+    "{name}: save for this host, all hosts, externally managed, or skip?":
+        "{name}: salvo per questo computer, per tutti, lo gestisci da fuori, o salto?",
+    "H=host (default) / A=all {hosts} / E=external / S=skip":
+        "H=questo computer (predefinito) / A=tutti {hosts} / E=gestito da fuori / S=salto",
+    "wired: {names}.": "collegati: {names}.",
+    "manual fix needed (secrets cut out, no reference to wire): {names}.":
+        "serve una correzione a mano (segreti tolti, nessun riferimento da collegare): {names}.",
+    "value for {name} (hidden, empty skips)": "valore per {name} (nascosto, vuoto per saltare)",
+    "inactive until wired: {names}.": "inattivi finché non vengono collegati: {names}.",
+    "externally managed (not checked): {names}.": "gestiti da fuori (non controllati): {names}.",
+    "warning: {name} is referenced by {count} servers ({servers}): one value will serve all of them.":
+        "attenzione: {name} è usato da {count} server ({servers}): un solo valore varrà per tutti.",
+    "could not store {name}: skipped.": "non ho potuto salvare {name}: saltato.",
+    "this host cannot open the secrets store yet (enroll first):":
+        "questo computer non può ancora aprire il deposito dei segreti (prima va registrato):",
+    "this host cannot open the secrets store yet (enroll first).":
+        "questo computer non può ancora aprire il deposito dei segreti (prima va registrato).",
+    "every referenced secret is already stored: materialized.":
+        "tutti i segreti richiesti sono già salvati: preparati.",
+    "use one value anyway?": "uso comunque un solo valore?",
+    "Engine, Vault pin and deployed vault-mcp are on {commit}":
+        "Motore, pin del Vault e vault-mcp pubblicato sono su {commit}",
+    "DeepSeek Harness is installed but its user-global instructions are missing ({pointer_file}).":
+        "DeepSeek Harness è installato ma mancano le sue istruzioni globali ({pointer_file}).",
+    "DeepSeek Harness's user-global instructions ({pointer_file}) do not point to the canonical AGENTS.md file.":
+        "Le istruzioni globali di DeepSeek Harness ({pointer_file}) non puntano al file AGENTS.md canonico.",
+    "DeepSeek Harness reads the canonical AGENTS.md": "DeepSeek Harness legge l'AGENTS.md canonico",
+    "Vault clone read-only; no remote is configured":
+        "La copia del Vault è in sola lettura; non è configurato nessun remoto",
+    "{cli}: the guardrail was consulted {count} times, last {minutes:.0f} minutes ago.":
+        "{cli}: il guardrail è stato consultato {count} volte, l'ultima {minutes:.0f} minuti fa.",
+    "Every guard unit names an engine folder that exists":
+        "Ogni unità di guardia indica una cartella del motore che esiste",
+    "The user's systemd bus is not reachable from this process, so the guard's timers were not checked.":
+        "Il bus systemd dell'utente non è raggiungibile da questo processo, quindi i timer della guardia non sono stati controllati.",
+    "Run the doctor as the user who owns the timers, with XDG_RUNTIME_DIR set (for example: XDG_RUNTIME_DIR=/run/user/$(id -u) nexgen doctor).":
+        "Lancia il doctor con l'utente proprietario dei timer, con XDG_RUNTIME_DIR impostata (per esempio: XDG_RUNTIME_DIR=/run/user/$(id -u) nexgen doctor).",
+    "The personal space declares status '{status}', which is not one of {valid}.":
+        "Lo spazio personale dichiara lo stato '{status}', che non è tra {valid}.",
+    "Use '{valid}' in the header of {filename}": "Usa '{valid}' nell'intestazione di {filename}",
+    "{name}: <hidden> placeholder never replaced by hand": "{name}: segnaposto <hidden> mai sostituito a mano",
+    "Run 'nexgen doctor --fix' to drop the modules the catalog no longer has; 'nexgen modules list' shows the supported states.":
+        "Lancia 'nexgen doctor --fix' per togliere i moduli che il catalogo non ha più; 'nexgen modules list' mostra gli stati ammessi.",
+    "Run '{command}' to see the whole result, then 'nexgen nightly run' to try again.":
+        "Lancia '{command}' per vedere il risultato intero, poi 'nexgen nightly run' per riprovare.",
+    "The last nightly pass left a problem: {problems}.": "L'ultimo giro notturno ha lasciato un problema: {problems}.",
+    "The optional night pass has never run here.": "Il giro notturno facoltativo qui non è mai partito.",
+    "The last nightly pass did not fail ({at}).": "L'ultimo giro notturno non è fallito ({at}).",
+    "one CLI did not answer": "una CLI non ha risposto",
+    "OpenCode {version} cannot parse the V2 `permissions` in {path}: every `opencode` invocation fails there.":
+        "OpenCode {version} non riesce a leggere le `permissions` V2 in {path}: lì ogni comando `opencode` fallisce.",
+    "Install the OpenCode 2 CLI and make 'opencode' on PATH resolve to it, then run 'nexgen sync'.":
+        "Installa la CLI OpenCode 2 e fai in modo che 'opencode' nel PATH sia quella, poi lancia 'nexgen sync'.",
+    "The OpenCode config and the installed CLI both speak V2.":
+        "La configurazione di OpenCode e la CLI installata parlano entrambe V2.",
+    "The OpenCode config uses V2 `permissions` but no `opencode` binary is on PATH.":
+        "La configurazione di OpenCode usa le `permissions` V2 ma nel PATH non c'è nessun programma `opencode`.",
+    "Install the OpenCode 2 CLI, or make 'opencode' resolve to it.":
+        "Installa la CLI OpenCode 2, o fai in modo che 'opencode' sia quella.",
+    "(version not readable)": "(versione non leggibile)",
+    "The engine's Python environment is missing: {names}.": "All'ambiente Python del motore manca: {names}.",
+    "Run 'nexgen runtime ensure' (the guard also provisions it on its next cycle).":
+        "Lancia 'nexgen runtime ensure' (anche la guardia lo prepara al prossimo giro).",
+    "The engine's Python environment has every essential library.":
+        "L'ambiente Python del motore ha tutte le librerie essenziali.",
+    "Reinstall the engine with your package manager (uv tool install --force, or pipx reinstall).":
+        "Reinstalla il motore con il tuo gestore di pacchetti (uv tool install --force, o pipx reinstall).",
+    "The check '{check}' could not run: {error}": "Il controllo '{check}' non è partito: {error}",
+    "Run 'nexgen doctor --json' and look at this check; the rest of the report is still valid.":
+        "Lancia 'nexgen doctor --json' e guarda questo controllo; il resto del rapporto resta valido.",
+    "The check '{check}' had not answered after {seconds:.0f}s, so the summary went on without it.":
+        "Il controllo '{check}' non aveva risposto dopo {seconds:.0f}s, quindi il riassunto è andato avanti senza.",
+    "Run 'nexgen doctor' without --summary: it waits for every check.":
+        "Lancia 'nexgen doctor' senza --summary: aspetta tutti i controlli.",
+    "Runtime secrets and provider credentials are properly aligned":
+        "Segreti e credenziali dei fornitori sono allineati",
+    "The Vault's copy of the leak-scan rules differs from the engine's, so its push gate may be weaker than CI's.":
+        "La copia nel Vault delle regole di ricerca fughe è diversa da quella del motore, quindi il suo controllo prima del push può essere più debole di quello della CI.",
+    "secrets.env is missing (run 'nexgen secret set <NAME>' for any key to write it)":
+        "manca secrets.env (lancia 'nexgen secret set <NOME>' per una chiave qualsiasi per scriverlo)",
+    "Secrets or provider credentials drift detected: {issues}":
+        "Segreti o credenziali dei fornitori non allineati: {issues}",
+    "The Vault's leak-scan rules match the engine's":
+        "Le regole di ricerca fughe del Vault coincidono con quelle del motore",
+    "The MCP manifest could not be read, so the tokens were not checked ({error}).":
+        "Non ho potuto leggere il manifest MCP, quindi i token non sono stati controllati ({error}).",
+    "secrets.env has loose permissions ({value}), expected 0600":
+        "secrets.env ha permessi larghi ({value}), dovrebbe avere 0600",
+    "opencode auth.json has loose permissions ({value}), expected 0600":
+        "auth.json di opencode ha permessi larghi ({value}), dovrebbe avere 0600",
+    "opencode auth.json root is not an object": "la radice di auth.json di opencode non è un oggetto",
+    "opencode auth.json is not valid JSON ({exc})": "auth.json di opencode non è un JSON valido ({exc})",
+    "The leak-scan rule copies could not be compared: {error}":
+        "Non ho potuto confrontare le copie delle regole di ricerca fughe: {error}",
+    "provider key mismatch for '{provider}' between secrets.env and auth.json":
+        "la chiave del fornitore '{provider}' è diversa tra secrets.env e auth.json",
+    "Some declared skill dependencies are not satisfiable: {problems}":
+        "Alcune dipendenze dichiarate dalle skill non si possono soddisfare: {problems}",
+    "npx pins need node on the machine; git pins need their pinned workspace provisioned (the first use provisions it).":
+        "i pin npx richiedono node sul computer; i pin git richiedono la loro cartella preparata (la prepara il primo uso).",
+    "All declared skill dependencies are satisfiable on this machine":
+        "Tutte le dipendenze dichiarate dalle skill si possono soddisfare su questo computer",
+    "Out-of-manifest skills are all allowlisted ({count})": "Le skill fuori manifest sono tutte ammesse ({count})",
+    "Allowlisted (not reported): {names}": "Ammesse (non segnalate): {names}",
+    "The skills manifest could not be read, so declared skill dependencies were not checked.":
+        "Non ho potuto leggere il manifest delle skill, quindi le loro dipendenze non sono state controllate.",
+    "The local lane needs engine dependencies: reinstall the engine.":
+        "La corsia locale richiede le dipendenze del motore: reinstalla il motore.",
+    "Night pass {at}: {result}": "Giro notturno {at}: {result}",
+    "Orca server: {status}": "Server di Orca: {status}",
+    "Dreaming: {status}": "Dreaming: {status}",
+    "Agent CLIs:": "CLI degli agenti:",
+    "none installed": "nessuna installata",
+    "Warning: {message}": "Attenzione: {message}",
+    "\nTo view diff: nexgen vault quarantine --diff <branch>":
+        "\nPer vedere le differenze: nexgen vault quarantine --diff <branch>",
+    "To delete after reconciliation: nexgen vault quarantine --delete <branch> --yes":
+        "Per cancellare dopo la riconciliazione: nexgen vault quarantine --delete <branch> --yes",
+    "{path} could not be read, so it was left unchanged. Fix or remove it, then retry: {error}":
+        "Non ho potuto leggere {path}, quindi è rimasto com'era. Correggilo o toglilo, poi riprova: {error}",
+    "Run 'nexgen doctor' to see what is wrong with the skills manifest, then run 'nexgen skills list' again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va nel manifest delle skill, poi rilancia 'nexgen skills list'.",
+    "connector '{name}': not a map, entry skipped": "connettore '{name}': non è una mappa, voce saltata",
+    "connector '{name}': neither 'command' nor 'url', entry skipped":
+        "connettore '{name}': non ha né 'command' né 'url', voce saltata",
+    "connector '{label}': not a safe key (letters, digits, dot, dash, underscore), entry skipped":
+        "connettore '{label}': chiave non sicura (lettere, cifre, punto, trattino, trattino basso), voce saltata",
+    "connector '{label}': '{unsafe_field}' carries a control character, entry skipped":
+        "connettore '{label}': '{unsafe_field}' contiene un carattere di controllo, voce saltata",
+    "connector '{name}': both active and retired, entry skipped (stays retired)":
+        "connettore '{name}': è sia attivo sia ritirato, voce saltata (resta ritirato)",
+    "skill '{name}': not a map, entry skipped": "skill '{name}': non è una mappa, voce saltata",
+    "git could not answer ({error})": "git non ha potuto rispondere ({error})",
+    "'{command}' could not run ({error})": "'{command}' non è partito ({error})",
+    "the source could not be copied into {dir} ({error})": "non ho potuto copiare il sorgente in {dir} ({error})",
+    "{origin} is missing from the engine tree": "{origin} manca dall'albero del motore",
+    "Refusing to write through a symlink loop at {path}":
+        "Mi rifiuto di scrivere attraverso un anello di collegamenti simbolici in {path}",
+    "{memory} GB RAM": "{memory} GB di RAM",
+    "vault path": "percorso del Vault",
+    "{remote}/{branch} moved during publication. The selected commit stays local; resolve the divergence before retrying. Other staged work is unchanged.":
+        "{remote}/{branch} si è mosso durante la pubblicazione. Il commit scelto resta in locale; risolvi la divergenza prima di riprovare. L'altro lavoro preparato è invariato.",
+    "Data has diverged from {remote}: {reason}": "I dati sono divergenti da {remote}: {reason}",
+    "Could not inspect staged changes: {error}": "Non ho potuto ispezionare le modifiche preparate: {error}",
+    "mirror {mirror} diverged with {count} unique commit(s); NOT overwritten (primary is safe) -- merge them by hand, then retry":
+        "il mirror {mirror} è divergente con {count} commit solo suoi; NON sovrascritto (il principale è salvo): uniscili a mano, poi riprova",
+    "mirror {mirror} not updated (could not inspect divergence); primary is safe, retry later":
+        "mirror {mirror} non aggiornato (divergenza non ispezionabile); il principale è salvo, riprova più tardi",
+    "Refusing unsafe git ref: {error}": "Rifiuto un ref git non sicuro: {error}",
+    "Cannot quarantine: git status unreadable ({error})":
+        "Non posso mettere in quarantena: lo stato di git non si legge ({error})",
+    "Cannot quarantine while there are uncommitted changes":
+        "Non posso mettere in quarantena finché ci sono modifiche non salvate in un commit",
+    "Unsafe git ref: {error}": "Ref git non sicuro: {error}",
+    "Modules realigned ({count})": "Moduli riallineati ({count})",
+    "Engine environment provisioned ({detail})": "Ambiente del motore preparato ({detail})",
+    "The package environment cannot import: {modules}. Reinstall the engine.":
+        "L'ambiente del pacchetto non riesce a importare: {modules}. Reinstalla il motore.",
+    "Engine environment not provisioned (host mutations are disabled)":
+        "Ambiente del motore non preparato (le modifiche al computer sono disattivate)",
+    "Engine environment not provisioned: no pyproject.toml next to {path}":
+        "Ambiente del motore non preparato: nessun pyproject.toml accanto a {path}",
+    "opencode dead 'instructions' entries removed": "tolte da opencode le voci 'instructions' morte",
+    "instruction pointer {path} is a directory, left untouched":
+        "il puntatore alle istruzioni {path} è una cartella, lasciato com'è",
+    "runtime-permissions: {name} has an unsafe hook filename, guardrail rejected":
+        "runtime-permissions: {name} ha un nome di hook non sicuro, guardrail rifiutato",
+    "{name}: not mounted in {cli} (a variable it requires is not set)":
+        "{name}: non montato in {cli} (manca una variabile che richiede)",
+    "the gateway does not offer it": "il gateway non lo offre",
+    "Run 'nexgen doctor' to see what is wrong with the MCP manifest, then run 'nexgen mcp plan' again.":
+        "Lancia 'nexgen doctor' per vedere cosa non va nel manifest MCP, poi rilancia 'nexgen mcp plan'.",
+    "{gateway}: the gateway cannot be behind itself; use exposure: eager":
+        "{gateway}: il gateway non può stare dietro sé stesso; usa exposure: eager",
+    "{cli}: {value} are routed to the gateway ({gateway}), which is not mounted there":
+        "{cli}: {value} passano dal gateway ({gateway}), che lì non è montato",
+    "{name}: a server that authenticates with OAuth cannot do it behind the gateway (which can only send a bearer token read from an environment variable), so every call fails with 401 while its tool list still looks healthy ({value}); give it `auth.env`, or mount it where the CLI handles OAuth itself (exposure: eager)":
+        "{name}: un server che si autentica con OAuth non può farlo dietro il gateway (che sa solo mandare un token preso da una variabile d'ambiente), quindi ogni chiamata fallisce con 401 mentre l'elenco degli strumenti sembra sano ({value}); dagli `auth.env`, oppure montalo dove la CLI gestisce OAuth da sé (exposure: eager)",
+    "{name}: {why} (expected one of {value}); not mounted in {cli}":
+        "{name}: {why} (ammessi: {value}); non montato in {cli}",
+    "Claude Desktop configuration updated": "Configurazione di Claude Desktop aggiornata",
+    "DeepSeek Harness configuration updated": "Configurazione di DeepSeek Harness aggiornata",
+    "DeepSeek Harness is not installed: nothing rendered for it":
+        "DeepSeek Harness non è installato: non ho scritto niente per lui",
+    "DeepSeek Harness profile patch not present: nothing rendered for it":
+        "Manca la patch del profilo di DeepSeek Harness: non ho scritto niente per lui",
+    "{id}: declares config files but no 'source' to read them from":
+        "{id}: dichiara file di configurazione ma nessun 'source' da cui leggerli",
+    "{id}: ships a compose file but declares no 'stack' to deploy it as":
+        "{id}: porta un file compose ma non dichiara lo 'stack' con cui pubblicarlo",
+    "{id}: ships a compose file but has no 'source' to read them from":
+        "{id}: porta un file compose ma nessun 'source' da cui leggerlo",
+    "{id}: compose file {compose_file} missing from {source}": "{id}: il file compose {compose_file} manca in {source}",
+    "{id}: stack '{stack}' deployed to {dest}": "{id}: stack '{stack}' pubblicato in {dest}",
+    "{id}: shim '{name}' skipped, target {target} does not exist":
+        "{id}: shim '{name}' saltato, la destinazione {target} non esiste",
+    "{id}: config file {rel} missing from {source}": "{id}: il file di configurazione {rel} manca in {source}",
+    "{id}: compose file unreadable ({exc}); skipped": "{id}: file compose illeggibile ({exc}); saltato",
+    "{id}: left '{name}' alone, it was not generated for this module":
+        "{id}: ho lasciato stare '{name}', non è stato generato per questo modulo",
+    "{id}: config file {rel} unreadable ({exc}); skipped":
+        "{id}: file di configurazione {rel} illeggibile ({exc}); saltato",
+    "{id}: enabling units failed: {value}": "{id}: l'attivazione delle unità è fallita: {value}",
+    "{id}: re-enabled disabled unit(s): {value}": "{id}: riattivate le unità disattivate: {value}",
+    "{id}: re-enabling units failed ({detail})": "{id}: la riattivazione delle unità è fallita ({detail})",
+    "{id}: declares systemd units but no 'source' to read them from":
+        "{id}: dichiara unità systemd ma nessun 'source' da cui leggerle",
+    "{id}: unit {rel} missing from {source}": "{id}: l'unità {rel} manca in {source}",
+    "{id}: systemctl not found; units written but not enabled":
+        "{id}: systemctl non trovato; unità scritte ma non attivate",
+    "{id}: unit {rel} is not text ({exc}); skipped": "{id}: l'unità {rel} non è un testo ({exc}); saltata",
+    "{id}: unit stop/disable failed, files kept in place until the units actually stop (check `systemctl --user status {present}`)":
+        "{id}: l'arresto delle unità è fallito, i file restano al loro posto finché le unità non si fermano davvero (controlla `systemctl --user status {present}`)",
+    "no state declared; active via env gates, location assumed local (a tunnel looks local either way)":
+        "nessuno stato dichiarato; attivo per le variabili d'ambiente, posizione considerata locale (un tunnel sembra locale comunque)",
+    "declared state '{declared}' is invalid; treated as absent":
+        "lo stato dichiarato '{declared}' non è valido; lo ignoro",
+    "module does not support state '{declared}'": "il modulo non supporta lo stato '{declared}'",
+    "declared {declared} but env gates {gates} are not set":
+        "dichiarato {declared} ma le variabili {gates} non sono impostate",
+    "Dreaming has no model command configured": "Dreaming non ha un comando del modello configurato",
+    "Dreaming did not finish": "Dreaming non è arrivato in fondo",
+    "the newest release tag is not a version: {tag}": "il tag di rilascio più recente non è una versione: {tag}",
+    "the Orca server update runs only on Linux, where a user unit can run it":
+        "l'aggiornamento del server di Orca funziona solo su Linux, dove può eseguirlo un'unità utente",
+    "no Orca server unit runs on this machine": "su questo computer non gira nessuna unità del server di Orca",
+    "the package's sha256 does not match the published one":
+        "lo sha256 del pacchetto non coincide con quello pubblicato",
+    "the package has no executable bin/orca-ide": "il pacchetto non contiene un bin/orca-ide eseguibile",
+    "the package names a file outside its folder: {name}":
+        "il pacchetto nomina un file fuori dalla sua cartella: {name}",
+    "[mcp] render would create {path} ({cli} never launched)": "[mcp] il render creerebbe {path} ({cli} mai avviata)",
+    "[mcp] render would change {path}": "[mcp] il render cambierebbe {path}",
+    "[mcp] render fails: {exc}": "[mcp] il render fallisce: {exc}",
+    "[skills] '{name}' is not materialized for {cli}": "[skills] '{name}' non è materializzata per {cli}",
+    "[{domain}] render currently fails: {exc}": "[{domain}] il render al momento fallisce: {exc}",
+    "server '{server}' declares deps.kind '{kind}', which is not one of the supported kinds (npx, git).":
+        "il server '{server}' dichiara deps.kind '{kind}', che non è tra i tipi supportati (npx, git).",
+    "server '{server}' declares an empty 'deps' block.": "il server '{server}' dichiara un blocco 'deps' vuoto.",
+    "server '{server}' declares an unpinned npx dependency '{spec}'. Pin rule: a version is mandatory ('pkg@1.2.3'), never '@latest' or a range.":
+        "il server '{server}' dichiara una dipendenza npx senza pin '{spec}'. Regola: la versione è obbligatoria ('pkg@1.2.3'), mai '@latest' o un intervallo.",
+    "build step '{cmd}' for server '{server}' needs '{bin}' on the machine.":
+        "il passo di build '{cmd}' del server '{server}' richiede '{bin}' sul computer.",
+    "build for server '{server}' failed in '{cmd}': {tail}":
+        "la build del server '{server}' è fallita in '{cmd}': {tail}",
+    "server '{server}' depends on '{repo}' at rev '{rev}', which is not provisioned yet on this machine. The first lazy load will provision it; to check that git can reach it, run nexgen sync.":
+        "il server '{server}' dipende da '{repo}' alla revisione '{rev}', non ancora preparata su questo computer. La preparerà il primo caricamento; per controllare che git ci arrivi, lancia nexgen sync.",
+    "server '{server}' declares a git dependency without both 'repo' and 'rev'. Pin rule: a commit is mandatory.":
+        "il server '{server}' dichiara una dipendenza git senza 'repo' e 'rev'. Regola: il commit è obbligatorio.",
+    "server '{server}' declares git rev '{rev}', which is not a commit. Pin rule: an immutable full commit hash (40 hex) is mandatory.":
+        "il server '{server}' dichiara la revisione git '{rev}', che non è un commit. Regola: serve l'hash completo e immutabile del commit (40 caratteri esadecimali).",
+    "server '{server}' declares a git dependency but git is not on the machine.":
+        "il server '{server}' dichiara una dipendenza git ma sul computer git non c'è.",
+    "git init failed for server '{server}': {err}": "git init fallito per il server '{server}': {err}",
+    "git remote add failed for server '{server}': {err}": "git remote add fallito per il server '{server}': {err}",
+    "could not fetch rev '{rev}' of '{repo}' for server '{server}': {err}":
+        "non ho potuto scaricare la revisione '{rev}' di '{repo}' per il server '{server}': {err}",
+    "git checkout failed for server '{server}': {err}": "git checkout fallito per il server '{server}': {err}",
+    "subdir '{subdir}' does not exist in '{repo}' at rev '{rev}' (server '{server}').":
+        "la sottocartella '{subdir}' non esiste in '{repo}' alla revisione '{rev}' (server '{server}').",
+    "cannot replace '{path}' for server '{server}': something still holds a file inside it, close it and run again.":
+        "non posso sostituire '{path}' per il server '{server}': qualcosa tiene ancora un file lì dentro, chiudilo e rilancia.",
+    "Timed out waiting for another provisioning run to finish (lock {path}).":
+        "Tempo scaduto aspettando che finisse un'altra preparazione (lock {path}).",
+    "Publishes the Vault's commits to the authoritative remote": "Pubblica i commit del Vault sul remoto autorevole",
+    "manifest updated": "manifest aggiornato",
+    "the new entries would break the manifest ({error}); nothing was written.":
+        "le nuove voci romperebbero il manifest ({error}); non ho scritto niente.",
+    "could not write the manifest ({error}); nothing changed.":
+        "non ho potuto scrivere il manifest ({error}); non è cambiato niente.",
+    "Save referenced variables with 'nexgen secret' before applying.":
+        "Salva con 'nexgen secret' le variabili richiamate prima di applicare.",
+    "Remedy for [{id}] did not confirm success (returned {res!r}); check stays broken":
+        "Il rimedio per [{id}] non ha confermato il successo (ha risposto {res!r}); il controllo resta rotto",
+    "Remedy failed for [{id}]: {exc}": "Il rimedio per [{id}] è fallito: {exc}",
+    "hooks registered but `node` is not on PATH: guardrail hooks will never fire until it is installed":
+        "hook registrati ma `node` non è nel PATH: gli hook del guardrail non partiranno finché non lo installi",
+    "{warn}{name}: guardrail installation refused ({exc})":
+        "{warn}{name}: installazione del guardrail rifiutata ({exc})",
+    "{warn}{name}: save reminders refused ({exc})": "{warn}{name}: promemoria di salvataggio rifiutati ({exc})",
+    "inspection failed at {step}, cannot verify": "ispezione fallita al passo {step}, non posso verificare",
+    "cannot clone for inspection": "non posso clonare per ispezionare",
+    "inspection failed: {exc}": "ispezione fallita: {exc}",
+    "node and npx are not on this machine": "su questo computer non ci sono node e npx",
+    "the repository is not written as owner/name": "il repository non è scritto come proprietario/nome",
+    "github skill '{name}': source escapes the cloned repository":
+        "skill github '{name}': il sorgente esce dal repository clonato",
+    "github skill '{name}': missing SKILL.md at the declared path":
+        "skill github '{name}': manca SKILL.md nel percorso dichiarato",
+    "the scratch directory is not usable: {error}": "la cartella temporanea non è utilizzabile: {error}",
+    "github skill '{name}': a full commit pin is required": "skill github '{name}': serve il pin completo di un commit",
+    "github skill '{name}': cache is a foreign symlink; preserved":
+        "skill github '{name}': la cache è un collegamento estraneo; lasciata com'è",
+    "github skill '{name}': updated; old cache cleanup failed at {path}":
+        "skill github '{name}': aggiornata; la pulizia della vecchia cache è fallita in {path}",
+    "github skill '{name}': cache has local changes; preserved":
+        "skill github '{name}': la cache ha modifiche locali; lasciata com'è",
+    "github skill '{name}': cache locked by another process, keeping the previous pin and retrying next cycle":
+        "skill github '{name}': cache bloccata da un altro processo, tengo il pin precedente e riprovo al prossimo giro",
+    "'{name}': upstream origin without 'deps' (the pin the doctor verifies)":
+        "'{name}': origine upstream senza 'deps' (il pin che il doctor verifica)",
+    "skill '{name}' was skipped: its name cannot become a folder":
+        "skill '{name}' saltata: il suo nome non può diventare una cartella",
+    "Installed skill '{name}' at version {version}": "Skill '{name}' installata alla versione {version}",
+    "the installer for '{name}' ran but left nothing the engine could find":
+        "l'installatore di '{name}' è partito ma non ha lasciato niente che il motore trovi",
+    "skill '{name}' is installed by its own installer but declares no install command":
+        "la skill '{name}' si installa con un proprio installatore ma non dichiara il comando",
+    "the installer for '{name}' failed: {reason}": "l'installatore di '{name}' è fallito: {reason}",
+    "the installer for '{name}' did not finish within {seconds}s":
+        "l'installatore di '{name}' non ha finito entro {seconds}s",
+    "Skill '{name}' is lazy again for {target}": "La skill '{name}' è di nuovo a richiesta per {target}",
+    "skill '{name}': {error} (the other skills still materialize)":
+        "skill '{name}': {error} (le altre skill vengono preparate lo stesso)",
+    "the fetched skill is not in {lock}": "la skill scaricata non è in {lock}",
+    "the fetch recorded no content hash": "lo scaricamento non ha registrato l'hash del contenuto",
+    "the fetch resolved {fetched} instead of the pinned commit":
+        "lo scaricamento ha risolto {fetched} invece del commit fissato",
+    "the skills CLI failed: {reason}": "la CLI delle skill è fallita: {reason}",
+    "the skills CLI ran but left no {skill} skill to take":
+        "la CLI delle skill è partita ma non ha lasciato nessuna skill {skill} da prendere",
+    "the skills CLI did not finish within {seconds}s": "la CLI delle skill non ha finito entro {seconds}s",
+    "computer '{computer}' must have one or more role names":
+        "il computer '{computer}' deve avere uno o più nomi di ruolo",
+    "write one role or a list such as [lead, reviewer]": "scrivi un ruolo o un elenco come [lead, reviewer]",
+    "computer '{computer}' repeats a role": "il computer '{computer}' ripete un ruolo",
+    "keep each role once": "tieni ogni ruolo una volta sola",
+    "External team folder not found, skipped: {path}": "Cartella di squadra esterna non trovata, saltata: {path}",
+    "{where}: external role cannot use the reserved pack 'core'":
+        "{where}: un ruolo esterno non può usare il pacchetto riservato 'core'",
+    "{where}: external role id '{id}' must start with its pack prefix '{prefix}'":
+        "{where}: l'id del ruolo esterno '{id}' deve iniziare con il prefisso del suo pacchetto '{prefix}'",
+    "{where}: role id '{id}' collides with an already declared role":
+        "{where}: l'id del ruolo '{id}' coincide con un ruolo già dichiarato",
+    "unknown pin kind '{kind}'": "tipo di pin sconosciuto '{kind}'",
+    "HEAD is not a descendant of the pin: history rewritten": "HEAD non discende dal pin: la storia è stata riscritta",
+    "SKILL.md missing at HEAD in the vendored scope": "SKILL.md manca a HEAD nella parte copiata",
+    "hook wiring touched: {value}": "toccati i collegamenti degli hook: {value}",
+    "non-prose files touched: {value}": "toccati file che non sono testo: {value}",
+    "too big to batch blindly ({files} files, {lines} lines)":
+        "troppo grande per accettarlo alla cieca ({files} file, {lines} righe)",
+    "not a strict x.y.z version, cannot judge the jump": "non è una versione x.y.z, non posso giudicare il salto",
+    "upstream is not newer": "a monte non c'è niente di più nuovo",
+    "nothing moved or unreachable": "niente è cambiato, o non è raggiungibile",
+    "a component of a module: replaced where it runs, after trying it, never rewritten from here":
+        "è un componente di un modulo: si sostituisce dove gira, dopo averlo provato, mai riscritto da qui",
+    "rev {rev} not reachable, cannot verify": "la revisione {rev} non è raggiungibile, non posso verificare",
+    "cannot tell which repo to inspect": "non capisco quale repository ispezionare",
+    "judge crashed: {exc}": "il giudizio si è rotto: {exc}",
+    "{exe} {value} did not answer": "{exe} {value} non ha risposto",
+    "{exe} {value} answered a shape this engine does not know":
+        "{exe} {value} ha risposto in una forma che questo motore non conosce",
+    "{exe} {value} answered something that is not JSON": "{exe} {value} ha risposto qualcosa che non è JSON",
+    "Local: {local_time}\nUTC:   {utc_time}\nTZ:    {timezone}\nNTP:   synchronized={ntp_synchronized} enabled={ntp_enabled} can_ntp={can_ntp} local_rtc={local_rtc}":
+        "Locale: {local_time}\nUTC:    {utc_time}\nFuso:   {timezone}\nNTP:    sincronizzato={ntp_synchronized} attivo={ntp_enabled} can_ntp={can_ntp} local_rtc={local_rtc}",
+    "context: {note} (hops={hops}, cap={cap})": "contesto: {note} (passi={hops}, limite={cap})",
+    " (via {via})": " (passando da {via})",
+    "the neighbourhood of one note (read-only graph BFS) instead of the whole map":
+        "il vicinato di una nota (visita in sola lettura) invece della mappa intera",
+    "graph distance for --context (default 2)": "distanza nel grafo per --context (predefinita 2)",
+    "maximum neighbours listed for --context (default 10)":
+        "numero massimo di vicini elencati per --context (predefinito 10)",
+    "Postponed to the next cycle: {reason}. Nothing was changed.":
+        "Rimandato al prossimo giro: {reason}. Non è cambiato niente.",
+    "Unattended updates on this machine now take up to a {set_unattended_ceiling} release.":
+        "Gli aggiornamenti senza presidio su questo computer ora accettano fino a un rilascio {set_unattended_ceiling}.",
+    "\nRedeployed on this server: {value}.": "\nRipubblicato su questo server: {value}.",
+    "\nNeXgen Engine {label} installed: doctor reports no failures.":
+        "\nNeXgen Engine {label} installato: il doctor non segnala guasti.",
+    "\nNeXgen Engine {label} installed with no new doctor failures ({post_fail} pre-existing).":
+        "\nNeXgen Engine {label} installato senza nuovi guasti del doctor ({post_fail} c'erano già).",
+    "{target} was rolled back after a failed unattended update; unattended updates skip it. Review it, then run 'nexgen update --target {value}' to try again.":
+        "{target} è stato annullato dopo un aggiornamento senza presidio fallito; quegli aggiornamenti lo saltano. Controllalo, poi lancia 'nexgen update --target {value}' per riprovare.",
+    "Another sync is running on this machine; the unattended update is retried on the next beat.":
+        "Su questo computer è in corso un'altra sincronizzazione; l'aggiornamento senza presidio riprova al prossimo battito.",
+    "The engine pin is not published from this machine: it reads the Vault, and its notes are written with the vault-library.":
+        "Il pin del motore non si pubblica da questo computer: legge il Vault, e le sue note si scrivono con vault-library.",
+    "The unattended update to {label} failed; going back to {previous_label}.":
+        "L'aggiornamento senza presidio a {label} è fallito; torno a {previous_label}.",
+    "The update to {label} failed; going back to {previous_label}.":
+        "L'aggiornamento a {label} è fallito; torno a {previous_label}.",
+    "Rolled back to {previous_label}. Unattended updates will skip {label}; review it and run 'nexgen update --target {value}' to try again.":
+        "Tornato a {previous_label}. Gli aggiornamenti senza presidio salteranno {label}; controllalo e lancia 'nexgen update --target {value}' per riprovare.",
+    "Rolled back to {previous_label}; the update starts again from there.":
+        "Tornato a {previous_label}; l'aggiornamento riparte da lì.",
+    "the engine pin was not restored: {pin_exc}": "il pin del motore non è stato ripristinato: {pin_exc}",
+    "  1. git merge {merge_mode} {label}": "  1. git merge {merge_mode} {label}",
+    "  {step}. nexgen sync": "  {step}. nexgen sync",
+    "  {step}. nexgen doctor --summary": "  {step}. nexgen doctor --summary",
+    "  {step}. update 99-INDEX/ENGINE-PIN.txt through nexgen vault push":
+        "  {step}. aggiorna 99-INDEX/ENGINE-PIN.txt con nexgen vault push",
+    "nexgen vault groom: the propose pass failed (exit {code}), nothing to review -- aborting.":
+        "nexgen vault groom: la fase di proposta è fallita (uscita {code}), non c'è niente da rivedere: mi fermo.",
+    ", gate on {port}": ", portinaio su {port}",
+    "{name}: no tool is allowed, so none is shown": "{name}: nessuno strumento è ammesso, quindi non ne mostro",
+    "promoted OID: {head}": "OID promosso: {head}",
+    "backlog line: {value}": "riga del backlog: {value}",
+    "backlog commit: {value}": "commit del backlog: {value}",
+    "publish failed (agent_sync.py exited {returncode}) -- the promotion already landed locally, inspect or revert by hand.":
+        "pubblicazione fallita (agent_sync.py è uscito con {returncode}): la promozione è già in locale, controllala o annullala a mano.",
+    "push_if_clean requires engine_scripts, skipping publish.":
+        "push_if_clean richiede engine_scripts, salto la pubblicazione.",
+    "{reason} (expected HEAD {base}, found {real_head}) -- nothing promoted, vault untouched. Clone kept for inspection at {clone}":
+        "{reason} (HEAD atteso {base}, trovato {real_head}): non ho promosso niente, il Vault è intatto. La copia resta da controllare in {clone}",
+    "AUDIT BLOCKED -- {reason}": "CONTROLLO BLOCCATO: {reason}",
+    "your vault is UNTOUCHED -- nothing was promoted or pushed.":
+        "il tuo Vault è INTATTO: non ho promosso né pubblicato niente.",
+    "the quarantined clone (everything the write pass did) is kept at:":
+        "la copia in quarantena (tutto ciò che ha fatto la fase di scrittura) è conservata in:",
+    "inspect it by hand, then delete it once you're done with it.":
+        "controllala a mano, poi cancellala quando hai finito.",
+    "could not remove the promoted clone ({exc}) -- safe to delete by hand: {clone}":
+        "non ho potuto togliere la copia promossa ({exc}), la puoi cancellare a mano: {clone}",
 }

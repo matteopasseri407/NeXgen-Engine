@@ -155,7 +155,7 @@ def _publish_if_requested(request: AuditRequest, record: dict, *, output) -> int
     if not request.push_if_clean:
         return EXIT_OK
     if not request.engine_scripts:
-        output("vault-groom: push_if_clean requires engine_scripts, skipping publish.")
+        output("vault-groom: " + t("push_if_clean requires engine_scripts, skipping publish."))
         return EXIT_INTERNAL_OR_PUBLISH_FAILED
     try:
         proc = promote.run_publish(request.vault, request.engine_scripts)
@@ -169,8 +169,9 @@ def _publish_if_requested(request: AuditRequest, record: dict, *, output) -> int
         return EXIT_OK
     record["publish_error"] = f"exit {proc.returncode}"
     output(
-        f"vault-groom: publish failed (agent_sync.py exited {proc.returncode}) "
-        "-- the promotion already landed locally, inspect or revert by hand."
+        "vault-groom: " + t("publish failed (agent_sync.py exited {returncode}) -- the promotion already "
+                            "landed locally, inspect or revert by hand.",
+                            returncode=proc.returncode)
     )
     return EXIT_INTERNAL_OR_PUBLISH_FAILED
 
@@ -238,9 +239,9 @@ def _run_audit_impl(request: AuditRequest, *, output=print) -> tuple[dict, int]:
     exit_code = _publish_if_requested(request, record, output=output)
     promote.remove_promoted_clone(request.clone)
 
-    output(f"promoted OID: {head}")
-    output(f"backlog line: {line.rstrip()}")
-    output(f"backlog commit: {backlog_commit or '(nothing to commit)'}")
+    output(t("promoted OID: {head}", head=head))
+    output(t("backlog line: {value}", value=line.rstrip()))
+    output(t("backlog commit: {value}", value=backlog_commit or '(nothing to commit)'))
     output(f"pushed: {str(record['pushed']).lower()}")
 
     return record, exit_code
@@ -264,8 +265,9 @@ def _check_freshness(request: AuditRequest, record: dict, *, output) -> tuple[di
         output(reason)
     else:
         output(
-            f"vault-groom: {reason} (expected HEAD {request.base}, found {real_head}) -- "
-            f"nothing promoted, vault untouched. Clone kept for inspection at {request.clone}"
+            "vault-groom: " + t("{reason} (expected HEAD {base}, found {real_head}) -- nothing promoted, vault "
+                                "untouched. Clone kept for inspection at {clone}",
+                                reason=reason, base=request.base, real_head=real_head, clone=request.clone)
         )
     return record, EXIT_STALE
 
