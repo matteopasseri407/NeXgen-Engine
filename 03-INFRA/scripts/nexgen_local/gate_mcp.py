@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from nexgen_local.models_config import GateToolServer
+from nexgen_core.i18n import t
 
 if TYPE_CHECKING:  # the MCP SDK is imported when a server is really started, never for `--help`
     from nexgen_core.mcp_stdio import StdioSession
@@ -50,7 +51,7 @@ class McpTools:
         from nexgen_core.mcp_stdio import StdioSession, leaf  # mcp_stdio pulls the MCP SDK and asyncio
 
         if not server.allow:
-            self._problems.append(f"{server.name}: no tool is allowed, so none is shown")
+            self._problems.append(t("{name}: no tool is allowed, so none is shown", name=server.name))
             return
         session = StdioSession(self._filtered(server), env={**os.environ, **dict(server.env)})
         try:

@@ -79,16 +79,17 @@ def redeploy_stacks(
         previous_head=previous_head or target.rev, target_rev=target.rev,
     )
     if deployed:
-        print(f"\nRedeployed on this server: {', '.join(deployed)}.")
+        print(t("\nRedeployed on this server: {value}.", value=', '.join(deployed)))
     return deployed
 
 
 def report_success(u, report: Report, target: update_channel.TargetPlan, post_fail: int | None) -> None:
     """The end of a good update, in five lines at most: where from and to, how long, what changed, the doctor."""
     if post_fail == 0:
-        print(f"\nNeXgen Engine {target.label} installed: doctor reports no failures.")
+        print(t("\nNeXgen Engine {label} installed: doctor reports no failures.", label=target.label))
     else:
-        print(f"\nNeXgen Engine {target.label} installed with no new doctor failures ({post_fail} pre-existing).")
+        print(t("\nNeXgen Engine {label} installed with no new doctor failures ({post_fail} pre-existing).",
+                label=target.label, post_fail=post_fail))
     seconds = round(time.monotonic() - report.started)
     print(t("From {origin} to {target} in {seconds}s.", origin=report.from_version, target=target.label, seconds=seconds))
     for note in report.notes:

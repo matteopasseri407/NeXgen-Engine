@@ -158,7 +158,8 @@ def commit_split_pin(
         # writing it: publishing from here is the one thing the role forbids. The
         # clone that owns the worktree publishes it; this machine still runs the
         # release it just installed.
-        print("The engine pin is not published from this machine: it reads the Vault, and its notes are written with the vault-library.")
+        print(t("The engine pin is not published from this machine: it reads the Vault, and its notes are "
+                "written with the vault-library."))
         return
     _fast_forward(data_repo)  # other computers write while an update runs; what stands in the way, the push reports
     head = git_ops_run.run_git(data_repo, "rev-parse", "HEAD")

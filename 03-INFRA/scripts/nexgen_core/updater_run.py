@@ -197,14 +197,14 @@ class UpdateRun:
         self.pin_file = pin_candidate if self.split_topology else None
         print("\n" + t("Plan:"))
         self.merge_mode = "--ff-only" if self.split_topology else "--no-edit"
-        print(f"  1. git merge {self.merge_mode} {self.target.label}")
+        print(t("  1. git merge {merge_mode} {label}", merge_mode=self.merge_mode, label=self.target.label))
         step = 2
         if self.pin_file:
-            print(f"  {step}. update 99-INDEX/ENGINE-PIN.txt through nexgen vault push")
+            print(t("  {step}. update 99-INDEX/ENGINE-PIN.txt through nexgen vault push", step=step))
             step += 1
-        print(f"  {step}. nexgen sync")
+        print(t("  {step}. nexgen sync", step=step))
         step += 1
-        print(f"  {step}. nexgen doctor --summary")
+        print(t("  {step}. nexgen doctor --summary", step=step))
 
         if not (args.yes or args.unattended) and self.input_fn is keyboard.ask and not keyboard.present():
             raise ConfirmationNeeded(

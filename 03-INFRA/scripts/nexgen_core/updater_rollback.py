@@ -45,7 +45,11 @@ def roll_back(
     """
     # One line here; the whole of it is in the record of the attempt.
     print(f"nexgen update: ERROR: {(str(exc).splitlines() or [''])[0]}", file=sys.stderr)
-    print(f"The {'unattended ' if unattended else ''}update to {target.label} failed; going back to {previous_label}.", file=sys.stderr)
+    failed = (t("The unattended update to {label} failed; going back to {previous_label}.",
+                label=target.label, previous_label=previous_label) if unattended else
+              t("The update to {label} failed; going back to {previous_label}.",
+                label=target.label, previous_label=previous_label))
+    print(failed, file=sys.stderr)
     updater_lock.mark_step(state_dir, "rollback")
     if not _put_engine_back(u, exc, state_dir, target):
         return EXIT_ROLLBACK_FAILED
@@ -127,7 +131,7 @@ def _realign(
                 data_repo=data_repo, entry=entry,
             )
         except UpdateError as pin_exc:
-            notes.append(f"the engine pin was not restored: {pin_exc}")
+            notes.append(t("the engine pin was not restored: {pin_exc}", pin_exc=pin_exc))
     updater_pin.drop_unpublished_pins(data_repo)  # a push cut short, or refused twice, must leave nothing behind
     try:
         realigned = updater_exec.run_when_free(u, [*entry, "apply"], cwd=data_repo, capture=False)
@@ -144,12 +148,14 @@ def _say_rolled_back(
 ) -> None:
     if unattended:
         print(
-            f"Rolled back to {previous_label}. Unattended updates will skip {target.label}; "
-            f"review it and run 'nexgen update --target {target.label.removeprefix('v')}' to try again.",
+            t("Rolled back to {previous_label}. Unattended updates will skip {label}; review it and run "
+              "'nexgen update --target {value}' to try again.",
+              previous_label=previous_label, label=target.label, value=target.label.removeprefix('v')),
             file=sys.stderr,
         )
     elif cut_off:
-        print(f"Rolled back to {previous_label}; the update starts again from there.", file=sys.stderr)
+        print(t("Rolled back to {previous_label}; the update starts again from there.",
+                previous_label=previous_label), file=sys.stderr)
     else:
         print(t(
             "Rolled back to {previous}: {reason}. {todo}", previous=previous_label,

@@ -436,7 +436,7 @@ class GuardRunner:
         Skipped where host mutations are disabled (sandboxes and tests): it creates a
         virtual environment and downloads packages.
         """
-        from nexgen_core import runtime
+        from nexgen_core import runtime, uninstall
         from nexgen_core.paths import installed_as_package, resolve_runtime_dir
         from nexgen_core.scheduler import host_mutations_disabled
 
@@ -458,6 +458,8 @@ class GuardRunner:
         result = runtime.ensure_runtime(resolve_runtime_dir(self.home), checkout, log=actions.append)
         if result.changed:
             actions.append(t("Engine environment provisioned ({detail})", detail=result.detail))
+        if left := uninstall.sweep_leftover(self.home):
+            actions.append(t("Removed what an interrupted removal had left: {path}", path=left))
 
     def _phase_liveness(
         self, actions: list[str], is_guard: bool, mode: GuardMode, failed: list[str] | None = None,

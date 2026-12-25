@@ -107,12 +107,12 @@ class Report:
                     self.log_entries.append(log_msg)
                 else:
                     self.log_entries.append(
-                        f"Remedy for [{outcome.id}] did not confirm success "
-                        f"(returned {res!r}); check stays broken"
+                        t("Remedy for [{id}] did not confirm success (returned {res!r}); check stays broken",
+                          id=outcome.id, res=res)
                     )
             except Exception as exc:  # noqa: BLE001 - report tolerates unreadable input
                 outcome.detail = f"{outcome.detail or ''} (Remedy failed: {exc})".strip()
-                self.log_entries.append(f"Remedy failed for [{outcome.id}]: {exc}")
+                self.log_entries.append(t("Remedy failed for [{id}]: {exc}", id=outcome.id, exc=exc))
 
         self.outcomes.append(outcome)
         return outcome

@@ -27,6 +27,12 @@ def _number(value: float, digits: int = 2) -> str:
     return text.replace(".", ",") if detect_language() == "it" else text
 
 
+def _way_out() -> str:
+    """What an unknown quota means and what the person or the agent can do about it."""
+    return t("Unknown does not mean the plan is used up, nor that it has room: open Orca, check that the plan's "
+             "account is signed in there, then run 'nexgen orca quota' again.")
+
+
 def _load_state() -> dict:
     state, damaged = orca_pace.load_state()
     if damaged:
@@ -110,21 +116,23 @@ def _summary(args) -> int:
     """The picture of every plan; it always exits 0."""
     plans, state, now = orca_quota.readings(_binary()), _load_state(), orca_pace.local_now()
     changed = orca_pace.expire(state, plans, now)
-    providers, lines = {}, []
+    providers, lines, blind = {}, [], False
     for key, read in (plans or {}).items():
         item, written = _plan_picture(state, orca_quota.shown_name(key), read, args.below)
         providers[key], changed = item, changed or written
         if read:
             lines.append(_plan_line(item))
+            blind = blind or not item["known"]
     if changed:
         orca_pace.save_state(state)
     if args.json:
         machine_out.emit({"ok": True, "changed": changed, "known": bool(plans),
                           "ask": any(item["ask"] for item in providers.values()), "providers": providers})
-    elif not plans:
-        print(t("Quota unknown: Orca did not answer."))
     else:
-        print("\n".join(lines) or t("Quota unknown: Orca has no reading for any plan."))
+        nothing = t("Quota unknown: Orca has no reading for any plan.") if plans else t("Quota unknown: Orca did not answer.")
+        print("\n".join(lines) or nothing)
+        if blind or not lines:
+            print(_way_out())
     return 0
 
 
@@ -190,6 +198,7 @@ def _unknown(args, state: dict, changed: bool) -> int:
         orca_pace.save_state(state)
     print(t("Quota of {provider} unknown: the main automation runs, not the reserve.", provider=args.provider),
           file=sys.stderr)
+    print(_way_out(), file=sys.stderr)
     if args.json:
         machine_out.emit({"ok": True, "changed": changed, "provider": args.provider, "known": False,
                           "has_quota": True, "below": args.below, "windows": {},

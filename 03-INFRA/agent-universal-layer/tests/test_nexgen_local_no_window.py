@@ -13,6 +13,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from nexgen_core import processes  # noqa: E402
 from nexgen_local import model_slot  # noqa: E402
 from nexgen_local.models_config import ModelSpec  # noqa: E402
 
@@ -20,14 +21,14 @@ NO_WINDOW, NEW_GROUP, DETACHED, NEW_CONSOLE = 0x08000000, 0x00000200, 0x00000008
 
 
 def test_a_server_started_in_the_background_shows_no_console_window(tmp_path, monkeypatch):
-    flags = model_slot._detach_kwargs(True)["creationflags"]
+    flags = processes.detached_kwargs(True)["creationflags"]
     assert flags & NO_WINDOW and flags & NEW_GROUP and not flags & (DETACHED | NEW_CONSOLE)
 
     asked: dict = {}
     monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(subprocess, "Popen", lambda argv, **kwargs: asked.update(kwargs))
     model_slot._spawn(ModelSpec("quiet", ("llama-server",), None, "http://127.0.0.1:1/health", "local/quiet", "", 5))
-    expected = model_slot._detach_kwargs(model_slot.os.name == "nt")
+    expected = processes.detached_kwargs()
     assert asked.get("creationflags") == expected.get("creationflags")
     assert asked.get("start_new_session") == expected.get("start_new_session")
     assert asked["stdin"] == subprocess.DEVNULL and not asked.get("shell")  # no prompt to wait on, no shell window

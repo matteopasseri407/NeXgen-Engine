@@ -89,6 +89,6 @@ def _list(args, vault) -> int:
     print(t("Quarantine branches ({count}):", count=len(branches)))
     for branch in branches:
         print(f"  - {branch}")
-    print("\nTo view diff: nexgen vault quarantine --diff <branch>")
-    print("To delete after reconciliation: nexgen vault quarantine --delete <branch> --yes")
+    print(t("\nTo view diff: nexgen vault quarantine --diff <branch>"))
+    print(t("To delete after reconciliation: nexgen vault quarantine --delete <branch> --yes"))
     return 0

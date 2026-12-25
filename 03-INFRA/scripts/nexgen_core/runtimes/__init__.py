@@ -67,7 +67,8 @@ def apply_all(
             try:
                 result = runtime.install_guardrail(home, guardrail_source, engine_hooks_dir)
             except GuardrailError as exc:
-                actions.append(f"{WARN}{runtime.name}: guardrail installation refused ({exc})")
+                actions.append(t("{warn}{name}: guardrail installation refused ({exc})",
+                                 warn=WARN, name=runtime.name, exc=exc))
             else:
                 if result:
                     actions.append(result)
@@ -80,7 +81,8 @@ def apply_all(
             try:
                 result = runtime.install_save_reminders(home, engine_hooks_dir, reminders)
             except GuardrailError as exc:
-                actions.append(f"{WARN}{runtime.name}: save reminders refused ({exc})")
+                actions.append(t("{warn}{name}: save reminders refused ({exc})",
+                                 warn=WARN, name=runtime.name, exc=exc))
             else:
                 if result:
                     actions.append(result)
@@ -90,8 +92,7 @@ def apply_all(
         # Every registered hook above spawns `node`: without it on the
         # PATH the CLIs hold dead registrations behind a green guard.
         actions.append(
-            WARN + "hooks registered but `node` is not on PATH: "
-            "guardrail hooks will never fire until it is installed"
+            WARN + t("hooks registered but `node` is not on PATH: guardrail hooks will never fire until it is installed")
         )
 
     return actions

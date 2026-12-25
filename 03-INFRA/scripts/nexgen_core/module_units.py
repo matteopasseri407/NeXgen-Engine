@@ -14,6 +14,7 @@ from pathlib import Path
 from nexgen_core.module_requirements import _run
 from nexgen_core.modules import ModuleDef
 from nexgen_core.scheduler import host_mutations_disabled
+from nexgen_core.i18n import t
 
 
 def _write_if_different(path: Path, content: str, dry_run: bool) -> bool:
@@ -40,7 +41,7 @@ def _write_unit_files(
     for rel in module.provides.systemd_units:
         src = source / rel
         if not src.is_file():
-            actions.append(f"{module.id}: unit {rel} missing from {source}")
+            actions.append(t("{id}: unit {rel} missing from {source}", id=module.id, rel=rel, source=source))
             continue
         dst = unit_dir / src.name
         try:
@@ -48,7 +49,7 @@ def _write_unit_files(
                 changed.append(src.name)
                 actions.append(f"{module.id}: unit {src.name} installed")
         except UnicodeDecodeError as exc:
-            actions.append(f"{module.id}: unit {rel} is not text ({exc}); skipped")
+            actions.append(t("{id}: unit {rel} is not text ({exc}); skipped", id=module.id, rel=rel, exc=exc))
             continue
     return changed
 
@@ -65,7 +66,8 @@ def _enable_changed_units(
     # unit that needs a GPU must not race the machine's own startup.
     result = _run([systemctl, "--user", "enable", *changed])
     if result is not None and result.returncode != 0:
-        actions.append(f"{module.id}: enabling units failed: {(result.stderr or result.stdout).strip()}")
+        actions.append(t("{id}: enabling units failed: {value}",
+                         id=module.id, value=(result.stderr or result.stdout).strip()))
 
 
 def _reenable_disabled_units(
@@ -98,10 +100,10 @@ def _reenable_disabled_units(
     _run([systemctl, "--user", "daemon-reload"])
     result = _run([systemctl, "--user", "enable", *to_enable])
     if result is not None and result.returncode == 0:
-        actions.append(f"{module.id}: re-enabled disabled unit(s): {', '.join(to_enable)}")
+        actions.append(t("{id}: re-enabled disabled unit(s): {value}", id=module.id, value=', '.join(to_enable)))
     else:
         detail = (result.stderr or result.stdout).strip() if result else "systemctl unreachable"
-        actions.append(f"{module.id}: re-enabling units failed ({detail})")
+        actions.append(t("{id}: re-enabling units failed ({detail})", id=module.id, detail=detail))
 
 
 def install_systemd_units(
@@ -129,7 +131,7 @@ def install_systemd_units(
         return actions
     source = module.source_path
     if source is None:
-        actions.append(f"{module.id}: declares systemd units but no 'source' to read them from")
+        actions.append(t("{id}: declares systemd units but no 'source' to read them from", id=module.id))
         return actions
 
     unit_dir = home / ".config" / "systemd" / "user"
@@ -140,7 +142,7 @@ def install_systemd_units(
     systemctl = shutil.which("systemctl")
     if not systemctl:
         if changed:
-            actions.append(f"{module.id}: systemctl not found; units written but not enabled")
+            actions.append(t("{id}: systemctl not found; units written but not enabled", id=module.id))
         return actions
     if changed:
         _enable_changed_units(module, systemctl, changed, actions)
@@ -169,8 +171,9 @@ def uninstall_systemd_units(
             stopped = _run([systemctl, "--user", "disable", "--now", *present])
             if stopped is None or stopped.returncode != 0:
                 actions.append(
-                    f"{module.id}: unit stop/disable failed, files kept in place "
-                    f"until the units actually stop (check `systemctl --user status {present[0]}`)"
+                    t("{id}: unit stop/disable failed, files kept in place until the units actually stop "
+                      "(check `systemctl --user status {present}`)",
+                      id=module.id, present=present[0])
                 )
                 return False
     for unit in present:

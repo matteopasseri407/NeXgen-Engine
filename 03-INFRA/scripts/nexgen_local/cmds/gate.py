@@ -37,7 +37,18 @@ def _status_text(payload: dict) -> str:
             "gate port {port} closed", port=row["gate_port"])
         tools = t(", tools {names}", names=", ".join(row["tools"])) if row["tools"] else ""
         lines.append(f"{row['name']}: {where}, {state}{tools}")
+    lines += [_left_on(row) for row in payload["models"]
+              if not payload["running"] and row["gate_port"] is not None and row["model_answering"]]
     return "\n".join(lines)
+
+
+def _left_on(row: dict) -> str:
+    """The warning for a gated model up with no gate, with the command that gets it stopped."""
+    if row["started_by_gate"]:
+        return t("With the gate down nothing will stop {name}. To have it stopped after {minutes} idle minutes, "
+                 "run: nexgen local gate start", name=row["name"], minutes=row["idle_minutes"])
+    return t("With the gate down nothing will stop {name}, and the gate did not start it: stop it with "
+             "nexgen local stop", name=row["name"])
 
 
 def _entry_text(payload: dict) -> str:

@@ -196,15 +196,15 @@ def _per_cli_alignment(vault: Path, home: Path, engine: Path) -> dict[str, dict[
         diff: list[str] = []
         try:
             for path in sorted(renderer.pending_changes(cli)):
-                diff.append(f"[mcp] render would change {path}")
+                diff.append(t("[mcp] render would change {path}", path=path))
         except Exception as exc:  # noqa: BLE001 - a plan reports, never raises
-            diff.append(f"[mcp] render fails: {exc}")
+            diff.append(t("[mcp] render fails: {exc}", exc=exc))
         dirs = mat.dirs_by_target.get(cli, ())
         for name, entry in sorted(desired.items()):
             if cli not in (entry.targets or []):
                 continue
             if not any((directory / name).exists() or (directory / name).is_symlink() for directory in dirs):
-                diff.append(f"[skills] '{name}' is not materialized for {cli}")
+                diff.append(t("[skills] '{name}' is not materialized for {cli}", name=name, cli=cli))
         rows[cli] = {"aligned": not diff, "diff": diff}
     return rows
 
@@ -260,7 +260,7 @@ def _apply_plan_probes(plan: SyncPlan, probes: list[tuple[str, object]]) -> None
             # A probe that cannot run means an apply would fail the same
             # way (same code path): that is drift by definition, and the
             # plan states the reason instead of dying.
-            plan.planned_actions.append(f"[{domain}] render currently fails: {exc}")
+            plan.planned_actions.append(t("[{domain}] render currently fails: {exc}", domain=domain, exc=exc))
             continue
         outcomes = result if isinstance(result, list) else [result]
         buckets = {
@@ -413,5 +413,5 @@ def _missing_config_actions(vault: Path, home: Path) -> list[str]:
         if expected and not path.is_file():
             if cli == "claude-desktop" and not path.parent.is_dir():
                 continue  # no app directory: never launched here, nothing to propose
-            actions.append(f"[mcp] render would create {path} ({cli} never launched)")
+            actions.append(t("[mcp] render would create {path} ({cli} never launched)", path=path, cli=cli))
     return actions

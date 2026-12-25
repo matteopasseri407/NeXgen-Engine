@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from collections.abc import Callable, Sequence
 
 from nexgen_core.processes import no_window_kwargs, windows_command_argv
+from nexgen_core.i18n import t
 
 logger = logging.getLogger(__name__)
 
@@ -115,16 +116,18 @@ def rows(which: Callable[[str], "str | None"] | None = None) -> tuple[list[Plugi
             continue
         result = _run(exe, argv)
         if result is None or result.returncode != 0 or not result.stdout.strip():
-            problems.append(f"{exe} {' '.join(argv)} did not answer")
+            problems.append(t("{exe} {value} did not answer", exe=exe, value=' '.join(argv)))
             continue
         try:
             data = json.loads(result.stdout)
         except ValueError:
-            problems.append(f"{exe} {' '.join(argv)} answered something that is not JSON")
+            problems.append(t("{exe} {value} answered something that is not JSON",
+                              exe=exe, value=' '.join(argv)))
             continue
         entries = _entries(harness, data)
         if entries is None:
-            problems.append(f"{exe} {' '.join(argv)} answered a shape this engine does not know")
+            problems.append(t("{exe} {value} answered a shape this engine does not know",
+                              exe=exe, value=' '.join(argv)))
             continue
         found.extend(row for row in (_row_of(harness, entry) for entry in entries) if row)
     return found, problems
