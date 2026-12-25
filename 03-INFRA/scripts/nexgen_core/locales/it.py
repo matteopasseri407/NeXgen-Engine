@@ -4129,6 +4129,10 @@ MESSAGES: dict[str, str] = {
         'Giorni esclusi come date ISO separate da virgola, per esempio 2026-12-28',
     'The quota state file could not be read; starting from the current reading.':
         'Il file di stato della quota non si legge; si riparte dalla lettura attuale.',
+    "Unknown does not mean the plan is used up, nor that it has room: open Orca, check that the plan's "
+    "account is signed in there, then run 'nexgen orca quota' again.":
+        "Sconosciuta non vuol dire piena né vuota: apri Orca, controlla che l'account dell'abbonamento "
+        "abbia fatto l'accesso lì, poi rilancia 'nexgen orca quota'.",
     'Quota unknown: Orca did not answer.':
         'Quota sconosciuta: Orca non ha risposto.',
     '{provider}: quota unknown':
