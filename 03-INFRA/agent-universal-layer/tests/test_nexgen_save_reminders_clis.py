@@ -19,7 +19,7 @@ from nexgen_core.save_reminders import ReminderSettings, hook_texts
 
 HOOKS = REAL_VAULT / "03-INFRA" / "agent-universal-layer" / "hooks"
 ON = ReminderSettings(enabled=True, threshold=15)
-OFF = ReminderSettings(enabled=False, threshold=15)
+OFF = ReminderSettings(enabled=False, threshold=15, cleanup=False)
 NODE = shutil.which("node") or "node"
 
 #: Two hooks of another program (Orca) already in the file, on events we also use.

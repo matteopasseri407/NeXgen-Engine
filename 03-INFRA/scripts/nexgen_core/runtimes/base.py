@@ -144,7 +144,7 @@ class Runtime(ABC):
         from nexgen_core.paths import resolve_state_dir
         from nexgen_core.save_reminders import CONFIG_NAME, config_text
 
-        if not settings.enabled:
+        if not settings.deployed:
             return any([self.remove_deployed(directory / name) for name in (*sources, CONFIG_NAME)])
         bodies = {}
         for name in sources:

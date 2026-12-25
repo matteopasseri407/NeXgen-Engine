@@ -78,7 +78,7 @@ def apply_all(
             else:
                 if result:
                     actions.append(result)
-                    node_spawned_hook = node_spawned_hook or reminders.enabled
+                    node_spawned_hook = node_spawned_hook or reminders.deployed
 
     if node_spawned_hook and not shutil.which("node"):
         # Every registered hook above spawns `node`: without it on the

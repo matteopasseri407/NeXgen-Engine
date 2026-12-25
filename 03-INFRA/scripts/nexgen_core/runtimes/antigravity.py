@@ -181,15 +181,15 @@ class AntigravityRuntime(Runtime):
                 "type": "command", "command": f"node {SCRIPT_NAME} antigravity stop", "timeout": HOOK_TIMEOUT_SECONDS,
             }],
         }
-        if settings.enabled and current.get(_REMINDER_KEY) != desired:
+        if settings.deployed and current.get(_REMINDER_KEY) != desired:
             updated = {**current, _REMINDER_KEY: desired}
-        elif not settings.enabled and _REMINDER_KEY in current:
+        elif not settings.deployed and _REMINDER_KEY in current:
             updated = {k: v for k, v in current.items() if k != _REMINDER_KEY}
         else:
             return f"antigravity: save reminder files updated in {adapter_dir}" if files_changed else None
         self.backup(hooks_path)
         self.atomic_write(hooks_path, json.dumps(updated, indent=2) + "\n")
-        return f"antigravity: save reminder {'registered in' if settings.enabled else 'removed from'} {hooks_path}"
+        return f"antigravity: save reminder {'registered in' if settings.deployed else 'removed from'} {hooks_path}"
 
     def reminder_dir(self, home: Path) -> Path:
         return self._hooks_path(home).parent

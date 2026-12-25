@@ -80,7 +80,7 @@ process.stdin.on("end", () => {
   let context = "";
   const texts = sidecar().texts || {};
 
-  if (name === "SessionStart") {
+  if (name === "SessionStart" && sidecar().enabled !== false) {
     const parts = [];
     // Brief only when context was actually lost (resume/after-compact) on Claude;
     // Antigravity invokes SessionStart on new sessions only, with no source/resume field.

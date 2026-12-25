@@ -149,7 +149,7 @@ server then starts inside the app is not proven without opening it.
 DeepSeek Harness carries the save reminders only in a profile where you added its optional hook bridge and the
 library the bridge imports (see [clis.md](clis.md)); the engine installs neither. There it writes one `insert` row,
 `nexgen-save-reminder`, in the profile's `cordis.patch.yml` (backed up first) and, under `$DSH_HOME/nexgen-hooks/`,
-`hooks.json`, the two reminder scripts, the briefing text and their sidecar. `save_reminders: false`, or removing the
+`hooks.json`, the two reminder scripts, the briefing text and their sidecar. `save_reminders: false` together with `worker_cleanup: false`, or removing the
 packages, takes the row and the files back at the next sync. Without the packages nothing is written, and
 `nexgen plan` says so (`[save reminders] dsh: ...`).
 
@@ -298,8 +298,8 @@ a machine whose alerts reach nobody (set `AGENT_ALERT_WEBHOOK_URL`).
     permission manifest) and no write through `vault-library` succeeded; a write to `MEMORY.md` or to `memory/*.md`
     inside an Orca bot's home counts as one. In the chat of an Orca bot the turn is never held: the sentence waits for
     the next prompt, which Claude Code alone carries. One line, `save_reminders: false` in
-    `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, takes all of them back, and `nexgen doctor` says which
-    way it is.
+    `03-INFRA/agent-universal-layer/permissions/manifest.yaml`, turns them off (the hooks themselves go
+    when `worker_cleanup: false` is there too), and `nexgen doctor` says which way it is.
   - The `Stop` reminder also writes in the engine's state directory: `save-reminder/<cli>-<session>` (how many times
     that session was reminded), `save-reminder/<cli>-<session>.pending` (the sentence waiting for the next prompt of a
     bot chat) and `unsaved-sessions/<cli>-<session>.json` (date, assistant, session id, working

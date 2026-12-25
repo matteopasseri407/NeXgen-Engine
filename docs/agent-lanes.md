@@ -38,7 +38,9 @@ It prints one `== step` line per step and ends with `OK vX.Y.Z` or `STOP <step>:
    A job nobody requires, `engine-tests-windows` among them, is reported by CI without holding the release.
    When the protection cannot be read, every check in the run counts as before.
    The `lane-guard` check is ignored here, because it rejects every push that does not come from a feature lane.
-4. **merge**: merges with a merge commit.
+4. **merge**: merges with a merge commit, with `--admin` (the ruleset of `main` refuses a plain merge) and `--match-head-commit` on the head the checks passed, only once they are green.
+   A long wait says every five minutes which checks are still missing.
+   When the pull request was merged by hand, a rerun runs this machine's smoke on the merge commit if its status is missing, only if that commit carries the tree of the checkout; otherwise it stops.
 5. **CI on main**: waits for the same required checks on the merge commit, or, when the protection cannot be read, for the whole `ci.yml` run.
    There is no second CI to wait for when the merge commit carries exactly the tree the pull request checks passed (`refs/pull/<n>/merge`): those checks are the proof.
 6. **tag**: creates the tag with `git tag -s`, signed by the key this machine's git is configured to use.

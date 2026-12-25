@@ -24,7 +24,7 @@ from nexgen_core.save_reminders import ReminderSettings, hook_texts
 
 HOOKS = REAL_VAULT / "03-INFRA" / "agent-universal-layer" / "hooks"
 ON = ReminderSettings(enabled=True, threshold=2)
-OFF = ReminderSettings(enabled=False, threshold=2)
+OFF = ReminderSettings(enabled=False, threshold=2, cleanup=False)
 NODE = shutil.which("node") or "node"
 #: Node is started without a window: a test never flashes a terminal on the person's screen.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
