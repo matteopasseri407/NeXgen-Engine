@@ -4902,4 +4902,12 @@ MESSAGES: dict[str, str] = {
     "could not remove the promoted clone ({exc}) -- safe to delete by hand: {clone}":
         "non ho potuto togliere la copia promossa ({exc}), la puoi cancellare a mano: {clone}",
     "Removed what an interrupted removal had left: {path}": "Tolto ciò che una rimozione interrotta aveva lasciato: {path}",
+    "With the gate down nothing will stop {name}. To have it stopped after {minutes} idle minutes, "
+    "run: nexgen local gate start":
+        "A portinaio spento nessuno spegnerà {name}. Per farlo spegnere dopo {minutes} minuti di inattività, "
+        "lancia: nexgen local gate start",
+    "With the gate down nothing will stop {name}, and the gate did not start it: stop it with "
+    "nexgen local stop":
+        "A portinaio spento nessuno spegnerà {name}, e non l'ha acceso il portinaio: spegnilo con "
+        "nexgen local stop",
 }

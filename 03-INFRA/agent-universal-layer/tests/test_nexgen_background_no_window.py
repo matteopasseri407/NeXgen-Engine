@@ -72,7 +72,7 @@ def started_by(monkeypatch, module, spawn, fake: list[str]) -> tuple[dict, list]
 
 @pytest.mark.parametrize("which", ["gate", "model"])
 def test_a_background_launch_through_a_venv_opens_no_window(which, tmp_path, monkeypatch):
-    monkeypatch.setenv("AGENT_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path / "home"))
     venv = tmp_path / "venv"
     subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True, timeout=120,
                    stdin=subprocess.DEVNULL, **no_window_kwargs())

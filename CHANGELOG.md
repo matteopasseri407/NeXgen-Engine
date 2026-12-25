@@ -12,6 +12,7 @@ of any engine release.
 
 ### Fixed
 
+- `nexgen local gate status` with the gate down and its model up now says nothing will stop it, and which command to run.
 - A folder ending in `.removing`, left by an interrupted removal, now goes by itself at the next round once the engine is installed again.
 - With the language set to Italian, about three hundred messages that still came out in English are now in Italian.
 - When a plan's quota cannot be read, `nexgen orca quota` now says what to do about it.
