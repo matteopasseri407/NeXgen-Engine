@@ -10,6 +10,18 @@ of any engine release.
 
 ## [Unreleased]
 
+### Updating from 4.2.0 or 4.1.x
+
+This one update is still done by the old program, which refuses to start when files are not saved. If it does, run
+these in your NeXgen folder, then `nexgen update` again:
+
+```sh
+git config user.name "Your Name"
+git config user.email "you@example.com"
+git add -A
+git commit -m "my changes"
+```
+
 ### Added
 
 - `nexgen orca quota` with no name shows each plan's pace on every long window and, when a plan will run out before it renews, prints the question to put to the person with its two commands (`question` in JSON). The answer, `--pace daily [--keep 26] [--days-off 2026-12-28]` or `--pace free`, is one per plan, shared by every agent on the computer, and lasts until the window it was tied to renews. With `daily` the check exits 1 once today's share is used (`--missing` inverts it); with no answer or `free` it behaves as before.
