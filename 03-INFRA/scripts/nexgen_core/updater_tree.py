@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from nexgen_core import updater_lock
+from nexgen_core import updater_lock, updater_rescue
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
 
@@ -61,6 +61,7 @@ def move(u, repo: Path, state_dir: Path, command: Iterable[str], to: str):
     """
     origin = u._git(repo, "rev-parse", "HEAD").stdout.strip()
     updater_lock.note(state_dir, moving_from=origin, moving_to=to)
+    updater_rescue.leave(state_dir)  # from here to the end of the move the engine may be made of two versions
     moved = u._git(repo, *command, check=False)
     for wait in u.MERGE_RETRY_SECONDS:
         if moved.returncode == 0 or not u._file_in_use(moved):
@@ -69,6 +70,8 @@ def move(u, repo: Path, state_dir: Path, command: Iterable[str], to: str):
         print(t("A program is holding a file of the engine open; trying again in {seconds}s...", seconds=f"{wait:g}"), flush=True)
         time.sleep(wait)
         moved = u._git(repo, *command, check=False)
+    if moved.returncode == 0:
+        updater_rescue.forget(state_dir)
     return moved
 
 
@@ -86,8 +89,10 @@ def settle(u, repo: Path, state_dir: Path) -> None:
     journal = updater_lock.read_journal(state_dir)
     origin = str(journal.get("moving_from") or journal.get("previous_head") or "")
     to = str(journal.get("moving_to") or journal.get("target_rev") or "")
-    if origin and to and not _finished(u, repo, origin, to):
+    # Where the spare program is still there the run died in the move itself: a file may be cut short after the branch moved.
+    if origin and to and (updater_rescue.script(state_dir).exists() or not _finished(u, repo, origin, to)):
         put_half_move_back(u, repo, origin, to)
+    updater_rescue.forget(state_dir)
     put_kept_back(u, repo, state_dir)
 
 

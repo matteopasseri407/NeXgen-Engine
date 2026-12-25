@@ -26,6 +26,8 @@ LOCK_BUSY_RETRY_SECONDS = (10.0,) * 6
 def _launch(args: Sequence[str], cwd: Path, capture: bool, no_window: dict[str, Any]) -> subprocess.Popen:
     env = {**os.environ, **update_channel.NONINTERACTIVE_ENV, git_ops_state.DURING_UPDATE_ENV: "1"}
     if args and args[0] == "git":
+        if os.name == "nt":  # its own console, never shown: closing the terminal does not stop it half way
+            no_window = {**no_window, "creationflags": subprocess.CREATE_NO_WINDOW}
         env["LANGUAGE"] = "en"  # git's own messages are matched below ("unable to unlink"), whatever the person's language
     try:
         return subprocess.Popen(

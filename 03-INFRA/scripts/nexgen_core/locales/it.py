@@ -4336,4 +4336,5 @@ MESSAGES: dict[str, str] = {
         "gpg non è installato: gli aggiornamenti arrivano lo stesso, ma nessuno controlla che siano firmati da chi fa NeXgen.",
     "Updates are stopped on this machine: the {channel} channel installs only signed versions, and gpg, which checks the signature, is not installed.":
         "Gli aggiornamenti sono fermi su questa macchina: il canale {channel} installa solo versioni firmate, e gpg, che controlla la firma, non è installato.",
+    "nexgen: an update was cut off while it replaced the program, and the program could not be put back ({reason}). Your notes are safe. Close the programs that use NeXgen, or restart the computer, then run the same command again.": "nexgen: un aggiornamento si è interrotto mentre sostituiva il programma, e il programma non è tornato a posto ({reason}). Le tue note sono al sicuro. Chiudi i programmi che usano NeXgen, o riavvia il computer, poi lancia di nuovo lo stesso comando.",
 }
