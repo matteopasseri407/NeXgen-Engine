@@ -108,7 +108,7 @@ class AntigravityRuntime(Runtime):
         adapter_dir = hooks_path.parent
 
         body_dst = adapter_dir / "nexgen-guardrail-hooks" / hook_source.name
-        body_changed = self.deploy_bytes(body_dst, hook_source.read_bytes())
+        body_changed = self.deploy_guardrail_body(body_dst, hook_source)
 
         adapter_src = engine_hooks_dir / _ADAPTER_NAME
         if not adapter_src.is_file():

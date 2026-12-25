@@ -17,6 +17,8 @@ and `nexgen doctor` says so once. Parsing must not care what shape it has.
 from __future__ import annotations
 
 import logging
+import shutil
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -27,6 +29,35 @@ from nexgen_core.runtimes import apply_all as apply_runtimes
 from nexgen_core.save_reminders import read_settings
 
 logger = logging.getLogger(__name__)
+
+_BASE_BODY_NAME = "nexgen-guardrail-base.mjs"
+_BASE_POLICY_NAME = "nexgen-guardrail-base-policy.json"
+_OVERLAY_NAME = "nexgen-guardrail-base-overlay.json"
+
+
+def _resolve_inside_permissions(manifest_path: Path, value: str, label: str) -> tuple[Path | None, str | None]:
+    candidate = (manifest_path.parent / value).resolve()
+    try:
+        is_inside = candidate.is_relative_to(manifest_path.parent.resolve())
+    except (OSError, ValueError):
+        is_inside = False
+    if not is_inside:
+        return None, WARN + t(
+            "The guardrail refused {name}: it points outside permissions/. Move it inside permissions/, then run 'nexgen sync'.",
+            name=label,
+        )
+    from nexgen_core.runtimes.base import Runtime
+
+    if not Runtime._is_safe_hook_filename(Path(value).name):
+        return None, WARN + t("runtime-permissions: {name} has an unsafe hook filename, guardrail rejected", name=label)
+    if not candidate.is_file():
+        return None, WARN + t("runtime-permissions: guardrail body missing ({path})", path=candidate)
+    return candidate, None
+
+
+def _base_body(engine_hooks_dir: Path) -> Path | None:
+    candidate = engine_hooks_dir / _BASE_BODY_NAME
+    return candidate if candidate.is_file() else None
 
 
 def guardrail_body(vault_data: Path) -> tuple[Path | None, list[str]]:
@@ -55,28 +86,50 @@ def guardrail_body(vault_data: Path) -> tuple[Path | None, list[str]]:
     for spec in raw.get("hooks") or []:
         if not isinstance(spec, dict) or not isinstance(spec.get("file"), str):
             continue
-        candidate = (manifest_path.parent / spec["file"]).resolve()
-        try:
-            parent_resolved = manifest_path.parent.resolve()
-            is_inside = candidate.is_relative_to(parent_resolved)
-        except (OSError, ValueError):
-            is_inside = False
-        if not is_inside:
-            name = spec.get("name", spec["file"])
-            return None, [WARN + t(
-                "The guardrail refused {name}: it points outside permissions/. Move it inside permissions/, then run 'nexgen sync'.",
-                name=name,
-            )]
-        from nexgen_core.runtimes.base import Runtime
-
-        hook_name = Path(spec["file"]).name
-        if not Runtime._is_safe_hook_filename(hook_name):
-            name = spec.get("name", spec["file"])
-            return None, [WARN + t("runtime-permissions: {name} has an unsafe hook filename, guardrail rejected", name=name)]
-        if not candidate.is_file():
-            return None, [WARN + t("runtime-permissions: guardrail body missing ({path})", path=candidate)]
+        candidate, refusal = _resolve_inside_permissions(manifest_path, spec["file"], spec.get("name", spec["file"]))
+        if refusal:
+            return None, [refusal]
         return candidate, []
     return None, []
+
+
+def _overlay_from_manifest(vault_data: Path) -> tuple[Path | None, list[str]]:
+    """Private overlay data file that widens or restricts the public base policy.
+
+    Declared in the same manifest as `policy_overlay: <file>`. When present and no
+    private hook body is declared, the engine installs the public base body and deploys
+    this overlay next to it so the base body can merge it.
+    """
+    manifest_path = vault_data / "03-INFRA" / "agent-universal-layer" / "permissions" / "manifest.yaml"
+    if not manifest_path.is_file():
+        return None, []
+    try:
+        raw = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None, []
+    if not isinstance(raw, dict):
+        return None, []
+    overlay = raw.get("policy_overlay")
+    if not isinstance(overlay, str) or not overlay.strip():
+        return None, []
+    candidate, refusal = _resolve_inside_permissions(manifest_path, overlay, "policy_overlay")
+    if refusal:
+        return None, [refusal]
+    return candidate, []
+
+
+def _staged_base_with_overlay(engine_hooks_dir: Path, overlay: Path) -> Path | None:
+    """A temp staging dir containing the base body, its policy data, and the private overlay."""
+    base = _base_body(engine_hooks_dir)
+    if base is None:
+        return None
+    staging = Path(tempfile.mkdtemp(prefix="nexgen-guardrail-"))
+    shutil.copy2(base, staging / base.name)
+    policy = engine_hooks_dir / _BASE_POLICY_NAME
+    if policy.is_file():
+        shutil.copy2(policy, staging / policy.name)
+    shutil.copy2(overlay, staging / _OVERLAY_NAME)
+    return staging / base.name
 
 
 def apply_runtime_permissions(runner) -> list[str]:
@@ -88,14 +141,33 @@ def apply_runtime_permissions(runner) -> list[str]:
     engine_hooks_dir = runner.engine_root / "agent-universal-layer" / "hooks"
     body, refusals = guardrail_body(runner.vault_data)
     reminders = read_settings(runner.vault_data)
-    if refusals or body is None:
-        # No declared guardrail body, so no guardrail to install: the save reminders do not depend
-        # on one, and the retired-registration cleanup runs inside each adapter's own install step.
-        return refusals or apply_runtimes(home=runner.home, engine_hooks_dir=engine_hooks_dir, reminders=reminders)
+    if refusals:
+        return refusals
+    if body is not None:
+        # Private policy body declared: keep existing behavior exactly.
+        return apply_runtimes(
+            home=runner.home,
+            engine_hooks_dir=engine_hooks_dir,
+            guardrail_source=body,
+            reminders=reminders,
+        )
 
-    return apply_runtimes(
-        home=runner.home,
-        engine_hooks_dir=engine_hooks_dir,
-        guardrail_source=body,
-        reminders=reminders,
-    )
+    overlay, overlay_refusals = _overlay_from_manifest(runner.vault_data)
+    if overlay_refusals:
+        return overlay_refusals
+
+    source = _staged_base_with_overlay(engine_hooks_dir, overlay) if overlay is not None else _base_body(engine_hooks_dir)
+    if source is None:
+        # No private policy and no public base body in this engine: only reminders/cleanup.
+        return apply_runtimes(home=runner.home, engine_hooks_dir=engine_hooks_dir, reminders=reminders)
+
+    try:
+        return apply_runtimes(
+            home=runner.home,
+            engine_hooks_dir=engine_hooks_dir,
+            guardrail_source=source,
+            reminders=reminders,
+        )
+    finally:
+        if overlay is not None:
+            shutil.rmtree(source.parent, ignore_errors=True)
