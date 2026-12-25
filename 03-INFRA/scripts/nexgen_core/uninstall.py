@@ -34,7 +34,7 @@ STATE_NAMES = (
     "agent-guard-liveness", "agent-healthcheck.state", "agent-sync.lock", "deploy-backups", "deps", "dreaming", "groom.lock",
     "guardrail", "installed-skill-versions.json", "lazy-mcp-audit.jsonl", "mcp-manifest.lock", "mcp-state.json",
     "mcp-trials.json", "nexgen", "nexgen-gate-memory", "nexgen-test-slots", "nexgen-update.holder.json",
-    "nexgen-update.journal.json", "nexgen-update.lock", "nightly.json", "plugins/claude", "scheduled-task-logon-attempt",
+    "nexgen-update.journal.json", "nexgen-update.lock", "nightly.json", "orca-quota.json", "plugins/claude", "scheduled-task-logon-attempt",
     "skill-target.lock", "skills-tool", "spaces-registry.lock", "start-agent-heartbeat-hidden.vbs", "sudoers",
     "start-agent-sync-hidden.vbs", "start-agent-nightly-hidden.vbs", "nexgen-update-check-hidden.vbs", "third-party-bump.lock", "unsaved-sessions",
     "update-aligned-version", "update-channel", "update-log", "update-rescue", "update-rescue.part", "update-side",

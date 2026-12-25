@@ -583,3 +583,9 @@ def test_the_daily_message_is_italian(world, capsys, monkeypatch):
     path.write_text(json.dumps(stored), encoding="utf-8")
     code, said = _run(capsys, "orca", "quota")
     assert code == 0 and "da chiedere" in said
+
+
+def test_uninstall_takes_the_quota_answers_with_it():
+    from nexgen_core import uninstall
+
+    assert "orca-quota.json" in uninstall.STATE_NAMES
