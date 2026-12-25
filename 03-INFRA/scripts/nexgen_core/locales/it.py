@@ -4111,6 +4111,54 @@ MESSAGES: dict[str, str] = {
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':
         'Il contrario: esce 0 solo se il fornitore ha finito la quota',
+    "Record the person's answer for this plan: daily to divide, free to run to the limit":
+        'Registra la risposta della persona per questo abbonamento: daily per dividere, free per arrivare in fondo',
+    '1 day left':
+        'manca 1 giorno',
+    '{days} days left':
+        'mancano {days} giorni',
+    '{provider}: {used}% of the week used, {left}. Divide what remains, about {share}% a day, or run until it is gone?':
+        "{provider}: usato {used}% della settimana, {left}. Dividere quello che resta, circa {share}% al giorno, o andare finché ce n'è?",
+    '{provider}: {used}% of the month used, {left}. Divide what remains, about {share}% a day, or run until it is gone?':
+        "{provider}: usato {used}% del mese, {left}. Dividere quello che resta, circa {share}% al giorno, o andare finché ce n'è?",
+    'Quota unknown: Orca has no reading for any plan.':
+        'Quota sconosciuta: Orca non ha letture per nessun abbonamento.',
+    'Percent kept for you, outside the daily split (default: 0)':
+        'Percentuale che resta a te, fuori dalla divisione giornaliera (predefinito: 0)',
+    'Excluded days as comma-separated ISO dates, like 2026-12-28':
+        'Giorni esclusi come date ISO separate da virgola, per esempio 2026-12-28',
+    'The quota state file could not be read; starting from the current reading.':
+        'Il file di stato della quota non si legge; si riparte dalla lettura attuale.',
+    'Quota unknown: Orca did not answer.':
+        'Quota sconosciuta: Orca non ha risposto.',
+    '{provider}: quota unknown':
+        '{provider}: quota sconosciuta',
+    '{provider}: {state}; used {numbers}; renews {renews}':
+        '{provider}: {state}; usato {numbers}; rinnovo {renews}',
+    'state to ask':
+        'stato da chiedere',
+    'state divided':
+        'stato diviso',
+    'state free':
+        'stato libero',
+    '{days} days to renewal; pace: {pace}':
+        '{days} giorni al rinnovo; passo: {pace}',
+    'too early to tell':
+        'troppo presto per dirlo',
+    'runs out before renewal':
+        'finisce prima del rinnovo',
+    'reaches renewal':
+        'arriva al rinnovo',
+    "today's cap {cap}%; {left}% left today":
+        'tetto di oggi {cap}%; resta {left}% oggi',
+    'today is an excluded day':
+        'oggi è un giorno escluso',
+    '{provider}: today is an excluded day.':
+        '{provider}: oggi è un giorno escluso.',
+    '{provider}: the share for today is over: {cap}%, used {used}%; tomorrow it reaches {tomorrow}%.':
+        '{provider}: la parte di oggi è finita: {cap}%, usato {used}%; domani si arriva al {tomorrow}%.',
+    'Day off must be a date like 2026-12-28: {value}':
+        'Un giorno escluso deve essere una data come 2026-12-28: {value}',
     '{where}: only {allowed} are understood':
         '{where}: si capiscono solo {allowed}',
     "{where}: 'agent' and 'model' must each be one id, without spaces":

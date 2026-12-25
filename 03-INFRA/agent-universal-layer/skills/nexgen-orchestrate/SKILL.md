@@ -13,8 +13,9 @@ beside the MCP manifest, and "Model team" in `99-INDEX/USER-PROFILE.md`.
    asking another bot never replaces a tool that answers alone. Match the task to the model, do not "fail up".
 2. **Automations and bots.** A recurring round starts behind a check with no model and wakes one only when it finds
    something. Bots wake on events, not on a loop.
-3. **Before a worker.** Name its model, read the quota (`nexgen orca quota <agent>`) and leave a lane at its limit
-   alone. One heavy worker at a time; light ones at most 4 per computer.
+3. **Before a worker** or long job, name its model and read `nexgen orca quota`; leave a lane at its limit alone. If
+   it prints a question, ask the person once and record the answer with its command; unattended, never ask
+   (`docs/team.md`).
 4. **Sensitive data.** Secrets never reach an external model. Finances, identity documents and mail go only to a
    trusted paid provider or a local model, never to a free model that trains on content, with no reserve on an
    untrusted lane: skip the run instead.
