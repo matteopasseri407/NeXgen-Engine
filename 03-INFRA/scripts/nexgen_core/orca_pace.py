@@ -18,6 +18,8 @@ STATE_NAME = "orca-quota.json"
 LONG = ("weekly", "monthly")
 #: Below this many days of a window, its average pace says nothing yet.
 TOO_EARLY_DAYS = 0.5
+#: A service may work the renewal date out again at every reading: this close, it is the same window.
+SAME_WINDOW = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -136,6 +138,20 @@ def _stamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
+def _date(stamp: object) -> datetime | None:
+    """A date this module wrote in the state file."""
+    try:
+        return datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):  # nexgen: allow reason="an unreadable date in the state file matches no window"
+        return None
+
+
+def _same_window(stamp: object, reset: datetime) -> bool:
+    """Whether a remembered renewal date and the one read now belong to one window."""
+    remembered = _date(stamp)
+    return remembered is not None and abs(reset - remembered) < SAME_WINDOW
+
+
 def _tie(entry: dict, windows: dict, now: datetime) -> bool:
     """Tie an answer to the window that is tightest now: it lives until that one renews."""
     name = tightest(windows, now, entry["keep"], entry["days_off"])
@@ -153,12 +169,11 @@ def record(state: dict, provider: str, mode: str, keep: float, days_off: list, w
 
 def _renewed(entry: dict, windows: dict, now: datetime) -> bool:
     """Its date has passed, or Orca now shows another one; a missing reading proves neither."""
-    try:
-        due = datetime.fromisoformat(entry["resets_at"])
-    except (TypeError, ValueError):
+    due = _date(entry.get("resets_at"))
+    if due is None or to_local(due) <= now:
         return True
     reset = (windows.get(entry["window"]) or {}).get("resets")
-    return to_local(due) <= now or (reset is not None and _stamp(reset) != entry["resets_at"])
+    return reset is not None and not _same_window(entry["resets_at"], reset)
 
 
 def expire(state: dict, plans: dict | None, now: datetime) -> bool:
@@ -182,9 +197,8 @@ def open_day(entry: dict, windows: dict, now: datetime) -> bool:
         entry.update(day=today, windows={})
     memory = entry.setdefault("windows", {})
     for name, info in long_windows(windows, now).items():
-        stamp = _stamp(info["resets"])
-        if (memory.get(name) or {}).get("resets_at") != stamp:
-            memory[name] = {"start": info["used"], "resets_at": stamp}
+        if not _same_window((memory.get(name) or {}).get("resets_at"), info["resets"]):
+            memory[name] = {"start": info["used"], "resets_at": _stamp(info["resets"])}
             changed = True
     return changed
 

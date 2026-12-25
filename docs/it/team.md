@@ -150,7 +150,7 @@ compare nel testo e nel JSON resta `known: false`.
 
 La risposta si registra con `nexgen orca quota <agente> --pace daily [--keep 26] [--days-off 2026-12-28]` oppure
 `--pace free`. È una per piano, condivisa da tutti gli agenti del computer, e dura finché non si rinnova la finestra
-che era più stretta quando è stata data; le risposte degli altri piani restano. `daily` divide la quota sui giorni di
+che era più stretta quando è stata data (una data che si sposta di meno di un'ora è lo stesso rinnovo); le risposte degli altri piani restano. `daily` divide la quota sui giorni di
 calendario che restano: la parte di oggi è `inizio + (100 - keep - inizio) / giorni`, dove `inizio` è la prima
 lettura del giorno e `keep` è ciò che resta a te. `--days-off` esclude le date future. La finestra di sessione non si
 divide, il tetto non supera mai `--below` e, finita la parte di oggi, il controllo esce 1 (0 con `--missing`), così
@@ -158,9 +158,9 @@ parte la riserva. Con `da chiedere` o `libero` testo e codice di uscita del cont
 risposte stanno in `orca-quota.json` nella cartella di stato del motore; se è rovinato il controllo lo dice e
 riparte.
 
-Per un agente: prima di un worker o di un lavoro lungo si legge il quadro. Si domanda quando `ask` è vero, o quando
-partono più worker insieme e il piano è ancora `da chiedere`; se la persona l'ha già detto, si registra senza
-domandare. Automazioni e worker senza nessuno in chat non domandano mai. Si nomina il modello del worker, si lascia
+Per un agente: prima di un worker o di un lavoro lungo si legge il quadro. Se stampa una domanda, la si fa alla
+persona una volta sola e si registra la risposta; se la persona l'ha già detto, si registra senza domandare.
+Automazioni e worker senza nessuno in chat non domandano mai. Si nomina il modello del worker, si lascia
 stare una corsia al limite, un solo worker pesante alla volta e al massimo 4 leggeri per computer. Un worker già
 partito non si ferma.
 

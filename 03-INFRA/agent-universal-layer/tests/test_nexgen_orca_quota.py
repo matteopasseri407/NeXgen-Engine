@@ -320,6 +320,17 @@ def test_an_answer_outlives_a_reading_that_is_missing_for_a_moment(world, capsys
     assert _quota_json(capsys, "claude")[1]["state"] == "daily"
 
 
+@pytest.mark.parametrize("moved", ["2026-12-29T01:00:02Z", "2026-12-29T00:59:58Z"])
+def test_a_reset_that_moves_by_seconds_is_not_a_renewal(world, capsys, monkeypatch, moved):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plan(weekly=_window(34)))
+    assert _run(capsys, "orca", "quota", "claude", "--pace", "daily")[0] == 0
+    assert _quota_json(capsys, "claude")[1]["daily"]["start"] == 34.0
+    world.set(limits=_plan(weekly=_window(40, moved)))
+    code, answer = _quota_json(capsys, "claude")
+    assert code == 0 and answer["state"] == "daily" and answer["daily"]["start"] == 34.0
+
+
 def _empties_by_the_month():
     return _plans(opencodeGo={"weekly": _window(38),
                               "monthly": _window(62, "2027-01-14T01:00:00Z", 44640)})
