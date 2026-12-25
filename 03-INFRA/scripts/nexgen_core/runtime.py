@@ -262,7 +262,9 @@ def ensure_runtime(
         return RuntimeResult(False, "already provisioned")
 
     uv = uv_executable()
-    if not python.exists():
+    # No stamp: a build or a removal was cut, and pip would call a package installed whose files are gone.
+    cut = not (runtime_dir / STAMP_NAME).is_file() and not Path(sys.prefix).is_relative_to(runtime_dir)
+    if cut or not python.exists():
         _create_runtime(uv, base_python, runtime_dir, run=run, log=log)
     # A stamp from an older provisioning must not vouch for a half-rebuilt environment.
     (runtime_dir / STAMP_NAME).unlink(missing_ok=True)

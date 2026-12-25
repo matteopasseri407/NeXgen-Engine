@@ -10,6 +10,18 @@ of any engine release.
 
 ## [Unreleased]
 
+### Updating from 4.2.0 or 4.1.x
+
+This one update is still done by the old program, which refuses to start when files are not saved. If it does, run
+these in your NeXgen folder, then `nexgen update` again:
+
+```sh
+git config user.name "Your Name"
+git config user.email "you@example.com"
+git add -A
+git commit -m "my changes"
+```
+
 ### Added
 
 - `nexgen orca quota` with no name shows each plan's pace on every long window and, when a plan will run out before it renews, prints the question to put to the person with its two commands (`question` in JSON). The answer, `--pace daily [--keep 26] [--days-off 2026-12-28]` or `--pace free`, is one per plan, shared by every agent on the computer, and lasts until the window it was tied to renews. With `daily` the check exits 1 once today's share is used (`--missing` inverts it); with no answer or `free` it behaves as before.
@@ -22,6 +34,8 @@ of any engine release.
 
 ### Fixed
 
+- Installing again after `nexgen uninstall`, or on a second computer with the same Vault, sets the memory up: a filled profile in the Vault no longer counts as a memory on this computer. `nexgen doctor` lists a memory that is not set up as a thing to fix, with its command.
+- An engine environment that was cut while being built or removed is built again from nothing, instead of stopping on a library it cannot import.
 - On Windows, `nexgen`, the scheduled check, the local gate and the module commands work when the user folder has an
   accent: launchers no longer spell that folder, and scripts and Task Scheduler answers are read in Windows' own encoding.
 - On a computer without Node.js the save reminders are no longer registered (they could not start and failed on every turn); a sync takes back the ones left behind, and `nexgen doctor` says so instead of reporting them as fine.

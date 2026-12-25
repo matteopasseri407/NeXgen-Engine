@@ -14,6 +14,10 @@ from nexgen_core.i18n import t
 from nexgen_core.memory import local, machine_env, record, summary
 
 
+#: What gives a computer with no memory one, asking nothing.
+SETUP_COMMAND = "nexgen init --memory local --yes"
+
+
 @dataclass
 class Status:
     memory: record.Memory
@@ -24,7 +28,7 @@ class Status:
         """The one line a person reads."""
         head = t("Memory: {form}.", form=summary.form_name(self.memory.form))
         if self.memory.form == record.NONE:
-            return head + " " + t("Set it up with: {command}", command="nexgen init --memory local")
+            return head + " " + t("Set it up with: {command}", command=SETUP_COMMAND)
         if not self.missing:
             return head + " " + t("Complete.")
         return head + " " + t("To complete it: {steps}",

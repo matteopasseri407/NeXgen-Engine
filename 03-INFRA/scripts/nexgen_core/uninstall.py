@@ -18,7 +18,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from nexgen_core import files, guard_instructions, openclaw_instructions, paths, retired_nightly_schedule
+from nexgen_core import file_modes, files, guard_instructions, openclaw_instructions, paths, retired_nightly_schedule
 from nexgen_core import retired_update_check, scheduler, scheduler_startup, shims, worker_trace
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc, set_jsonc_top_level_value
@@ -26,7 +26,6 @@ from nexgen_core.mcp_render import load_json_object
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.scheduler_templates import WINDOWS_TASKS
 from nexgen_core.skill_backups import is_link
-from nexgen_local import gate_startup
 
 #: Everything the engine names inside the state folder, which is shared with other programs. A test reads every
 #: `state_dir / name` in the engine against this list, so a new one cannot be forgotten.
@@ -97,6 +96,8 @@ class Removal:
 
     def schedule(self) -> None:
         """Everything that starts the engine by itself, in this version or an older one."""
+        from nexgen_local import gate_startup  # asks for the engine's libraries, which a cut removal no longer has
+
         units = self.home / ".config" / "systemd" / "user"
         notice = [p for p in retired_update_check._candidates(self.home)
                   if p.is_file() and retired_update_check._carries_signs(p)]
@@ -291,6 +292,8 @@ class Removal:
                 self.drop(source)
             elif after is not None:
                 self.write(path, after.encode("utf-8"))
+        if self.apply:
+            file_modes.give_back(list(dict.fromkeys(configs)), self.home)
 
     def skills(self) -> None:
         """Views that are links into the library or copies of it, then the library the engine materialized."""
@@ -315,6 +318,29 @@ class Removal:
         self.drop(mat.active_dir / "INDEX.md")
         self.drop(self.home / ".agents" / "cache" / "github-skills")
 
+    def environment(self) -> None:
+        """The engine's Python environment: renamed first, so a cut removal never leaves half of one in place."""
+        folder, aside = _environment_folders(self.home)
+        self.drop(aside)  # what an earlier cut left
+        if not folder.exists():
+            return
+        self.drop(folder / "runtime" / ".provisioned")  # whatever is cut from here on is rebuilt, never trusted
+        running = paths.is_inside(Path(sys.prefix), folder) and sys.platform == "win32"
+        if running and self.apply:
+            # Windows holds the files of the Python that runs this: the base one removes them once we are gone.
+            self.done.append(str(folder))
+            code = "import shutil,sys,time\nfor _ in range(60):\n time.sleep(1); shutil.rmtree(sys.argv[1], True)"
+            subprocess.Popen([sys._base_executable, "-I", "-c", code, str(folder)], **no_window_kwargs())
+            return
+        if self.apply:
+            try:
+                os.replace(folder, aside)
+            except OSError:  # nexgen: allow reason="in use (Windows): it is removed where it is, which drop reports"
+                aside = folder
+        else:
+            aside = folder
+        self.drop(aside)
+
     def engine_itself(self) -> None:
         """State, the engine's Python environment, its installed copy and the commands, which go last."""
         state = paths.resolve_state_dir(self.home)
@@ -327,15 +353,7 @@ class Removal:
         for path in conf.glob("*.conf") if conf.is_dir() else []:
             if path.read_text(encoding="utf-8", errors="replace").startswith("# Written by 'nexgen init'."):
                 self.drop(path)
-        runtime = paths.resolve_runtime_dir(self.home).parent
-        if paths.is_inside(Path(sys.prefix), runtime) and sys.platform == "win32" and self.apply:
-            # Windows holds the files of the Python that runs this: the base one removes them once we are gone.
-            self.done.append(str(runtime))
-            code = "import shutil,sys,time\nfor _ in range(60):\n time.sleep(1); shutil.rmtree(sys.argv[1], True)"
-            subprocess.Popen([sys._base_executable, "-I", "-c", code, str(runtime)], **no_window_kwargs())
-        else:
-            self.drop(runtime / "runtime" / ".provisioned")  # an interrupted run: the launchers use another Python
-            self.drop(runtime)
+        self.environment()
         clone = self.home / paths.ENGINE_DIRNAME
         if (clone / ".git").is_dir() and not paths.is_inside(self.vault, clone):
             changed = [line for line in _git(clone, "status", "--porcelain", "--ignored") if "__pycache__" not in line]
@@ -352,6 +370,26 @@ class Removal:
                 self.drop(launcher)
         if unsaved := _git(self.vault, "status", "--porcelain"):
             self.kept.append(t("{path}: {count} file(s) not committed, left as they are", path=self.vault, count=len(unsaved)))
+
+
+def _environment_folders(home: Path) -> tuple[Path, Path]:
+    """Where the engine's environment is, and the name it takes while it is being removed."""
+    folder = paths.resolve_runtime_dir(home).parent
+    return folder, folder.with_name(folder.name + ".removing")
+
+
+def cut_short(home: Path | None = None) -> bool:
+    """Whether a removal was cut while taking the environment away: everything before it was already done."""
+    folder, aside = _environment_folders(paths.resolve_home(home))
+    return aside.is_dir() and not folder.exists()
+
+
+def finish(argv: list[str]) -> int:
+    """`nexgen uninstall` on a computer whose environment is already gone: no third-party library is needed."""
+    parser = argparse.ArgumentParser(prog="nexgen")
+    register(parser.add_subparsers())
+    args = parser.parse_args(["uninstall", *argv])
+    return args.func(args)
 
 
 def _git(folder: Path, *args: str) -> list[str]:
@@ -414,8 +452,9 @@ def _comments(path: Path) -> set[str]:
 def run(home: Path | None = None, apply: bool = False) -> Removal:
     """The whole removal, in the order that keeps each step's evidence in place for the next."""
     removal = Removal(paths.resolve_home(home), apply)
-    for step in (removal.schedule, removal.connectors, removal.hook_entries, removal.pointers, removal.settle,
-                 removal.hook_files, removal.skills, removal.engine_itself):
+    steps = (removal.schedule, removal.connectors, removal.hook_entries, removal.pointers, removal.settle,
+             removal.hook_files, removal.skills, removal.engine_itself)
+    for step in steps[-1:] if cut_short(removal.home) else steps:
         step()
     return removal
 

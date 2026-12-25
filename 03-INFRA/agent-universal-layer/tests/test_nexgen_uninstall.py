@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -87,7 +88,8 @@ def _snapshot(home: Path) -> dict[str, object]:
         if name.split("/")[0] in ("KnowledgeVault", "tmp") or name.startswith("AppData/Local/Microsoft") \
                 or name == "AppData/Local" and all(p.name == "Microsoft" for p in path.iterdir()):  # Windows makes it
             continue
-        seen[name] = "link" if path.is_symlink() else "folder" if path.is_dir() else path.read_bytes()
+        seen[name] = "link" if path.is_symlink() else "folder" if path.is_dir() \
+            else (stat.S_IMODE(path.stat().st_mode) if os.name != "nt" else 0, path.read_bytes())
     return seen
 
 
@@ -115,7 +117,9 @@ def _install(base: Path, profile: str, own: dict[str, str]):
                LOCALAPPDATA=str(home / "AppData" / "Local"), NEXGEN_DISABLE_HOST_MUTATIONS="1",
                GIT_CONFIG_GLOBAL=str(home / ".gitconfig"),
                AGENT_ENGINE_ROOT=str(vault / "03-INFRA"), PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1",
-               PYTHONPATH=str(vault / "03-INFRA" / "scripts"), PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
+               PYTHONPATH=str(vault / "03-INFRA" / "scripts"),
+               # The launcher takes `python` from PATH: it has to be the one that installed, which has the libraries.
+               PATH=os.pathsep.join((str(bin_dir), str(Path(sys.executable).parent), os.environ["PATH"])))
     for command in (["git", "init", "-q", "-b", "main"], ["git", "add", "-A"], ["git", "commit", "-qm", "template"]):
         done = subprocess.run(command, cwd=vault, env=env, capture_output=True, text=True, **no_window_kwargs())
         assert done.returncode == 0, done.stderr[-2000:]
@@ -207,6 +211,65 @@ def test_an_interrupted_uninstall_is_finished_by_running_it_again(tmp_path, monk
 
     assert runs > 10
     assert _difference(before, _snapshot(home)) == {}
+
+
+#: A Python with none of the engine's libraries, as a clean Ubuntu has: run the command line in it.
+BARE = """
+import runpy, sys
+for name in ("yaml", "mcp", "filelock", "tomlkit", "anyio", "pydantic"):
+    sys.modules[name] = None
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def _environment(home: Path) -> Path:
+    folder = home / ".local" / "share" / "nexgen-engine"
+    for name in ("runtime/.provisioned", "runtime/lib/one.py", "runtime/lib/two.py"):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text("x", encoding="utf-8")
+    return folder
+
+
+def test_an_uninstall_killed_while_removing_the_environment_is_finished_by_the_same_command(tmp_path, monkeypatch):
+    _alone(monkeypatch)
+    home = tmp_path / "home"
+    folder = _environment(home)
+
+    def killed(path):
+        next(path.rglob("one.py")).unlink()
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(uninstall.worker_trace, "remove", killed)
+        with pytest.raises(KeyboardInterrupt):
+            uninstall.Removal(home, apply=True).engine_itself()
+
+    assert not folder.exists()  # half an environment is never left where the launchers and the installer look
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AGENT", "XDG", "NEXGEN", "KNOWLEDGE"))}
+    env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home / "roaming"), NEXGEN_DISABLE_HOST_MUTATIONS="1",
+               PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
+
+    _run(env, "-c", BARE, str(SCRIPTS_DIR / "nexgen_core" / "cli" / "__init__.py"), "uninstall", "--yes")
+
+    assert list((home / ".local").rglob("*")) == []
+
+
+def test_an_environment_that_cannot_be_renamed_is_removed_where_it_is(tmp_path, monkeypatch):
+    _alone(monkeypatch)
+    folder = _environment(tmp_path / "home")
+    real = os.replace
+
+    def in_use(source, target):
+        if Path(source) == folder:
+            raise PermissionError("in use")
+        real(source, target)
+
+    monkeypatch.setattr(uninstall.os, "replace", in_use)
+
+    uninstall.Removal(tmp_path / "home", apply=True).engine_itself()
+
+    assert not folder.exists()
 
 
 def test_a_safety_copy_holding_something_the_file_no_longer_has_stays(tmp_path):
