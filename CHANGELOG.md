@@ -10,6 +10,12 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-25
+
+### Changed
+
+- Installing, updating, removing and installing again were tried from nothing on clean Windows and Linux computers, power cuts included: notes and settings were never lost.
+
 ### Updating from 4.2.0 or 4.1.x
 
 This one update is still done by the old program, which refuses to start when files are not saved. If it does, run
