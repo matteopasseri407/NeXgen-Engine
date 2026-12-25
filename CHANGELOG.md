@@ -19,6 +19,7 @@ of any engine release.
 - Worker cleanup on Linux: the program that waits for the delivery moves to a `systemd` scope of its own, so closing the worker's terminal no longer ends it. Without `systemd-run` it works as before.
 - Each user has their own folder for workers (`nexgen-<uid>`), so a second user no longer gets `Permission denied`; folders under the old shared name are removed by their owner, and a folder that vanishes during the sweep no longer stops it.
 - OpenCode workers: from the agent's first shell command, temporary files go into the worker's folder. A file written to `/tmp` by naming that path is still not removed. Not yet tried on a live OpenCode.
+- `release ship` merges with `--admin --match-head-commit`, after the checks are green on that head; after a merge done by hand, a rerun proves the merge commit on this machine (same tree only) instead of waiting forever, and a long wait names the missing checks.
 
 ## [4.2.0] - 2026-12-25
 

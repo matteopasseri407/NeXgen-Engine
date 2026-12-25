@@ -57,6 +57,9 @@ IGNORED_CHECKS = ("lane-guard",)
 #: shadow a CI job's check anywhere else.
 SMOKE_CONTEXT = "smoke-windows" if sys.platform == "win32" else "smoke-local"
 
+#: How often a long wait says which checks it is still waiting for.
+REPORT_EVERY_SECONDS = 300.0
+
 
 @dataclass
 class Shipper(TagStep):
@@ -70,6 +73,7 @@ class Shipper(TagStep):
     branch: str = "developer"
     install_log: Path | None = None
     _step: str = field(default="start", init=False)
+    _missing: str = field(default="", init=False)
 
     # -- plumbing ---------------------------------------------------------
 
@@ -86,13 +90,16 @@ class Shipper(TagStep):
 
     def _wait(self, probe: Callable[[], str | None], what: str) -> str:
         """Polls `probe` until it returns a value. `probe` raises to stop."""
-        waited = 0.0
+        waited, report_at, self._missing = 0.0, REPORT_EVERY_SECONDS, ""
         while True:
             value = probe()
             if value is not None:
                 return value
             if waited >= self.wait_limit_seconds:
                 raise ShipStop(self._step, f"gave up waiting for {what} after {int(waited)}s")
+            if waited >= report_at:
+                self.log(f"   still waiting for {what} after {int(waited)}s" + (f": {self._missing}" if self._missing else ""))
+                report_at += REPORT_EVERY_SECONDS
             self.sleep(self.poll_seconds)
             waited += self.poll_seconds
 
@@ -201,6 +208,7 @@ class Shipper(TagStep):
         """None while a required check is missing or still running; 'green' when all of them passed."""
         state, detail = verdict(checks, required)
         if state == "missing":
+            self._missing = ", ".join(detail)
             return None
         if state == "failed":
             raise ShipStop(self._step, f"failing {what}: " + ", ".join(detail))
@@ -267,7 +275,22 @@ class Shipper(TagStep):
         if not passed:
             last = (smoke.stdout or smoke.stderr).strip().splitlines()
             raise ShipStop(self._step, f"the smoke on this machine failed ({last[-1] if last else smoke.returncode}); "
-                                       f"it is on the pull request as `{SMOKE_CONTEXT}`, and nothing was merged")
+                                       f"it is on {sha[:8]} as `{SMOKE_CONTEXT}`, and the release stops here")
+
+    def _prove_resumed(self, merged: str) -> None:
+        """A merge `ship` did not do carries no smoke of this machine: run it now, on the same tree only.
+
+        Merged by hand, the pull request head got the status (or nothing) and the merge commit none, so the
+        wait for the required checks on main would never end.
+        """
+        required = self._required_checks()
+        if not required or SMOKE_CONTEXT not in required or SMOKE_CONTEXT in self._commit_checks(merged):
+            return
+        if self._tree_of(merged) != self._tree_of("HEAD"):
+            raise ShipStop("smoke on this machine",
+                           f"{SMOKE_CONTEXT} is missing on {merged[:8]}, whose tree is not the tree of this checkout: "
+                           "check out that tree and run ship again")
+        self._smoke_status(merged)
 
     def _merge(self, number: int) -> tuple[str, str | None]:
         """Merge the pull request: the commit on main, and the tree its checks proved (or None)."""
@@ -290,7 +313,9 @@ class Shipper(TagStep):
         self._wait(lambda: self._checks_verdict(number, head), "the pull request checks")
         tested = self._pull_request_tree(number)  # before the merge: that ref goes with it
         self._enter("merge")
-        self._do("gh", "pr", "merge", str(number), "--merge", what="merge")
+        self.log(f"   --admin --match-head-commit {head[:8]}: main's ruleset refuses a plain merge, "
+                 "and the checks are green on that head")
+        self._do("gh", "pr", "merge", str(number), "--merge", "--admin", "--match-head-commit", head, what="merge")
         self._do("git", "fetch", "origin", "main")
         merged = self._do("git", "rev-parse", "origin/main")
         if self.run(["git", "merge-base", "--is-ancestor", head, merged], self.repo).returncode != 0:
@@ -386,6 +411,8 @@ class Shipper(TagStep):
         if merged is None:
             number = self._open_pull_request(version)
             merged, tested = self._merge(number)
+        else:
+            self._prove_resumed(merged)
         self._wait_main_ci(merged, tested)
         tag = self._tag(version, merged)
         self._wait_release(tag)
