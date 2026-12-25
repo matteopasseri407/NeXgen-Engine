@@ -66,8 +66,13 @@ def launcher_path(target: Path, folder: Path) -> str:
     """
     try:
         return "%~dp0" + os.path.relpath(target, folder)
-    except ValueError:  # another drive: there is no way from here to there, and no person's folder in it
-        return str(target)
+    except ValueError:  # nexgen: allow reason="another drive: there is no relative way, the next lines find one"
+        pass
+    if not str(target).isascii():  # cmd.exe expands a variable itself, so the characters are never read from the file
+        for name in ("AGENT_STATE_DIR", "XDG_STATE_HOME", "USERPROFILE"):
+            if (base := os.environ.get(name)) and Path(target).is_relative_to(base):
+                return f"%{name}%{os.sep}{Path(target).relative_to(base)}"
+    return str(target)
 
 
 def vbs_literal(text: str) -> str:

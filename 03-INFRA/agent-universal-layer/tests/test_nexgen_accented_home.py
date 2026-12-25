@@ -8,15 +8,18 @@ the engine wrote the way Windows starts it.
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import string
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 import test_nexgen_uninstall as sandbox
+import test_nexgen_update_interrupted as interrupted
 
-from nexgen_core import scheduler
+from nexgen_core import scheduler, shims, updater_rescue
 from nexgen_core.module_install import shim_path
 from nexgen_core.processes import no_window_kwargs
 from nexgen_local import gate_startup
@@ -55,6 +58,54 @@ def test_install_status_hook_task_wrapper_and_uninstall_work_under_an_accented_n
 
     sandbox._run_installed(home, env, "uninstall", "--yes")
     assert sandbox._difference(before, sandbox._snapshot(home)) == {}
+
+
+@pytest.fixture
+def other_disk(tmp_path):
+    """A second drive letter over a temporary folder, removed afterwards: no real second disk is needed."""
+    letter = next(c for c in reversed(string.ascii_uppercase) if not os.path.exists(f"{c}:\\"))
+    (tmp_path / "disk").mkdir()
+    subprocess.run(["subst", f"{letter}:", str(tmp_path / "disk")], check=True, **no_window_kwargs())
+    try:
+        yield Path(f"{letter}:\\")
+    finally:
+        subprocess.run(["subst", f"{letter}:", "/D"], check=False, **no_window_kwargs())
+
+
+@pytest.mark.xdist_group("serial")
+@pytest.mark.skipif(sys.platform != "win32", reason=WHY)
+def test_after_a_killed_update_the_command_repairs_from_a_state_folder_on_another_disk(tmp_path, monkeypatch, other_disk):
+    home = tmp_path / NAME
+    home.mkdir()
+    plain = interrupted._stalling
+
+    def release(repo: Path, version: str) -> None:  # an entry that differs between versions: git rewrites it
+        with monkeypatch.context() as patch:
+            patch.setattr(interrupted, "STALLING_ENTRY", f"{interrupted.STALLING_ENTRY}# {version}\n")
+            plain(repo, version)
+
+    monkeypatch.setattr(interrupted, "_stalling", release)
+    _origin, engine = interrupted._fixture(home)
+    state, marker = other_disk / NAME / "state", tmp_path / "marker"
+    marker.mkdir()
+    usual = interrupted._env
+    monkeypatch.setattr(interrupted, "_env", lambda *a: {**usual(*a), "AGENT_STATE_DIR": str(state)})
+    monkeypatch.setenv("AGENT_STATE_DIR", str(state))
+    launchers = shims.install_shims(scripts_dir=engine / "03-INFRA" / "scripts", bin_dir=home / ".local" / "bin", home=home)
+    launcher = next(Path(item) for item in launchers if Path(item).stem == "nexgen")
+    assert launcher.read_bytes().decode("utf-8").count(NAME) == 0
+
+    interrupted._run_until_it_hangs_at("merge", engine, marker, None)
+    assert updater_rescue.script(state).exists(), "the kill left no spare copy to start from"
+    (engine / interrupted.ENTRY).write_bytes(b"")  # the power went before the disk had the file
+
+    env = {**interrupted._env(engine, None), "HOME": str(home), "USERPROFILE": str(home), "FIXTURE_MARKER_DIR": str(marker),
+           "NEXGEN_DISABLE_HOST_MUTATIONS": "1"}
+    del env["AGENT_ENGINE_ROOT"]
+    ran = _start(["cmd.exe", "/d", "/c", str(launcher), "doctor", "--summary"], env)
+
+    assert ran.returncode == 0 and "FAIL=0" in ran.stdout, ran.stdout + ran.stderr
+    assert not updater_rescue.script(state).exists()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason=WHY)
