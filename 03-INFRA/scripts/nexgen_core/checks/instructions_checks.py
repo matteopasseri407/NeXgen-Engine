@@ -16,6 +16,7 @@ import re
 import shutil
 from pathlib import Path
 
+from nexgen_core.first_run import rules_command
 from nexgen_core.guard_instructions import claude_pointer_path, is_engine_pointer
 from nexgen_core.i18n import t
 from nexgen_core.paths import canonical_instructions
@@ -119,12 +120,8 @@ def _claude_pointer_verdict(claude_file: Path, content: str, canon: Path) -> Che
             "~/.claude/CLAUDE.md holds your own instructions, so Claude Code reads those instead of "
             "the canonical AGENTS.md. The engine leaves that file alone."
         ),
-        action=t(
-            "Decide which one Claude Code should read: move your own lines elsewhere and let "
-            "'nexgen sync' write the pointer to {canon}, or keep this file and accept that "
-            "Claude Code does not load the canonical rules.",
-            canon=canon,
-        ),
+        action=t("Keep your text and add the rules after it: {command}",
+                 command=rules_command(claude_file.parent.parent, canon)),
     )
 
 

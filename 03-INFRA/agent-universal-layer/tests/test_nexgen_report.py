@@ -109,10 +109,10 @@ def test_report_warning_is_silent_for_humans():
     assert report.exit_code() == 0
     assert len(report.warnings) == 1
 
-    # Non-verbose: the end user sees no warning (the reassuring phrase is
-    # locale product text, the invariant is the warning's absence)
+    # Non-verbose: one line for the warning, its detail stays for -v
     human_out = report.format_human()
-    assert "Branch di quarantena presente" not in human_out
+    assert "Branch di quarantena presente" in human_out
+    assert "Riconcilia e rimuovi" not in human_out
     assert human_out.strip() != ""
 
     # Verbose: the warning surfaces for the AI/operator

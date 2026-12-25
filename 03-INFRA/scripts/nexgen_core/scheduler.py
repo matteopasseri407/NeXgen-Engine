@@ -16,6 +16,7 @@ Rules:
 from __future__ import annotations
 
 import hashlib
+import html
 import os
 import re
 import shutil
@@ -164,6 +165,11 @@ def _run_external(args: Sequence[str], *, timeout: int = 30) -> subprocess.Compl
     from nexgen_core.processes import no_window_kwargs
 
     try:
+        if sys.platform == "win32" and args[0] == "schtasks.exe":
+            # It answers in the console's code page: read as UTF-8, a task of an accented home was never recognised.
+            raw = subprocess.run(list(args), timeout=timeout, capture_output=True, check=False, **no_window_kwargs())
+            said = [s.decode("oem", "replace") if isinstance(s, bytes) else s for s in (raw.stdout, raw.stderr)]
+            return subprocess.CompletedProcess(raw.args, raw.returncode, *said)
         return subprocess.run(list(args), timeout=timeout, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, **no_window_kwargs())
     except subprocess.TimeoutExpired as exc:
         stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
@@ -262,7 +268,7 @@ def _scheduled_task_invokes_wrapper(task_name: str, wrapper_path: Path) -> bool:
     r = _run_external(["schtasks.exe", "/Query", "/TN", task_name, "/XML"], timeout=30)
     if r.returncode != 0:
         return False
-    return str(wrapper_path) in r.stdout and task_is_hidden(r.stdout)
+    return str(wrapper_path) in html.unescape(r.stdout) and task_is_hidden(r.stdout)
 
 
 #: The logon task 3.4.0 installed to look for updates; its wrapper now starts a

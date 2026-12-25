@@ -29,19 +29,32 @@ can read.
 
 ## Start
 
+Linux, line by line in one window:
+
 ```bash
 git clone https://github.com/matteopasseri407/NeXgen-Engine.git ~/KnowledgeVault
 cd ~/KnowledgeVault
-sh install.sh        # Windows PowerShell: .\install.ps1. It runs nexgen init, which asks about your memory.
-nexgen orca plan     # the steps that set Orca up here
+sh install.sh                          # runs nexgen init, which asks about your memory
+export PATH="$HOME/.local/bin:$PATH"   # so this window finds the new nexgen command
+nexgen orca plan                       # the steps that set Orca up here
+```
+
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/matteopasseri407/NeXgen-Engine.git "$HOME\KnowledgeVault"
+cd "$HOME\KnowledgeVault"
+.\install.ps1
+$env:Path = "$HOME\.local\bin;$env:Path"
+nexgen orca plan
 ```
 
 Then write to your bot in Orca. The bot exists only after you press **Create** on its card in Orca. `nexgen init --yes` asks nothing and keeps the memory on this computer.
 The memory can also live on your server, or be shared by a company: the three forms, and other ways to install, are in [docs/first-start.md](docs/first-start.md).
 
-On a clean Linux install, you need Git and Python 3.11 or later. The installer also needs Python's `venv` support; on Ubuntu, install it with `sudo apt install git python3 python3-venv`. `curl` is not required for the clone-and-install steps above (it is only used by the optional `uv` bootstrap command when Python is missing). Node.js/npm are optional and only needed for MCP connectors or skills installed through `npx`.
+On a clean Linux install, you need Git and Python 3.11 or later. The installer also needs Python's `venv` support; on Ubuntu, install it with `sudo apt install git python3 python3-venv`. `curl` is not required for the clone-and-install steps above (it is only used by the optional `uv` bootstrap command when Python is missing). Node.js/npm are optional: they are needed for the save reminders (without Node none is registered and `nexgen doctor` says so) and for MCP connectors or skills installed through `npx`.
 
-The installer puts commands in `~/.local/bin`. If that directory is not on `PATH`, it prints the exact line for your shell; add it to the named shell startup file and open a new shell. The installer does not edit shell files. For a computer without a screen, run Orca as a remote server with `orca-ide serve`; see [Orca's remote server guide](https://orca.dev/docs/remote-servers).
+The installer puts commands in `~/.local/bin` and does not edit shell files: the line above covers the window you are in. For new windows, add the line the installer prints to the file it names. For a computer without a screen, run Orca as a remote server with `orca-ide serve`; see [Orca's remote server guide](https://orca.dev/docs/remote-servers).
 
 ## Three things to know
 

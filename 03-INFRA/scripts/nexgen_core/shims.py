@@ -10,7 +10,6 @@ An alias isn't a copy of the logic: it's `nexgen` with some verbs already in fro
 """
 from __future__ import annotations
 
-import os
 import stat
 import sys
 from pathlib import Path
@@ -18,6 +17,7 @@ from pathlib import Path
 from nexgen_core import updater_rescue
 from nexgen_core.files import atomic_write_text
 from nexgen_core.paths import installed_as_package, resolve_home, resolve_runtime_dir, resolve_state_dir
+from nexgen_core.processes import launcher_path
 
 #: The real command.
 PRIMARY = "nexgen"
@@ -96,25 +96,27 @@ rem The engine's own environment, once provisioned and verified (see the POSIX l
 set "NEXGEN_RUNTIME={runtime}"
 if exist "%NEXGEN_RUNTIME%\\.provisioned" if exist "%NEXGEN_RUNTIME%\\Scripts\\python.exe" (
     "%NEXGEN_RUNTIME%\\Scripts\\python.exe" "%NEXGEN_ENTRY%" {prefix}%*
-    goto :nexgen_done
+    rem 'nexgen uninstall' deletes this file while it runs: end without reading it again, keeping the code.
+    (goto) 2>nul & call cmd /d /c exit /b %%errorlevel%%
 )
 where python >nul 2>&1
 if %ERRORLEVEL% equ 0 (
     python -c "import sys; sys.exit(0 if sys.version_info>=(3,11) else 1)" >nul 2>&1 && (
         python "%NEXGEN_ENTRY%" {prefix}%*
-        goto :nexgen_done
+        (goto) 2>nul & call cmd /d /c exit /b %%errorlevel%%
     )
 )
 where py >nul 2>&1
 if %ERRORLEVEL% equ 0 (
     py -3 -c "import sys; sys.exit(0 if sys.version_info>=(3,11) else 1)" >nul 2>&1 && (
         py -3 "%NEXGEN_ENTRY%" {prefix}%*
-        goto :nexgen_done
+        (goto) 2>nul & call cmd /d /c exit /b %%errorlevel%%
     )
 )
 echo NeXgen: Python 3.11 or newer is required but was not found on PATH. >&2
 echo NeXgen: install Python 3.11+ and rerun the command. >&2
 exit /b 1
+rem The label marks a launcher of this form (checks/windows_forms.py).
 :nexgen_done
 exit /b %ERRORLEVEL%
 """
@@ -126,7 +128,8 @@ def ensure_executable(path: Path) -> None:
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_dir: Path, rescue: str = "") -> str:
+def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_dir: Path, rescue: str = "",
+            folder: Path | None = None) -> str:
     note = (
         f"'{name}' is the historical name for '{PRIMARY} {' '.join(prefix)}'."
         if prefix
@@ -134,15 +137,15 @@ def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_di
     )
     prefix_str = ("".join(f'"{v}" ' for v in prefix)) if prefix else ""
     template = _WINDOWS_TEMPLATE if windows else _POSIX_TEMPLATE
-    return template.format(note=note, entry=str(entry), prefix=prefix_str, runtime=str(runtime_dir), rescue=rescue)
+    spelled = (lambda path: launcher_path(path, folder)) if windows and folder else str
+    return template.format(note=note, entry=spelled(entry), prefix=prefix_str, runtime=spelled(runtime_dir),
+                           rescue=rescue)
 
 
 def _rescue(home: Path, target_bin: Path, windows: bool) -> str:
     """Where a cut-off update leaves the spare copy of the program (`updater_rescue`)."""
     spare = updater_rescue.script(resolve_state_dir(home))
-    if windows and spare.drive == target_bin.drive:  # from the launcher's own folder: an accent in the home is misread in a .cmd
-        return "%~dp0" + os.path.relpath(spare, target_bin)
-    return str(spare)
+    return launcher_path(spare, target_bin) if windows else str(spare)
 
 
 def _is_stale_windows_ps1_shim(text: str) -> bool:
@@ -252,7 +255,7 @@ def _write_launchers(
         launcher = target_bin / f"{name}{suffix}"
         if name in PERSONAL_NAMES and launcher.exists() and not _is_engine_launcher(launcher):
             continue  # the person's own launcher for this name is theirs: it stays
-        content = _render(name, prefix, entry, windows, runtime_dir, rescue)
+        content = _render(name, prefix, entry, windows, runtime_dir, rescue, target_bin)
         _repair_launcher(launcher, content, changed)
         ensure_executable(launcher)
         installed.append(str(launcher))

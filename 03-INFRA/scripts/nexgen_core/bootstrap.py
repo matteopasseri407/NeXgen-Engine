@@ -51,6 +51,7 @@ from nexgen_core.first_run import (  # noqa: E402 - sys.path shim for cloned che
     NO_IDENTITY,
     align_now,
     commit_setup,
+    left_out,
     remaining_problems,
     seed_skill_manifest,
     write_remotes,
@@ -145,11 +146,14 @@ def preflight(check: bool = False) -> list[Finding]:
                  "(on Ubuntu this needs 'sudo apt install python3-venv')"),
     ))
 
+    if blocker := bootstrap_runtime.environment_blocker():
+        found.append(Finding("venv", False, True, blocker))
+
     # The rest is useful but not blocking: reporting it as blocking would
     # make people reinstall things they don't need.
     found.append(Finding(
         "node/npx", shutil.which("npx") is not None, False,
-        t("only needed to mount MCP connectors or skills installed via npx"),
+        t("needed for the save reminders, and for MCP connectors or skills installed via npx"),
     ))
     found.append(Finding(
         "gpg", shutil.which("gpg") is not None, False,
@@ -391,8 +395,8 @@ def _skip_questions(root: Path, c: dict[str, str], report: Report) -> None:
     note = install_launchers(root)
     if note:
         print(f"\n{c['green']}{_sym('✓', '[OK]', sys.stdout)}{c['reset']} {note}")
-    print("\n" + t("Not a terminal: the questions were skipped. "
-                   "Run 'nexgen init --yes' to use the default answers."))
+    print("\n" + t("No keyboard and no --yes: the questions were skipped and nothing was set up (memory, profile and first alignment are missing). "
+                   "Run 'sh install.sh --yes' or 'nexgen init --yes' to use the default answers."))
     report.todo = [{"id": "init", "who": "bot", "command": "nexgen init --yes",
                     "note": t("Uses the default answer to every question.")}]
 
@@ -518,7 +522,7 @@ def _print_memory_steps(plan: memory_flow.Plan | None, c: dict[str, str]) -> Non
 
 
 def _report_outcome(
-    *, aligned: bool, message: str, mode: str, c: dict[str, str], report: Report, desktop_new: list[str],
+    *, root: Path, aligned: bool, message: str, mode: str, c: dict[str, str], report: Report, desktop_new: list[str],
     plan: memory_flow.Plan | None = None,
 ) -> int:
     print(safe_text(f"\n{c['bold']}{c['cyan']}6 · " + t("Where you are") + c['reset']))
@@ -539,6 +543,8 @@ def _report_outcome(
         profile=report.profile, assistants=report.assistants, desktop_new=desktop_new, aligned=aligned,
         problems=max(count, 0), server_url=chosen.url if chosen else "")
     _print_memory_steps(plan, c)
+    missing = left_out(resolve_home(), root, report.assistants)
+    report.warnings.extend(missing)
 
     if report.ok:
         if report.warnings:
@@ -569,6 +575,8 @@ def _report_outcome(
         print(safe_text(f"    - {line}"))
     if count > 5:
         print(safe_text(f"    {c['dim']}" + t("...and {more} more: run 'nexgen doctor'.", more=count - 5) + c['reset']))
+    for line in missing:
+        print(safe_text(f"    - {line}"))
     if not aligned:
         print(safe_text("\n  " + t("The alignment stopped first: {reason}", reason=message)))
     print(safe_text("  " + t("Run 'nexgen doctor' for the whole list; most of it clears "
@@ -616,11 +624,11 @@ def _main_impl(argv: list[str] | None, report: Report) -> int:
 
     chosen = _choose_profile(root, args, desktop_new=desktop_new, c=c, report=report)
     if chosen is None:
-        return 0
+        return 0 if keyboard.present() else 2
     profile, mode, plan = chosen
     report.profile, report.services = profile, mode
     aligned, message = _apply_setup(root, profile=profile, clis=clis, c=c, report=report, plan=plan)
-    return _report_outcome(aligned=aligned, message=message, mode=mode, c=c, report=report,
+    return _report_outcome(root=root, aligned=aligned, message=message, mode=mode, c=c, report=report,
                            desktop_new=desktop_new, plan=plan)
 
 

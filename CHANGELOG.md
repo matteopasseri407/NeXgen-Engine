@@ -13,6 +13,8 @@ of any engine release.
 ### Added
 
 - `nexgen orca quota` with no name shows each plan's pace on every long window and, when a plan will run out before it renews, prints the question to put to the person with its two commands (`question` in JSON). The answer, `--pace daily [--keep 26] [--days-off 2026-12-28]` or `--pace free`, is one per plan, shared by every agent on the computer, and lasts until the window it was tied to renews. With `daily` the check exits 1 once today's share is used (`--missing` inverts it); with no answer or `free` it behaves as before.
+- `nexgen uninstall` shows what it would remove and, with `--yes`, takes back what the engine wrote on this computer;
+  notes, secrets and files you changed stay, and it says where.
 
 ### Changed
 
@@ -20,6 +22,14 @@ of any engine release.
 
 ### Fixed
 
+- On Windows, `nexgen`, the scheduled check, the local gate and the module commands work when the user folder has an
+  accent: launchers no longer spell that folder, and scripts and Task Scheduler answers are read in Windows' own encoding.
+- On a computer without Node.js the save reminders are no longer registered (they could not start and failed on every turn); a sync takes back the ones left behind, and `nexgen doctor` says so instead of reporting them as fine.
+- `install.sh --check` stops on the same things as the real install, a missing `python3-venv` included.
+- Without a keyboard and without `--yes` the installer says what is missing and exits 2 instead of 0.
+- A person who already has their own `CLAUDE.md` is told at the end that the NeXgen rules are not active there, with the command that adds them without changing their text; "Nothing else is required" is no longer printed when something is missing.
+- `nexgen doctor` prints one line for every warning it counts; the detail stays in `-v`.
+- The README's start lines work one after another in the same window, on Linux and on Windows.
 - `nexgen update` no longer refuses to start because of notes, settings or files that are not saved yet: they stay byte for byte as they were, also when the update fails or is killed. It stops only when you changed an engine file that the new version changes too, names it, and says what to do without Git.
 - An update cut off in the middle is finished by running `nexgen update --yes` again. Notes saved or written after the cut stay in the folder and in the history, and no message asks for a Git command any more. When an update has to go back, what arrived meanwhile comes along. `rollback_command` in the `--json` answer is now always `null`.
 - An update cut off in the instant it replaces the program itself no longer leaves a `nexgen` that does not start. A spare copy of the program sits in the state folder while the files move; the next `nexgen` command uses it to put the engine back, then runs.

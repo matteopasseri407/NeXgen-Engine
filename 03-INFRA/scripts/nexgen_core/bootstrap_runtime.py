@@ -23,7 +23,9 @@ from pathlib import Path
 
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_runtime_dir
-from nexgen_core.runtime import RuntimeProvisionError, ensure_runtime, missing_imports, runtime_python
+from nexgen_core.runtime import (
+    RuntimeProvisionError, _venv_remedy, ensure_runtime, missing_imports, runtime_python, uv_executable,
+)
 
 #: Set on the environment the re-executed bootstrap inherits. Without it a
 #: machine whose environment still cannot import PyYAML would provision forever.
@@ -52,6 +54,20 @@ def _engine_clone() -> Path | None:
     return clone if (clone / "pyproject.toml").is_file() else None
 
 
+def environment_blocker() -> str:
+    """Why the engine's environment cannot be built here, as its remedy; empty when nothing stands in the way.
+
+    One answer for `--check` and for the real run: they used to disagree on `python3-venv`.
+    """
+    if _engine_clone() is None or os.environ.get(REEXEC_MARKER) or (yaml_available() and not missing_imports()):
+        return ""
+    if runtime_python(resolve_runtime_dir()).is_file() or uv_executable():
+        return ""
+    if importlib.util.find_spec("venv") and importlib.util.find_spec("ensurepip"):
+        return ""
+    return _venv_remedy()
+
+
 def provision_before_prerequisites(argv: list[str], *, check: bool = False) -> int | None:
     """Builds the engine's environment and re-executes into it, or says why not.
 
@@ -66,7 +82,7 @@ def provision_before_prerequisites(argv: list[str], *, check: bool = False) -> i
     if yaml_available() and not absent:
         return None
     clone = _engine_clone()
-    if clone is None or os.environ.get(REEXEC_MARKER):
+    if clone is None or os.environ.get(REEXEC_MARKER) or environment_blocker():
         # Nothing to provision from, or we are already the re-executed run that
         # still cannot import it: the prerequisites report it, as they always did.
         return None

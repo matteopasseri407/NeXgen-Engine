@@ -182,7 +182,7 @@ def test_main_non_tty_skips_questions_and_installs_launchers(
 
         rc = bootstrap_mod.main(["--root", str(vault), "--advanced"])
         out = capsys.readouterr().out
-        assert rc == 0
+        assert rc == 2
         assert "3 commands installed" in out
         assert "questions were skipped" in out
     finally:
@@ -196,6 +196,7 @@ def test_main_guided_tty_absorbs_desktop_and_reports_ready(
 
     _isolate_fake_home(monkeypatch, tmp_path)
     i18n.set_language("en")
+    monkeypatch.setattr("nexgen_core.first_run.node_available", lambda: True)  # this PATH has no node
     try:
         vault = tmp_path / "vault-guided"
         vault.mkdir()
