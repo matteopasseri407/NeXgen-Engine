@@ -34,6 +34,7 @@ git commit -m "my changes"
 
 ### Fixed
 
+- A Claude Code just installed, with no `settings.json` yet, gets the save reminders: the engine creates the file with only its own hooks. The same for an Antigravity that ran and never changed a setting; one never started is no longer reported by `nexgen doctor`.
 - Installing again after `nexgen uninstall`, or on a second computer with the same Vault, sets the memory up: a filled profile in the Vault no longer counts as a memory on this computer. `nexgen doctor` lists a memory that is not set up as a thing to fix, with its command.
 - An engine environment that was cut while being built or removed is built again from nothing, instead of stopping on a library it cannot import.
 - On Windows, `nexgen`, the scheduled check, the local gate and the module commands work when the user folder has an

@@ -185,3 +185,48 @@ def test_the_manifest_key_is_the_one_switch_and_the_threshold_is_configurable(tm
     assert read_settings(tmp_path) == ReminderSettings()
     manifest.write_text(": not yaml : [", encoding="utf-8")
     assert read_settings(tmp_path) == ReminderSettings()
+
+
+def _never_configured(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
+    """Claude Code installed, and the person never changed a setting: there is no settings.json yet."""
+    monkeypatch.setattr("nexgen_core.runtimes.claude.shutil.which", lambda name: f"/fake/{name}")
+    home = tmp_path / "home"
+    home.mkdir()
+    return home, home / ".claude" / "settings.json"
+
+
+@pytest.mark.parametrize("first", ["reminders", "guardrail"])
+def test_an_installed_claude_without_a_settings_file_gets_one_with_only_our_hooks(tmp_path, monkeypatch, first):
+    home, path = _never_configured(tmp_path, monkeypatch)
+    body = tmp_path / "guardrail-catastrophic.mjs"
+    body.write_text("// policy\n", encoding="utf-8")
+    rt = ClaudeRuntime()
+
+    if first == "guardrail":
+        rt.install_guardrail(home, body, HOOKS)
+        assert list(_hooks(path)) == ["PreToolUse"]
+    rt.install_save_reminders(home, HOOKS, ON)
+
+    assert list(json.loads(path.read_text(encoding="utf-8"))) == ["hooks"]  # no permission mode, nothing else
+    assert set(rt.save_reminder_events(home)) == {"SessionStart", "PreCompact", "Stop"}
+
+
+def test_the_file_we_created_does_not_say_claude_is_installed_once_it_is_gone(tmp_path, monkeypatch):
+    home, path = _never_configured(tmp_path, monkeypatch)
+    rt = ClaudeRuntime()
+    rt.install_save_reminders(home, HOOKS, ON)
+    assert path.is_file() and rt.is_installed(home)
+
+    monkeypatch.setattr("nexgen_core.runtimes.claude.shutil.which", lambda *_a, **_k: None)
+
+    assert not rt.is_installed(home)
+    path.write_text(json.dumps({"theme": "dark", "hooks": _hooks(path)}), encoding="utf-8")
+    assert rt.is_installed(home)
+
+
+def test_the_switch_off_creates_no_settings_file(tmp_path, monkeypatch):
+    home, path = _never_configured(tmp_path, monkeypatch)
+
+    ClaudeRuntime().install_save_reminders(home, HOOKS, OFF)
+
+    assert not path.exists()

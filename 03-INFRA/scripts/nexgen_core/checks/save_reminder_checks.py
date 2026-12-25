@@ -56,7 +56,9 @@ def unsupported_event_notes(home: Path, vault_data: Path) -> list[str]:
 
 
 def _hookable(name: str, home: Path) -> bool:
-    """Whether this CLI has somewhere to hook: DeepSeek Harness only where a profile has the bridge package."""
+    """Whether this CLI has somewhere to hook: a started Antigravity, a Harness profile with the bridge package."""
+    if name == "antigravity":
+        return REGISTRY[name].has_run(home)
     if name != "dsh":
         return True
     from nexgen_core.runtimes.dsh_hooks import profile_states
