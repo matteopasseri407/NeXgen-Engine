@@ -140,22 +140,29 @@ lo dice. Il nome si confronta senza badare a maiuscole, trattini e sottolineatur
 `opencodeGo` sono lo stesso piano); un nome che Orca non elenca esce 2 e stampa quelli validi. Per un agente che in quell'elenco non ha un piano,
 `nexgen orca plan` non mette né il controllo né la gemella, e lo scrive nel passo. Un'automazione creata prima del file non ha il controllo di quota: `nexgen orca plan` indica quale aggiungere.
 
-`nexgen orca quota` ricorda la risposta della persona su quanto in fretta usare un piano. Il comando la registra
-per questo computer con `nexgen orca quota <agente> --pace daily [--keep 26] [--days-off 2026-12-28]` oppure
-`--pace free`; senza risposta lo stato è `da chiedere`, e una risposta vale per tutti gli agenti del computer finché
-la finestra scelta non si rinnova (`resetsAt` cambia). `daily` (diviso) divide la quota di un piano sui giorni di
-calendario locali fino al rinnovo: la parte di oggi è `start + (100 - keep - start) / days`, dove `start` è la prima
-lettura del giorno, `keep` è la percentuale che tieni per te (`--keep`, predefinita 0) e `--days-off` esclude le date
-ISO future; la finestra di sessione non si divide, il tetto non supera mai `--below` e, quando la parte di oggi è
-finita, il controllo esce 1 (0 con `--missing`) così può partire la riserva. `free` (libero) lascia il controllo di
-sempre; con `da chiedere` o `libero` testo e codice di uscita sono quelli di prima. Le opzioni stanno in un solo
-file piccolo nella cartella di stato del motore (`orca-quota.json`); se è danneggiato il controllo avvisa su stderr
-e riparte dalla lettura attuale. `nexgen orca quota` senza nome mostra per ogni piano stato (`da chiedere`, `diviso`
-o `libero`), usato, giorno di rinnovo, giorni al rinnovo, se al passo medio giornaliero dall'inizio della finestra
-la quota finisce prima del rinnovo (`troppo presto per dirlo` nel primo mezzo giorno) e, se `diviso`, tetto di oggi
-e quanto resta. Una finestra vecchia o senza orario di rinnovo viene lasciata fuori; un piano senza settimana o
-mese leggibile dice `sconosciuta`. Un worker già partito non si ferma con questo controllo: guarda il quadro prima
-di lanciarlo e, quando `ask` è vero, chiedi alla persona prima di partire.
+`nexgen orca quota` mostra a che passo va ogni piano e ricorda la risposta della persona. Senza nome stampa, per
+piano: stato (`da chiedere`, `diviso` o `libero`), usato, giorno di rinnovo, giorni al rinnovo, e se al passo medio
+dall'inizio di una finestra la quota finisce prima del rinnovo (`troppo presto per dirlo` nel primo mezzo giorno).
+Si controlla ogni finestra più lunga di un giorno: la prima che si svuota viene nominata con i suoi giorni. Quando
+lo stato è `da chiedere` e un piano non arriva al rinnovo, sotto la riga compaiono la domanda da fare alla persona e
+i due comandi; il JSON porta lo stesso testo in `question`. Un piano che Orca elenca senza nessuna lettura non
+compare nel testo e nel JSON resta `known: false`.
+
+La risposta si registra con `nexgen orca quota <agente> --pace daily [--keep 26] [--days-off 2026-12-28]` oppure
+`--pace free`. È una per piano, condivisa da tutti gli agenti del computer, e dura finché non si rinnova la finestra
+che era più stretta quando è stata data; le risposte degli altri piani restano. `daily` divide la quota sui giorni di
+calendario che restano: la parte di oggi è `inizio + (100 - keep - inizio) / giorni`, dove `inizio` è la prima
+lettura del giorno e `keep` è ciò che resta a te. `--days-off` esclude le date future. La finestra di sessione non si
+divide, il tetto non supera mai `--below` e, finita la parte di oggi, il controllo esce 1 (0 con `--missing`), così
+parte la riserva. Con `da chiedere` o `libero` testo e codice di uscita del controllo sono quelli di sempre. Le
+risposte stanno in `orca-quota.json` nella cartella di stato del motore; se è rovinato il controllo lo dice e
+riparte.
+
+Per un agente: prima di un worker o di un lavoro lungo si legge il quadro. Si domanda quando `ask` è vero, o quando
+partono più worker insieme e il piano è ancora `da chiedere`; se la persona l'ha già detto, si registra senza
+domandare. Automazioni e worker senza nessuno in chat non domandano mai. Si nomina il modello del worker, si lascia
+stare una corsia al limite, un solo worker pesante alla volta e al massimo 4 leggeri per computer. Un worker già
+partito non si ferma.
 
 La riserva vale solo per le automazioni. La chat di un bot non si può spostare su un altro modello da fuori: serve Orca.
 

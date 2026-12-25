@@ -4116,8 +4116,18 @@ MESSAGES: dict[str, str] = {
         'Quota finita quando una finestra arriva a questa percentuale (predefinito: 95)',
     'The opposite: exit 0 only when the provider is out of quota':
         'Il contrario: esce 0 solo se il fornitore ha finito la quota',
-    "Record the person's answer for this computer: daily to divide, free to run to the limit":
-        'Registra la risposta della persona per questo computer: daily per dividere, free per arrivare in fondo',
+    "Record the person's answer for this plan: daily to divide, free to run to the limit":
+        'Registra la risposta della persona per questo abbonamento: daily per dividere, free per arrivare in fondo',
+    '1 day left':
+        'manca 1 giorno',
+    '{days} days left':
+        'mancano {days} giorni',
+    '{provider}: {used}% of the week used, {left}. Divide what remains, about {share}% a day, or run until it is gone?':
+        "{provider}: usato {used}% della settimana, {left}. Dividere quello che resta, circa {share}% al giorno, o andare finché ce n'è?",
+    '{provider}: {used}% of the month used, {left}. Divide what remains, about {share}% a day, or run until it is gone?':
+        "{provider}: usato {used}% del mese, {left}. Dividere quello che resta, circa {share}% al giorno, o andare finché ce n'è?",
+    'Quota unknown: Orca has no reading for any plan.':
+        'Quota sconosciuta: Orca non ha letture per nessun abbonamento.',
     'Percent kept for you, outside the daily split (default: 0)':
         'Percentuale che resta a te, fuori dalla divisione giornaliera (predefinito: 0)',
     'Excluded days as comma-separated ISO dates, like 2026-12-28':
