@@ -135,6 +135,16 @@ stderr says so. A name is matched ignoring case, hyphens and underscores (`openc
 `opencodeGo` are one plan); a name Orca does not list exits 2 and prints the valid ones. `nexgen orca plan` adds neither the check
 nor the twin for an agent that has no plan in that list, and says so on the step. A round created before the file existed has no quota check: `nexgen orca plan` shows which one to add.
 
+`nexgen orca quota <agent> --daily on` splits a plan's quota across the local calendar days until it renews:
+today's share is `start + (100 - keep - start) / days`, where `start` is the first reading of the day and `keep`
+is the percent kept for you (`--keep`, default 0). `--days-off 2026-12-28,2026-12-29` leaves those days out. When
+today's share is used the check exits 1 (0 with `--missing`) and the text says why; the session window is not split
+and the cap never goes above `--below`. Options live in one small file in the engine state directory
+(`orca-quota.json`); if it is damaged the check warns on stderr and starts again from the current reading. With
+`--daily off` the check answers as before, and `nexgen orca quota` with no name prints one line per plan: used,
+renewal day, today's cap and what is left today, or `unknown` when the reading is stale or missing. A worker
+already started cannot be stopped by this check: check the picture before launching it.
+
 The reserve covers automations only. A bot's own chat cannot be moved to another model from outside: that needs Orca.
 
 For each further computer, repeat steps 1 to 3 and 5. The Coordinator lives on the server, so a workstation is offered

@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen orca quota <agent> --daily on` splits a plan's quota across the days left until it renews (`--keep` keeps a percent for you, `--days-off` leaves out ISO dates); today's share ends with exit 1 and `--missing` still inverts it, and `nexgen orca quota` with no name shows one line per plan with today's cap and what is left.
+
 ### Changed
 
 - The cleanup of what Orca workers create has its own switch, `worker_cleanup`, on by default. `save_reminders: false` no longer turns it off: who had it off finds the cleanup on again (Codex may ask to trust the hooks).
