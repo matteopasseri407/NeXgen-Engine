@@ -21,6 +21,8 @@ of any engine release.
 
 ### Fixed
 
+- On Windows, `nexgen`, the scheduled check, the local gate and the module commands work when the user folder has an
+  accent: launchers no longer spell that folder, and scripts and Task Scheduler answers are read in Windows' own encoding.
 - On a computer without Node.js the save reminders are no longer registered (they could not start and failed on every turn); a sync takes back the ones left behind, and `nexgen doctor` says so instead of reporting them as fine.
 - `install.sh --check` stops on the same things as the real install, a missing `python3-venv` included.
 - Without a keyboard and without `--yes` the installer says what is missing and exits 2 instead of 0.

@@ -24,6 +24,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from nexgen_core import uninstall  # noqa: E402
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
+from nexgen_local import gate_startup  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
 CLIS = ("claude", "codex", "opencode", "agy", "openclaw", "dsh")
@@ -83,7 +84,8 @@ def _snapshot(home: Path) -> dict[str, object]:
     seen: dict[str, object] = {}
     for path in home.rglob("*"):
         name = path.relative_to(home).as_posix()
-        if name.split("/")[0] in ("KnowledgeVault", "tmp") or name.startswith("AppData/Local/Microsoft"):
+        if name.split("/")[0] in ("KnowledgeVault", "tmp") or name.startswith("AppData/Local/Microsoft") \
+                or name == "AppData/Local" and all(p.name == "Microsoft" for p in path.iterdir()):  # Windows makes it
             continue
         seen[name] = "link" if path.is_symlink() else "folder" if path.is_dir() else path.read_bytes()
     return seen
@@ -289,6 +291,7 @@ def _scheduled_home(tmp_path, monkeypatch, refused: tuple[str, ...] = ()):
     guard = 'processEnv("AGENT_ENGINE_ROOT") = "x"\nshell.Run(script & " guard")\n'
     planted = {startup / "KnowledgeVault Agent Sync.vbs": guard,
                startup / "KnowledgeVault Agent Sync.vbs.1.bak": guard,
+               startup / "NeXgen Local Gate.vbs": gate_startup.startup_script("nexgen"),
                startup / "NeXgen Update Check.vbs": "update-notifier",
                home / ".config" / "autostart" / "nexgen-update-check.desktop": "Exec=nexgen tool update-notifier",
                state / "start-agent-nightly-hidden.vbs": "KnowledgeVault Agent Nightly",

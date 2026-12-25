@@ -14,6 +14,7 @@ from pathlib import Path
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
+from nexgen_core.processes import vbs_literal
 
 from .model_slot import Outcome
 from .model_slot import EXIT_FAILED, EXIT_INVALID, EXIT_OK
@@ -48,7 +49,7 @@ def startup_script(command: str) -> str:
     return "\r\n".join([
         STARTUP_MARK,
         'Set shell = CreateObject("WScript.Shell")',
-        f'shell.Run "cmd /d /c call ""{command}"" local gate run --service", 0, False',
+        f'shell.Run "cmd /d /c call ""{vbs_literal(command)}"" local gate run --service", 0, False',
         "",
     ])
 

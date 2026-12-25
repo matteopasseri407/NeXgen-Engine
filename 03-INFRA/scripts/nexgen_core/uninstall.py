@@ -9,6 +9,7 @@ The Vault (notes, secrets, profile) is never touched.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import shutil
@@ -25,6 +26,7 @@ from nexgen_core.jsonc import parse_jsonc, set_jsonc_top_level_value
 from nexgen_core.mcp_render import load_json_object
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.scheduler_templates import WINDOWS_TASKS
+from nexgen_local import gate_startup
 
 #: Everything the engine names inside the state folder, which is shared with other programs. A test reads every
 #: `state_dir / name` in the engine against this list, so a new one cannot be forgotten.
@@ -106,6 +108,7 @@ class Removal:
         startup = scheduler_startup.startup_script(appdata)
         sign_in = [startup] if scheduler_startup.is_engine_startup_script(startup) else []
         sign_in += startup.parent.glob(startup.name + "*.bak")  # Windows opens every file in that folder
+        sign_in += filter(gate_startup._ours, [startup.with_name(gate_startup.STARTUP_NAME)])
         links = [link for name in [*_UNITS, *(p.name for p in notice)] for link in units.glob(f"*.wants/{name}")]
         for path in dict.fromkeys([*present, *links, *notice, *sign_in]):
             self.drop(path)
@@ -119,7 +122,7 @@ class Removal:
         state = str(self.home / ".local" / "state")
         for task in (*WINDOWS_TASKS, *_RETIRED_TASKS):
             query = scheduler._run_external(["schtasks.exe", "/Query", "/TN", task, "/XML"])
-            if query.returncode or task in WINDOWS_TASKS and state not in query.stdout:
+            if query.returncode or task in WINDOWS_TASKS and state not in html.unescape(query.stdout):
                 continue
             if not self.apply or scheduler._delete_scheduled_task(task):
                 self.done.append(t("scheduled task '{name}'", name=task))

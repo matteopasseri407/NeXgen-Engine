@@ -387,7 +387,7 @@ def rules_command(home: Path, canon: Path) -> str:
     """The one command that adds the rules to a person's own CLAUDE.md, after their text and without changing it."""
     target = home / ".claude" / "CLAUDE.md"
     if sys.platform == "win32":
-        return f'Add-Content "{target}" "`n@{canon}"'
+        return f'Add-Content -Encoding utf8 "{target}" "`n@{canon}"'
     return f"printf '\\n@%s\\n' '{canon}' >> '{target}'"
 
 

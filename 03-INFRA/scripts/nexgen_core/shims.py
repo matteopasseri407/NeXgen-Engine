@@ -16,6 +16,7 @@ from pathlib import Path
 
 from nexgen_core.files import atomic_write_text
 from nexgen_core.paths import installed_as_package, resolve_home, resolve_runtime_dir
+from nexgen_core.processes import launcher_path
 
 #: The real command.
 PRIMARY = "nexgen"
@@ -122,7 +123,7 @@ def ensure_executable(path: Path) -> None:
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_dir: Path) -> str:
+def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_dir: Path, folder: Path | None = None) -> str:
     note = (
         f"'{name}' is the historical name for '{PRIMARY} {' '.join(prefix)}'."
         if prefix
@@ -130,7 +131,8 @@ def _render(name: str, prefix: list[str], entry: Path, windows: bool, runtime_di
     )
     prefix_str = ("".join(f'"{v}" ' for v in prefix)) if prefix else ""
     template = _WINDOWS_TEMPLATE if windows else _POSIX_TEMPLATE
-    return template.format(note=note, entry=str(entry), prefix=prefix_str, runtime=str(runtime_dir))
+    spelled = (lambda path: launcher_path(path, folder)) if windows and folder else str
+    return template.format(note=note, entry=spelled(entry), prefix=prefix_str, runtime=spelled(runtime_dir))
 
 
 def _is_stale_windows_ps1_shim(text: str) -> bool:
@@ -240,7 +242,7 @@ def _write_launchers(
         launcher = target_bin / f"{name}{suffix}"
         if name in PERSONAL_NAMES and launcher.exists() and not _is_engine_launcher(launcher):
             continue  # the person's own launcher for this name is theirs: it stays
-        content = _render(name, prefix, entry, windows, runtime_dir)
+        content = _render(name, prefix, entry, windows, runtime_dir, target_bin)
         _repair_launcher(launcher, content, changed)
         ensure_executable(launcher)
         installed.append(str(launcher))
