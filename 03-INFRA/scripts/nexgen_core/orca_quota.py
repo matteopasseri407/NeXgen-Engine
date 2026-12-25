@@ -78,9 +78,9 @@ def has_plan(limits: dict | None, agent: str) -> bool:
 
 def _when(value: object) -> datetime | None:
     try:
-        moment = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
+        moment = datetime.fromtimestamp(value / (1000 if abs(value) > 1e11 else 1), timezone.utc) if isinstance(value, (int, float)) and not isinstance(value, bool) else datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
         return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
-    except (TypeError, ValueError):  # nexgen: allow reason="an unreadable reset time leaves the window unknown"
+    except (TypeError, ValueError, OverflowError, OSError):  # nexgen: allow reason="an unreadable reset time leaves the window unknown"
         return None
 
 

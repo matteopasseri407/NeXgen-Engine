@@ -303,6 +303,18 @@ def test_the_summary_prepares_the_question(world, capsys, monkeypatch, used, run
     assert item["used"] == float(used) and item["windows"]["weekly"] == float(used)
 
 
+def test_a_millisecond_reset_time_from_real_orca_is_read(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    weekly = _window(60, int(datetime(2026, 12, 29, 11, tzinfo=timezone.utc).timestamp() * 1000))
+    session = _window(10, int(datetime(2026, 12, 25, 21, tzinfo=timezone.utc).timestamp() * 1000), 300)
+    world.set(limits=_plan(weekly=weekly, session=session))
+    code, said = _run(capsys, "orca", "quota")
+    assert code == 0 and "state to ask" in said and "weekly 60%" in said and "2026-12-29" in said
+    code, answer = _quota_json_summary(capsys)
+    assert code == 0 and answer["ask"] is True
+    assert answer["providers"]["claude"]["days"] == 4 and answer["providers"]["claude"]["runs_out"] is True
+
+
 def test_after_free_ask_is_false_even_at_ninety(world, capsys, monkeypatch):
     _rome_clock(monkeypatch, 12, 25)
     world.set(limits=_plan(weekly=_window(90, RESET_THREE_DAYS)))
