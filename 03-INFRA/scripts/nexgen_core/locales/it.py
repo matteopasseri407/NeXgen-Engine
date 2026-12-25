@@ -4366,6 +4366,10 @@ MESSAGES: dict[str, str] = {
         '{path}: contiene qualcosa di tuo (accessi, o file che un aggiornamento ha messo da parte)',
     '{path}: changed by you':
         '{path}: modificato da te',
+    '{path}: holds commits or a stash that exist only here':
+        '{path}: contiene commit o uno stash che esistono solo qui',
+    '{path}: could not be removed whole, delete it by hand':
+        '{path}: non si è riusciti a toglierla per intero, cancellala a mano',
     '{path}: cannot be read, left as it is ({error})':
         "{path}: non si riesce a leggere, resta com'è ({error})",
     '{path}: safety copy of a file that is gone':

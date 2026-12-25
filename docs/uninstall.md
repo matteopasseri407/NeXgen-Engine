@@ -15,7 +15,8 @@ interrupted run is finished by running it again.
 **Stays on purpose, and the command names it:**
 
 - your Vault: notes, secrets, profile, and anything not committed in it. Delete the folder yourself if you want to;
-- a script or folder of the engine that you changed: it is yours now;
+- a script or folder of the engine that you changed, or an installed engine holding commits or a stash that exist
+  nowhere else: it is yours now;
 - a safety copy that may hold something your file no longer has;
 - the agent's browser profile, because it holds your logins, and files of yours an update set aside;
 - a scheduled task Windows refuses to delete, with the administrator command for it.

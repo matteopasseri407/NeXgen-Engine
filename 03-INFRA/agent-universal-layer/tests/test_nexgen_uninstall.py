@@ -278,6 +278,90 @@ def test_files_an_update_set_aside_stay_and_are_named(tmp_path, monkeypatch):
     assert any("update-kept" in line for line in removal.kept)
 
 
+def _alone(monkeypatch) -> None:
+    """In-process: nothing may point outside the temporary home."""
+    for name in ("AGENT_STATE_DIR", "XDG_STATE_HOME", "AGENT_VAULT_DATA", "KNOWLEDGE_VAULT_PATH", "NEXGEN_RUNTIME_DIR",
+                 "XDG_DATA_HOME", "AGENT_ENGINE_ROOT"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize("work,stays", [("none: a release on its tag", False), ("a commit never sent", True),
+                                        ("a commit on a branch left behind", True), ("a stash", True)])
+def test_the_installed_engine_stays_when_it_holds_work_that_exists_nowhere_else(tmp_path, monkeypatch, work, stays):
+    _alone(monkeypatch)
+    clone = tmp_path / ".nexgen-engine"
+
+    def git(*args: str) -> None:
+        named = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", "-C", str(clone), *named, *args], check=True, capture_output=True, **no_window_kwargs())
+
+    clone.mkdir()
+    git("init", "-q", "-b", "main")
+    (clone / "VERSION").write_text("1\n", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "release")
+    git("tag", "v1")
+    git("checkout", "-q", "v1")
+    if work != "none: a release on its tag":
+        if work == "a commit on a branch left behind":
+            git("checkout", "-q", "-b", "mine")
+        (clone / "VERSION").write_text("mine\n", encoding="utf-8")
+        git("stash") if work == "a stash" else git("commit", "-qam", "mine")
+        if work == "a commit on a branch left behind":
+            git("checkout", "-q", "v1")
+    removal = uninstall.Removal(tmp_path, apply=True)
+
+    removal.engine_itself()
+
+    assert clone.exists() is stays
+    assert any(".nexgen-engine" in line for line in removal.kept) is stays
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions exist only on Windows")
+@pytest.mark.parametrize("broken", [False, True], ids=["live", "broken"])
+def test_a_windows_junction_is_taken_away_without_following_it(tmp_path, monkeypatch, broken):
+    import _winapi
+
+    _alone(monkeypatch)
+    home, mine = tmp_path / "home", tmp_path / "mine"
+    library = home / ".agents" / "skill-library" / "gone"
+    mine.mkdir()
+    (mine / "note.md").write_text("mine", encoding="utf-8")
+    library.mkdir(parents=True)
+    state, view = home / ".local" / "state" / "deps", home / ".claude" / "skills" / "gone"
+    for target, junction in ((mine, state), (library, view)):
+        junction.parent.mkdir(parents=True, exist_ok=True)
+        _winapi.CreateJunction(str(target), str(junction))
+    library.rmdir()  # a view left pointing at nothing, as an interrupted run leaves it
+    if broken:
+        shutil.move(mine, tmp_path / "moved")
+        mine = tmp_path / "moved"
+    if broken:  # also as Python 3.11 sees it, which has no `os.path.isjunction`
+        monkeypatch.delattr(os.path, "isjunction", raising=False)
+    removal = uninstall.Removal(home, apply=True)
+
+    removal.skills()
+    removal.engine_itself()
+
+    assert not os.path.lexists(state) and not os.path.lexists(view)
+    assert (mine / "note.md").read_text(encoding="utf-8") == "mine"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junctions exist only on Windows")
+def test_a_junction_of_the_person_emptied_by_the_uninstall_stays(tmp_path):
+    import _winapi
+
+    home, elsewhere = tmp_path / "home", tmp_path / "elsewhere"
+    (home / ".claude").mkdir(parents=True)
+    elsewhere.mkdir()
+    (elsewhere / "engine-file").write_text("x", encoding="utf-8")
+    _winapi.CreateJunction(str(elsewhere), str(home / ".claude" / "skills"))
+
+    uninstall.Removal(home, apply=True).drop(home / ".claude" / "skills" / "engine-file")
+
+    assert os.path.isjunction(home / ".claude" / "skills")
+
+
 def test_a_script_the_person_changed_stays(tmp_path):
     hooks = tmp_path / "home" / ".claude"
     hooks.mkdir(parents=True)

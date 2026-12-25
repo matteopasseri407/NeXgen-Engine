@@ -12,7 +12,6 @@ import argparse
 import html
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,12 +19,13 @@ import tomllib
 from pathlib import Path
 
 from nexgen_core import files, guard_instructions, openclaw_instructions, paths, retired_nightly_schedule
-from nexgen_core import retired_update_check, scheduler, scheduler_startup, shims
+from nexgen_core import retired_update_check, scheduler, scheduler_startup, shims, worker_trace
 from nexgen_core.i18n import t
 from nexgen_core.jsonc import parse_jsonc, set_jsonc_top_level_value
 from nexgen_core.mcp_render import load_json_object
 from nexgen_core.processes import no_window_kwargs
 from nexgen_core.scheduler_templates import WINDOWS_TASKS
+from nexgen_core.skill_backups import is_link
 from nexgen_local import gate_startup
 
 #: Everything the engine names inside the state folder, which is shared with other programs. A test reads every
@@ -67,17 +67,18 @@ class Removal:
 
     def drop(self, path: Path) -> None:
         """Removes a file, a link or a whole folder, then the folders it leaves empty."""
-        if not (path.exists() or path.is_symlink()):
+        if not (path.exists() or is_link(path)):
             return
         self.done.append(str(path))
         if not self.apply:
             return
-        if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path)
+        if path.is_dir() and not is_link(path):
+            if not worker_trace.remove(path):  # git writes its objects read-only, which Windows will not delete as they are
+                self.kept.append(t("{path}: could not be removed whole, delete it by hand", path=path))
         else:
             path.unlink()
         for parent in path.parents:
-            if parent == self.home or not paths.is_inside(parent, self.home) or any(parent.iterdir()):
+            if parent == self.home or is_link(parent) or not paths.is_inside(parent, self.home) or any(parent.iterdir()):
                 break
             parent.rmdir()
 
@@ -301,13 +302,13 @@ class Removal:
         for folder in mat.discovery_dirs:
             for view in sorted(folder.iterdir()) if folder.is_dir() else []:
                 source = mat.library_dir / view.name
-                if view.is_symlink() and paths.is_inside(view.readlink().resolve(), mat.library_dir.resolve()) \
+                if is_link(view) and paths.is_inside(view.resolve(), mat.library_dir.resolve()) \
                         or source.is_dir() and same_tree_content(source, view):
                     self.drop(view)
         declared = mat.load_manifest()
         for entry in library:
             source = declared[entry.name].source_path if entry.name in declared else None
-            if entry.is_symlink() or entry.name in declared and (source is None or same_tree_content(source, entry)):
+            if entry.is_symlink() or entry.name in declared and (source is None or is_link(entry) or same_tree_content(source, entry)):
                 self.drop(entry)
             else:
                 self.kept.append(t("{path}: changed by you", path=entry))
@@ -340,6 +341,9 @@ class Removal:
             changed = [line for line in _git(clone, "status", "--porcelain", "--ignored") if "__pycache__" not in line]
             if changed:
                 self.kept.append(t("{path}: changed by you", path=clone))
+            elif (_git(clone, "rev-list", "-1", "HEAD", "--branches", "--not", "--remotes", "--tags")
+                    or _git(clone, "stash", "list")):
+                self.kept.append(t("{path}: holds commits or a stash that exist only here", path=clone))
             else:
                 self.drop(clone)
         suffix = ".cmd" if sys.platform == "win32" else ""

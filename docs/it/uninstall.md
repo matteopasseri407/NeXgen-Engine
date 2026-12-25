@@ -15,7 +15,8 @@ Lanciarlo due volte non fa danni, e se si interrompe basta rilanciarlo.
 **Resta di proposito, e il comando lo dice:**
 
 - il tuo Vault: note, segreti, profilo e tutto ciò che non hai ancora salvato con un commit. Se vuoi, cancella tu la cartella;
-- uno script o una cartella del motore che hai modificato: ormai è tuo;
+- uno script o una cartella del motore che hai modificato, o il motore installato se contiene commit o uno stash che
+  non esistono altrove: ormai è tuo;
 - una copia di sicurezza che può contenere qualcosa che il tuo file non ha più;
 - il profilo del browser degli agenti, perché contiene i tuoi accessi, e i tuoi file che un aggiornamento ha messo da parte;
 - un'attività pianificata che Windows rifiuta di eliminare, con il comando da amministratore.
