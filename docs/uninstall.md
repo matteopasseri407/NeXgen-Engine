@@ -9,8 +9,9 @@ nexgen uninstall --yes  # does it
 
 It removes what the engine wrote on this computer, for every assistant: commands, state and its Python environment,
 skill links and copies, hooks, its connectors and lines in your configuration files, systemd units, Windows scheduled
-tasks and sign-in scripts. A file it only added to goes back to your text, with the permissions it had. Running it twice is harmless, and an
-interrupted run is finished by running it again.
+tasks and sign-in scripts. A file it only added to goes back to your text, with the permissions it had. An
+interrupted run is finished by running `nexgen uninstall --yes` again. After a run that finished, the command answers
+`command not found`: that is correct, because the command itself is one of the things removed.
 
 **Stays on purpose, and the command names it:**
 
