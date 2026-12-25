@@ -70,21 +70,21 @@ class AntigravityRuntime(Runtime):
     def _hooks_path(self, home: Path) -> Path:
         return antigravity_hooks(home)
 
+    def has_run(self, home: Path) -> bool:
+        """Whether `agy`, the App or the IDE ever started here: before that a hook has no reader."""
+        state = antigravity_cli_state(home)
+        return _app_ran_here(home) or any((state / name).exists() for name in ANTIGRAVITY_CLI_FOOTPRINTS)
+
     def is_installed(self, home: Path) -> bool:
         if shutil.which("agy"):
             return True
         names = ("agy.exe", "agy.cmd", "agy") if _IS_WINDOWS else ("agy",)
         if any((home / ".local" / "bin" / name).is_file() for name in names):
             return True
-        if _app_ran_here(home):
-            return True
-        # settings.json is written only by Antigravity itself on first launch, and so are
-        # the CLI's history, its conversation store and its log: any of them is the
-        # product's own footprint. `skills/` is not on that list on purpose, because this
-        # very layer's skill materializer creates it on a machine with no Antigravity at all
+        # The product's own footprints. `skills/` is not one on purpose, because this very layer's skill
+        # materializer creates it on a machine with no Antigravity at all
         # -- the defect `test_antigravity_is_installed_regression_directory_footprint` pins.
-        state = antigravity_cli_state(home)
-        return any((state / name).exists() for name in ANTIGRAVITY_CLI_FOOTPRINTS)
+        return self.has_run(home)
 
     def _load_json(self, path: Path, *, label: str) -> dict[str, Any] | None:
         if not path.is_file():
@@ -101,8 +101,7 @@ class AntigravityRuntime(Runtime):
         return self._hooks_path(home).parent / GUARDRAIL_SIDECAR_NAME
 
     def install_guardrail(self, home: Path, hook_source: Path, engine_hooks_dir: Path) -> str | None:
-        if not self._settings_path(home).is_file() and not _app_ran_here(home):
-            # Neither `agy` nor the App/IDE ever launched here: the hook would have no reader.
+        if not self.has_run(home):
             return None
         hooks_path = self._hooks_path(home)
         adapter_dir = hooks_path.parent
@@ -162,8 +161,8 @@ class AntigravityRuntime(Runtime):
 
         Only that key is written or removed: every other hook in the file stays as it was.
         """
-        if not self._settings_path(home).is_file() and not _app_ran_here(home):
-            return None  # neither `agy` nor the App/IDE ever launched here: the hook would have no reader
+        if not self.has_run(home):
+            return None
         hooks_path = self._hooks_path(home)
         adapter_dir = hooks_path.parent
         files_changed = self.sync_reminder_files(

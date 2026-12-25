@@ -11,6 +11,7 @@ Claude when a person picks it: this adapter never writes it.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -110,6 +111,17 @@ def _register_guardrail_hook(entries: list[Any], command: str, legacy_command: s
     return "added"
 
 
+def _only_our_hooks(path: Path) -> bool:
+    """Whether a settings file holds nothing but the engine's own hooks: one it created, never touched since."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        commands = [str(h.get("command", "")) for groups in data["hooks"].values() for g in groups for h in g["hooks"]]
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):  # nexgen: allow reason="any other shape is not a file the engine wrote"
+        return False
+    ours = (_ADAPTER_NAME, SCRIPT_NAME, CHECKPOINT_NAME)
+    return set(data) == {"hooks"} and bool(commands) and all(any(n in c for n in ours) for c in commands)
+
+
 class ClaudeRuntime(Runtime):
     name = "claude"
 
@@ -119,19 +131,20 @@ class ClaudeRuntime(Runtime):
     def is_installed(self, home: Path) -> bool:
         if shutil.which("claude"):
             return True
-        # settings.json is written only by Claude Code itself on first
-        # launch -- unlike ~/.claude.json (MCP config), which this layer
-        # rewrites on every cycle regardless of whether it's installed.
-        return self._settings_path(home).is_file()
+        # settings.json is Claude Code's own file, unlike ~/.claude.json (MCP
+        # config), which this layer rewrites on every cycle. One holding only
+        # our hooks was created by us and says nothing once `claude` is gone.
+        path = self._settings_path(home)
+        return path.is_file() and not _only_our_hooks(path)
 
     def _load_settings(self, home: Path) -> dict[str, Any] | None:
-        """None if the file doesn't exist (CLI never launched here: nothing
-        to merge into). Raises GuardrailError if it exists but is unsafe to
+        """Empty for an installed Claude that has no file yet, None where there is nothing to merge into. Raises GuardrailError if it exists but is unsafe to
         modify -- invalid JSON, a root that isn't an object, or a `hooks`
         shape that a half-write would break."""
         path = self._settings_path(home)
         if not path.is_file():
-            return None
+            # Claude writes it when a setting first changes: installed and never configured still gets the hooks.
+            return {} if shutil.which("claude") and not os.path.lexists(path) else None
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:

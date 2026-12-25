@@ -546,3 +546,26 @@ def test_every_name_the_engine_puts_in_the_state_folder_is_removed():
                 if value not in listed:
                     missing.append(f"{source.name}: {value}")
     assert missing == []
+
+
+@pytest.mark.parametrize("added", [{}, {"theme": "dark"}], ids=["untouched", "with-a-line-of-theirs"])
+def test_a_claude_settings_file_the_engine_created_goes_unless_the_person_wrote_in_it(tmp_path, monkeypatch, added):
+    from nexgen_core.runtimes.claude import ClaudeRuntime
+    from nexgen_core.save_reminders import ReminderSettings
+
+    _alone(monkeypatch)
+    monkeypatch.setenv("AGENT_ENGINE_ROOT", str(REPO / "03-INFRA"))
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setattr("nexgen_core.runtimes.claude.shutil.which", lambda name: f"/fake/{name}")
+    settings = tmp_path / ".claude" / "settings.json"
+    ClaudeRuntime().install_save_reminders(tmp_path, REPO / "03-INFRA" / "agent-universal-layer" / "hooks",
+                                           ReminderSettings())
+    settings.write_text(json.dumps({**added, **json.loads(settings.read_text(encoding="utf-8"))}), encoding="utf-8")
+    removal = uninstall.Removal(tmp_path, apply=True)
+
+    removal.hook_entries()
+    removal.settle()
+
+    assert (json.loads(settings.read_text(encoding="utf-8")) if settings.exists() else {}) == added
+    assert settings.exists() is bool(added)
