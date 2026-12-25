@@ -70,9 +70,12 @@ Un tag non firmato dopo `v0.3.0` viola la policy di release.
 | verified | firmato da una chiave fissata | installa | installa |
 | bad | la firma non corrisponde al tag, o la chiave è revocata | rifiuta | rifiuta |
 | untrusted | firma valida, ma di una chiave che l'installazione non fissa | rifiuta | rifiuta |
-| unverifiable | tag non firmato o leggero, anchor non ancora installato, `gpg`/`ssh-keygen` assenti, chiave fissata scaduta | avvisa, decidi tu | rifiuta |
+| unverifiable | tag non firmato o leggero, anchor non ancora installato, chiave fissata scaduta | rifiuta, a meno che tu aggiunga `--allow-unverified` | rifiuta |
+| senza verificatore | la release è firmata, ma questa macchina non ha `gpg` (o `ssh-keygen` per una firma SSH) | installa e dice che la firma non è stata controllata | installa e dice lo stesso |
 
 `--check` riporta lo stesso esito e rifiuta anche `bad` e `untrusted`.
+
+**Senza `gpg` la firma non viene controllata, né a mano né in automatico.** L'aggiornamento arriva lo stesso, perché una macchina che non riceve più le correzioni è il rischio più grande, e a proteggerla resta allora solo il collegamento con GitHub. `nexgen doctor` lo dice finché `gpg` non è installato e scrive il comando per installarlo. I canali `nightly` e `beta` sono più severi: installano solo un commit con la firma verificata, quindi senza `gpg` si fermano, e il doctor dice anche questo.
 
 Firmatari fissati oggi, le chiavi che hanno firmato le release `v2.x`:
 

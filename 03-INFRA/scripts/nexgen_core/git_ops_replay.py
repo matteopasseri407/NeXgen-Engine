@@ -46,7 +46,7 @@ def _conflict(files: list[str], detail: str, remote: str, branch: str) -> str:
 
 def _pick(side: Path, commit: str, prefer: tuple[str, ...]) -> str | None:
     """One commit on top of the side checkout. None when it is there, or when the remote already had its change."""
-    picked = git_ops_run.run_git(side, "cherry-pick", "--allow-empty", *prefer, commit, timeout=120)
+    picked = git_ops_run.run_git(side, *git_ops_run.stand_in_identity(side), "cherry-pick", "--allow-empty", *prefer, commit, timeout=120)
     if picked.returncode == 0:
         return None
     redundant = (

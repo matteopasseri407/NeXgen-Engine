@@ -35,7 +35,8 @@ def _a_program_holds_the_file(updater, engine, monkeypatch, *, refusals: int | N
         if args[:1] == ("merge",) and args[1:2] != ("--abort",):
             attempts.append(1)
             if refusals is None or len(attempts) <= refusals:
-                (engine / "CHANGELOG.md").write_text("half of the new file\n", encoding="utf-8")
+                arriving = real_git(repo, "cat-file", "blob", f"{args[-1]}:CHANGELOG.md").stdout
+                (engine / "CHANGELOG.md").write_text(arriving[: len(arriving) // 2], encoding="utf-8")
                 return subprocess.CompletedProcess(args, 1, "", REFUSAL)
         return real_git(repo, *args, **kwargs)
 

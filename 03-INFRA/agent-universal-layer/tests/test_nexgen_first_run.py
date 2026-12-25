@@ -14,6 +14,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[2] / "scripts"
 REPO_ROOT = SCRIPTS_DIR.parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
@@ -202,6 +204,50 @@ def test_it_records_only_what_it_wrote(tmp_path):
     assert "appunti-miei.md" not in staged.stdout, (
         "il lavoro in corso di qualcun altro è finito nel commit dell'installer"
     )
+
+
+@pytest.mark.parametrize("trouble", ["no identity", "a signing key that does not work", "a signing key that waits"])
+def test_nothing_stays_pending_when_git_cannot_name_or_sign_the_commit(tmp_path, monkeypatch, trouble):
+    """Three files were left added and never saved, and every update after that refused to start."""
+    import subprocess
+
+    from nexgen_core import first_run
+
+    vault = _git_vault(tmp_path)
+    for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "none"))
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(vault), *args], capture_output=True, text=True, encoding="utf-8", check=False, timeout=60).stdout
+
+    for key in ("user.name", "user.email"):
+        git("config", "--unset-all", key)
+    git("config", "user.useConfigOnly", "true")
+    if trouble != "no identity":
+        git("config", "user.name", "Zoë")
+        git("config", "user.email", "zoe@localhost")
+        git("config", "commit.gpgsign", "true")
+        git("config", "gpg.program", str(tmp_path / "no-such-gpg"))
+    if trouble == "a signing key that waits":
+        real = subprocess.run
+
+        def waits(argv, **kwargs):
+            if "commit" in argv and "commit.gpgsign=false" not in argv:
+                (vault / ".git" / "index.lock").write_bytes(b"")  # what the stopped commit leaves
+                raise subprocess.TimeoutExpired(argv, 60)
+            return real(argv, **kwargs)
+
+        monkeypatch.setattr(first_run.subprocess, "run", waits)
+    write_user_profile(vault, profile="MINIMAL", clis=["claude"], machines="una")
+    config = (vault / ".git" / "config").read_bytes()
+
+    outcome, _message = first_run.commit_setup(vault, [vault / "99-INDEX" / "USER-PROFILE.md"])
+
+    assert outcome == first_run.RECORDED
+    assert "USER-PROFILE.md" not in git("status", "--porcelain")
+    assert git("log", "-1", "--format=%an").strip() == ("NeXgen Engine" if trouble == "no identity" else "Zoë")
+    assert (vault / ".git" / "config").read_bytes() == config
 
 
 def test_a_remote_that_does_not_exist_yet_is_not_named(tmp_path):

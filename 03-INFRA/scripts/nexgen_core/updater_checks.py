@@ -91,8 +91,6 @@ def report_success(u, report: Report, target: update_channel.TargetPlan, post_fa
         print(f"\nNeXgen Engine {target.label} installed with no new doctor failures ({post_fail} pre-existing).")
     seconds = round(time.monotonic() - report.started)
     print(t("From {origin} to {target} in {seconds}s.", origin=report.from_version, target=target.label, seconds=seconds))
-    if report.rollback_command:
-        print(t("To go back to the commit before this update: {command}", command=report.rollback_command))
     for note in report.notes:
         print(note)
     after, before = report.doctor.get("after"), report.doctor.get("before")
