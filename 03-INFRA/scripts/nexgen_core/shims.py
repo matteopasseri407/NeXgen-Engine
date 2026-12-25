@@ -90,25 +90,27 @@ rem The engine's own environment, once provisioned and verified (see the POSIX l
 set "NEXGEN_RUNTIME={runtime}"
 if exist "%NEXGEN_RUNTIME%\\.provisioned" if exist "%NEXGEN_RUNTIME%\\Scripts\\python.exe" (
     "%NEXGEN_RUNTIME%\\Scripts\\python.exe" "%NEXGEN_ENTRY%" {prefix}%*
-    goto :nexgen_done
+    rem 'nexgen uninstall' deletes this file while it runs: end without reading it again, keeping the code.
+    (goto) 2>nul & call cmd /d /c exit /b %%errorlevel%%
 )
 where python >nul 2>&1
 if %ERRORLEVEL% equ 0 (
     python -c "import sys; sys.exit(0 if sys.version_info>=(3,11) else 1)" >nul 2>&1 && (
         python "%NEXGEN_ENTRY%" {prefix}%*
-        goto :nexgen_done
+        (goto) 2>nul & call cmd /d /c exit /b %%errorlevel%%
     )
 )
 where py >nul 2>&1
 if %ERRORLEVEL% equ 0 (
     py -3 -c "import sys; sys.exit(0 if sys.version_info>=(3,11) else 1)" >nul 2>&1 && (
         py -3 "%NEXGEN_ENTRY%" {prefix}%*
-        goto :nexgen_done
+        (goto) 2>nul & call cmd /d /c exit /b %%errorlevel%%
     )
 )
 echo NeXgen: Python 3.11 or newer is required but was not found on PATH. >&2
 echo NeXgen: install Python 3.11+ and rerun the command. >&2
 exit /b 1
+rem The label marks a launcher of this form (checks/windows_forms.py).
 :nexgen_done
 exit /b %ERRORLEVEL%
 """

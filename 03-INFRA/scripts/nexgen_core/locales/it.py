@@ -4345,4 +4345,54 @@ MESSAGES: dict[str, str] = {
     "{clis}: the save reminder is registered but cannot start, because Node.js is not on PATH.":
         "{clis}: il promemoria di salvataggio è registrato ma non può partire, perché Node.js non è nel PATH.",
     "Install Node.js, then run 'nexgen sync'.": "Installa Node.js, poi esegui 'nexgen sync'.",
+    'Set this machine up, or remove NeXgen from it (uninstall shows first, --yes does it)':
+        'Configura questa macchina, o ne toglie NeXgen (uninstall prima mostra, con --yes lo fa)',
+    'Remove NeXgen from this computer; your notes stay':
+        'Togli NeXgen da questo computer; le note restano',
+    'Do it; without this it only shows what would go':
+        'Fallo davvero; senza, mostra solo cosa toglierebbe',
+    'Only show what would go':
+        'Mostra soltanto cosa toglierebbe',
+    'Removed:':
+        'Tolto:',
+    "This would be removed (run 'nexgen uninstall --yes' to do it):":
+        "Questo verrebbe tolto (per farlo, esegui 'nexgen uninstall --yes'):",
+    'nothing: the engine has nothing left here':
+        'niente: qui il motore non ha più nulla',
+    'Kept: {what}':
+        'Resta: {what}',
+    'Your notes, secrets and profile stay in {vault}. Delete that folder yourself only if you no longer want them.':
+        'Note, segreti e profilo restano in {vault}. Cancella tu quella cartella solo se non ti servono più.',
+    'engine permission rule removed':
+        'tolta la regola dei permessi del motore',
+    'the NeXgen rules line removed':
+        'tolta la riga con le regole di NeXgen',
+    'engine hooks removed':
+        'tolti i ganci del motore',
+    'engine copy removed':
+        'tolta la copia del motore',
+    'engine instructions removed':
+        'tolte le istruzioni del motore',
+    'engine block removed':
+        'tolto il blocco del motore',
+    'engine connectors removed':
+        'tolti i connettori del motore',
+    '{cli} connectors, not removed: {error}':
+        'connettori di {cli} non tolti: {error}',
+    "scheduled task '{name}'":
+        "attività pianificata '{name}'",
+    'scheduled task \'{name}\': Windows refused; from an administrator terminal run schtasks /Delete /TN "{name}" /F, then uninstall again':
+        'attività pianificata \'{name}\': Windows ha rifiutato; da un terminale da amministratore esegui schtasks /Delete /TN "{name}" /F, poi rilancia la disinstallazione',
+    '{path}: holds your logins':
+        '{path}: contiene i tuoi accessi',
+    '{path}: changed by you':
+        '{path}: modificato da te',
+    '{path}: cannot be read, left as it is ({error})':
+        "{path}: non si riesce a leggere, resta com'è ({error})",
+    '{path}: safety copy of a file that is gone':
+        "{path}: copia di sicurezza di un file che non c'è più",
+    '{path}: safety copy that may hold something of yours':
+        '{path}: copia di sicurezza che può contenere qualcosa di tuo',
+    '{path}: {count} file(s) not committed, left as they are':
+        '{path}: {count} file senza commit, lasciati come sono',
 }

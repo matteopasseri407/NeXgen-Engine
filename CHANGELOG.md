@@ -10,6 +10,11 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen uninstall` shows what it would remove and, with `--yes`, takes back what the engine wrote on this computer;
+  notes, secrets and files you changed stay, and it says where.
+
 ### Changed
 
 - The cleanup of what Orca workers create has its own switch, `worker_cleanup`, on by default. `save_reminders: false` no longer turns it off: who had it off finds the cleanup on again (Codex may ask to trust the hooks).
