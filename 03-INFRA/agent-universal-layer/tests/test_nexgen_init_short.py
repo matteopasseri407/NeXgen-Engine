@@ -77,7 +77,7 @@ def _keyboard(monkeypatch, answers):
 def test_without_a_keyboard_it_never_waits_and_says_which_command_to_use(machine, monkeypatch, capsys):
     _no_keyboard(monkeypatch)
 
-    assert bootstrap.main(["--root", str(machine)]) == 0
+    assert bootstrap.main(["--root", str(machine)]) == 2
 
     assert "nexgen init --yes" in capsys.readouterr().out
 

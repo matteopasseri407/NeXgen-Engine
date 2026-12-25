@@ -41,7 +41,7 @@ def person_groups() -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
     """The commands a person types, by what they want to do."""
     return (
         (t("Start"), (
-            ("init", t("Set this machine up the first time (one question, or none with --yes)")),
+            ("init | uninstall", t("Set this machine up, or remove NeXgen from it (uninstall shows first, --yes does it)")),
         )),
         (t("See"), (
             ("plan", t("Show what sync would change, without changing anything")),
@@ -115,7 +115,8 @@ def visible_commands(root: argparse.ArgumentParser) -> list[tuple[tuple[str, ...
     visible verb every sub-verb that has a help line (a verb registered without one is hidden, which is how
     `bump` and the old names stay out of the way). `skill` and `skills` are one command, named `skills`.
     """
-    top = {name.split()[0] for _title, rows in person_groups() for name, _ in rows} | {"vault", "secret", "skills", "mcp"}
+    top = {alternative.split()[0] for _title, rows in person_groups() for name, _ in rows
+           for alternative in name.split("|")} | {"vault", "secret", "skills", "mcp"}
     from nexgen_local.cli import build_parser as lane_parser
     found: list[tuple[tuple[str, ...], argparse.ArgumentParser]] = []
 

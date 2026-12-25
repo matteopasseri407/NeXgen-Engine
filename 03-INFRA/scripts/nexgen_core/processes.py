@@ -59,6 +59,33 @@ def powershell_literal(text: str) -> str:
     return "'" + "".join(ch * 2 if ch in _POWERSHELL_QUOTES else ch for ch in text) + "'"
 
 
+def launcher_path(target: Path, folder: Path) -> str:
+    """`target` as a `.cmd` in `folder` must write it: from the launcher's own place, never through the person's.
+
+    cmd.exe reads a launcher in its own code page, so `C:\\Users\\Nicolò` written in it was another path.
+    """
+    try:
+        return "%~dp0" + os.path.relpath(target, folder)
+    except ValueError:  # nexgen: allow reason="another drive: there is no relative way, the next lines find one"
+        pass
+    if not str(target).isascii():  # cmd.exe expands a variable itself, so the characters are never read from the file
+        for name in ("AGENT_STATE_DIR", "XDG_STATE_HOME", "USERPROFILE"):
+            if (base := os.environ.get(name)) and Path(target).is_relative_to(base):
+                return f"%{name}%{os.sep}{Path(target).relative_to(base)}"
+    return str(target)
+
+
+def vbs_literal(text: str) -> str:
+    """`text` for the inside of a VBScript "..." string, in ASCII only.
+
+    Windows Script Host reads a file without a byte-order mark in the Windows code page: a UTF-8 accent became two
+    other letters and the path did not exist.
+    """
+    units = text.encode("utf-16-le")
+    codes = (int.from_bytes(units[i:i + 2], "little") for i in range(0, len(units), 2))
+    return "".join('""' if c == 34 else chr(c) if c < 128 else f'" & ChrW({c}) & "' for c in codes)
+
+
 def is_store_python(interpreter: str) -> bool:
     """Whether this interpreter is the Microsoft Store's, directly or as the base of a venv.
 

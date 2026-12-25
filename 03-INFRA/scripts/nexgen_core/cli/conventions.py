@@ -16,7 +16,7 @@ WRITES = frozenset({
     ("init",), ("local", "use"), ("local", "stop"),
     ("local", "add"), ("local", "remove"), ("secret", "set"), ("secret", "remove"),
     ("mcp", "exposure"), ("team", "adopt"), ("orca", "apply"), ("vault", "unsaved"),
-    ("vault", "dream"),
+    ("vault", "dream"), ("uninstall",),
 })
 
 #: Visible commands that only read: each still offers `--json` when it prints a result.
@@ -27,7 +27,7 @@ READS = frozenset({
 })
 
 #: Visible commands that can stop and ask a person: each must offer `--yes` so nothing waits on a keyboard.
-ASKS = frozenset({("update",), ("vault", "groom"), ("init",)})
+ASKS = frozenset({("update",), ("vault", "groom"), ("init",), ("uninstall",)})
 
 #: Writing commands outside the person's short help page.
 HIDDEN_WRITES = frozenset({

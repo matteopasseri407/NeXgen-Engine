@@ -35,7 +35,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 from nexgen_core import git_ops_run  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.files import atomic_write_text  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.i18n import t  # noqa: E402 - sys.path shim for cloned checkout
+from nexgen_core.paths import canonical_instructions  # noqa: E402 - sys.path shim for cloned checkout
 from nexgen_core.processes import no_window_kwargs  # noqa: E402
+from nexgen_core.save_reminders import node_available  # noqa: E402
 
 #: The line in the shipped template that exists only to instruct an agent.
 #: Once the installer has filled the profile itself, it is a leftover.
@@ -387,6 +389,27 @@ def seed_skill_manifest(vault_root: Path) -> tuple[bool, str]:
     skills_dir.mkdir(parents=True, exist_ok=True)
     atomic_write_text(target, example.read_text(encoding="utf-8"))
     return True, t("Skill manifest seeded from the example; it is yours to edit.")
+
+
+def rules_command(home: Path, canon: Path) -> str:
+    """The one command that adds the rules to a person's own CLAUDE.md, after their text and without changing it."""
+    target = home / ".claude" / "CLAUDE.md"
+    if sys.platform == "win32":
+        return f'Add-Content -Encoding utf8 "{target}" "`n@{canon}"'
+    return f"printf '\\n@%s\\n' '{canon}' >> '{target}'"
+
+
+def left_out(home: Path, vault_root: Path, clis: list[str]) -> list[str]:
+    """What the install could not do, one line each: the reason it must not say that nothing else is required."""
+    lines = []
+    canon = canonical_instructions(vault_root)
+    own = home / ".claude" / "CLAUDE.md"
+    if "claude" in clis and own.is_file() and str(canon) not in own.read_text(encoding="utf-8", errors="replace"):
+        lines.append(t("The NeXgen rules are not active in your CLAUDE.md. To add them without touching your text: {command}",
+                       command=rules_command(home, canon)))
+    if not node_available():
+        lines.append(t("Save reminders are not active: they need Node.js, which is not on PATH."))
+    return lines
 
 
 def remaining_problems() -> tuple[int, list[str]]:

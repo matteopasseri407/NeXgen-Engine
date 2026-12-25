@@ -10,6 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from nexgen_core.i18n import t
+from nexgen_core.processes import vbs_literal
 from nexgen_core.scheduler_templates import _VBS_TEMPLATE
 
 
@@ -25,7 +26,7 @@ def _render_wrapper(
     """Renders the hidden VBS wrapper without touching the filesystem."""
 
     def vbs_string(value: Path | str) -> str:
-        return str(value).replace('"', '""')
+        return vbs_literal(str(value))
 
     return _VBS_TEMPLATE.format(
         script=vbs_string(script_path),

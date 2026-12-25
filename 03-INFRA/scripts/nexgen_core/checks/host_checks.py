@@ -1,6 +1,7 @@
 """Checks of what makes the engine run at all: the timers that start the guard, and the commands that start the engine."""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -181,8 +182,9 @@ def check_launchers(home: Path) -> CheckOutcome:
     broken: list[str] = []
     for launcher in launchers:
         match = _ENTRY_LINE.search(launcher.read_text(encoding="utf-8", errors="replace"))
-        if match and not Path(match.group(1)).is_file():
-            broken.append(f"{launcher.name} -> {match.group(1)}")
+        entry = match and match.group(1).replace("%~dp0", f"{launcher.parent}{os.sep}")
+        if entry and not Path(entry).is_file():
+            broken.append(f"{launcher.name} -> {entry}")
     if broken:
         return CheckOutcome(
             id="host.launchers",

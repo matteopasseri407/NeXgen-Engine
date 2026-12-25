@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import time
 from pathlib import Path
 
@@ -31,18 +32,27 @@ def next_backup_path(path: Path) -> Path:
     return candidate
 
 
+def is_link(path: Path) -> bool:
+    """A symlink or a Windows junction: removed with `unlink`, which never touches what it points to."""
+    try:
+        info = os.lstat(path)
+    except OSError:  # nexgen: allow reason="what cannot be looked at is not a link: there is nothing to unlink"
+        return False
+    # The reparse tag, not `os.path.isjunction`: Python 3.11 has no such call, and its rmtree follows a junction.
+    return stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1)
+
+
 def prune_skill_backups(path: Path) -> None:
     """Drops rotated-out set-aside views, oldest first."""
     seen: set[Path] = set()
     for pattern in (f"{path.name}.bak-*", f"{path.name}.pre-*.bak"):
         seen.update(path.parent.glob(pattern))
     ordered = sorted(seen)
-    is_junction = getattr(os.path, "isjunction", lambda p: False)
     for old in ordered[: max(len(ordered) - SKILL_BACKUP_KEEP, 0)]:
         # unlink() drops files, symlinks AND junctions without touching
         # any target (rmtree would follow a junction into a live tree).
         try:
-            if old.is_symlink() or old.is_file() or is_junction(old):
+            if is_link(old) or old.is_file():
                 old.unlink()
             else:
                 shutil.rmtree(old)

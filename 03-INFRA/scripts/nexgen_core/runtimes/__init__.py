@@ -13,6 +13,7 @@ touched here.
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 from nexgen_core.action_notes import WARN  # noqa: E402 - sys.path shim for cloned checkout
@@ -23,7 +24,8 @@ from nexgen_core.runtimes.codex import CodexRuntime
 from nexgen_core.runtimes.dsh import DshRuntime
 from nexgen_core.runtimes.openclaw import OpenClawRuntime
 from nexgen_core.runtimes.opencode import OpenCodeRuntime
-from nexgen_core.save_reminders import ReminderSettings
+from nexgen_core.i18n import t
+from nexgen_core.save_reminders import ReminderSettings, node_available
 
 #: name -> instance. Adding a CLI means adding a runtimes/<name>.py file
 #: with its class and one line here, never touching the others.
@@ -52,6 +54,10 @@ def apply_all(
     """
     actions: list[str] = []
     node_spawned_hook = False
+    if reminders is not None and reminders.deployed and not node_available():
+        # A hook that cannot start fails on every turn: register none, and take back the ones already there.
+        reminders = replace(reminders, enabled=False, cleanup=False)
+        actions.append(WARN + t("save reminders not registered: Node.js is not on PATH. Install it, then run 'nexgen sync'."))
 
     for runtime in REGISTRY.values():
         if not runtime.is_installed(home):

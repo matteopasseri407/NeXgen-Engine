@@ -578,7 +578,6 @@ MESSAGES: dict[str, str] = {
     'install Homebrew (https://brew.sh), then: brew install': 'installa Homebrew (https://brew.sh), poi: brew install',
     "your system's package manager": 'il gestore di pacchetti del tuo sistema',
     'needs Python {wanted} or later → {hint} python3': 'serve Python {wanted} o successivo → {hint} python3',
-    'only needed to mount MCP connectors or skills installed via npx': 'serve solo per montare connettori MCP o skill installate da npx',
     'only needed if you keep encrypted secrets in 99-SECRETS/': 'serve solo se tieni segreti cifrati in 99-SECRETS/',
     'only needed for the full install on this machine (nexgen stack up)': "serve solo per l'installazione completa su questa macchina (nexgen stack up)",
     '{name}/ (created)': '{name}/ (creata)',
@@ -998,8 +997,6 @@ MESSAGES: dict[str, str] = {
         "Vuoi anche il percorso guidato, per portare dentro i tuoi documenti? Apri INIT.md.",
     "Everything required is in place. Run the installer without --check.":
         "C'è tutto quello che serve. Esegui l'installer senza --check.",
-    "Not a terminal: the questions were skipped. Run 'nexgen init --yes' to use the default answers.":
-        "Non è un terminale: le domande sono state saltate. Esegui 'nexgen init --yes' per usare le risposte predefinite.",
     "One question": "Una domanda",
     "Do you also use other computers, or a phone, with the same assistants?":
         "Usi anche altri computer, o un telefono, con gli stessi assistenti?",
@@ -3000,8 +2997,6 @@ MESSAGES: dict[str, str] = {
         '{harness}: disattivato',
     '~/.claude/CLAUDE.md holds your own instructions, so Claude Code reads those instead of the canonical AGENTS.md. The engine leaves that file alone.':
         "~/.claude/CLAUDE.md contiene istruzioni tue, quindi Claude Code legge quelle invece dell'AGENTS.md canonico. Il motore non tocca quel file.",
-    "Decide which one Claude Code should read: move your own lines elsewhere and let 'nexgen sync' write the pointer to {canon}, or keep this file and accept that Claude Code does not load the canonical rules.":
-        "Decidi quale deve leggere Claude Code: sposta altrove le tue righe e lascia che 'nexgen sync' scriva il puntatore a {canon}, oppure tieni questo file e accetta che Claude Code non carichi le regole canoniche.",
     "OpenCode's global AGENTS.md scope file points elsewhere ({scope}).":
         'Il file AGENTS.md globale di OpenCode punta altrove ({scope}).',
     "Run 'nexgen sync' to restore it to canonical.":
@@ -4313,6 +4308,76 @@ MESSAGES: dict[str, str] = {
     "The next Orca worker removes them; see worker-trace.log if they stay.":
         "Le toglie il prossimo worker di Orca; se restano, guarda worker-trace.log.",
     "Run the night pass now": "Esegui ora il passaggio notturno",
+    # --- Il primo giorno e l'ultimo (installazione, promemoria) --------------
+    "needed for the save reminders, and for MCP connectors or skills installed via npx":
+        "serve per i promemoria di salvataggio, e per i connettori MCP o le skill installati con npx",
+    "No keyboard and no --yes: the questions were skipped and nothing was set up (memory, profile and first alignment are missing). Run 'sh install.sh --yes' or 'nexgen init --yes' to use the default answers.":
+        "Niente tastiera e niente --yes: le domande sono state saltate e non è stato configurato nulla (mancano memoria, profilo e primo allineamento). Esegui 'sh install.sh --yes' o 'nexgen init --yes' per usare le risposte predefinite.",
+    "The NeXgen rules are not active in your CLAUDE.md. To add them without touching your text: {command}":
+        "Le regole di NeXgen non sono attive nel tuo CLAUDE.md. Per aggiungerle senza toccare il tuo testo: {command}",
+    "Save reminders are not active: they need Node.js, which is not on PATH.":
+        "I promemoria di salvataggio non sono attivi: serve Node.js, che non è nel PATH.",
+    "Keep your text and add the rules after it: {command}":
+        "Tieni il tuo testo e aggiungi le regole in fondo: {command}",
+    "save reminders not registered: Node.js is not on PATH. Install it, then run 'nexgen sync'.":
+        "promemoria di salvataggio non registrati: Node.js non è nel PATH. Installalo, poi esegui 'nexgen sync'.",
+    "{clis}: the save reminder is registered but cannot start, because Node.js is not on PATH.":
+        "{clis}: il promemoria di salvataggio è registrato ma non può partire, perché Node.js non è nel PATH.",
+    "Install Node.js, then run 'nexgen sync'.": "Installa Node.js, poi esegui 'nexgen sync'.",
+    'Set this machine up, or remove NeXgen from it (uninstall shows first, --yes does it)':
+        'Configura questa macchina, o ne toglie NeXgen (uninstall prima mostra, con --yes lo fa)',
+    'Remove NeXgen from this computer; your notes stay':
+        'Togli NeXgen da questo computer; le note restano',
+    'Do it; without this it only shows what would go':
+        'Fallo davvero; senza, mostra solo cosa toglierebbe',
+    'Only show what would go':
+        'Mostra soltanto cosa toglierebbe',
+    'Removed:':
+        'Tolto:',
+    "This would be removed (run 'nexgen uninstall --yes' to do it):":
+        "Questo verrebbe tolto (per farlo, esegui 'nexgen uninstall --yes'):",
+    'nothing: the engine has nothing left here':
+        'niente: qui il motore non ha più nulla',
+    'Kept: {what}':
+        'Resta: {what}',
+    'Your notes, secrets and profile stay in {vault}. Delete that folder yourself only if you no longer want them.':
+        'Note, segreti e profilo restano in {vault}. Cancella tu quella cartella solo se non ti servono più.',
+    'engine permission rule removed':
+        'tolta la regola dei permessi del motore',
+    'the NeXgen rules line removed':
+        'tolta la riga con le regole di NeXgen',
+    'engine hooks removed':
+        'tolti i ganci del motore',
+    'engine copy removed':
+        'tolta la copia del motore',
+    'engine instructions removed':
+        'tolte le istruzioni del motore',
+    'engine block removed':
+        'tolto il blocco del motore',
+    'engine connectors removed':
+        'tolti i connettori del motore',
+    '{cli} connectors, not removed: {error}':
+        'connettori di {cli} non tolti: {error}',
+    "scheduled task '{name}'":
+        "attività pianificata '{name}'",
+    'scheduled task \'{name}\': Windows refused; from an administrator terminal run schtasks /Delete /TN "{name}" /F, then uninstall again':
+        'attività pianificata \'{name}\': Windows ha rifiutato; da un terminale da amministratore esegui schtasks /Delete /TN "{name}" /F, poi rilancia la disinstallazione',
+    '{path}: holds something of yours (logins, or files an update set aside)':
+        '{path}: contiene qualcosa di tuo (accessi, o file che un aggiornamento ha messo da parte)',
+    '{path}: changed by you':
+        '{path}: modificato da te',
+    '{path}: holds commits or a stash that exist only here':
+        '{path}: contiene commit o uno stash che esistono solo qui',
+    '{path}: could not be removed whole, delete it by hand':
+        '{path}: non si è riusciti a toglierla per intero, cancellala a mano',
+    '{path}: cannot be read, left as it is ({error})':
+        "{path}: non si riesce a leggere, resta com'è ({error})",
+    '{path}: safety copy of a file that is gone':
+        "{path}: copia di sicurezza di un file che non c'è più",
+    '{path}: safety copy that may hold something of yours':
+        '{path}: copia di sicurezza che può contenere qualcosa di tuo',
+    '{path}: {count} file(s) not committed, left as they are':
+        '{path}: {count} file senza commit, lasciati come sono',
     # nexgen update: what the person wrote is never lost and never a reason to stop.
     "A previous update was cut off: 'nexgen update --yes' finishes it.":
         "Un aggiornamento precedente è stato interrotto: 'nexgen update --yes' lo porta a termine.",
