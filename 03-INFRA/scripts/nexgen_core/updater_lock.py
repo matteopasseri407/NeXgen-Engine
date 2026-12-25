@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from nexgen_core import process_table
 from nexgen_core.errors import NexgenError
 from nexgen_core.files import atomic_write_text
 from nexgen_core.lock import HostLock, LockTimeoutError
@@ -57,17 +58,31 @@ def write_journal(state_dir: Path, **fields: Any) -> None:
     atomic_write_text(state_dir / JOURNAL_FILE, json.dumps({**fields, "pid": os.getpid(), "at": time.time()}) + "\n")
 
 
-def mark_step(state_dir: Path, step: str) -> None:
-    """Notes which step the update is on, so a cut-off one can say where it stopped."""
+def note(state_dir: Path, **fields: Any) -> None:
+    """Adds to the journal what the update is about to do. Nothing without a journal: there is nothing to repair."""
     journal = read_journal(state_dir)
     if journal:
-        write_journal(state_dir, **{**journal, "step": step})
+        write_journal(state_dir, **{**journal, **fields})
+
+
+def mark_step(state_dir: Path, step: str) -> None:
+    """Notes which step the update is on, so a cut-off one can say where it stopped."""
+    note(state_dir, step=step)
 
 
 def clear_journal(state_dir: Path) -> None:
     """The machine is whole again (updated, or put back): there is nothing left to repair."""
     with contextlib.suppress(FileNotFoundError):
         (state_dir / JOURNAL_FILE).unlink()
+
+
+def running(state_dir: Path) -> bool:
+    """Whether the update that wrote the holder note is still alive: its own doctor must not call it cut off."""
+    pid = _read_json(state_dir / HOLDER_FILE).get("pid")
+    try:
+        return bool(pid) and any(entry.pid == pid for entry in process_table.running())
+    except process_table.Unreadable:  # nexgen: allow reason="a holder nobody can look up counts as alive: no false alarm"
+        return bool(pid)
 
 
 @contextlib.contextmanager

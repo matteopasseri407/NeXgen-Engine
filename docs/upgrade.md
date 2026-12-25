@@ -59,13 +59,15 @@ nexgen update
 (Historical name, still installed and still working: `nexgen-update`.)
 
 The first command fetches released tags and prints the changelog without moving the branch or changing installed files.
-The second repeats the checks, verifies that both the engine clone and the separate data clone are clean, shows the
-merge, provision and doctor plan, and asks for confirmation. `nexgen update --yes` is the explicit confirmation (and
+The second repeats the checks, shows the merge, provision and doctor plan, and asks for confirmation. Notes, settings
+and files you have not saved do not stop it and are not touched. It stops only when you changed an engine file that the
+new version changes too: it names the file and tells you to move your copy out of the folder and run it again. `nexgen update --yes` is the explicit confirmation (and
 the only one a bot or a script has: without `--yes` and without a terminal the command stops at once with exit code 2
 and the line to type; it never waits for a keyboard). `--json` prints one object on stdout, while the numbered steps
 ("3/6 Installing v4.0.0...") go to stderr. Each step has its own time limit, and `NEXGEN_UPDATE_TIMEOUT_SCALE=3` makes
 all of them three times longer. Only one update runs at a time on a machine: a second one exits at once (code 75) and
-names the process that holds the lock. An update cut off in the middle is repaired by the next run. Beyond that, `nexgen update --unattended` additionally refuses any jump larger than a patch-level release. A
+names the process that holds the lock. An update cut off in the middle is finished by the next run, with what you wrote in the meantime, and
+`nexgen doctor` names the version and the command until then. Beyond that, `nexgen update --unattended` additionally refuses any jump larger than a patch-level release. A
 maintainer machine can raise that to minor releases with `nexgen update --set-unattended-ceiling minor`, stored in this
 machine's state directory; `patch` puts it back. A major release is never taken unattended.
 
@@ -86,13 +88,14 @@ installed (see [SECURITY.md](../SECURITY.md)). A wrong signature, or one by a ke
 update in every mode with exit `70`. A release it cannot verify at all, because there is no signature or no verification
 tool on the machine, installs anyway with one plain line saying so, in every mode including `--unattended`: a machine
 that cannot check still needs its updates, and a question the installer cannot evaluate would only teach people to
-confirm blindly. The merge waits for a running sync to finish instead of merging underneath it.
+confirm blindly. `nexgen doctor` says when `gpg` is missing and how to install it. The merge waits for a running sync to finish instead of merging underneath it.
 
-`--unattended` is the one mode that undoes its own work. If the update fails after the engine moved, it goes back to
-the version that was working, restores the engine pin, remembers the release as rejected so the next heartbeat does not
+If the update fails after the engine moved, it goes back to the version that was working and restores the engine pin,
+in every mode. What you saved or wrote during the update comes along: saved notes are put back on top of the old
+version, and `refs/nexgen/before-rollback` keeps the history it left. `--unattended` also remembers the release as rejected so the next heartbeat does not
 retry it every hour, and raises an alert. Run `nexgen update --target <version>` yourself to try that release again.
-Exit codes: `70` refused for its signature, `71` failed and was undone, `72` failed and could not be undone, with the
-manual recovery printed.
+Exit codes: `70` refused for its signature, `71` failed and was undone, `72` failed and could not be undone:
+`nexgen update --yes` repairs it.
 
 ### The engine's own Python environment
 
@@ -144,9 +147,9 @@ version that predates the command.
      servers you expect and still sees your skills.
 5. If `nexgen doctor` reports new `FAIL`s that were not there before the upgrade (MULTI), or your CLI stops behaving
    as it did (MINIMAL), something in the new version does not fit your setup. Go back to the commit the engine was on
-   before the update. `nexgen update` prints that command at the end (`To go back to the commit before this update`)
-   and `nexgen update --json` carries it as `rollback_command`, with the commit as `previous_commit`. By hand it is
-   `git -C <engine folder> reset --hard <commit before the update>`. Do not use a release tag there: the tag does not
+   before the update: `nexgen update --json` reports it as `previous_commit` (`rollback_command` is always empty: no
+   single command goes back without dropping what you saved since). By hand it is
+   `git -C <engine folder> reset --keep <commit before the update>`, which leaves unsaved work alone. Do not use a release tag there: the tag does not
    contain the commits you made yourself, and the reset would drop them. The reset also drops any commit made after the
    update, so copy aside what you wrote since. Then run `nexgen sync`: the reset puts the files back, and only the sync
    puts the machine back (skill links, assistant files). Then report what broke.
@@ -158,7 +161,7 @@ version that predates the command.
    ```
    Take the commit on the line right under `merge v4.0.0`, then:
    ```bash
-   git -C <engine folder> reset --hard <that commit>
+   git -C <engine folder> reset --keep <that commit>
    nexgen sync
    nexgen doctor --summary
    ```

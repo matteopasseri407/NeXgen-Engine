@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from nexgen_core import git_ops, git_ops_run, updater_exec, updater_record
+from nexgen_core import git_ops, git_ops_run, updater_exec, updater_record, updater_tree
 from nexgen_core.deploy.alignment import PIN_PATH
 from nexgen_core.files import atomic_write_text
 from nexgen_core.i18n import t
@@ -84,6 +84,12 @@ def _fast_forward(data_repo: Path) -> str | None:
         return t(
             "the Vault has {ahead} commit(s) of its own and {remote} has {behind} it lacks: run 'nexgen vault push' first",
             ahead=ahead, remote=remote, behind=behind,
+        )
+    both = updater_tree.in_the_way(git_ops_run.run_git, data_repo, f"{remote}/{branch}")
+    if both:
+        return t(
+            "{files} changed here, not saved yet, and on another computer too. Move your copy out of {folder}, to the Desktop for example",
+            files=", ".join(both), folder=data_repo,
         )
     merged, said = git_ops.fast_forward_merge(data_repo, remote=remote, branch=branch)
     return None if merged else said
@@ -168,7 +174,8 @@ def commit_split_pin(
         raise UpdateError(f"cannot verify engine pin {pin_file}: {exc}") from exc
     if published_pin != target_head:
         raise UpdateError("engine pin does not match the installed release after nexgen vault push")
-    u._assert_clean(data_repo, label="data")
+    if git_ops_run.run_git(data_repo, "status", "--porcelain=v1", "--", pin_file.relative_to(data_repo).as_posix()).stdout.strip():
+        raise UpdateError("the engine pin was written but nexgen vault push did not save it")
 
 
 def _push_pin(u, pin_file: Path, target: str, data_repo: Path, entry: list[str], before: str) -> None:

@@ -50,7 +50,6 @@ def test_a_writer_machine_still_publishes_it(tmp_path, monkeypatch):
 
     monkeypatch.setattr(vault_readonly, "readonly_reason", lambda *a, **k: None)
     monkeypatch.setattr(updater, "_run", run)
-    monkeypatch.setattr(updater, "_assert_clean", lambda *a, **k: None)
 
     updater._commit_split_pin(
         pin_file=pin, target_head="b" * 40, target="v2.21.3", data_repo=data_repo, entry=["nexgen"],
