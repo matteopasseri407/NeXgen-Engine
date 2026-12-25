@@ -115,7 +115,9 @@ def _install(base: Path, profile: str, own: dict[str, str]):
                LOCALAPPDATA=str(home / "AppData" / "Local"), NEXGEN_DISABLE_HOST_MUTATIONS="1",
                GIT_CONFIG_GLOBAL=str(home / ".gitconfig"),
                AGENT_ENGINE_ROOT=str(vault / "03-INFRA"), PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1",
-               PYTHONPATH=str(vault / "03-INFRA" / "scripts"), PATH=str(bin_dir) + os.pathsep + os.environ["PATH"])
+               PYTHONPATH=str(vault / "03-INFRA" / "scripts"),
+               # The launcher takes `python` from PATH: it has to be the one that installed, which has the libraries.
+               PATH=os.pathsep.join((str(bin_dir), str(Path(sys.executable).parent), os.environ["PATH"])))
     for command in (["git", "init", "-q", "-b", "main"], ["git", "add", "-A"], ["git", "commit", "-qm", "template"]):
         done = subprocess.run(command, cwd=vault, env=env, capture_output=True, text=True, **no_window_kwargs())
         assert done.returncode == 0, done.stderr[-2000:]
