@@ -14,7 +14,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from nexgen_core import processes  # noqa: E402
-from nexgen_local import model_slot  # noqa: E402
+from nexgen_local import gate, model_slot  # noqa: E402
 from nexgen_local.models_config import ModelSpec  # noqa: E402
 
 NO_WINDOW, NEW_GROUP, DETACHED, NEW_CONSOLE = 0x08000000, 0x00000200, 0x00000008, 0x00000010
@@ -32,3 +32,33 @@ def test_a_server_started_in_the_background_shows_no_console_window(tmp_path, mo
     assert asked.get("creationflags") == expected.get("creationflags")
     assert asked.get("start_new_session") == expected.get("start_new_session")
     assert asked["stdin"] == subprocess.DEVNULL and not asked.get("shell")  # no prompt to wait on, no shell window
+
+
+def test_gate_start_uses_the_shared_detached_process_rule(tmp_path, monkeypatch):
+    expected = {"creationflags": NO_WINDOW | NEW_GROUP, "sentinel": object()}
+    asked: dict = {}
+    monkeypatch.setattr(gate.slot_state, "directory", lambda: tmp_path)
+    monkeypatch.setattr(gate, "detached_kwargs", lambda: expected)
+    monkeypatch.setattr(gate.subprocess, "Popen", lambda argv, **kwargs: asked.update(kwargs) or expected["sentinel"])
+
+    assert gate._spawn() is expected["sentinel"]
+    assert asked["creationflags"] == NO_WINDOW | NEW_GROUP
+    assert asked["stdin"] == subprocess.DEVNULL and not asked.get("shell")
+
+
+def test_engine_has_no_detached_process_console_launches():
+    engine = SCRIPTS_DIR.parent
+    allowed = {"scripts/nexgen_core/processes.py": "`DETACHED_PROCESS`) each console program below it opens a visible one"}
+    found = []
+    for path in engine.rglob("*.py"):
+        if "tests" in path.parts:
+            continue
+        relative = path.relative_to(engine).as_posix()
+        for line_number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+            mentions = "DETACHED_PROCESS" in line or "0x00000008" in line.lower()
+            if not mentions:
+                continue
+            if relative in allowed and allowed[relative] in line:
+                continue
+            found.append(f"{relative}:{line_number}")
+    assert found == [], "remove DETACHED_PROCESS launches or explain an allowed case: " + ", ".join(found)
