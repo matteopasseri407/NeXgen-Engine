@@ -4910,4 +4910,146 @@ MESSAGES: dict[str, str] = {
     "nexgen local stop":
         "A portinaio spento nessuno spegnerà {name}, e non l'ha acceso il portinaio: spegnilo con "
         "nexgen local stop",
+    'Job {name}: {problem}':
+        'Lavoro {name}: {problem}',
+    'a job is a mapping with at least a `name`':
+        'un lavoro è un oggetto con almeno `name`',
+    '`paths` must list the relative paths the model may change':
+        '`paths` deve elencare i percorsi relativi che il modello può cambiare',
+    '`checks` must be a list of commands, each a list of arguments: without one nothing is proved':
+        '`checks` deve essere un elenco di comandi, ciascuno una lista di argomenti: senza, non si prova niente',
+    '`words` must be a list of words':
+        '`words` deve essere un elenco di parole',
+    '`attempts` and `minutes` are whole numbers from 1 to 240':
+        '`attempts` e `minutes` sono numeri interi da 1 a 240',
+    'The list must be outside the work folder, where the model cannot edit it':
+        'La lista deve stare fuori dalla cartella di lavoro, dove il modello non può modificarla',
+    '{path} needs a `jobs` list':
+        '{path} ha bisogno di un elenco `jobs`',
+    'Two jobs have the same name':
+        'Due lavori hanno lo stesso nome',
+    'each hidden check needs `from`, a relative `to` and `run`, a list of arguments':
+        'ogni prova nascosta vuole `from`, un `to` relativo e `run`, una lista di argomenti',
+    'the hidden check {path} must be a file outside the work folder':
+        'la prova nascosta {path} deve essere un file fuori dalla cartella di lavoro',
+    '{path} cannot be read as JSON: {error}':
+        '{path} non si legge come JSON: {error}',
+    'a stop was asked (`nexgen local work --stop`)':
+        'è stato chiesto lo stop (`nexgen local work --stop`)',
+    'the end time has passed':
+        'è passata l’ora di fine',
+    'a game is open ({name})':
+        'c’è un gioco aperto ({name})',
+    'a person is at the computer (work.idle_minutes: {minutes})':
+        'c’è una persona al computer (work.idle_minutes: {minutes})',
+    'memory is short: {free} GB free':
+        'la memoria è stretta: {free} GB liberi',
+    'memory is short: {percent}% of it is promised to programs':
+        'la memoria è stretta: il {percent}% è già impegnato dai programmi',
+    '`work` in {path} takes only: bot, {names}':
+        '`work` in {path} accetta solo: bot, {names}',
+    'This system does not say whether a person is at the computer: that stop is off':
+        'Questo sistema non dice se c’è una persona al computer: quello stop è spento',
+    'This system does not say how much memory is free: that stop is off':
+        'Questo sistema non dice quanta memoria è libera: quello stop è spento',
+    '`--until` takes HH:MM or a date and time like 2030-01-31T07:00':
+        '`--until` vuole HH:MM oppure data e ora come 2030-01-31T07:00',
+    'There is no Orca bot named {name} on this computer':
+        'Su questo computer non c’è un bot di Orca che si chiami {name}',
+    'The Orca CLI was not found':
+        'La CLI di Orca non è stata trovata',
+    'The message did not leave: {error}':
+        'Il messaggio non è partito: {error}',
+    'The bot {name} does not run on OpenCode: its answers cannot be read':
+        'Il bot {name} non gira su OpenCode: le sue risposte non si possono leggere',
+    'The bot {name} is not denied: {names}. Add the deny rules to {path} (docs/local-models.md)':
+        'Al bot {name} non è negato: {names}. Aggiungi le regole di divieto in {path} (docs/local-models.md)',
+    'The bot did not finish its turn in time: check its chat':
+        'Il bot non ha chiuso il turno in tempo: guarda la sua chat',
+    "OpenCode's database cannot be read: {error}":
+        'L’archivio di OpenCode non si legge: {error}',
+    "Written by the local model {model}, judged by the job's checks.":
+        'Scritto dal modello locale {model}, giudicato dalle prove del lavoro.',
+    'The command took too long.\n{output}':
+        'Il comando ci ha messo troppo.\n{output}',
+    'Work only in this folder: {path}':
+        'Lavora solo in questa cartella: {path}',
+    'You may change only: {paths}':
+        'Puoi cambiare solo: {paths}',
+    'Make the changes with your tools. You have no terminal: the checks are run for you. If the job cannot be done well, change nothing and write {word} and why.':
+        'Fai le modifiche con i tuoi strumenti. Non hai un terminale: le prove vengono lanciate per te. Se il lavoro non si può fare bene, non cambiare niente e scrivi {word} e il motivo.',
+    'git {verb} failed: {error}':
+        'git {verb} non è riuscito: {error}',
+    '{path} is not the root of a git folder':
+        '{path} non è la radice di una cartella git',
+    'The work needs a branch of its own, not the main one or a detached head':
+        'Il lavoro vuole un ramo suo, non quello principale né una testa staccata',
+    '{path} has changes not yet committed: nothing was started':
+        '{path} ha modifiche non ancora salvate con un commit: non è partito niente',
+    '{path}: this name is reserved, remove your file':
+        '{path}: questo nome è riservato, togli il tuo file',
+    'A further check you cannot see failed: some case of the instruction is not handled yet.':
+        'Un altro controllo, che non vedi, è rosso: qualche caso dell’istruzione non è ancora gestito.',
+    'Red check ({command}):\n{output}':
+        'Controllo rosso ({command}):\n{output}',
+    'Who uses {words} (file: lines). Look at all of them before saying it is done:\n{places}':
+        'Chi usa {words} (file: righe). Guardali tutti prima di dire che è finito:\n{places}',
+    'The commit was refused:\n{output}':
+        'Il commit è stato rifiutato:\n{output}',
+    '  {outcome}, attempts {attempts}, {seconds} s {commit}':
+        '  {outcome}, tentativi {attempts}, {seconds} s {commit}',
+    '{path} is a new folder of its own: remove it by hand':
+        '{path} è una cartella nuova a sé: toglila a mano',
+    '{path}: you may not change it':
+        '{path}: non andava toccato',
+    'No file changed. Make the changes with your tools, or write {word} and why.':
+        'Non è cambiato nessun file. Fai le modifiche con i tuoi strumenti, oppure scrivi {word} e il motivo.',
+    'Your changes are still in the files: correct those.':
+        'Le tue modifiche sono ancora nei file: correggi quelle.',
+    'Stopping: {reason}':
+        'Mi fermo: {reason}',
+    '{path}: links are not allowed':
+        '{path}: i collegamenti non sono ammessi',
+    'The check {command} cannot start: {error}':
+        'La prova {command} non parte: {error}',
+    'The branch or its last commit changed during the turn: look at it':
+        'Il ramo o il suo ultimo commit è cambiato durante il turno: controllalo',
+    'no file changed':
+        'nessun file cambiato',
+    'A check committed or changed branch: look at the folder':
+        'Una prova ha fatto un commit o cambiato ramo: controlla la cartella',
+    '{path}: it is now empty':
+        '{path}: è rimasto vuoto',
+    'the minutes of the job ran out':
+        'i minuti del lavoro sono finiti',
+    '{done} of {tried} jobs committed, {left} still to do. Results: {path}\nRead every difference before accepting it; nothing was pushed.':
+        '{done} lavori su {tried} salvati con un commit, {left} ancora da fare. Esiti: {path}\nLeggi ogni differenza prima di accettarla; non è stato pubblicato niente.',
+    'Stop asked: the run ends before its next message':
+        'Stop chiesto: il giro finisce prima del prossimo messaggio',
+    'Give the list and `--space <folder>`, or `--stop`':
+        'Indica la lista e `--space <cartella>`, oppure `--stop`',
+    'The results file must be outside the work folder':
+        'Il file degli esiti deve stare fuori dalla cartella di lavoro',
+    'Say which bot works: `--bot <name>`, or `work.bot` in the models file':
+        'Di’ quale bot lavora: `--bot <nome>`, oppure `work.bot` nel file dei modelli',
+    'the local model does a list of jobs; only proven work is committed':
+        'il modello locale fa una lista di lavori; si salva solo ciò che passa le prove',
+    'JSON file with the jobs (docs/local-models.md)':
+        'file JSON con i lavori (docs/local-models.md)',
+    'clean git folder, on its own branch, where the model writes':
+        'cartella git pulita, su un ramo suo, dove il modello scrive',
+    'Orca bot of the local model (default: work.bot in the models file)':
+        'bot di Orca del modello locale (di base: work.bot nel file dei modelli)',
+    'JSON lines file of the outcomes (default: beside the list)':
+        'file di righe JSON con gli esiti (di base: accanto alla lista)',
+    'start no turn after this time (HH:MM or ISO date and time)':
+        'non iniziare turni dopo quest’ora (HH:MM o data e ora ISO)',
+    'ask the run under way to stop':
+        'chiede al giro in corso di fermarsi',
+    'Another run is already working on this computer':
+        'Su questo computer sta già lavorando un altro giro',
+    'Bot {bot}; jobs to do: {jobs}':
+        'Bot {bot}; lavori da fare: {jobs}',
+    'It would stop now: {reason}':
+        'Adesso si fermerebbe: {reason}',
 }

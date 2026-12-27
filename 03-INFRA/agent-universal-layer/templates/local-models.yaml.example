@@ -3,6 +3,11 @@
 # Every command is a LIST of arguments: nothing here is ever passed to a shell.
 gpu_vram_gb: 12                          # optional: the video memory models may use (else asked to nvidia-smi)
 game_processes: [forzahorizon6]          # optional: a program running here means the gate waits (default: this one)
+work:                                    # optional: `nexgen local work`, when it stops by itself
+  bot: My local model                    # the Orca bot that does the jobs (else `--bot`)
+  idle_minutes: 10                       # keyboard or mouse used within this: stop (0 turns it off)
+  min_free_gb: 4                         # less free RAM than this: stop
+  max_commit_percent: 90                 # Windows: more memory promised to programs than this: stop
 models:
   - name: qwen-small                     # what `nexgen local use <name>` takes
     engine: llama.cpp                    # the engine writes the llama-server command itself

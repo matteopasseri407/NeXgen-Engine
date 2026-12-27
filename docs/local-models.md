@@ -96,6 +96,62 @@ One hidden process serves every gated model of this machine:
 
 Its log is `~/.local/state/nexgen/local-lane/models/gate.log`.
 
+## Jobs for the local model: `nexgen local work`
+
+`nexgen local work jobs.json --space <folder>` gives the local model's bot one job at a time: the instruction and
+who uses its words go to the bot's main chat (no new chat is ever opened), the files it touched are compared with
+the allowed ones, the job's commands judge them. Green is committed; red goes back to the model; out of attempts
+or minutes, the folder is put back and the next job starts. Nothing is pushed.
+
+```json
+{"jobs": [{
+  "name": "round-rates",
+  "title": "Round the instalments to the cent",
+  "instruction": "monthly_rate() returns more than two decimals. Round half up, and keep the total equal to the price.",
+  "words": ["monthly_rate"],
+  "paths": ["src/rates.py", "tests/test_rates.py"],
+  "checks": [["python", "-m", "pytest", "-q", "tests/test_rates.py"]],
+  "hidden": [{"from": "hidden/test_edges.py", "to": "tests/test_edges_hidden.py",
+              "run": ["python", "-m", "pytest", "-q", "tests/test_edges_hidden.py"]}],
+  "attempts": 3,
+  "minutes": 30
+}]}
+```
+
+- `paths`: what the model may change (`*` crosses folders, `src/` means all under it). `checks`: lists of
+  arguments, never a shell line. `words`, `hidden`, `attempts` (3) and `minutes` (30) are optional.
+- `hidden`: a check the model never sees. `from` is relative to the list, outside the folder; the file is copied
+  to `to` only while `run` runs, and a red says to the model only that some case is missing.
+- The list and the results file (`<list>.results.jsonl`, or `--results`) stay outside the folder. Each line holds
+  the outcome (`done`, `failed`, `declined`, `stopped`), attempts, seconds and local tokens. A later run skips the
+  first three; delete a line to try that job again.
+- The folder is the root of a clean git folder on a branch that is not the main one, with its dependencies in place.
+- It stops by itself before a message: a person at the computer, a game (`game_processes`), short memory, `--until
+  07:00`, or `nexgen local work --stop`. The thresholds are the `work:` block of `local-models.yaml`. A turn already
+  under way is left to finish. Presence is measured on Windows only, committed memory too: elsewhere it says so.
+- Exit code: 0 all done, 1 some not done, 3 stopped with jobs left, 2 it could not start.
+
+The bot is an Orca bot on OpenCode that reaches your local model, with file tools and **no terminal**. The command
+refuses it unless its folder's `.opencode/opencode.json` denies `shell` and `task` outright. It does not write
+that file: you do, with edit rights only on your work folders, for example:
+
+```json
+"permissions": [
+  {"action": "*", "resource": "*", "effect": "deny"},
+  {"action": "read", "resource": "*", "effect": "allow"},
+  {"action": "grep", "resource": "*", "effect": "allow"},
+  {"action": "glob", "resource": "*", "effect": "allow"},
+  {"action": "external_directory", "resource": "/path/to/work/*", "effect": "allow"},
+  {"action": "edit", "resource": "/path/to/work/*", "effect": "allow"},
+  {"action": "shell", "resource": "*", "effect": "deny"},
+  {"action": "task", "resource": "*", "effect": "deny"}
+]
+```
+
+Limits: the checks run code the model has just written, with your rights and no sandbox, so give it only folders
+and checks where that is acceptable. A change to a file git ignores is not seen. Tools of MCP servers you allow to
+the bot are not inspected.
+
 ## What is guaranteed
 
 What fits the card is guaranteed only for whoever goes through `nexgen local use`. The lock does not stop a model
