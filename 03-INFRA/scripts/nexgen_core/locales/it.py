@@ -4936,8 +4936,6 @@ MESSAGES: dict[str, str] = {
         '{path} non si legge come JSON: {error}',
     'a stop was asked (`nexgen local work --stop`)':
         'è stato chiesto lo stop (`nexgen local work --stop`)',
-    'the end time has passed':
-        'è passata l’ora di fine',
     'a game is open ({name})':
         'c’è un gioco aperto ({name})',
     'a person is at the computer (work.idle_minutes: {minutes})':
@@ -4952,22 +4950,14 @@ MESSAGES: dict[str, str] = {
         'Questo sistema non dice se c’è una persona al computer: quello stop è spento',
     'This system does not say how much memory is free: that stop is off':
         'Questo sistema non dice quanta memoria è libera: quello stop è spento',
-    '`--until` takes HH:MM or a date and time like 2030-01-31T07:00':
-        '`--until` vuole HH:MM oppure data e ora come 2030-01-31T07:00',
     'There is no Orca bot named {name} on this computer':
         'Su questo computer non c’è un bot di Orca che si chiami {name}',
     'The Orca CLI was not found':
         'La CLI di Orca non è stata trovata',
-    'The message did not leave: {error}':
-        'Il messaggio non è partito: {error}',
-    'The bot {name} does not run on OpenCode: its answers cannot be read':
-        'Il bot {name} non gira su OpenCode: le sue risposte non si possono leggere',
     'The bot {name} is not denied: {names}. Add the deny rules to {path} (docs/local-models.md)':
         'Al bot {name} non è negato: {names}. Aggiungi le regole di divieto in {path} (docs/local-models.md)',
     'The bot did not finish its turn in time: check its chat':
         'Il bot non ha chiuso il turno in tempo: guarda la sua chat',
-    "OpenCode's database cannot be read: {error}":
-        'L’archivio di OpenCode non si legge: {error}',
     "Written by the local model {model}, judged by the job's checks.":
         'Scritto dal modello locale {model}, giudicato dalle prove del lavoro.',
     'The command took too long.\n{output}':
@@ -5042,8 +5032,6 @@ MESSAGES: dict[str, str] = {
         'bot di Orca del modello locale (di base: work.bot nel file dei modelli)',
     'JSON lines file of the outcomes (default: beside the list)':
         'file di righe JSON con gli esiti (di base: accanto alla lista)',
-    'start no turn after this time (HH:MM or ISO date and time)':
-        'non iniziare turni dopo quest’ora (HH:MM o data e ora ISO)',
     'ask the run under way to stop':
         'chiede al giro in corso di fermarsi',
     'Another run is already working on this computer':
@@ -5052,4 +5040,14 @@ MESSAGES: dict[str, str] = {
         'Bot {bot}; lavori da fare: {jobs}',
     'It would stop now: {reason}':
         'Adesso si fermerebbe: {reason}',
+    'The bot {name} does not run on OpenCode: its permissions cannot be checked':
+        'Il bot {name} non gira su OpenCode: i suoi permessi non si possono controllare',
+    '`orca {verb}` failed: {error}':
+        '`orca {verb}` non è riuscito: {error}',
+    'The bot {name} has no open Home Chat: open it in Orca':
+        'Il bot {name} non ha la sua chat principale aperta: aprila in Orca',
+    'The message is too long: shorten the instruction of the job':
+        'Il messaggio è troppo lungo: accorcia l’istruzione del lavoro',
+    "The bot's turn did not succeed ({outcome}): check its chat":
+        'Il turno del bot non è riuscito ({outcome}): guarda la sua chat',
 }

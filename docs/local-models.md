@@ -126,9 +126,11 @@ or minutes, the folder is put back and the next job starts. Nothing is pushed.
   the outcome (`done`, `failed`, `declined`, `stopped`), attempts, seconds and local tokens. A later run skips the
   first three; delete a line to try that job again.
 - The folder is the root of a clean git folder on a branch that is not the main one, with its dependencies in place.
-- It stops by itself before a message: a person at the computer, a game (`game_processes`), short memory, `--until
-  07:00`, or `nexgen local work --stop`. The thresholds are the `work:` block of `local-models.yaml`. A turn already
-  under way is left to finish. Presence is measured on Windows only, committed memory too: elsewhere it says so.
+- It stops by itself before a message: a person at the computer, a game (`game_processes`), short memory, or
+  `nexgen local work --stop`. The thresholds are the `work:` block of `local-models.yaml`. A turn already under way
+  is left to finish. Presence is measured on Windows only, committed memory too: elsewhere it says so.
+- Schedules, start conditions and alerts are Orca's (`orca automations`): to end a night run at a given hour, have
+  an automation run `nexgen local work --stop`.
 - Exit code: 0 all done, 1 some not done, 3 stopped with jobs left, 2 it could not start.
 
 The bot is an Orca bot on OpenCode that reaches your local model, with file tools and **no terminal**. The command

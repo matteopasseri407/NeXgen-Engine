@@ -33,7 +33,6 @@ def _outcome(args: argparse.Namespace) -> Outcome:
     if not args.list or not args.space:
         raise work_list.WorkError("usage", t("Give the list and `--space <folder>`, or `--stop`"))
     rules = work_guard.settings()
-    until = work_guard.end_time(args.until) if args.until else None
     space = work.check_space(Path(args.space).expanduser())
     path = Path(args.list).expanduser().resolve()
     jobs = work_list.load(path, space)
@@ -43,17 +42,17 @@ def _outcome(args: argparse.Namespace) -> Outcome:
     bot = args.bot or rules.bot
     if not bot:
         raise work_list.WorkError("no_bot", t("Say which bot works: `--bot <name>`, or `work.bot` in the models file"))
-    work_bot.check_bot(bot)
+    folder = work_bot.check_bot(bot)
     notes = work_guard.unmeasured(rules)
     if args.dry_run:
         return Outcome(model_slot.EXIT_OK, {
             "ok": True, "dry_run": True, "bot": bot, "results": str(results), "notes": notes,
             "jobs": [job.name for job in jobs if job.name not in work.finished(results)],
-            "would_stop": work_guard.reason_to_stop(rules, until)})
-    return _round(args, space, jobs, results, rules, until, bot, notes)
+            "would_stop": work_guard.reason_to_stop(rules)})
+    return _round(args, space, jobs, results, rules, functools.partial(work_bot.ask, bot, folder), notes)
 
 
-def _round(args, space, jobs, results, rules, until, bot, notes) -> Outcome:
+def _round(args, space, jobs, results, rules, ask, notes) -> Outcome:
     from filelock import FileLock, Timeout
 
     lane_state_dir().mkdir(parents=True, exist_ok=True)
@@ -63,7 +62,7 @@ def _round(args, space, jobs, results, rules, until, bot, notes) -> Outcome:
             say = _say(args)
             for note in notes:
                 say(note)
-            records = work.run(space, jobs, results, rules, until, functools.partial(work_bot.ask, bot), say)
+            records = work.run(space, jobs, results, rules, ask, say)
     except Timeout:
         return Outcome.failure(model_slot.EXIT_BUSY, "work_busy", t("Another run is already working on this computer"))
     left = [job.name for job in jobs if job.name not in work.finished(results)]
@@ -99,7 +98,6 @@ def register(sub: argparse._SubParsersAction) -> None:
     parser.add_argument("--space", help=t("clean git folder, on its own branch, where the model writes"))
     parser.add_argument("--bot", help=t("Orca bot of the local model (default: work.bot in the models file)"))
     parser.add_argument("--results", help=t("JSON lines file of the outcomes (default: beside the list)"))
-    parser.add_argument("--until", help=t("start no turn after this time (HH:MM or ISO date and time)"))
     parser.add_argument("--stop", action="store_true", help=t("ask the run under way to stop"))
     parser.add_argument("--dry-run", dest="dry_run", action="store_true", help=t("Show what would change, write nothing"))
     parser.add_argument("--json", action="store_true")

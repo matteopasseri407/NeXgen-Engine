@@ -130,9 +130,10 @@ Non viene pubblicato niente.
 - La cartella è la radice di una cartella git pulita, su un ramo diverso da quello principale, con le dipendenze
   già installate.
 - Si ferma da solo prima di un messaggio: persona al computer, gioco aperto (`game_processes`), memoria stretta,
-  `--until 07:00`, oppure `nexgen local work --stop`. Le soglie sono il blocco `work:` di `local-models.yaml`. Il
-  turno già in corso viene lasciato finire. La presenza si misura solo su Windows, come la memoria impegnata:
-  altrove lo dice.
+  oppure `nexgen local work --stop`. Le soglie sono il blocco `work:` di `local-models.yaml`. Il turno già in corso
+  viene lasciato finire. La presenza si misura solo su Windows, come la memoria impegnata: altrove lo dice.
+- Orari, controlli prima di partire e avvisi sono di Orca (`orca automations`): per chiudere un giro di notte a una
+  certa ora, un'automazione lancia `nexgen local work --stop`.
 - Codice di uscita: 0 tutto fatto, 1 qualcosa non fatto, 3 fermato con lavori rimasti, 2 non è potuto partire.
 
 Il bot è un bot di Orca su OpenCode che parla con il tuo modello locale, con gli strumenti sui file e **senza

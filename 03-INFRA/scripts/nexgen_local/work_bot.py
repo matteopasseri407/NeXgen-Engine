@@ -1,8 +1,9 @@
 """The local model's bot, as `nexgen local work` talks to it: one message to its main chat, one answer.
 
-One job: send a turn through Orca (a `handoff`, so no reply wakes the sender and no chat is ever opened) and
-read what the model did from OpenCode's database, read-only. Before the first message the bot's folder must
-deny it a terminal and subagents: the commands of a job are run by the engine, never by the model.
+One job: before the first message, refuse a bot that could run commands (the commands of a job are run by the
+engine, never by the model); then send a turn into its Home Chat with Orca's own `agent send`, `agent wait` and
+`agent read`, so no chat is ever opened and no mail reaches the sender. Only the token counts, which Orca does
+not give, are read from OpenCode's database, read-only.
 """
 from __future__ import annotations
 
@@ -11,9 +12,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
-import tempfile
 import time
-import uuid
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,23 +21,27 @@ from typing import Callable
 from nexgen_core import local_chat
 from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
-from nexgen_core.processes import no_window_kwargs, windows_command_argv
+from nexgen_core.processes import no_window_kwargs
 
 from .work_list import WorkError
 
 #: Permissions a bot must deny outright to be given work.
 FORBIDDEN = {"shell": ("shell", "bash"), "subagent": ("task", "subagent")}
-SEND_SECONDS = 120
-#: Characters cmd.exe reads as its own when Orca is a batch file: taken out of the subject and the name.
-_CMD_SPECIAL = str.maketrans("", "", '"&|<>^%!\r\n')
-POLL_SECONDS = 5
+ADDRESS = "orca_session_id:"
+CALL_SECONDS = 120
+#: The longest one `orca agent wait` may last; a turn is waited for in slices of this.
+WAIT_SECONDS = 600
+#: A Windows command line holds about this much.
+MESSAGE_CHARS = 30_000
 
 
 @dataclass
 class Reply:
+    """What a turn gave back; tokens are None when OpenCode's database could not be asked."""
+
     text: str = ""
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: int | None = None
+    tokens_out: int | None = None
     model: str = ""
 
 
@@ -55,15 +58,16 @@ def _denies(rules: list, names: tuple[str, ...]) -> bool:
     return denied
 
 
-def check_bot(name: str) -> None:
-    """Refuse a bot that is missing, not on OpenCode, or able to run commands."""
+def check_bot(name: str) -> Path:
+    """The folder of this bot; refuses one that is missing, not on OpenCode, or able to run commands."""
     for file in sorted((resolve_home() / ".orca" / "bots").glob("*/bot.json")):
         card = local_chat.read_config(file)
         if str(card.get("name", "")).casefold() != name.casefold():
             continue
         folder = file.parent
         if card.get("agent") != "opencode":
-            raise WorkError("bot_unfit", t("The bot {name} does not run on OpenCode: its answers cannot be read", name=name))
+            raise WorkError("bot_unfit", t("The bot {name} does not run on OpenCode: its permissions cannot be checked",
+                                           name=name))
         config = local_chat.read_config(folder / local_chat.LOCK) or local_chat.read_config(folder / "opencode.json")
         agent = (config.get("agents") or {}).get(config.get("default_agent")) or {}
         rules = [*(config.get("permissions") or []), *(agent.get("permissions") or [])]
@@ -72,83 +76,84 @@ def check_bot(name: str) -> None:
             raise WorkError("bot_has_terminal", t(
                 "The bot {name} is not denied: {names}. Add the deny rules to {path} (docs/local-models.md)",
                 name=name, names=", ".join(open_to), path=folder / local_chat.LOCK))
-        return
+        return folder
     raise WorkError("no_bot", t("There is no Orca bot named {name} on this computer", name=name))
 
 
-def _send(bot: str, title: str, body: str) -> None:
-    """One handoff to the bot's main chat. The body goes through a file: Orca is a batch file on Windows."""
+def _orca(*args: str, seconds: float = CALL_SECONDS) -> dict:
+    """One Orca command, its `result`. The native launcher is used: the batch shim cuts a message at a newline."""
     orca = os.environ.get("ORCA_CLI_COMMAND") or shutil.which("orca-ide") or shutil.which("orca")
     if not orca:
         raise WorkError("no_orca", t("The Orca CLI was not found"))
-    handle, path = tempfile.mkstemp(suffix=".md", prefix="nexgen-work-")
+    native = Path(orca).with_suffix(".exe")
+    if orca.lower().endswith(".cmd") and native.is_file():
+        orca = str(native)
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(body)
-        done = subprocess.run(
-            windows_command_argv([orca, "orchestration", "send", "--to", f"bot:{bot.translate(_CMD_SPECIAL)}", "--type",
-                                  "handoff", "--subject", title.translate(_CMD_SPECIAL), "--body-file", path, "--json"]),
-            capture_output=True, encoding="utf-8", errors="replace", timeout=SEND_SECONDS,
-            stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise WorkError("send_failed", t("The message did not leave: {error}", error=exc)) from exc
-    finally:
-        Path(path).unlink(missing_ok=True)
-    if done.returncode != 0:
-        raise WorkError("send_failed", t("The message did not leave: {error}",
-                                         error=(done.stdout + done.stderr).strip()[:300]))
+        done = subprocess.run([orca, *args, "--json"], capture_output=True, encoding="utf-8", errors="replace",
+                              timeout=seconds, stdin=subprocess.DEVNULL, check=False, **no_window_kwargs())
+        answer = json.loads(done.stdout)
+        if answer.get("ok") is False:
+            raise ValueError((answer.get("error") or {}).get("message") or "refused")
+        return answer["result"]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
+        raise WorkError("orca_failed", t("`orca {verb}` failed: {error}", verb=" ".join(args[:2]),
+                                         error=str(exc)[:300])) from exc
+
+
+def home_chat(bot: str, orca: Callable = _orca) -> str:
+    """The session id of the bot's main chat. A closed one takes no message, and none is ever created here."""
+    for chat in orca("bot", "chats", "--bot", bot).get("chats", []):
+        if chat.get("home") and chat.get("homeOf", "owner") == "owner" and not chat.get("closed"):
+            return ADDRESS + chat["id"]
+    raise WorkError("no_chat", t("The bot {name} has no open Home Chat: open it in Orca", name=bot))
 
 
 def database() -> Path:
     return resolve_home() / ".local" / "share" / "opencode" / "opencode.db"
 
 
-def read_turn(mark: str, since_ms: int, path: Path | None = None) -> Reply | None:
-    """What followed the message holding `mark`, once the turn has ended; None until then."""
+def spent(folder: Path, since_ms: int, path: Path | None = None) -> tuple[int | None, int | None, str]:
+    """Tokens read and written, and the model, by the answers in this bot's folder since `since_ms`."""
     path = path or database()
     if not path.is_file():
-        return None
-    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=5)) as db:
-        asked = db.execute(
-            "SELECT session_id, seq FROM session_message WHERE type = 'user' AND time_created >= ? "
-            "AND instr(data, ?) > 0 ORDER BY time_created DESC LIMIT 1", (since_ms, mark)).fetchone()
-        if not asked:
-            return None
-        rows = db.execute("SELECT id, type, data FROM session_message WHERE session_id = ? AND seq > ? ORDER BY seq",
-                          asked).fetchall()
-        kinds = [row[1] for row in rows]
-        rows = rows[:kinds.index("user")] if "user" in kinds else rows
-        if "idle" not in (row[1] for row in rows):
-            return None
-        reply, texts = Reply(), []
-        for message, kind, data in rows:
-            if kind != "assistant":
-                continue
-            texts += [json.loads(part)["text"] for (part,) in db.execute(
-                "SELECT data FROM session_part WHERE message_id = ? AND type = 'text' ORDER BY ordinal", (message,))]
-            answer = json.loads(data)
-            tokens = answer.get("tokens") or {}
-            reply.tokens_in += tokens.get("input", 0) + (tokens.get("cache") or {}).get("read", 0)
-            reply.tokens_out += tokens.get("output", 0) + tokens.get("reasoning", 0)
-            reply.model = (answer.get("model") or {}).get("id") or reply.model
-        reply.text = "\n".join(texts).strip()
-        return reply
+        return None, None, ""
+    try:
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=5)) as db:
+            rows = db.execute(
+                "SELECT m.data FROM session_message AS m JOIN session_v2 AS s ON s.id = m.session_id WHERE "
+                "lower(replace(s.directory, char(92), '/')) = ? AND m.type = 'assistant' AND m.time_created >= ? "
+                "ORDER BY m.time_created", (folder.as_posix().lower(), since_ms)).fetchall()
+        answers = [json.loads(data) for (data,) in rows]
+    except (sqlite3.Error, ValueError):  # nexgen: allow reason="another OpenCode layout: the counts are unknown, and recorded as such"
+        return None, None, ""
+    if not answers:
+        return None, None, ""
+    tokens = [answer.get("tokens") or {} for answer in answers]
+    return (sum(row.get("input", 0) + (row.get("cache") or {}).get("read", 0) for row in tokens),
+            sum(row.get("output", 0) + row.get("reasoning", 0) for row in tokens),
+            (answers[-1].get("model") or {}).get("id", ""))
 
 
-def ask(bot: str, title: str, message: str, seconds: float, send: Callable = _send,
-        read: Callable = read_turn) -> Reply:
-    """Send one turn and wait for its end. No answer in time stops the run: the model may still be writing."""
-    mark = f"nexgen-work-{uuid.uuid4().hex}"
-    since = int(time.time() * 1000) - 60_000
-    send(bot, title[:100], f"{message}\n\n[{mark}]")
+def ask(bot: str, folder: Path, message: str, seconds: float, orca: Callable = _orca) -> Reply:
+    """Send one turn to the Home Chat and wait for its end. No end in time stops the run: it may still write."""
+    if len(message) > MESSAGE_CHARS:
+        raise WorkError("message_too_long", t("The message is too long: shorten the instruction of the job"))
+    chat = home_chat(bot, orca)
+    since = int(time.time() * 1000)
+    receipt = orca("agent", "send", chat, message).get("receipt") or {}
+    if not receipt.get("requestId"):
+        raise WorkError("orca_failed", t("`orca {verb}` failed: {error}", verb="agent send", error="no request id"))
     deadline = time.monotonic() + seconds
     while True:
-        try:
-            reply = read(mark, since)
-        except (sqlite3.Error, ValueError, KeyError) as exc:
-            raise WorkError("unreadable_answer", t("OpenCode's database cannot be read: {error}", error=exc)) from exc
-        if reply is not None:
-            return reply
+        left = max(1, int(min(WAIT_SECONDS, deadline - time.monotonic())))
+        turn = orca("agent", "wait", receipt["requestId"], "--timeout", str(left), seconds=left + 60)
+        if turn.get("status") != "timed_out":
+            break
         if time.monotonic() >= deadline:
             raise WorkError("no_answer", t("The bot did not finish its turn in time: check its chat"))
-        time.sleep(POLL_SECONDS)
+    if turn.get("status") != "done" or turn.get("outcome") != "success":
+        raise WorkError("turn_failed", t("The bot's turn did not succeed ({outcome}): check its chat",
+                                         outcome=turn.get("outcome") or turn.get("status")))
+    said = [entry.get("text", "") for entry in orca("agent", "read", chat, "--limit", "20").get("entries", [])
+            if entry.get("kind") == "message" and entry.get("role") == "assistant"]
+    return Reply(said[-1].strip() if said else "", *spent(folder, since))

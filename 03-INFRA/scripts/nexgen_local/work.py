@@ -237,9 +237,9 @@ def do_job(space: Path, job: Job, ask: Callable, stop: Callable[[], str | None])
                               {"reason": record["reason"] or t("the minutes of the job ran out")})
                 break
             record["attempts"] += 1
-            reply = ask(job.title, message, left)
-            record["tokens_in"] += reply.tokens_in
-            record["tokens_out"] += reply.tokens_out
+            reply = ask(message, left)
+            for key, count in (("tokens_in", reply.tokens_in), ("tokens_out", reply.tokens_out)):
+                record[key] = None if count is None or record[key] is None else record[key] + count
             record["model"] = reply.model or record["model"]
             if _head(space) != head:
                 raise WorkError("head_moved", t("The branch or its last commit changed during the turn: look at it"))
@@ -279,7 +279,7 @@ def finished(results: Path) -> set[str]:
     return {row["name"] for row in rows if row.get("outcome") in FINISHED}
 
 
-def run(space: Path, jobs: list[Job], results: Path, rules: work_guard.Settings, until: datetime | None,
+def run(space: Path, jobs: list[Job], results: Path, rules: work_guard.Settings,
         ask: Callable, say: Callable[[str], None]) -> list[dict]:
     """Every job not yet closed, in order, one record each in `results`; ends at the first reason to stop."""
     done = finished(results)
@@ -287,12 +287,12 @@ def run(space: Path, jobs: list[Job], results: Path, rules: work_guard.Settings,
     for job in jobs:
         if job.name in done:
             continue
-        why = work_guard.reason_to_stop(rules, until)
+        why = work_guard.reason_to_stop(rules)
         if why:
             say(t("Stopping: {reason}", reason=why))
             break
         say(f"▶ {job.name}")
-        record = do_job(space, job, ask, lambda: work_guard.reason_to_stop(rules, until))
+        record = do_job(space, job, ask, lambda: work_guard.reason_to_stop(rules))
         record = {"when": datetime.now().isoformat(timespec="seconds"), **record}
         with results.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")

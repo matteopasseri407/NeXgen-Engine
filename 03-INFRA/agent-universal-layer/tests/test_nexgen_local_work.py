@@ -66,7 +66,7 @@ def model(space: Path, *turns: dict, seen: list | None = None):
     """A fake transport: each turn writes its files; the messages it was sent are kept in `seen`."""
     queue = list(turns)
 
-    def ask(title, message, seconds):
+    def ask(message, seconds):
         if seen is not None:
             seen.append(message)
         files = queue.pop(0) if queue else {}
@@ -81,7 +81,7 @@ def model(space: Path, *turns: dict, seen: list | None = None):
 def run(box: Path, *jobs: dict, turns: tuple = (), seen: list | None = None, rules=None) -> list[dict]:
     space = work.check_space(box / "space")
     return work.run(space, work_list.load(listed(box, *jobs), space), box / "out.jsonl",
-                    rules or work_guard.Settings(), None, model(space, *turns, seen=seen), lambda line: None)
+                    rules or work_guard.Settings(), model(space, *turns, seen=seen), lambda line: None)
 
 
 def test_proven_work_is_committed_and_recorded(box):
@@ -142,13 +142,13 @@ def test_a_model_may_give_up(box):
 def test_a_stop_asked_ends_the_run_and_restores_what_was_half_done(box):
     space = box / "space"
 
-    def ask(title, message, seconds):
+    def ask(message, seconds):
         (space / "a.txt").write_text("three\n", newline="\n")
         assert cli.main(["work", "--stop"]) == 0
         return work_bot.Reply(text="done")
 
     jobs = work_list.load(listed(box, job(), job(name="k")), space)
-    rows = work.run(space, jobs, box / "out.jsonl", work_guard.Settings(), None, ask, lambda line: None)
+    rows = work.run(space, jobs, box / "out.jsonl", work_guard.Settings(), ask, lambda line: None)
     assert [(row["name"], row["outcome"]) for row in rows] == [("j", "stopped")]
     assert not git(space, "status", "--porcelain")
     assert work.finished(box / "out.jsonl") == set()  # tried again next time
@@ -161,17 +161,16 @@ def test_a_stop_asked_ends_the_run_and_restores_what_was_half_done(box):
 ])
 def test_it_stops_by_itself_before_sending_anything(box, monkeypatch, measure, said):
     monkeypatch.setattr(work_guard, *measure)
-    assert said in work_guard.reason_to_stop(work_guard.Settings(), None)
+    assert said in work_guard.reason_to_stop(work_guard.Settings())
     assert run(box, job(), turns=({"a.txt": "two\n"},)) == []
 
 
-def test_a_game_or_the_end_time_stops_and_an_unknown_presence_does_not(box, monkeypatch):
+def test_a_game_stops_and_an_unknown_presence_does_not(box, monkeypatch):
     monkeypatch.setattr(work_guard, "idle_seconds", lambda: None)
-    assert work_guard.reason_to_stop(work_guard.Settings(), None) is None
+    assert work_guard.reason_to_stop(work_guard.Settings()) is None
     assert "person" in " ".join(work_guard.unmeasured(work_guard.Settings()))
-    assert "end time" in work_guard.reason_to_stop(work_guard.Settings(), work_guard.end_time("2000-01-01T00:00"))
     monkeypatch.setattr(work_guard.video_memory, "game_running", lambda names: "racer")
-    assert "racer" in work_guard.reason_to_stop(work_guard.Settings(), None)
+    assert "racer" in work_guard.reason_to_stop(work_guard.Settings())
 
 
 def test_a_dirty_space_is_refused(box):
@@ -220,28 +219,54 @@ def test_a_bot_with_a_terminal_gets_no_work(box):
         assert caught.value.code == "bot_has_terminal"
 
 
-def test_the_answer_is_read_from_the_turn_that_holds_the_mark(tmp_path):
-    database = tmp_path / "opencode.db"
-    with sqlite3.connect(database) as db:
-        db.execute("CREATE TABLE session_message (id, session_id, seq, type, data, time_created)")
-        db.execute("CREATE TABLE session_part (message_id, type, ordinal, data)")
-        answer = {"tokens": {"input": 10, "output": 3, "reasoning": 2, "cache": {"read": 5}}, "model": {"id": "m"}}
-        for row in (("u", "s", 1, "user", "do it [mark-1]"), ("a", "s", 2, "assistant", json.dumps(answer))):
-            db.execute("INSERT INTO session_message VALUES (?,?,?,?,?,100)", row)
-        db.execute("INSERT INTO session_part VALUES ('a', 'text', 1, ?)", (json.dumps({"text": "done"}),))
-    assert work_bot.read_turn("mark-1", 0, database) is None  # the turn has not ended
-    with sqlite3.connect(database) as db:
-        db.execute("INSERT INTO session_message VALUES ('i', 's', 3, 'idle', '{}', 100)")
-    assert work_bot.read_turn("mark-1", 0, database) == work_bot.Reply("done", 15, 5, "m")
+def orca_with(sent: list, *turns: dict, chats: list | None = None):
+    """A fake Orca: a Home Chat, one receipt per send, the given wait results, then the reply."""
+    queue = list(turns)
+
+    def orca(*args, seconds=0):
+        sent.append(args)
+        if args[:2] == ("bot", "chats"):
+            return {"chats": [{"id": "home-1", "home": True, "homeOf": "owner"}] if chats is None else chats}
+        if args[:2] == ("agent", "send"):
+            return {"status": "accepted", "receipt": {"requestId": "r1"}}
+        if args[:2] == ("agent", "wait"):
+            return queue.pop(0)
+        return {"entries": [{"kind": "message", "role": "assistant", "text": "done "}, {"kind": "tool"}]}
+
+    return orca
 
 
-def test_one_message_leaves_and_no_answer_in_time_stops():
+def test_one_message_goes_to_the_home_chat_and_the_reply_is_read(tmp_path, monkeypatch):
+    monkeypatch.setenv("NEXGEN_HOME", str(tmp_path))
     sent: list = []
-    reply = work_bot.ask("Local", "T", "hello", 5, send=lambda *a: sent.append(a), read=lambda mark, since: work_bot.Reply("ok"))
-    assert reply.text == "ok" and len(sent) == 1 and sent[0][2].startswith("hello")
+    orca = orca_with(sent, {"status": "timed_out"}, {"status": "done", "outcome": "success"})
+    reply = work_bot.ask("Local", tmp_path, "two\nlines", 900, orca=orca)
+    assert (reply.text, reply.tokens_in) == ("done", None)  # no database here: the count is unknown, not zero
+    assert ("agent", "send", "orca_session_id:home-1", "two\nlines") in sent
+    assert [call[:2] for call in sent].count(("agent", "send")) == 1
+
+
+@pytest.mark.parametrize("turns, chats, seconds, code", [
+    (({"status": "timed_out"},), None, 0, "no_answer"),
+    (({"status": "done", "outcome": "error"},), None, 60, "turn_failed"),
+    ((), [{"id": "old", "home": True, "closed": True}], 60, "no_chat"),
+])
+def test_a_turn_that_cannot_be_followed_stops(tmp_path, turns, chats, seconds, code):
     with pytest.raises(work_list.WorkError) as caught:
-        work_bot.ask("Local", "T", "hello", 0, send=lambda *a: None, read=lambda mark, since: None)
-    assert caught.value.code == "no_answer"
+        work_bot.ask("Local", tmp_path, "hello", seconds, orca=orca_with([], *turns, chats=chats))
+    assert caught.value.code == code
+
+
+def test_tokens_are_summed_from_this_bots_answers_only(tmp_path):
+    database = tmp_path / "opencode.db"
+    answer = {"tokens": {"input": 10, "output": 3, "reasoning": 2, "cache": {"read": 5}}, "model": {"id": "m"}}
+    with sqlite3.connect(database) as db:
+        db.execute("CREATE TABLE session_v2 (id, directory)")
+        db.execute("CREATE TABLE session_message (session_id, type, data, time_created)")
+        db.executemany("INSERT INTO session_v2 VALUES (?, ?)", [("s", str(tmp_path)), ("o", "elsewhere")])
+        db.executemany("INSERT INTO session_message VALUES (?, 'assistant', ?, ?)",
+                       [("s", json.dumps(answer), 100), ("s", json.dumps(answer), 1), ("o", json.dumps(answer), 100)])
+    assert work_bot.spent(tmp_path, 50, database) == (15, 5, "m")
 
 
 def test_the_command_runs_a_list_end_to_end_with_a_fake_transport(box, monkeypatch, capsys):
@@ -249,7 +274,7 @@ def test_the_command_runs_a_list_end_to_end_with_a_fake_transport(box, monkeypat
     bot(box, DENY)
     (box / "home" / "local-models.yaml").write_text("models: []\nwork: {bot: Local, idle_minutes: 5}\n")
     fake = model(space, {"a.txt": "two\n"})
-    monkeypatch.setattr(work_bot, "ask", lambda name, title, message, seconds: fake(title, message, seconds))
+    monkeypatch.setattr(work_bot, "ask", lambda name, folder, message, seconds: fake(message, seconds))
     command = ["work", str(listed(box, job())), "--space", str(space), "--json"]
     assert cli.main([*command, "--dry-run"]) == 0
     assert json.loads(capsys.readouterr().out)["jobs"] == ["j"] and git(space, "log", "--format=%s") == "start"
@@ -273,13 +298,13 @@ def test_a_run_that_loses_the_bot_records_what_was_spent_and_puts_the_folder_bac
     space = box / "space"
     replies = [{"a.txt": "three\n"}]
 
-    def ask(title, message, seconds):
+    def ask(message, seconds):
         if not replies:
             raise work_list.WorkError("no_answer", "gone quiet")
         (space / "a.txt").write_text(replies.pop()["a.txt"], newline="\n")
         return work_bot.Reply("done", 100, 7)
 
     jobs = work_list.load(listed(box, job(), job(name="k")), space)
-    (row,) = work.run(space, jobs, box / "out.jsonl", work_guard.Settings(), None, ask, lambda line: None)
+    (row,) = work.run(space, jobs, box / "out.jsonl", work_guard.Settings(), ask, lambda line: None)
     assert (row["outcome"], row["attempts"], row["tokens_in"], row["reason"]) == ("stopped", 2, 100, "gone quiet")
     assert not git(space, "status", "--porcelain")

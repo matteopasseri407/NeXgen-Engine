@@ -25,7 +25,7 @@ change. A list and its hidden checks live outside the folder. Never paste code o
 ## Run
 
 The folder is clean, on a branch of its own, with its dependencies installed. `--dry-run` first. It stops by
-itself (person at the computer, game, short memory, `--until`, `--stop`); run it again to go on. A job that is
+itself (person at the computer, game, short memory, `--stop`); schedules and alerts are Orca's; run it again to go on. A job that is
 done, failed or declined is not tried again: delete its line in the results file to retry.
 
 ## Accept, always you

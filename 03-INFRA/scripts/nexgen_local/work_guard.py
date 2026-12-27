@@ -1,6 +1,6 @@
 """When `nexgen local work` must stop by itself.
 
-One job: answer "may the next turn start?": a stop asked, the end time passed, a game open, a person at the
+One job: answer "may the next turn start?": a stop asked, a game open, a person at the
 computer, memory short. The thresholds are the `work:` block of `local-models.yaml`. A measure this system does
 not give is named once and never guessed.
 """
@@ -9,7 +9,6 @@ from __future__ import annotations
 import ctypes
 import os
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 from pathlib import Path
 
 from nexgen_core.i18n import t
@@ -47,20 +46,6 @@ def settings() -> Settings:
 
 def stop_file() -> Path:
     return lane_state_dir() / "work.stop"
-
-
-def end_time(text: str, now: datetime | None = None) -> datetime:
-    """`HH:MM` (the next one) or an ISO date and time, in local time."""
-    now = now or datetime.now()
-    try:
-        if len(text) <= 5:
-            clock = datetime.strptime(text, "%H:%M")
-            when = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
-            return when if when > now else when + timedelta(days=1)
-        when = datetime.fromisoformat(text)
-    except ValueError as exc:
-        raise WorkError("invalid_until", t("`--until` takes HH:MM or a date and time like 2030-01-31T07:00")) from exc
-    return when.astimezone().replace(tzinfo=None) if when.tzinfo else when
 
 
 def idle_seconds() -> float | None:
@@ -112,12 +97,10 @@ def unmeasured(rules: Settings) -> list[str]:
     return said
 
 
-def reason_to_stop(rules: Settings, until: datetime | None) -> str | None:
+def reason_to_stop(rules: Settings) -> str | None:
     """Why the next turn must not start, or None."""
     if stop_file().exists():
         return t("a stop was asked (`nexgen local work --stop`)")
-    if until and datetime.now() >= until:
-        return t("the end time has passed")
     game = video_memory.game_running(rules.game_processes)
     if game:
         return t("a game is open ({name})", name=game)
