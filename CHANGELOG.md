@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `nexgen local work <list.json> --space <folder>`: the local model's bot does a list of coding jobs one at a time; only what passes the job's own checks is committed, on a branch of its own, and nothing is pushed. It stops by itself when a person is at the computer, a game is open or memory is short. New skill `nexgen-local-work` says when it pays.
+
 ### Fixed
 
 - `nexgen local gate status` with the gate down and its model up now says nothing will stop it, and which command to run.

@@ -10,6 +10,7 @@ from nexgen_core.i18n import t
 from .cmds import base as _base
 from .cmds import declare as _declare
 from .cmds import gate as _gate
+from .cmds import work as _work
 from .cmds.models import cmd_status, cmd_stop, cmd_use
 
 
@@ -58,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     stop.set_defaults(func=cmd_stop)
     _declare.register(sub)
     _gate.register(sub)
+    _work.register(sub)
     return parser
 
 

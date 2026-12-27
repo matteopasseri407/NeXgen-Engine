@@ -151,6 +151,11 @@ skills:
     targets: [claude, codex, antigravity, opencode]
     exposure: lazy
 
+  nexgen-local-work:
+    origin: engine
+    targets: [claude, codex, antigravity, opencode]
+    exposure: lazy
+
   # --- skills of optional modules: declared OFF (targets: []) ----------------
   # The engine cannot tie a skill to a module, so each ships switched off. Turn
   # one on only where its module or server is on:
