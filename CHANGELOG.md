@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, `nexgen doctor --fix` no longer doubles the line endings of a manifest it repairs: the other lines keep their bytes.
+
 ## [4.4.0] - 2026-12-27
 
 ### Added

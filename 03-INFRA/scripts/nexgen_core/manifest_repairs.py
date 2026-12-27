@@ -68,7 +68,7 @@ def _write_checked(path: Path, new_text: str, loader) -> None:
     from nexgen_core.files import atomic_write_text, backup_file
 
     candidate = path.with_name(f"{path.name}.repair.candidate")
-    atomic_write_text(candidate, new_text)
+    atomic_write_text(candidate, new_text, newline="")
     try:
         loader(candidate)
     except Exception:

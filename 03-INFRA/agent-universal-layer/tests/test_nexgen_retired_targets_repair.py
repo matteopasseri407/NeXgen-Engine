@@ -113,7 +113,7 @@ def test_a_second_run_finds_nothing_and_a_crlf_file_stays_crlf(tmp_path):
 
     assert manifest_repairs.repair_retired_targets(vault, dry_run=False) == []
     raw = _mcp(vault).read_bytes()
-    assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")
+    assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"") and b"\r\r" not in raw
     config.load_mcp_manifest(_mcp(vault))
 
 

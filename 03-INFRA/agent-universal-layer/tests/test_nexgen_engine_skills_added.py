@@ -77,5 +77,14 @@ def test_a_crlf_manifest_stays_crlf(tmp_path: Path) -> None:
     assert manifest_repairs.add_missing_engine_skills(vault, ENGINE, dry_run=False)
 
     raw = manifest.read_bytes()
-    assert b"\n" not in raw.replace(b"\r\n", b"")
+    plain = raw.replace(b"\r\n", b"")
+    assert b"\n" not in plain and b"\r" not in plain
     assert NEW <= set(load_skills_manifest(manifest)["skills"])
+
+
+def test_an_lf_manifest_stays_lf(tmp_path: Path) -> None:
+    vault, manifest = _vault(tmp_path)
+
+    assert manifest_repairs.add_missing_engine_skills(vault, ENGINE, dry_run=False)
+
+    assert b"\r" not in manifest.read_bytes()
