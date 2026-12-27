@@ -163,11 +163,11 @@ def write_quarantine_marker(clone: Path, reason: str, timestamp: str) -> None:
 
 def print_quarantine_summary(clone: Path, reason: str, *, output=print) -> None:
     output("=" * 70)
-    output(f"vault-groom: AUDIT BLOCKED -- {reason}")
-    output("vault-groom: your vault is UNTOUCHED -- nothing was promoted or pushed.")
-    output("vault-groom: the quarantined clone (everything the write pass did) is kept at:")
+    output("vault-groom: " + t("AUDIT BLOCKED -- {reason}", reason=reason))
+    output("vault-groom: " + t("your vault is UNTOUCHED -- nothing was promoted or pushed."))
+    output("vault-groom: " + t("the quarantined clone (everything the write pass did) is kept at:"))
     output(f"  {clone}")
-    output("vault-groom: inspect it by hand, then delete it once you're done with it.")
+    output("vault-groom: " + t("inspect it by hand, then delete it once you're done with it."))
     output("=" * 70)
 
 
@@ -190,4 +190,5 @@ def remove_promoted_clone(clone: Path) -> None:
     try:
         shutil.rmtree(clone, onerror=_on_rm_error)
     except OSError as exc:
-        print(f"vault-groom: could not remove the promoted clone ({exc}) -- safe to delete by hand: {clone}")
+        print("vault-groom: " + t("could not remove the promoted clone ({exc}) -- safe to delete by hand: {clone}",
+                exc=exc, clone=clone))

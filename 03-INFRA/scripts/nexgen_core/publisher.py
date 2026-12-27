@@ -104,10 +104,10 @@ class Publisher:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vault-push",
-        description="Publishes the Vault's commits to the authoritative remote",
+        description=t("Publishes the Vault's commits to the authoritative remote"),
     )
-    parser.add_argument("-m", "--message", default="update: vault sync", help="Commit message")
-    parser.add_argument("files", nargs="*", help="Specific files to publish")
+    parser.add_argument("-m", "--message", default="update: vault sync", help=t("Commit message"))
+    parser.add_argument("files", nargs="*", help=t("Specific files to publish"))
     return parser
 
 

@@ -125,7 +125,7 @@ def _describe_host_body() -> str:
         parts.append(f"{cores} core")
     memory = _memory_gb()
     if memory:
-        parts.append(f"{memory} GB RAM")
+        parts.append(t("{memory} GB RAM", memory=memory))
     return ", ".join(parts)
 
 
@@ -202,7 +202,7 @@ def _write_profile(
     vault_pattern = re.compile(rf"^(- \*\*Primary workstation\*\*: ){_PLACEHOLDER}", re.MULTILINE)
     text, path_count = _fill_in_section(text, "Knowledge Vault", vault_pattern, lambda m: f"{m.group(1)}`{vault_root}`")
     if path_count:
-        filled.append("vault path")
+        filled.append(t("vault path"))
 
     if not filled:
         return False, t("Profile already filled in: left untouched.")

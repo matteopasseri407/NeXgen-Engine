@@ -376,7 +376,8 @@ def test_a_plan_with_no_reading_at_all_is_left_out_of_the_text(world, capsys, mo
     providers = _quota_json_summary(capsys)[1]["providers"]
     assert providers["kimi"]["known"] is False and providers["gemini"]["known"] is False
     world.set(limits={"kimi": None})
-    assert _run(capsys, "orca", "quota")[1] == "Quota unknown: Orca has no reading for any plan.\n"
+    nothing, way_out = _run(capsys, "orca", "quota")[1].splitlines()
+    assert nothing == "Quota unknown: Orca has no reading for any plan." and "does not mean" in way_out
 
 
 @pytest.mark.parametrize("used, runs_out, ask, pace", [
@@ -589,3 +590,24 @@ def test_uninstall_takes_the_quota_answers_with_it():
     from nexgen_core import uninstall
 
     assert "orca-quota.json" in uninstall.STATE_NAMES
+
+
+def test_an_unknown_quota_says_what_to_do_about_it(world, capsys):
+    """One plan and the summary: unknown is neither used up nor available, and the line names the way out."""
+    from nexgen_core.cli import main
+
+    world.set(limits={"claude": None})
+    assert main(["orca", "quota", "claude"]) == 0
+    one = capsys.readouterr().err
+    summary = _run(capsys, "orca", "quota")[1]
+    world.set()  # Orca does not answer at all
+    silent = _run(capsys, "orca", "quota")[1]
+    for said in (one, summary, silent):
+        assert "does not mean" in said and "Orca" in said and "nexgen orca quota" in said
+
+
+def test_a_readable_quota_carries_no_advice(world, capsys, monkeypatch):
+    _rome_clock(monkeypatch, 12, 25)
+    world.set(limits=_plans(claude={"weekly": _window(44)}))
+    assert "does not mean" not in _run(capsys, "orca", "quota", "claude")[1]
+    assert "does not mean" not in _run(capsys, "orca", "quota")[1]

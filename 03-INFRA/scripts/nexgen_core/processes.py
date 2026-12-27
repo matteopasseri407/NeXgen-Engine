@@ -247,6 +247,20 @@ def no_window_kwargs() -> dict[str, Any]:
     return kwargs
 
 
+def detached_kwargs(windows: bool | None = None) -> dict[str, Any]:
+    """Popen kwargs for what stays running after the command that started it: apart from the terminal, never visible.
+
+    On Windows it gets a console of its own that is never shown, which what it starts inherits. With no console at
+    all (`DETACHED_PROCESS`) each console program below it opens a visible one, the real Python behind a venv's
+    `python.exe` included. The new group keeps Ctrl+C in the terminal away from it.
+    """
+    if not (os.name == "nt" if windows is None else windows):
+        return {"start_new_session": True}
+    kwargs = no_window_kwargs()  # empty when this process has a console: the new one is asked for all the same
+    kwargs["creationflags"] = kwargs.get("creationflags", 0x08000000) | 0x00000200  # NO_WINDOW | NEW_PROCESS_GROUP
+    return kwargs
+
+
 def force_stop_process_tree(
     proc: subprocess.Popen, *, process_group: int | None = None, timeout: float = 5.0,
 ) -> bool:

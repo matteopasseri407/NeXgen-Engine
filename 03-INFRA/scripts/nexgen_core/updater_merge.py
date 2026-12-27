@@ -39,7 +39,8 @@ def merge_step(
         lock.acquire()
     except LockTimeoutError:
         if args.unattended:
-            print("Another sync is running on this machine; the unattended update is retried on the next beat.")
+            print(t("Another sync is running on this machine; the unattended update is retried on the next "
+                    "beat."))
             return None
         raise LockBusy(
             f"another sync is running on this machine ({lock.lock_path}); retry in a minute"

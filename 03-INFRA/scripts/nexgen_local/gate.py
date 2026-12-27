@@ -31,7 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from nexgen_core.i18n import t
-from nexgen_core.processes import lower_priority, no_window_kwargs
+from nexgen_core.processes import detached_kwargs, lower_priority
 
 from . import gate_chat, model_process, model_slot, preflight, slot_state, video_memory
 from .gate_mcp import McpTools
@@ -506,17 +506,11 @@ def _spawn() -> subprocess.Popen:
     """Start the gate as a process of its own, no window, its output in the lane's log."""
     slot_state.directory().mkdir(parents=True, exist_ok=True)
     argv = [sys.executable, "-m", "nexgen_local", "gate", "run", "--service"]
-    kwargs = no_window_kwargs()
-    if os.name == "nt":
-        kwargs["creationflags"] = (kwargs.get("creationflags", 0)
-                                   | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS)
-    else:
-        kwargs["start_new_session"] = True
     env = {**os.environ}
     root = str(Path(__file__).resolve().parents[1])  # the folder that holds nexgen_local and nexgen_core
     env["PYTHONPATH"] = root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     with (slot_state.directory() / slot_state.GATE_LOG).open("ab") as log:
-        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env, **kwargs)
+        return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env, **detached_kwargs())
 
 
 def start(specs: list[ModelSpec]) -> Outcome:

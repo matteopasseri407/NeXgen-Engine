@@ -65,6 +65,7 @@ from nexgen_core.processes import no_window_kwargs  # noqa: E402
 from nexgen_core.release_trust import TagVerdict, verify_release_tag  # noqa: E402,F401  (tests replace verify_release_tag here)
 from nexgen_core import update_channel, updater_checks, updater_cli, updater_exec, updater_memory, updater_merge, updater_pin, updater_plan, updater_repo, updater_rollback, updater_run, updater_steps  # noqa: E402
 from nexgen_core.updater_steps import Report  # noqa: E402
+from nexgen_core.i18n import t  # noqa: E402
 
 CHANGELOG_HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+)\].*$", re.MULTILINE)
 logger = logging.getLogger("nexgen.update")
@@ -277,7 +278,8 @@ def main(
         state_dir = _state_dir(env)
         state_dir.mkdir(parents=True, exist_ok=True)
         atomic_write_text(state_dir / CEILING_FILE, args.set_unattended_ceiling + "\n")
-        print(f"Unattended updates on this machine now take up to a {args.set_unattended_ceiling} release.")
+        print(t("Unattended updates on this machine now take up to a {set_unattended_ceiling} release.",
+                set_unattended_ceiling=args.set_unattended_ceiling))
         return 0
     report = Report()
     if not args.json:

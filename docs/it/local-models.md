@@ -96,6 +96,68 @@ Un unico processo nascosto serve tutti i modelli con portinaio di questa macchin
 
 Il suo log è `~/.local/state/nexgen/local-lane/models/gate.log`.
 
+## Lavori per il modello locale: `nexgen local work`
+
+`nexgen local work lavori.json --space <cartella>` dà al bot del modello locale un lavoro alla volta: l'istruzione
+e l'elenco di chi usa le parole indicate vanno nella chat principale del bot (non se ne aprono mai di nuove), i file
+toccati vengono confrontati con quelli permessi, i comandi del lavoro li giudicano. Se è verde c'è il commit; se è
+rosso l'errore torna al modello; finiti i tentativi o i minuti, la cartella torna com'era e si passa al prossimo.
+Non viene pubblicato niente.
+
+```json
+{"jobs": [{
+  "name": "arrotonda-rate",
+  "title": "Arrotonda le rate al centesimo",
+  "instruction": "monthly_rate() restituisce più di due decimali. Arrotonda per eccesso dal mezzo e tieni il totale uguale al prezzo.",
+  "words": ["monthly_rate"],
+  "paths": ["src/rates.py", "tests/test_rates.py"],
+  "checks": [["python", "-m", "pytest", "-q", "tests/test_rates.py"]],
+  "hidden": [{"from": "hidden/test_edges.py", "to": "tests/test_edges_hidden.py",
+              "run": ["python", "-m", "pytest", "-q", "tests/test_edges_hidden.py"]}],
+  "attempts": 3,
+  "minutes": 30
+}]}
+```
+
+- `paths`: ciò che il modello può cambiare (`*` attraversa le cartelle, `src/` vale per tutto ciò che contiene).
+  `checks`: liste di argomenti, mai una riga di shell. `words`, `hidden`, `attempts` (3) e `minutes` (30) sono
+  facoltativi.
+- `hidden`: una prova che il modello non vede. `from` è relativo alla lista, fuori dalla cartella; il file viene
+  copiato in `to` solo mentre gira `run`, e se è rossa al modello si dice soltanto che manca qualche caso.
+- La lista e il file degli esiti (`<lista>.results.jsonl`, o `--results`) stanno fuori dalla cartella. Ogni riga ha
+  l'esito (`done`, `failed`, `declined`, `stopped`), tentativi, secondi e token locali. Il giro dopo salta i primi
+  tre; per riprovare un lavoro si cancella la sua riga.
+- La cartella è la radice di una cartella git pulita, su un ramo diverso da quello principale, con le dipendenze
+  già installate.
+- Si ferma da solo prima di un messaggio: persona al computer, gioco aperto (`game_processes`), memoria stretta,
+  oppure `nexgen local work --stop`. Le soglie sono il blocco `work:` di `local-models.yaml`. Il turno già in corso
+  viene lasciato finire. La presenza si misura solo su Windows, come la memoria impegnata: altrove lo dice.
+- Orari, controlli prima di partire e avvisi sono di Orca (`orca automations`): per chiudere un giro di notte a una
+  certa ora, un'automazione lancia `nexgen local work --stop`.
+- Codice di uscita: 0 tutto fatto, 1 qualcosa non fatto, 3 fermato con lavori rimasti, 2 non è potuto partire.
+
+Il bot è un bot di Orca su OpenCode che parla con il tuo modello locale, con gli strumenti sui file e **senza
+terminale**. Il comando lo rifiuta se `.opencode/opencode.json` nella sua cartella non nega del tutto `shell` e
+`task`. Quel file non lo scrive il comando: lo scrivi tu, con il permesso di modifica solo sulle cartelle di lavoro,
+per esempio:
+
+```json
+"permissions": [
+  {"action": "*", "resource": "*", "effect": "deny"},
+  {"action": "read", "resource": "*", "effect": "allow"},
+  {"action": "grep", "resource": "*", "effect": "allow"},
+  {"action": "glob", "resource": "*", "effect": "allow"},
+  {"action": "external_directory", "resource": "/percorso/dei/lavori/*", "effect": "allow"},
+  {"action": "edit", "resource": "/percorso/dei/lavori/*", "effect": "allow"},
+  {"action": "shell", "resource": "*", "effect": "deny"},
+  {"action": "task", "resource": "*", "effect": "deny"}
+]
+```
+
+Limiti: le prove eseguono codice appena scritto dal modello, con i tuoi permessi e senza recinto, quindi usalo solo
+con cartelle e prove dove questo va bene. Una modifica a un file che git ignora non si vede. Gli strumenti dei
+server MCP che concedi al bot non vengono controllati.
+
 ## Cosa è garantito
 
 Che i modelli accesi stiano sulla scheda è garantito solo per chi passa da `nexgen local use`. Il blocco non ferma un

@@ -247,31 +247,34 @@ def _validate_mcp_servers(servers: dict, retired_servers: set[str]) -> tuple[dic
     for name, srv in servers.items():
         label = str(name).strip()
         if not isinstance(srv, dict):
-            problems.append(f"connector '{name}': not a map, entry skipped")
+            problems.append(t("connector '{name}': not a map, entry skipped", name=name))
             continue
 
         # Check for essential fields
         cmd = srv.get("command") or srv.get("cmd")
         url = srv.get("url")
         if not cmd and not url:
-            problems.append(f"connector '{name}': neither 'command' nor 'url', entry skipped")
+            problems.append(t("connector '{name}': neither 'command' nor 'url', entry skipped", name=name))
             continue
 
         if not MCP_SERVER_NAME_RE.fullmatch(label):
             problems.append(
-                f"connector '{label}': not a safe key (letters, digits, dot, dash, underscore), entry skipped"
+                t("connector '{label}': not a safe key (letters, digits, dot, dash, underscore), entry skipped",
+                  label=label)
             )
             continue
 
         unsafe_field = _manifest_launch_field_with_control_chars(srv)
         if unsafe_field:
             problems.append(
-                f"connector '{label}': '{unsafe_field}' carries a control character, entry skipped"
+                t("connector '{label}': '{unsafe_field}' carries a control character, entry skipped",
+                  label=label, unsafe_field=unsafe_field)
             )
             continue
 
         if label in retired_servers:
-            problems.append(f"connector '{name}': both active and retired, entry skipped (stays retired)")
+            problems.append(t("connector '{name}': both active and retired, entry skipped (stays retired)",
+                              name=name))
             continue
 
         validated_servers[label] = srv
@@ -339,7 +342,7 @@ def load_skills_manifest(path: Path, *, strict: bool = False) -> dict[str, Any]:
     problems: list[str] = []
     for name, skill in skills.items():
         if not isinstance(skill, dict):
-            problems.append(f"skill '{name}': not a map, entry skipped")
+            problems.append(t("skill '{name}': not a map, entry skipped", name=name))
             continue
 
         # Default origin is 'vault' when absent

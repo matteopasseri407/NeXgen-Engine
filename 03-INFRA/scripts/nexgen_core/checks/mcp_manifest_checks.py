@@ -235,7 +235,7 @@ def check_mcp_unresolved_refs(vault_data: Path, home: Path) -> CheckOutcome:
             texts.extend(_raw_ref_strings(srv.get(key)))
         blob = " ".join(texts)
         if "<hidden>" in blob:
-            missing.append(f"{name}: <hidden> placeholder never replaced by hand")
+            missing.append(t("{name}: <hidden> placeholder never replaced by hand", name=name))
         for var in sorted(set(_EXACT_REF_RE.findall(blob))):
             if is_secret_candidate(var) and not is_here(var):
                 missing.append(f"{name}: {var}")

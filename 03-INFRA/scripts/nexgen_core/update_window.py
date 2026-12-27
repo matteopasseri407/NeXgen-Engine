@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from nexgen_core.lock import LockIOError, LockTimeoutError, host_mutation
+from nexgen_core.i18n import t
 
 logger = logging.getLogger("nexgen.update")
 
@@ -61,5 +62,5 @@ def defer_if_busy(*, unattended: bool, channel: str, state_dir: Path) -> bool:
     if not reason:
         return False
     logger.info("unattended %s update postponed: %s", channel, reason)
-    print(f"Postponed to the next cycle: {reason}. Nothing was changed.")
+    print(t("Postponed to the next cycle: {reason}. Nothing was changed.", reason=reason))
     return True
