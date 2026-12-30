@@ -198,13 +198,24 @@ def test_a_game_that_starts_while_the_model_loads_cancels_the_start(box: Box, ca
 
 
 def test_a_start_that_ends_before_the_next_look_is_still_undone(box: Box, card: Card, serving, monkeypatch) -> None:  # noqa: F811
-    """Seen on the real machine: the load ended between two looks and the request was served."""
+    """Seen on the real machine: the load ended between two looks and the request was served.
+
+    The game is not there at the look before the start and is there from the next one, with no clock
+    involved: the watcher is kept quiet, so only the start itself can notice."""
     monkeypatch.setattr(getattr(gate, "gate_model", gate), "GAME_CHECK_SECONDS", 600, raising=False)
-    port = serving(box.entry("alpha", gate_block=box.gate_block("alpha"), script="loading.py"))
-    _game_once(card, lambda: slot_state.started("alpha") != {})
+    port = serving(box.entry("alpha", gate_block=box.gate_block("alpha")))
+    looks: list[int] = []
+
+    def opens_after_the_first_look() -> set[str]:
+        looks.append(1)
+        return set() if len(looks) == 1 else {"forzahorizon6"}
+
+    monkeypatch.setattr(video_memory, "_running_images", opens_after_the_first_look)
+    assert not _answers(box.ports["alpha"])  # nothing else holds the model's port
     connection, reply = _ask(port, stream=False)
     _busy(reply.status, reply.headers, reply.read())
     connection.close()
+    assert len(looks) == 2
     assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
 
 
