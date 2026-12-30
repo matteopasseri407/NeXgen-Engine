@@ -10,6 +10,14 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- `discipline.py` refuses a new launch that leaves the child with no console: `detached: true` in JavaScript or TypeScript and `DETACHED_PROCESS` in Python, tests included. On Windows every console program below such a child opens a window, also with `windowsHide`. A launch that needs it says why with `nexgen: allow reason="..."`.
+
+### Fixed
+
+- On Windows, a test of the worker hook started a detached `python.exe`, which from a virtual environment can open a window; it now starts `pythonw`, as an installed machine does.
+
 ## [4.5.0] - 2026-12-30
 
 ### Added

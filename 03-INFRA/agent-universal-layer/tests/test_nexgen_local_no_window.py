@@ -48,7 +48,9 @@ def test_gate_start_uses_the_shared_detached_process_rule(tmp_path, monkeypatch)
 
 def test_engine_has_no_detached_process_console_launches():
     engine = SCRIPTS_DIR.parent
-    allowed = {"scripts/nexgen_core/processes.py": "`DETACHED_PROCESS`) each console program below it opens a visible one"}
+    allowed = {"scripts/nexgen_core/processes.py": "`DETACHED_PROCESS`) each console program below it opens a visible one",
+               # the gate that refuses new ones has to name what it looks for
+               "scripts/nexgen_core/discipline/consoleless.py": 'PYTHON_FLAG = "DETACHED_PROCESS"'}
     found = []
     for path in engine.rglob("*.py"):
         if "tests" in path.parts:
