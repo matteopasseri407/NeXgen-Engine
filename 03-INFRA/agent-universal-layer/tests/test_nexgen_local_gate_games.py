@@ -16,7 +16,7 @@ import pytest
 from test_nexgen_local_gate import Box, _answers, _post, _wait, box  # noqa: F401 - `box` is the fixture
 
 from nexgen_core import i18n
-from nexgen_local import gate, models_config, slot_state, video_memory
+from nexgen_local import gate, models_config, video_memory
 
 SENTENCE = "The video card is busy: try again later"
 
@@ -81,6 +81,18 @@ def _game_once(card: "Card", condition) -> None:
             card.game()
 
     threading.Thread(target=watch, daemon=True).start()
+
+
+def _opens_after_the_first_look(monkeypatch) -> list[int]:
+    """A game that is not there at the first look and is there at every later one: no clock, no thread."""
+    looks: list[int] = []
+
+    def images() -> set[str]:
+        looks.append(1)
+        return set() if len(looks) == 1 else {"forzahorizon6"}
+
+    monkeypatch.setattr(video_memory, "_running_images", images)
+    return looks
 
 
 @pytest.fixture
@@ -185,15 +197,17 @@ def test_a_game_ends_a_turn_of_the_tool_loop(box: Box, card: Card, serving) -> N
     connection.close()
 
 
-def test_a_game_that_starts_while_the_model_loads_cancels_the_start(box: Box, card: Card, serving) -> None:  # noqa: F811
+def test_a_game_that_starts_while_the_model_loads_cancels_the_start(box: Box, card: Card, serving, monkeypatch) -> None:  # noqa: F811
+    """The first look, before the start, finds no game; the watcher's next one, during the load, finds it."""
     port = serving(box.entry("alpha", gate_block=box.gate_block("alpha"), script="loading.py"))
-    _game_once(card, lambda: slot_state.started("alpha") != {})
+    looks = _opens_after_the_first_look(monkeypatch)
     began = time.monotonic()
     connection, reply = _ask(port, stream=False)
     _busy(reply.status, reply.headers, reply.read())
-    assert time.monotonic() - began < 15  # the model needs twenty seconds after it is launched
+    assert time.monotonic() - began < 10  # the model needs twelve seconds: the start was not waited for
     connection.close()
-    time.sleep(20)
+    assert len(looks) >= 2
+    time.sleep(13)
     assert not _answers(box.ports["alpha"]) and gate.started_by_gate() == {}
 
 
@@ -204,13 +218,7 @@ def test_a_start_that_ends_before_the_next_look_is_still_undone(box: Box, card: 
     involved: the watcher is kept quiet, so only the start itself can notice."""
     monkeypatch.setattr(getattr(gate, "gate_model", gate), "GAME_CHECK_SECONDS", 600, raising=False)
     port = serving(box.entry("alpha", gate_block=box.gate_block("alpha")))
-    looks: list[int] = []
-
-    def opens_after_the_first_look() -> set[str]:
-        looks.append(1)
-        return set() if len(looks) == 1 else {"forzahorizon6"}
-
-    monkeypatch.setattr(video_memory, "_running_images", opens_after_the_first_look)
+    looks = _opens_after_the_first_look(monkeypatch)
     assert not _answers(box.ports["alpha"])  # nothing else holds the model's port
     connection, reply = _ask(port, stream=False)
     _busy(reply.status, reply.headers, reply.read())
