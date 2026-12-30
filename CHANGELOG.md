@@ -10,6 +10,21 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-30
+
+### Added
+
+- One Orca bot can hold two local models and you pick between them, from the phone too: an entry with your own `start`, `stop` and `health` commands can declare `chat: opencode-adapter`, its `model` and `ctx`, and the same `bot` as a Strata or Unsloth entry. `nexgen sync` lists each model on the port of its gate and allows no other provider.
+- A game takes the video card back from the local model: a model the gate started, or is starting, is stopped within about ten seconds of a `game_processes` program opening, also in the middle of an answer, which ends with "the video card is busy". A model started by hand is left alone.
+
+### Fixed
+
+- A streamed answer of a model behind the gate reaches the chat while it is written; the gate was holding it in blocks of 64 KB.
+
+- With a game open, a local chat bot now shows "the video card is busy" at once: OpenCode was retrying the gate's refusal ten times, about a minute and a half.
+
+- On Windows, `nexgen doctor --fix` no longer doubles the line endings of a manifest it repairs: the other lines keep their bytes.
+
 ## [4.4.0] - 2026-12-27
 
 ### Added

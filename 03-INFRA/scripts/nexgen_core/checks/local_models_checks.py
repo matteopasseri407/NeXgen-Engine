@@ -45,7 +45,7 @@ def _own_settings(specs: list, path: Path) -> CheckOutcome | None:
 
 def _bot_keys(specs: list) -> CheckOutcome | None:
     """A chat bot that cannot receive its server's key: Orca starts it without this computer's variables."""
-    adapted = [spec for spec in specs if spec.chat]
+    adapted = [spec for spec in specs if spec.chat and spec.api_key_env]
     stored = deposit_env.read_deposit()
     absent = [spec for spec in adapted if not stored.get(spec.api_key_env)]
     if absent:
