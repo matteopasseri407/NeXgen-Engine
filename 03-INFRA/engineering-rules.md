@@ -47,6 +47,8 @@ The rest rely on you. Do not argue with a gate: change the work.
 
 9. **No window, ever.** No test, script or live trial opens a window; every process the engine starts goes through `processes.no_window_kwargs()`; a check that would need a window is reported as "not tried live".
    `test_nexgen_windowless_guard.py` refuses a launch that skips the helper.
+   **[gate]** A new launch that leaves the child with no console (`detached: true` in Node, `DETACHED_PROCESS` in
+   Python) is refused in any project: on Windows every console program below it opens a window.
 
 ## Starting or checking any project
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import regress
 from .config import Config
+from .consoleless import check_consoleless
 from .gitutil import STAGED, Change, own_changes
 from .integrity import check_test_integrity
 from .shellgate import check_shell
@@ -25,9 +26,9 @@ class Outcome:
 
 
 def static_checks(changed: list[Change], cfg: Config) -> list[Violation]:
-    """What refuses a push: shell/PowerShell, test integrity, swallowed errors."""
+    """What refuses a push: shell/PowerShell, test integrity, swallowed errors, launches with no console."""
     return (check_shell(changed, cfg) + check_test_integrity(changed, cfg)
-            + check_swallowed(changed, cfg))
+            + check_swallowed(changed, cfg) + check_consoleless(changed, cfg))
 
 
 def size_alarm(changed: list[Change], cfg: Config) -> list[Violation]:
@@ -38,13 +39,13 @@ def size_alarm(changed: list[Change], cfg: Config) -> list[Violation]:
 def release_checks(changed: list[Change], cfg: Config) -> list[Violation]:
     """What a release still judges: the shape of the code it ships.
 
-    The shell and swallowed-error gates judge each change once, at the push that
+    The shell, swallowed-error and no-console gates judge each change once, at the push that
     brings it in, but a release diff spans every push since the last release and
     is the last chance to refuse the code it ships. The size ceiling is not
     re-judged there: it is an alarm every push already printed, and repeating
     the whole accumulated queue would bury the release's own failures.
     """
-    return check_shell(changed, cfg) + check_swallowed(changed, cfg)
+    return check_shell(changed, cfg) + check_swallowed(changed, cfg) + check_consoleless(changed, cfg)
 
 
 def run(root: Path, cfg: Config, base: str, head: str | None, per_commit: bool,

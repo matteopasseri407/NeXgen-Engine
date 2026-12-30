@@ -17,6 +17,7 @@ export function workerHook(config, turnEnd, commandEnv) {
   const env = { ...process.env };
   delete env.ORCA_TERMINAL_HANDLE; // or it would count itself among the worker's programs
   const later = (action) =>
+    // nexgen: allow reason="on Windows the program is pythonw (save_reminders._worker_command): a GUI program gets no console"
     spawn(python, [script, action, handle], { ...quiet, windowsHide: true, env, detached: true }).on("error", () => {}).unref();
   if (born) later("sweep"); // asking Orca must not hold up the session's start
   if (turnEnd) later("delivered");
