@@ -13,6 +13,7 @@ of any engine release.
 ### Added
 
 - One Orca bot can hold two local models and you pick between them, from the phone too: an entry with your own `start`, `stop` and `health` commands can declare `chat: opencode-adapter`, its `model` and `ctx`, and the same `bot` as a Strata or Unsloth entry. `nexgen sync` lists each model on the port of its gate and allows no other provider.
+- A game takes the video card back from the local model: a model the gate started, or is starting, is stopped within about ten seconds of a `game_processes` program opening, also in the middle of an answer, which ends with "the video card is busy". A model started by hand is left alone.
 
 ### Fixed
 

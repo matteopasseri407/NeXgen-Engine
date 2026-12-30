@@ -76,7 +76,8 @@ Un blocco `gate` su una voce mette davanti al modello un piccolo server di NeXge
   `vram_gb` del modello (8 GB se la voce non lo dice), o quando gira un programma elencato in
   `game_processes` in cima al file (predefinito: `forzahorizon6`). Un `nvidia-smi` assente o in errore, o
   un elenco dei processi illeggibile, non bloccano mai. Niente coda: il portinaio non riprova una richiesta rifiutata.
-  Il controllo dei giochi viene prima di tutto, quindi un rifiuto non tocca il modello già acceso. Nel cambio,
+  Il controllo dei giochi viene prima di tutto, quindi un cambio rifiutato non spegne l'altro modello; che cosa
+  succede al modello già acceso quando si apre un gioco è scritto più sotto. Nel cambio,
   il portinaio spegne prima l'altro modello con portinaio e aspetta fino a dieci secondi che liberi la memoria.
 - Quando il server del modello rifiuta una conversazione più lunga del suo contesto, il portinaio risponde
   HTTP 400 con `code: context_length_exceeded` e la frase «la conversazione è troppo lunga per il modello
@@ -177,8 +178,18 @@ I modelli girano uno alla volta, a meno che ognuno dichiari `vram_gb` e la somma
 dichiari, in ciò che riporta `nvidia-smi`). Anche il desktop usa memoria: dichiara quella davvero libera. Chiedere un
 altro modello mentre uno è in uso viene rifiutato (codice 3, chi lo tiene e fino a quando). Un modello più grande
 della scheda non viene avviato. Con poca memoria riduci `ctx` o `gpu_layers`.
-Il portinaio rifiuta di accendere un modello anche mentre un gioco tiene la scheda: `game_processes` in cima
-al file (predefinito `forzahorizon6`) elenca i programmi che controlla.
+Con un gioco aperto la scheda è del gioco. `game_processes` in cima al file (predefinito `forzahorizon6`) elenca i
+programmi che il portinaio controlla; un elenco vuoto spegne tutto questo.
+
+- Non si accende niente, e una richiesta nuova è rifiutata anche se il modello acceso dal portinaio è ancora su.
+- Un modello che il portinaio ha acceso, o sta accendendo, restituisce la scheda: il portinaio guarda ogni 10
+  secondi, solo finché un modello così la occupa, e lo spegne subito, anche a metà risposta. Una risposta in
+  streaming finisce con «scheda video occupata, riprova più tardi» come ultime parole; una risposta non ancora
+  cominciata è quella frase come rifiuto.
+- Un modello acceso a mano resta com'è.
+- Un controllo costa circa 0,4 secondi di attesa e 0,2 di processore su Windows (misurati con `tasklist` su un PC
+  fisso), una volta ogni 10 secondi e una a ogni richiesta verso un modello acceso dal portinaio.
+- Un modello Unsloth non si può interrompere mentre si carica: viene scaricato appena il caricamento finisce.
 
 ## Nelle CLI
 

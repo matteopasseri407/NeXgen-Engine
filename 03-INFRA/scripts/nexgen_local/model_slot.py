@@ -259,10 +259,13 @@ def _spawn(spec: ModelSpec) -> subprocess.Popen:
         return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **detached_kwargs())
 
 
-def _wait_ready(spec: ModelSpec, proc: subprocess.Popen) -> str | None:
-    """None once the model answers; else why it did not."""
+def _wait_ready(spec: ModelSpec, proc: subprocess.Popen, abort: Callable[[], str | None] | None) -> str | None:
+    """None once the model answers; else why it did not. `abort` gives the reason to stop waiting at once."""
     deadline = time.monotonic() + spec.start_timeout
     while time.monotonic() < deadline:
+        reason = abort() if abort else None
+        if reason:
+            return reason
         if probe(spec):
             return None
         code = proc.poll()
@@ -316,7 +319,7 @@ def _start_unsloth(spec: ModelSpec) -> Outcome | None:
     return Outcome.failure(EXIT_FAILED, error, reason, log_tail=tail)
 
 
-def start_model(spec: ModelSpec) -> Outcome | None:
+def start_model(spec: ModelSpec, abort: Callable[[], str | None] | None = None) -> Outcome | None:
     """Start the model and wait for it; None on success, else the failure outcome with the log's tail."""
     if spec.engine == unsloth_engine.ENGINE:
         return _start_unsloth(spec)
@@ -329,7 +332,7 @@ def start_model(spec: ModelSpec) -> Outcome | None:
             log_tail=[],
         )
     slot_state.record_started(spec.name, proc.pid, identity(proc.pid))
-    reason = _wait_ready(spec, proc)
+    reason = _wait_ready(spec, proc, abort)
     if reason is None:
         _confirm_started(spec, proc.pid)
         return None
@@ -356,14 +359,14 @@ def _unknown(specs: list[ModelSpec], name: str) -> Outcome:
 
 
 def use(specs: list[ModelSpec], name: str, minutes: int, *, force: bool,
-        say: Callable[[str], None] | None = None) -> Outcome:
+        say: Callable[[str], None] | None = None, abort: Callable[[], str | None] | None = None) -> Outcome:
     """Make `name` the model this machine runs, for `minutes` more minutes; `say` gets the progress of a start."""
     spec = next((s for s in specs if s.name == name), None)
     if spec is None:
         return _unknown(specs, name)
     try:
         with _lock():
-            return _use_locked(specs, spec, minutes, force, say)
+            return _use_locked(specs, spec, minutes, force, say, abort)
     except LockTimeout:
         return _in_progress()
 
@@ -384,14 +387,15 @@ def _blocker(specs: list[ModelSpec], spec: ModelSpec, force: bool) -> tuple[Outc
     return None, responding, leaving
 
 
-def _timed_start(spec: ModelSpec, say: Callable[[str], None] | None) -> tuple[Outcome | None, int]:
+def _timed_start(spec: ModelSpec, say: Callable[[str], None] | None,
+                 abort: Callable[[], str | None] | None) -> tuple[Outcome | None, int]:
     """Start the model with signs of life; the failure (or None) and the seconds it took."""
     began = time.monotonic()
     taken = preflight.port_taken(spec)
     if taken:
         return Outcome.failure(EXIT_FAILED, *taken), 0
     with start_progress.heartbeat(spec, say):
-        failure = start_model(spec)
+        failure = start_model(spec, abort)
     seconds = int(round(time.monotonic() - began))
     if failure is None:
         slot_state.record_start_seconds(spec.name, seconds)
@@ -399,7 +403,7 @@ def _timed_start(spec: ModelSpec, say: Callable[[str], None] | None) -> tuple[Ou
 
 
 def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bool,
-                say: Callable[[str], None] | None) -> Outcome:
+                say: Callable[[str], None] | None, abort: Callable[[], str | None] | None) -> Outcome:
     """The decision itself, with the machine lock held."""
     refusal, responding, leaving = _blocker(specs, spec, force)
     if refusal is not None:
@@ -413,7 +417,7 @@ def _use_locked(specs: list[ModelSpec], spec: ModelSpec, minutes: int, force: bo
         stopped.append(other.name)
     action, took = "renewed", {}
     if spec.name not in responding:
-        failure, seconds = _timed_start(spec, say)
+        failure, seconds = _timed_start(spec, say, abort)
         took = {"seconds": seconds}
         if failure is not None:
             if not set(responding) - set(stopped):

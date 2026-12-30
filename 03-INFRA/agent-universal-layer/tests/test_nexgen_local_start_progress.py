@@ -28,9 +28,9 @@ def slow(monkeypatch):
     """A start that takes a little while, with the half minute made short."""
     real = model_slot.start_model
 
-    def start(spec):
+    def start(spec, abort=None):
         time.sleep(0.6)
-        return real(spec)
+        return real(spec, abort)
 
     monkeypatch.setattr(model_slot, "start_model", start)
     monkeypatch.setattr(start_progress, "PERIOD_SECONDS", 0.1)

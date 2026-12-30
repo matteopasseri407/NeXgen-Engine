@@ -75,7 +75,8 @@ A `gate` block on an entry puts a small server of NeXgen in front of the model, 
   model's `vram_gb` (8 GB when the entry does not say), or when a program in the file's top-level
   `game_processes` is running (default: `forzahorizon6`). A missing or failing `nvidia-smi`, or an
   unreadable process list, never blocks. Nothing is queued: the gate does not retry a refused request.
-  The game check comes before anything else, so a refusal leaves a running model alone. When switching,
+  The game check comes before anything else, so a refused switch stops no other model; what a game does to the
+  model already up is described further down. When switching,
   the other gated model is stopped first and the gate waits up to ten seconds for its memory to free.
 - When the model's own server refuses a conversation that does not fit its context window, the gate
   answers HTTP 400 with `code: context_length_exceeded` and the sentence "The conversation is too long for
@@ -173,8 +174,17 @@ Models run one at a time, unless every one of them declares `vram_gb` and the su
 you do not declare it, what `nvidia-smi` reports). The desktop uses memory too: declare what is really free.
 Asking for another model while one is in use is refused (exit code 3, who holds it and until when). A model
 bigger than the card is not started. With too little memory lower `ctx` or `gpu_layers`.
-The gate also refuses to start a model while a game owns the card: the top-level `game_processes` of the file
-(default `forzahorizon6`) names the programs it watches.
+While a game is open the card is the game's. The top-level `game_processes` of the file (default `forzahorizon6`)
+names the programs the gate watches; an empty list turns all of this off.
+
+- Nothing is started, and a new request is refused even when the model the gate started is still up.
+- A model the gate started, or is starting, gives the card back: the gate looks every 10 seconds, only while such a
+  model holds it, and stops it at once, also in the middle of an answer. A streamed answer ends with "the video card
+  is busy: try again later" as its last words; an answer not yet begun is that sentence as a refusal.
+- A model you started by hand is left alone.
+- One look costs about 0.4 seconds of waiting and 0.2 seconds of processor on Windows (measured with `tasklist` on
+  one desktop PC), once every 10 seconds and once on each request to a model the gate started.
+- An Unsloth model cannot be interrupted while it loads: it is unloaded as soon as the load ends.
 
 ## In the CLIs
 
