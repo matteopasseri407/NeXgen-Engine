@@ -5,6 +5,8 @@ sentence what is wrong. It never starts, stops or probes anything: `model_slot` 
 A model is served by llama.cpp (`engine: llama.cpp`), by Strata or Unsloth Studio (`engine: strata`,
 `engine: unsloth`, whose settings are read from those programs by `own_config`) or started and stopped
 by the person's own commands.
+Such an entry can be chatted with from an Orca bot too: it declares `chat`, its gate, its context and the
+name its server answers to, which no program of its own would tell.
 
 The file is per machine (what runs on a 12 GB card is not what runs on another), so it lives
 beside the other per-machine config, `~/.config/nexgen/`, outside the repository and outside the
@@ -49,6 +51,8 @@ SERVICE_PROVIDERS = frozenset((
 #: Where the key of a Strata server is taken from by the adapter, when the entry names no variable.
 STRATA_KEY_ENV = "STRATA_API_KEY"
 _KEYS = {"name", "start", "stop", "health", "opencode_model", "note", "start_timeout_seconds", "vram_gb"}
+#: Read only when the entry declares `chat`.
+_CHAT_KEYS = {"chat", "bot", "aliases", "ctx", "model"}
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -122,6 +126,11 @@ class ModelSpec:
     #: The gate in front of the model, when the entry declares one.
     gate: GateSpec | None = None
 
+    @property
+    def chat_ids(self) -> tuple[str, ...]:
+        """Every `provider/model` a chat bot may ask this model by."""
+        return (self.opencode_model, f"local/{self.name}", *self.aliases)
+
 
 def models_file(home: Path | None = None) -> Path:
     """Where this machine's declaration lives."""
@@ -144,7 +153,22 @@ def load_models(path: Path | None = None) -> list[ModelSpec]:
             raise _invalid(t("Model '{name}' is declared twice", name=spec.name))
         specs.append(spec)
     _unique_gate_ports(specs)
+    _unique_chat_ids(specs)
     return specs
+
+
+def _unique_chat_ids(specs: list[ModelSpec]) -> None:
+    """Two models of one bot never answer to the same id: the bot could not tell which to start."""
+    owners: dict[tuple[str, str], str] = {}
+    for spec in specs:
+        if not spec.chat:
+            continue
+        bot = (spec.bot or f"Local {spec.name}").casefold()
+        for wanted in spec.chat_ids:
+            owner = owners.setdefault((bot, wanted), spec.name)
+            if owner != spec.name:
+                raise _invalid(t("Models '{first}' and '{second}' of one bot both answer to `{wanted}`",
+                                 first=owner, second=spec.name, wanted=wanted))
 
 
 def _unique_gate_ports(specs: list[ModelSpec]) -> None:
@@ -240,7 +264,7 @@ def _served_by_engine(row: dict, name: str, common: dict) -> ModelSpec:
 
 
 def _chat(row: dict, name: str) -> dict:
-    """The `chat` and `bot` fields of a Strata or Unsloth entry."""
+    """The `chat`, `bot` and `aliases` fields of an entry."""
     chat, bot = row.get("chat", ""), row.get("bot", "")
     if chat not in ("", CHAT_ADAPTER):
         raise _invalid(t("Model '{name}': `chat` can only be `{value}`", name=name, value=CHAT_ADAPTER))
@@ -295,7 +319,7 @@ def _run_by_its_program(declared: dict, common: dict) -> ModelSpec:
 
 def _own_commands(row: dict, name: str, common: dict) -> ModelSpec:
     """An entry with the person's own start and stop commands, checked field by field."""
-    unknown = sorted(set(row) - _KEYS)
+    unknown = sorted(set(row) - _KEYS - (_CHAT_KEYS if row.get("chat") else set()))
     if unknown:
         raise _invalid(t("Model '{name}' has unknown fields: {fields}", name=name, fields=", ".join(map(str, unknown))))
     start = _argv(row.get("start"), name, "start", required=True)
@@ -304,10 +328,29 @@ def _own_commands(row: dict, name: str, common: dict) -> ModelSpec:
     if not isinstance(opencode_model, str) or not opencode_model.strip():
         raise _invalid(t("Model '{name}' needs an `opencode_model` (the name OpenCode calls it by)", name=name))
     health = _health(row.get("health"), name)
+    opencode_model = opencode_model.strip()
+    chat = _own_chat(row, name, opencode_model, common["gate"]) if row.get("chat") else {}
     return ModelSpec(
-        **common, start=start, stop=stop, health=health, port=urlparse(health).port or 0,
-        opencode_model=opencode_model.strip(),
+        **common, **chat, start=start, stop=stop, health=health, port=urlparse(health).port or 0,
+        opencode_model=opencode_model,
     )
+
+
+def _own_chat(row: dict, name: str, opencode_model: str, gate: GateSpec | None) -> dict:
+    """The chat fields of an entry with the person's own commands: no program of its own tells them."""
+    fields = _chat(row, name)
+    if gate is None:
+        raise _invalid(t("Model '{name}': `chat` needs a `gate`, which starts the model when the bot is asked", name=name))
+    served, ctx = row.get("model"), row.get("ctx")
+    if not isinstance(served, str) or not served.strip():
+        raise _invalid(t("Model '{name}': `chat` needs `model`, the name its server answers to", name=name))
+    if isinstance(ctx, bool) or not isinstance(ctx, int) or not 128 <= ctx <= 4_000_000:
+        raise _invalid(t("Model '{name}': `chat` needs `ctx`, the context in tokens, from 128 to {max}",
+                         name=name, max=4_000_000))
+    if not ALIAS.fullmatch(opencode_model) or opencode_model.split("/")[0] in SERVICE_PROVIDERS:
+        raise _invalid(t("Model '{name}': with `chat`, `opencode_model` must be a `provider/model` id that names no "
+                         "online service", name=name))
+    return {**fields, "served_model": served.strip(), "ctx": ctx, "ctx_source": str(models_file().name)}
 
 
 def _argv(value: object, name: str, field: str, *, required: bool) -> tuple[str, ...] | None:

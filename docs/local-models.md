@@ -70,7 +70,8 @@ A `gate` block on an entry puts a small server of NeXgen in front of the model, 
 - The first request starts the model; if the other gated model answers, it is stopped first, the way
   `nexgen local use` already decides one model at a time.
 - Before starting anything the gate asks the card. It refuses at once with HTTP 503 (`card_busy`,
-  "The video card is busy: try again later") when `nvidia-smi` reports less free video memory than the
+  "The video card is busy: try again later", with `x-should-retry: false` so OpenCode shows it at once instead of
+  retrying for a minute and a half) when `nvidia-smi` reports less free video memory than the
   model's `vram_gb` (8 GB when the entry does not say), or when a program in the file's top-level
   `game_processes` is running (default: `forzahorizon6`). A missing or failing `nvidia-smi`, or an
   unreadable process list, never blocks. Nothing is queued: the gate does not retry a refused request.
@@ -227,9 +228,57 @@ Add `chat: opencode-adapter` to the entry, and `bot: <name>` to use a bot that a
 - Policies in a broader file (your global config, or a system one) outrank the folder's: an `allow` there lets a
   provider back in, and the doctor says so.
 
+## One bot, two local models
+
+A model started by your own commands can sit in the same bot as a Strata or Unsloth one, and you pick between
+them in Orca, from the phone too. Give both entries `chat: opencode-adapter`, the same `bot` and a `gate` each.
+
+```yaml
+models:
+  - name: big                      # first declared: the bot's default
+    engine: strata
+    profile: app-1
+    chat: opencode-adapter
+    bot: Local model
+    gate:
+      port: 8090
+  - name: other
+    start: [other-server, --port, "8081"]
+    stop: [other-server-stop]
+    health: http://127.0.0.1:8081/health
+    opencode_model: mine/other-model
+    model: other-model             # the name its server answers to
+    ctx: 32768                     # its context, in tokens
+    vram_gb: 10
+    chat: opencode-adapter
+    bot: Local model
+    gate:
+      port: 8091
+      tools:                       # optional: read-only tools the gate runs
+        - name: vault
+          command: [python, my_mcp_server.py]
+          allow: [search_notes, read_note]
+```
+
+- Your own entry needs `model`, `ctx` and `gate` once it declares `chat`: no program tells the engine those. Its
+  `opencode_model` must then be a `provider/model` id that names no online service.
+- `nexgen sync` writes one file for the bot, with every model on its gate's port. The first declared is the
+  default; the others answer to their `opencode_model`, `local/<name>` and `aliases`. Two models of a bot
+  cannot share an id.
+- Only the providers of these entries are allowed in the bot. A server with no key is never sent the other
+  one's.
+- The model you pick starts at its first question, after the other one stops. With a game open the chat says
+  the video card is busy and nothing starts.
+- The bot has one system prompt. When one model has tools and the other has none, it tells the model to use
+  tools only if it is offered some.
+- The gate reads the file when it starts: after editing it, run `nexgen local gate stop` (it also stops the
+  models it started), `nexgen local gate start` and `nexgen sync`.
+- No CLI's global file gets a provider for your own entry: only the bot's folder does. Your server must speak
+  the OpenAI chat completions API under `/v1` and ask for no key.
+
 ## From the phone: one bot per model
 
-`nexgen orca plan` proposes one bot per llama.cpp or own-command model, as a card you approve; pick the model on the
+`nexgen orca plan` proposes one bot per llama.cpp or own-command model (entries that declare `chat` under one `bot` make one bot together), as a card you approve; pick the model on the
 card. A Strata or Unsloth model gets a card only with the chat adapter (a bot with no tools, then a `nexgen sync`
 step that pins it); Orca runs bots only on its own fixed list of agents. The llama.cpp bot
 checks `nexgen local status`, turns its model on with `nexgen local use <name>`, saves durable facts to the Vault

@@ -3841,6 +3841,18 @@ MESSAGES: dict[str, str] = {
         '`{field}` deve essere un numero di gigabyte',
     '`game_processes` must be a list of program names':
         '`game_processes` deve essere un elenco di nomi di programma',
+    "Models '{first}' and '{second}' of one bot both answer to `{wanted}`":
+        "I modelli '{first}' e '{second}' dello stesso bot rispondono entrambi a `{wanted}`",
+    "Model '{name}': `chat` needs a `gate`, which starts the model when the bot is asked":
+        "Modello '{name}': `chat` richiede un `gate`, che accende il modello quando si scrive al bot",
+    "Model '{name}': `chat` needs `model`, the name its server answers to":
+        "Modello '{name}': `chat` richiede `model`, il nome con cui risponde il suo server",
+    "Model '{name}': `chat` needs `ctx`, the context in tokens, from 128 to {max}":
+        "Modello '{name}': `chat` richiede `ctx`, il contesto in token, da 128 a {max}",
+    "Model '{name}': with `chat`, `opencode_model` must be a `provider/model` id that names no online service":
+        "Modello '{name}': con `chat`, `opencode_model` deve essere un id `fornitore/modello` che non nomina nessun servizio in rete",
+    'own commands':
+        'comandi propri',
     'The video card is busy: try again later':
         'scheda video occupata, riprova più tardi',
     'The conversation is too long for the local model: open a new chat':

@@ -10,7 +10,13 @@ of any engine release.
 
 ## [Unreleased]
 
+### Added
+
+- One Orca bot can hold two local models and you pick between them, from the phone too: an entry with your own `start`, `stop` and `health` commands can declare `chat: opencode-adapter`, its `model` and `ctx`, and the same `bot` as a Strata or Unsloth entry. `nexgen sync` lists each model on the port of its gate and allows no other provider.
+
 ### Fixed
+
+- With a game open, a local chat bot now shows "the video card is busy" at once: OpenCode was retrying the gate's refusal ten times, about a minute and a half.
 
 - On Windows, `nexgen doctor --fix` no longer doubles the line endings of a manifest it repairs: the other lines keep their bytes.
 

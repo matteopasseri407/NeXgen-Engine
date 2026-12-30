@@ -71,7 +71,8 @@ Un blocco `gate` su una voce mette davanti al modello un piccolo server di NeXge
 - La prima richiesta accende il modello; se l'altro modello con portinaio risponde, viene spento prima,
   come già decide `nexgen local use`: un modello alla volta.
 - Prima di accendere qualcosa il portinaio guarda la scheda. Rifiuta subito con HTTP 503 (`card_busy`,
-  «scheda video occupata, riprova più tardi») quando `nvidia-smi` riporta meno memoria video libera del
+  «scheda video occupata, riprova più tardi», con `x-should-retry: false` perché OpenCode la mostri subito invece di
+  ritentare per un minuto e mezzo) quando `nvidia-smi` riporta meno memoria video libera del
   `vram_gb` del modello (8 GB se la voce non lo dice), o quando gira un programma elencato in
   `game_processes` in cima al file (predefinito: `forzahorizon6`). Un `nvidia-smi` assente o in errore, o
   un elenco dei processi illeggibile, non bloccano mai. Niente coda: il portinaio non riprova una richiesta rifiutata.
@@ -240,9 +241,57 @@ OpenCode 2 porta soltanto la conversazione; Codex non riceve nulla.
 - Le `policies` di un file più ampio (la tua configurazione globale, o quella di sistema) vincono su quelle della
   cartella: un `allow` lì riammette un fornitore, e il doctor lo dice.
 
+## Un bot, due modelli locali
+
+Un modello acceso con comandi tuoi può stare nello stesso bot di uno Strata o Unsloth, e scegli tra i due in Orca,
+anche dal telefono. Dai a entrambe le voci `chat: opencode-adapter`, lo stesso `bot` e un `gate` ciascuna.
+
+```yaml
+models:
+  - name: big                      # il primo dichiarato: il predefinito del bot
+    engine: strata
+    profile: app-1
+    chat: opencode-adapter
+    bot: Modello Locale
+    gate:
+      port: 8090
+  - name: other
+    start: [other-server, --port, "8081"]
+    stop: [other-server-stop]
+    health: http://127.0.0.1:8081/health
+    opencode_model: mine/other-model
+    model: other-model             # il nome con cui risponde il suo server
+    ctx: 32768                     # il suo contesto, in token
+    vram_gb: 10
+    chat: opencode-adapter
+    bot: Modello Locale
+    gate:
+      port: 8091
+      tools:                       # opzionale: strumenti di sola lettura eseguiti dal portinaio
+        - name: vault
+          command: [python, my_mcp_server.py]
+          allow: [search_notes, read_note]
+```
+
+- Quando la voce con comandi tuoi dichiara `chat`, servono `model`, `ctx` e `gate`: nessun programma li dice al
+  motore. Il suo `opencode_model` deve essere un id `fornitore/modello` che non nomina nessun servizio in rete.
+- `nexgen sync` scrive un solo file per il bot, con ogni modello sulla porta del suo portinaio. Il primo
+  dichiarato è il predefinito; gli altri rispondono al loro `opencode_model`, a `local/<nome>` e agli `aliases`.
+  Due modelli di un bot non possono avere lo stesso id.
+- Nel bot sono ammessi solo i fornitori di queste voci. A un server senza chiave non arriva mai quella dell'altro.
+- Il modello che scegli si accende alla prima domanda, dopo che l'altro si è spento. Con un gioco aperto la chat
+  dice che la scheda video è occupata e non si accende niente.
+- Il bot ha un solo prompt di sistema. Quando un modello ha strumenti e l'altro no, dice al modello di usarli
+  solo se gliene vengono offerti.
+- Il portinaio legge il file quando parte: dopo una modifica esegui `nexgen local gate stop` (spegne anche i
+  modelli che ha acceso), `nexgen local gate start` e `nexgen sync`.
+- Nessun file globale di una CLI riceve un fornitore per la voce con comandi tuoi: solo la cartella del bot. Il
+  tuo server deve parlare l'API chat completions di OpenAI sotto `/v1` e non chiedere chiavi.
+
 ## Dal telefono: un bot per modello
 
-`nexgen orca plan` propone un bot per ogni modello llama.cpp o con comandi tuoi, come scheda che approvi; sulla scheda
+`nexgen orca plan` propone un bot per ogni modello llama.cpp o con comandi tuoi (le voci che dichiarano `chat` sotto lo
+stesso `bot` fanno un bot solo), come scheda che approvi; sulla scheda
 scegli il modello.
 Un modello Strata o Unsloth riceve una scheda solo con l'adattatore di chat (un bot senza strumenti, poi un passo
 `nexgen sync` che lo fissa); Orca fa girare i bot solo su un suo elenco fisso di agenti.

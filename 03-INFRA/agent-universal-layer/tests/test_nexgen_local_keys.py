@@ -74,7 +74,7 @@ def test_the_bots_file_points_at_the_private_key_file_and_holds_no_value(box: Bo
     box.declare({**box.strata_row("big", "app-1", "qwen-big"), **ADAPTER})
     local_keys.bring()
 
-    document = local_chat.lock_document(load_models()[0])
+    document = local_chat.lock_document(load_models())
 
     provider = document["providers"]["nexgen-local-big"]
     assert provider["settings"]["apiKey"] == "{file:" + key_files.path_for("STRATA_API_KEY").as_posix() + "}"

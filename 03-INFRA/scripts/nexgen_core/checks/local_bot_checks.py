@@ -133,12 +133,12 @@ def _wrong(home: Path, name: str, folder: Path, local: set[str]) -> str:
     return ""
 
 
-def _outdated(name: str, folder: Path, spec: ModelSpec) -> str:
+def _outdated(name: str, folder: Path, specs: list[ModelSpec]) -> str:
     """An adapter file an earlier engine, or earlier settings, wrote: the bot may be refused the model it asks for."""
     path = folder / local_chat.LOCK
-    if spec.source_problem or not path.is_file() or not local_chat.ours(path):
+    if any(spec.source_problem for spec in specs) or not path.is_file() or not local_chat.ours(path):
         return ""
-    if local_chat.read_config(path) == local_chat.lock_document(spec):
+    if local_chat.read_config(path) == local_chat.lock_document(specs):
         return ""
     return t("{bot}: its OpenCode file is out of date, run `nexgen sync`", bot=name)
 
@@ -154,7 +154,7 @@ def _choose(home: Path, name: str, folder: Path, spec: ModelSpec) -> str:
 def check_local_bots(home: Path) -> CheckOutcome | None:
     """None when no bot says it is local; else green, or warn/broken naming each one not pinned or not local."""
     specs = _declared(home)
-    adapted = {folder: spec for spec in specs if spec.chat for folder in local_chat.bot_folders(home, spec)}
+    adapted = local_chat.folder_models(home, specs)
     bots = []
     for file in sorted((home / ".orca" / "bots").glob("*/bot.json")):
         name = str(local_chat.read_config(file).get("name") or file.parent.name)
@@ -170,7 +170,7 @@ def check_local_bots(home: Path) -> CheckOutcome | None:
         if stale:  # never a failure: `nexgen update` would undo itself before `sync` could rewrite the file
             return CheckOutcome(id=CHECK_ID, severity=Severity.WARN, message="; ".join(stale), action="nexgen sync")
         said = [t("{count} local bots, each pinned to a model of this computer", count=len(bots)),
-                *(line for bot in mine if (line := _choose(home, *bot)))]
+                *(line for name, folder, models in mine if (line := _choose(home, name, folder, models[0])))]
         return CheckOutcome(id=CHECK_ID, severity=Severity.OK, message="; ".join(said))
     return CheckOutcome(
         id=CHECK_ID, severity=Severity.BROKEN if any(spec.chat for spec in specs) else Severity.WARN,
