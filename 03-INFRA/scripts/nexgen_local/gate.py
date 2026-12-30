@@ -373,7 +373,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
             while True:
-                chunk = reply.read(65536)
+                chunk = reply.read1(65536)  # as it comes: `read` waits for the whole 64 KB
                 if not chunk:
                     break
                 self.wfile.write(f"{len(chunk):X}\r\n".encode("ascii") + chunk + b"\r\n")

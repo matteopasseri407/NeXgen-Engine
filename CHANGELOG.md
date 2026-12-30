@@ -16,6 +16,8 @@ of any engine release.
 
 ### Fixed
 
+- A streamed answer of a model behind the gate reaches the chat while it is written; the gate was holding it in blocks of 64 KB.
+
 - With a game open, a local chat bot now shows "the video card is busy" at once: OpenCode was retrying the gate's refusal ten times, about a minute and a half.
 
 - On Windows, `nexgen doctor --fix` no longer doubles the line endings of a manifest it repairs: the other lines keep their bytes.
