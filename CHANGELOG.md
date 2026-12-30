@@ -10,6 +10,8 @@ of any engine release.
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-30
+
 ### Added
 
 - One Orca bot can hold two local models and you pick between them, from the phone too: an entry with your own `start`, `stop` and `health` commands can declare `chat: opencode-adapter`, its `model` and `ctx`, and the same `bot` as a Strata or Unsloth entry. `nexgen sync` lists each model on the port of its gate and allows no other provider.
