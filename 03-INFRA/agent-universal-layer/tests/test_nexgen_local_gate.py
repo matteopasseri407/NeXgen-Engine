@@ -417,6 +417,26 @@ def test_a_request_is_refused_while_a_game_owns_the_card_and_nothing_is_queued(b
         thread.join(30)
 
 
+def test_a_busy_card_refusal_asks_the_client_not_to_retry(box: Box, monkeypatch) -> None:
+    """OpenCode retried the 503 ten times, about 85 seconds, before the person read the sentence."""
+    box.declare(box.entry("alpha", gate_block=box.gate_block("alpha")))
+    specs = models_config.load_models()
+    monkeypatch.setattr(video_memory, "_running_images", lambda: {"forzahorizon6"})
+    stop = threading.Event()
+    thread = threading.Thread(target=gate.serve, args=(specs, stop), kwargs={"say": lambda line: None}, daemon=True)
+    thread.start()
+    try:
+        assert _wait(lambda: gate.answers(box.gate_ports["alpha"], "alpha"))
+        request = urllib.request.Request(f"http://127.0.0.1:{box.gate_ports['alpha']}/v1/chat/completions",
+                                         data=b"{}", method="POST")
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(request, timeout=60)
+        assert refused.value.code == 503 and refused.value.headers.get("x-should-retry") == "false"
+    finally:
+        stop.set()
+        thread.join(30)
+
+
 def test_a_request_is_refused_when_the_free_video_memory_is_below_the_need(box: Box, monkeypatch) -> None:
     box.declare(box.entry("alpha", gate_block=box.gate_block("alpha"), vram=10))
     specs = models_config.load_models()

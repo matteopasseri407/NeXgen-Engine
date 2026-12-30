@@ -35,6 +35,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == "/health":
             body = {"status": "ok"} if KIND == "llama" else {"status": "ok", "service": "strata", "model": ALIAS}
         self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(body).encode())
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(200); self.end_headers(); self.wfile.write(json.dumps({"model": ALIAS}).encode())
     def log_message(self, *a): pass
 http.server.HTTPServer(("127.0.0.1", int(arg("--port"))), H).serve_forever()
 '''

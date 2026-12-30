@@ -4,6 +4,7 @@ nexgen: one-job reason="turn each model this machine declares into the offer of 
 One job: derive from the team's `local` role one role per declared model, with the rules that bot
 must follow, and list the `orca bot create --offer` command of each as a step of `nexgen orca plan`.
 It only reads: the bot exists when the person presses Create. A machine with no declaration gets none.
+Models declared with `chat` under one bot name make one bot, not one each.
 A Strata or Unsloth model gets one only when it declares `chat: opencode-adapter`: Orca runs a bot on one of
 its fixed list of agents only, so OpenCode carries the chat, with the model pinned by `local_chat`.
 """
@@ -35,20 +36,27 @@ def _soul(spec: ModelSpec, shared: str) -> str:
     )
 
 
-def _chat_soul(spec: ModelSpec) -> str:
+def _chat_soul(names: str) -> str:
     """An adapter bot has no tools, so it is told no job that needs one."""
     return (
-        f"You are the chat of the model {spec.name}, which runs on this computer. You have no tools: you only talk. "
+        f"You are the chat of the model {names}, which runs on this computer. You have no tools: you only talk. "
         "Secrets never go in chat."
     )
 
 
-def model_role(template: Role, spec: ModelSpec, shared: str) -> Role:
-    """The `local` role narrowed to one model."""
+def _same_bot(spec: ModelSpec, specs: list[ModelSpec]) -> list[ModelSpec]:
+    """The adapter models that share this one's bot, itself included, in declaration order."""
+    bot = local_chat.bot_name(spec).casefold()
+    return [other for other in specs if other.chat and local_chat.bot_name(other).casefold() == bot]
+
+
+def model_role(template: Role, spec: ModelSpec, shared: str, mates: tuple[ModelSpec, ...] = ()) -> Role:
+    """The `local` role narrowed to one model, or to the models one chat bot holds."""
     if spec.chat:
+        names = " or ".join(one.name for one in mates or (spec,))
         return replace(template, id=f"local-{spec.name}", name=local_chat.bot_name(spec),
-                       purpose=f"Chats with the model {spec.name} on this computer; no tools.",
-                       soul=_chat_soul(spec), automations=())
+                       purpose=f"Chats with the model {names} on this computer; no tools.",
+                       soul=_chat_soul(names), automations=())
     return replace(template, id=f"local-{spec.name}", name=f"Local {spec.name}",
                    purpose=f"Works with the model {spec.name} on this computer, without spending the plans.",
                    soul=_soul(spec, shared), automations=())
@@ -105,7 +113,10 @@ def bot_steps(template: Role | None, state: team_plan.OrcaState, vault_data: Pat
         return []
     steps = []
     for spec in specs:
-        role = model_role(template, spec, shared)
+        mates = _same_bot(spec, specs) if spec.chat else []
+        if mates and mates[0] is not spec:
+            continue  # one card and one pin per bot, under its first model
+        role = model_role(template, spec, shared, tuple(mates))
         entry = team_plan.build_plan([role], state, vault_data, host)[0]
         candidate = (_named_model_candidate(spec, specs, state) if spec.bot else
                      entry.get("candidate") or _named_model_candidate(spec, specs, state))
@@ -125,13 +136,13 @@ def bot_steps(template: Role | None, state: team_plan.OrcaState, vault_data: Pat
             "note": note,
         })
         if spec.chat:
-            steps.append(_lock_step(spec))
+            steps.append(_lock_step(spec, specs))
     return steps
 
 
-def _lock_step(spec: ModelSpec) -> dict:
+def _lock_step(spec: ModelSpec, specs: list[ModelSpec]) -> dict:
     """Pin the bot to its model; Orca sends a new bot's first turn before this can be done."""
-    done = local_chat.locked(resolve_home(), spec)
+    done = local_chat.locked(resolve_home(), spec, specs)
     return {
         "id": f"local-lock:{spec.name}", "status": "done" if done else "todo", "who": "bot", "command": "nexgen sync",
         "note": "" if done else t("Pins the bot to {model}. Write nothing private to it before this is done.",

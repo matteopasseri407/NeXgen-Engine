@@ -13,6 +13,9 @@ declared to OpenCode as having no tools of its own: a Strata model's tools run o
 (`"strata_mcp": true` in the body), and a local model offered tool definitions it cannot run writes the
 call out as text.
 
+A model started by the person's own commands that declares `chat` is reached the same way, but only from its
+bot's folder (`local_chat`): no CLI's global file gets a provider for it.
+
 A machine that declares no such model, and carries no such entry, gets no change at all.
 """
 from __future__ import annotations
@@ -34,7 +37,7 @@ def _engine_models(home: Path | None) -> list[ModelSpec] | None:
     if not path.is_file():
         return []
     try:
-        return [spec for spec in load_models(path) if spec.engine]
+        return [spec for spec in load_models(path) if spec.engine or spec.chat]
     except ModelsConfigError:  # nexgen: allow reason="the doctor reports a broken declaration; the CLI files are left as they are"
         return None
 
@@ -45,13 +48,19 @@ def declared(home: Path | None) -> list[ModelSpec] | None:
     return None if specs is None else [spec for spec in specs if spec.engine not in OWN_PROGRAMS or spec.chat]
 
 
+def _chat_only(spec: ModelSpec) -> bool:
+    """A model no CLI talks to on its own: a program with its chat, or commands of the person's with the adapter."""
+    return spec.engine in OWN_PROGRAMS or not spec.engine
+
+
 def _own_program_lines(specs: list[ModelSpec]) -> list[str]:
     """The context each Strata or Unsloth model really runs with, and why no CLI is given it."""
     if not specs:
         return []
     lines = [
         spec.source_problem or t("{name} ({engine}): context {ctx} tokens, from {source}",
-                                 name=spec.name, engine=spec.engine, ctx=spec.ctx, source=spec.ctx_source)
+                                 name=spec.name, engine=spec.engine or t("own commands"),
+                                 ctx=spec.ctx, source=spec.ctx_source)
         for spec in specs
     ]
     alone = [spec.name for spec in specs if not spec.chat]
@@ -76,8 +85,9 @@ def opencode_entry(spec: ModelSpec, v2: bool) -> dict[str, Any]:
     else:
         package = {"npm": "@ai-sdk/openai-compatible", "options": address}
     if spec.chat:  # a program of its own: its saved sampling, its key's variable and the private file holding it
-        package["env"] = [spec.api_key_env]
-        if v2:  # Orca starts a bot's OpenCode without the deposit's variables: the file is how the key gets there
+        if spec.api_key_env:  # a server started by the person's own commands asks for none
+            package["env"] = [spec.api_key_env]
+        if v2 and spec.api_key_env:  # Orca starts a bot's OpenCode without the deposit's variables: the file is how the key gets there
             address["apiKey"] = key_files.reference(spec.api_key_env)
         body = dict(spec.sampling)
         if spec.engine == strata_engine.ENGINE:
@@ -93,7 +103,7 @@ def opencode_entry(spec: ModelSpec, v2: bool) -> dict[str, Any]:
     elif spec.gate and spec.gate.tools and v2:
         # The gate runs the tools itself: OpenCode must not offer its own on top of them.
         model["capabilities"] = {"tools": False}
-    return {"name": f"{spec.name} ({spec.engine}, this computer)", **package, "models": {served: model}}
+    return {"name": f"{spec.name} ({spec.engine or 'own commands'}, this computer)", **package, "models": {served: model}}
 
 
 def _others(table: Any) -> dict:
@@ -108,7 +118,7 @@ def opencode_change(existing: dict[str, Any], specs: list[ModelSpec] | None, v2:
     if specs is None or not isinstance(current, dict):
         return None
     wanted = {llama_cpp.provider_id(spec.name): opencode_entry(spec, v2) for spec in specs
-              if v2 or not spec.chat}
+              if spec.engine and (v2 or not spec.chat)}
     merged = {**_others(current), **wanted}
     return None if merged == current else (key, merged)
 
@@ -120,7 +130,7 @@ def codex_entries(specs: list[ModelSpec]) -> dict[str, dict[str, str]]:
             "name": f"{spec.name} ({spec.engine}, this computer)",
             "base_url": llama_cpp.base_url(spec.port), "wire_api": "responses",
         }
-        for spec in specs if spec.engine not in OWN_PROGRAMS
+        for spec in specs if not _chat_only(spec)
     }
 
 
@@ -133,8 +143,8 @@ def without_ours(document: dict) -> dict:
 
 def coverage(home: Path | None = None) -> list[str]:
     """One line per CLI: whether it gets the local models, for `nexgen plan`. Empty with none declared."""
-    own = _own_program_lines([spec for spec in _engine_models(home) or [] if spec.engine in OWN_PROGRAMS])
-    specs = [spec for spec in declared(home) or [] if spec.engine not in OWN_PROGRAMS]
+    own = _own_program_lines([spec for spec in _engine_models(home) or [] if _chat_only(spec)])
+    specs = [spec for spec in declared(home) or [] if not _chat_only(spec)]
     if not specs:
         return own
     names = ", ".join(spec.opencode_model for spec in specs)

@@ -30,7 +30,7 @@ def adapters(home: Path | None = None) -> list[ModelSpec]:
 
 
 def adapter_names(home: Path | None = None) -> set[str]:
-    return {spec.api_key_env for spec in adapters(home)}
+    return {spec.api_key_env for spec in adapters(home) if spec.api_key_env}
 
 
 def _strata_keys(specs: list[ModelSpec]) -> dict[str, dict[str, str]]:
@@ -73,7 +73,7 @@ def bring(home: Path | None = None) -> list[str]:
         if deposit_env.read_deposit().get(variable) != key:
             lines += _store(variable, key, models)
     try:
-        lines += key_files.refresh(spec.api_key_env for spec in specs)
+        lines += key_files.refresh(spec.api_key_env for spec in specs if spec.api_key_env)
     except OSError as exc:
         lines.append(t("The key files of the chat bots were not written: {why}", why=exc))
     return lines

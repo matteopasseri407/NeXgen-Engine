@@ -3,7 +3,8 @@
 One job: keep one local model up while it is wanted. A model whose entry declares a
 `gate` is reached on the gate's port instead of its own; the first request starts it
 (stopping the other gated model), each request resets its idle clock, and a watcher
-stops it after `idle_minutes` without one. Before starting anything the gate asks the
+stops it after `idle_minutes` without one, and a game takes the card back at once
+(`gate_model`). Before starting anything the gate asks the
 card (`video_memory`): while a game owns it, or the free video memory is less than the
 model needs, the request is refused at once with 503 `card_busy` and nothing is queued.
 For a model whose gate declares `tools` the
@@ -26,23 +27,20 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from nexgen_core.i18n import t
 from nexgen_core.processes import detached_kwargs, lower_priority
 
-from . import gate_chat, model_process, model_slot, preflight, slot_state, video_memory
+from . import gate_chat, gate_model, model_process, model_slot, preflight, slot_state
 from .gate_mcp import McpTools
+from .gate_model import CardBusy, GateError, GateModel, card_busy_message, mark_started, mark_stopped, started_by_gate
 from .model_slot import Outcome
-from .models_config import DEFAULT_IDLE_MINUTES, ModelSpec
+from .models_config import ModelSpec
 
-#: How often the watcher looks at the idle clocks.
-IDLE_CHECK_SECONDS = 30
-#: The files under the lane's state folder: the gate's own process, what it started, its log.
+#: The files under the lane's state folder: the gate's own process (what it started is `gate_model`'s).
 PROCESS_NAME = "gate-process.json"
-STATE_NAME = "gate.json"
 #: The Startup entry, its first line the mark that says the file is ours.
 STARTUP_NAME = "NeXgen Local Gate.vbs"
 STARTUP_MARK = "' NeXgen local gate: starts the local model gate hidden at logon"
@@ -50,14 +48,9 @@ STARTUP_MARK = "' NeXgen local gate: starts the local model gate hidden at logon
 FORWARD_TIMEOUT = 3600.0
 #: What the gate answers when asked whether it is there.
 SERVICE = "nexgen-local-gate"
-
-
-class GateError(Exception):
-    """The gate cannot do what was asked; the message is what a person reads."""
-
-
-class CardBusy(GateError):
-    """The card is busy with a game or another program: refuse now, never start a model behind it."""
+#: The names of `gate_model` this module hands on: callers and tests reach them through the gate.
+__all__ = ["CardBusy", "GateError", "GateModel", "answers", "gate_running", "gated", "mark_started", "mark_stopped",
+           "serve", "start", "started_by_gate", "status", "stop"]
 
 
 def gated(specs: list[ModelSpec]) -> list[ModelSpec]:
@@ -66,24 +59,6 @@ def gated(specs: list[ModelSpec]) -> list[ModelSpec]:
 
 
 # --- the state the gate keeps -------------------------------------------------------------------------
-
-
-def started_by_gate() -> dict[str, str]:
-    """Model -> when the gate started it; only these are ever stopped for being idle."""
-    row = slot_state.read(STATE_NAME).get("started")
-    return dict(row) if isinstance(row, dict) else {}
-
-
-def mark_started(name: str) -> None:
-    row = started_by_gate()
-    row[name] = slot_state.now().isoformat(timespec="seconds")
-    slot_state.write(STATE_NAME, {"started": row})
-
-
-def mark_stopped(name: str) -> None:
-    row = started_by_gate()
-    if row.pop(name, None) is not None:
-        slot_state.write(STATE_NAME, {"started": row})
 
 
 def gate_record() -> dict:
@@ -104,112 +79,17 @@ def _forget_process() -> None:
     slot_state.forget(PROCESS_NAME)
 
 
-# --- one gated model ---------------------------------------------------------------------------------
-
-
-@dataclass
-class GateModel:
-    """One model behind the gate: its declaration, its clock and the lock a start takes."""
-
-    spec: ModelSpec
-    specs: list[ModelSpec]
-    siblings: list[ModelSpec]
-    tools: McpTools | None = None
-    last_seen: float = field(default_factory=time.monotonic)
-    lock: threading.Lock = field(default_factory=threading.Lock)
-    #: Requests being served right now: a model in the middle of one is never idle.
-    in_flight: int = 0
-    serving: threading.Lock = field(default_factory=threading.Lock)
-
-    @property
-    def idle_minutes(self) -> int:
-        return self.spec.gate.idle_minutes if self.spec.gate else DEFAULT_IDLE_MINUTES
-
-    @property
-    def runs_tools(self) -> bool:
-        return bool(self.spec.gate and self.spec.gate.tools)
-
-    def touch(self) -> None:
-        """A request arrived: the idle clock starts again."""
-        self.last_seen = time.monotonic()
-
-    def begin(self) -> None:
-        """A request starts: the idle clock restarts, and the watcher must not stop the model under it.
-
-        A turn can run for minutes (a long generation, a slow tool server), and the watcher
-        woke every half minute: with the clock reset only on arrival, it stopped a model that
-        was answering, and the rest of that turn failed against a closed port.
-        """
-        with self.serving:
-            self.in_flight += 1
-        self.touch()
-
-    def end(self) -> None:
-        """A request ends, answered or not: from now on the idle clock runs again."""
-        with self.serving:
-            self.in_flight = max(0, self.in_flight - 1)
-        self.touch()
-
-    def serving_request(self) -> bool:
-        with self.serving:
-            return self.in_flight > 0
-
-    def ensure_up(self) -> None:
-        """Start this model if it is down, after stopping the other gated one; raise `GateError` if it cannot."""
-        with self.lock:
-            if model_slot.probe(self.spec):
-                return
-            game = video_memory.game_running(self.spec.game_processes)
-            if game:
-                print(f"{self.spec.name}: not started, the video card is busy ({game} is running)", flush=True)
-                raise CardBusy(t("The video card is busy: try again later"))
-            for other in self.siblings:
-                if model_slot.probe(other):
-                    model_slot.stop_named(self.specs, other.name)
-                    mark_stopped(other.name)
-            # The sibling just stopped takes a moment to give its video memory back.
-            reason = video_memory.wait_for_memory(self.spec.vram_gb or video_memory.DEFAULT_NEED_GB)
-            if reason:
-                print(f"{self.spec.name}: not started, the video card is busy ({reason})", flush=True)
-                raise CardBusy(t("The video card is busy: try again later"))
-            outcome = model_slot.use(self.specs, self.spec.name, self.idle_minutes, force=True)
-            if not outcome.payload.get("ok"):
-                raise GateError(str(outcome.payload.get("message") or t("{name} could not be started", name=self.spec.name)))
-            mark_started(self.spec.name)
-            self.touch()
-
-    def stop_if_idle(self) -> bool:
-        """Stop the model when the gate started it and nothing asked for it in time; True when it stopped."""
-        if self.spec.name not in started_by_gate():
-            return False
-        if self.serving_request() or time.monotonic() - self.last_seen < self.idle_minutes * 60:
-            return False
-        with self.lock:
-            if self.serving_request() or time.monotonic() - self.last_seen < self.idle_minutes * 60:
-                return False
-            outcome = model_slot.stop_named(self.specs, self.spec.name)
-            if not outcome.payload.get("ok"):
-                return False
-            mark_stopped(self.spec.name)
-            return True
-
-    def close(self) -> None:
-        if self.tools is not None:
-            self.tools.close()
-
-
-def _watch(models: list[GateModel], stop_event: threading.Event | None) -> None:
-    """The idle watcher: one pass every `IDLE_CHECK_SECONDS` until the gate stops."""
-    event = stop_event or threading.Event()
-    while not event.wait(IDLE_CHECK_SECONDS):
-        for model in models:
-            try:
-                model.stop_if_idle()
-            except Exception as exc:  # nexgen: allow reason="a watcher pass that fails is written to the log and retried on the next one"
-                print(t("idle check of {name} failed: {error}", name=model.spec.name, error=exc), flush=True)
-
-
 # --- the HTTP side -----------------------------------------------------------------------------------
+
+
+def _whole_events(data: bytes) -> int:
+    """How many of these bytes are complete events: an event ends at a blank line."""
+    return max((data.rfind(mark) + len(mark) for mark in (b"\n\n", b"\r\n\r\n") if mark in data), default=0)
+
+
+def _last_words(sentence: str) -> bytes:
+    """The sentence as the end of the answer being streamed: an error event there is retried by OpenCode."""
+    return gate_chat.as_events({"choices": [{"message": {"content": "\n\n" + sentence}}]})
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -260,15 +140,30 @@ class _Handler(BaseHTTPRequestHandler):
         if path in ("/v1/models", "/models") and self.command == "GET":
             return self._models()
         body = self._body()
+        self._games_seen, self._answered = self.model.games_seen, False
         try:
             self.model.ensure_up()
-        except CardBusy as exc:
-            return self._json(503, {"error": {"message": str(exc), "type": "card_busy", "code": "card_busy"}})
+        except CardBusy:
+            return self._card_busy()
         except GateError as exc:
             return self._json(503, {"error": {"message": str(exc), "type": "gate_start_failed"}})
         if self.model.runs_tools and self.command == "POST" and path.endswith("/chat/completions"):
             return self._tool_chat(body)
         return self._forward(body)
+
+    def _card_taken(self) -> bool:
+        """Whether a game took the card from the model while this request was being served."""
+        return self.model.games_seen != self._games_seen
+
+    def _card_busy(self) -> None:
+        self._json(503, {"error": {"message": card_busy_message(), "type": "card_busy", "code": "card_busy"}})
+
+    def _no_answer(self, exc: Exception) -> None:
+        """The model's server failed: a game took the card from it, or something is wrong with it."""
+        if self._card_taken():
+            return self._card_busy()
+        self._json(502, {"error": {"message": t("the model did not answer: {error}", error=exc),
+                                   "type": "upstream_error"}})
 
     def _models(self) -> None:
         """The gate's own list: answering it starts nothing."""
@@ -298,6 +193,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        if payload.get("error", {}).get("code") == "card_busy":  # final for this turn: OpenCode retries a 503 ten times
+            self.send_header("x-should-retry", "false")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)
@@ -323,8 +220,9 @@ class _Handler(BaseHTTPRequestHandler):
         except gate_chat.ContextTooLong:
             return self._too_long()
         except (OSError, ValueError, http.client.HTTPException) as exc:
-            return self._json(502, {"error": {"message": t("the model did not answer: {error}", error=exc),
-                                              "type": "upstream_error"}})
+            return self._no_answer(exc)
+        if self._card_taken():
+            return self._card_busy()
         if not request.get("stream"):
             return self._json(200, reply)
         events = gate_chat.as_events(reply)
@@ -338,48 +236,75 @@ class _Handler(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def _forward(self, body: bytes) -> None:
-        """Pass the request to the model's own server and stream its answer back unchanged."""
+        """Pass the request to the model's own server: events as they arrive, anything else whole."""
         upstream = http.client.HTTPConnection("127.0.0.1", self.model.spec.port, timeout=FORWARD_TIMEOUT)
         headers = {key: value for key, value in self.headers.items()
                    if key.lower() not in ("host", "connection", "content-length", "transfer-encoding")}
         try:
             upstream.request(self.command, self.path, body=body or None, headers=headers)
             reply = upstream.getresponse()
+            events = reply.status < 300 and "text/event-stream" in (reply.getheader("Content-Type") or "")
+            if events and self.command != "HEAD":
+                self._begin(reply, ("Transfer-Encoding", "chunked"))
+                return self._relay_events(reply)
+            return self._relay_whole(reply)
         except (OSError, http.client.HTTPException) as exc:
-            upstream.close()
-            return self._json(502, {"error": {"message": t("the model did not answer: {error}", error=exc),
-                                              "type": "upstream_error"}})
-        try:
-            if reply.status >= 400:
-                detail = reply.read(1_000_000)
-                if gate_chat.context_too_long(detail.decode("utf-8", "replace")):
-                    return self._too_long()
-            self.send_response(reply.status, reply.reason)
-            for key, value in reply.getheaders():
-                if key.lower() not in ("connection", "transfer-encoding", "content-length", "server", "date"):
-                    self.send_header(key, value)
-            if self.command == "HEAD" or reply.status in (204, 304):
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-                return
-            if reply.status >= 400:
-                self.send_header("Content-Length", str(len(detail)))
-                self.end_headers()
-                if self.command != "HEAD":
-                    self.wfile.write(detail)
-                return
-            self.send_header("Transfer-Encoding", "chunked")
-            self.end_headers()
-            while True:
-                chunk = reply.read(65536)
-                if not chunk:
-                    break
-                self.wfile.write(f"{len(chunk):X}\r\n".encode("ascii") + chunk + b"\r\n")
-                self.wfile.flush()
-            self.wfile.write(b"0\r\n\r\n")
-            self.wfile.flush()
+            if self._answered:
+                raise
+            return self._no_answer(exc)
         finally:
             upstream.close()
+
+    def _begin(self, reply: http.client.HTTPResponse, length: tuple[str, str]) -> None:
+        """The status line and headers of the model's answer, with how long it is."""
+        self._answered = True
+        self.send_response(reply.status, reply.reason)
+        for key, value in reply.getheaders():
+            if key.lower() not in ("connection", "transfer-encoding", "content-length", "server", "date"):
+                self.send_header(key, value)
+        self.send_header(*length)
+        self.end_headers()
+
+    def _relay_whole(self, reply: http.client.HTTPResponse) -> None:
+        """An answer that is not a stream: read it all, so a game can still be told before the status line."""
+        data = reply.read()
+        if self._card_taken():
+            return self._card_busy()
+        if reply.status >= 400 and gate_chat.context_too_long(data.decode("utf-8", "replace")):
+            return self._too_long()
+        empty = self.command == "HEAD" or reply.status in (204, 304)
+        self._begin(reply, ("Content-Length", "0" if empty else str(len(data))))
+        if not empty:
+            self.wfile.write(data)
+
+    def _chunk(self, data: bytes) -> None:
+        if data:  # an empty chunk would end the body
+            self.wfile.write(f"{len(data):X}\r\n".encode("ascii") + data + b"\r\n")
+            self.wfile.flush()
+
+    def _relay_events(self, reply: http.client.HTTPResponse) -> None:
+        """Whole events as the model writes them; a game ends the answer with the sentence, cleanly."""
+        pending = b""
+        while True:
+            try:
+                data = reply.read1(65536)
+            except (OSError, http.client.HTTPException):
+                if not self._card_taken():
+                    raise
+                data = b""
+            if self._card_taken():
+                self._chunk(_last_words(card_busy_message()))
+                self.close_connection = True
+                break
+            if not data:
+                self._chunk(pending)
+                break
+            pending += data
+            end = _whole_events(pending)
+            self._chunk(pending[:end])
+            pending = pending[end:]
+        self.wfile.write(b"0\r\n\r\n")
+        self.wfile.flush()
 
 
 class _GateServer(ThreadingHTTPServer):
@@ -443,7 +368,7 @@ def serve(specs: list[ModelSpec], stop_event: threading.Event | None = None, say
     threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in servers]
     for thread in threads:
         thread.start()
-    watcher = threading.Thread(target=_watch, args=(models, stop_event), daemon=True)
+    watcher = threading.Thread(target=gate_model.watch, args=(models, stop_event), daemon=True)
     watcher.start()
     _record_process(os.getpid())
     say(t("The gate serves {names}", names=", ".join(f"{m.spec.name} on {m.spec.gate.port}" for m in models if m.spec.gate)))
