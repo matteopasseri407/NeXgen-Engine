@@ -3853,6 +3853,12 @@ MESSAGES: dict[str, str] = {
         "Modello '{name}': con `chat`, `opencode_model` deve essere un id `fornitore/modello` che non nomina nessun servizio in rete",
     'own commands':
         'comandi propri',
+    '{name}: refused, a game holds the video card ({game})':
+        '{name}: rifiutato, la scheda video è di un gioco ({game})',
+    '{name}: the video card goes to the game ({game})':
+        '{name}: la scheda video passa al gioco ({game})',
+    'game check failed: {error}':
+        'controllo dei giochi fallito: {error}',
     'The video card is busy: try again later':
         'scheda video occupata, riprova più tardi',
     'The conversation is too long for the local model: open a new chat':

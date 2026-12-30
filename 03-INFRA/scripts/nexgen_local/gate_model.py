@@ -121,7 +121,7 @@ class GateModel:
                 return  # started by hand: the gate only passes requests on
             game = video_memory.game_running(self.spec.game_processes)
             if game:
-                print(f"{self.spec.name}: refused, the video card is busy ({game} is running)", flush=True)
+                print(t("{name}: refused, a game holds the video card ({game})", name=self.spec.name, game=game), flush=True)
                 raise CardBusy(card_busy_message())
             if up:
                 return
@@ -171,7 +171,7 @@ class GateModel:
     def give_up_card(self, game: str) -> None:
         """A game is running: tell whoever starts or answers, then stop the model, answer or no answer."""
         self.games_seen += 1
-        print(f"{self.spec.name}: giving up the video card ({game} is running)", flush=True)
+        print(t("{name}: the video card goes to the game ({game})", name=self.spec.name, game=game), flush=True)
         if not self.starting:
             self._stop()  # another command holding the machine lock makes the next pass try again
 
@@ -214,7 +214,7 @@ def watch(models: list[GateModel], stop_event: threading.Event | None) -> None:
         try:
             check_games(models)
         except Exception as exc:  # nexgen: allow reason="a watcher pass that fails is written to the log and retried on the next one"
-            print(f"game check failed: {exc}", flush=True)
+            print(t("game check failed: {error}", error=exc), flush=True)
         if time.monotonic() < idle_due:
             continue
         idle_due = time.monotonic() + IDLE_CHECK_SECONDS
