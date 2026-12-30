@@ -298,6 +298,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
+        if payload.get("error", {}).get("code") == "card_busy":  # final for this turn: OpenCode retries a 503 ten times
+            self.send_header("x-should-retry", "false")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(data)
