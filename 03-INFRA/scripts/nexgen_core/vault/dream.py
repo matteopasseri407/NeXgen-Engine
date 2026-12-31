@@ -18,7 +18,7 @@ from nexgen_core.i18n import t
 from nexgen_core.lock import HostLock, LockTimeoutError
 from nexgen_core.paths import resolve_home, resolve_state_dir, resolve_vault_data
 from nexgen_core.processes import no_window_kwargs
-from nexgen_core.vault import dream_apply, dream_diary, dream_light, promote, proposals
+from nexgen_core.vault import dream_apply, dream_diary, dream_light, dream_usage, promote, proposals
 from nexgen_core.vault.dream_config import DreamConfig, load
 from nexgen_core.vault.dream_ops import DreamReplyError, Operation, parse_reply, plan
 from nexgen_core.vault.dream_prompt import build_prompt
@@ -29,6 +29,7 @@ from nexgen_core.vault.git_utils import git
 
 STATE_NAME = "dreaming"
 ERROR_TAIL_CHARS = 300
+CHECK_WORK, CHECK_IDLE, CHECK_ERROR = 0, 1, 2
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _USAGE_LIMIT_RE = re.compile(
     r"(?i)(usage limit|rate limit|hit (?:your|the) (?:usage )?limit|limit (?:has been )?reached"
@@ -74,9 +75,11 @@ def ask_model(prompt: str, config: DreamConfig) -> str:
 
 def check(*, vault: Path, home: Path, base_state: Path, config: DreamConfig,
           output: Callable[[str], object] = print, as_json: bool = False) -> int:
-    """Return zero when Dreaming is configured and has something to review."""
+    """Exit 0 with something to review and 1 with nothing (or Dreaming off); a failure raises, `command` exits 2."""
     from nexgen_core.cli.machine_out import emit
 
+    if not vault.is_dir():
+        raise NexgenError(t("The Vault folder does not exist: {path}.", path=vault))
     collected = (collect(vault, home, config, load_state(base_state / STATE_FILE), include_related=False)
                  if config.model_command else Collected())
     if as_json:
@@ -87,22 +90,24 @@ def check(*, vault: Path, home: Path, base_state: Path, config: DreamConfig,
                  rows=len(collected.rows), notes=len(collected.notes)))
     elif config.model_command:
         output(t("Dreaming: nothing to review."))
-    return 0 if collected.has_work else 1
+    return CHECK_WORK if collected.has_work else CHECK_IDLE
 
 
 def _review(vault: Path, collected: Collected, config: DreamConfig, date: str,
-            ask: Callable[[str], str]) -> tuple[list[Operation], str]:
+            ask: Callable[[str], str]) -> tuple[list[Operation], str, dict | None]:
     """Plan deterministic changes first, and send only open decisions to the model."""
     light = dream_light.entries(collected)
     operations = plan(light, collected, vault, config, date)
     remaining = dream_light.remaining(collected, operations)
     if not remaining.has_work:
-        return operations, ""
+        return operations, "", None
+    usage = dream_usage.spent()
     try:
-        entries = parse_reply(ask(build_prompt(remaining, config)))
+        reply, usage = dream_usage.read(ask(build_prompt(remaining, config)))
+        entries = parse_reply(reply)
     except (DreamModelError, DreamReplyError) as exc:
-        return operations, t("The model could not finish the review ({error}).", error=exc)
-    return plan(entries, remaining, vault, config, date, previous=operations), ""
+        return operations, t("The model could not finish the review ({error}).", error=exc), usage
+    return plan(entries, remaining, vault, config, date, previous=operations), "", usage
 
 
 def _save_plan(vault: Path, state: Path, stamp: str, base: str, branch: str,
@@ -162,9 +167,11 @@ def _pass(vault: Path, home: Path, base_state: Path, config: DreamConfig, mode: 
     base = promote.clone_head(vault)
     branch = git(vault, "rev-parse", "--abbrev-ref", "HEAD").strip()
     collected = collect(vault, home, config, previous, now=now)
-    operations, model_error = _review(vault, collected, config, date, ask)
+    operations, model_error, usage = _review(vault, collected, config, date, ask)
     payload = {"mode": mode, "changed": False, "proposal": None,
                "collected": {"rows": len(collected.rows), "notes": len(collected.notes)}}
+    if usage:
+        payload["model"] = usage
     code = int(bool(model_error))
     if operations:
         proposal_id = _save_plan(vault, base_state, stamp, base, branch, operations)
@@ -237,8 +244,10 @@ def command(args) -> int:
         dream_diary.show({"ok": False, "error": t("Use 'nexgen vault dream apply --proposal ID' to approve a proposal.")},
                          as_json=args.json)
         return 2
-    vault, state = resolve_vault_data(), resolve_state_dir() / STATE_NAME
+    failed = CHECK_ERROR if args.check else 1
+    state = None
     try:
+        vault, state = resolve_vault_data(), resolve_state_dir() / STATE_NAME
         if args.last:
             diary = dream_diary.read(state)
             dream_diary.show(diary, as_json=args.json)
@@ -248,9 +257,23 @@ def command(args) -> int:
             return check(vault=vault, home=resolve_home(), base_state=state, config=config, as_json=args.json)
         return run(vault=vault, home=resolve_home(), base_state=state, config=config,
                    mode="proponi" if args.dry_run else None, proposal=args.proposal, as_json=args.json)
-    except (NexgenError, OSError, ValueError) as exc:
-        dream_diary.show({"ok": False, "error": str(exc)}, as_json=args.json)
-        return 1
+    except Exception as exc:  # noqa: BLE001 - an uncaught one would exit 1, which a check reads as "nothing to do"
+        expected = isinstance(exc, (NexgenError, OSError, ValueError))
+        if not (expected or args.check):
+            raise
+        payload = {"ok": False, "error": str(exc) if expected else f"{type(exc).__name__}: {exc}"}
+        if args.check and state:
+            _note_broken_check(state, payload)
+        dream_diary.show(payload, as_json=args.json)
+        return failed
+
+
+def _note_broken_check(state: Path, payload: dict) -> None:
+    """Leave a broken check in the diary, so that `--last` tells it the next morning."""
+    try:
+        dream_diary.write(state, datetime.now(UTC).strftime("%Y%m%d-%H%M%S"), payload, [])
+    except OSError as exc:  # nexgen: allow reason="the failure is still printed and the exit code is still 2"
+        payload["error"] += f" ({exc})"
 
 
 def main(argv: list[str] | None = None) -> int:

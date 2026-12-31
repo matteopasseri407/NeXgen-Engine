@@ -109,6 +109,48 @@ def test_the_model_may_report_a_conflict_itself(tmp_path):
     assert diary["operations"][0]["status"] == "invalid"
 
 
+def _check(tmp_path, monkeypatch, vault: Path, home: Path) -> int:
+    monkeypatch.setattr(dream, "resolve_vault_data", lambda: vault)
+    monkeypatch.setattr(dream, "resolve_state_dir", lambda: tmp_path / "state")
+    monkeypatch.setattr(dream, "resolve_home", lambda: home)
+    override = tmp_path / "dream.yaml"
+    override.write_text(json.dumps({"model": {"command": [sys.executable]}}), encoding="utf-8")
+    return dream.main(["--check", "--config", str(override)])
+
+
+def test_check_exits_differently_for_work_nothing_and_broken(tmp_path, monkeypatch, capsys):
+    vault, home, _ = _world(tmp_path)
+    empty = init_bare(tmp_path / "empty")
+
+    assert _check(tmp_path, monkeypatch, vault, home) == 0
+    assert _check(tmp_path, monkeypatch, empty, tmp_path / "nobody") == 1
+    capsys.readouterr()
+    assert _check(tmp_path, monkeypatch, tmp_path / "gone", home) == 2
+    assert "Vault folder does not exist" in capsys.readouterr().out
+
+
+def test_a_crashing_check_is_an_error_and_stays_in_the_diary(tmp_path, monkeypatch):
+    vault, home, _ = _world(tmp_path)
+    base = tmp_path / "state" / dream.STATE_NAME
+    base.mkdir(parents=True)
+    (base / "state.json").write_text('{"unexpected": 1}', encoding="utf-8")
+
+    assert _check(tmp_path, monkeypatch, vault, home) == 2
+    assert "TypeError" in dream_diary.read(base)["error"]
+
+
+@pytest.mark.parametrize("reply, sent, received", [
+    ({"result": "[]", "usage": {"input_tokens": 10, "cache_read_input_tokens": 90, "output_tokens": 7}}, 100, 7),
+    ({"choices": [{"message": {"content": "[]"}}], "usage": {"prompt_tokens": 40, "completion_tokens": 3}}, 40, 3),
+    ([], None, None),
+])
+def test_the_diary_counts_the_calls_and_the_tokens_the_provider_reports(tmp_path, reply, sent, received):
+    diary, _ = _night(tmp_path, extra=reply)
+
+    assert diary["model"] == {"calls": 1, "input_tokens": sent, "output_tokens": received}
+    assert diary["operations"] == []
+
+
 @pytest.mark.parametrize("proposed, status", [
     ("Il telaio del forno misura 1366 × 608 mm.", "invalid"),
     ("Il telaio del forno misura 1366 × 640 mm.", "conflict"),
