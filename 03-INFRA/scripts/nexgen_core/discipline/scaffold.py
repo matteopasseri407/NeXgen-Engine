@@ -29,7 +29,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY G
 """
 HOOK_COMMANDS = {
     "pre-commit": '"$PY" "$ENGINE" check --staged || exit 1',
-    "pre-push": '"$PY" "$ENGINE" gate || exit 1\n"$PY" "$ENGINE" smoke || exit 1',
+    "pre-push": ('"$PY" "$ENGINE" gate || { echo "discipline: smoke NOT RUN, the gate above is red" >&2; exit 1; }\n'
+                 '"$PY" "$ENGINE" smoke || exit 1'),
 }
 DECISIONS = """# Decisioni del proprietario
 

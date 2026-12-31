@@ -39,6 +39,9 @@ The rest rely on you. Do not argue with a gate: change the work.
    owner adding the path to `test_removal_ok` in `.nexgen-discipline.toml` first. Every project defines one
    real-flow command (`smoke_command`) that proves the program works; until it exists the health report is red.
    "Done" means the checks ran and their output is shown. Say what you did not verify.
+   **Quick checks first, stop at the first red group:** while a quick check is red the long ones (test proofs, smoke) are not
+   started, and not run is never green (`gate --all-errors` runs the proofs anyway). After a fix, run the failed tests again
+   first and the whole round once, at the end; no test is dropped to get there.
 7. **No review step.** No change needs an independent review to be pushed, and no gate asks for one. What protects
    the work is the tests and the automatic gates. CI judges only the push it is given, so run the gate before you
    push; `check_engine.py` does.
