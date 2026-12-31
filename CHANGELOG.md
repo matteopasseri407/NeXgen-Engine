@@ -12,6 +12,7 @@ of any engine release.
 
 ### Added
 
+- The gate can keep a Strata model's conversation across an idle stop (`gate.resume_chat`, off unless declared): it saves a long chat before stopping the model and gives it back before the first request. It needs `slot_save_path` in Strata's run config; any failure leaves things as they were. Not yet tried against a real model and OpenCode.
 - `discipline.py` refuses a new launch that leaves the child with no console: `detached: true` in JavaScript or TypeScript and `DETACHED_PROCESS` in Python, tests included. On Windows every console program below such a child opens a window, also with `windowsHide`. A launch that needs it says why with `nexgen: allow reason="..."`.
 
 ### Fixed

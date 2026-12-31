@@ -81,11 +81,13 @@ class GateToolServer:
 
 @dataclass(frozen=True)
 class GateSpec:
-    """What a model's `gate` block says: where the gate listens, how long it idles, which tools it runs."""
+    """What a model's `gate` block says: where the gate listens, how long it idles, which tools it runs,
+    and whether it keeps the conversation across an idle stop (`gate_resume`, Strata only)."""
 
     port: int
     idle_minutes: int = DEFAULT_IDLE_MINUTES
     tools: tuple[GateToolServer, ...] = ()
+    resume_chat: bool = False
 
 
 @dataclass(frozen=True)
@@ -239,6 +241,8 @@ def _parse(row: object, index: int, games: tuple[str, ...]) -> ModelSpec:
     if not isinstance(note, str):
         raise _invalid(t("Model '{name}': `note` must be text", name=name))
     gate = _gate(row.get("gate"), name)
+    if gate and gate.resume_chat and row.get("engine") != strata_engine.ENGINE:
+        raise _invalid(t("Model '{name}': `gate.resume_chat` works only with `engine: strata`", name=name))
     row = {key: value for key, value in row.items() if key != "gate"}  # the gate is read here, not by each engine
     common = {"name": name, "note": note.strip(), "start_timeout": _timeout(row, name),
               "vram_gb": _gigabytes(row.get("vram_gb"), "vram_gb"), "gate": gate, "game_processes": games}
@@ -386,7 +390,7 @@ def _timeout(row: dict, name: str) -> int:
 
 
 #: The fields of a `gate` block, and of one of its tool servers.
-_GATE_KEYS = {"port", "idle_minutes", "tools"}
+_GATE_KEYS = {"port", "idle_minutes", "tools", "resume_chat"}
 _GATE_TOOL_KEYS = {"name", "command", "allow", "env"}
 
 
@@ -406,7 +410,10 @@ def _gate(value: object, name: str) -> GateSpec | None:
     if isinstance(idle, bool) or not isinstance(idle, int) or not 1 <= idle <= MAX_IDLE_MINUTES:
         raise _invalid(t("Model '{name}': `gate.idle_minutes` must be a whole number from 1 to {max}",
                          name=name, max=MAX_IDLE_MINUTES))
-    return GateSpec(port=port, idle_minutes=idle, tools=_gate_tools(value.get("tools", []), name))
+    resume = value.get("resume_chat", False)
+    if not isinstance(resume, bool):
+        raise _invalid(t("Model '{name}': `gate.resume_chat` must be true or false", name=name))
+    return GateSpec(port=port, idle_minutes=idle, tools=_gate_tools(value.get("tools", []), name), resume_chat=resume)
 
 
 def _gate_tools(value: object, name: str) -> tuple[GateToolServer, ...]:

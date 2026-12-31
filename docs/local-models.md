@@ -98,6 +98,40 @@ One hidden process serves every gated model of this machine:
 
 Its log is `~/.local/state/nexgen/local-lane/models/gate.log`.
 
+### Keep the conversation across an idle stop (off unless declared, Strata only)
+
+A long chat takes the model a while to read again after it was stopped. With `resume_chat` the gate writes it to
+disk before an idle stop and gives it back after the next start, before the first request:
+
+```yaml
+      gate:
+        port: 8090
+        resume_chat: true
+```
+
+Strata writes only where its run config says, so that file needs one more key, the folder of the gate (absolute,
+your own home):
+
+```json
+"slot_save_path": "C:\\Users\\you\\.local\\state\\nexgen\\local-lane\\models\\chat"
+```
+
+The gate never edits it. Without the key, or with another folder, nothing changes and the gate says so in its log
+when it starts.
+
+- Saved only when the conversation is at least 20,000 tokens, and only at the idle stop. A game, a switch to the
+  other model, `gate stop` and a model started by hand save nothing.
+- The gate waits at most 30 seconds for a save and 10 for a restore. Whatever fails (slow or full disk, under 10 GB
+  free, damaged file, another model or settings, a Strata without the command) is written to the log and the model
+  reads the conversation as before; the chat shows no error. Strata cannot cancel a restore: after the 10 seconds the
+  request is passed on and waits in Strata's queue until the restore ends.
+- The file holds the conversation. There is one at most on the computer, in a folder of your home that is the
+  gate's: anything else put there is deleted. It goes after being restored, after 12 hours, at `gate stop`, at
+  `gate uninstall` and with the engine. With the gate not running, an old file is deleted at its next start.
+- The write runs at Strata's own speed: it has no speed limit to set. A conversation of 90,000 tokens is under 1 GB.
+- Only your last reply's turn is kept as a point to restart from: the client must send back the reasoning of past
+  replies (OpenCode does), and a change earlier in the chat means reading it all again.
+
 ## Jobs for the local model: `nexgen local work`
 
 `nexgen local work jobs.json --space <folder>` gives the local model's bot one job at a time: the instruction and

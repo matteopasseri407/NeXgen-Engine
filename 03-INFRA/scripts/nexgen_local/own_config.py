@@ -48,11 +48,25 @@ def strata_profile_dir() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or resolve_home() / ".config") / "strata" / "profiles"
 
 
+def _strata_saved(profile: str) -> tuple[dict, dict]:
+    """The saved profile and the run config it names, as Strata wrote them."""
+    saved = json.loads((strata_profile_dir() / f"{profile}.json").read_text(encoding="utf-8-sig"))
+    return saved, json.loads(Path(saved["source_config"]).read_text(encoding="utf-8-sig"))
+
+
+def strata_slot_dir(profile: str) -> str:
+    """Where this profile's server saves conversations (`slot_save_path`), or "" when it does not say."""
+    try:
+        path = _strata_saved(profile)[1].get("slot_save_path")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # nexgen: allow reason="an unreadable profile is reported by `strata`, which reads the same files"
+        return ""
+    return path if isinstance(path, str) and Path(path).is_absolute() else ""
+
+
 def strata_key(profile: str) -> str:
     """The key Strata generated for this profile's server, or "" when it has none or cannot be read."""
     try:
-        saved = json.loads((strata_profile_dir() / f"{profile}.json").read_text(encoding="utf-8-sig"))
-        run = json.loads(Path(saved["source_config"]).read_text(encoding="utf-8-sig"))
+        saved, run = _strata_saved(profile)
         key = (saved.get("overrides") or {}).get("api_key") or run.get("api_key")
     except (OSError, ValueError, KeyError, TypeError, AttributeError):  # nexgen: allow reason="an unreadable profile is reported by `strata`, which reads the same files"
         return ""

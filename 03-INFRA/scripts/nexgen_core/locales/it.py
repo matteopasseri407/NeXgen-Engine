@@ -5068,4 +5068,16 @@ MESSAGES: dict[str, str] = {
         'Il messaggio è troppo lungo: accorcia l’istruzione del lavoro',
     "The bot's turn did not succeed ({outcome}): check its chat":
         'Il turno del bot non è riuscito ({outcome}): guarda la sua chat',
+    # --- nexgen_local/gate_resume.py ---
+    "no answer in {seconds} seconds": "nessuna risposta in {seconds} secondi",
+    "the video card is wanted by something else": "la scheda video serve ad altro",
+    "{name}: conversation not saved, the disk is almost full": "{name}: conversazione non salvata, il disco è quasi pieno",
+    "{name}: conversation not saved ({reason})": "{name}: conversazione non salvata ({reason})",
+    "{name}: conversation saved ({tokens} tokens, {seconds} s)": "{name}: conversazione salvata ({tokens} token, {seconds} s)",
+    "{name}: conversation not restored ({reason})": "{name}: conversazione non ripresa ({reason})",
+    "{name}: conversation restored ({seconds} s)": "{name}: conversazione ripresa ({seconds} s)",
+    "{name}: resume_chat is on but the Strata run config does not have slot_save_path set to {folder}": "{name}: resume_chat è acceso ma nel file di avvio di Strata slot_save_path non è impostato a {folder}",
+    "cleanup of the saved conversation failed: {error}": "pulizia della conversazione salvata non riuscita: {error}",
+    "Model '{name}': `gate.resume_chat` must be true or false": "Modello '{name}': `gate.resume_chat` deve essere true o false",
+    "Model '{name}': `gate.resume_chat` works only with `engine: strata`": "Modello '{name}': `gate.resume_chat` vale solo con `engine: strata`",
 }

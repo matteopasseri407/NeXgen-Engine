@@ -33,7 +33,7 @@ from pathlib import Path
 from nexgen_core.i18n import t
 from nexgen_core.processes import detached_kwargs, lower_priority
 
-from . import gate_chat, gate_model, model_process, model_slot, preflight, slot_state
+from . import gate_chat, gate_model, gate_resume, model_process, model_slot, preflight, slot_state
 from .gate_mcp import McpTools
 from .gate_model import CardBusy, GateError, GateModel, card_busy_message, mark_started, mark_stopped, started_by_gate
 from .model_slot import Outcome
@@ -365,6 +365,8 @@ def serve(specs: list[ModelSpec], stop_event: threading.Event | None = None, say
             server.server_close()
         say(str(exc))
         return 1
+    gate_resume.sweep(entries)
+    gate_resume.report_missing_setting(entries, say)
     threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in servers]
     for thread in threads:
         thread.start()
@@ -421,6 +423,7 @@ def stop(specs: list[ModelSpec]) -> Outcome:
             mark_stopped(name)
         else:
             failed.append(name)
+    gate_resume.discard()  # with the gate down nothing would expire it
     if failed:
         return Outcome.failure(model_slot.EXIT_FAILED, "stop_failed",
                                t("These models are still running: {names}", names=", ".join(failed)), stopped=stopped)

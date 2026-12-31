@@ -8,6 +8,7 @@ stopped. `gate` owns the HTTP side and imports these names.
 Nobody waits on anybody across threads: the watcher never takes the lock of a start. It counts the
 game on the model (`games_seen`); the start reads that count while it waits and undoes what it
 launched, and a request being answered reads it to end with the busy-card sentence.
+Around an idle stop and a start, `gate_resume` keeps the conversation when the declaration asks.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 
 from nexgen_core.i18n import t
 
-from . import model_slot, slot_state, video_memory
+from . import gate_resume, model_slot, slot_state, video_memory
 from .gate_mcp import McpTools
 from .models_config import DEFAULT_IDLE_MINUTES, ModelSpec
 
@@ -76,6 +77,8 @@ class GateModel:
     starting: bool = False
     #: Times a game took the card from this model; a change tells a start or an answer to give up.
     games_seen: int = 0
+    #: The idle clock at the last save of the conversation: a stop that failed does not write it again.
+    saved_seen: float = -1.0
 
     @property
     def idle_minutes(self) -> int:
@@ -149,6 +152,8 @@ class GateModel:
             mark_started(self.spec.name)
             if video_memory.game_running(self.spec.game_processes):  # the load ended between two looks
                 self.games_seen += 1
+        if up and self.games_seen == seen:
+            gate_resume.restore(self.spec, abandon=lambda: self.games_seen != seen)
         if self.games_seen != seen:  # the game came during the start: nothing of it stays loaded
             if up:
                 self._stop()
@@ -163,6 +168,9 @@ class GateModel:
             return False
         mark_stopped(self.spec.name)
         return True
+
+    def _game_open(self) -> bool:
+        return bool(video_memory.game_running(self.spec.game_processes))
 
     def holds_card(self) -> bool:
         """Whether a game would have to take the card from this model, known without asking the system."""
@@ -186,6 +194,12 @@ class GateModel:
         try:
             if self.serving_request() or time.monotonic() - self.last_seen < self.idle_minutes * 60:
                 return False
+            if self.saved_seen != self.last_seen:
+                self.saved_seen = self.last_seen
+                gate_resume.save(self.spec, abandon=self._game_open)
+                if self.serving_request():  # a request came during the save: the model stays up, the chat in it
+                    gate_resume.discard(self.spec.name)
+                    return False
             return self._stop()
         finally:
             self.lock.release()
@@ -209,6 +223,7 @@ def check_games(models: list[GateModel]) -> None:
 def watch(models: list[GateModel], stop_event: threading.Event | None) -> None:
     """The watcher: games every `GAME_CHECK_SECONDS`, idle clocks every `IDLE_CHECK_SECONDS`."""
     event = stop_event or threading.Event()
+    specs = [model.spec for model in models]
     idle_due = time.monotonic() + IDLE_CHECK_SECONDS
     while not event.wait(min(GAME_CHECK_SECONDS, IDLE_CHECK_SECONDS)):
         try:
@@ -218,6 +233,10 @@ def watch(models: list[GateModel], stop_event: threading.Event | None) -> None:
         if time.monotonic() < idle_due:
             continue
         idle_due = time.monotonic() + IDLE_CHECK_SECONDS
+        try:
+            gate_resume.sweep(specs)
+        except OSError as exc:  # nexgen: allow reason="a watcher pass that fails is written to the log and retried on the next one"
+            print(t("cleanup of the saved conversation failed: {error}", error=exc), flush=True)
         for model in models:
             try:
                 model.stop_if_idle()

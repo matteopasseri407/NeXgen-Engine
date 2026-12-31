@@ -16,6 +16,7 @@ from nexgen_core.i18n import t
 from nexgen_core.paths import resolve_home
 from nexgen_core.processes import vbs_literal
 
+from . import gate_resume
 from .model_slot import Outcome
 from .model_slot import EXIT_FAILED, EXIT_INVALID, EXIT_OK
 
@@ -104,6 +105,8 @@ def uninstall(dry_run: bool = False) -> Outcome:
         path = startup_path()
     except GateStartupError as exc:
         return Outcome.failure(EXIT_INVALID, "no_startup_folder", str(exc))
+    if not dry_run:
+        gate_resume.discard()
     if not path.exists():
         return Outcome(EXIT_OK, {"ok": True, "path": str(path), "changed": False, "dry_run": dry_run})
     if not _ours(path):
