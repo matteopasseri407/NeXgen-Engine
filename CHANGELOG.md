@@ -13,13 +13,16 @@ of any engine release.
 ### Changed
 
 - `discipline.py gate` no longer starts the per-commit test proofs while a quick check is already red (shell, test integrity, swallowed errors, launches with no console, leak scan, a commit without its test). It lists every quick failure, names the commits whose proofs were not run and says which checks stopped them; the result is red as before. `gate --all-errors` runs everything at once. In projects set up with `discipline init` again, the pre-push hook also says when the smoke was not run.
+- `nexgen vault dream --check` now exits 0 when there is work, 1 when there is nothing to do (or Dreaming is off) and 2 when the check itself fails; a failed check is also written in the diary. Before, a failure exited 1 like an idle night.
 
 ### Added
 
+- The Dreaming diary records the model calls of a pass, with the tokens in and out when the model command prints them (`claude -p --output-format json`, or an OpenAI-style reply).
 - `discipline.py` refuses a new launch that leaves the child with no console: `detached: true` in JavaScript or TypeScript and `DETACHED_PROCESS` in Python, tests included. On Windows every console program below such a child opens a window, also with `windowsHide`. A launch that needs it says why with `nexgen: allow reason="..."`.
 
 ### Fixed
 
+- Dreaming no longer proposes what the Vault already says. It searches the whole text of every note for the sentences that talk about the same fact and shows them to the model, then refuses, without a model, a fact with the same subject and the same dates and numbers. Two different dates or values become a `conflict` that shows both and writes nothing.
 - On Windows, a test of the worker hook started a detached `python.exe`, which from a virtual environment can open a window; it now starts `pythonw`, as an installed machine does.
 
 ## [4.5.0] - 2026-12-30

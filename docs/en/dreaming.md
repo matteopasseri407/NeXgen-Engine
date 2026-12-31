@@ -4,9 +4,12 @@
 
 Dreaming reviews shared Vault notes and bot memory. It starts with changed notes and a rotating sample of older notes, up to 10 old notes per pass by default.
 Dreaming repairs unambiguous wikilinks before consulting the model.
-For each memory candidate, it supplies the relevant passages from up to three similar Vault notes.
+For each memory candidate, it searches the whole text of every eligible note and supplies the sentences that talk about the same thing, from up to three notes.
 The model compares the fact with what is already saved and proposes adding it to a note, creating a note for a new topic, or leaving it alone.
-Without the model, Dreaming refuses a proposal that points to bot memory or outside the Vault, that only points to a private bot memory file, or that repeats a fact already in the destination note; the diary records the reason.
+Without the model, Dreaming refuses a proposal that points to bot memory or outside the Vault, that only points to a private bot memory file, or that repeats a fact already written in any eligible note; the diary records the reason.
+A fact counts as repeated when a sentence has the same subject and the same dates and numbers.
+When the subject matches and a date or number differs, the proposal is reported as a conflict: the diary shows both sentences and the note, and nothing is written.
+This check compares words, so a rewording that shares none of them can still pass: read the proposal before approving it.
 When the model fails, the diary keeps the exit code and a short, redacted tail of the error text, and says in plain words when the usage limit was reached.
 Identical rows appear once with all their authors.
 Bot memory is read-only. Dreaming copies approved facts into the Vault and leaves the originals in place.
@@ -19,7 +22,7 @@ Set `model.command` to an argument list for your model runner.
 
 ```yaml
 model:
-  command: [claude, -p, --model, claude-haiku-5-5, --tools=, --disable-slash-commands, --strict-mcp-config, --no-session-persistence, --system-prompt, "You answer with one JSON array only."]
+  command: [claude, -p, --model, claude-haiku-5-5, --output-format, json, --tools=, --disable-slash-commands, --strict-mcp-config, --no-session-persistence, --system-prompt, "You answer with one JSON array only."]
 ```
 
 In the live trial, this example ran without tools and used about 1,500 tokens in addition to the collected text.
@@ -34,13 +37,14 @@ The Automations role proposes a nightly check and runs Dreaming only when the ch
 
 | Command | Behavior |
 |---|---|
-| `nexgen vault dream --check` | Tests for work without starting a model. Exits 0 when there is work. |
+| `nexgen vault dream --check` | Tests for work without starting a model. Exits 0 when there is work, 1 when there is nothing to do or Dreaming is off, 2 when the check fails. A failure also goes in the diary. |
 | `nexgen vault dream --dry-run` | Saves a proposal, even on a computer configured for automatic application. |
 | `nexgen vault dream` | Runs one pass in the configured mode. |
 | `nexgen vault dream --last` | Prints the latest diary entry, including decisions, refusals and pending approvals. |
 | `nexgen vault dream apply --proposal ID` | Approves a saved plan without calling a model. Each operation refuses notes that changed since the proposal. |
 
 Add `--json` for machine-readable output.
+The diary records the model calls of each pass and the tokens in and out when the command prints them: `--output-format json` with `claude -p`, or an OpenAI-style reply. Otherwise they read as not reported.
 The diary and proposals stay in the local engine state under `dreaming/`.
 Set `limits.backlog_notes` to tune rotation, `limits.notes` to cap changed notes, and `limits.operations` and `limits.rows` to cap work and memory input.
 The default is 20 memory candidates per pass.

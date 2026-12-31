@@ -1,4 +1,9 @@
-"""Find relevant passages in the eligible notes Dreaming already has in memory."""
+"""Find, in the whole text of every eligible note, the sentences that talk about the same thing.
+
+One job: cut notes into sentences and rank them against a bot fact by shared word stems, so the
+model (in the prompt) and the model-free refusal (dream_known) both look at the entire note and
+never at its opening lines only.
+"""
 from __future__ import annotations
 
 import math
@@ -10,17 +15,23 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from nexgen_core.vault.dream_sources import MemoryItem, NoteItem
 
-WORD = re.compile(r"[^\W\d_]{2,}")
+WORD = re.compile(r"[^\W\d_]{2,}|\d+")
 STOP_WORDS = set("""
-    al alla allo anche avere che chi come con da dal dai dei del della delle di dove è ed fra gli hanno il in
-    la le lo ma mia nei nel nella non per più poi quale quel questa questo se senza si sia sono stato su sulla tra un una uno
+    ad al alla alle allo agli anche ancora avere abbiamo ha che chi ci come con da dal dalla dai dei del dell della
+    delle di dove è ed era fra gli gia già hanno il in la le lo ma mia nei nel nell nella non ogni per più poi quale
+    quel questa questo se senza si sia sono sta stato stata stati su sul sulla tra un una uno va viene vanno
     all an and are as at be been both but by can could did do does each for from had has have how if in into is it may
     me more most must no not of on one only or our out should so some than that the their them then there these they
     this those through to too up us use used very was we were what when where which who will with would you your
 """.split())
+STEM_CHARS = 5
+SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
+HEADING = re.compile(r"^\s*#+\s+(.*)$")
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)]|\|)\s*")
 MAX_MATCHES = 3
-MAX_PASSAGE = 400
-MIN_QUERY_COVERAGE = 0.30
+MAX_PASSAGE = 900
+MAX_LINE = 400
+MIN_QUERY_COVERAGE = 0.25
 
 
 @dataclass(frozen=True)
@@ -33,54 +44,99 @@ class SimilarNote:
     passage: str
 
 
-def _words(text: str) -> set[str]:
-    """Keep distinct Unicode words that contribute meaning."""
-    return set(WORD.findall(text.casefold())) - STOP_WORDS
+@dataclass(frozen=True)
+class Sentence:
+    """One sentence of a note; `context` holds the stems of its title and heading."""
+
+    rel: str
+    title: str
+    text: str
+    stems: frozenset[str]
+    context: frozenset[str]
 
 
-def _passage(lines: list[tuple[str, set[str]]], shared: set[str], weights: dict[str, float]) -> str:
-    """Choose matching lines by weight, preserving their reading order and keeping a strict cap."""
-    ranked = sorted((i for i, (_, words) in enumerate(lines) if words & shared),
-                    key=lambda i: -sum(weights[word] for word in sorted(lines[i][1] & shared)))
-    snippets = {}
+def stems(text: str) -> set[str]:
+    """Meaningful words cut to a common prefix, so that inflected forms meet; numbers stay whole."""
+    return {word[:STEM_CHARS] for word in WORD.findall(text.casefold())
+            if word not in STOP_WORDS}
+
+
+def _blocks(body: str) -> list[tuple[bool, str]]:
+    """Headings, list rows and paragraphs; a sentence wrapped over several lines stays whole."""
+    blocks: list[tuple[bool, str]] = []
+    open_block = False
+    for line in body.splitlines():
+        heading = HEADING.match(line)
+        text = line.strip()
+        if heading or not text:
+            if heading:
+                blocks.append((True, heading.group(1)))
+            open_block = False
+        elif open_block and not ITEM.match(line):
+            blocks[-1] = (False, f"{blocks[-1][1]} {text}")
+        else:
+            blocks.append((False, text))
+            open_block = True
+    return blocks
+
+
+def sentences(note: NoteItem) -> list[Sentence]:
+    """Every sentence of the whole note body, each carrying its heading."""
+    found = []
+    title = stems(note.title)
+    context = frozenset(title)
+    for is_heading, block in _blocks(note.body):
+        if is_heading:
+            context = frozenset(title | stems(block))
+            continue
+        for part in SENTENCE_END.split(block):
+            words = stems(part)
+            if words:
+                found.append(Sentence(note.rel, note.title, part, frozenset(words), context))
+    return found
+
+
+def _passage(ranked: list[tuple[float, int, Sentence]]) -> str:
+    """The best sentences up to a strict cap, printed in their reading order."""
+    chosen = {}
     left = MAX_PASSAGE
-    for i in ranked:
-        line = lines[i][0]
-        if len(line) > left:
-            hit = next((match.start() for match in WORD.finditer(line) if match.group().casefold() in shared), 0)
-            line = line[max(0, hit - left // 4):]
-        snippets[i] = line[:left]
-        left -= len(snippets[i]) + 1
+    for _, position, sentence in sorted(ranked, key=lambda item: (-item[0], item[1])):
+        chosen[position] = sentence.text[:min(left, MAX_LINE)]
+        left -= len(chosen[position]) + 1
         if left <= 0:
             break
-    return "\n".join(snippets[i] for i in sorted(snippets))
+    return "\n".join(chosen[position] for position in sorted(chosen))
 
 
 def find_related(rows: list[MemoryItem], notes: list[NoteItem]) -> dict[str, list[SimilarNote]]:
-    """Rank overlapping terms by inverse document frequency and keep excerpts for the best notes."""
+    """Rank notes by their best sentence, weighting rare words, and keep the matching sentences."""
     if not rows or not notes:
         return {}
-    indexed = []
+    indexed = [(note, sentences(note)) for note in notes]
     counts: Counter[str] = Counter()
-    for note in notes:
-        lines = [(line.strip(), _words(line)) for line in note.body.splitlines() if line.strip()]
-        terms = set().union(*(words for _, words in lines))
-        counts.update(terms)
-        indexed.append((note, lines, terms))
+    for _, found in indexed:
+        counts.update(set().union(*(sentence.stems | sentence.context for sentence in found)))
     weights = {word: 1 + math.log((len(notes) + 1) / (count + 1)) for word, count in counts.items()}
+    unseen = 1 + math.log(len(notes) + 1)
     match_id = 0
     related = {}
     for row in rows:
-        query = _words(f"{row.text}\n{row.body}")
-        max_score = sum(weights.get(word, 1 + math.log(len(notes) + 1)) for word in sorted(query))
+        query = stems(f"{row.text}\n{row.body}")
+        threshold = sum(weights.get(word, unseen) for word in sorted(query)) * MIN_QUERY_COVERAGE
         matches = []
-        for note, lines, terms in indexed:
-            shared = query & terms
-            score = sum(weights[word] for word in sorted(shared))
-            if len(shared) >= 2 and score >= max_score * MIN_QUERY_COVERAGE:
-                matches.append((score, note, lines, shared))
-        for _, note, lines, shared in sorted(matches, key=lambda match: (-match[0], match[1].rel))[:MAX_MATCHES]:
+        for note, found in indexed:
+            ranked, matched = [], set()
+            for position, sentence in enumerate(found):
+                if not query & sentence.stems:
+                    continue
+                shared = query & (sentence.stems | sentence.context)
+                matched |= shared
+                ranked.append((sum(weights[word] for word in sorted(shared)), position, sentence))
+            score = max((item[0] for item in ranked), default=0)
+            if len(matched) >= 2 and score >= threshold:
+                matches.append((score, note, ranked))
+        for _, note, ranked in sorted(matches, key=lambda match: (-match[0], match[1].rel))[:MAX_MATCHES]:
             match_id += 1
             related.setdefault(row.ref, []).append(
-                SimilarNote(f"s{match_id}", note.rel, note.title, _passage(lines, shared, weights)))
+                SimilarNote(f"s{match_id}", note.rel, note.title, _passage(ranked)))
     return related

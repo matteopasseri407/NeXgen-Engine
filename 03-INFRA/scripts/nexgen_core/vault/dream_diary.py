@@ -12,9 +12,12 @@ from nexgen_core.vault.dream_ops import Operation
 
 
 def _record(op: Operation) -> dict:
-    """Keep enough detail for a morning summary without copying note or memory text."""
-    return {"op": op.kind, "refs": list(op.refs), "paths": list(op.paths), "status": op.status,
-            "why": op.why, "reason": op.reason, "commit": op.commit if op.status == "applied" else ""}
+    """Keep enough detail for a morning summary; only a conflict copies the two disagreeing sentences."""
+    record = {"op": op.kind, "refs": list(op.refs), "paths": list(op.paths), "status": op.status,
+              "why": op.why, "reason": op.reason, "commit": op.commit if op.status == "applied" else ""}
+    if op.status == "conflict":
+        record["versions"] = dict(op.payload)
+    return record
 
 
 def write(state: Path, stamp: str, payload: dict, operations: list[Operation]) -> dict:
@@ -48,6 +51,12 @@ def show(payload: dict, output=print, *, as_json: bool = False) -> None:
         output(t("Dreaming: {error}", error=payload["error"]))
     if payload.get("proposal"):
         output(t("Dreaming proposal {id}", id=payload["proposal"]))
+    model = payload.get("model")
+    if model:
+        unknown = t("not reported")
+        output(t("Model: {calls} calls, {sent} tokens in, {received} tokens out.", calls=model["calls"],
+                 sent=unknown if model["input_tokens"] is None else model["input_tokens"],
+                 received=unknown if model["output_tokens"] is None else model["output_tokens"]))
     operations = payload.get("operations", [])
     for op in operations:
         output(_line(op))
@@ -58,9 +67,10 @@ def show(payload: dict, output=print, *, as_json: bool = False) -> None:
 def _line(op: dict) -> str:
     """Describe the approved action and the result in the current locale."""
     labels = {"promuovi": t("Promote"), "aggiungi": t("Append fact"), "unisci": t("Merge"), "archivia": t("Archive"),
-              "collega": t("Repair link")}
+              "collega": t("Repair link"), "conflitto": t("Conflicting versions")}
     statuses = {"valid": t("Awaiting approval"), "invalid": t("Refused"), "applied": t("Applied"),
-                "skipped": t("Skipped"), "failed": t("Failed")}
+                "skipped": t("Skipped"), "failed": t("Failed"),
+                "conflict": t("Conflict")}
     reasons = {"promuovi": t("The fact belongs in the shared Vault."),
                "aggiungi": t("The fact adds information to this note."),
                "unisci": t("The notes cover the same subject."), "archivia": t("The note is inactive."),
@@ -69,5 +79,8 @@ def _line(op: dict) -> str:
     paths = ", ".join(op["paths"] or op["refs"])
     reason = op["reason"] or op["why"] or reasons.get(op["op"], "")
     reason = " ".join(reason.split())
+    if op.get("versions"):
+        reason += " " + t("Proposed: {proposed} Recorded: {recorded}",
+                          proposed=op["versions"]["proposed"], recorded=op["versions"]["recorded"])
     return t("{status}: {action} {paths}. {reason}", status=statuses[op["status"]],
              action=action, paths=paths, reason=reason).strip()

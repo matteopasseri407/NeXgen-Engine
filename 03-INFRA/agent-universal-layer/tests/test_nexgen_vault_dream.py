@@ -1143,7 +1143,7 @@ def test_related_notes_limit_the_number_and_length_of_passages(tmp_path):
     memory(home, ["Kiln PID controller needs calibration."])
     matches = collected_now(vault, home, config()).related["m1"]
     assert [match.rel for match in matches] == [f"01-NOTES/{suffix}.md" for suffix in "abc"]
-    assert all(len(match.passage) <= 400 and "PID controller" in match.passage for match in matches)
+    assert all(len(match.passage) <= 900 and "PID controller" in match.passage for match in matches)
 
 
 def test_prompt_keeps_single_bot_working_rules_and_private_pointers_out_of_the_vault(tmp_path):
