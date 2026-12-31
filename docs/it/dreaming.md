@@ -13,6 +13,7 @@ Se il soggetto coincide e una data o una cifra è diversa, la proposta diventa u
 Il controllo confronta le parole, quindi una riformulazione che non ne condivide nessuna può ancora passare: leggi la proposta prima di approvarla.
 Quando il modello fallisce, il diario tiene il codice di uscita e una coda corta e ripulita del testo d'errore, e dice in parole semplici se è finito il limite d'uso.
 Prima di unire o archiviare una nota il modello viene interrogato di nuovo con il testo intero delle note coinvolte, a parti di 12.000 caratteri, al massimo quattro, e ogni parte deve dire di sì. Se la nota è più lunga o manca un sì chiaro, non propone niente e il diario scrive il motivo.
+Un'operazione su una nota già proposta o rifiutata non torna finché una delle sue note non cambia. Il registro sono le proposte salvate: per eseguirne una rimasta in sospeso usa il suo ID.
 Le righe identiche compaiono una volta sola con l'elenco degli autori.
 La memoria dei bot è in sola lettura. Dreaming copia i fatti approvati nel Vault e lascia gli originali al loro posto.
 Le cartelle e le etichette sensibili sono escluse dalla richiesta al modello.

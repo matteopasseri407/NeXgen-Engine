@@ -4321,6 +4321,8 @@ MESSAGES: dict[str, str] = {
     "The note is too long to be read whole ({parts} parts, at most {limit}).":
         "La nota è troppo lunga per leggerla tutta ({parts} parti, al massimo {limit}).",
     "The merged note would lose these sentences: {sentences}": "La nota unita perderebbe queste frasi: {sentences}",
+    "Already in proposal {id}; it comes back when the note changes.":
+        "Già nella proposta {id}; torna quando la nota cambia.",
     "Proposed: {proposed} Recorded: {recorded}": "Proposto: {proposed} Registrato: {recorded}",
     "not reported": "non comunicati",
     "Model: {calls} calls, {sent} tokens in, {received} tokens out.":
