@@ -116,8 +116,10 @@ def row_ref(collected, start: str) -> str:
 
 
 def apply_reply(vault: Path, home: Path, state: Path, cfg: DreamConfig, reply: object) -> int:
+    yes = [{"confirm": True}]
     return dream.run(vault=vault, home=home, base_state=state, config=cfg,
-                    ask=lambda _prompt: json.dumps(reply), now=NOW, output=lambda _line: None)
+                    ask=lambda prompt: json.dumps(reply if "Vault notes (changed" in prompt else yes),
+                    now=NOW, output=lambda _line: None)
 
 
 # --- check without a model ---------------------------------------------
@@ -817,7 +819,8 @@ def test_apply_refuses_to_change_a_dirty_vault(tmp_path):
     before = commits(vault)
 
     code = dream.run(vault=vault, home=home, base_state=state, config=config(mode="applica"), now=NOW,
-                    ask=lambda _prompt: '[{"op": "archivia", "ref": "v1"}]',
+                    ask=lambda prompt: ('[{"op": "archivia", "ref": "v1"}]' if "Vault notes (changed" in prompt
+                                        else '[{"confirm": true}]'),
                     output=lambda _line: None)
 
     assert code == 1

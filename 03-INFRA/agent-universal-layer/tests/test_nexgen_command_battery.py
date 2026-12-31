@@ -209,7 +209,10 @@ def test_a_machine_just_installed_with_init_yes_passes_doctor_strict(tmp_path, m
     )
     git_path = shutil.which("git")
     assert git_path is not None, "the clean machine needs Git to verify its checkout"
-    monkeypatch.setenv("PATH", str(Path(git_path).parent))
+    # Git for Windows: the folder its installer puts on PATH is `cmd`. The caller's shell may find
+    # `mingw64/bin/git.exe` first, and alone on PATH that one crashes while fetching a local remote.
+    launcher = next((p / "cmd" for p in Path(git_path).parents if (p / "cmd" / "git.exe").is_file()), None)
+    monkeypatch.setenv("PATH", str(launcher or Path(git_path).parent))
     code, out, err = _call(["doctor", "--strict", "--summary"], "en")
     assert code == 0, out + err
 

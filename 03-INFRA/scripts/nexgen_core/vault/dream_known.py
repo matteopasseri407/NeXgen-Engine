@@ -39,7 +39,7 @@ class Verdict:
     sentence: Sentence
 
 
-def _values(text: str) -> tuple[set[tuple[int, int, int]], set[str]]:
+def values(text: str) -> tuple[set[tuple[int, int, int]], set[str]]:
     """Dates as (year or 0, month, day), and every number that is not part of a date."""
     text = STAMP.sub("", text)
     dates = set()
@@ -65,7 +65,7 @@ def _subject(text: str) -> set[str]:
 def judge(fact: str, sentences: list[Sentence]) -> Verdict | None:
     """The sentence that already says this, or the one that disagrees; None when the fact is new."""
     words = _subject(fact)
-    dates, numbers = _values(fact)
+    dates, numbers = values(fact)
     valued = bool(dates or numbers)
     disagreement = None
     for sentence in sentences:
@@ -78,7 +78,7 @@ def judge(fact: str, sentences: list[Sentence]) -> Verdict | None:
             continue
         if len(shared) / len(words) < (MIN_VALUED_COVERAGE if valued else MIN_PLAIN_COVERAGE):
             continue
-        other_dates, other_numbers = _values(sentence.text)
+        other_dates, other_numbers = values(sentence.text)
         missing_dates = {date for date in dates if not any(_same_day(date, other) for other in other_dates)}
         missing_numbers = numbers - other_numbers
         if not missing_dates and not missing_numbers:

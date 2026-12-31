@@ -413,7 +413,9 @@ def plan(entries: list[dict], collected: Collected, vault: Path, config: DreamCo
         if kind == "aggiungi":
             overlapping -= appended
         if used & set(operation.refs) or overlapping:
+            # refused for the company it keeps, not on its merits: not a decision to remember
             operation.status, operation.reason = "invalid", t("The plan reuses a note or memory reference.")
+            operation.fingerprints = {}
             operations.append(operation)
             continue
         if valid_count >= config.max_operations:

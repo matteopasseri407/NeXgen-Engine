@@ -11,6 +11,8 @@ A fact counts as repeated when a sentence has the same subject and the same date
 When the subject matches and a date or number differs, the proposal is reported as a conflict: the diary shows both sentences and the note, and nothing is written.
 This check compares words, so a rewording that shares none of them can still pass: read the proposal before approving it.
 When the model fails, the diary keeps the exit code and a short, redacted tail of the error text, and says in plain words when the usage limit was reached.
+Before a note is merged or archived, the model is asked again with the whole text of the notes involved, in parts of 12,000 characters, at most four; every part must say yes. A longer note, or no clear yes, and nothing is proposed; the diary says why.
+An operation on a note that was already proposed or refused does not come back until one of its notes changes. The saved proposals are the record: to run one you left pending, use its ID.
 Identical rows appear once with all their authors.
 Bot memory is read-only. Dreaming copies approved facts into the Vault and leaves the originals in place.
 The engine excludes sensitive folders and tags before constructing the prompt.
@@ -57,4 +59,5 @@ It audits that the clone is clean, the history is linear and only the planned fi
 Dreaming refuses moves with inbound links and changes that introduce broken links.
 When publication is configured, Dreaming pushes the audited commits to the configured Vault remote without rewriting history, then fast-forwards the local Vault if its branch and working tree still match the starting point.
 Set `GROOM_NOPUSH=1` to keep the audited commits local.
+A merge is refused when a sentence of the absorbed note that carries a date, a figure, a path, a command or a link would not be in the note that stays; the diary lists the sentences.
 When adding to an existing note, Dreaming appends one line with the date and the bot authors.

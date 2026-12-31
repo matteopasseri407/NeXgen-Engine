@@ -12,9 +12,10 @@ import yaml
 from nexgen_core.files import atomic_write_bytes, atomic_write_text
 from nexgen_core.i18n import t
 from nexgen_core.tools.vault_map import scan
-from nexgen_core.vault import audit, gate, promote
+from nexgen_core.vault import audit, dream_known, gate, promote
 from nexgen_core.vault.coverage import BACKLOG_NOTE
 from nexgen_core.vault.dream_ops import OpError, Operation
+from nexgen_core.vault.dream_similarity import SENTENCE_END, blocks
 from nexgen_core.vault.dream_sources import FRONTMATTER_RE
 from nexgen_core.vault.git_utils import GitCommandError, git
 
@@ -79,6 +80,47 @@ def _append_fact(path: Path, text: str, date: str, authors: list[str]) -> None:
     atomic_write_bytes(path, original + separator + entry + newline)
 
 
+_FENCE = re.compile(r"(```.*?```|~~~.*?~~~)", re.DOTALL)
+#: A path or file name, a command, a link: what a summary drops and nobody can guess again.
+_HANDLE = re.compile(r"`|\[\[|https?://|\S[/\\]\S|\b[\w-]+\.[a-z]{2,4}\b")
+
+
+def _units(body: str) -> list[str]:
+    """The sentences of a note in order; a code block stays one unit."""
+    found = []
+    for index, chunk in enumerate(_FENCE.split(body)):
+        if index % 2:
+            found.append(chunk)
+        else:
+            found += [part for _, block in blocks(chunk) for part in SENTENCE_END.split(block)]
+    return found
+
+
+def lost(source: str, merged: str) -> list[str]:
+    """The sentences of the absorbed note with a date, figure, path, command or link that are not in the result."""
+    body = FRONTMATTER_RE.sub("", source, count=1)
+    kept = " ".join(merged.split())
+    missing = []
+    for unit in _units(body):
+        flat = " ".join(unit.split())
+        dates, numbers = dream_known.values(flat)
+        if (dates or numbers or _FENCE.match(unit) or _HANDLE.search(flat)) and flat not in kept:
+            missing.append(flat)
+    return missing
+
+
+def merged_text(target: str, body: str, source_rel: str) -> str:
+    """The note that stays: its own text, then everything the absorbed one said."""
+    return target.rstrip("\n") + "\n\n## " + t("From {note}", note=source_rel) + "\n\n" + body.lstrip("\n")
+
+
+def _merge_texts(clone: Path, payload: dict) -> tuple[str, str]:
+    """The absorbed note's text and what the remaining note would read after the merge."""
+    source = _path(clone, payload["source_rel"]).read_text(encoding="utf-8")
+    target = _path(clone, payload["target_rel"]).read_text(encoding="utf-8")
+    return source, merged_text(target, FRONTMATTER_RE.sub("", source, count=1), payload["source_rel"])
+
+
 def _edit(clone: Path, operation: Operation) -> None:
     """Perform the approved operation using the validated fields."""
     p = operation.payload
@@ -91,11 +133,7 @@ def _edit(clone: Path, operation: Operation) -> None:
     elif operation.kind == "aggiungi":
         _append_fact(_path(clone, p["rel"]), p["text"], p["today"], p["authors"])
     elif operation.kind == "unisci":
-        source = _path(clone, p["source_rel"])
-        target = _path(clone, p["target_rel"])
-        body = FRONTMATTER_RE.sub("", source.read_text(encoding="utf-8"), count=1)
-        _write(target, target.read_text(encoding="utf-8").rstrip("\n")
-               + "\n\n## " + t("From {note}", note=p["source_rel"]) + "\n\n" + body.lstrip("\n"))
+        _write(_path(clone, p["target_rel"]), _merge_texts(clone, p)[1])
         _archive(clone, p["source_rel"], p["dest_rel"])
     elif operation.kind == "archivia":
         _archive(clone, p["rel"], p["dest_rel"])
@@ -117,6 +155,10 @@ def _stage_operation(clone: Path, operation: Operation, before: dict) -> dict:
     moved = dict(operation.moved)
     if any(moved.keys() & set(targets) for targets in before["adjacency"].values()):
         raise OpError(t("Other notes still link to the note being moved."))
+    if operation.kind == "unisci":
+        missing = lost(*_merge_texts(clone, operation.payload))
+        if missing:
+            raise OpError(t("The merged note would lose these sentences: {sentences}", sentences=" | ".join(missing)))
     try:
         _edit(clone, operation)
     except OpError as exc:

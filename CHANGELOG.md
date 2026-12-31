@@ -22,6 +22,8 @@ of any engine release.
 
 ### Fixed
 
+- Dreaming asked to merge or archive a note after seeing its first 600 characters. The model is now asked again with the whole text, in parts when it is long; a note that cannot be read whole is left alone, and a merge that would drop a sentence with a date, figure, path, command or link is refused.
+- Dreaming no longer brings back a merge, archive or link repair it already proposed or refused while the notes involved are unchanged.
 - Dreaming no longer proposes what the Vault already says. It searches the whole text of every note for the sentences that talk about the same fact and shows them to the model, then refuses, without a model, a fact with the same subject and the same dates and numbers. Two different dates or values become a `conflict` that shows both and writes nothing.
 - On Windows, a test of the worker hook started a detached `python.exe`, which from a virtual environment can open a window; it now starts `pythonw`, as an installed machine does.
 

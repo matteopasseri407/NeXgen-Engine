@@ -18,7 +18,9 @@ from nexgen_core.i18n import t
 from nexgen_core.lock import HostLock, LockTimeoutError
 from nexgen_core.paths import resolve_home, resolve_state_dir, resolve_vault_data
 from nexgen_core.processes import no_window_kwargs
-from nexgen_core.vault import dream_apply, dream_diary, dream_light, dream_usage, promote, proposals
+from nexgen_core.vault import (
+    dream_apply, dream_decided, dream_diary, dream_light, dream_read, dream_usage, promote, proposals,
+)
 from nexgen_core.vault.dream_config import DreamConfig, load
 from nexgen_core.vault.dream_ops import DreamReplyError, Operation, parse_reply, plan
 from nexgen_core.vault.dream_prompt import build_prompt
@@ -168,12 +170,14 @@ def _pass(vault: Path, home: Path, base_state: Path, config: DreamConfig, mode: 
     branch = git(vault, "rev-parse", "--abbrev-ref", "HEAD").strip()
     collected = collect(vault, home, config, previous, now=now)
     operations, model_error, usage = _review(vault, collected, config, date, ask)
+    dream_decided.hold_back(operations, base_state)
+    usage = dream_usage.total([usage, *dream_read.confirm(operations, collected, ask)])
     payload = {"mode": mode, "changed": False, "proposal": None,
                "collected": {"rows": len(collected.rows), "notes": len(collected.notes)}}
     if usage:
         payload["model"] = usage
     code = int(bool(model_error))
-    if operations:
+    if any(op.status != "skipped" for op in operations):
         proposal_id = _save_plan(vault, base_state, stamp, base, branch, operations)
         payload["proposal"] = proposal_id
         if mode == "applica":

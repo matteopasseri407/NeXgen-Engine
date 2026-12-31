@@ -4316,6 +4316,13 @@ MESSAGES: dict[str, str] = {
     "The Vault says something else in {note}.": "Il Vault dice un’altra cosa in {note}.",
     "Conflicting versions": "Versioni in contrasto",
     "Conflict": "Conflitto",
+    "The model could not read the whole note ({error}).": "Il modello non è riuscito a leggere la nota intera ({error}).",
+    "The model read the whole note and did not confirm. {why}": "Il modello ha letto la nota intera e non ha confermato. {why}",
+    "The note is too long to be read whole ({parts} parts, at most {limit}).":
+        "La nota è troppo lunga per leggerla tutta ({parts} parti, al massimo {limit}).",
+    "The merged note would lose these sentences: {sentences}": "La nota unita perderebbe queste frasi: {sentences}",
+    "Already in proposal {id}; it comes back when the note changes.":
+        "Già nella proposta {id}; torna quando la nota cambia.",
     "Proposed: {proposed} Recorded: {recorded}": "Proposto: {proposed} Registrato: {recorded}",
     "not reported": "non comunicati",
     "Model: {calls} calls, {sent} tokens in, {received} tokens out.":
