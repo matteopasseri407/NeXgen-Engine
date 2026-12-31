@@ -16,11 +16,13 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from nexgen_core.errors import NexgenError
 from nexgen_core.i18n import t
+from nexgen_core.vault import dream_known
 from nexgen_core.vault.coverage import BACKLOG_NOTE
 from nexgen_core.vault.dream_config import DreamConfig
 from nexgen_core.vault.dream_sources import (
-    Collected, MemoryItem, NoteItem, digest, frontmatter_tags, note_title, path_excluded,
+    Collected, MemoryItem, NoteItem, digest, frontmatter_tags, note_title, path_excluded, vault_notes,
 )
+from nexgen_core.vault.dream_similarity import Sentence, sentences
 
 OP_ALIASES = {
     "promuovi": "promuovi", "promote": "promuovi",
@@ -28,6 +30,7 @@ OP_ALIASES = {
     "unisci": "unisci", "merge": "unisci",
     "archivia": "archivia", "archive": "archivia",
     "collega": "collega", "link": "collega",
+    "conflitto": "conflitto", "conflict": "conflitto",
 }
 WIKILINK_RE = re.compile(r"^\[\[([^\]|#]+)(?:#[^\]]*)?(?:\|[^\]]*)?\]\]$")
 NON_WORD_RE = re.compile(r"[^a-z0-9]+")
@@ -43,12 +46,21 @@ class OpError(ValueError):
     """One operation cannot be applied as written."""
 
 
+class OpConflict(OpError):
+    """The Vault and the proposal give two versions; nothing is written, both are reported."""
+
+    def __init__(self, proposed: str, recorded: Sentence, target: str):
+        super().__init__(t("The Vault says something else in {note}.", note=recorded.rel))
+        self.target = target
+        self.versions = {"proposed": proposed, "recorded": recorded.text, "note": recorded.rel}
+
+
 @dataclass
 class Operation:
     """One suggested change and its verdict."""
 
     kind: str = ""
-    status: str = "valid"  # valid | invalid | skipped | applied | failed
+    status: str = "valid"  # valid | invalid | conflict | skipped | applied | failed
     reason: str = ""
     refs: tuple[str, ...] = ()
     paths: tuple[str, ...] = ()
@@ -166,40 +178,18 @@ def _normalize_fact(text: str) -> str:
     return " ".join(plain.split())
 
 
-def _target_text(vault: Path, rel: str) -> str:
-    """Read the destination note so a duplicate append can be refused without a model."""
-    try:
-        return (vault / rel).read_text(encoding="utf-8", errors="ignore")
-    except OSError as exc:
-        raise OpError(t("The target note could not be read.")) from exc
-
-
-def _content_tokens(text: str) -> tuple[set[str], set[str]]:
-    """Words of four or more letters and all numbers in normalized text."""
-    normalized = _normalize_fact(text)
-    words = {word for word in re.findall(r"[^\W\d_]+", normalized) if len(word) >= 4}
-    numbers = set(re.findall(r"\d+", normalized))
-    return words, numbers
-
-
-def _duplicate_by_content(fact: str, note: str) -> bool:
-    """True when one line or paragraph repeats the fact's numbers and most content words."""
-    words, numbers = _content_tokens(fact)
-    if not numbers and len(words) < 4:
-        return False
-    total = len(words) + len(numbers)
-    if not total:
-        return False
-    blocks = [line for line in note.splitlines() if line.strip()]
-    blocks += [part for part in re.split(r"\n\s*\n", note) if part.strip()]
-    for block in blocks:
-        block_words, block_numbers = _content_tokens(block)
-        if not numbers <= block_numbers:
-            continue
-        matched = len(words & block_words) + len(numbers & block_numbers)
-        if matched / total >= 0.8:
-            return True
-    return False
+def _refuse_known(fact: str, target: str, said: list[Sentence]) -> None:
+    """Refuse a fact some eligible note already states, or states with another date or number."""
+    plain = _normalize_fact(fact)
+    repeated = next((s for s in said if s.rel == target and plain and plain in _normalize_fact(s.text)), None)
+    verdict = dream_known.judge(fact, said)
+    if repeated or (verdict and not verdict.conflict):
+        rel = target if repeated else verdict.sentence.rel
+        if rel == target:
+            raise OpError(t("This fact is already in the target note."))
+        raise OpError(t("This fact is already in {note}.", note=rel))
+    if verdict:
+        raise OpConflict(fact, verdict.sentence, target)
 
 
 def _note_index(vault: Path, config: DreamConfig) -> dict[str, str]:
@@ -240,7 +230,7 @@ def _resolve_target(target: str, index: dict[str, str]) -> str | None:
 
 
 def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: DreamConfig, today: str,
-             seen: set[str]) -> Operation:
+             seen: set[str], said: list[Sentence]) -> Operation:
     """Copy a memory candidate into a new Vault note."""
     ref = _ref(entry.get("ref"))
     item = items.get(ref)
@@ -258,6 +248,7 @@ def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: Dre
     problem = _content_problem(body)
     if problem:
         raise OpError(problem)
+    _refuse_known(body, rel, said)
     return Operation(
         kind="promuovi", refs=(ref,), paths=(rel,), created=(rel,),
         payload={"rel": rel, "title": title, "tags": _clean_tags(entry.get("tags")), "body": body,
@@ -266,7 +257,8 @@ def _promote(entry: dict, items: dict[str, MemoryItem], vault: Path, config: Dre
     )
 
 
-def _append(entry: dict, item: MemoryItem, targets: dict[str, str], vault: Path, today: str) -> Operation:
+def _append(entry: dict, item: MemoryItem, targets: dict[str, str], today: str,
+            said: list[Sentence]) -> Operation:
     """Add a single attributed line to a note actually shown to the model."""
     problem = _target_problem(entry.get("target"))
     if problem:
@@ -282,14 +274,20 @@ def _append(entry: dict, item: MemoryItem, targets: dict[str, str], vault: Path,
     problem = _content_problem(joined)
     if problem:
         raise OpError(problem)
-    note_text = _target_text(vault, rel)
-    fact = _normalize_fact(joined)
-    if (fact and fact in _normalize_fact(note_text)) or _duplicate_by_content(joined, note_text):
-        raise OpError(t("This fact is already in the target note."))
+    _refuse_known(joined, rel, said)
     return Operation(
         kind="aggiungi", refs=(item.ref,), paths=(rel,), modified=(rel,),
         payload={"rel": rel, "text": joined, "authors": item.authors, "today": today},
     )
+
+
+def _conflict(entry: dict, item: MemoryItem, targets: dict[str, str], said: list[Sentence]) -> Operation:
+    """The model saw two versions itself: quote the sentence it points at, write nothing."""
+    rel = targets.get(_ref(entry.get("target")))
+    recorded = rel and dream_known.closest(item.text, [s for s in said if s.rel == rel])
+    if not recorded:
+        raise OpError(t("The target note was not shown for this fact."))
+    raise OpConflict(item.text, recorded, rel)
 
 
 def _merge(entry: dict, notes: dict[str, NoteItem], vault: Path, config: DreamConfig,
@@ -359,17 +357,19 @@ def _link(entry: dict, notes: dict[str, NoteItem], index: dict[str, str]) -> Ope
 
 def _build(entry: dict, kind: str, items: dict[str, MemoryItem], collected: Collected,
            notes: dict[str, NoteItem], index: dict[str, str], vault: Path, config: DreamConfig,
-           today: str, seen: set[str]) -> Operation:
+           today: str, seen: set[str], said: list[Sentence]) -> Operation:
     """Dispatch one entry to its validator."""
     if kind == "promuovi":
-        return _promote(entry, items, vault, config, today, seen)
-    if kind == "aggiungi":
+        return _promote(entry, items, vault, config, today, seen, said)
+    if kind in ("aggiungi", "conflitto"):
         ref = _ref(entry.get("ref"))
         if ref not in items:
             raise OpError(t("Unknown row reference."))
         targets = {ref: note.rel for ref, note in notes.items()}
         targets.update({note.ref: note.rel for note in collected.related.get(ref, ())})
-        return _append(entry, items[ref], targets, vault, today)
+        if kind == "conflitto":
+            return _conflict(entry, items[ref], targets, said)
+        return _append(entry, items[ref], targets, today, said)
     if kind == "unisci":
         return _merge(entry, notes, vault, config, seen)
     if kind == "archivia":
@@ -384,6 +384,8 @@ def plan(entries: list[dict], collected: Collected, vault: Path, config: DreamCo
     notes = {note.ref: note for note in collected.notes}
     index = _note_index(vault, config) if any(_ref(e.get("op")) in ("link", "collega") for e in entries) else {}
     broken = {(entry["source"], entry["target"]) for entry in collected.broken}
+    adds = any(OP_ALIASES.get(_ref(e.get("op"))) in ("promuovi", "aggiungi", "conflitto") for e in entries)
+    said = [s for note in vault_notes(vault, config) for s in sentences(note)] if adds else []
     operations = list(previous)
     valid = [op for op in previous if op.status == "valid"]
     used = {ref for op in valid for ref in op.refs}
@@ -396,8 +398,12 @@ def plan(entries: list[dict], collected: Collected, vault: Path, config: DreamCo
             operations.append(Operation(status="invalid", reason=t("Unknown operation.")))
             continue
         try:
-            operation = _build(entry, kind, items, collected, notes, index, vault, config, today, seen_paths)
+            operation = _build(entry, kind, items, collected, notes, index, vault, config, today, seen_paths, said)
             _bind(operation, entry, collected, vault, broken)
+        except OpConflict as exc:
+            operations.append(Operation(kind="conflitto", refs=(_ref(entry.get("ref")),), paths=(exc.target,),
+                                        status="conflict", reason=str(exc), payload=exc.versions))
+            continue
         except OpError as exc:
             refs = tuple(_ref(entry.get(key)) for key in ("ref", "source", "target") if entry.get(key))
             paths = tuple(notes[ref].rel if ref in notes else items[ref].key for ref in refs if ref in notes or ref in items)

@@ -1,6 +1,6 @@
 """The words Dreaming sends to a tool-less model, and nothing else.
 
-One job: render the collected rows and notes, the broken links and the four
+One job: render the collected rows and notes, the broken links and the
 operations into one prompt that asks for a JSON array. No model call, no file
 read, no decision: a caller hands over what the scan found and gets the text.
 """
@@ -69,6 +69,8 @@ def build_prompt(collected: Collected, config: DreamConfig) -> str:
         f"- Write each operation's short 'why' for a human reader, in language '{detect_language()}'.",
         "- For each memory candidate, compare the fact with the Vault notes shown. Copy only new, durable information of shared value.",
         "- Prefer adding a fact to an existing note. Create a note only for a topic the Vault has no suitable note for.",
+        "- The indented lines under an s... note are sentences, taken from the whole note, that talk about the same thing as the row above. A v... text is only the opening of its note: never claim a note lacks a fact because that opening lacks it.",
+        "- If any of those sentences already states the fact, in any wording, omit the operation. If one gives a different date or value for it, add nothing: answer with \"conflitto\".",
         "- Leave out facts already recorded and short-lived facts. Do not promote a single bot's working rules to the Vault: style, formatting, habits with tools, quota limits, or how to treat a kind of request (for example: \"go to a new line after every sentence\", \"pass the text through a rewriting tool\", \"how to treat a certain kind of request\", \"quota limits\"). Those rules stay in that bot's own memory.",
         "- Promote only facts about the person's world: projects, decisions, state of machines and services, dates, and procedures that hold for everyone. If it is not clear which Vault note a fact belongs to, do not propose it.",
         "- A line that only points to a private bot-memory file is not a fact: never promote or append it. If in doubt, omit the operation.",
@@ -84,6 +86,7 @@ def build_prompt(collected: Collected, config: DreamConfig) -> str:
         '3. "archivia": a Vault note is finished, stale or superseded. Fields: ref (v...), why.',
         '4. "collega": a wikilink points nowhere and the real note is known. Fields: ref (v...), old ("[[exact text]]"), new ("[[existing note]]"), why.',
         '5. "aggiungi": add a fact to an existing note. Fields: ref (m...), target (an s... shown under that fact or a shown v...), text, why.',
+        '6. "conflitto": a row and a note give different dates or values for the same thing. Fields: ref (m...), target (an s... or v...), why.',
         "",
         "Example:",
         '[{"op": "aggiungi", "ref": "m1", "target": "s1", "text": "The launch moved to April.", "why": "Update the launch plan."},',

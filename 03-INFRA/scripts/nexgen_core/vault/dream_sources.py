@@ -142,7 +142,7 @@ def _row_tagged(text: str, tags: tuple[str, ...]) -> bool:
     return any(re.search(rf"#{re.escape(tag)}\b", lowered) for tag in tags)
 
 
-def _vault_notes(vault: Path, config: DreamConfig) -> list[NoteItem]:
+def vault_notes(vault: Path, config: DreamConfig) -> list[NoteItem]:
     """Every readable note outside the excluded paths, newest first."""
     found: list[NoteItem] = []
     for path in sorted(vault.rglob("*.md")):
@@ -281,7 +281,7 @@ def collect(vault: Path, home: Path, config: DreamConfig, state: DreamState, now
             *, include_related: bool = True) -> Collected:
     """One scan: what is new or changed, numbered, with sensitive material already removed."""
     now = now or datetime.now(UTC)
-    notes = _vault_notes(vault, config)
+    notes = vault_notes(vault, config)
     items, row_snapshot, memory_snapshot = _memory_items(home, config)
 
     selected_notes = _select_notes(notes, state, config, now)
