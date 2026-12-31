@@ -8,6 +8,8 @@ says. A change that only touches comments, docstrings or blank lines changes no 
 change here and asks for no test. A proof that came out green is remembered (see `memory`), so the same two
 trees are not run again at the next push. Commits are judged a few at a time (`NEXGEN_GATE_JOBS`, 2 by default,
 so several agents pushing at once do not swamp the machine), and each one reports a line as it is settled.
+The rules that need no test run are judged for every commit first (`plan`), so the caller can leave the proofs
+(`prove`) unstarted when something quick is already red.
 A pytest proof run starts only once it has one of the computer's seats for heavy runs (`heavy_slots`): the
 wait has its own limit, and running out of it is reported as a busy computer, never as a failing test.
 """
@@ -22,6 +24,7 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -177,12 +180,16 @@ def _differs_in_code(root: Path, commit: str, paths: list[str]) -> set[str]:
             if differs_in_code(show(root, f"{commit}^:{path}"), show(root, f"{commit}:{path}"))}
 
 
-def _judge(root: Path, cfg: Config, commit: str) -> Violation | None:
-    """Why this one commit is refused, or None."""
+def _label(root: Path, commit: str) -> str:
+    return f"commit {commit[:8]} ({git(root, 'show', '-s', '--format=%s', commit).strip()[:50]})"
+
+
+def _by_the_rules(root: Path, cfg: Config, commit: str) -> Violation | list[str]:
+    """What needs no test run: why this commit is refused, or the tests still to prove (none: nothing to run)."""
     escape = 'or write `nexgen: no-test reason="..."` in the commit message if no test is possible'
     message = git(root, "show", "-s", "--format=%B", commit)
     if NO_TEST.search(message):
-        return None
+        return []
     subject = message.split("\n", 1)[0]
     touched = _touched(root, commit)
     tests = [p for p, _ in touched if TEST_PATH.search(p) and p.lower().endswith(CODE_EXT)]
@@ -193,15 +200,11 @@ def _judge(root: Path, cfg: Config, commit: str) -> Violation | None:
     written = _differs_in_code(root, commit, code if is_fix_title else critical)
     code = [p for p in code if p in written]
     critical = [p for p in critical if p in written]
-    label = f"commit {commit[:8]} ({subject[:50]})"
     is_fix = is_fix_title and bool(code)  # a fix to tests, docs or config has no code to prove
     if (is_fix or critical) and not tests:
         what = "a fix needs a test that fails before it and passes after" if is_fix else "critical code changed without a test in the same commit"
-        return Violation(label, f"{what}; add it, {escape}", "regress")
-    if is_fix and cfg.test_command and (py := [t for t in tests if t.endswith(".py")]):
-        if (problem := _proof_problem(root, commit, py, cfg.test_command)):
-            return Violation(label, problem, "regress")
-    return None
+        return Violation(_label(root, commit), f"{what}; add it, {escape}", "regress")
+    return [t for t in tests if t.endswith(".py")] if is_fix and cfg.test_command else []
 
 
 def _jobs() -> int:
@@ -214,9 +217,38 @@ def _say(line: str) -> None:
     print(f"gate: {line}", file=sys.stderr, flush=True)
 
 
-def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violation]:
+@dataclass(frozen=True)
+class Plan:
+    """The commits of a push after the rules that need no test run."""
+
+    commits: list[str]
+    refused: dict[str, Violation]
+    proofs: dict[str, list[str]]  # commit -> the tests that must fail before it and pass after
+
+
+def plan(root: Path, cfg: Config, base: str, head: str) -> Plan:
     commits = [c for c in unpublished(root, base, head, "--no-merges")
                if git(root, "rev-parse", "--verify", "-q", f"{c}^", check=False).strip()]
+    refused, proofs = {}, {}
+    for commit in commits:
+        judged = _by_the_rules(root, cfg, commit)
+        if isinstance(judged, Violation):
+            refused[commit] = judged
+        elif judged:
+            proofs[commit] = judged
+    return Plan(commits, refused, proofs)
+
+
+def _settle(root: Path, cfg: Config, planned: Plan, commit: str) -> Violation | None:
+    """Why this one commit is refused, running its proof if it has one."""
+    if commit in planned.proofs and (problem := _proof_problem(root, commit, planned.proofs[commit], cfg.test_command)):
+        return Violation(_label(root, commit), problem, "regress")
+    return planned.refused.get(commit)
+
+
+def prove(root: Path, cfg: Config, planned: Plan) -> list[Violation]:
+    """Run the proofs; every refusal of the plan, in commit order."""
+    commits = planned.commits
     if not commits:
         return []
     total, jobs, started = len(commits), _jobs(), time.monotonic()
@@ -224,7 +256,7 @@ def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violati
     found: dict[str, Violation | None] = {}
     pool = ThreadPoolExecutor(max_workers=jobs)
     try:
-        running = {pool.submit(_judge, root, cfg, commit): commit for commit in commits}
+        running = {pool.submit(_settle, root, cfg, planned, commit): commit for commit in commits}
         for done in as_completed(running):
             commit = running[done]
             found[commit] = done.result()
@@ -234,3 +266,7 @@ def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violati
     finally:  # an interrupted or broken run starts nothing more
         pool.shutdown(wait=True, cancel_futures=True)
     return [violation for commit in commits if (violation := found[commit])]
+
+
+def check_commits(root: Path, cfg: Config, base: str, head: str) -> list[Violation]:
+    return prove(root, cfg, plan(root, cfg, base, head))

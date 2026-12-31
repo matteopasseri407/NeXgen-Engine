@@ -50,9 +50,10 @@ def _scope(args: argparse.Namespace) -> tuple[Path, Config, str, str | None]:
     return root, load_gate(root, base, head), base, head
 
 
-def cmd_check(args: argparse.Namespace, per_commit: bool = False) -> int:
+def cmd_check(args: argparse.Namespace, per_commit: bool = False, leaked: list | None = None) -> int:
     root, cfg, base, head = _scope(args)
-    out = gates.run(root, cfg, base, head, per_commit)
+    out = gates.run(root, cfg, base, head, per_commit, leaked=leaked,
+                    all_errors=getattr(args, "all_errors", False))
     print(gates.render(out))
     return 0 if out.ok else 1
 
@@ -61,11 +62,9 @@ def cmd_gate(args: argparse.Namespace) -> int:
     root = repo_root(Path.cwd())
     if (refused := _engine_repo_refusal(root)):
         return refused
-    # Before the proofs: it takes seconds, and a refused commit has to be remade anyway.
-    if not args.staged and (leaked := check_leaks(root, resolve_base(root, args.base), args.head or "HEAD")):
-        print(gates.render(gates.Outcome(violations=leaked)))
-        return 1
-    return cmd_check(args, per_commit=True)
+    # A quick check like the others: it takes seconds, and while it is red no proof starts.
+    leaked = [] if args.staged else check_leaks(root, resolve_base(root, args.base), args.head or "HEAD")
+    return cmd_check(args, per_commit=True, leaked=leaked)
 
 
 def cmd_audit(args: argparse.Namespace) -> int:
@@ -130,7 +129,8 @@ def build_parser() -> argparse.ArgumentParser:
         return p
 
     scoped("check", cmd_check, "shell/PowerShell gate, test integrity and the size alarm")
-    scoped("gate", cmd_gate, "check plus the per-commit proofs")
+    gate = scoped("gate", cmd_gate, "check plus the per-commit proofs, which start only when the quick checks pass")
+    gate.add_argument("--all-errors", action="store_true", help="run the proofs too when a quick check is already red")
     sub.add_parser("audit", help="list the split queue and the shell debt across the repo").set_defaults(func=cmd_audit)
     sub.add_parser("report", help="plain-Italian health report").set_defaults(func=cmd_report)
     sub.add_parser("smoke", help="run the project's real-flow command").set_defaults(func=cmd_smoke)
