@@ -210,6 +210,23 @@ class Runtime(ABC):
         atomic_write_bytes(dst, body)
         return True
 
+    def deploy_guardrail_body(self, dst: Path, source: Path) -> bool:
+        """Copies the guardrail body and any companion data files sitting next to it.
+
+        The public base body reads its policy JSON from the same directory; a private
+        overlay may sit there too. Copying companions keeps the deployed body self-contained.
+        """
+        changed = self.deploy_bytes(dst, source.read_bytes())
+        for companion in sorted(source.parent.iterdir()):
+            if not companion.is_file() or companion == source or companion.name == dst.name:
+                continue
+            if companion.suffix.lower() not in {".json", ".yaml", ".yml"}:
+                continue
+            if not companion.name.startswith(source.stem):
+                continue
+            changed |= self.deploy_bytes(dst.parent / companion.name, companion.read_bytes())
+        return changed
+
     # ---- guardrail support shared by every adapter ---------------------
 
     @staticmethod

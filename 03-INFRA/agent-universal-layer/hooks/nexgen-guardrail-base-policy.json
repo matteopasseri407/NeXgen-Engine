@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "name": "nexgen-base-guardrail-policy",
+  "default_level": "trace",
+  "levels": {
+    "free": "allow",
+    "trace": "allow",
+    "owner_yes": "deny"
+  },
+  "owner_yes_reason": "NeXgen guardrail (owner confirmation required): this action can reach people, publish, spend money, delete outside the workspace, or change secrets. Ask the owner for an explicit yes in the Orca chat (or send `orca bot post --message \"...\"` to reach their phone), then retry only after they clearly confirm. Do not run it without that confirmation.",
+  "rules": [
+    {
+      "id": "free.shell.read",
+      "level": "free",
+      "tool": "shell",
+      "match": {
+        "command_regex": "^\\s*(pwd|ls|dir|whoami|date|uname|hostname|echo\\s+(?!.*(>|>>)).*|cat\\b|head\\b|tail\\b|wc\\b|grep\\b|rg\\b|find\\b|findstr\\b|which\\b|where(?:\\.exe)?\\b|type\\b|Get-ChildItem\\b|Get-Content\\b|Select-String\\b|git\\s+(status|log|diff|show|branch|remote\\s+-v|rev-parse|ls-files)\\b|gh\\s+(issue\\s+view|pr\\s+view|pr\\s+list|pr\\s+checks|repo\\s+view|api\\s+repos/.+/pulls/\\d+)\\b|orca\\s+(--help|bot\\s+--help|bot\\s+asks(\\s+--help)?|bot\\s+item\\s+--help)\\b|node\\s+--version\\b|python\\s+--version\\b)"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "git status"
+        }
+      }
+    },
+    {
+      "id": "owner_yes.shell.publish_or_message",
+      "level": "owner_yes",
+      "tool": "shell",
+      "match": {
+        "command_regex": "(^|[;&|\\s])(orca\\s+slack\\s+post|gh\\s+issue\\s+comment|gh\\s+pr\\s+comment|gh\\s+pr\\s+merge|gh\\s+release\\b)\\b"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "gh pr comment 123 --body \"LGTM\""
+        }
+      }
+    },
+    {
+      "id": "owner_yes.shell.git_push_protected",
+      "level": "owner_yes",
+      "tool": "shell",
+      "match": {
+        "command_regex": "\\bgit\\s+push\\b.*(\\b(main|developer)\\b|--force\\b|-f\\b|--force-with-lease\\b)"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "git push origin main"
+        }
+      }
+    },
+    {
+      "id": "owner_yes.shell.send_mail",
+      "level": "owner_yes",
+      "tool": "shell",
+      "match": {
+        "command_regex": "(\\bgog\\s+gmail\\s+send\\b|\\bgmail\\s+.*\\bsend\\b|\\bsmtp\\b.*\\bsend\\b)"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "gog gmail send --to recipient --subject hi --body hi"
+        }
+      }
+    },
+    {
+      "id": "owner_yes.shell.secret_change",
+      "level": "owner_yes",
+      "tool": "shell",
+      "match": {
+        "command_regex": "(\\bgh\\s+secret\\s+set\\b|\\bgh\\s+secret\\s+remove\\b|\\bnpx\\s+wrangler\\s+secret\\b|\\bwrangler\\s+secret\\b|\\bvercel\\s+env\\b|\\bnetlify\\s+env\\b)"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "gh secret set API_KEY"
+        }
+      }
+    },
+    {
+      "id": "owner_yes.shell.delete_outside_workspace",
+      "level": "owner_yes",
+      "tool": "shell",
+      "match": {
+        "command_regex": "(\\b(rm|Remove-Item|rmdir|del)\\b[^\\n]*(\\s(/|~|C:\\\\Users\\\\|C:/Users/|/Users/|/home/)|\"(/|~|C:\\\\Users\\\\|C:/Users/))|\\b(rm|Remove-Item)\\b[^\\n]*(-Recurse|-rf|-r\\b).*(\\s(/|~|C:\\\\|C:/)|\"(/|~|C:\\\\|C:/)))"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "Remove-Item -Recurse -Force C:\\Users\\matte\\Documents"
+        }
+      }
+    },
+    {
+      "id": "owner_yes.shell.payment",
+      "level": "owner_yes",
+      "tool": "shell",
+      "match": {
+        "command_regex": "(\\bstripe\\b.*\\b(charges?|pay|refund|transfer|payout|invoice|subscription)\\b|\\bpaypal\\b.*\\b(pay|send)\\b|\\bkubectl\\s+delete\\b.*\\bproduction\\b)"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "stripe charges create --amount 1000"
+        }
+      }
+    },
+    {
+      "id": "owner_yes.mcp.message_or_publish",
+      "level": "owner_yes",
+      "tool": "mcp",
+      "match": {
+        "server_regex": "^(slack|gmail|outlook|mcp-gmail)$",
+        "tool_regex": "(send|post|comment|reply|publish|merge|release|delete)"
+      },
+      "example": {
+        "tool_name": "mcp__slack__post_message",
+        "tool_input": {
+          "channel": "C1",
+          "text": "hi"
+        }
+      }
+    },
+    {
+      "id": "owner_yes.mcp.secret_or_payment",
+      "level": "owner_yes",
+      "tool": "mcp",
+      "match": {
+        "tool_regex": "(secret_set|set_secret|delete_secret|payment|charge|refund|transfer_money)"
+      },
+      "example": {
+        "tool_name": "mcp__vault__set_secret",
+        "tool_input": {
+          "name": "API_KEY"
+        }
+      }
+    },
+    {
+      "id": "trace.mcp.calendar_or_workspace_write",
+      "level": "trace",
+      "tool": "mcp",
+      "match": {
+        "server_regex": "^(calendar|google-calendar|gcal)$",
+        "tool_regex": "(create|update|insert|patch)"
+      },
+      "example": {
+        "tool_name": "mcp__google-calendar__create_event",
+        "tool_input": {
+          "title": "Focus"
+        }
+      }
+    },
+    {
+      "id": "trace.shell.local_write",
+      "level": "trace",
+      "tool": "shell",
+      "match": {
+        "command_regex": "(^|[;&|\\s])(git\\s+(add|commit|switch|checkout|restore|apply|cherry-pick|rebase|merge)\\b|mkdir\\b|New-Item\\b|Set-Content\\b|Add-Content\\b|Out-File\\b|cp\\b|mv\\b|Copy-Item\\b|Move-Item\\b|touch\\b)"
+      },
+      "example": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "git commit -m \"x\""
+        }
+      }
+    }
+  ]
+}

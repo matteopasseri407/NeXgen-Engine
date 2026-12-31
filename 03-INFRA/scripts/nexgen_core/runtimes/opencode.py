@@ -303,7 +303,7 @@ class OpenCodeRuntime(Runtime):
 
         # 1) Guardrail body (the policy, private to the Vault).
         body_dst = plugin_dir / "hooks" / hook_source.name
-        body_changed = self.deploy_bytes(body_dst, hook_source.read_bytes())
+        body_changed = self.deploy_guardrail_body(body_dst, hook_source)
 
         # 2) Engine's static adapter, as the entry file of the plugin directory.
         adapter_src = engine_hooks_dir / _ADAPTER_NAME

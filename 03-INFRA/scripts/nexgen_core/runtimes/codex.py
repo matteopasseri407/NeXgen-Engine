@@ -374,7 +374,7 @@ class CodexRuntime(Runtime):
         # The body (private policy) and the engine's adapter, which is what turns an "ask" into a
         # refusal and every crash into a deny, because Codex lets a tool run when a hook fails.
         body_dst = codex_dir / "nexgen-guardrail-hooks" / hook_source.name
-        body_changed = self.deploy_bytes(body_dst, hook_source.read_bytes())
+        body_changed = self.deploy_guardrail_body(body_dst, hook_source)
         adapter_src = engine_hooks_dir / _ADAPTER_NAME
         if not adapter_src.is_file():
             raise GuardrailError(f"codex: missing engine adapter ({adapter_src})")
