@@ -10,6 +10,10 @@ of any engine release.
 
 ## [Unreleased]
 
+### Changed
+
+- `discipline.py gate` no longer starts the per-commit test proofs while a quick check is already red (shell, test integrity, swallowed errors, launches with no console, leak scan, a commit without its test). It lists every quick failure, names the commits whose proofs were not run and says which checks stopped them; the result is red as before. `gate --all-errors` runs everything at once. In projects set up with `discipline init` again, the pre-push hook also says when the smoke was not run.
+
 ### Added
 
 - `discipline.py` refuses a new launch that leaves the child with no console: `detached: true` in JavaScript or TypeScript and `DETACHED_PROCESS` in Python, tests included. On Windows every console program below such a child opens a window, also with `windowsHide`. A launch that needs it says why with `nexgen: allow reason="..."`.
