@@ -13,6 +13,16 @@ def spent(sent: int | None = None, received: int | None = None) -> dict:
     return {"calls": 1, "input_tokens": sent, "output_tokens": received}
 
 
+def total(records: list[dict | None]) -> dict | None:
+    """The calls of one pass added up; a token figure nobody reported stays None."""
+    made = [record for record in records if record]
+    if not made:
+        return None
+    sums = {key: [record[key] for record in made if record[key] is not None]
+            for key in ("input_tokens", "output_tokens")}
+    return {"calls": len(made), **{key: sum(values) if values else None for key, values in sums.items()}}
+
+
 def read(reply: str) -> tuple[str, dict]:
     """The answer text and the call record."""
     try:

@@ -61,23 +61,23 @@ def stems(text: str) -> set[str]:
             if word not in STOP_WORDS}
 
 
-def _blocks(body: str) -> list[tuple[bool, str]]:
+def blocks(body: str) -> list[tuple[bool, str]]:
     """Headings, list rows and paragraphs; a sentence wrapped over several lines stays whole."""
-    blocks: list[tuple[bool, str]] = []
+    found: list[tuple[bool, str]] = []
     open_block = False
     for line in body.splitlines():
         heading = HEADING.match(line)
         text = line.strip()
         if heading or not text:
             if heading:
-                blocks.append((True, heading.group(1)))
+                found.append((True, heading.group(1)))
             open_block = False
         elif open_block and not ITEM.match(line):
-            blocks[-1] = (False, f"{blocks[-1][1]} {text}")
+            found[-1] = (False, f"{found[-1][1]} {text}")
         else:
-            blocks.append((False, text))
+            found.append((False, text))
             open_block = True
-    return blocks
+    return found
 
 
 def sentences(note: NoteItem) -> list[Sentence]:
@@ -85,7 +85,7 @@ def sentences(note: NoteItem) -> list[Sentence]:
     found = []
     title = stems(note.title)
     context = frozenset(title)
-    for is_heading, block in _blocks(note.body):
+    for is_heading, block in blocks(note.body):
         if is_heading:
             context = frozenset(title | stems(block))
             continue
